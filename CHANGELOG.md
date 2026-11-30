@@ -10,6 +10,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added
+
+- Android IR remote: 64 more TV code sets, 66 brands in all (Akai, Bush, Grundig, Hitachi, Insignia, JVC, Medion, Telefunken, Thomson, Vizio and others). Only codes recorded from at least two real remotes (Flipper-IRDB).
+
 ## [0.9.0] - 2026-11-30
 
 ### Added

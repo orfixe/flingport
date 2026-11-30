@@ -55,6 +55,7 @@ licenses apply.
 | [Material Components for Android](https://github.com/material-components/material-components-android) | themes and widgets | Apache-2.0 |
 | [Material Icons](https://github.com/google/material-design-icons) — "settings" (outlined) | the Settings gear | Apache-2.0 |
 | Cast Root CA and Eureka Root CA certificates, from [openscreen](https://chromium.googlesource.com/openscreen/) `cast/common/certificate/` | checking that a Cast device is genuine (`CastAuth.java`) | BSD-3-Clause, © The Chromium Authors (public certificates) |
+| TV infrared codes (protocol, address, command) from [Flipper-IRDB](https://github.com/Lucaslhm/Flipper-IRDB) `TVs/` | the IR remote's code sets after Haier 2 (`IrProto.java`) | CC0-1.0 |
 
 The unit test data in `android/test/castauth/` (real Cast device certificate chains and a
 signature) also comes from openscreen's `test/data/cast/common/certificate/`, BSD-3-Clause;
