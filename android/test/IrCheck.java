@@ -141,8 +141,8 @@ public final class IrCheck {
                 }
             }
         }
-        check("11 brands", IrProto.brands().size() == 11);
-        check("19 code sets", sets == 19);
+        check("66 brands", IrProto.brands().size() == 66);
+        check("83 code sets", sets == 83);
         // a few entries through the table, against the same published codes
         same("table: LG power", IrProto.signal(IrProto.set("LG", 1), IrProto.POWER, false).first, nec);
         same("table: LG held key", IrProto.signal(IrProto.set("LG", 1), IrProto.POWER, false).again, IrProto.necRepeat());
