@@ -44,6 +44,8 @@ public final class AppState: ObservableObject {
     @Published public private(set) var tvVolumeTarget: Int?
     private var tvVolumeTask: Task<Void, Never>?
     private var fixedVolume = FixedVolume()
+    /// Port: the level as the TV reported it, before `fixedVolume` decides whether it is shown.
+    private var reportedTVVolume: TVVolume?
     /// Port: the arrow held with the mouse (`holdTVKey`); the same timing as on the PC.
     static let keyHoldDelay = 350, keyHoldRepeat = 110
     private var keyHold: Task<Void, Never>?
@@ -323,6 +325,7 @@ public final class AppState: ObservableObject {
             tvVolumeTask?.cancel()
             tvVolumeTarget = nil
             tvVolume = nil
+            reportedTVVolume = nil
             volumeAskedAt = nil
         }
         selectedDevice = device
@@ -568,7 +571,17 @@ public final class AppState: ObservableObject {
 
     /// Port: the level the TV reported; a box on HDMI-CEC fixed volume shows the volume keys.
     func gotTVVolume(_ volume: TVVolume?) {
+        reportedTVVolume = volume
         tvVolume = fixedVolume.shown(volume, host: selectedDevice?.ip ?? "")
+    }
+
+    /// Port: what the box says over ADB about its HDMI-CEC volume (nil: it didn't answer).
+    /// A box that passes its volume keys on, or whose sound goes through a receiver, gets the
+    /// keys and no slider; one that doesn't keeps its slider, whatever a stuck walk suggested.
+    public func gotCECVolume(host: String, _ cec: CECVolume?) {
+        fixedVolume.told(host: host, keysOnly: cec?.keysOnly)
+        guard host == selectedDevice?.ip, !isSamsungSelected, !isNetTVSelected else { return }
+        tvVolume = fixedVolume.shown(reportedTVVolume, host: host)
     }
 
     /// Awaits the walk in flight. For tests.
@@ -746,6 +759,7 @@ public final class AppState: ObservableObject {
                     }
                 case .disconnected:
                     self?.tvVolume = nil
+                    self?.reportedTVVolume = nil
                     self?.tvVolumeTarget = nil
                     self?.tvIsOn = nil
                     self?.tvCurrentApp = nil

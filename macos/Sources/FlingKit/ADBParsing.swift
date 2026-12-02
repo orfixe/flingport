@@ -198,6 +198,43 @@ public enum ADBParse {
         return lastLine(output) ?? "The TV didn't answer."
     }
 
+    /// What `ADBClient.cecCommand` printed → the box's HDMI-CEC volume state.
+    /// Android 12+ answers `cec_setting`; older ones the global settings. The forwarding
+    /// setting stays "1" with HDMI-CEC itself switched off: nothing is forwarded then.
+    public static func cecVolume(_ output: String) -> CECVolume {
+        let parts = output.components(separatedBy: "__FLING__")
+        func part(_ i: Int) -> String { i < parts.count ? parts[i] : "" }
+        func setting(_ text: String, _ name: String) -> String? {
+            guard let r = text.range(of: name + #"\s*=\s*(\d)"#, options: .regularExpression) else { return nil }
+            return String(text[r].suffix(1))
+        }
+        func global(_ text: String) -> String? {
+            let v = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            return v == "0" || v == "1" ? v : nil
+        }
+        var forwarding: Bool?
+        if let v = setting(part(0), "volume_control_enabled") {
+            forwarding = v == "1" && setting(part(1), "hdmi_cec_enabled") != "0"
+        } else if let v = global(part(2)) {
+            forwarding = v == "1" && global(part(3)) != "0"
+        }
+        let dump = part(4)
+        var name: String?
+        for line in dump.split(whereSeparator: \.isNewline) where line.contains("logical_address: 0x05") {
+            var n = ""
+            if let r = line.range(of: #"display_name: (.*?)(\s+\w+: |$)"#, options: .regularExpression) {
+                n = String(line[r]).replacingOccurrences(of: "display_name: ", with: "")
+                if let next = n.range(of: #"\s+\w+: $"#, options: .regularExpression) { n.removeSubrange(next) }
+            }
+            let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: " .+()-_"))
+            name = String(String.UnicodeScalarView(n.unicodeScalars.filter { allowed.contains($0) }))
+                .trimmingCharacters(in: .whitespaces)
+            name = String(name!.prefix(40))
+        }
+        let active = dump.range(of: #"mSystemAudioActivated: true"#, options: [.regularExpression, .caseInsensitive]) != nil
+        return CECVolume(forwarding: forwarding, audioSystem: name, audioSystemActive: name != nil && active)
+    }
+
     public static func lastLine(_ s: String) -> String? {
         s.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
             .last(where: { !$0.isEmpty })
