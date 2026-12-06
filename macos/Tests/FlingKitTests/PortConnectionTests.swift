@@ -508,3 +508,52 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
         #expect(atv.hasPairing(host: "tv"))
     }
 }
+
+
+/// Seen on a real Android TV box: a letter typed 0.14 s after the one before left before the
+/// TV's answer (its new text-field number) and went with the old number. Now it waits.
+@Suite struct PortImeOrderTests {
+
+    /// RemoteImeShowRequest with a new field number, as the TV sends after each edit.
+    static func show(_ field: UInt64) -> Data {
+        var w = ProtoWriter()
+        w.message(22) { s in s.varint(1, 1); s.message(2) { o in o.varint(1, field) } }
+        return w.data
+    }
+
+    @Test func theNextLetterWaitsForTheTVsNewFieldNumber() async throws {
+        let s = try makeStore(paired: ["tv"])
+        let t = Transports { _, _ in false }
+        let atv = makeFacade(s, t)
+        try await atv.connect(host: "tv")
+        let tv = t.all[0].t
+        tv.push(Self.show(249))
+        try await Task.sleep(nanoseconds: 50_000_000)
+        try await atv.sendText("c", host: "tv")
+        Task { try? await Task.sleep(nanoseconds: 100_000_000); tv.push(Self.show(250)) }
+        try await atv.sendText("a", host: "tv")        // must not go with 249
+        let edits = tv.sentMessages.filter { $0.starts(with: [0xaa, 0x01]) }
+        #expect(edits.count == 2)
+        #expect(edits.last.map { $0.range(of: Data([0x10, 0xfa, 0x01])) != nil } == true, "field 250 (fa 01)")
+    }
+
+    @Test func withoutAnAnswerTheLetterStillGoesAfterTheWait() async throws {
+        let s = try makeStore(paired: ["tv"])
+        let t = Transports { _, _ in false }
+        let atv = makeFacade(s, t)
+        try await atv.connect(host: "tv")
+        let tv = t.all[0].t
+        tv.push(Self.show(249))
+        try await Task.sleep(nanoseconds: 50_000_000)
+        try await atv.sendText("c", host: "tv")
+        let t0 = Date()
+        try await atv.sendText("a", host: "tv")        // the TV never answers: not lost, just late
+        #expect(Date().timeIntervalSince(t0) < 1)
+        #expect(tv.sentMessages.filter { $0.starts(with: [0xaa, 0x01]) }.count == 2)
+    }
+}
+
+@Test func testsNeverWriteTheUsersLog() {
+    #expect(ATVLog.underTests)
+    #expect(!ATVLog.defaultURL.path.contains("/Library/Logs/"))
+}
