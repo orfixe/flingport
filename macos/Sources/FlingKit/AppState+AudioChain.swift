@@ -4,12 +4,13 @@
 import Foundation
 
 /// Port: one main volume control for the devices the sound goes through (`AudioChain`), from
-/// what is known now: the TV's own level (the remote session), what the box's HDMI-CEC says over
-/// ADB. Quick: nothing is asked here.
+/// what is known now: the TV's own level (the remote session), what the box's HDMI-CEC and its
+/// audio output say over ADB, the TV / receiver behind a box that the Mac knows on the network
+/// (`BehindBox`). Quick: nothing is asked here.
 ///
-/// The Mac reaches every hop through the chosen device itself (its remote session; a box passes
-/// the keys on over HDMI-CEC when it says it does). The TV's or receiver's own network remote
-/// behind a box (`Via.network`) is not wired on the Mac, so such hops are never built here.
+/// A hop `.device` is reached through the chosen device itself (its remote session; a box
+/// passes the keys on over HDMI-CEC when it says it does); a hop `.network` through that TV's
+/// or receiver's own network remote (`BehindBoxVolume`), the chosen TV staying chosen.
 @MainActor
 extension AppState {
     public var audioChain: AudioChain {
@@ -23,20 +24,75 @@ extension AppState {
         }
         // the level the remote reported but the panel doesn't show: held at the top (FixedVolume)
         let held = reportedTVVolume != nil && tvVolume == nil
-        return AudioChain.decide(AudioChain.facts(name: device.name, reported: reportedTVVolume,
-                                                  cec: cecVolume, levelHeld: held))
+        var f = AudioChain.facts(name: device.name, reported: reportedTVVolume, cec: cecVolume, levelHeld: held)
+        let net = behindBoxFound
+        if let tv = net.tv {
+            f.tvHost = tv.host
+            if f.tvName == nil, !AudioChain.plainName(tv.name) { f.tvName = tv.name }
+            f.tvLevel = behindBox.levels[tv.host]?.level ?? -1
+        }
+        if let r = net.receiver {
+            f.receiverHost = r.host
+            if f.receiverName == nil, !AudioChain.plainName(r.name) { f.receiverName = r.name }
+            f.receiverLevel = behindBox.levels[r.host]?.level ?? -1
+        }
+        return AudioChain.decide(f)
+    }
+
+    /// The TV and the receiver behind the chosen box that the Mac knows on the network.
+    var behindBoxFound: (tv: BehindBox.Candidate?, receiver: BehindBox.Candidate?) {
+        guard let box = selectedDevice?.ip, let cec = cecVolume, BehindBox.wanted(cec),
+              !isSamsungSelected, !isNetTVSelected else { return (nil, nil) }
+        let all = BehindBox.candidates(samsung: samsung?.known ?? [], netTVs: netTV?.known ?? [],
+                                       renderer: { [weak self] ip in self?.netTV?.media.renderer(ip) },
+                                       webosKeys: (UserDefaults.standard.dictionary(forKey: NetTVHub.keysKey) as? [String: String]) ?? [:])
+        let tv = cec.tv ? BehindBox.tv(maker: AudioChain.tvMaker(vendor: cec.tvVendor), cecName: cec.tvName, box: box, in: all) : nil
+        let receiver = cec.audioSystem == nil ? nil
+            : BehindBox.receiver(maker: AudioChain.receiverMaker(vendor: cec.audioSystemVendor), cecName: cec.audioSystem,
+                                 box: box, tv: tv?.host, in: all)
+        return (tv, receiver)
+    }
+
+    private func behindBox(_ hop: AudioChain.Hop) -> BehindBox.Candidate? {
+        guard hop.via == .network, let host = hop.host else { return nil }
+        let net = behindBoxFound
+        return [net.tv, net.receiver].compactMap { $0 }.first { $0.host == host }
     }
 
     /// A slider of the chain moved, on the hop's own scale.
     public func setVolume(of hop: AudioChain.Hop, to level: Int) {
-        guard hop.via == .device else { return }
-        setTVVolume(level)
+        switch hop.via {
+        case .device: setTVVolume(level)
+        case .network: if let c = behindBox(hop) { behindBox.set(c, level) }
+        case .none: break
+        }
     }
 
-    /// − / 🔇 / + for a hop with no known level: the chosen device's keys (passed on over HDMI-CEC
-    /// by a box that does so).
+    /// − / 🔇 / + for a hop: the chosen device's keys (passed on over HDMI-CEC by a box that
+    /// does so), or the TV's / receiver's own network remote.
     public func volumeKey(of hop: AudioChain.Hop, _ code: Int32) async {
-        guard hop.via == .device else { return }
-        await pressTVKey(code)
+        switch hop.via {
+        case .device: await pressTVKey(code)
+        case .network: if let c = behindBox(hop) { await behindBox.key(c, code) }
+        case .none: break
+        }
     }
+
+    /// The hop's sound is off.
+    public func isMuted(_ hop: AudioChain.Hop) -> Bool {
+        switch hop.via {
+        case .device: return tvVolume?.muted == true
+        case .network: return hop.host.flatMap { behindBox.levels[$0]?.muted } == true
+        case .none: return false
+        }
+    }
+
+    /// Reads the network hops' levels (the panel asks while the volume block is shown).
+    public func refreshNetworkHops() async {
+        let net = behindBoxFound
+        for c in [net.tv, net.receiver].compactMap({ $0 }) { await behindBox.refresh(c) }
+    }
+
+    /// The volume block is gone: the LG socket of a TV behind the box closes.
+    public func leaveNetworkHops() { behindBox.leave() }
 }
