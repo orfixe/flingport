@@ -13,7 +13,8 @@ public enum TVConnectionText {
         "The remote isn't paired with the TV. Click “Pair with TV” and type the code from the TV screen."
     public static let unreachable =
         "The remote isn't answering: the TV is off or on another network. Try again when the TV is on."
-    public static let dropped = "The connection to the TV remote dropped. Press again to reconnect."
+    /// Grey progress note: the remote connects again by itself (AppState+Link).
+    public static let dropped = "The connection to the TV remote dropped — connecting again…"
     public static let timeout = "The TV didn't answer in time. Try again."
     /// Grey progress note (ends with "…"): the connect waits to retry.
     public static let reconnecting = "Reconnecting to the TV…"

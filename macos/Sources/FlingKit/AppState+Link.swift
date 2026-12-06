@@ -1,0 +1,115 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 orfixe and the Fling port contributors
+// Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
+import Foundation
+
+/// Port (as on Android / PC 0.10.8): the link to the chosen TV in one state, the fixes the
+/// error line offers, the remote reconnecting by itself, and live typing.
+extension AppState {
+
+    // MARK: - one link state
+
+    /// The chosen TV is a paired Android TV: its remote session is the link.
+    var usesATVSession: Bool { atv != nil && tvPaired && !isSamsungSelected && !isNetTVSelected }
+
+    /// What the footer dot, the remote's title and the error line show.
+    public var tvLink: TVLinkState {
+        TVLinkState.resolve(hasTV: selectedDevice != nil, remoteSession: usesATVSession,
+                            phase: usesATVSession ? tvLinkPhase : .idle,
+                            online: selectedDevice.flatMap { tvOnline[$0.ip] })
+    }
+
+    /// "Reconnect" beside "Connecting…" after 5 s of it.
+    public func offersReconnect(now: Date = Date()) -> Bool {
+        usesATVSession && TVLinkState.offersReconnect(phase: tvLinkPhase, now: now)
+    }
+
+    // MARK: - fixes
+
+    /// The fix offered beside the current error, nil when there is none.
+    public var errorFix: TVFix? {
+        TVConnectionText.fix(for: lastError, hasDevice: selectedDevice != nil)
+    }
+
+    /// A press on a fix button. "Choose TV" with TVs known is a menu in the panel; this one
+    /// searches again.
+    public func perform(_ fix: TVFix) async {
+        switch fix {
+        case .retry, .reconnect: await reconnectTV()
+        case .pairAgain:
+            lastError = nil
+            await startTVPairing()
+        case .chooseTV:
+            lastError = nil
+            await refresh()
+        }
+    }
+
+    /// "Reconnect" / "Retry": the chosen TV's remote again from the start, checked at once.
+    public func reconnectTV() async {
+        lastError = nil
+        if isSamsungSelected { samsung?.connect() }
+        else if isNetTVSelected { netTV?.connect() }
+        else if usesATVSession, let atv, let ip = selectedDevice?.ip {
+            atvLink.reconnectNow(host: ip, connect: atvConnect(atv, ip))
+        }
+        await checkOnline(force: true)
+    }
+
+    // MARK: - reconnecting by itself
+
+    /// The remote session is up (AppState's event watcher).
+    func atvLinkUp() {
+        if let ip = selectedDevice?.ip { atvLink.connected(host: ip) }
+        if TVConnectionText.isLinkError(lastError) { lastError = nil }
+    }
+
+    /// The TV dropped the session, or a command found it down (`after` the error): connect
+    /// again by itself, 1, 2, 4 … 30 s apart.
+    func atvLinkDropped(after error: Error? = nil) {
+        if let error, ATVReconnector.givesUp(after: error)
+            || (!TVConnectionText.remoteIsDown(error) && !Self.isTimeout(error)) { return }
+        guard usesATVSession, let atv, let ip = selectedDevice?.ip else { return }
+        atvLink.dropped(host: ip, connect: atvConnect(atv, ip))
+    }
+
+    private static func isTimeout(_ error: Error) -> Bool {
+        if case ATVError.connectionTimeout = error { return true }
+        return false
+    }
+
+    private func atvConnect(_ atv: AndroidTVRemote, _ ip: String) -> ATVReconnector.Connect {
+        { [weak self] in
+            self?.watchATVEvents()
+            try await atv.connect(host: ip)
+            self?.atvLinkUp()
+        }
+    }
+
+    // MARK: - live typing
+
+    /// Live typing sets the TV's whole field: Flingport's keyboard on the TV over ADB, used
+    /// while the network remote isn't paired.
+    public var liveTypingSetsWholeField: Bool {
+        !isSamsungSelected && !isNetTVSelected && !tvPaired && adbTypeText != nil
+    }
+
+    /// One step of live typing (see `LiveTyping`); `field` is the whole text typed so far.
+    public func liveType(_ step: LiveTyping.Step, field: String) async {
+        switch step {
+        case .delete(let n):
+            for _ in 0..<n { await pressTVKey(LiveTyping.delKey) }
+        case .insert(let text):
+            await sendTVText(text, wholeField: field)
+        case .setField(let text):
+            if let adbTypeText, await adbTypeText(text) { return }
+            if !text.isEmpty { await sendTVText(text) }
+        }
+    }
+}
+
+extension LiveTyping {
+    /// KEYCODE_DEL / KEYCODE_ENTER (Android key codes, as the remote sends them).
+    public static let delKey: Int32 = 67
+    public static let enterKey: Int32 = 66
+}
