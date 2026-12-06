@@ -685,16 +685,18 @@ struct KeyPill: View {
         Button {
             Task { await state.pressTVKey(code) }
         } label: {
-            HStack(spacing: 4) {
-                Image(systemName: symbol).font(.system(size: 10))
-                Text(tr(label)).font(.system(size: 11))
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 5)
-            .background(hovering ? Color.accentColor.opacity(0.2) : Color.primary.opacity(0.06),
-                        in: RoundedRectangle(cornerRadius: 5))
+            // Port: the icon alone (it says it); the words are the tooltip and VoiceOver's label.
+            Image(systemName: symbol)
+                .font(.system(size: 13))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 5)
+                .background(hovering ? Color.accentColor.opacity(0.2) : Color.primary.opacity(0.06),
+                            in: RoundedRectangle(cornerRadius: 5))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help(tr(label))
+        .accessibilityLabel(tr(label))
         .onHover { hovering = $0 }
     }
 }
