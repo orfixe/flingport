@@ -23,6 +23,29 @@ struct YouTubeAudioTrackTests {
         #expect(YouTubeAudioTrack.pick(["id": "ru.3", "video": "dQw4w9WgXcQ"], url: "https://example.com/v.mp4") == nil)
     }
 
+    /// "Cast this tab" from the panel (AppleScript, no track): the extension's last report lends it.
+    @Test func panelCastBorrowsTheReportedTrack() {
+        let now = Date()
+        let report = "https://www.youtube.com/watch?v=dQw4w9WgXcQ"
+        func lend(_ track: String?, _ reportURL: String = report, age: TimeInterval = 20, cast: String) -> String? {
+            YouTubeAudioTrack.fromReport(track: track, reportURL: reportURL, reportedAt: now.addingTimeInterval(-age),
+                                         castURL: cast, now: now)
+        }
+        // same video id (another URL form, a start time) → the track is used
+        #expect(lend("ru.3", cast: url) == "ru.3")
+        #expect(lend("ru.3", cast: "https://youtu.be/dQw4w9WgXcQ") == "ru.3")
+        // another video → not used
+        #expect(lend("ru.3", cast: "https://www.youtube.com/watch?v=other000000") == nil)
+        // a stale report → not used
+        #expect(lend("ru.3", age: YouTubeAudioTrack.reportMaxAge + 1, cast: url) == nil)
+        #expect(lend("ru.3", age: 179, cast: url) == "ru.3")
+        // no track reported, a bad id, not YouTube at all → nothing
+        #expect(lend(nil, cast: url) == nil)
+        #expect(lend("und", cast: url) == nil)
+        #expect(lend("ru.3", "https://example.com/page", cast: "https://example.com/page") == nil)
+        #expect(lend("ru.3", cast: "https://example.com/v.mp4") == nil)
+    }
+
     @Test func dialScreenID() {
         let running = """
         <?xml version="1.0" encoding="UTF-8"?>

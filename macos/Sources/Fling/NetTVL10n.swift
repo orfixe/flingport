@@ -35,7 +35,7 @@ enum NetTVRU {
     static let patterns: [(NSRegularExpression, String)] = [
         (#"^(LG|Roku|Philips|Panasonic) · not allowed on the TV$"#, "$1 · ТВ не разрешил подключение"),
         (#"^(LG|Roku|Philips|Panasonic) · the TV doesn't answer$"#, "$1 · ТВ не отвечает"),
-        (#"^No Samsung, LG, Roku, Philips or Panasonic answers at (.+)\. Google TV and Chromecast are found on the network by themselves\.$"#,
-         "По адресу $1 не отвечает ни Samsung, ни LG, Roku, Philips или Panasonic. Google TV и Chromecast находятся в сети сами."),
+        (#"^No Samsung, LG, Roku, Philips, Panasonic, Kodi, Fire TV or DLNA renderer answers at (.+)\. Google TV and Chromecast are found on the network by themselves\.$"#,
+         "По адресу $1 не отвечает ни Samsung, ни LG, Roku, Philips, Panasonic, Kodi, Fire TV или DLNA-плеер. Google TV и Chromecast находятся в сети сами."),
     ].map { (try! NSRegularExpression(pattern: $0.0), $0.1) }
 }
