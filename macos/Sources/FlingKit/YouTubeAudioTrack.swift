@@ -19,6 +19,23 @@ public enum YouTubeAudioTrack {
         return id
     }
 
+    /// A tab report older than this is not trusted for a track (the extension's heartbeat is
+    /// 1 min; PortServices.BrowserTab.fresh uses the same 3 minutes).
+    public static let reportMaxAge: TimeInterval = 180
+
+    /// Port: "Cast this tab" / ⌃⌥⌘C read Safari / Chrome over AppleScript, which can't see the
+    /// player's audio track. The extension's last tab report (already checked by `pick`) lends
+    /// its track when it is recent and about the same YouTube video as the tab being cast.
+    public static func fromReport(track: String?, reportURL: String, reportedAt: Date,
+                                  castURL: String, now: Date = Date(),
+                                  maxAge: TimeInterval = reportMaxAge) -> String? {
+        guard let track, isTrackID(track),
+              now.timeIntervalSince(reportedAt) < maxAge, now.timeIntervalSince(reportedAt) > -5,
+              let reported = URLClassifier.youTubeVideoID(reportURL),
+              let cast = URLClassifier.youTubeVideoID(castURL), reported == cast else { return nil }
+        return track
+    }
+
     /// 1–40 of A–Z a–z 0–9 _ . - and not "und" (the player's "undetermined").
     public static func isTrackID(_ s: String) -> Bool {
         guard (1...40).contains(s.count), s != "und" else { return false }
