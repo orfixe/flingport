@@ -10,6 +10,16 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added
+- macOS: an error offers its fix in place, as a button in the error line: "Retry", "Reconnect", "Pair again", or "Choose TV" (a menu of the known TVs), chosen from the kind of error. Checked only through tests and CI, not on a real TV from a Mac.
+
+### Changed
+- macOS: after the TV drops the remote (it slept, its remote service restarted) Flingport connects again by itself (1, 2, 4 … 30 s, until the TV is up, another TV is chosen or the TV no longer accepts this Mac); keys pressed meanwhile wait up to 2 s instead of erroring, and an older one is not sent late; after 5 s of "Connecting…" a "Reconnect" button shows. The footer dot, the remote's title and the error line now say the same thing. Checked only through tests and CI, not on a real TV.
+- macOS: the pairing code field takes only 0–9 and A–F (O becomes 0, lower case is upper-cased); a wrong code keeps the pairing open, so the same code on the TV stays valid to fix the typo. Checked only through tests and CI.
+
+### Fixed
+- macOS: live "Type on TV" sent the whole field at every letter, which a TV adds to what it has ("c", "ca", "cat" would become "ccacat" now that the text arrives); only the change goes now, letter by letter, and a deleted letter is deleted on the TV. Return is the TV's Enter. Flingport's keyboard on the TV over ADB still gets the whole field (it sets it). Checked only through tests and CI, not on a real TV.
+
 ## [0.10.8] - 2026-12-05
 
 ### Added

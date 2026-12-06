@@ -49,6 +49,13 @@ public final class AppState: ObservableObject {
     private var keyHold: Task<Void, Never>?
     private var keyRelease: Task<Void, Never>?
     private var keyDown: Int32?
+    /// Port: the Android TV remote session (AppState+Link.swift): up, connecting again, idle.
+    @Published public internal(set) var tvLinkPhase: TVLinkPhase = .idle
+    lazy var atvLink: ATVReconnector = {
+        let r = ATVReconnector()
+        r.onPhase = { [weak self] in self?.tvLinkPhase = $0 }
+        return r
+    }()
     /// True while the Mac microphone is streaming to the TV's voice search.
     @Published public private(set) var tvVoiceActive = false
     /// Port: which known TVs answer right now (ip → online); absent = not checked yet.
@@ -329,6 +336,7 @@ public final class AppState: ObservableObject {
         lastError = nil
         // Port: a retry wait for the previous TV ends now; the choice survives a restart.
         await atv?.stopReconnecting()
+        if atvLink.host != device.ip { atvLink.stop() }      // port: reconnecting by itself (AppState+Link)
         switchAdvisor.reset()
         suggestedDevice = nil
         deviceMemory?.save(selected: device, known: devices)
@@ -438,10 +446,15 @@ public final class AppState: ObservableObject {
     public func submitTVPIN(_ pin: String) async {
         guard let atv else { return }
         tvPairing = .verifying
+        if lastError == TVConnectionText.wrongPIN { lastError = nil }
         do {
             try await atv.finishPairing(pin: pin)
             tvPairing = .idle
             refreshTVPaired()
+        } catch where TVPairingCode.keepsPairingOpen(after: error) {
+            // port: the same code on the TV is still valid — the field stays to fix a typo
+            tvPairing = .waitingForPIN
+            lastError = TVConnectionText.wrongPIN
         } catch {
             tvPairing = .failed(Self.atvMessage(error) ?? TVConnectionText.generic)
         }
@@ -450,6 +463,7 @@ public final class AppState: ObservableObject {
     public func cancelTVPairing() async {
         await atv?.cancelPairing()
         tvPairing = .idle
+        if lastError == TVConnectionText.wrongPIN { lastError = nil }
     }
 
     public func toggleTVPower() async {
@@ -576,15 +590,17 @@ public final class AppState: ObservableObject {
         await tvVolumeTask?.value
     }
 
-    public func sendTVText(_ text: String) async {
+    /// Port: `wholeField` — what the TV's field should hold in all (live typing sends only the
+    /// change); Flingport's keyboard over ADB gets that, as it sets the whole field.
+    public func sendTVText(_ text: String, wholeField: String? = nil) async {
         guard !text.isEmpty else { return }
         if isSamsungSelected { samsungText(text); return }
         if isNetTVSelected { netTV?.text(text); return }
         // No paired remote but ADB works: Flingport's keyboard on the TV (any alphabet)
-        if !tvPaired, let adbTypeText, await adbTypeText(text) { return }
+        if !tvPaired, let adbTypeText, await adbTypeText(wholeField ?? text) { return }
         let failure = await sendATV { atv, host in try await atv.sendText(text, host: host) }
         // Port: the text certainly didn't go over the remote and ADB works — it goes over ADB, no error shown.
-        if let failure, TVConnectionText.remoteIsDown(failure), let adbTypeText, await adbTypeText(text) {
+        if let failure, TVConnectionText.remoteIsDown(failure), let adbTypeText, await adbTypeText(wholeField ?? text) {
             lastError = nil
         }
     }
@@ -671,6 +687,7 @@ public final class AppState: ObservableObject {
             // Port: the TV forgot this Mac (mark dropped) → the panel shows "Pair with TV".
             if case ATVError.tlsHandshakeFailed = error { refreshTVPaired() }
             if case ATVError.notPaired = error { refreshTVPaired() }
+            atvLinkDropped(after: error)             // port: connects again by itself (AppState+Link)
             return error
         }
     }
@@ -722,14 +739,14 @@ public final class AppState: ObservableObject {
     }
 
     private func atvSessionConnected() {
-        if lastError == TVConnectionText.reconnecting { lastError = nil }
         if !tvPaired { refreshTVPaired() }
+        atvLinkUp()                                  // port: clears link errors (AppState+Link)
         if let ip = selectedDevice?.ip { tvOnline[ip] = true }
     }
 
     /// The TV pushes power flips over the open session; without this the row
     /// label would update only after a toggle sent from here.
-    private func watchATVEvents() {
+    func watchATVEvents() {
         guard atvEvents == nil, let atv else { return }
         atvEvents = Task { [weak self] in
             for await event in await atv.events() {
@@ -745,6 +762,7 @@ public final class AppState: ObservableObject {
                         if s.tvVolumeTarget == level { s.tvVolumeTarget = nil }
                     }
                 case .disconnected:
+                    self?.atvLinkDropped()           // port: the TV dropped the session
                     self?.tvVolume = nil
                     self?.tvVolumeTarget = nil
                     self?.tvIsOn = nil

@@ -33,14 +33,7 @@ struct PanelView: View {
                     ADBSection(adb: ADBGlue.shared, state: state)   // port: ADB (ADBView.swift)
                     if state.isSamsungSelected { SamsungRows(state: state) }   // port: Smart View
                     if state.isNetTVSelected { NetTVRows(state: state) }       // port: LG / Roku / Philips / Panasonic
-                    if let error = state.lastError {
-                        // Port: errors red, "…in progress" notes grey (as on Windows / Linux)
-                        Text(tr(error))
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(TVConnectionText.isProgressNote(error) ? Color.secondary : Color.red)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 14).padding(.vertical, 4)
-                    }
+                    TVStatusLine(state: state)    // port: the error with its fix in place (TVStatusUI.swift)
                     Separator()
                     LiveRows(state: state)        // port: TV screen (scrcpy), LiveUI.swift
                     Separator()
