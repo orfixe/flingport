@@ -10,6 +10,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Fixed
+- macOS: when an Android TV / Google TV no longer trusts this Mac, the remote now says so and offers "Pair with TV" instead of "Couldn't reach the TV (-9825: misc. bad security)". Under TLS 1.3 the TV's certificate rejection arrives only after the connection looks ready; it now gets the same 2/4/6 s retries before the pairing mark is dropped, and no longer switches voice off. Checked on a real Android TV box with a certificate it never paired: the connection comes up, the TV then sends -9825, and the panel now asks to pair instead of saying the TV is off. Same fix sent to upstream Fling (tatianathevisionary/fling#9).
+
 ## [0.10.8] - 2026-12-05
 
 ### Added
