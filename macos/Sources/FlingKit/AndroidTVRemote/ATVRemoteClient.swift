@@ -201,6 +201,7 @@ public actor ATVRemoteClient {
     public func sendText(_ text: String) async throws {
         guard isConnected, let connection else { throw ATVError.notConnected }
         guard !text.isEmpty else { throw ATVError.invalidText }
+        ATVLog.shared.log("remote", "send ime edit (\(text.unicodeScalars.count) chars) counter=\(imeCounter) field=\(imeFieldCounter)")
         try await connection.send(ATVRemoteMessage.imeBatchEdit(text: text,
                                                                 imeCounter: imeCounter,
                                                                 fieldCounter: imeFieldCounter))
@@ -340,6 +341,9 @@ public actor ATVRemoteClient {
         if let counter = message.imeCounter, message.imeFromKeyInject || counter > imeCounter { imeCounter = counter }
         if let v = message.volume { emit(.volumeChanged(level: v.level, max: v.max, muted: v.muted)) }
         if let fieldCounter = message.imeFieldCounter, message.imeFromKeyInject || fieldCounter > imeFieldCounter { imeFieldCounter = fieldCounter }
+        if message.imeCounter != nil || message.imeFieldCounter != nil {
+            ATVLog.shared.log("remote", "recv ime counter=\(message.imeCounter.map(String.init) ?? "-") field=\(message.imeFieldCounter.map(String.init) ?? "-") → now \(imeCounter)/\(imeFieldCounter)")
+        }
         if let sessionId = message.voiceBeginSessionId, let cont = voiceBeginContinuation {
             voiceBeginContinuation = nil
             voiceTimeoutTask?.cancel()
