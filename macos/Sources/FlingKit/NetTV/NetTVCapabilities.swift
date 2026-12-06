@@ -57,4 +57,9 @@ public extension NetTVKind {
         case .firetv: return [.dpad, .text, .apps, .volumeKeys, .transport, .seek, .cast, .power]
         }
     }
+
+    /// Text sent to this TV becomes its whole field instead of being added to it: Kodi's
+    /// Input.SendText, Flingport's keyboard on a Fire TV. Live typing sends such a TV the
+    /// whole field each time (`AppState.liveTypingSetsWholeField`).
+    var textSetsWholeField: Bool { self == .kodi || self == .firetv }
 }

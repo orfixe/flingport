@@ -30,6 +30,8 @@ public final class NetTVHub {
     private var philipsRange: [String: (Int, Int)] = [:]
     private var appsOf: [String: [NetTVApp]]
     private var failedAt: [String: Date] = [:]
+    /// Each TV's last command (`send`): the next one waits for it.
+    private var sending: [String: Task<Void, Never>] = [:]
     private var offAt: [String: Date] = [:]
     private var liveText = ""
     /// Panasonic: the next play / pause press pauses (NetTVProto.vieraKey).
@@ -333,10 +335,14 @@ public final class NetTVHub {
     }
 
     /// One command; no answer makes the remote "not answering" (keys in the next 3 s don't each wait).
+    /// A TV's commands go one after the other, in the order given: Return after typed text
+    /// waits until the text is in (a Fire TV first switches its keyboard).
     @discardableResult
     func send(_ tv: NetTV, _ work: @escaping () async throws -> Void) -> Bool {
         if let f = failedAt[tv.ip], Date().timeIntervalSince(f) < 3 { return false }
-        Task { [weak self] in
+        let previous = sending[tv.ip]
+        sending[tv.ip] = Task { [weak self] in
+            await previous?.value
             do {
                 try await work()
                 guard let self, self.current?.ip == tv.ip else { return }
@@ -351,6 +357,9 @@ public final class NetTVHub {
         }
         return true
     }
+
+    /// Waits until the commands given to this TV so far have gone (tests).
+    func flushSending(_ ip: String) async { await sending[ip]?.value }
 
     private func post(_ tv: NetTV, _ path: String) async throws { _ = try await NetTVNet.http("POST", base(tv) + path, body: "") }
 
@@ -440,6 +449,13 @@ public final class NetTVHub {
         case .philips, .viera: onMessage?(NetTVText.noText)
         case .kodi, .dlna, .firetv: send(tv) { if let line = try await self.media.text(tv, s) { self.onMessage?(line) } }
         }
+    }
+
+    /// Live typing on a TV whose text sets its whole field (`NetTVKind.textSetsWholeField`):
+    /// the field becomes exactly `s`, an empty `s` clears it.
+    public func setField(_ s: String) {
+        guard let tv = current, tv.kind.textSetsWholeField else { return }
+        send(tv) { if let line = try await self.media.text(tv, s) { self.onMessage?(line) } }
     }
 
     /// An app from the panel's grid: by its link (YouTube, Netflix…), else by its name in the TV's own list.

@@ -89,9 +89,10 @@ extension AppState {
     // MARK: - live typing
 
     /// Live typing sets the TV's whole field: Flingport's keyboard on the TV over ADB, used
-    /// while the network remote isn't paired.
+    /// while the network remote isn't paired; Kodi and a Fire TV (NetTV), whose text sets the field.
     public var liveTypingSetsWholeField: Bool {
-        !isSamsungSelected && !isNetTVSelected && !tvPaired && adbTypeText != nil
+        if netTVTypingSetsWholeField { return true }
+        return !isSamsungSelected && !isNetTVSelected && !tvPaired && adbTypeText != nil
     }
 
     /// One step of live typing (see `LiveTyping`); `field` is the whole text typed so far.
@@ -102,6 +103,7 @@ extension AppState {
         case .insert(let text):
             await sendTVText(text, wholeField: field)
         case .setField(let text):
+            if netTVTypingSetsWholeField { netTV?.setField(text); return }
             if let adbTypeText, await adbTypeText(text) { return }
             if !text.isEmpty { await sendTVText(text) }
         }
