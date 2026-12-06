@@ -8205,7 +8205,8 @@ class Panel(QWidget):
         self.switch.setStyleSheet(f"QToolButton{{border:none;color:{Theme.css(T.accent)};background:transparent}}"
                                   "QToolButton::menu-indicator{image:none}")
         # the TV chooser window: searches at once, with an animation and a card per TV
-        self.switch.clicked.connect(self._picker_toggle)
+        # clicked passes checked=False, which _picker_toggle reads as "close".
+        self.switch.clicked.connect(lambda: self._picker_toggle())
         self.ts_note = label("", 10.5, T.fg_a(0.5))   # "via Tailscale · 38 ms" for a tailnet TV
         self.ts_note.hide()
         ft.addWidget(self.dot)
