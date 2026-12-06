@@ -10,6 +10,12 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added
+- macOS: Kodi as a TV of its own, as on the PC: found on the network (JSON-RPC over HTTP, port 8080, or through Kodi's own DLNA renderer), arrows, OK, Back, Home, typing, volume slider and mute, play / pause, seek, links and files in Kodi's player, YouTube through Kodi's YouTube add-on, and what Kodi plays now (title, show or artist, time) under the remote. When Kodi's web server asks for a login, the panel asks once and keeps it in the Keychain. Checked only through tests/CI; not tried with a real Kodi.
+- macOS: any other DLNA / UPnP MediaRenderer (Hisense, TCL, Sharp, a receiver) as a TV of its own when nothing else answers at its address; players on a PC, phone or NAS (Windows Media Player, VLC, BubbleUPnP, Plex, Synology …) are not listed, as on the PC. Files and direct links over AVTransport, play / pause / stop and ±10 s seek, volume and mute over RenderingControl (no volume control when the renderer has none), what it plays now. Checked only through tests/CI; not tried with a real DLNA renderer.
+- macOS: an Amazon Fire TV (its DIAL answer names Amazon, or by IP what the box says over ADB) is listed as "Fire TV" and driven over ADB: keys, typing, apps (YouTube and Prime Video under Amazon's packages), links, power. Until ADB is on, the panel names Fire TV's "ADB debugging" switch. Checked only through tests/CI; not tried with a real Fire TV.
+- macOS: each network TV shows only the remote blocks it can use (a DLNA renderer has no arrows, apps or keyboard but play / pause / stop / seek keys; Philips and Panasonic no keyboard; Kodi no app tiles).
+
 ## [0.10.8] - 2026-12-05
 
 ### Added
