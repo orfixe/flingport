@@ -35,7 +35,8 @@ public enum BehindBox {
         /// Maker, model and the like, to match a CEC maker in.
         public var about: String
         public var way: Way
-        /// Philips: the JointSpace API version. LG: the id its key is kept under.
+        /// Philips: the JointSpace API version. LG: the id its key is kept under; Samsung: its
+        /// remote token's key (`SamsungTV.tokenKey`).
         public var api = 1
         public var keyID = ""
 
@@ -54,7 +55,11 @@ public enum BehindBox {
     /// Fire TV and renderers without RenderingControl never.
     public static func candidates(samsung: [SamsungTV], netTVs: [NetTV], renderer: (String) -> DLNARenderer?,
                                   webosKeys: [String: String]) -> [Candidate] {
-        var out = samsung.map { Candidate(host: $0.ip, name: $0.name, about: "Samsung \($0.model)", way: .samsung) }
+        var out = samsung.map { tv in
+            var c = Candidate(host: tv.ip, name: tv.name, about: "Samsung \(tv.model)", way: .samsung)
+            c.keyID = tv.tokenKey
+            return c
+        }
         for tv in netTVs {
             var c = Candidate(host: tv.ip, name: tv.name, about: "\(tv.kind.maker) \(tv.model)", way: .upnp)
             switch tv.kind {
@@ -121,10 +126,67 @@ public enum BehindBox {
     }
 }
 
+/// Port: a Samsung's own remote (WebSocket) for its volume keys, when RenderingControl won't
+/// set its level. Only with a token the TV gave before; `pair` asks the TV ("Allow?").
+@MainActor
+public protocol SamsungVolumeKeys: AnyObject {
+    var onChange: (() -> Void)? { get set }
+    func hasToken(_ tokenKey: String) -> Bool
+    /// One key (KEY_VOLUP / KEY_VOLDOWN / KEY_MUTE); false: no link to that TV.
+    func press(_ key: String, host: String, tokenKey: String) async -> Bool
+    func pair(host: String, tokenKey: String, name: String)
+    /// The TV shows "Allow?" for this Mac now.
+    func asking(_ host: String) -> Bool
+}
+
+/// The real one: a SamsungRemote of its own (the panel's stays with the chosen TV), tokens
+/// where the Samsung remote keeps them.
+@MainActor
+final class SamsungKeyLink: SamsungVolumeKeys {
+    var onChange: (() -> Void)?
+    private let tokens: SamsungTokenStore
+    private let remote: SamsungRemote
+
+    init(tokens: SamsungTokenStore = DefaultsSamsungTokens()) {
+        self.tokens = tokens
+        remote = SamsungRemote(tokens: tokens)
+        remote.onState = { [weak self] _ in self?.onChange?() }
+    }
+
+    func hasToken(_ tokenKey: String) -> Bool { !(tokens.token(for: tokenKey) ?? "").isEmpty }
+
+    func press(_ key: String, host: String, tokenKey: String) async -> Bool {
+        guard hasToken(tokenKey) else { return false }          // never "Allow?" from a key
+        if remote.tv?.ip != host || [.off, .error, .denied].contains(remote.state) {
+            remote.connect(tv(host, tokenKey, ""))
+        }
+        for _ in 0..<40 where remote.state != .ready {
+            if [.error, .denied].contains(remote.state) { return false }
+            try? await Task.sleep(for: .milliseconds(100))
+        }
+        return remote.key(key)
+    }
+
+    func pair(host: String, tokenKey: String, name: String) {
+        remote.connect(tv(host, tokenKey, name))
+    }
+
+    func asking(_ host: String) -> Bool { remote.tv?.ip == host && remote.state == .waiting }
+
+    private func tv(_ host: String, _ tokenKey: String, _ name: String) -> SamsungTV {
+        SamsungTV(ip: host, name: name, model: "", mac: tokenKey == host ? "" : tokenKey)
+    }
+}
+
 /// Port: the volume of a TV / receiver behind the box (`BehindBox.Candidate`), over its own
 /// network remote: its level read and set, − / 🔇 / +. Nothing but the volume goes there, and
 /// the TV chosen in the panel stays chosen. One request at a time per TV, the newest level last
 /// (a drag asks many times).
+///
+/// RenderingControl may read the level and refuse to set it (many Samsung Tizen sets answer
+/// SetVolume with UPnP fault 501 outside a DLNA session): that is remembered per TV for the
+/// session. A Samsung then steps KEY_VOLUP / KEY_VOLDOWN over its own remote when it gave this
+/// Mac a token; without one its level is only shown (`canSet` false) until it is allowed.
 @MainActor
 public final class BehindBoxVolume {
     /// One HTTP request (tests catch them; nothing in the tests reaches a real TV).
@@ -145,15 +207,52 @@ public final class BehindBoxVolume {
     private var busy: Set<String> = []
     private var readAt: [String: Date] = [:]
     private var lg: WebOSSession?
+    /// RenderingControl refused SetVolume here (this session).
+    private var upnpSetFails: Set<String> = []
+    /// A Samsung's SetVolume was tried once with the level it has (nothing changes).
+    private var probed: Set<String> = []
+    /// What the TV said last / where the key steps have taken it (not the slider's wish).
+    private var real: [String: Int] = [:]
+    private let samsungKeys: SamsungVolumeKeys
+    private let stepGap: Duration
 
     init(send: ((Request) async throws -> String)? = nil,
          findRenderer: ((String) async -> DLNARenderer?)? = nil,
-         webosKeys: (() -> [String: String])? = nil) {
+         webosKeys: (() -> [String: String])? = nil,
+         samsungKeys: SamsungVolumeKeys? = nil, stepGap: Duration = .milliseconds(90)) {
+        self.samsungKeys = samsungKeys ?? SamsungKeyLink()
+        self.stepGap = stepGap
         self.send = send ?? { r in
             try await NetTVNet.text(r.method, r.url, body: r.body, type: r.type, headers: r.headers, timeout: 3)
         }
         self.findRenderer = findRenderer ?? { ip in await MediaTVDriver.findRenderer(ip: ip, ssdp: []) }
         self.keys = webosKeys ?? { (UserDefaults.standard.dictionary(forKey: NetTVHub.keysKey) as? [String: String]) ?? [:] }
+        self.samsungKeys.onChange = { [weak self] in self?.onChange?() }
+    }
+
+    /// Its level can be set from here (else it is only shown). Not known yet counts as yes.
+    public func canSet(_ c: BehindBox.Candidate) -> Bool {
+        switch c.way {
+        case .samsung: return !upnpSetFails.contains(c.host) || samsungKeys.hasToken(c.keyID)
+        case .upnp, .viera: return !upnpSetFails.contains(c.host)
+        case .philips, .webos, .roku: return true
+        }
+    }
+
+    /// A Samsung that could be allowed to take its volume keys (no token yet).
+    public func canPair(_ c: BehindBox.Candidate) -> Bool { c.way == .samsung && !samsungKeys.hasToken(c.keyID) }
+
+    /// Starts the Samsung's own pairing: the TV shows "Allow?"; once allowed, its keys set the level.
+    public func pair(_ c: BehindBox.Candidate) {
+        guard c.way == .samsung else { return }
+        samsungKeys.pair(host: c.host, tokenKey: c.keyID, name: c.name)
+    }
+
+    public func asking(_ c: BehindBox.Candidate) -> Bool { c.way == .samsung && samsungKeys.asking(c.host) }
+
+    /// The Samsung goes by its keys: RenderingControl refused and it gave this Mac a token.
+    private func byKeys(_ c: BehindBox.Candidate) -> Bool {
+        c.way == .samsung && upnpSetFails.contains(c.host) && samsungKeys.hasToken(c.keyID)
     }
 
     /// Reads its level (not more often than every 4 s unless `force`).
@@ -168,6 +267,11 @@ public final class BehindBoxVolume {
             if let x = try? await soap(r.rc, DLNAProto.getVolume(r)), let v = NetTVProto.volumeOf(x) {
                 let m = (try? await soap(r.rc, DLNAProto.getMute(r))).map(DLNAProto.muted) ?? false
                 got = TVVolume(level: v, max: 100, muted: m)
+                real[c.host] = v
+                // a Samsung: may it be set? Asked once with the level it has, so nothing moves
+                if c.way == .samsung, probed.insert(c.host).inserted {
+                    do { try await soap(r.rc, DLNAProto.setVolume(r, v)) } catch is NetTVNet.Refused { refused(c) } catch {}
+                }
             }
         case .philips:
             if let x = try? await send(Request(method: "GET", url: philips(c) + "audio/volume", body: nil, type: nil, headers: [:])),
@@ -190,7 +294,7 @@ public final class BehindBoxVolume {
         let v = max(0, min(100, level))
         if let old = levels[c.host] { levels[c.host] = TVVolume(level: v, max: 100, muted: old.muted); onChange?() }
         if c.way == .webos { session(c).call(NetTVProto.uriSetVolume, ["volume": v]); return }
-        guard c.way != .roku else { return }
+        guard c.way != .roku, canSet(c) else { return }
         wanted[c.host] = v
         guard !busy.contains(c.host) else { return }
         busy.insert(c.host)
@@ -212,8 +316,18 @@ public final class BehindBoxVolume {
     private func put(_ c: BehindBox.Candidate, _ v: Int) async throws {
         switch c.way {
         case .samsung, .viera, .upnp:
-            guard let r = await rc(c) else { throw URLError(.cannotFindHost) }
-            try await soap(r.rc, DLNAProto.setVolume(r, v))
+            if !upnpSetFails.contains(c.host) {
+                guard let r = await rc(c) else { throw URLError(.cannotFindHost) }
+                do {
+                    try await soap(r.rc, DLNAProto.setVolume(r, v))
+                    real[c.host] = v
+                    return
+                } catch is NetTVNet.Refused {
+                    refused(c)                            // a UPnP fault: it reads, it doesn't set
+                }
+            }
+            guard byKeys(c) else { throw URLError(.userCancelledAuthentication) }
+            try await step(c, toward: v)
         case .philips:
             let range = philipsRange[c.host] ?? (0, 60)
             _ = try await send(Request(method: "POST", url: philips(c) + "audio/volume",
@@ -223,9 +337,44 @@ public final class BehindBoxVolume {
         }
     }
 
+    private func refused(_ c: BehindBox.Candidate) {
+        guard upnpSetFails.insert(c.host).inserted else { return }
+        onChange?()
+    }
+
+    /// A Samsung's level by its own keys, one step a key, toward the newest level asked.
+    private func step(_ c: BehindBox.Candidate, toward first: Int) async throws {
+        var now: Int
+        if let r = real[c.host] { now = r } else {
+            guard let r = await rc(c), let x = try? await soap(r.rc, DLNAProto.getVolume(r)),
+                  let v = NetTVProto.volumeOf(x) else { throw URLError(.cannotConnectToHost) }
+            now = v
+        }
+        for _ in 0..<100 {
+            let target = wanted[c.host] ?? first
+            guard target != now else { break }
+            let up = target > now
+            guard await samsungKeys.press(up ? "KEY_VOLUP" : "KEY_VOLDOWN", host: c.host, tokenKey: c.keyID) else {
+                throw URLError(.cannotConnectToHost)
+            }
+            now += up ? 1 : -1
+            real[c.host] = now
+            try? await Task.sleep(for: stepGap)
+        }
+    }
+
     /// − / 🔇 / + (ATVKeyCode.volumeDown / volumeMute / volumeUp).
     public func key(_ c: BehindBox.Candidate, _ code: Int32) async {
         let up = code == ATVKeyCode.volumeUp, mute = code == ATVKeyCode.volumeMute
+        if byKeys(c) {
+            let k = mute ? "KEY_MUTE" : up ? "KEY_VOLUP" : "KEY_VOLDOWN"
+            if await samsungKeys.press(k, host: c.host, tokenKey: c.keyID), !mute, let r = real[c.host] {
+                real[c.host] = max(0, min(100, r + (up ? 1 : -1)))
+            }
+            await refresh(c, force: true)
+            return
+        }
+        guard canSet(c) || mute else { return }
         switch c.way {
         case .roku:
             guard let k = NetTVProto.rokuKey(code) else { return }

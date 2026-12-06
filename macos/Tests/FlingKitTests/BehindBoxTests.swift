@@ -138,13 +138,150 @@ struct BehindBoxTests {
     @MainActor final class Wire {
         var sent: [BehindBoxVolume.Request] = []
         var answer: (BehindBoxVolume.Request) -> String = { _ in "" }
+        /// A UPnP fault (HTTP 500 with errorCode 501 "Action Failed", as a Tizen Samsung answers SetVolume).
+        var faultOnSet = false
+        var level = 8
+        func sets() -> [BehindBoxVolume.Request] { sent.filter { $0.body?.contains("SetVolume") == true } }
     }
 
-    @MainActor private func volume(_ wire: Wire, renderer r: DLNARenderer? = nil) -> BehindBoxVolume {
+    /// The Samsung's own remote, caught: its token, the keys pressed, the pairing asked.
+    @MainActor final class Keys: SamsungVolumeKeys {
+        var onChange: (() -> Void)?
+        var token = false
+        var pressed: [String] = []
+        var paired: String?
+        func hasToken(_ tokenKey: String) -> Bool { token }
+        func press(_ key: String, host: String, tokenKey: String) async -> Bool {
+            guard token else { return false }
+            pressed.append(key)
+            await Task.yield()
+            return true
+        }
+        func pair(host: String, tokenKey: String, name: String) { paired = host }
+        func asking(_ host: String) -> Bool { paired == host && !token }
+    }
+
+    @MainActor private func volume(_ wire: Wire, renderer r: DLNARenderer? = nil, keys: Keys? = nil) -> BehindBoxVolume {
         BehindBoxVolume(send: { req in
             await MainActor.run { wire.sent.append(req) }
+            let fault = await MainActor.run { wire.faultOnSet && req.body?.contains("SetVolume") == true }
+            if fault { throw NetTVNet.Refused(status: 500) }
             return await MainActor.run { wire.answer(req) }
-        }, findRenderer: { _ in r }, webosKeys: { [:] })
+        }, findRenderer: { _ in r }, webosKeys: { [:] }, samsungKeys: keys ?? Keys(), stepGap: .zero)
+    }
+
+    private var samsungRC: DLNARenderer {
+        renderer(maker: "Samsung Electronics", name: "Demo Living Room", rc: "http://192.0.2.20:9197/upnp/control/RenderingControl1")
+    }
+
+    /// A Samsung that reads its level (8) and refuses SetVolume, as a Tizen set does.
+    @MainActor private func tizen(_ wire: Wire) {
+        wire.faultOnSet = true
+        wire.answer = { req in
+            if req.body?.contains("GetVolume") == true { return "<CurrentVolume>\(wire.level)</CurrentVolume>" }
+            if req.body?.contains("GetMute") == true { return "<CurrentMute>0</CurrentMute>" }
+            return ""
+        }
+    }
+
+    private var samsungCandidate: BehindBox.Candidate {
+        BehindBox.candidates(samsung: [samsung], netTVs: [], renderer: { _ in nil }, webosKeys: [:])[0]
+    }
+
+    @MainActor @Test func aSamsungThatRefusesSetVolumeWithNoTokenIsOnlyShown() async {
+        let wire = Wire()
+        tizen(wire)
+        let keys = Keys()
+        let v = volume(wire, renderer: samsungRC, keys: keys)
+        let c = samsungCandidate
+        #expect(c.keyID == "192.0.2.20", "no MAC: its token is kept by address")
+        #expect(v.canSet(c), "not known yet")
+        await v.refresh(c)
+        #expect(v.levels["192.0.2.20"]?.level == 8)
+        #expect(wire.sets().first?.body?.contains("<DesiredVolume>8</DesiredVolume>") == true,
+                "asked once with the level it has: nothing moves")
+        #expect(!v.canSet(c) && v.canPair(c))
+        // a slider would do nothing: nothing more is sent, no key, no "Allow?" on the TV
+        let before = wire.sent.count
+        v.set(c, 30)
+        await v.key(c, ATVKeyCode.volumeUp)
+        for _ in 0..<50 { await Task.yield() }
+        #expect(wire.sets().count == 1 && keys.pressed.isEmpty && keys.paired == nil)
+        #expect(wire.sent.count == before)
+        // the chain: the box stays the main one, the TV's level shown under it
+        var f = AudioChain.facts(name: "Demo Box", reported: TVVolume(level: 15, max: 15, muted: false),
+                                 cec: boxCEC(tvVendor: 0x0000F0), levelHeld: false)
+        f.tvHost = c.host; f.tvName = "Demo Living Room"; f.tvLevel = 8; f.tvReadOnly = true
+        let chain = AudioChain.decide(f)
+        #expect(chain.hops.map(\.kind) == [.box, .tv])
+        #expect(chain.main?.via == .device && chain.main?.known == true)
+        #expect(chain.others.first?.readOnly == true && chain.others.first?.percent == 8)
+        // allowed: the TV asks, then its keys set the level
+        v.pair(c)
+        #expect(keys.paired == "192.0.2.20" && v.asking(c))
+        keys.token = true
+        #expect(v.canSet(c) && !v.canPair(c))
+    }
+
+    @MainActor @Test func aSamsungWithATokenStepsItsVolumeKeys() async {
+        let wire = Wire()
+        tizen(wire)
+        let keys = Keys()
+        keys.token = true
+        let v = volume(wire, renderer: samsungRC, keys: keys)
+        let c = samsungCandidate
+        await v.refresh(c)                                   // GetVolume 8, SetVolume refused
+        #expect(v.canSet(c))
+        wire.level = 11                                      // what it has after the steps
+        v.set(c, 11)
+        for _ in 0..<500 where keys.pressed.count < 3 { await Task.yield() }
+        for _ in 0..<200 { await Task.yield() }
+        #expect(keys.pressed == ["KEY_VOLUP", "KEY_VOLUP", "KEY_VOLUP"])
+        #expect(wire.sets().count == 1, "RenderingControl isn't asked again this session")
+        // the TV is asked what it has after the steps
+        #expect(wire.sent.last?.body?.contains("GetMute") == true || wire.sent.last?.body?.contains("GetVolume") == true)
+
+        // the newest level wins while the keys go
+        keys.pressed.removeAll()
+        v.set(c, 20)
+        for _ in 0..<500 where keys.pressed.count < 2 { await Task.yield() }
+        v.set(c, 9)
+        for _ in 0..<2000 { await Task.yield() }
+        let ups = keys.pressed.filter { $0 == "KEY_VOLUP" }.count, downs = keys.pressed.filter { $0 == "KEY_VOLDOWN" }.count
+        #expect(11 + ups - downs == 9, "ends at the newest level: \(keys.pressed)")
+
+        // − 🔇 + are the Samsung's own keys
+        keys.pressed.removeAll()
+        await v.key(c, ATVKeyCode.volumeDown)
+        await v.key(c, ATVKeyCode.volumeMute)
+        await v.key(c, ATVKeyCode.volumeUp)
+        #expect(keys.pressed == ["KEY_VOLDOWN", "KEY_MUTE", "KEY_VOLUP"])
+    }
+
+    @MainActor @Test func aSamsungThatSetsOverUPnPKeepsIt() async {
+        let wire = Wire()
+        wire.answer = { req in req.body?.contains("GetVolume") == true ? "<CurrentVolume>8</CurrentVolume>" : "" }
+        let keys = Keys()
+        keys.token = true
+        let v = volume(wire, renderer: samsungRC, keys: keys)
+        let c = samsungCandidate
+        await v.refresh(c)
+        v.set(c, 12)
+        for _ in 0..<500 where !wire.sets().contains(where: { $0.body?.contains(">12<") == true }) { await Task.yield() }
+        #expect(wire.sets().contains { $0.body?.contains("<DesiredVolume>12</DesiredVolume>") == true })
+        #expect(keys.pressed.isEmpty, "no keys when RenderingControl sets it")
+    }
+
+    @MainActor @Test func aReceiverThatRefusesSetVolumeIsOnlyRead() async {
+        let wire = Wire()
+        tizen(wire)
+        let v = volume(wire, renderer: renderer(maker: "Denon", name: "Demo Receiver"))
+        let c = BehindBox.Candidate(host: "192.0.2.40", name: "Demo Receiver", way: .upnp)
+        await v.refresh(c)
+        #expect(v.canSet(c), "only a Samsung is asked ahead")
+        v.set(c, 30)
+        for _ in 0..<500 where v.canSet(c) { await Task.yield() }
+        #expect(!v.canSet(c) && !v.canPair(c))
     }
 
     @MainActor @Test func aUPnPLevelIsReadAndSet() async {
@@ -229,11 +366,45 @@ struct BehindBoxTests {
         c = state.audioChain
         #expect(c.main?.level == 22)
         state.setVolume(of: try #require(c.main), to: 40)
-        for _ in 0..<500 where !wire.sent.contains(where: { $0.body?.contains("SetVolume") == true }) { await Task.yield() }
+        for _ in 0..<500 where !wire.sent.contains(where: { $0.body?.contains(">40<") == true }) { await Task.yield() }
         #expect(wire.sent.contains { $0.body?.contains("<DesiredVolume>40</DesiredVolume>") == true })
         #expect(state.selectedDevice?.ip == box, "the box stays chosen")
         // the box passes its keys on after all: the TV over HDMI-CEC, as before
         state.gotCECVolume(host: box, boxCEC(tvVendor: 0x0000F0, forwarding: true))
         #expect(state.audioChain.main?.via == .device)
+    }
+
+    @MainActor @Test func aTizenSamsungBehindTheBoxIsShownUnderItUntilAllowed() async throws {
+        let runner = SilentRunner()
+        let state = AppState(catt: CattClient(executable: "/usr/bin/catt", runner: runner),
+                             browsers: BrowserReader(runner: runner))
+        let d = try #require(UserDefaults(suiteName: "BehindBoxTests-\(UUID().uuidString)"))
+        d.set(try JSONEncoder().encode([samsung]), forKey: SamsungHub.knownKey)
+        state.enableSamsung(SamsungHub(remote: SamsungRemote(tokens: MemorySamsungTokens()), defaults: d,
+                                       discover: { .init(tvs: [], dlna: [:]) }, probe: { _ in nil }))
+        let wire = Wire()
+        tizen(wire)
+        let keys = Keys()
+        state.behindBox = volume(wire, renderer: samsungRC, keys: keys)
+        await state.select(device: DeviceInfo(ip: box, name: "Demo Box", model: "Chromecast"))
+        state.gotTVVolume(TVVolume(level: 15, max: 15, muted: false))
+        state.gotCECVolume(host: box, boxCEC(tvVendor: 0x0000F0))
+        await state.refreshNetworkHops()
+        var c = state.audioChain
+        #expect(c.hops.map(\.kind) == [.box, .tv], "no dead slider: the box stays the main one")
+        let tv = try #require(c.others.first)
+        #expect(tv.readOnly && tv.percent == 8 && tv.host == "192.0.2.20")
+        #expect(state.canAllowControl(tv) && !state.askingToAllow(tv))
+        state.allowControl(of: tv)
+        #expect(keys.paired == "192.0.2.20" && state.askingToAllow(tv))
+        #expect(state.selectedDevice?.ip == box, "the box stays chosen")
+        // allowed on the TV: its keys take the level, it is the main one again
+        keys.token = true
+        c = state.audioChain
+        #expect(c.hops.map(\.kind) == [.tv, .box])
+        #expect(c.main?.via == .network && c.main?.level == 8)
+        state.setVolume(of: try #require(c.main), to: 6)
+        for _ in 0..<500 where keys.pressed.count < 2 { await Task.yield() }
+        #expect(keys.pressed == ["KEY_VOLDOWN", "KEY_VOLDOWN"])
     }
 }
