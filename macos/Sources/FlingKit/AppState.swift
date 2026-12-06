@@ -93,6 +93,9 @@ public final class AppState: ObservableObject {
     private var voiceFeed: AsyncStream<Data>.Continuation?
     private var voiceSendTask: Task<Void, Never>?
     private var lastUsedBrowser: Browser?
+    /// Port: called with the tab's URL after "Cast this tab" / ⌃⌥⌘C cast a tab read over
+    /// AppleScript (PortServices: the YouTube audio track the extension reported for it).
+    public var onTabCast: (@MainActor (String) -> Void)?
     private var refreshing = false
     /// Bumped by explicit user choices (device/browser switch); an in-flight
     /// refresh that started before the bump discards its results.
@@ -374,6 +377,7 @@ public final class AppState: ObservableObject {
         lastUsedBrowser = fresh.browser
         let plan = CastPlanner.plan(tab: fresh, media: nil)
         await cast(plan.url, kind: plan.kind, seekTo: plan.seekTo)
+        onTabCast?(fresh.url)
     }
 
     public func castCurrentTab() async {
@@ -381,6 +385,7 @@ public final class AppState: ObservableObject {
         lastUsedBrowser = tab.browser
         let plan = CastPlanner.plan(tab: tab, media: tabMedia)
         await cast(plan.url, kind: plan.kind, seekTo: plan.seekTo)
+        onTabCast?(tab.url)
     }
 
     /// Seek position the next cast would start at, nil when starting fresh.

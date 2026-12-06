@@ -62,6 +62,14 @@ final class PortServices: ObservableObject {
             .sink { [weak self] st in self?.statusChanged(st) }
             .store(in: &cancellables)
 
+        // "Cast this tab" reads Safari / Chrome over AppleScript, which has no audio track:
+        // the extension's recent report of the same YouTube video lends its track.
+        state.onTabCast = { [weak self] url in
+            guard let self, let tab = self.browserTab,
+                  let track = YouTubeAudioTrack.fromReport(track: tab.audioTrack, reportURL: tab.url,
+                                                           reportedAt: tab.at, castURL: url) else { return }
+            self.sendAudioTrack(track, url: url)
+        }
         if settings.bridge { startBridge() }
         if settings.hotkey { setHotkey(true) }
         pollTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
