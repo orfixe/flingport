@@ -116,10 +116,11 @@ private func makeStore(paired: [String]) throws -> ATVCertificateStore {
 private func makeFacade(_ store: ATVCertificateStore, _ transports: Transports,
                         waits: [TimeInterval] = [0.05, 0.05, 0.05],
                         memory: TimeInterval = 60,
-                        keyWait: TimeInterval = AndroidTVRemote.defaultKeyWait) -> AndroidTVRemote {
+                        keyWait: TimeInterval = AndroidTVRemote.defaultKeyWait,
+                        distrustAfter: TimeInterval = 0) -> AndroidTVRemote {
     let remote = ATVRemoteClient(store: store, transportFactory: { host, _ in transports.make(host) })
     return AndroidTVRemote(store: store, remote: remote, retryWaits: waits, refusalMemory: memory,
-                           keyWait: keyWait)
+                           keyWait: keyWait, distrustAfter: distrustAfter)
 }
 
 private func waitUntil(_ timeout: TimeInterval = 2, _ cond: () async -> Bool) async -> Bool {
@@ -447,5 +448,41 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
         let atv = makeFacade(s, t)
         try await atv.pressKey(ATVKeyCode.dpadUp, host: "tv")
         #expect(t.all.count == 1, "one session, no extra connect for a key")
+    }
+}
+
+
+/// As on Android (`Atv.rejectedLong`): the pairing is forgotten only after the TV has refused
+/// this Mac for over a minute; a TV waking up refuses for a few seconds.
+@Suite struct PortDistrustTests {
+
+    @Test func refusalsForAFewSecondsKeepThePairing() async throws {
+        let s = try makeStore(paired: ["tv"])
+        let t = Transports { _, _ in true }
+        let atv = makeFacade(s, t, distrustAfter: 60)
+        await #expect(throws: ATVError.reconnecting) { try await atv.connect(host: "tv") }
+        #expect(t.all.count == 4, "first try + three retries")
+        #expect(atv.hasPairing(host: "tv"), "not forgotten after a few seconds")
+        #expect(TVConnectionText.remoteIsDown(ATVError.reconnecting), "so the link keeps reconnecting")
+    }
+
+    @Test func refusalsForLongerThanTheLimitDropThePairing() async throws {
+        let s = try makeStore(paired: ["tv"])
+        let t = Transports { _, _ in true }
+        let atv = makeFacade(s, t, distrustAfter: 0.3)
+        await #expect(throws: ATVError.reconnecting) { try await atv.connect(host: "tv") }
+        try await Task.sleep(nanoseconds: 400_000_000)
+        await #expect(throws: ATVError.tlsHandshakeFailed("-9806")) { try await atv.connect(host: "tv") }
+        #expect(!atv.hasPairing(host: "tv"), "refused for longer than the limit: Pair with TV")
+    }
+
+    @Test func aWorkingConnectEndsTheStreak() async throws {
+        let s = try makeStore(paired: ["tv"])
+        let t = Transports { n, _ in n < 4 }           // four refusals, then the TV is up
+        let atv = makeFacade(s, t, distrustAfter: 0.3)
+        await #expect(throws: ATVError.reconnecting) { try await atv.connect(host: "tv") }
+        try await Task.sleep(nanoseconds: 400_000_000)
+        try await atv.connect(host: "tv")
+        #expect(atv.hasPairing(host: "tv"))
     }
 }

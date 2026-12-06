@@ -66,7 +66,7 @@ public enum TVConnectionText {
     public static func remoteIsDown(_ error: Error) -> Bool {
         switch error {
         case ATVError.connectionFailed, ATVError.tlsHandshakeFailed, ATVError.connectionClosed,
-             ATVError.notConnected:
+             ATVError.notConnected, ATVError.reconnecting:
             return true
         default:
             return false
