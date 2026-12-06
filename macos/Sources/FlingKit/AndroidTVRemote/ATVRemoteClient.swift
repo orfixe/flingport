@@ -173,7 +173,31 @@ public actor ATVRemoteClient {
     /// Injects a SHORT key press (remote.py send_key_command).
     public func sendKey(_ keyCode: Int32) async throws {
         guard isConnected, let connection else { throw ATVError.notConnected }
+        let editsField = keyCode == Self.delKeyCode
+        if editsField { await waitForImeAnswer() }
         try await connection.send(ATVRemoteMessage.keyInject(keyCode: keyCode))
+        if editsField { noteImeEditSent() }
+    }
+
+    /// KEYCODE_DEL: deletes in the TV's text field, which then gets a new number.
+    static let delKeyCode: Int32 = 67
+    /// Port: the field number our last edit or Del went with, until the TV answers with a
+    /// new one. The next edit waits for that answer (at most `imeAnswerWait`): sent sooner, it
+    /// would carry the old number and the TV would drop it (fast typing lost letters).
+    private var imeAwaiting: UInt64?
+    static var imeAnswerWait: TimeInterval = 0.3
+
+    private func waitForImeAnswer() async {
+        guard let sent = imeAwaiting else { return }
+        let deadline = Date().addingTimeInterval(Self.imeAnswerWait)
+        while imeFieldCounter == sent, isConnected, Date() < deadline {
+            try? await Task.sleep(nanoseconds: 5_000_000)
+        }
+        imeAwaiting = nil
+    }
+
+    private func noteImeEditSent() {
+        imeAwaiting = imeFieldCounter == 0 ? nil : imeFieldCounter
     }
 
     /// Port: key down / key up, for a held key.
@@ -201,9 +225,12 @@ public actor ATVRemoteClient {
     public func sendText(_ text: String) async throws {
         guard isConnected, let connection else { throw ATVError.notConnected }
         guard !text.isEmpty else { throw ATVError.invalidText }
+        await waitForImeAnswer()
+        ATVLog.shared.log("remote", "send ime edit (\(text.unicodeScalars.count) chars) counter=\(imeCounter) field=\(imeFieldCounter)")
         try await connection.send(ATVRemoteMessage.imeBatchEdit(text: text,
                                                                 imeCounter: imeCounter,
                                                                 fieldCounter: imeFieldCounter))
+        noteImeEditSent()
     }
 
     // MARK: - voice
@@ -339,7 +366,10 @@ public actor ATVRemoteClient {
         // the TV's current counters replace ours; a batch-edit echo (1/1 on Google TV) only raises them
         if let counter = message.imeCounter, message.imeFromKeyInject || counter > imeCounter { imeCounter = counter }
         if let v = message.volume { emit(.volumeChanged(level: v.level, max: v.max, muted: v.muted)) }
-        if let fieldCounter = message.imeFieldCounter, message.imeFromKeyInject || fieldCounter > imeFieldCounter { imeFieldCounter = fieldCounter }
+        if let fieldCounter = message.imeFieldCounter, message.imeFromKeyInject || message.imeFieldFromShow || fieldCounter > imeFieldCounter { imeFieldCounter = fieldCounter }
+        if message.imeCounter != nil || message.imeFieldCounter != nil {
+            ATVLog.shared.log("remote", "recv ime counter=\(message.imeCounter.map(String.init) ?? "-") field=\(message.imeFieldCounter.map(String.init) ?? "-") → now \(imeCounter)/\(imeFieldCounter)")
+        }
         if let sessionId = message.voiceBeginSessionId, let cont = voiceBeginContinuation {
             voiceBeginContinuation = nil
             voiceTimeoutTask?.cancel()
@@ -385,6 +415,7 @@ public actor ATVRemoteClient {
         currentApp = nil
         imeCounter = 0
         imeFieldCounter = 0
+        imeAwaiting = nil
         voiceSession = nil
         voiceTimeoutTask?.cancel()
         voiceTimeoutTask = nil

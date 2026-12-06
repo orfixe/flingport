@@ -41,6 +41,7 @@ final class PortServices: ObservableObject {
         /// Where the page's player is, worth resuming at (the extension's resumePoint).
         let resumeAt: TimeInterval?
         let mediaSrc: String?
+        var audioTrack: String? = nil     // YouTube: the dub picked in the tab (YouTubeAudioTrack)
         let at: Date
         var fresh: Bool { Date().timeIntervalSince(at) < 180 }   // the extension's heartbeat is 1 min
     }
@@ -61,6 +62,14 @@ final class PortServices: ObservableObject {
             .sink { [weak self] st in self?.statusChanged(st) }
             .store(in: &cancellables)
 
+        // "Cast this tab" reads Safari / Chrome over AppleScript, which has no audio track:
+        // the extension's recent report of the same YouTube video lends its track.
+        state.onTabCast = { [weak self] url in
+            guard let self, let tab = self.browserTab,
+                  let track = YouTubeAudioTrack.fromReport(track: tab.audioTrack, reportURL: tab.url,
+                                                           reportedAt: tab.at, castURL: url) else { return }
+            self.sendAudioTrack(track, url: url)
+        }
         if settings.bridge { startBridge() }
         if settings.hotkey { setHotkey(true) }
         pollTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
@@ -102,7 +111,7 @@ final class PortServices: ObservableObject {
         if let tab = browserTab, tab.fresh, !frontName.isEmpty,
            frontName.localizedCaseInsensitiveContains(tab.browser) || !scriptable {
             await castLink(tab.url, title: tab.title, start: tab.resumeAt ?? MediaFiles.urlStart(tab.url),
-                           mediaSrc: tab.mediaSrc)
+                           mediaSrc: tab.mediaSrc, audioTrack: tab.audioTrack)
             return
         }
         queue.beforeOtherCast()
@@ -112,8 +121,10 @@ final class PortServices: ObservableObject {
 
     /// A link with an optional start; `mediaSrc` is the page's own stream file, used when
     /// the page itself isn't something catt can open.
-    func castLink(_ url: String, title: String? = nil, start: TimeInterval?, mediaSrc: String? = nil) async {
+    func castLink(_ url: String, title: String? = nil, start: TimeInterval?, mediaSrc: String? = nil,
+                  audioTrack: String? = nil) async {
         guard let state else { return }
+        defer { if let audioTrack { sendAudioTrack(audioTrack, url: url) } }
         var target = url
         var kind = URLClassifier.classify(url)
         if let src = mediaSrc, !kind.isCastable, URLClassifier.classify(src) == .directMedia {
@@ -126,6 +137,19 @@ final class PortServices: ObservableObject {
         queue.beforeOtherCast()
         watch(seconds: 60)
         await state.castLink(target, kind: kind, seekTo: start)
+    }
+
+    /// YouTube on a Cast TV: the audio track picked in the browser tab, asked of the TV's
+    /// YouTube app once the video plays (YouTubeAudioTrack.swift). Not after a failed cast.
+    private func sendAudioTrack(_ track: String, url: String) {
+        guard let state, state.lastError == nil, !state.isSamsungSelected, !state.isNetTVSelected,
+              let host = state.selectedDevice?.ip, let video = URLClassifier.youTubeVideoID(url) else { return }
+        Task { [weak state] in
+            let outcome = await YouTubeLounge.sendAudioTrack(host: host, video: video, track: track, playing: {
+                await MainActor.run { state?.status.hasMedia ?? false }
+            })
+            NSLog("youtube audio track %@: %@", track, String(describing: outcome))
+        }
     }
 
     func castClipboard() async {
@@ -197,7 +221,8 @@ final class PortServices: ObservableObject {
                 let src = (media?["src"] as? String).flatMap { MediaFiles.isWeb($0) ? $0 : nil }
                 browserTab = BrowserTab(url: url, title: String((body["title"] as? String ?? "").prefix(300)),
                                         browser: String((body["browser"] as? String ?? "Browser").prefix(40)),
-                                        resumeAt: Self.resumePoint(media), mediaSrc: src, at: Date())
+                                        resumeAt: Self.resumePoint(media), mediaSrc: src,
+                                        audioTrack: YouTubeAudioTrack.pick(media?["audio_track"], url: url), at: Date())
             }
             return ["ok": true]
         }
@@ -210,10 +235,11 @@ final class PortServices: ObservableObject {
             guard MediaFiles.isWeb(url) else { return ["ok": false, "error": tr("Not a web page")] }
             let src = (body["media_src"] as? String).flatMap { MediaFiles.isWeb($0) ? $0 : nil }
             let start = number("start").flatMap { $0 > 3 ? $0 : nil }
+            let track = YouTubeAudioTrack.pick(body["audio_track"], url: url)
             bridgeCasting = true
             state.lastError = nil
             Task {
-                await castLink(url, title: body["title"] as? String, start: start, mediaSrc: src)
+                await castLink(url, title: body["title"] as? String, start: start, mediaSrc: src, audioTrack: track)
                 bridgeCasting = false
             }
             var snap = snapshot()

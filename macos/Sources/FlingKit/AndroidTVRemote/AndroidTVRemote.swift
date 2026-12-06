@@ -61,8 +61,27 @@ public actor AndroidTVRemote {
     static let defaultRetryWaits: [TimeInterval] = [2, 4, 6]
     /// After the TV refused this Mac, no retries / extra attempts for this long.
     static let defaultRefusalMemory: TimeInterval = 60
+    /// Port (as on Android `Atv.rejectedLong`): the pairing mark is dropped only when the TV
+    /// has refused this Mac's certificate for longer than this, at least `distrustCount` times.
+    /// A TV waking up or restarting refuses for a few seconds; that isn't "forgotten".
+    static let defaultDistrustAfter: TimeInterval = 60
+    static let distrustCount = 3
+    /// A refusal streak older than this starts over.
+    static let streakReset: TimeInterval = 5 * 60
+    private let distrustAfter: TimeInterval
+    /// Host -> the current refusal streak (first, count, last).
+    private var refusals: [String: (first: Date, count: Int, last: Date)] = [:]
     private let retryWaits: [TimeInterval]
     private let refusalMemory: TimeInterval
+    /// Port (as on Android): a key pressed while the remote reconnects waits for it this
+    /// long; a key older than this is not sent late (it would land on whatever is on screen by then).
+    static let defaultKeyWait: TimeInterval = 2
+    private let keyWait: TimeInterval
+    /// Port (as on Android `Atv.MAX_PENDING`): at most this many keys wait for a reconnect;
+    /// one more is dropped (`commandDropped`, nothing red) instead of piling up.
+    static let maxWaitingKeys = 3
+    /// Keys waiting for a reconnect right now.
+    public private(set) var waitingKeys = 0
     /// Host -> when the TV last refused this Mac (after the retries).
     private var refusedAt: [String: Date] = [:]
     /// Hosts whose pairing mark Flingport dropped in this run: one later attempt
@@ -87,12 +106,16 @@ public actor AndroidTVRemote {
          store: ATVCertificateStore = .shared,
          remote: ATVRemoteClient,
          retryWaits: [TimeInterval] = AndroidTVRemote.defaultRetryWaits,
-         refusalMemory: TimeInterval = AndroidTVRemote.defaultRefusalMemory) {
+         refusalMemory: TimeInterval = AndroidTVRemote.defaultRefusalMemory,
+         keyWait: TimeInterval = AndroidTVRemote.defaultKeyWait,
+         distrustAfter: TimeInterval = AndroidTVRemote.defaultDistrustAfter) {
+        self.distrustAfter = distrustAfter
         self.clientName = clientName
         self.store = store
         self.remote = remote
         self.retryWaits = retryWaits
         self.refusalMemory = refusalMemory
+        self.keyWait = keyWait
     }
 
     // MARK: - pairing
@@ -190,7 +213,14 @@ public actor AndroidTVRemote {
                 break
             } catch ATVError.tlsHandshakeFailed(let detail) {
                 if Task.isCancelled { throw ATVError.superseded }
+                let distrusted = countRefusal(host)
                 guard attempt < waits.count else {
+                    guard distrusted || !store.pairedHosts().contains(host) else {
+                        // Refused, but not for long enough to believe it: keep the pairing and
+                        // let the caller try again later (the reconnect waits 1, 2, 4 … 30 s).
+                        ATVLog.shared.log("remote", "\(host) refused this Mac (\(detail)); not for a minute yet, pairing kept")
+                        throw ATVError.reconnecting
+                    }
                     refusedAt[host] = Date()
                     if store.pairedHosts().contains(host) {
                         // The TV really has forgotten this Mac: the panel offers "Pair with TV".
@@ -228,7 +258,20 @@ public actor AndroidTVRemote {
         }
         droppedMarks.remove(host)
         refusedAt[host] = nil
+        refusals[host] = nil
         return waited
+    }
+
+    /// Counts one refusal by `host`; true when they have gone on for over `distrustAfter`
+    /// (at least `distrustCount` of them).
+    private func countRefusal(_ host: String) -> Bool {
+        let now = Date()
+        var r = refusals[host] ?? (now, 0, now)
+        if now.timeIntervalSince(r.last) > Self.streakReset { r = (now, 0, now) }
+        r.count += 1
+        r.last = now
+        refusals[host] = r
+        return r.count >= Self.distrustCount && now.timeIntervalSince(r.first) >= distrustAfter
     }
 
     /// Power state from the TV's last RemoteStart; meaningful once connected.
@@ -239,19 +282,19 @@ public actor AndroidTVRemote {
     /// Toggles power, connecting first if needed. Pass `host` on the first call;
     /// later calls fall back to the last host used.
     public func togglePower(host: String? = nil) async throws {
-        try await ensureConnected(host: host)
+        try await ensureConnected(host: host, keyPressedAt: Date())
         try await remote.powerToggle()
     }
 
     /// Sends any keycode (see `ATVKeyCode`), connecting on demand.
     public func pressKey(_ code: Int32, host: String? = nil) async throws {
-        try await ensureConnected(host: host)
+        try await ensureConnected(host: host, keyPressedAt: Date())
         try await remote.sendKey(code)
     }
 
     /// Port: key down / key up for a held key, connecting on demand.
     func holdKey(_ code: Int32, down: Bool, host: String? = nil) async throws {
-        try await ensureConnected(host: host)
+        try await ensureConnected(host: host, keyPressedAt: Date())
         try await remote.sendKey(code, down: down)
     }
 
@@ -299,11 +342,51 @@ public actor AndroidTVRemote {
     /// TV than requested, since sending there would steer the wrong device.
     /// Port: throws `commandDropped` when the connect had to wait for a retry —
     /// the command would arrive seconds after the press.
-    private func ensureConnected(host: String?) async throws {
+    /// Port: a key (`keyPressedAt` set) waits up to `keyWait` for a reconnect under way instead
+    /// of failing at once, and is dropped (`commandDropped`) when it would go out later than that.
+    private func ensureConnected(host: String?, keyPressedAt: Date? = nil) async throws {
         if let host { lastHost = host }
         guard let target = lastHost else { throw ATVError.noHostConfigured }
         if await remote.isConnected, await remote.connectedHost == target { return }
-        if try await connectTracked(host: target) { throw ATVError.commandDropped }
+        guard let pressed = keyPressedAt else {
+            if try await connectTracked(host: target) { throw ATVError.commandDropped }
+            return
+        }
+        // Port (as on Android): "key dropped: 3 keys wait already".
+        guard waitingKeys < Self.maxWaitingKeys else { throw ATVError.commandDropped }
+        waitingKeys += 1
+        defer { waitingKeys -= 1 }
+        while waitingHost == target, Date().timeIntervalSince(pressed) < keyWait {
+            try? await Task.sleep(nanoseconds: 20_000_000)
+        }
+        // Port: another TV was chosen during the wait: this key must not steer the old one again.
+        guard lastHost == target else { throw ATVError.commandDropped }
+        let up = await remote.isConnected, at = await remote.connectedHost
+        if !up || at != target {
+            guard hasPairing(host: target) || mayTry(host: target) else { throw ATVError.notPaired }
+            if waitingHost == target { throw ATVError.reconnecting }   // still waiting to retry
+            // Port: the key waits for the connect only as long as it may still go; the
+            // connect itself carries on for the keys after it.
+            let join = Task { try await self.connectTracked(host: target) }
+            let left = keyWait - Date().timeIntervalSince(pressed)
+            guard try await Self.value(of: join, within: left) != nil else { throw ATVError.commandDropped }
+        }
+        if Date().timeIntervalSince(pressed) > keyWait { throw ATVError.commandDropped }
+    }
+
+    /// Port: `task`'s value, or nil once `seconds` have gone by; the task itself is left running.
+    static func value<T: Sendable>(of task: Task<T, Error>, within seconds: TimeInterval) async throws -> T? {
+        let once = ATVFirstResult<T?>()
+        return try await withCheckedThrowingContinuation { cont in
+            once.set(cont)
+            Task {
+                do { once.resume(.success(try await task.value)) } catch { once.resume(.failure(error)) }
+            }
+            Task {
+                try? await Task.sleep(nanoseconds: UInt64(max(seconds, 0) * 1_000_000_000))
+                once.resume(.success(nil))
+            }
+        }
     }
 
     /// androidtv_remote.py send_launch_app_command: a value without a URL scheme
@@ -316,5 +399,26 @@ public actor AndroidTVRemote {
         guard let range = link.range(of: "://") else { return false }
         let scheme = link[link.startIndex ..< range.lowerBound]
         return !scheme.isEmpty && scheme.allSatisfy { $0.isLetter || $0.isNumber || $0 == "+" || $0 == "-" || $0 == "." }
+    }
+}
+
+/// Port: resumes a continuation with whichever result comes first.
+private final class ATVFirstResult<T: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var cont: CheckedContinuation<T, Error>?
+    private var early: Result<T, Error>?
+
+    func set(_ c: CheckedContinuation<T, Error>) {
+        lock.lock()
+        if let early { lock.unlock(); c.resume(with: early); return }
+        cont = c
+        lock.unlock()
+    }
+
+    func resume(_ r: Result<T, Error>) {
+        lock.lock()
+        if let c = cont { cont = nil; early = r; lock.unlock(); c.resume(with: r); return }
+        if early == nil { early = r }
+        lock.unlock()
     }
 }

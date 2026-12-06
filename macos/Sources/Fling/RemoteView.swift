@@ -19,7 +19,7 @@ struct RemoteView: View {
     @State private var typed = ""
     @State private var showTypeField = false
     @AppStorage("typeLive") private var liveTyping = true
-    @State private var liveSent = ""                 // what the TV field holds now (live mode)
+    @State private var typist: LiveTypist?           // port: what the TV field holds, changes in order (LiveTyping.swift)
     @State private var liveTask: Task<Void, Never>?
     @FocusState private var typeFocused: Bool
     @ObservedObject private var capture = KeyCapture.shared
@@ -131,20 +131,8 @@ struct RemoteView: View {
 
     // MARK: - unpaired
 
-    private var setup: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(tr("Pair once with the TV to unlock apps, the d-pad, and typing."))
-                .font(.system(size: 11)).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 6)
-            MenuRow(title: "Turn TV On", icon: "power") { Task { await state.wakeTV() } }
-            MenuRow(title: "Pair with TV", icon: "dot.radiowaves.left.and.right",
-                    accented: true) {
-                Task { await state.startTVPairing() }
-            }
-        }
-        .padding(.bottom, 4)
-    }
+    /// Port: "Not needed" beside "Pair with TV"; nothing without a TV (PairOfferRows.swift).
+    private var setup: some View { PairOfferRows(state: state) }
 
     // MARK: - paired
 
@@ -152,7 +140,7 @@ struct RemoteView: View {
         let lay = layoutStore.layout
         return VStack(alignment: .leading, spacing: 0) {
             // port: the blocks in the order and with the blocks chosen in Settings → Panel
-            ForEach(lay.remoteOrder.filter { lay.shows($0) }, id: \.self) { block($0) }
+            ForEach(lay.remoteOrder.filter { lay.shows($0) && state.remoteShows($0) }, id: \.self) { block($0) }   // port: and what this TV can do
         }
         .environment(\.flingKeyScale, CGFloat(lay.keyScale))
     }
@@ -165,13 +153,10 @@ struct RemoteView: View {
         case "apps":
             FavoriteAppsGrid(state: state)               // port: favourite apps per TV (was appGrid)
         case "modes":
-            RemoteModes(state: state) { dpad }           // port: Arrows · Touchpad · Numbers · Media
+            // port: Arrows · Touchpad · Numbers · Media, or only one page (Settings → Panel → Remote)
+            RemoteModes(state: state, only: layoutStore.layout.onlyMode) { dpad }
         case "volume":
-            if let vol = state.tvVolume {
-                TVVolumeRow(state: state, volume: vol)   // the TV reports its volume: a slider
-            } else {
-                volumeKeys
-            }
+            VolumeChainView(state: state)                // port: the one main volume (VolumeChainView.swift)
         case "keyboard":
             typeRow
         default:
@@ -200,6 +185,7 @@ struct RemoteView: View {
     }
 
     private var headerSubtitle: String? {
+        if let link = state.tvLink.title { return link }   // port: the same words as the dot and the error line
         if let package = state.tvCurrentApp { return "Now: \(TVApp.displayName(forPackage: package))" }
         if state.tvIsOn == false { return "TV is off" }
         return nil
@@ -217,6 +203,7 @@ struct RemoteView: View {
     private var dpad: some View {
         VStack(spacing: 6) {
             DPadRingView(state: state)
+                .environment(\.flingKeyScale, CGFloat(layoutStore.layout.ringScale))   // port: bigger alone
             HStack(spacing: 8) {
                 WideKey(symbol: "arrow.uturn.backward", label: "Back", state: state, code: ATVKeyCode.back)
                     .help(tr("Back"))
@@ -252,7 +239,7 @@ struct RemoteView: View {
     ///  • Paste: the clipboard text goes to the TV (button, menu, or ⌘V).
     /// Right-click the keyboard button to switch Live on / off.
     /// Transport unchanged: `AppState.sendTVText` → Android TV Remote IME
-    /// (the IME edit carries the whole field value, so live sends the full text).
+    /// (port: the TV adds what it gets to its field, so live sends only the change).
     private var typeRow: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
@@ -346,32 +333,31 @@ struct RemoteView: View {
         .help(tr(help))
     }
 
-    /// Live: send the whole field shortly after the last keystroke (a fast typist
-    /// doesn't flood the TV). Emptying the field deletes what's left on the TV.
+    /// Live: the TV follows the field letter by letter (90 ms gathers a burst, as on Android):
+    /// only the change goes, Del for each removed character (LiveTyping.swift).
     private func scheduleLive(_ text: String) {
         liveTask?.cancel()
         liveTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 120_000_000)
-            guard !Task.isCancelled, text != liveSent else { return }
-            if text.isEmpty {
-                for _ in 0..<max(1, liveSent.count) { await state.pressTVKey(PortKey.del) }
-            } else {
-                await state.sendTVText(text)
-            }
-            liveSent = text
+            try? await Task.sleep(nanoseconds: 90_000_000)
+            guard !Task.isCancelled else { return }
+            liveTypist().update(text)
         }
+    }
+
+    private func liveTypist() -> LiveTypist {
+        if let typist { return typist }
+        let made = LiveTypist(setsWholeField: { [state] in state.liveTypingSetsWholeField },
+                              perform: { [state] step, field in await state.liveType(step, field: field) })
+        typist = made
+        return made
     }
 
     private func submitTyped() {
         if liveTyping {
-            // text is already on the TV — Return runs it (search / OK), field starts fresh
+            // text is already on the TV — Return is the TV's Enter (search / OK), field starts fresh
             liveTask?.cancel()
-            let pending = typed
-            Task { @MainActor in
-                if !pending.isEmpty, pending != liveSent { await state.sendTVText(pending) }
-                await state.pressTVKey(PortKey.enter)
-            }
-            typed = ""; liveSent = ""
+            liveTypist().submit(typed) { [state] in await state.pressTVKey(PortKey.enter) }
+            typed = ""
             return
         }
         let text = typed
@@ -395,7 +381,8 @@ struct RemoteView: View {
 
     private func resetTyping() {
         liveTask?.cancel()
-        typed = ""; liveSent = ""
+        typist?.forget()                      // the TV keeps its text; this field starts fresh
+        typed = ""
         typeFocused = false
     }
 }
@@ -540,7 +527,7 @@ struct KeyButton: View {
                 } label: {
                     face(side)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(KeyPressStyle())      // port: the pressed look (PanelLookUI.swift)
             }
         }
         .onHover { hovering = $0 }
@@ -559,17 +546,9 @@ struct KeyButton: View {
                 Text(tr(label ?? "")).font(.system(size: side * 0.3, weight: .semibold))
             }
         }
-        .foregroundStyle(danger ? Self.red : accented ? Color.accentColor : Color.primary)
-        .frame(width: side, height: side)
-        .background(Circle().fill(fill))
-        .contentShape(Circle())
-    }
-
-    private var fill: Color {
-        if danger { return Self.red.opacity(flash ? 0.4 : hovering ? 0.28 : 0.16) }
-        if flash { return Color.accentColor.opacity(0.35) }
-        if hovering { return Color.accentColor.opacity(0.22) }
-        return Color.primary.opacity(accented ? 0.1 : 0.07)
+        // port: Settings → Panel layout → Keys / Shape (PanelLookUI.swift)
+        .modifier(KeyFace(accented: accented, ringArrow: holdName != nil, danger: danger,
+                          hovering: hovering, flash: flash, width: side, height: side))
     }
 }
 
@@ -680,24 +659,16 @@ struct WideKey: View {
                 Image(systemName: symbol).font(.system(size: h * 0.38, weight: .semibold))
                 Text(tr(label)).font(.system(size: h * 0.4, weight: .semibold)).lineLimit(1)
             }
-            .foregroundStyle(Color.primary)
-            .frame(width: 92 * keyScale, height: h)
-            .background(Capsule().fill(fill))
-            .contentShape(Capsule())
+            // port: Settings → Panel layout → Keys / Shape (PanelLookUI.swift)
+            .modifier(KeyFace(hovering: hovering, flash: flash, width: 92 * keyScale, height: h))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KeyPressStyle())
         .onHover { hovering = $0 }
         .onReceive(NotificationCenter.default.publisher(for: RemoteKeyFlash.name)) { note in
             guard note.userInfo?["code"] as? Int32 == code else { return }
             flash = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { flash = false }
         }
-    }
-
-    private var fill: Color {
-        if flash { return Color.accentColor.opacity(0.35) }
-        if hovering { return Color.accentColor.opacity(0.22) }
-        return Color.primary.opacity(0.07)
     }
 }
 
@@ -714,16 +685,18 @@ struct KeyPill: View {
         Button {
             Task { await state.pressTVKey(code) }
         } label: {
-            HStack(spacing: 4) {
-                Image(systemName: symbol).font(.system(size: 10))
-                Text(tr(label)).font(.system(size: 11))
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 5)
-            .background(hovering ? Color.accentColor.opacity(0.2) : Color.primary.opacity(0.06),
-                        in: RoundedRectangle(cornerRadius: 5))
+            // Port: the icon alone (it says it); the words are the tooltip and VoiceOver's label.
+            Image(systemName: symbol)
+                .font(.system(size: 13))
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 5)
+                .background(hovering ? Color.accentColor.opacity(0.2) : Color.primary.opacity(0.06),
+                            in: RoundedRectangle(cornerRadius: 5))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .help(tr(label))
+        .accessibilityLabel(tr(label))
         .onHover { hovering = $0 }
     }
 }

@@ -6,7 +6,7 @@ import Foundation
 /// Port: what kind of TV a list entry is (the Windows build's 0.5.4 "sorted by
 /// kind"): Android TV / Google TV, then Chromecast, then Samsung.
 public enum DeviceKind: Int, Comparable, Sendable {
-    case androidTV, chromecast, samsung, lg, roku, philips, panasonic
+    case androidTV, chromecast, samsung, lg, roku, philips, panasonic, fireTV, kodi, dlna
 
     public static func < (a: DeviceKind, b: DeviceKind) -> Bool { a.rawValue < b.rawValue }
 
@@ -20,6 +20,9 @@ public enum DeviceKind: Int, Comparable, Sendable {
         case .roku: return "Roku"
         case .philips: return "Philips"
         case .panasonic: return "Panasonic"
+        case .fireTV: return "Fire TV"
+        case .kodi: return "Kodi"
+        case .dlna: return "DLNA"
         }
     }
 
@@ -30,6 +33,9 @@ public enum DeviceKind: Int, Comparable, Sendable {
         case .roku: return .roku
         case .philips: return .philips
         case .viera: return .panasonic
+        case .kodi: return .kodi
+        case .dlna: return .dlna
+        case .firetv: return .fireTV
         }
     }
 

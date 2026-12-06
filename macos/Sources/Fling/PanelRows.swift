@@ -202,7 +202,7 @@ struct TVPinEntry: View {
                     .font(.system(size: 12, design: .monospaced))
                     .disabled(verifying)
                     .onSubmit { submit() }
-                    .onChange(of: pin) { _, v in let c = pinClean(v); if c != v { pin = c } }
+                    .onChange(of: pin) { _, v in let c = TVPairingCode.clean(v); if c != v { pin = c } }   // port: 0–9 A–F, O → 0
                 if verifying {
                     ProgressView().controlSize(.small)
                 } else {
@@ -212,6 +212,11 @@ struct TVPinEntry: View {
                     Button(tr("Cancel")) { Task { await state.cancelTVPairing() } }
                         .font(.system(size: 11.5))
                 }
+            }
+            if state.lastError == TVConnectionText.wrongPIN {   // port: the code on the TV is still valid
+                Text(tr(TVConnectionText.wrongPIN))
+                    .font(.system(size: 10.5)).foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.horizontal, 14).padding(.vertical, 6)
@@ -226,6 +231,7 @@ struct TVPinEntry: View {
 /// Always the last row of the panel, in every state.
 struct DeviceFooter: View {
     @ObservedObject var state: AppState
+    @ObservedObject private var pairOffers = PairOfferStore.shared   // port: "Not needed"
     // Port: "Add TV by IP…" edited in place (a dialog would close the panel)
     @State private var addingIP = false
     @State private var ipText = ""
@@ -274,22 +280,17 @@ struct DeviceFooter: View {
         }
     }
 
-    private var online: Bool? { state.selectedDevice.flatMap { state.tvOnline[$0.ip] } }
+    // Port: one link state for the dot, the remote's title and the error line (AppState+Link)
     private var dotColor: Color {
-        guard state.selectedDevice != nil else { return .secondary }
-        switch online {
-        case true?: return .green
-        case false?: return .red
-        case nil: return .secondary
+        switch state.tvLink {
+        case .up: return .green
+        case .offline: return .red
+        case .connecting, .unknown: return .secondary
         }
     }
     private var dotHelp: String {
         guard state.selectedDevice != nil else { return "" }
-        switch online {
-        case true?: return tr("Online")
-        case false?: return tr("Offline — Flingport can't reach this TV")
-        case nil: return tr("Checking…")
-        }
+        return tr(state.tvLink.dotHelp)
     }
 
     var body: some View {
@@ -329,6 +330,10 @@ struct DeviceFooter: View {
                     if !state.devices.isEmpty { Divider() }
                     // Port: a TV discovery can't see (another subnet, SSDP blocked)
                     Button(tr("Add TV by IP…")) { addingIP = true; message = nil }
+                    // Port: pairing after "Not needed" hid its offer (PairOfferRows.swift)
+                    if pairOffers.hidden(for: state) {
+                        Button(tr("Pair with TV…")) { pairOffers.pair(state) }
+                    }
                     let own = state.forgettableNetTVs
                     if !own.isEmpty {
                         Menu(tr("Forget a TV")) {

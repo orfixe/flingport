@@ -68,8 +68,14 @@ private final class Transports: @unchecked Sendable {
     private let lock = NSLock()
     private var made: [(host: String, t: PortFakeTransport)] = []
     private let refuse: @Sendable (Int, String) -> Bool
+    private let silent: @Sendable (Int, String) -> Bool
 
-    init(refuse: @escaping @Sendable (Int, String) -> Bool) { self.refuse = refuse }
+    /// `silent(n, host)`: the n-th attempt gets through TLS, then the TV says nothing.
+    init(refuse: @escaping @Sendable (Int, String) -> Bool,
+         silent: @escaping @Sendable (Int, String) -> Bool = { _, _ in false }) {
+        self.refuse = refuse
+        self.silent = silent
+    }
 
     func make(_ host: String) -> PortFakeTransport {
         let t = PortFakeTransport()
@@ -77,7 +83,7 @@ private final class Transports: @unchecked Sendable {
         let n = made.count
         made.append((host, t))
         lock.unlock()
-        if refuse(n, host) { t.startError = ATVError.tlsHandshakeFailed("-9806") } else { t.pushHandshake() }
+        if refuse(n, host) { t.startError = ATVError.tlsHandshakeFailed("-9806") } else if !silent(n, host) { t.pushHandshake() }
         return t
     }
 
@@ -109,9 +115,12 @@ private func makeStore(paired: [String]) throws -> ATVCertificateStore {
 
 private func makeFacade(_ store: ATVCertificateStore, _ transports: Transports,
                         waits: [TimeInterval] = [0.05, 0.05, 0.05],
-                        memory: TimeInterval = 60) -> AndroidTVRemote {
+                        memory: TimeInterval = 60,
+                        keyWait: TimeInterval = AndroidTVRemote.defaultKeyWait,
+                        distrustAfter: TimeInterval = 0) -> AndroidTVRemote {
     let remote = ATVRemoteClient(store: store, transportFactory: { host, _ in transports.make(host) })
-    return AndroidTVRemote(store: store, remote: remote, retryWaits: waits, refusalMemory: memory)
+    return AndroidTVRemote(store: store, remote: remote, retryWaits: waits, refusalMemory: memory,
+                           keyWait: keyWait, distrustAfter: distrustAfter)
 }
 
 private func waitUntil(_ timeout: TimeInterval = 2, _ cond: () async -> Bool) async -> Bool {
@@ -182,7 +191,8 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
     @Test func pressDuringTheWaitIsDroppedNotDeliveredLate() async throws {
         let s = try makeStore(paired: ["tv"])
         let t = Transports { n, _ in n == 0 }
-        let atv = makeFacade(s, t, waits: [0.6])
+        // the retry wait is longer than a key waits for it
+        let atv = makeFacade(s, t, waits: [0.6], keyWait: 0.3)
         let first = Task { try await atv.pressKey(ATVKeyCode.dpadUp, host: "tv") }
         #expect(await waitUntil { await atv.waitingHost == "tv" })
         await #expect(throws: ATVError.reconnecting) { try await atv.pressKey(ATVKeyCode.dpadDown, host: "tv") }
@@ -195,6 +205,8 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
         #expect(TVConnectionText.message(for: ATVError.commandDropped) == nil, "said nothing")
         #expect(!t.sent.contains(key(ATVKeyCode.dpadUp)))
         #expect(!t.sent.contains(key(ATVKeyCode.dpadDown)))
+        // the key gave up at its deadline; the connect carried on and comes up
+        #expect(await waitUntil { await atv.waitingHost == nil && t.all.count == 2 })
 
         // The session is up now: the next press goes through at once.
         try await atv.pressKey(ATVKeyCode.dpadLeft, host: "tv")
@@ -365,4 +377,183 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
         let error = ATVFramedConnection.transferFailure(NWError.tls(-9825))
         #expect(TVConnectionText.message(for: error) == TVConnectionText.forgotten)
     }
+}
+
+// MARK: - keys during a reconnect (as on Android 0.10.8)
+
+@Suite struct PortKeyWaitTests {
+
+    @Test func keysPressedDuringAShortReconnectWaitAndGoThrough() async throws {
+        let s = try makeStore(paired: ["tv"])
+        let t = Transports { n, _ in n == 0 }
+        let atv = makeFacade(s, t, waits: [0.3])           // well under the 2 s a key waits
+        let first = Task { try await atv.pressKey(ATVKeyCode.dpadUp, host: "tv") }
+        #expect(await waitUntil { await atv.waitingHost == "tv" })
+        try await atv.pressKey(ATVKeyCode.dpadDown, host: "tv")   // no error: it waited
+        try await first.value
+        #expect(t.sent.contains(key(ATVKeyCode.dpadUp)))
+        #expect(t.sent.contains(key(ATVKeyCode.dpadDown)))
+    }
+
+    @Test func aKeyOlderThanTheWaitIsNotSentLate() async throws {
+        let s = try makeStore(paired: ["tv"])
+        let t = Transports { n, _ in n == 0 }
+        let atv = makeFacade(s, t, waits: [0.5], keyWait: 0.2)
+        await #expect(throws: ATVError.commandDropped) { try await atv.pressKey(ATVKeyCode.home, host: "tv") }
+        #expect(!t.sent.contains(key(ATVKeyCode.home)))
+        #expect(TVConnectionText.message(for: ATVError.commandDropped) == nil, "nothing red for it")
+    }
+
+    @Test func aKeyDoesNotWaitForASilentHandshakePastItsDeadline() async throws {
+        let s = try makeStore(paired: ["tv"])
+        // refused once, then the retry gets through TLS and the TV says nothing (for now)
+        let t = Transports(refuse: { n, _ in n == 0 }, silent: { n, _ in n == 1 })
+        let atv = makeFacade(s, t, waits: [0.1], keyWait: 0.5)
+        let first = Task { try await atv.pressKey(ATVKeyCode.dpadUp, host: "tv") }
+        #expect(await waitUntil { await atv.waitingHost == "tv" })
+        let started = Date()
+        await #expect(throws: ATVError.commandDropped) { try await atv.pressKey(ATVKeyCode.dpadDown, host: "tv") }
+        #expect(Date().timeIntervalSince(started) < 2, "not the 16 s of the handshake's own timeout")
+        await #expect(throws: ATVError.commandDropped) { try await first.value }
+        // the shared connect was not stopped: the TV answers now and the session comes up
+        #expect(t.all.count == 2)
+        t.all[1].t.pushHandshake()
+        try await atv.pressKey(ATVKeyCode.dpadLeft, host: "tv")
+        #expect(t.all.count == 2, "no new connect: the late handshake was the one")
+        #expect(t.sent.contains(key(ATVKeyCode.dpadLeft)))
+        #expect(!t.sent.contains(key(ATVKeyCode.dpadUp)) && !t.sent.contains(key(ATVKeyCode.dpadDown)))
+    }
+
+    @Test func aKeyForTheOldTVIsDroppedOnceAnotherIsChosen() async throws {
+        let s = try makeStore(paired: ["a", "b"])
+        let t = Transports { _, host in host == "a" }
+        let atv = makeFacade(s, t, waits: [5, 5, 5], keyWait: 2)
+        let old = Task { try await atv.connect(host: "a") }
+        #expect(await waitUntil { await atv.waitingHost == "a" })
+        let keyForA = Task { try await atv.pressKey(ATVKeyCode.dpadUp, host: "a") }
+        try? await Task.sleep(nanoseconds: 100_000_000)  // the key is waiting for A's retry
+        try await atv.pressKey(ATVKeyCode.home, host: "b")   // B chosen
+        await #expect(throws: ATVError.commandDropped) { try await keyForA.value }
+        _ = try? await old.value
+        #expect(t.all.filter { $0.host == "a" }.count == 1, "A not knocked on again")
+        try await atv.pressKey(ATVKeyCode.dpadDown)       // the last TV used is still B
+        #expect(t.all.last?.host == "b")
+        #expect(t.all.last?.t.sentMessages.contains(key(ATVKeyCode.dpadDown)) == true)
+        #expect(!t.sent.contains(key(ATVKeyCode.dpadUp)))
+    }
+
+    /// As on Android `Atv.command` (MAX_PENDING = 3): a fourth key during a reconnect is dropped.
+    @Test func atMostThreeKeysWaitForAReconnect() async throws {
+        let s = try makeStore(paired: ["tv"])
+        let t = Transports { n, _ in n == 0 }
+        let atv = makeFacade(s, t, waits: [1], keyWait: 3)
+        let codes = [ATVKeyCode.dpadUp, ATVKeyCode.dpadDown, ATVKeyCode.dpadLeft]
+        let first = Task { try await atv.pressKey(codes[0], host: "tv") }
+        #expect(await waitUntil { await atv.waitingHost == "tv" })     // refused once: the retry waits
+        let waiting = [first] + codes.dropFirst().map { c in Task { try await atv.pressKey(c, host: "tv") } }
+        #expect(await waitUntil { await atv.waitingKeys == 3 })
+        let started = Date()
+        await #expect(throws: ATVError.commandDropped) { try await atv.pressKey(ATVKeyCode.home, host: "tv") }
+        #expect(Date().timeIntervalSince(started) < 0.3, "dropped at once, not after waiting")
+        #expect(TVConnectionText.message(for: ATVError.commandDropped) == nil, "nothing red for it")
+        for w in waiting { try await w.value }
+        for c in codes { #expect(t.sent.contains(key(c))) }
+        #expect(!t.sent.contains(key(ATVKeyCode.home)))
+        #expect(await atv.waitingKeys == 0)
+        try await atv.pressKey(ATVKeyCode.home, host: "tv")     // connected again: keys go as usual
+        #expect(t.sent.contains(key(ATVKeyCode.home)))
+    }
+
+    @Test func aKeyOnAnOpenSessionGoesAtOnce() async throws {
+        let s = try makeStore(paired: ["tv"])
+        let t = Transports { _, _ in false }
+        let atv = makeFacade(s, t)
+        try await atv.pressKey(ATVKeyCode.dpadUp, host: "tv")
+        #expect(t.all.count == 1, "one session, no extra connect for a key")
+    }
+}
+
+
+/// As on Android (`Atv.rejectedLong`): the pairing is forgotten only after the TV has refused
+/// this Mac for over a minute; a TV waking up refuses for a few seconds.
+@Suite struct PortDistrustTests {
+
+    @Test func refusalsForAFewSecondsKeepThePairing() async throws {
+        let s = try makeStore(paired: ["tv"])
+        let t = Transports { _, _ in true }
+        let atv = makeFacade(s, t, distrustAfter: 60)
+        await #expect(throws: ATVError.reconnecting) { try await atv.connect(host: "tv") }
+        #expect(t.all.count == 4, "first try + three retries")
+        #expect(atv.hasPairing(host: "tv"), "not forgotten after a few seconds")
+        #expect(TVConnectionText.remoteIsDown(ATVError.reconnecting), "so the link keeps reconnecting")
+    }
+
+    @Test func refusalsForLongerThanTheLimitDropThePairing() async throws {
+        let s = try makeStore(paired: ["tv"])
+        let t = Transports { _, _ in true }
+        let atv = makeFacade(s, t, distrustAfter: 0.3)
+        await #expect(throws: ATVError.reconnecting) { try await atv.connect(host: "tv") }
+        try await Task.sleep(nanoseconds: 400_000_000)
+        await #expect(throws: ATVError.tlsHandshakeFailed("-9806")) { try await atv.connect(host: "tv") }
+        #expect(!atv.hasPairing(host: "tv"), "refused for longer than the limit: Pair with TV")
+    }
+
+    @Test func aWorkingConnectEndsTheStreak() async throws {
+        let s = try makeStore(paired: ["tv"])
+        let t = Transports { n, _ in n < 4 }           // four refusals, then the TV is up
+        let atv = makeFacade(s, t, distrustAfter: 0.3)
+        await #expect(throws: ATVError.reconnecting) { try await atv.connect(host: "tv") }
+        try await Task.sleep(nanoseconds: 400_000_000)
+        try await atv.connect(host: "tv")
+        #expect(atv.hasPairing(host: "tv"))
+    }
+}
+
+
+/// Seen on a real Android TV box: a letter typed 0.14 s after the one before left before the
+/// TV's answer (its new text-field number) and went with the old number. Now it waits.
+@Suite struct PortImeOrderTests {
+
+    /// RemoteImeShowRequest with a new field number, as the TV sends after each edit.
+    static func show(_ field: UInt64) -> Data {
+        var w = ProtoWriter()
+        w.message(22) { s in s.varint(1, 1); s.message(2) { o in o.varint(1, field) } }
+        return w.data
+    }
+
+    @Test func theNextLetterWaitsForTheTVsNewFieldNumber() async throws {
+        let s = try makeStore(paired: ["tv"])
+        let t = Transports { _, _ in false }
+        let atv = makeFacade(s, t)
+        try await atv.connect(host: "tv")
+        let tv = t.all[0].t
+        tv.push(Self.show(249))
+        try await Task.sleep(nanoseconds: 50_000_000)
+        try await atv.sendText("c", host: "tv")
+        Task { try? await Task.sleep(nanoseconds: 100_000_000); tv.push(Self.show(250)) }
+        try await atv.sendText("a", host: "tv")        // must not go with 249
+        let edits = tv.sentMessages.filter { $0.starts(with: [0xaa, 0x01]) }
+        #expect(edits.count == 2)
+        #expect(edits.last.map { $0.range(of: Data([0x10, 0xfa, 0x01])) != nil } == true, "field 250 (fa 01)")
+    }
+
+    @Test func withoutAnAnswerTheLetterStillGoesAfterTheWait() async throws {
+        let s = try makeStore(paired: ["tv"])
+        let t = Transports { _, _ in false }
+        let atv = makeFacade(s, t)
+        try await atv.connect(host: "tv")
+        let tv = t.all[0].t
+        tv.push(Self.show(249))
+        try await Task.sleep(nanoseconds: 50_000_000)
+        try await atv.sendText("c", host: "tv")
+        let t0 = Date()
+        try await atv.sendText("a", host: "tv")        // the TV never answers: not lost, just late
+        #expect(Date().timeIntervalSince(t0) < 1)
+        #expect(tv.sentMessages.filter { $0.starts(with: [0xaa, 0x01]) }.count == 2)
+    }
+}
+
+@Test func testsNeverWriteTheUsersLog() {
+    #expect(ATVLog.underTests)
+    #expect(!ATVLog.defaultURL.path.contains("/Library/Logs/"))
 }
