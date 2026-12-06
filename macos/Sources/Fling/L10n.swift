@@ -24,12 +24,10 @@ enum Lang {
 
     static var isRussian: Bool { current == "ru" }
 
-    /// Row title, like the Windows flag's tooltip: current → other.
-    static var switchTitle: String {
-        isRussian ? "🇷🇺  Язык: Русский → English" : "🇬🇧  Language: English → Русский"
+    /// What the user chose: "ru" / "en", nil = follow the system.
+    static var saved: String? {
+        UserDefaults.standard.string(forKey: key).flatMap { ["ru", "en"].contains($0) ? $0 : nil }
     }
-
-    static func toggle() { set(isRussian ? "en" : "ru") }
 
     /// Port (Settings → Language): "ru" / "en", nil = follow the system; relaunches.
     static func set(_ code: String?) {
