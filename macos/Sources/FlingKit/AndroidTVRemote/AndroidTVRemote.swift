@@ -63,6 +63,10 @@ public actor AndroidTVRemote {
     static let defaultRefusalMemory: TimeInterval = 60
     private let retryWaits: [TimeInterval]
     private let refusalMemory: TimeInterval
+    /// Port (as on Android): a key pressed while the remote reconnects waits for it this
+    /// long; a key older than this is not sent late (it would land on whatever is on screen by then).
+    static let defaultKeyWait: TimeInterval = 2
+    private let keyWait: TimeInterval
     /// Host -> when the TV last refused this Mac (after the retries).
     private var refusedAt: [String: Date] = [:]
     /// Hosts whose pairing mark Flingport dropped in this run: one later attempt
@@ -87,12 +91,14 @@ public actor AndroidTVRemote {
          store: ATVCertificateStore = .shared,
          remote: ATVRemoteClient,
          retryWaits: [TimeInterval] = AndroidTVRemote.defaultRetryWaits,
-         refusalMemory: TimeInterval = AndroidTVRemote.defaultRefusalMemory) {
+         refusalMemory: TimeInterval = AndroidTVRemote.defaultRefusalMemory,
+         keyWait: TimeInterval = AndroidTVRemote.defaultKeyWait) {
         self.clientName = clientName
         self.store = store
         self.remote = remote
         self.retryWaits = retryWaits
         self.refusalMemory = refusalMemory
+        self.keyWait = keyWait
     }
 
     // MARK: - pairing
@@ -239,19 +245,19 @@ public actor AndroidTVRemote {
     /// Toggles power, connecting first if needed. Pass `host` on the first call;
     /// later calls fall back to the last host used.
     public func togglePower(host: String? = nil) async throws {
-        try await ensureConnected(host: host)
+        try await ensureConnected(host: host, keyPressedAt: Date())
         try await remote.powerToggle()
     }
 
     /// Sends any keycode (see `ATVKeyCode`), connecting on demand.
     public func pressKey(_ code: Int32, host: String? = nil) async throws {
-        try await ensureConnected(host: host)
+        try await ensureConnected(host: host, keyPressedAt: Date())
         try await remote.sendKey(code)
     }
 
     /// Port: key down / key up for a held key, connecting on demand.
     func holdKey(_ code: Int32, down: Bool, host: String? = nil) async throws {
-        try await ensureConnected(host: host)
+        try await ensureConnected(host: host, keyPressedAt: Date())
         try await remote.sendKey(code, down: down)
     }
 
@@ -299,11 +305,24 @@ public actor AndroidTVRemote {
     /// TV than requested, since sending there would steer the wrong device.
     /// Port: throws `commandDropped` when the connect had to wait for a retry —
     /// the command would arrive seconds after the press.
-    private func ensureConnected(host: String?) async throws {
+    /// Port: a key (`keyPressedAt` set) waits up to `keyWait` for a reconnect under way instead
+    /// of failing at once, and is dropped (`commandDropped`) when it would go out later than that.
+    private func ensureConnected(host: String?, keyPressedAt: Date? = nil) async throws {
         if let host { lastHost = host }
         guard let target = lastHost else { throw ATVError.noHostConfigured }
         if await remote.isConnected, await remote.connectedHost == target { return }
-        if try await connectTracked(host: target) { throw ATVError.commandDropped }
+        guard let pressed = keyPressedAt else {
+            if try await connectTracked(host: target) { throw ATVError.commandDropped }
+            return
+        }
+        while waitingHost == target, Date().timeIntervalSince(pressed) < keyWait {
+            try? await Task.sleep(nanoseconds: 20_000_000)
+        }
+        let up = await remote.isConnected, at = await remote.connectedHost
+        if !up || at != target {
+            _ = try await connectTracked(host: target)      // still waiting to retry: `reconnecting`
+        }
+        if Date().timeIntervalSince(pressed) > keyWait { throw ATVError.commandDropped }
     }
 
     /// androidtv_remote.py send_launch_app_command: a value without a URL scheme

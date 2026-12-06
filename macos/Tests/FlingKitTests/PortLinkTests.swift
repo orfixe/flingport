@@ -1,0 +1,309 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 orfixe and the Fling port contributors
+// Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
+//
+// Port (Android / PC 0.10.8 on the Mac): errors offer their fix in place, one link state for
+// the dot / title / error line, the remote reconnecting by itself with backoff, live typing
+// that sends only the change, the pairing code field.
+import Foundation
+import Testing
+@testable import FlingKit
+
+private struct Quiet: ProcessRunning {
+    func run(_ executable: String, _ args: [String], timeout: TimeInterval) throws -> ProcessResult {
+        ProcessResult(exitCode: 0, stdout: "", stderr: "", timedOut: false)
+    }
+    func run(_ executable: String, _ args: [String]) throws -> String { "" }
+}
+
+private let demoTV = DeviceInfo(ip: "192.0.2.10", name: "Demo TV", model: "Google TV")
+
+// MARK: - the fix in the error line
+
+@Suite struct PortErrorFixTests {
+    @Test func eachErrorKindGetsItsFix() {
+        #expect(TVConnectionText.fix(for: TVConnectionText.noDevice, hasDevice: false) == .chooseTV)
+        #expect(TVConnectionText.fix(for: TVConnectionText.noTV, hasDevice: false) == .chooseTV)
+        #expect(TVConnectionText.fix(for: TVConnectionText.forgotten, hasDevice: true) == .pairAgain)
+        #expect(TVConnectionText.fix(for: TVConnectionText.notPaired, hasDevice: true) == .pairAgain)
+        #expect(TVConnectionText.fix(for: TVConnectionText.pinRejected, hasDevice: true) == .pairAgain)
+        #expect(TVConnectionText.fix(for: TVConnectionText.dropped, hasDevice: true) == .reconnect)
+        #expect(TVConnectionText.fix(for: TVConnectionText.reconnecting, hasDevice: true) == .reconnect)
+        #expect(TVConnectionText.fix(for: TVConnectionText.unreachable, hasDevice: true) == .retry)
+        #expect(TVConnectionText.fix(for: TVConnectionText.timeout, hasDevice: true) == .retry)
+        #expect(TVConnectionText.fix(for: TVConnectionText.generic, hasDevice: true) == .retry)
+        #expect(TVConnectionText.fix(for: SamsungText.noAnswer, hasDevice: true) == .retry)
+        #expect(TVConnectionText.fix(for: NetTVText.denied, hasDevice: true) == .retry)
+    }
+
+    @Test func noButtonWhereThereIsNothingToPress() {
+        #expect(TVConnectionText.fix(for: nil, hasDevice: true) == nil)
+        #expect(TVConnectionText.fix(for: TVConnectionText.wrongPIN, hasDevice: true) == nil, "fixed in the code field")
+        #expect(TVConnectionText.fix(for: "Clipboard is empty", hasDevice: true) == nil)
+        #expect(TVConnectionText.fix(for: TVConnectionText.dropped, hasDevice: false) == nil, "no TV: nothing to reconnect")
+    }
+
+    @Test func linkErrorsAreTheOnesAWorkingLinkClears() {
+        #expect(TVConnectionText.isLinkError(TVConnectionText.dropped))
+        #expect(TVConnectionText.isLinkError(TVConnectionText.unreachable))
+        #expect(TVConnectionText.isLinkError(TVConnectionText.reconnecting))
+        #expect(!TVConnectionText.isLinkError(TVConnectionText.forgotten), "pairing, not the link")
+        #expect(!TVConnectionText.isLinkError(nil))
+        #expect(TVConnectionText.isProgressNote(TVConnectionText.dropped), "it connects again by itself: grey")
+    }
+
+    @MainActor @Test func appStateOffersTheFixForItsError() {
+        let state = AppState(catt: nil, browsers: BrowserReader(runner: Quiet()))
+        state.selectedDevice = demoTV
+        state.lastError = TVConnectionText.forgotten
+        #expect(state.errorFix == .pairAgain)
+        state.lastError = "Clipboard is empty"
+        #expect(state.errorFix == nil)
+    }
+}
+
+// MARK: - one link state
+
+@Suite struct PortLinkStateTests {
+    let t0 = Date(timeIntervalSinceReferenceDate: 1000)
+
+    @Test func theRemoteSessionDecidesForAPairedAndroidTV() {
+        #expect(TVLinkState.resolve(hasTV: true, remoteSession: true, phase: .up, online: nil) == .up)
+        #expect(TVLinkState.resolve(hasTV: true, remoteSession: true, phase: .connecting(since: t0), online: true) == .connecting,
+                "the port answers but the remote is not up: not green")
+        #expect(TVLinkState.resolve(hasTV: true, remoteSession: true, phase: .connecting(since: t0), online: false) == .offline)
+        #expect(TVLinkState.resolve(hasTV: true, remoteSession: true, phase: .idle, online: true) == .up)
+    }
+
+    @Test func otherTVsGoByTheReachabilityCheck() {
+        #expect(TVLinkState.resolve(hasTV: true, remoteSession: false, phase: .connecting(since: t0), online: true) == .up)
+        #expect(TVLinkState.resolve(hasTV: true, remoteSession: false, phase: .idle, online: false) == .offline)
+        #expect(TVLinkState.resolve(hasTV: true, remoteSession: false, phase: .idle, online: nil) == .unknown)
+        #expect(TVLinkState.resolve(hasTV: false, remoteSession: true, phase: .up, online: true) == .unknown)
+    }
+
+    @Test func dotTitleAndLineSayTheSame() {
+        #expect(TVLinkState.connecting.title == TVLinkState.connectingText)
+        #expect(TVLinkState.connecting.dotHelp == TVLinkState.connectingText)
+        #expect(TVLinkState.offline.title == TVLinkState.offlineText)
+        #expect(TVLinkState.up.title == nil, "the usual title: what plays")
+        #expect(TVConnectionText.isProgressNote(TVLinkState.connectingText))
+    }
+
+    @Test func reconnectShowsAfterFiveSecondsOfConnecting() {
+        #expect(!TVLinkState.offersReconnect(phase: .connecting(since: t0), now: t0.addingTimeInterval(4.9)))
+        #expect(TVLinkState.offersReconnect(phase: .connecting(since: t0), now: t0.addingTimeInterval(5)))
+        #expect(!TVLinkState.offersReconnect(phase: .up, now: t0.addingTimeInterval(60)))
+        #expect(!TVLinkState.offersReconnect(phase: .idle, now: t0.addingTimeInterval(60)))
+    }
+}
+
+// MARK: - reconnecting by itself
+
+/// Records the waits asked for and lets them pass at once.
+private final class Waits: @unchecked Sendable {
+    private let lock = NSLock()
+    private var list: [TimeInterval] = []
+    func add(_ w: TimeInterval) { lock.lock(); list.append(w); lock.unlock() }
+    var all: [TimeInterval] { lock.lock(); defer { lock.unlock() }; return list }
+}
+
+@MainActor
+private func waitUntil(_ timeout: TimeInterval = 2, _ cond: () -> Bool) async -> Bool {
+    let start = Date()
+    while Date().timeIntervalSince(start) < timeout {
+        if cond() { return true }
+        try? await Task.sleep(nanoseconds: 5_000_000)
+    }
+    return cond()
+}
+
+@Suite struct PortReconnectTests {
+    @Test func backoffDoublesUpToThirtySeconds() {
+        var b = ReconnectBackoff()
+        let waits = (0..<8).map { _ in b.take() }
+        #expect(waits == [1, 2, 4, 8, 16, 30, 30, 30])
+        b.reset()
+        #expect(b.take() == 1)
+    }
+
+    @MainActor @Test func droppedSessionIsTriedAgainWithBackoffUntilItIsUp() async {
+        let waits = Waits()
+        let r = ATVReconnector(sleep: { waits.add($0) })
+        var phases: [TVLinkPhase] = []
+        r.onPhase = { phases.append($0) }
+        var attempts = 0
+        r.dropped(host: "192.0.2.10") {
+            attempts += 1
+            if attempts < 4 { throw ATVError.connectionFailed("down") }
+        }
+        if case .connecting = r.phase {} else { Issue.record("connecting at once") }
+        #expect(await waitUntil { r.phase == .up })
+        #expect(attempts == 4)
+        #expect(waits.all == [1, 2, 4, 8])
+        #expect(!r.isRunning)
+        #expect(phases.last == .up)
+    }
+
+    @MainActor @Test func aSecondDropWhileTryingChangesNothing() async {
+        let waits = Waits()
+        let gate = AsyncStream<Void>.makeStream()
+        let r = ATVReconnector(sleep: { w in waits.add(w); for await _ in gate.stream { return } })
+        r.dropped(host: "192.0.2.10") {}
+        r.dropped(host: "192.0.2.10") {}
+        #expect(await waitUntil { waits.all.count == 1 })
+        gate.continuation.finish()
+        #expect(await waitUntil { r.phase == .up })
+        #expect(waits.all == [1], "one schedule, not two")
+    }
+
+    @MainActor @Test func aTVThatForgotThisMacIsNotKnockedOnForever() async {
+        let r = ATVReconnector(sleep: { _ in })
+        var attempts = 0
+        r.dropped(host: "192.0.2.10") {
+            attempts += 1
+            throw ATVError.tlsHandshakeFailed("-9806")
+        }
+        #expect(await waitUntil { r.phase == .idle })
+        #expect(attempts == 1)
+        #expect(!r.isRunning)
+    }
+
+    @MainActor @Test func reconnectTriesAtOnceAndStartsTheWaitsOver() async {
+        let waits = Waits()
+        let r = ATVReconnector(sleep: { waits.add($0) })
+        var attempts = 0
+        r.reconnectNow(host: "192.0.2.10") { attempts += 1 }
+        #expect(await waitUntil { r.phase == .up })
+        #expect(attempts == 1)
+        #expect(waits.all.isEmpty, "no wait before a pressed Reconnect")
+    }
+
+    @MainActor @Test func choosingAnotherTVStopsTheAttempts() async {
+        let r = ATVReconnector(sleep: { _ in try await Task.sleep(nanoseconds: 5_000_000_000) })
+        var attempts = 0
+        r.dropped(host: "192.0.2.10") { attempts += 1 }
+        r.stop()
+        try? await Task.sleep(nanoseconds: 50_000_000)
+        #expect(r.phase == .idle)
+        #expect(attempts == 0)
+        #expect(!r.isRunning)
+    }
+
+    @MainActor @Test func aSessionUpFromAPressEndsTheAttempts() async {
+        let r = ATVReconnector(sleep: { _ in try await Task.sleep(nanoseconds: 5_000_000_000) })
+        r.dropped(host: "192.0.2.10") {}
+        r.connected(host: "192.0.2.10")
+        #expect(r.phase == .up)
+        #expect(!r.isRunning)
+    }
+
+    @Test func givesUpOnlyWhenTryingAgainCannotHelp() {
+        #expect(ATVReconnector.givesUp(after: ATVError.notPaired))
+        #expect(ATVReconnector.givesUp(after: ATVError.tlsHandshakeFailed("x")))
+        #expect(ATVReconnector.givesUp(after: ATVError.superseded))
+        #expect(!ATVReconnector.givesUp(after: ATVError.connectionFailed("x")))
+        #expect(!ATVReconnector.givesUp(after: ATVError.connectionTimeout))
+        #expect(!ATVReconnector.givesUp(after: ATVError.reconnecting))
+    }
+
+    @MainActor @Test func appStateOnlyReconnectsAPairedAndroidTV() {
+        let state = AppState(catt: nil, browsers: BrowserReader(runner: Quiet()))
+        state.selectedDevice = demoTV
+        state.atvLinkDropped()                       // no remote (atv nil): nothing to do
+        #expect(state.tvLinkPhase == .idle)
+        #expect(!state.offersReconnect())
+    }
+}
+
+// MARK: - live typing
+
+@Suite struct PortLiveTypingTests {
+    @Test func onlyTheChangeGoes() {
+        #expect(LiveTyping.steps(sent: "", now: "c", setsWholeField: false) == [.insert("c")])
+        #expect(LiveTyping.steps(sent: "c", now: "ca", setsWholeField: false) == [.insert("a")])
+        #expect(LiveTyping.steps(sent: "cat", now: "ca", setsWholeField: false) == [.delete(1)])
+        #expect(LiveTyping.steps(sent: "cat", now: "cow", setsWholeField: false) == [.delete(2), .insert("ow")])
+        #expect(LiveTyping.steps(sent: "cat", now: "", setsWholeField: false) == [.delete(3)])
+        #expect(LiveTyping.steps(sent: "cat", now: "cat", setsWholeField: false) == [])
+    }
+
+    @Test func anyAlphabetAndEmojiAreNotSplit() {
+        #expect(LiveTyping.steps(sent: "кот", now: "кит", setsWholeField: false) == [.delete(2), .insert("ит")])
+        #expect(LiveTyping.steps(sent: "a👍", now: "a", setsWholeField: false) == [.delete(1)])
+        #expect(LiveTyping.steps(sent: "a", now: "a👍🏽", setsWholeField: false) == [.insert("👍🏽")])
+        // a skin-toned emoji is two code points: two Dels, as the TV counts them
+        #expect(LiveTyping.steps(sent: "a👍🏽", now: "a", setsWholeField: false) == [.delete(2)])
+    }
+
+    @Test func flingportsKeyboardOverADBGetsTheWholeField() {
+        #expect(LiveTyping.steps(sent: "cat", now: "ca", setsWholeField: true) == [.setField("ca")])
+        #expect(LiveTyping.steps(sent: "cat", now: "", setsWholeField: true) == [.setField("")])
+    }
+
+    @MainActor @Test func aFastTypistNeverGetsLettersDoubled() async {
+        var tv = ""
+        let typist = LiveTypist(setsWholeField: { false }) { step, _ in
+            await Task.yield()
+            switch step {
+            case .delete(let n): tv.unicodeScalars.removeLast(n)
+            case .insert(let s): tv += s
+            case .setField(let s): tv = s
+            }
+        }
+        for text in ["c", "ca", "cat", "ca", "car", "cart"] { typist.update(text) }
+        await typist.flush()
+        #expect(tv == "cart")
+        #expect(typist.sent == "cart")
+    }
+
+    @MainActor @Test func returnIsTheTVsEnterAndTheFieldStartsFresh() async {
+        var log: [String] = []
+        let typist = LiveTypist(setsWholeField: { false }) { step, _ in
+            if case .insert(let s) = step { log.append("text:" + s) }
+        }
+        typist.update("ca")
+        typist.submit("cat") { log.append("enter") }
+        typist.update("")                            // the field emptied after Return: the TV keeps its text
+        await typist.flush()
+        #expect(log == ["text:ca", "text:t", "enter"])
+        #expect(typist.sent == "")
+    }
+
+    @MainActor @Test func withoutTheRemoteADBSetsTheWholeFieldEvenOnAFallback() async {
+        let state = AppState(catt: nil, browsers: BrowserReader(runner: Quiet()))
+        state.selectedDevice = demoTV
+        var got: [String] = []
+        state.adbTypeText = { got.append($0); return true }
+        #expect(state.liveTypingSetsWholeField, "not paired, ADB works")
+        await state.liveType(.setField("кот"), field: "кот")
+        await state.liveType(.insert("т"), field: "кот")   // a change that reached ADB anyway: the whole field
+        #expect(got == ["кот", "кот"])
+        state.adbTypeText = nil
+        #expect(!state.liveTypingSetsWholeField)
+    }
+}
+
+// MARK: - the pairing code
+
+@Suite struct PortPairingCodeTests {
+    @Test func onlyHexDigitsUpperCaseAndOIsZero() {
+        #expect(TVPairingCode.clean("a1b2c3") == "A1B2C3")
+        #expect(TVPairingCode.clean("1o2O3") == "10203")
+        #expect(TVPairingCode.clean("4G-5 h6!") == "456")
+        #expect(TVPairingCode.clean("abcdef12") == "ABCDEF", "six at most")
+        #expect(TVPairingCode.clean("") == "")
+    }
+
+    @Test func russianLayoutAndCyrillicOCount() {
+        #expect(TVPairingCode.clean("фис") == "ABC")     // the A B C keys with the Russian layout on
+        #expect(TVPairingCode.clean("1О2") == "102")     // Cyrillic capital O
+    }
+
+    @Test func aWrongCodeKeepsThePairingOpen() {
+        #expect(TVPairingCode.keepsPairingOpen(after: ATVError.invalidPIN("PIN does not match this TV")))
+        #expect(!TVPairingCode.keepsPairingOpen(after: ATVError.serverStatus(402)), "the TV closed it: start over")
+        #expect(!TVPairingCode.keepsPairingOpen(after: ATVError.connectionClosed))
+        #expect(TVConnectionText.message(for: ATVError.invalidPIN("x")) == TVConnectionText.wrongPIN)
+    }
+}
