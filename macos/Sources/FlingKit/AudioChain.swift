@@ -65,6 +65,8 @@ public struct AudioChain: Equatable, Sendable {
         public var known: Bool { level >= 0 && max > 0 }
         /// The level as 0–100, -1 when not known.
         public var percent: Int { known ? Int((Double(Swift.min(level, max)) * 100 / Double(max)).rounded()) : -1 }
+        /// Reached over the network but only read: its level is shown, not set from here.
+        public var readOnly: Bool { via == .none && host != nil }
         /// Below its top: a box here holds the sound of what's behind it down.
         public var low: Bool { known && level < max }
     }
@@ -85,6 +87,8 @@ public struct AudioChain: Equatable, Sendable {
         /// The TV's own network remote for the volume, else nil.
         public var tvHost: String?
         public var tvLevel = -1                    // 0–100 over the network
+        /// The TV's network remote reads its level but can't set it (yet): shown under the box.
+        public var tvReadOnly = false
         /// An AV receiver / soundbar at CEC address 5, and whether the sound goes through it (System Audio).
         public var receiver = false, receiverActive = false
         public var receiverName: String?, receiverMaker: String?
@@ -155,7 +159,7 @@ public struct AudioChain: Equatable, Sendable {
         }
         let box = Hop(kind: .box, name: f.selfName, via: .device, level: f.selfLevel, max: f.selfMax)
         let tv: Hop? = f.tvHost != nil
-            ? Hop(kind: .tv, name: f.tvName, maker: f.tvMaker, host: f.tvHost, via: .network,
+            ? Hop(kind: .tv, name: f.tvName, maker: f.tvMaker, host: f.tvHost, via: f.tvReadOnly ? .none : .network,
                   level: f.tvLevel, max: f.tvLevel >= 0 ? 100 : -1)
             : f.tv ? Hop(kind: .tv, name: f.tvName, maker: f.tvMaker, via: f.selfFixed ? .device : .none,
                          level: -1, max: -1) : nil
