@@ -39,7 +39,8 @@ import Testing
     @Test func showRequestCarriesTheNewFieldNumber() throws {
         let msg = try ATVRemoteMessage.parse(Self.showC)
         #expect(msg.imeFieldCounter == 222)
-        #expect(msg.imeFromKeyInject, "the TV's own number replaces ours, even when lower")
+        #expect(msg.imeFieldFromShow, "the TV's own number replaces ours, even when lower")
+        #expect(!msg.imeFromKeyInject, "a show request says nothing about the IME counter")
     }
 
     @Test func nextEditCarriesTheNumberTheTVJustGave() throws {
@@ -48,5 +49,14 @@ import Testing
         // field_counter (2) = 222 as a varint right after ime_counter (1) = 97
         #expect(edit.starts(with: [0xaa, 0x01]))
         #expect(edit.range(of: Data([0x08, 0x61, 0x10, 0xde, 0x01])) != nil)
+    }
+
+    @Test func aBatchEchoBesideAShowRequestDoesNotTakeTheCounter() throws {
+        // one envelope with a batch-edit echo (21: 1/1) and a show request (22: field 222)
+        let both = Data([0xaa, 0x01, 0x04, 0x08, 0x01, 0x10, 0x01]) + Self.showC
+        let msg = try ATVRemoteMessage.parse(both)
+        #expect(msg.imeFieldCounter == 222)
+        #expect(msg.imeCounter == 1)
+        #expect(!msg.imeFromKeyInject, "so the client only raises its counter with the echo, never lowers it")
     }
 }

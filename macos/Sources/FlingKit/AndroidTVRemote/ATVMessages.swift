@@ -297,6 +297,9 @@ enum ATVRemoteMessage {
         /// The counters above came from RemoteImeKeyInject (the TV's current ones) rather than
         /// from a batch-edit echo, which carries 1/1 on Google TV and must not lower them.
         var imeFromKeyInject = false
+        /// Port: the field number came from a show request (22): the TV's own, it replaces ours.
+        /// Unlike `imeFromKeyInject` it says nothing about `imeCounter`.
+        var imeFieldFromShow = false
         /// RemoteVoiceBegin.session_id — the TV's answer to KEYCODE_SEARCH,
         /// authorizing an audio stream.
         var voiceBeginSessionId: UInt64?
@@ -336,7 +339,7 @@ enum ATVRemoteMessage {
         if let show = try reader.message(Field.remoteImeShowRequest),
            let field = try show.message(2), let f = field.varint(1), f != 0 {
             msg.imeFieldCounter = f
-            msg.imeFromKeyInject = true
+            msg.imeFieldFromShow = true
         }
         if let batch = try reader.message(Field.remoteImeBatchEdit) {
             if msg.imeCounter == nil { msg.imeCounter = batch.varint(1) ?? 0 }
