@@ -25,6 +25,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - macOS: when an Android TV / Google TV no longer trusts this Mac, the remote now says so and offers "Pair with TV" instead of "Couldn't reach the TV (-9825: misc. bad security)". Under TLS 1.3 the TV's certificate rejection arrives only after the connection looks ready; it now gets the same 2/4/6 s retries before the pairing mark is dropped, and no longer switches voice off. Checked on a real Android TV box with a certificate it never paired: the connection comes up, the TV then sends -9825, and the panel now asks to pair instead of saying the TV is off. Same fix sent to upstream Fling (tatianathevisionary/fling#9).
 - macOS: with no TV chosen the panel no longer offers "Pair with TV" and "Turn TV On". Checked only through tests/CI.
 - macOS: live "Type on TV" sent the whole field at every letter, which a TV adds to what it has ("c", "ca", "cat" would become "ccacat" now that the text arrives); only the change goes now, letter by letter, and a deleted letter is deleted on the TV. Return is the TV's Enter. Flingport's keyboard on the TV over ADB still gets the whole field (it sets it). Checked only through tests and CI, not on a real TV.
+- macOS: live "Type on TV" on a Fire TV now keeps the whole text (typing "ca" no longer left only "a"), and emptying the field empties the TV's. A letter or Del that didn't reach the TV (remote and ADB both down) is sent again with the next change instead of being lost for good. Checked only through tests and CI.
+- macOS: a remote key pressed while the remote reconnects no longer turns back to the previous TV after another one was chosen, and no longer waits past its 2 s for a TV that answers slowly. Checked only through tests and CI.
+- macOS: a German ß or the ﬀ ligature typed or pasted into the pairing code field no longer quits the app. Checked only through tests and CI.
 
 ## [0.10.8] - 2026-12-05
 

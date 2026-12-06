@@ -26,11 +26,15 @@ public enum TVPairingCode {
     ]
 
     private static func map(_ ch: Character) -> Character? {
-        let lower = Character(ch.lowercased())
+        // Port: ß → "SS", ﬀ → "FF" (two characters): such a letter is no code character.
+        guard let lower = single(ch.lowercased()), let up = single(ch.uppercased()) else { return nil }
         if let c = russianLayout[lower] { return c }
         if lower == "o" || lower == "о" || lower == "щ" { return "0" }   // Latin O, Cyrillic О, Щ (the O key in Russian)
-        let up = Character(ch.uppercased())
         return "0123456789ABCDEF".contains(up) ? up : nil
+    }
+
+    private static func single(_ s: String) -> Character? {
+        s.count == 1 ? s.first : nil
     }
 
     /// A wrong code that the Mac caught before sending it: the TV still shows the same code
