@@ -30,8 +30,9 @@ extension AppState {
             f.tvHost = tv.host
             if f.tvName == nil, !AudioChain.plainName(tv.name) { f.tvName = tv.name }
             f.tvLevel = behindBox.levels[tv.host]?.level ?? -1
+            f.tvReadOnly = !behindBox.canSet(tv)          // e.g. a Samsung refusing SetVolume, no token
         }
-        if let r = net.receiver {
+        if let r = net.receiver, behindBox.canSet(r) {
             f.receiverHost = r.host
             if f.receiverName == nil, !AudioChain.plainName(r.name) { f.receiverName = r.name }
             f.receiverLevel = behindBox.levels[r.host]?.level ?? -1
@@ -54,7 +55,7 @@ extension AppState {
     }
 
     private func behindBox(_ hop: AudioChain.Hop) -> BehindBox.Candidate? {
-        guard hop.via == .network, let host = hop.host else { return nil }
+        guard let host = hop.host else { return nil }
         let net = behindBoxFound
         return [net.tv, net.receiver].compactMap { $0 }.first { $0.host == host }
     }
@@ -76,6 +77,21 @@ extension AppState {
         case .network: if let c = behindBox(hop) { await behindBox.key(c, code) }
         case .none: break
         }
+    }
+
+    /// A TV whose level is only shown can be allowed to take its keys (a Samsung: "Allow?").
+    public func canAllowControl(_ hop: AudioChain.Hop) -> Bool {
+        hop.readOnly && behindBox(hop).map(behindBox.canPair) == true
+    }
+
+    /// The TV shows "Allow?" for this Mac now.
+    public func askingToAllow(_ hop: AudioChain.Hop) -> Bool {
+        behindBox(hop).map(behindBox.asking) == true
+    }
+
+    /// Starts the TV's own pairing (the chosen TV stays chosen).
+    public func allowControl(of hop: AudioChain.Hop) {
+        if let c = behindBox(hop) { behindBox.pair(c) }
     }
 
     /// The hop's sound is off.

@@ -39,8 +39,8 @@ struct VolumeChainView: View {
         }
         .onReceive(state.$selectedDevice.map { $0?.ip }.removeDuplicates()) { _ in othersOpen = nil }
         // a TV / receiver behind the box over its own network remote: its level, read while shown
-        .task(id: chain.hops.filter { $0.via == .network }.compactMap(\.host).joined(separator: ",")) {
-            guard chain.hops.contains(where: { $0.via == .network }) else { return }
+        .task(id: chain.hops.compactMap(\.host).joined(separator: ",")) {
+            guard chain.hops.contains(where: { $0.host != nil }) else { return }
             while !Task.isCancelled {
                 await state.refreshNetworkHops()
                 try? await Task.sleep(for: .seconds(8))
@@ -79,6 +79,9 @@ struct VolumeChainView: View {
     @ViewBuilder private func others(_ chain: AudioChain) -> some View {
         let open = othersOpen ?? chain.autoOpen
         ForEach(Array(chain.others.enumerated()), id: \.offset) { _, hop in
+            if hop.readOnly {
+                readOnlyRow(hop)
+            } else {
             Button {
                 withAnimation(.easeOut(duration: 0.15)) { othersOpen = !open }
             } label: {
@@ -100,7 +103,32 @@ struct VolumeChainView: View {
             if open, hop.known {
                 HopSliderRow(state: state, hop: hop)
             }
+            }
         }
+    }
+
+    /// A TV behind the box whose level is only read ("Samsung TV: 8"), and "Allow control…"
+    /// when it can be allowed (its own pairing: the TV asks; then it gets the slider).
+    private func readOnlyRow(_ hop: AudioChain.Hop) -> some View {
+        HStack(spacing: 6) {
+            Text(verbatim: VolumeText.readOnlyLine(hop))
+                .font(.system(size: 10.5).monospacedDigit())
+                .foregroundStyle(.secondary)
+                .lineLimit(1)
+            Spacer(minLength: 4)
+            if state.askingToAllow(hop) {
+                Text(verbatim: VolumeText.pressAllow)
+                    .font(.system(size: 10.5))
+                    .foregroundStyle(.orange)
+                    .lineLimit(1)
+            } else if state.canAllowControl(hop) {
+                Button(VolumeText.allowControl) { state.allowControl(of: hop) }
+                    .buttonStyle(.link)
+                    .font(.system(size: 10.5))
+                    .help(VolumeText.allowControlHelp)
+            }
+        }
+        .padding(.horizontal, 14).padding(.top, 6)
     }
 }
 
@@ -350,6 +378,19 @@ enum VolumeText {
         case (false, false): return "\(n) volume: the keys go over HDMI-CEC"
         }
     }
+
+    /// A TV behind the box whose level is only read: "Samsung TV: 8".
+    static func readOnlyLine(_ hop: AudioChain.Hop) -> String {
+        let n = title(hop)
+        return hop.known ? "\(n): \(hop.percent)" : n
+    }
+
+    static var allowControl: String { ru ? "Разрешить управление…" : "Allow control…" }
+    static var allowControlHelp: String {
+        ru ? "Телевизор спросит, можно ли Flingport им управлять; после «Разрешить» его громкость меняется отсюда"
+           : "The TV asks whether Flingport may control it; after Allow its volume is set from here"
+    }
+    static var pressAllow: String { ru ? "Нажмите «Разрешить» на телевизоре" : "Press Allow on the TV" }
 
     static var mute: String { ru ? "Без звука" : "Mute" }
     static var shown: String { ru ? "открыто" : "shown" }
