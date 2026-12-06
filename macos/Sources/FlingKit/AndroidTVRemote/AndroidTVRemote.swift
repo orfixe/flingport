@@ -318,11 +318,34 @@ public actor AndroidTVRemote {
         while waitingHost == target, Date().timeIntervalSince(pressed) < keyWait {
             try? await Task.sleep(nanoseconds: 20_000_000)
         }
+        // Port: another TV was chosen during the wait: this key must not steer the old one again.
+        guard lastHost == target else { throw ATVError.commandDropped }
         let up = await remote.isConnected, at = await remote.connectedHost
         if !up || at != target {
-            _ = try await connectTracked(host: target)      // still waiting to retry: `reconnecting`
+            guard hasPairing(host: target) || mayTry(host: target) else { throw ATVError.notPaired }
+            if waitingHost == target { throw ATVError.reconnecting }   // still waiting to retry
+            // Port: the key waits for the connect only as long as it may still go; the
+            // connect itself carries on for the keys after it.
+            let join = Task { try await self.connectTracked(host: target) }
+            let left = keyWait - Date().timeIntervalSince(pressed)
+            guard try await Self.value(of: join, within: left) != nil else { throw ATVError.commandDropped }
         }
         if Date().timeIntervalSince(pressed) > keyWait { throw ATVError.commandDropped }
+    }
+
+    /// Port: `task`'s value, or nil once `seconds` have gone by; the task itself is left running.
+    static func value<T: Sendable>(of task: Task<T, Error>, within seconds: TimeInterval) async throws -> T? {
+        let once = ATVFirstResult<T?>()
+        return try await withCheckedThrowingContinuation { cont in
+            once.set(cont)
+            Task {
+                do { once.resume(.success(try await task.value)) } catch { once.resume(.failure(error)) }
+            }
+            Task {
+                try? await Task.sleep(nanoseconds: UInt64(max(seconds, 0) * 1_000_000_000))
+                once.resume(.success(nil))
+            }
+        }
     }
 
     /// androidtv_remote.py send_launch_app_command: a value without a URL scheme
@@ -335,5 +358,26 @@ public actor AndroidTVRemote {
         guard let range = link.range(of: "://") else { return false }
         let scheme = link[link.startIndex ..< range.lowerBound]
         return !scheme.isEmpty && scheme.allSatisfy { $0.isLetter || $0.isNumber || $0 == "+" || $0 == "-" || $0 == "." }
+    }
+}
+
+/// Port: resumes a continuation with whichever result comes first.
+private final class ATVFirstResult<T: Sendable>: @unchecked Sendable {
+    private let lock = NSLock()
+    private var cont: CheckedContinuation<T, Error>?
+    private var early: Result<T, Error>?
+
+    func set(_ c: CheckedContinuation<T, Error>) {
+        lock.lock()
+        if let early { lock.unlock(); c.resume(with: early); return }
+        cont = c
+        lock.unlock()
+    }
+
+    func resume(_ r: Result<T, Error>) {
+        lock.lock()
+        if let c = cont { cont = nil; early = r; lock.unlock(); c.resume(with: r); return }
+        if early == nil { early = r }
+        lock.unlock()
     }
 }

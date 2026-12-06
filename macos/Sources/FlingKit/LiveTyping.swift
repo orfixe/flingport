@@ -43,16 +43,16 @@ public enum LiveTyping {
 /// letters doubled or lost.
 @MainActor
 public final class LiveTypist {
-    /// What the TV's field holds from this field (the text last sent).
+    /// What the TV's field holds from this field (the steps the TV took).
     public private(set) var sent = ""
     private var chain: Task<Void, Never>?
     private let setsWholeField: @MainActor () -> Bool
-    private let perform: @MainActor (LiveTyping.Step, String) async -> Void
+    private let perform: @MainActor (LiveTyping.Step, String) async -> Bool
 
-    /// `perform(step, fieldText)` sends one step; `fieldText` is the whole text the field
-    /// holds after it (for a way that sets the field at once).
+    /// `perform(step, fieldText)` sends one step and says whether it reached the TV;
+    /// `fieldText` is the whole text the field holds after it (for a way that sets the field at once).
     public init(setsWholeField: @escaping @MainActor () -> Bool,
-                perform: @escaping @MainActor (LiveTyping.Step, String) async -> Void) {
+                perform: @escaping @MainActor (LiveTyping.Step, String) async -> Bool) {
         self.setsWholeField = setsWholeField
         self.perform = perform
     }
@@ -62,8 +62,21 @@ public final class LiveTypist {
         enqueue { [weak self] in
             guard let self else { return }
             let steps = LiveTyping.steps(sent: self.sent, now: text, setsWholeField: self.setsWholeField())
-            self.sent = text
-            for step in steps { await self.perform(step, text) }
+            // Port: `sent` follows only the steps the TV took (one Del at a time); after a step
+            // that didn't reach it, the rest waits and the next change sends what was lost.
+            for step in steps {
+                let single: [LiveTyping.Step]
+                if case .delete(let n) = step { single = Array(repeating: .delete(1), count: n) } else { single = [step] }
+                for s in single {
+                    guard await self.perform(s, text) else { return }
+                    switch s {
+                    case .delete:
+                        if !self.sent.unicodeScalars.isEmpty { self.sent.unicodeScalars.removeLast() }
+                    case .insert(let added): self.sent += added
+                    case .setField(let field): self.sent = field
+                    }
+                }
+            }
         }
     }
 
