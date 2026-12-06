@@ -19,7 +19,7 @@ struct RemoteView: View {
     @State private var typed = ""
     @State private var showTypeField = false
     @AppStorage("typeLive") private var liveTyping = true
-    @State private var liveSent = ""                 // what the TV field holds now (live mode)
+    @State private var typist: LiveTypist?           // port: what the TV field holds, changes in order (LiveTyping.swift)
     @State private var liveTask: Task<Void, Never>?
     @FocusState private var typeFocused: Bool
     @ObservedObject private var capture = KeyCapture.shared
@@ -200,6 +200,7 @@ struct RemoteView: View {
     }
 
     private var headerSubtitle: String? {
+        if let link = state.tvLink.title { return link }   // port: the same words as the dot and the error line
         if let package = state.tvCurrentApp { return "Now: \(TVApp.displayName(forPackage: package))" }
         if state.tvIsOn == false { return "TV is off" }
         return nil
@@ -252,7 +253,7 @@ struct RemoteView: View {
     ///  • Paste: the clipboard text goes to the TV (button, menu, or ⌘V).
     /// Right-click the keyboard button to switch Live on / off.
     /// Transport unchanged: `AppState.sendTVText` → Android TV Remote IME
-    /// (the IME edit carries the whole field value, so live sends the full text).
+    /// (port: the TV adds what it gets to its field, so live sends only the change).
     private var typeRow: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
@@ -346,32 +347,31 @@ struct RemoteView: View {
         .help(tr(help))
     }
 
-    /// Live: send the whole field shortly after the last keystroke (a fast typist
-    /// doesn't flood the TV). Emptying the field deletes what's left on the TV.
+    /// Live: the TV follows the field letter by letter (90 ms gathers a burst, as on Android):
+    /// only the change goes, Del for each removed character (LiveTyping.swift).
     private func scheduleLive(_ text: String) {
         liveTask?.cancel()
         liveTask = Task { @MainActor in
-            try? await Task.sleep(nanoseconds: 120_000_000)
-            guard !Task.isCancelled, text != liveSent else { return }
-            if text.isEmpty {
-                for _ in 0..<max(1, liveSent.count) { await state.pressTVKey(PortKey.del) }
-            } else {
-                await state.sendTVText(text)
-            }
-            liveSent = text
+            try? await Task.sleep(nanoseconds: 90_000_000)
+            guard !Task.isCancelled else { return }
+            liveTypist().update(text)
         }
+    }
+
+    private func liveTypist() -> LiveTypist {
+        if let typist { return typist }
+        let made = LiveTypist(setsWholeField: { [state] in state.liveTypingSetsWholeField },
+                              perform: { [state] step, field in await state.liveType(step, field: field) })
+        typist = made
+        return made
     }
 
     private func submitTyped() {
         if liveTyping {
-            // text is already on the TV — Return runs it (search / OK), field starts fresh
+            // text is already on the TV — Return is the TV's Enter (search / OK), field starts fresh
             liveTask?.cancel()
-            let pending = typed
-            Task { @MainActor in
-                if !pending.isEmpty, pending != liveSent { await state.sendTVText(pending) }
-                await state.pressTVKey(PortKey.enter)
-            }
-            typed = ""; liveSent = ""
+            liveTypist().submit(typed) { [state] in await state.pressTVKey(PortKey.enter) }
+            typed = ""
             return
         }
         let text = typed
@@ -395,7 +395,8 @@ struct RemoteView: View {
 
     private func resetTyping() {
         liveTask?.cancel()
-        typed = ""; liveSent = ""
+        typist?.forget()                      // the TV keeps its text; this field starts fresh
+        typed = ""
         typeFocused = false
     }
 }

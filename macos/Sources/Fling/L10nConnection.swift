@@ -26,8 +26,16 @@ enum PlainWords {
             "Пульт не связан с телевизором. Нажмите «Связать с ТВ» и введите код с экрана ТВ.",
         "The remote isn't answering: the TV is off or on another network. Try again when the TV is on.":
             "Пульт не отвечает: телевизор выключен или в другой сети. Попробуйте ещё раз, когда ТВ включится.",
-        "The connection to the TV remote dropped. Press again to reconnect.":
-            "Связь с пультом ТВ прервалась. Нажмите ещё раз — Flingport подключится заново.",
+        "The connection to the TV remote dropped — connecting again…":
+            "Связь с пультом ТВ прервалась — подключаюсь снова…",
+        // the error line's fixes and the link state (TVStatusUI.swift, TVErrorFix.swift)
+        "Choose TV": "Выбрать ТВ",
+        "Retry": "Повторить",
+        "Reconnect": "Переподключить",
+        "Pair again": "Связать заново",
+        "Fixes the problem above": "Исправляет то, что написано выше",
+        "Connecting to the TV…": "Подключаюсь к ТВ…",
+        "The TV isn't answering": "ТВ не отвечает",
         "The TV didn't answer in time. Try again.": "Телевизор не ответил вовремя. Попробуйте ещё раз.",
         "Reconnecting to the TV…": "Подключаюсь к ТВ заново…",
         "Flingport couldn't prepare this Mac's remote key. Try “Pair with TV” again.":

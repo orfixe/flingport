@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 orfixe and the Fling port contributors
+// Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
+import SwiftUI
+import FlingKit
+
+/// Port (as on Android / PC 0.10.8): the panel's error line, with the error's fix as a button
+/// in it (Retry, Reconnect, Pair again, Choose TV). While the remote connects again by itself
+/// it says so in grey, and after 5 s of that a "Reconnect" button joins it.
+struct TVStatusLine: View {
+    @ObservedObject var state: AppState
+
+    var body: some View {
+        if let error = state.lastError, !pinEntryShowsIt(error) {
+            line(error, progress: TVConnectionText.isProgressNote(error), fix: state.errorFix)
+        } else if state.tvLink == .connecting {
+            // re-checked every second: the button joins after 5 s
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                line(TVLinkState.connectingText, progress: true,
+                     fix: state.offersReconnect(now: context.date) ? .reconnect : nil)
+            }
+        }
+    }
+
+    /// The pairing code field says "doesn't match" itself, right under the code.
+    private func pinEntryShowsIt(_ error: String) -> Bool {
+        error == TVConnectionText.wrongPIN && (state.tvPairing == .waitingForPIN || state.tvPairing == .verifying)
+    }
+
+    private func line(_ text: String, progress: Bool, fix: TVFix?) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            // Port: errors red, "…in progress" notes grey (as on Windows / Linux)
+            Text(tr(text))
+                .font(.system(size: 10.5))
+                .foregroundStyle(progress ? Color.secondary : Color.red)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if let fix { FixButton(state: state, fix: fix) }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 4)
+    }
+}
+
+/// The fix itself: a small bordered button; "Choose TV" lists the known TVs.
+private struct FixButton: View {
+    @ObservedObject var state: AppState
+    let fix: TVFix
+
+    var body: some View {
+        Group {
+            if fix == .chooseTV && !state.devices.isEmpty {
+                Menu(tr(fix.title)) {
+                    ForEach(state.devicesByKind) { device in
+                        Button(state.chooserLabel(device, translate: { tr($0) })) {
+                            Task { await state.select(device: device) }
+                        }
+                    }
+                }
+                .menuStyle(.borderlessButton)
+                .fixedSize()
+            } else {
+                Button(tr(fix.title)) { Task { await state.perform(fix) } }
+                    .buttonStyle(.bordered)
+            }
+        }
+        .controlSize(.small)
+        .font(.system(size: 10.5, weight: .medium))
+        .accessibilityHint(tr("Fixes the problem above"))
+    }
+}
