@@ -72,7 +72,7 @@ struct ContextMenuBuilder {
         login.state = LoginItem.isEnabled ? .on : .off
         menu.addItem(login)
 
-        menu.addItem(action(Lang.switchTitle) { Lang.toggle() })
+        menu.addItem(LanguageMenu.item())   // port: As the system / English / Русский
         menu.addItem(action("Quit Flingport", key: "q", modifiers: [.command]) {
             NSApp.terminate(nil)
         })

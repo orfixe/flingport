@@ -157,7 +157,7 @@ struct PanelView: View {
             MenuRow(title: LoginItem.isEnabled ? "✓ Open at Login" : "Open at Login") {
                 LoginItem.toggle()
             }
-            MenuRow(title: Lang.switchTitle) { Lang.toggle() }
+            LanguageRow()   // port: English | Русский
             MenuRow(title: "Settings…", shortcut: "⌘,") { PortServices.shared.openSettings() }   // port
             MenuRow(title: "Quit Flingport", shortcut: "⌘Q") { NSApp.terminate(nil) }
             Separator()
