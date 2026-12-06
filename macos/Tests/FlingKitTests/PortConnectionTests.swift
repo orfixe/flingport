@@ -442,6 +442,28 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
         #expect(!t.sent.contains(key(ATVKeyCode.dpadUp)))
     }
 
+    /// As on Android `Atv.command` (MAX_PENDING = 3): a fourth key during a reconnect is dropped.
+    @Test func atMostThreeKeysWaitForAReconnect() async throws {
+        let s = try makeStore(paired: ["tv"])
+        let t = Transports { n, _ in n == 0 }
+        let atv = makeFacade(s, t, waits: [1], keyWait: 3)
+        let codes = [ATVKeyCode.dpadUp, ATVKeyCode.dpadDown, ATVKeyCode.dpadLeft]
+        let first = Task { try await atv.pressKey(codes[0], host: "tv") }
+        #expect(await waitUntil { await atv.waitingHost == "tv" })     // refused once: the retry waits
+        let waiting = [first] + codes.dropFirst().map { c in Task { try await atv.pressKey(c, host: "tv") } }
+        #expect(await waitUntil { await atv.waitingKeys == 3 })
+        let started = Date()
+        await #expect(throws: ATVError.commandDropped) { try await atv.pressKey(ATVKeyCode.home, host: "tv") }
+        #expect(Date().timeIntervalSince(started) < 0.3, "dropped at once, not after waiting")
+        #expect(TVConnectionText.message(for: ATVError.commandDropped) == nil, "nothing red for it")
+        for w in waiting { try await w.value }
+        for c in codes { #expect(t.sent.contains(key(c))) }
+        #expect(!t.sent.contains(key(ATVKeyCode.home)))
+        #expect(await atv.waitingKeys == 0)
+        try await atv.pressKey(ATVKeyCode.home, host: "tv")     // connected again: keys go as usual
+        #expect(t.sent.contains(key(ATVKeyCode.home)))
+    }
+
     @Test func aKeyOnAnOpenSessionGoesAtOnce() async throws {
         let s = try makeStore(paired: ["tv"])
         let t = Transports { _, _ in false }
