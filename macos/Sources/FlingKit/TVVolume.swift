@@ -23,6 +23,8 @@ public struct CECVolume: Equatable, Sendable {
     public var tv = false
     public var tvName = ""
     public var tvVendor: Int?
+    /// Port: where the sound really goes (`dumpsys audio`), nil: not said.
+    public var output: AudioOutput?
 
     public init(forwarding: Bool?, audioSystem: String? = nil, audioSystemActive: Bool = false) {
         self.forwarding = forwarding
@@ -35,6 +37,8 @@ public struct CECVolume: Equatable, Sendable {
     /// is the main one is `AudioChain`'s choice.
     public var keysOnly: Bool? {
         if selfIsTV { return false }
+        // a speaker of its own (Bluetooth, USB, …): its level is the device's own, whatever CEC does
+        if let output, output.external, !output.fixed { return false }
         return forwarding
     }
 }

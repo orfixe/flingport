@@ -234,6 +234,7 @@ public enum ADBParse {
         let active = dump.range(of: #"mSystemAudioActivated: true"#, options: [.regularExpression, .caseInsensitive]) != nil
         var cec = CECVolume(forwarding: forwarding, audioSystem: name, audioSystemActive: name != nil && active)
         CECBus.read(dump, into: &cec)          // port: the TV, makers, whether this is a TV itself
+        if parts.count > 5 { cec.output = AudioOutputParse.parse(part(5)) }    // port: where the sound goes
         return cec
     }
 

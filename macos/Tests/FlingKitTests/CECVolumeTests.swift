@@ -75,7 +75,8 @@ struct CECVolumeTests {
     @Test func theCommandOnlyReads() {
         #expect(!ADBClient.cecCommand.contains(" set "))
         #expect(!ADBClient.cecCommand.contains(" put "))
-        #expect(ADBClient.cecCommand.components(separatedBy: "__FLING__").count == 5)
+        // the CEC settings, the bus and (port) where the sound goes (AudioOutputTests)
+        #expect(ADBClient.cecCommand.components(separatedBy: "__FLING__").count == 6)
     }
 
     // MARK: - the slider

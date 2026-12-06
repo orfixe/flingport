@@ -21,6 +21,9 @@ public struct AudioChain: Equatable, Sendable {
         case tv
         /// An AV receiver or soundbar.
         case receiver
+        /// A speaker the device on screen plays to straight (Bluetooth, USB, optical, line out,
+        /// HDMI ARC with the set's own level): `AudioOutput`, read over ADB.
+        case speaker
     }
 
     /// How − / + reach a hop.
@@ -43,11 +46,20 @@ public struct AudioChain: Equatable, Sendable {
         /// -1: not known (the keys, no slider). On the device's own scale (0…max).
         public let level: Int
         public let max: Int
+        /// The output the sound leaves by (`AudioOutput`), nil: not known / not worth saying.
+        public let port: AudioOutput.Port?
+        /// Its volume is set on the speaker / soundbar itself: no slider, no − / + (mute still goes).
+        public let fixed: Bool
 
         public init(kind: Kind, name: String?, maker: String? = nil, host: String? = nil,
-                    via: Via, level: Int, max: Int) {
+                    via: Via, level: Int, max: Int, port: AudioOutput.Port? = nil, fixed: Bool = false) {
             self.kind = kind; self.name = name; self.maker = maker; self.host = host
-            self.via = via; self.level = level; self.max = max
+            self.via = via; self.level = fixed ? -1 : level; self.max = fixed ? -1 : max
+            self.port = port; self.fixed = fixed
+        }
+
+        func on(_ port: AudioOutput.Port?) -> Hop {
+            Hop(kind: kind, name: name, maker: maker, host: host, via: via, level: level, max: max, port: port, fixed: fixed)
         }
 
         public var known: Bool { level >= 0 && max > 0 }
@@ -78,6 +90,9 @@ public struct AudioChain: Equatable, Sendable {
         public var receiverName: String?, receiverMaker: String?
         public var receiverHost: String?
         public var receiverLevel = -1
+        /// Where the device on screen sends its sound (over ADB), nil: not known — then the
+        /// chain is decided from HDMI-CEC alone.
+        public var output: AudioOutput?
 
         public init() {}
     }
@@ -102,6 +117,33 @@ public struct AudioChain: Equatable, Sendable {
             return AudioChain(hops: [Hop(kind: .tv, name: f.selfName, via: .device, level: f.selfLevel,
                                          max: f.selfLevel >= 0 ? Swift.max(f.selfMax, 1) : -1)], direct: true)
         }
+        if let o = f.output, o.external {          // a speaker of its own: the TV / receiver don't matter
+            return AudioChain(hops: [speaker(f, o)])
+        }
+        let chain = byCEC(f)
+        guard let o = f.output, o.arc else { return chain }
+        // HDMI ARC / eARC to a soundbar or receiver: named by it
+        if chain.hop(.receiver) != nil {
+            return AudioChain(hops: chain.hops.map { $0.kind == .receiver ? $0.on(o.port) : $0 })
+        }
+        if o.full || o.fixed {                     // its level stays at the top: the soundbar's keys (CEC) or the soundbar itself
+            return AudioChain(hops: [Hop(kind: .receiver, name: f.receiverName, maker: f.receiverMaker, via: .device,
+                                         level: -1, max: -1, port: o.port, fixed: o.fixed && !o.full)])
+        }
+        return AudioChain(hops: [speaker(f, o)])   // ARC on the set's own level
+    }
+
+    /// The device's own output, at the device's own level (the remote's word first).
+    private static func speaker(_ f: AudioChain.Facts, _ o: AudioOutput) -> Hop {
+        let reported = f.selfLevel >= 0 && f.selfMax > 0
+        let fixed = o.fixed && !o.full
+        return Hop(kind: .speaker, name: o.name, via: .device,
+                   level: o.full ? -1 : (reported ? f.selfLevel : o.level),
+                   max: reported ? f.selfMax : o.max, port: o.port, fixed: fixed)
+    }
+
+    /// The chain from HDMI-CEC alone (and the network TVs found for it).
+    private static func byCEC(_ f: Facts) -> AudioChain {
         let receiverOn = f.receiver && f.receiverActive
         if f.selfIsTV || (!f.tv && !receiverOn) {
             // an Android TV itself, or a box with nothing known behind it: its own level. An
@@ -192,6 +234,7 @@ public struct AudioChain: Equatable, Sendable {
         f.receiverActive = cec.audioSystemActive
         f.receiverName = plainName(cec.audioSystem) ? nil : cec.audioSystem
         f.receiverMaker = receiverMaker(vendor: cec.audioSystemVendor)
+        f.output = cec.output
         return f
     }
 }
