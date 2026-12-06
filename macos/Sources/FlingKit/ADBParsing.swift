@@ -232,7 +232,9 @@ public enum ADBParse {
             name = String(name!.prefix(40))
         }
         let active = dump.range(of: #"mSystemAudioActivated: true"#, options: [.regularExpression, .caseInsensitive]) != nil
-        return CECVolume(forwarding: forwarding, audioSystem: name, audioSystemActive: name != nil && active)
+        var cec = CECVolume(forwarding: forwarding, audioSystem: name, audioSystemActive: name != nil && active)
+        CECBus.read(dump, into: &cec)          // port: the TV, makers, whether this is a TV itself
+        return cec
     }
 
     public static func lastLine(_ s: String) -> String? {

@@ -51,7 +51,9 @@ struct CECVolumeTests {
                                                 dump: tv + avr + "  mSystemAudioActivated: true\n"))
         #expect(playing.audioSystem == "AV Receiver")
         #expect(playing.audioSystemActive)
-        #expect(playing.keysOnly == true, "the sound goes through it: its volume is the one that counts")
+        // the box keeps its keys: its own level stays a slider; that the receiver's volume is the
+        // main one is AudioChain's choice (AudioChainTests)
+        #expect(playing.keysOnly == false)
 
         let silent = ADBParse.cecVolume(output(setting: "volume_control_enabled = 0", cec: "hdmi_cec_enabled = 1",
                                                dump: tv + avr + "  mSystemAudioActivated: false\n"))
@@ -109,18 +111,18 @@ struct CECVolumeTests {
         let runner = SilentRunner()
         let state = AppState(catt: CattClient(executable: "/usr/bin/catt", runner: runner),
                              browsers: BrowserReader(runner: runner))
-        await state.select(device: DeviceInfo(ip: "10.0.0.9", name: "Box", model: "Chromecast"))
+        await state.select(device: DeviceInfo(ip: "192.0.2.9", name: "Box", model: "Chromecast"))
         let v = TVVolume(level: 9, max: 15, muted: false)
         state.gotTVVolume(v)
         #expect(state.tvVolume == v)
 
-        state.gotCECVolume(host: "10.0.0.9", CECVolume(forwarding: true))
+        state.gotCECVolume(host: "192.0.2.9", CECVolume(forwarding: true))
         #expect(state.tvVolume == nil, "the keys, no slider")
-        state.gotCECVolume(host: "10.0.0.8", CECVolume(forwarding: false))      // another box's word
+        state.gotCECVolume(host: "192.0.2.8", CECVolume(forwarding: false))      // another box's word
         #expect(state.tvVolume == nil)
-        state.gotCECVolume(host: "10.0.0.9", CECVolume(forwarding: false))      // switched off on the TV
+        state.gotCECVolume(host: "192.0.2.9", CECVolume(forwarding: false))      // switched off on the TV
         #expect(state.tvVolume == v, "the slider is back with the level the box reported")
-        state.gotCECVolume(host: "10.0.0.9", nil)                               // ADB went away
+        state.gotCECVolume(host: "192.0.2.9", nil)                               // ADB went away
         #expect(state.tvVolume == v)
     }
 }

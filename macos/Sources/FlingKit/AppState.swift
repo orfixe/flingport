@@ -45,7 +45,9 @@ public final class AppState: ObservableObject {
     private var tvVolumeTask: Task<Void, Never>?
     private var fixedVolume = FixedVolume()
     /// Port: the level as the TV reported it, before `fixedVolume` decides whether it is shown.
-    private var reportedTVVolume: TVVolume?
+    private(set) var reportedTVVolume: TVVolume?
+    /// Port: what the chosen box last said about its HDMI-CEC bus over ADB (`audioChain`).
+    @Published public private(set) var cecVolume: CECVolume?
     /// Port: the arrow held with the mouse (`holdTVKey`); the same timing as on the PC.
     static let keyHoldDelay = 350, keyHoldRepeat = 110
     private var keyHold: Task<Void, Never>?
@@ -326,6 +328,7 @@ public final class AppState: ObservableObject {
             tvVolumeTarget = nil
             tvVolume = nil
             reportedTVVolume = nil
+            cecVolume = nil
             volumeAskedAt = nil
         }
         selectedDevice = device
@@ -576,11 +579,13 @@ public final class AppState: ObservableObject {
     }
 
     /// Port: what the box says over ADB about its HDMI-CEC volume (nil: it didn't answer).
-    /// A box that passes its volume keys on, or whose sound goes through a receiver, gets the
-    /// keys and no slider; one that doesn't keeps its slider, whatever a stuck walk suggested.
+    /// A box that passes its volume keys on gets the keys and no slider of its own; one that
+    /// doesn't keeps its slider, whatever a stuck walk suggested. The bus (TV, receiver) goes
+    /// to `audioChain`, which picks the main volume control.
     public func gotCECVolume(host: String, _ cec: CECVolume?) {
         fixedVolume.told(host: host, keysOnly: cec?.keysOnly)
         guard host == selectedDevice?.ip, !isSamsungSelected, !isNetTVSelected else { return }
+        cecVolume = cec
         tvVolume = fixedVolume.shown(reportedTVVolume, host: host)
     }
 
