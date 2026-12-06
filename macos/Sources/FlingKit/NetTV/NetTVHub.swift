@@ -693,6 +693,6 @@ public enum NetTVText {
     public static let notAnIP = "That doesn't look like an IP address (e.g. 192.168.1.50)."
     /// "Add TV by IP…" found nothing it can drive at this address.
     public static func nothingAt(_ ip: String) -> String {
-        "No Samsung, LG, Roku, Philips or Panasonic answers at " + ip + ". Google TV and Chromecast are found on the network by themselves."
+        "No Samsung, LG, Roku, Philips, Panasonic, Kodi, Fire TV or DLNA renderer answers at " + ip + ". Google TV and Chromecast are found on the network by themselves."
     }
 }
