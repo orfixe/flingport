@@ -9,7 +9,8 @@ import FlingKit
 /// loudness (`AppState.audioChain`): a slider when its level is known, else − 🔇 +. The others
 /// (the box's own level under a receiver or TV) are a line under it, "<box> volume: 15 of 15",
 /// that opens a slider; it opens by itself only while a box is below its top, and then stays
-/// as it was opened or closed until another TV is chosen.
+/// as it was opened or closed until another TV is chosen. A speaker or soundbar whose volume
+/// is fixed (optical without HDMI-CEC) gets a plain line and only 🔇: the volume is set on it.
 struct VolumeChainView: View {
     @ObservedObject var state: AppState
     /// The person opened / closed the others' line; nil: `AudioChain.autoOpen` decides.
@@ -26,7 +27,9 @@ struct VolumeChainView: View {
                         .lineLimit(1)
                         .padding(.horizontal, 14).padding(.top, 8)
                 }
-                if main.known {
+                if main.fixed {
+                    fixedRow(main)
+                } else if main.known {
                     HopSliderRow(state: state, hop: main)
                 } else {
                     keys(for: main, onScreen: chain.mainIsOnScreen)
@@ -35,13 +38,39 @@ struct VolumeChainView: View {
             }
         }
         .onReceive(state.$selectedDevice.map { $0?.ip }.removeDuplicates()) { _ in othersOpen = nil }
+        // a TV / receiver behind the box over its own network remote: its level, read while shown
+        .task(id: chain.hops.filter { $0.via == .network }.compactMap(\.host).joined(separator: ",")) {
+            guard chain.hops.contains(where: { $0.via == .network }) else { return }
+            while !Task.isCancelled {
+                await state.refreshNetworkHops()
+                try? await Task.sleep(for: .seconds(8))
+            }
+        }
+        .onDisappear { state.leaveNetworkHops() }
+    }
+
+    /// The volume is set on the speaker / soundbar itself: say so, keep 🔇.
+    private func fixedRow(_ hop: AudioChain.Hop) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: "hifispeaker")
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+            Text(verbatim: VolumeText.fixedLine(hop))
+                .font(.system(size: 11))
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 4)
+            HopKeyPill(symbol: "speaker.slash", label: "Mute", state: state, hop: hop, code: ATVKeyCode.volumeMute)
+                .frame(width: 84)
+        }
+        .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 4)
     }
 
     private func keys(for hop: AudioChain.Hop, onScreen: Bool) -> some View {
         HStack(spacing: 5) {
-            KeyPill(symbol: "speaker.minus", label: "Vol −", state: state, code: ATVKeyCode.volumeDown)
-            KeyPill(symbol: "speaker.slash", label: "Mute", state: state, code: ATVKeyCode.volumeMute)
-            KeyPill(symbol: "speaker.plus", label: "Vol +", state: state, code: ATVKeyCode.volumeUp)
+            HopKeyPill(symbol: "speaker.minus", label: "Vol −", state: state, hop: hop, code: ATVKeyCode.volumeDown)
+            HopKeyPill(symbol: "speaker.slash", label: "Mute", state: state, hop: hop, code: ATVKeyCode.volumeMute)
+            HopKeyPill(symbol: "speaker.plus", label: "Vol +", state: state, hop: hop, code: ATVKeyCode.volumeUp)
         }
         .help(VolumeText.keysHelp(hop, onScreen: onScreen))
         .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 4)
@@ -75,13 +104,40 @@ struct VolumeChainView: View {
     }
 }
 
+/// − / 🔇 / + of one hop: the chosen device's keys, or the TV's / receiver's own network remote.
+private struct HopKeyPill: View {
+    let symbol: String
+    let label: String
+    @ObservedObject var state: AppState
+    let hop: AudioChain.Hop
+    let code: Int32
+    @State private var hovering = false
+
+    var body: some View {
+        Button {
+            Task { await state.volumeKey(of: hop, code) }
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: symbol).font(.system(size: 10))
+                Text(tr(label)).font(.system(size: 11))
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 5)
+            .background(hovering ? Color.accentColor.opacity(0.2) : Color.primary.opacity(0.06),
+                        in: RoundedRectangle(cornerRadius: 5))
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+    }
+}
+
 /// A slider of one hop: mute on the speaker, the level in percent beside it.
 private struct HopSliderRow: View {
     @ObservedObject var state: AppState
     let hop: AudioChain.Hop
     @State private var dragValue: Int?
 
-    private var muted: Bool { hop.via == .device && state.tvVolume?.muted == true }
+    private var muted: Bool { state.isMuted(hop) }
     private var shown: Int { dragValue ?? (hop.via == .device ? state.tvVolumeTarget : nil) ?? hop.level }
     private func pct(_ v: Int) -> Int { Int((100 * Double(v) / Double(max(hop.max, 1))).rounded()) }
 
@@ -219,17 +275,59 @@ struct StepSlider: View {
 enum VolumeText {
     private static var ru: Bool { Lang.isRussian }
 
-    /// A hop's name: its own, else "TV LG" / "Sound system Denon", else what it is.
+    /// A hop's name: its own, else "TV LG" / "Sound system Denon", else what it is; with the
+    /// output the sound leaves by: "Demo Speaker (Bluetooth)", "Soundbar (optical)", "HDMI ARC".
     static func title(_ hop: AudioChain.Hop) -> String {
-        if let n = hop.name, !n.isEmpty { return n }
+        let port = hop.port.flatMap(portWord)
+        if let n = hop.name, !n.isEmpty { return port.map { "\(n) (\($0))" } ?? n }
+        if hop.kind == .speaker, let p = hop.port { return speakerWord(p) }
         let what: String
         switch hop.kind {
         case .tv: what = ru ? "Телевизор" : "TV"
         case .receiver: what = ru ? "Звуковая система" : "Sound system"
         case .box: what = ru ? "Приставка" : "Box"
-        case .itself: what = ru ? "Телевизор" : "TV"
+        case .itself, .speaker: what = ru ? "Телевизор" : "TV"
         }
-        return hop.maker.map { "\(what) \($0)" } ?? what
+        if hop.kind == .receiver, hop.maker == nil, let port { return port }     // "HDMI ARC"
+        let named = hop.maker.map { "\(what) \($0)" } ?? what
+        return port.map { "\(named) (\($0))" } ?? named
+    }
+
+    /// The output in a word, nil: not worth saying (HDMI to the TV, the set's own speakers).
+    static func portWord(_ p: AudioOutput.Port) -> String? {
+        switch p {
+        case .bluetooth: return "Bluetooth"
+        case .usb: return "USB"
+        case .optical: return ru ? "оптика" : "optical"
+        case .line: return ru ? "линейный выход" : "line out"
+        case .headphones: return ru ? "наушники" : "headphones"
+        case .hdmiARC: return "HDMI ARC"
+        case .hdmiEARC: return "HDMI eARC"
+        case .hdmi, .speaker, .other: return nil
+        }
+    }
+
+    /// A speaker with no name of its own, by its output.
+    static func speakerWord(_ p: AudioOutput.Port) -> String {
+        switch p {
+        case .bluetooth: return ru ? "Bluetooth-колонка" : "Bluetooth speaker"
+        case .usb: return ru ? "USB-аудио" : "USB audio"
+        case .optical: return ru ? "Саундбар (оптика)" : "Soundbar (optical)"
+        case .line: return ru ? "Колонки (линейный выход)" : "Speakers (line out)"
+        case .headphones: return ru ? "Наушники" : "Headphones"
+        case .hdmiARC: return "HDMI ARC"
+        case .hdmiEARC: return "HDMI eARC"
+        case .hdmi: return "HDMI"
+        case .speaker, .other: return ru ? "Динамики" : "Speakers"
+        }
+    }
+
+    /// A fixed-volume output: the volume is set on the speaker / soundbar itself.
+    static func fixedLine(_ hop: AudioChain.Hop) -> String {
+        if let n = hop.name, !n.isEmpty {
+            return ru ? "Громкость меняется на самом устройстве: \(n)" : "The volume is set on \(n) itself"
+        }
+        return ru ? "Громкость меняется на самой колонке или саундбаре" : "The volume is set on the speaker or soundbar itself"
     }
 
     /// "<box> volume: 15 of 15".
@@ -244,6 +342,10 @@ enum VolumeText {
         switch (onScreen, ru) {
         case (true, true): return "Громкость: \(n)"
         case (true, false): return "\(n) volume"
+        case (false, true) where hop.via == .network: return "Громкость \(n): по сети, через его собственный пульт"
+        case (false, false) where hop.via == .network: return "\(n) volume: over the network, its own remote"
+        case (false, true) where hop.kind == .speaker: return "Громкость: \(n)"
+        case (false, false) where hop.kind == .speaker: return "\(n) volume"
         case (false, true): return "Громкость \(n): кнопки идут через HDMI-CEC"
         case (false, false): return "\(n) volume: the keys go over HDMI-CEC"
         }

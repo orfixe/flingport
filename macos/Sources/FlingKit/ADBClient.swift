@@ -197,7 +197,15 @@ public final class ADBClient: @unchecked Sendable {
         + "cmd hdmi_control cec_setting get hdmi_cec_enabled 2>&1; echo __FLING__; "
         + "settings get global hdmi_control_volume_control_enabled 2>&1; echo __FLING__; "
         + "settings get global hdmi_control_enabled 2>&1; echo __FLING__; "
-        + "dumpsys hdmi_control 2>&1"
+        + "dumpsys hdmi_control 2>&1; echo __FLING__; "
+        + audioOutputCommand
+
+    /// Port: where the sound goes (`AudioOutput`): `dumpsys audio`'s stream levels, its output
+    /// devices, the fixed / full volume lists and the Bluetooth speaker's name — only those lines
+    /// (the whole dump is large with its event logs). Read-only.
+    public static let audioOutputCommand =
+        "dumpsys audio 2>&1 | grep -E '^- STREAM_|^ +(Muted|Max|streamVolume|Current|Devices):|"
+        + "mFixedVolumeDevices|mFullVolumeDevices|mUseFixedVolume|mBluetoothName|type:0x'"
 
     /// nil when the TV didn't answer over ADB.
     public func cecVolume(ip: String) -> CECVolume? {
