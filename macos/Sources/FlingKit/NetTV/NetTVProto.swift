@@ -9,6 +9,8 @@ import Foundation
 /// the network, so macos/Tests checks it without a TV.
 public enum NetTVKind: String, Codable, CaseIterable, Sendable {
     case webos, roku, philips, viera
+    /// Port: Kodi (JSON-RPC), any other DLNA MediaRenderer, an Amazon Fire TV over ADB (MediaTVDriver).
+    case kodi, dlna, firetv
 
     /// The maker, for the chooser ("Living room — LG").
     public var maker: String {
@@ -17,6 +19,9 @@ public enum NetTVKind: String, Codable, CaseIterable, Sendable {
         case .roku: return "Roku"
         case .philips: return "Philips"
         case .viera: return "Panasonic"
+        case .kodi: return "Kodi"
+        case .dlna: return "DLNA"
+        case .firetv: return "Fire TV"
         }
     }
 
@@ -27,6 +32,9 @@ public enum NetTVKind: String, Codable, CaseIterable, Sendable {
         case .roku: return "Roku"
         case .philips: return "Philips · JointSpace"
         case .viera: return "Panasonic · Viera"
+        case .kodi: return "Kodi · JSON-RPC"
+        case .dlna: return "DLNA · MediaRenderer"
+        case .firetv: return "Fire TV · ADB"
         }
     }
 
@@ -36,6 +44,9 @@ public enum NetTVKind: String, Codable, CaseIterable, Sendable {
         case .roku: return [8060]
         case .philips: return [1925]
         case .viera: return [55000]
+        case .kodi: return [KodiProto.defaultPort]
+        case .dlna: return [9197, 52323, 49152, 49153, 1400, 7676, 8200]
+        case .firetv: return [5555]
         }
     }
 
@@ -45,6 +56,8 @@ public enum NetTVKind: String, Codable, CaseIterable, Sendable {
         case .roku: return [NetTVProto.rokuST]
         case .philips: return [NetTVProto.rendererST, "urn:schemas-upnp-org:device:Basic:1"]
         case .viera: return [NetTVProto.vieraNRC]
+        case .kodi, .dlna: return [NetTVProto.rendererST]
+        case .firetv: return [FireTVProto.dialST]
         }
     }
 }
@@ -119,6 +132,17 @@ public enum NetTVProto {
         case let n as NSNumber: return n.stringValue
         default: return ""
         }
+    }
+
+    /// Hours, minutes and seconds → seconds; nil when the sum doesn't fit in an Int (a TV's
+    /// answer must never crash the app).
+    static func seconds(hours h: Int, minutes m: Int, seconds s: Int) -> Int? {
+        let hs = h.multipliedReportingOverflow(by: 3600), ms = m.multipliedReportingOverflow(by: 60)
+        guard !hs.overflow, !ms.overflow else { return nil }
+        let a = hs.partialValue.addingReportingOverflow(ms.partialValue)
+        guard !a.overflow else { return nil }
+        let b = a.partialValue.addingReportingOverflow(s)
+        return b.overflow ? nil : b.partialValue
     }
 
     static func num(_ m: [String: Any], _ k: String, _ def: Int) -> Int {

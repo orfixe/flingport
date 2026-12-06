@@ -22,6 +22,9 @@ public extension AppState {
 
     var isNetTVSelected: Bool { selectedNetTV != nil }
 
+    /// The selected TV is Kodi or a Fire TV: live typing sends it the whole field (LiveTyping).
+    var netTVTypingSetsWholeField: Bool { selectedNetTV?.kind.textSetsWholeField ?? false }
+
     /// The status line for the panel, nil for other TVs.
     var netTVStatus: String? { isNetTVSelected ? netTV?.statusLine : nil }
 
@@ -42,8 +45,8 @@ public extension AppState {
         return true
     }
 
-    /// "Add TV by IP…" (desktop `add_device_ip`): a Samsung, or an LG / Roku / Philips / Panasonic
-    /// answering at this address, is added and selected. nil when added, else the line to show.
+    /// "Add TV by IP…" (desktop `add_device_ip`): a Samsung, or an LG / Roku / Philips / Panasonic /
+    /// Kodi / Fire TV / DLNA renderer answering at this address, is added and selected. nil when added, else the line to show.
     func addTV(ip raw: String) async -> String? {
         let ip = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard Self.isIPv4(ip) else { return NetTVText.notAnIP }
@@ -126,8 +129,8 @@ public extension AppState {
         }
     }
 
-    private static let netTVLines: Set<String> = [
+    private static let netTVLines: Set<String> = Set([
         NetTVText.pressAllow, NetTVText.denied, NetTVText.noAnswer, NetTVText.refused, NetTVText.noText,
         NetTVText.noApp, NetTVText.noApps, NetTVText.noLinks, NetTVText.noWake, NetTVText.noMAC, "Turning the TV on…",
-    ]
+    ]).union(MediaTVText.all)                             // port: Kodi, DLNA, Fire TV
 }

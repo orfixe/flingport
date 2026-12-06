@@ -8,12 +8,20 @@ import Foundation
 /// UserDefaults ("panelLayout"). Only these blocks move or hide: the ADB and LIVE blocks, the
 /// menu rows and the TV chooser are not in the list, so no stored value can move or hide them.
 /// The remote's blocks (tv … keyboard) stay together; "cast" goes above or below them.
+/// `pad`: nil shows the remote's tabs (Arrows · Touchpad · Numbers · Media); "dpad" or "media"
+/// shows only that page, without the tabs (presets «Крестик» / D-pad and «Медиа» / Media).
 public struct PanelLayout: Codable, Equatable, Sendable {
     public var preset: String?
     public var order: [String]
     public var hidden: [String]
     public var tiles: Int            // 0: Flingport picks (4 per row)
     public var keys: String          // "s" | "m" | "l"
+    public var pad: String?          // nil (the tabs) | "dpad" | "media"; absent in older stored layouts
+
+    public init(preset: String?, order: [String], hidden: [String], tiles: Int, keys: String, pad: String? = nil) {
+        self.preset = preset; self.order = order; self.hidden = hidden
+        self.tiles = tiles; self.keys = keys; self.pad = pad
+    }
 
     /// id → English name (the editor translates).
     public static let blocks: [(id: String, name: String)] = [
@@ -23,8 +31,14 @@ public struct PanelLayout: Codable, Equatable, Sendable {
     public static let ids = blocks.map(\.id)
     public static let tileChoices = [0, 2, 3, 4, 5]
     public static let keyScales: [String: Double] = ["s": 0.85, "m": 1.0, "l": 1.25]
-    public static let presetIDs = ["classic", "compact", "big"]
-    public static let presetNames = ["classic": "Classic", "compact": "Compact", "big": "Big keys"]
+    public static let presetIDs = ["classic", "compact", "big", "dpad", "media"]
+    public static let presetNames = ["classic": "Classic", "compact": "Compact", "big": "Big keys",
+                                     "dpad": "D-pad", "media": "Media"]
+    /// The remote's page: nil = the tabs, else only that page.
+    public static let pads: [String?] = [nil, "dpad", "media"]
+    public static let padNames: [String: String] = ["": "Tabs", "dpad": "D-pad", "media": "Media"]
+    /// The ring on its own ("pad": "dpad") is this much bigger.
+    public static let ringBig = 1.2
     public static let defaultPreset = "classic"
     static let storeKey = "panelLayout"
 
@@ -36,6 +50,12 @@ public struct PanelLayout: Codable, Equatable, Sendable {
         case "big":
             return PanelLayout(preset: "big", order: ["tv", "modes", "volume", "apps", "keyboard", "cast"],
                                hidden: [], tiles: 3, keys: "l")
+        case "dpad":     // the TV row with power, a bigger ring, Back, Home and volume
+            return PanelLayout(preset: "dpad", order: ids, hidden: ["apps", "keyboard", "cast"],
+                               tiles: 0, keys: "l", pad: "dpad")
+        case "media":    // now playing, play / pause, previous / next, seek and volume
+            return PanelLayout(preset: "media", order: ["cast", "tv", "modes", "volume", "apps", "keyboard"],
+                               hidden: ["apps", "keyboard"], tiles: 0, keys: "l", pad: "media")
         default:
             return PanelLayout(preset: "classic", order: ids, hidden: [], tiles: 0, keys: "m")
         }
@@ -56,13 +76,14 @@ public struct PanelLayout: Codable, Equatable, Sendable {
         for h in self.hidden where Self.ids.contains(h) && !hidden.contains(h) { hidden.append(h) }
         var out = PanelLayout(preset: nil, order: order, hidden: hidden,
                               tiles: Self.tileChoices.contains(tiles) ? tiles : 0,
-                              keys: Self.keyScales[keys] != nil ? keys : "m")
+                              keys: Self.keyScales[keys] != nil ? keys : "m",
+                              pad: Self.pads.contains(pad) ? pad : nil)
         if let p = preset, Self.presetIDs.contains(p), out.same(as: Self.preset(p)) { out.preset = p }
         return out
     }
 
     public func same(as b: PanelLayout) -> Bool {
-        order == b.order && tiles == b.tiles && keys == b.keys && Set(hidden) == Set(b.hidden)
+        order == b.order && tiles == b.tiles && keys == b.keys && pad == b.pad && Set(hidden) == Set(b.hidden)
     }
 
     public func moving(_ block: String, by step: Int) -> PanelLayout {
@@ -84,6 +105,17 @@ public struct PanelLayout: Codable, Equatable, Sendable {
 
     public func shows(_ block: String) -> Bool { !hidden.contains(block) }
     public var keyScale: Double { Self.keyScales[keys] ?? 1 }
+    /// The ring's size: the key size, and bigger again when the ring is the only page.
+    public var ringScale: Double { keyScale * (pad == "dpad" ? Self.ringBig : 1) }
+    /// The one remote page shown without tabs; nil shows the tabs.
+    public var onlyMode: RemoteMode? { pad.flatMap(RemoteMode.init(rawValue:)) }
+
+    public func withPad(_ p: String?) -> PanelLayout {
+        var l = self
+        l.pad = p
+        l.preset = nil
+        return l.normalized()
+    }
     public var tilesPerRow: Int { tiles == 0 ? 4 : tiles }
     /// The casting block goes above the remote when it comes before every remote block.
     public var castFirst: Bool { order.first == "cast" }

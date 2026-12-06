@@ -14,9 +14,9 @@ public final class NetTVHub {
     public enum State: Equatable, Sendable { case off, connecting, waiting, ready, denied, error }
 
     public private(set) var known: [NetTV]
-    public private(set) var state: State = .off { didSet { if state != oldValue { onChange?() } } }
+    public internal(set) var state: State = .off { didSet { if state != oldValue { onChange?() } } }
     /// The selected TV's volume as it last said (0–100, muted).
-    public private(set) var volume: TVVolume?
+    public internal(set) var volume: TVVolume?
     public var onChange: (() -> Void)?
     /// A status line for the panel (English; the panel translates), nil clears ours.
     public var onMessage: ((String?) -> Void)?
@@ -24,9 +24,14 @@ public final class NetTVHub {
     private let defaults: UserDefaults
     private var current: NetTV?
     private lazy var webos: WebOSSession = makeWebOS()
+    /// Port: Kodi, DLNA renderers, Fire TV (MediaTVDriver.swift, NetTVHub+Media.swift).
+    lazy var media = MediaTVDriver(defaults: defaults)
+    var mediaPoll: Task<Void, Never>?
     private var philipsRange: [String: (Int, Int)] = [:]
     private var appsOf: [String: [NetTVApp]]
     private var failedAt: [String: Date] = [:]
+    /// Each TV's last command (`send`): the next one waits for it.
+    private var sending: [String: Task<Void, Never>] = [:]
     private var offAt: [String: Date] = [:]
     private var liveText = ""
     /// Panasonic: the next play / pause press pauses (NetTVProto.vieraKey).
@@ -127,6 +132,7 @@ public final class NetTVHub {
         if current?.ip == ip { select(ip: nil) }
         known.removeAll { $0.ip == ip }
         if let data = try? JSONEncoder().encode(known) { defaults.set(data, forKey: Self.knownKey) }
+        media.forget(ip)
     }
 
     /// The TV's own apps as it listed them last (LG, Roku); empty for the others.
@@ -149,7 +155,8 @@ public final class NetTVHub {
         var found: [NetTV] = []
         await withTaskGroup(of: NetTV?.self) { group in
             for (ip, texts) in byIP where !Self.isSamsungAnswer(texts) {
-                group.addTask { await Self.identify(ip: ip, ssdp: texts) }
+                let auth = media.kodiAuth(ip)                    // port: a Kodi that has a login keeps its name
+                group.addTask { await Self.identify(ip: ip, ssdp: texts, auth: auth) }
             }
             for await tv in group { if let tv { found.append(tv) } }
         }
@@ -160,9 +167,10 @@ public final class NetTVHub {
 
     /// Add by IP: is one of these TVs answering there?
     public func add(ip: String) async -> NetTV? {
-        let texts = await Task.detached { NetTVNet.ssdp(targets: [NetTVProto.webosST, NetTVProto.rendererST], timeout: 1.2, only: ip) }
-            .value.map(\.text)
-        guard let tv = await Self.identify(ip: ip, ssdp: texts) else { return nil }
+        let texts = await Task.detached {
+            NetTVNet.ssdp(targets: [NetTVProto.webosST, NetTVProto.rendererST, FireTVProto.dialST], timeout: 1.2, only: ip)
+        }.value.map(\.text)
+        guard let tv = await Self.identify(ip: ip, ssdp: texts, auth: media.kodiAuth(ip), adb: media.adb(), byIP: true) else { return nil }
         remember([tv])
         return tv
     }
@@ -172,8 +180,11 @@ public final class NetTVHub {
     }
 
     /// What kind of network TV answers at `ip`, nil when none (or an Android TV).
-    nonisolated static func identify(ip: String, ssdp: [String]) async -> NetTV? {
+    nonisolated static func identify(ip: String, ssdp: [String], auth: String? = nil, adb: ADBClient? = nil,
+                                     byIP: Bool = false) async -> NetTV? {
         if await NetTVNet.answers(ip, ports: [6466], timeout: 0.6) { return nil }   // Android TV: the normal remote
+        // port: a Fire TV (DIAL names Amazon; by IP, ADB says so) is driven over ADB, even with Kodi on it
+        if let f = await MediaTVDriver.findFireTV(ip: ip, ssdp: ssdp, adb: adb) { return f.tv }
         let joined = ssdp.joined(separator: "\n")
         // LG: the SSDP answer or the UPnP description says so, and the SSAP port answers
         if await NetTVNet.answers(ip, ports: NetTVKind.webos.ports) {
@@ -194,6 +205,10 @@ public final class NetTVHub {
             tv.mac = NetTVProto.mac(i.mac) ?? ""
             return tv
         }
+        if let k = await MediaTVDriver.findKodi(ip: ip, ports: [KodiProto.defaultPort], auth: auth) {
+            await MediaTVDriver.found(k)
+            return k.tv
+        }
         if await NetTVNet.answers(ip, ports: NetTVKind.philips.ports) {
             for path in ["system", "1/system"] {
                 guard let x = try? await NetTVNet.text("GET", "http://\(ip):1925/\(path)", timeout: 2.5),
@@ -213,6 +228,11 @@ public final class NetTVHub {
            let v = NetTVProto.vieraInfo(x) {
             return NetTV(kind: .viera, ip: ip, name: v.0, model: "Panasonic \(v.1)".trimmingCharacters(in: .whitespaces))
         }
+        // port: nothing else here — any other MediaRenderer (not a player on a PC, phone or NAS)
+        if !ssdp.isEmpty || byIP, let d = await MediaTVDriver.findDLNA(ip: ip, ssdp: ssdp, auth: auth) {
+            await MediaTVDriver.found(d)
+            return d.tv
+        }
         return nil
     }
 
@@ -221,12 +241,14 @@ public final class NetTVHub {
     public func select(ip: String?) {
         guard let ip, let tv = tv(ip: ip) else {
             webos.close()
+            mediaSelected(nil)
             current = nil
             volume = nil
             state = .off
             return
         }
         if current?.ip == ip, state == .ready || state == .waiting { return }
+        mediaSelected(ip)
         current = tv
         volume = nil
         wantedVolume = nil
@@ -242,6 +264,8 @@ public final class NetTVHub {
         switch tv.kind {
         case .webos:
             webos.connect(host: tv.ip, keyID: tv.uuid.isEmpty ? tv.ip : tv.uuid)
+        case .kodi, .dlna, .firetv:
+            connectMedia(tv)
         default:
             state = .connecting
             Task { [weak self] in
@@ -267,7 +291,7 @@ public final class NetTVHub {
         }
     }
 
-    private func down(_ ip: String) {
+    func down(_ ip: String) {
         failedAt[ip] = Date()
         guard current?.ip == ip else { return }
         volume = nil
@@ -276,7 +300,7 @@ public final class NetTVHub {
     }
 
     /// After the TV answered: what the remote shows (volume, apps).
-    private func opened(_ tv: NetTV) async {
+    func opened(_ tv: NetTV) async {
         switch tv.kind {
         case .roku:
             if let x = try? await NetTVNet.text("GET", "http://\(tv.ip):8060/query/apps", timeout: 4) {
@@ -284,7 +308,7 @@ public final class NetTVHub {
                 if !list.isEmpty { saveApps(tv.ip, list) }
             }
         case .philips, .viera: await readVolume(tv)
-        case .webos: break
+        case .webos, .kodi, .dlna, .firetv: break
         }
     }
 
@@ -306,21 +330,26 @@ public final class NetTVHub {
         case .roku: return "http://\(tv.ip):8060"
         case .philips: return "http://\(tv.ip):1925/\(tv.api)/"
         case .viera: return "http://\(tv.ip):55000"
-        case .webos: return ""
+        case .webos, .kodi, .dlna, .firetv: return ""
         }
     }
 
     /// One command; no answer makes the remote "not answering" (keys in the next 3 s don't each wait).
+    /// A TV's commands go one after the other, in the order given: Return after typed text
+    /// waits until the text is in (a Fire TV first switches its keyboard).
     @discardableResult
-    private func send(_ tv: NetTV, _ work: @escaping () async throws -> Void) -> Bool {
+    func send(_ tv: NetTV, _ work: @escaping () async throws -> Void) -> Bool {
         if let f = failedAt[tv.ip], Date().timeIntervalSince(f) < 3 { return false }
-        Task { [weak self] in
+        let previous = sending[tv.ip]
+        sending[tv.ip] = Task { [weak self] in
+            await previous?.value
             do {
                 try await work()
                 guard let self, self.current?.ip == tv.ip else { return }
                 self.failedAt[tv.ip] = nil
                 if self.state != .ready { self.state = .ready; self.onMessage?(nil) }
             } catch is NetTVNet.Refused {
+                if let self, self.mediaRefused(tv) { return }
                 self?.onMessage?(NetTVText.refused)
             } catch {
                 self?.down(tv.ip)
@@ -328,6 +357,9 @@ public final class NetTVHub {
         }
         return true
     }
+
+    /// Waits until the commands given to this TV so far have gone (tests).
+    func flushSending(_ ip: String) async { await sending[ip]?.value }
 
     private func post(_ tv: NetTV, _ path: String) async throws { _ = try await NetTVNet.http("POST", base(tv) + path, body: "") }
 
@@ -341,7 +373,7 @@ public final class NetTVHub {
                                 headers: ["SOAPACTION": call.0])
     }
 
-    private func readVolume(_ tv: NetTV) async {
+    func readVolume(_ tv: NetTV) async {
         let asks = volumeAsks
         switch tv.kind {
         case .philips:
@@ -354,6 +386,9 @@ public final class NetTVHub {
             guard let x = try? await viera(tv, NetTVProto.vieraDMRPath, NetTVProto.getVolume()),
                   let v = NetTVProto.volumeOf(x) else { return }
             if current?.ip == tv.ip, wantedVolume == nil, asks == volumeAsks { volume = TVVolume(level: v, max: 100, muted: false); onChange?() }
+        case .kodi, .dlna:
+            guard let v = await media.readVolume(tv) else { return }
+            if current?.ip == tv.ip, wantedVolume == nil, asks == volumeAsks, v != volume { volume = v; onChange?() }
         default: break
         }
     }
@@ -398,6 +433,11 @@ public final class NetTVHub {
                 if isVolume { await self.readVolume(tv) }
             }
             if turn, started { vieraTurn = mine }
+        case .kodi, .dlna, .firetv:
+            send(tv) {
+                if let line = try await self.media.key(tv, code) { self.onMessage?(line) }
+                if isVolume { await self.readVolume(tv) } else { await self.mediaNowPlaying(tv) }
+            }
         }
     }
 
@@ -407,7 +447,15 @@ public final class NetTVHub {
         case .webos: webos.call(NetTVProto.uriText, ["text": s, "replace": 0])
         case .roku: send(tv) { for ch in s { try await self.post(tv, NetTVProto.rokuLit(ch)) } }
         case .philips, .viera: onMessage?(NetTVText.noText)
+        case .kodi, .dlna, .firetv: send(tv) { if let line = try await self.media.text(tv, s) { self.onMessage?(line) } }
         }
+    }
+
+    /// Live typing on a TV whose text sets its whole field (`NetTVKind.textSetsWholeField`):
+    /// the field becomes exactly `s`, an empty `s` clears it.
+    public func setField(_ s: String) {
+        guard let tv = current, tv.kind.textSetsWholeField else { return }
+        send(tv) { if let line = try await self.media.text(tv, s) { self.onMessage?(line) } }
     }
 
     /// An app from the panel's grid: by its link (YouTube, Netflix…), else by its name in the TV's own list.
@@ -430,6 +478,8 @@ public final class NetTVHub {
             send(tv) { try await self.post(tv, path) }
         case .philips, .viera:
             onMessage?(NetTVText.noApps)
+        case .kodi, .dlna, .firetv:
+            send(tv) { if let line = try await self.media.launch(tv, app) { self.onMessage?(line) } }
         }
     }
 
@@ -464,6 +514,10 @@ public final class NetTVHub {
             }
         case .viera:
             send(tv) { try await self.viera(tv, NetTVProto.vieraNRCPath, NetTVProto.vieraSendKey("NRC_POWER-ONOFF")) }
+        case .firetv:
+            send(tv) { _ = try await self.media.key(tv, ATVKeyCode.power) }
+        case .kodi, .dlna:
+            onMessage?(MediaTVText.noPower)
         }
     }
 
@@ -471,6 +525,8 @@ public final class NetTVHub {
     public func powerOn() {
         guard let tv = current else { return }
         if tv.kind == .viera { onMessage?(NetTVText.noWake); return }
+        if tv.kind == .kodi || tv.kind == .dlna { onMessage?(MediaTVText.noPower); return }
+        if tv.kind == .firetv { send(tv) { _ = try await self.media.key(tv, 224) }; return }     // WAKEUP
         let sent = NetTVNet.wake(tv)
         if tv.kind == .roku { send(tv) { try await self.post(tv, NetTVProto.rokuKeyPath("PowerOn")) } }
         if !sent { onMessage?(NetTVText.noMAC); return }
@@ -501,6 +557,8 @@ public final class NetTVHub {
                 try await self.philipsKey(tv, "Standby")
             }
         case .viera: power(tv)
+        case .firetv: send(tv) { _ = try await self.media.key(tv, 223) }                        // SLEEP
+        case .kodi, .dlna: break
         }
     }
 
@@ -514,10 +572,10 @@ public final class NetTVHub {
         case .webos:
             wantedVolume = (tv.ip, v, Date())
             webos.call(NetTVProto.uriSetVolume, ["volume": v])      // one socket: they arrive in order
-        case .philips, .viera:
+        case .philips, .viera, .kodi, .dlna:
             wantedVolume = (tv.ip, v, Date())
             sendVolume(tv)
-        case .roku: break
+        case .roku, .firetv: break
         }
     }
 
@@ -540,8 +598,10 @@ public final class NetTVHub {
                         _ = try await NetTVNet.http("POST", self.base(tv) + "audio/volume",
                                                     body: NetTVProto.philipsVolumeBody(w.level, min: r.0, max: r.1),
                                                     type: "application/json")
-                    } else {
+                    } else if tv.kind == .viera {
                         try await self.viera(tv, NetTVProto.vieraDMRPath, NetTVProto.setVolume(w.level))
+                    } else {
+                        try await self.media.setVolume(tv, w.level)
                     }
                 } catch {
                     failure = error
@@ -551,7 +611,7 @@ public final class NetTVHub {
             guard let self else { return }
             self.volumeSending = false
             // another TV was chosen meanwhile and its slider moved: its level goes now
-            if let now = self.current, now.ip != tv.ip, now.kind == .philips || now.kind == .viera,
+            if let now = self.current, now.ip != tv.ip, [.philips, .viera, .kodi, .dlna].contains(now.kind),
                self.wantedVolume?.ip == now.ip {
                 self.sendVolume(now)
             }
@@ -601,8 +661,12 @@ public final class NetTVHub {
                 if current?.ip == tv.ip { vieraPauseNext = true }      // not another TV chosen meanwhile
             case (.viera, _), (.philips, _):
                 return NetTVText.noLinks
+            case (.kodi, _), (.dlna, _), (.firetv, _):
+                if let line = try await media.cast(tv, url, kind: kind, title: title, mime: mime) { return line }
+                await mediaNowPlaying(tv)
             }
         } catch is NetTVNet.Refused {
+            if mediaRefused(tv) { return media.loginWasWrong ? MediaTVText.kodiWrongLogin : MediaTVText.kodiLogin }
             return NetTVText.refused
         } catch {
             return NetTVText.noAnswer
@@ -629,6 +693,6 @@ public enum NetTVText {
     public static let notAnIP = "That doesn't look like an IP address (e.g. 192.168.1.50)."
     /// "Add TV by IP…" found nothing it can drive at this address.
     public static func nothingAt(_ ip: String) -> String {
-        "No Samsung, LG, Roku, Philips or Panasonic answers at " + ip + ". Google TV and Chromecast are found on the network by themselves."
+        "No Samsung, LG, Roku, Philips, Panasonic, Kodi, Fire TV or DLNA renderer answers at " + ip + ". Google TV and Chromecast are found on the network by themselves."
     }
 }

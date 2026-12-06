@@ -33,14 +33,7 @@ struct PanelView: View {
                     ADBSection(adb: ADBGlue.shared, state: state)   // port: ADB (ADBView.swift)
                     if state.isSamsungSelected { SamsungRows(state: state) }   // port: Smart View
                     if state.isNetTVSelected { NetTVRows(state: state) }       // port: LG / Roku / Philips / Panasonic
-                    if let error = state.lastError {
-                        // Port: errors red, "…in progress" notes grey (as on Windows / Linux)
-                        Text(tr(error))
-                            .font(.system(size: 10.5))
-                            .foregroundStyle(TVConnectionText.isProgressNote(error) ? Color.secondary : Color.red)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .padding(.horizontal, 14).padding(.vertical, 4)
-                    }
+                    TVStatusLine(state: state)    // port: the error with its fix in place (TVStatusUI.swift)
                     Separator()
                     LiveRows(state: state)        // port: TV screen (scrcpy), LiveUI.swift
                     Separator()
@@ -164,7 +157,7 @@ struct PanelView: View {
             MenuRow(title: LoginItem.isEnabled ? "✓ Open at Login" : "Open at Login") {
                 LoginItem.toggle()
             }
-            MenuRow(title: Lang.switchTitle) { Lang.toggle() }
+            LanguageRow()   // port: English | Русский
             MenuRow(title: "Settings…", shortcut: "⌘,") { PortServices.shared.openSettings() }   // port
             MenuRow(title: "Quit Flingport", shortcut: "⌘Q") { NSApp.terminate(nil) }
             Separator()
@@ -185,21 +178,13 @@ struct PanelView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(tr(state.status.title ?? "Playing"))
                     .font(.system(size: 12.5, weight: .semibold)).lineLimit(2)
+                    .truncationMode(.tail).fixedSize(horizontal: false, vertical: true)   // port: 2 lines, "…"
                 Text(tr(host)).font(.system(size: 11)).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 14).padding(.top, 10)
 
-            VStack(spacing: 5) {
-                SlimProgress(value: state.progress)
-                HStack {
-                    Text(tr(state.elapsedLabel))
-                    Spacer()
-                    Text(tr(state.remainingLabel))
-                }
-                .font(.system(size: 10.5).monospacedDigit())
-                .foregroundStyle(.tertiary)
-            }
-            .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 5)
+            GlidingProgress(status: state.status)   // port: glides between reports (PanelLookUI.swift)
+                .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 5)
 
             MenuRow(title: state.status.isPlaying ? "Pause" : "Play", shortcut: "Space") {
                 Task { await state.togglePlayPause() }
@@ -223,8 +208,8 @@ struct PanelView: View {
     }
 
     private var artwork: some View {
-        Artwork(url: state.tab?.thumbnailURL, height: 120)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+        // port: the whole 16:9 cover, a new one fading in (PanelLookUI.swift)
+        NowPlayingCover(url: state.tab?.thumbnailURL)
             .padding(.horizontal, 12).padding(.top, 4)
     }
 

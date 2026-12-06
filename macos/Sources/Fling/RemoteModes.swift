@@ -10,13 +10,16 @@ import FlingKit
 /// panel keeps its height when switching. The choice is remembered (`remoteMode`).
 struct RemoteModes<Arrows: View>: View {
     @ObservedObject var state: AppState
+    /// Settings → Panel layout → Remote: only this page, without the tabs (D-pad / Media).
+    var only: RemoteMode? = nil
     @ViewBuilder let arrows: () -> Arrows
     @AppStorage(RemoteMode.defaultsKey) private var modeRaw = RemoteMode.dpad.rawValue
 
-    private var mode: RemoteMode { RemoteMode(rawValue: modeRaw) ?? .dpad }
+    private var mode: RemoteMode { only ?? RemoteMode(rawValue: modeRaw) ?? .dpad }
 
     var body: some View {
         VStack(spacing: 0) {
+            if only == nil {
             Picker("", selection: Binding(get: { mode }, set: { modeRaw = $0.rawValue })) {
                 ForEach(RemoteMode.allCases, id: \.self) { m in Text(tr(m.title)).tag(m) }
             }
@@ -25,6 +28,7 @@ struct RemoteModes<Arrows: View>: View {
             .controlSize(.small)
             .padding(.horizontal, 30).padding(.top, 2)
             .help(tr("Remote: arrows, touchpad, number keys or media keys"))
+            }
 
             ZStack {
                 page(.dpad) { arrows() }
@@ -35,7 +39,13 @@ struct RemoteModes<Arrows: View>: View {
         }
     }
 
+    @ViewBuilder
     private func page<P: View>(_ m: RemoteMode, @ViewBuilder _ content: () -> P) -> some View {
+        // one page alone: the others are left out, so the panel is as high as that page
+        if only == nil || only == m { pageBody(m, content) }
+    }
+
+    private func pageBody<P: View>(_ m: RemoteMode, _ content: () -> P) -> some View {
         let on = m == mode
         return content()
             .frame(maxWidth: .infinity)

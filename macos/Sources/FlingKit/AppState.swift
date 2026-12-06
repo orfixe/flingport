@@ -44,11 +44,28 @@ public final class AppState: ObservableObject {
     @Published public private(set) var tvVolumeTarget: Int?
     private var tvVolumeTask: Task<Void, Never>?
     private var fixedVolume = FixedVolume()
+    /// Port: the level as the TV reported it, before `fixedVolume` decides whether it is shown.
+    private(set) var reportedTVVolume: TVVolume?
+    /// Port: what the chosen box last said about its HDMI-CEC bus over ADB (`audioChain`).
+    @Published public private(set) var cecVolume: CECVolume?
+    /// Port: the TV / receiver behind a box over its own network remote (AudioBehindBox.swift).
+    lazy var behindBox: BehindBoxVolume = {
+        let b = BehindBoxVolume()
+        b.onChange = { [weak self] in self?.objectWillChange.send() }
+        return b
+    }()
     /// Port: the arrow held with the mouse (`holdTVKey`); the same timing as on the PC.
     static let keyHoldDelay = 350, keyHoldRepeat = 110
     private var keyHold: Task<Void, Never>?
     private var keyRelease: Task<Void, Never>?
     private var keyDown: Int32?
+    /// Port: the Android TV remote session (AppState+Link.swift): up, connecting again, idle.
+    @Published public internal(set) var tvLinkPhase: TVLinkPhase = .idle
+    lazy var atvLink: ATVReconnector = {
+        let r = ATVReconnector()
+        r.onPhase = { [weak self] in self?.tvLinkPhase = $0 }
+        return r
+    }()
     /// True while the Mac microphone is streaming to the TV's voice search.
     @Published public private(set) var tvVoiceActive = false
     /// Port: which known TVs answer right now (ip → online); absent = not checked yet.
@@ -82,6 +99,9 @@ public final class AppState: ObservableObject {
     private var voiceFeed: AsyncStream<Data>.Continuation?
     private var voiceSendTask: Task<Void, Never>?
     private var lastUsedBrowser: Browser?
+    /// Port: called with the tab's URL after "Cast this tab" / ⌃⌥⌘C cast a tab read over
+    /// AppleScript (PortServices: the YouTube audio track the extension reported for it).
+    public var onTabCast: (@MainActor (String) -> Void)?
     private var refreshing = false
     /// Bumped by explicit user choices (device/browser switch); an in-flight
     /// refresh that started before the bump discards its results.
@@ -323,12 +343,15 @@ public final class AppState: ObservableObject {
             tvVolumeTask?.cancel()
             tvVolumeTarget = nil
             tvVolume = nil
+            reportedTVVolume = nil
+            cecVolume = nil
             volumeAskedAt = nil
         }
         selectedDevice = device
         lastError = nil
         // Port: a retry wait for the previous TV ends now; the choice survives a restart.
         await atv?.stopReconnecting()
+        if atvLink.host != device.ip { atvLink.stop() }      // port: reconnecting by itself (AppState+Link)
         switchAdvisor.reset()
         suggestedDevice = nil
         deviceMemory?.save(selected: device, known: devices)
@@ -360,6 +383,7 @@ public final class AppState: ObservableObject {
         lastUsedBrowser = fresh.browser
         let plan = CastPlanner.plan(tab: fresh, media: nil)
         await cast(plan.url, kind: plan.kind, seekTo: plan.seekTo)
+        onTabCast?(fresh.url)
     }
 
     public func castCurrentTab() async {
@@ -367,6 +391,7 @@ public final class AppState: ObservableObject {
         lastUsedBrowser = tab.browser
         let plan = CastPlanner.plan(tab: tab, media: tabMedia)
         await cast(plan.url, kind: plan.kind, seekTo: plan.seekTo)
+        onTabCast?(tab.url)
     }
 
     /// Seek position the next cast would start at, nil when starting fresh.
@@ -438,10 +463,15 @@ public final class AppState: ObservableObject {
     public func submitTVPIN(_ pin: String) async {
         guard let atv else { return }
         tvPairing = .verifying
+        if lastError == TVConnectionText.wrongPIN { lastError = nil }
         do {
             try await atv.finishPairing(pin: pin)
             tvPairing = .idle
             refreshTVPaired()
+        } catch where TVPairingCode.keepsPairingOpen(after: error) {
+            // port: the same code on the TV is still valid — the field stays to fix a typo
+            tvPairing = .waitingForPIN
+            lastError = TVConnectionText.wrongPIN
         } catch {
             tvPairing = .failed(Self.atvMessage(error) ?? TVConnectionText.generic)
         }
@@ -450,6 +480,7 @@ public final class AppState: ObservableObject {
     public func cancelTVPairing() async {
         await atv?.cancelPairing()
         tvPairing = .idle
+        if lastError == TVConnectionText.wrongPIN { lastError = nil }
     }
 
     public func toggleTVPower() async {
@@ -466,10 +497,12 @@ public final class AppState: ObservableObject {
         await sendATV { atv, host in try await atv.launchApp(link: app.link, host: host) }
     }
 
-    public func pressTVKey(_ code: Int32) async {
-        if isSamsungSelected { samsungKey(code); return }
-        if isNetTVSelected { netTV?.key(code); return }
-        await sendATV { atv, host in try await atv.pressKey(code, host: host) }
+    /// False when the key certainly didn't reach the TV (Android TV remote only).
+    @discardableResult
+    public func pressTVKey(_ code: Int32) async -> Bool {
+        if isSamsungSelected { samsungKey(code); return true }
+        if isNetTVSelected { netTV?.key(code); return true }
+        return await sendATV { atv, host in try await atv.pressKey(code, host: host) } == nil
     }
 
     /// Port: an arrow held with the mouse. The key goes at once; still held 350 ms later, an
@@ -568,7 +601,19 @@ public final class AppState: ObservableObject {
 
     /// Port: the level the TV reported; a box on HDMI-CEC fixed volume shows the volume keys.
     func gotTVVolume(_ volume: TVVolume?) {
+        reportedTVVolume = volume
         tvVolume = fixedVolume.shown(volume, host: selectedDevice?.ip ?? "")
+    }
+
+    /// Port: what the box says over ADB about its HDMI-CEC volume (nil: it didn't answer).
+    /// A box that passes its volume keys on gets the keys and no slider of its own; one that
+    /// doesn't keeps its slider, whatever a stuck walk suggested. The bus (TV, receiver) goes
+    /// to `audioChain`, which picks the main volume control.
+    public func gotCECVolume(host: String, _ cec: CECVolume?) {
+        fixedVolume.told(host: host, keysOnly: cec?.keysOnly)
+        guard host == selectedDevice?.ip, !isSamsungSelected, !isNetTVSelected else { return }
+        cecVolume = cec
+        tvVolume = fixedVolume.shown(reportedTVVolume, host: host)
     }
 
     /// Awaits the walk in flight. For tests.
@@ -576,17 +621,24 @@ public final class AppState: ObservableObject {
         await tvVolumeTask?.value
     }
 
-    public func sendTVText(_ text: String) async {
-        guard !text.isEmpty else { return }
-        if isSamsungSelected { samsungText(text); return }
-        if isNetTVSelected { netTV?.text(text); return }
+    /// Port: `wholeField` — what the TV's field should hold in all (live typing sends only the
+    /// change); Flingport's keyboard over ADB gets that, as it sets the whole field.
+    /// False when the text certainly didn't reach the TV (Android TV remote and ADB only).
+    @discardableResult
+    public func sendTVText(_ text: String, wholeField: String? = nil) async -> Bool {
+        guard !text.isEmpty else { return true }
+        if isSamsungSelected { samsungText(text); return true }
+        if isNetTVSelected { netTV?.text(text); return true }
         // No paired remote but ADB works: Flingport's keyboard on the TV (any alphabet)
-        if !tvPaired, let adbTypeText, await adbTypeText(text) { return }
+        if !tvPaired, let adbTypeText, await adbTypeText(wholeField ?? text) { return true }
         let failure = await sendATV { atv, host in try await atv.sendText(text, host: host) }
+        guard let failure else { return true }
         // Port: the text certainly didn't go over the remote and ADB works — it goes over ADB, no error shown.
-        if let failure, TVConnectionText.remoteIsDown(failure), let adbTypeText, await adbTypeText(text) {
+        if TVConnectionText.remoteIsDown(failure), let adbTypeText, await adbTypeText(wholeField ?? text) {
             lastError = nil
+            return true
         }
+        return false
     }
 
     /// One press opens voice search on the TV and starts streaming the Mac
@@ -671,6 +723,7 @@ public final class AppState: ObservableObject {
             // Port: the TV forgot this Mac (mark dropped) → the panel shows "Pair with TV".
             if case ATVError.tlsHandshakeFailed = error { refreshTVPaired() }
             if case ATVError.notPaired = error { refreshTVPaired() }
+            atvLinkDropped(after: error)             // port: connects again by itself (AppState+Link)
             return error
         }
     }
@@ -722,14 +775,14 @@ public final class AppState: ObservableObject {
     }
 
     private func atvSessionConnected() {
-        if lastError == TVConnectionText.reconnecting { lastError = nil }
         if !tvPaired { refreshTVPaired() }
+        atvLinkUp()                                  // port: clears link errors (AppState+Link)
         if let ip = selectedDevice?.ip { tvOnline[ip] = true }
     }
 
     /// The TV pushes power flips over the open session; without this the row
     /// label would update only after a toggle sent from here.
-    private func watchATVEvents() {
+    func watchATVEvents() {
         guard atvEvents == nil, let atv else { return }
         atvEvents = Task { [weak self] in
             for await event in await atv.events() {
@@ -745,7 +798,9 @@ public final class AppState: ObservableObject {
                         if s.tvVolumeTarget == level { s.tvVolumeTarget = nil }
                     }
                 case .disconnected:
+                    self?.atvLinkDropped()           // port: the TV dropped the session
                     self?.tvVolume = nil
+                    self?.reportedTVVolume = nil
                     self?.tvVolumeTarget = nil
                     self?.tvIsOn = nil
                     self?.tvCurrentApp = nil
