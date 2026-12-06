@@ -486,10 +486,12 @@ public final class AppState: ObservableObject {
         await sendATV { atv, host in try await atv.launchApp(link: app.link, host: host) }
     }
 
-    public func pressTVKey(_ code: Int32) async {
-        if isSamsungSelected { samsungKey(code); return }
-        if isNetTVSelected { netTV?.key(code); return }
-        await sendATV { atv, host in try await atv.pressKey(code, host: host) }
+    /// False when the key certainly didn't reach the TV (Android TV remote only).
+    @discardableResult
+    public func pressTVKey(_ code: Int32) async -> Bool {
+        if isSamsungSelected { samsungKey(code); return true }
+        if isNetTVSelected { netTV?.key(code); return true }
+        return await sendATV { atv, host in try await atv.pressKey(code, host: host) } == nil
     }
 
     /// Port: an arrow held with the mouse. The key goes at once; still held 350 ms later, an
@@ -610,17 +612,22 @@ public final class AppState: ObservableObject {
 
     /// Port: `wholeField` — what the TV's field should hold in all (live typing sends only the
     /// change); Flingport's keyboard over ADB gets that, as it sets the whole field.
-    public func sendTVText(_ text: String, wholeField: String? = nil) async {
-        guard !text.isEmpty else { return }
-        if isSamsungSelected { samsungText(text); return }
-        if isNetTVSelected { netTV?.text(text); return }
+    /// False when the text certainly didn't reach the TV (Android TV remote and ADB only).
+    @discardableResult
+    public func sendTVText(_ text: String, wholeField: String? = nil) async -> Bool {
+        guard !text.isEmpty else { return true }
+        if isSamsungSelected { samsungText(text); return true }
+        if isNetTVSelected { netTV?.text(text); return true }
         // No paired remote but ADB works: Flingport's keyboard on the TV (any alphabet)
-        if !tvPaired, let adbTypeText, await adbTypeText(wholeField ?? text) { return }
+        if !tvPaired, let adbTypeText, await adbTypeText(wholeField ?? text) { return true }
         let failure = await sendATV { atv, host in try await atv.sendText(text, host: host) }
+        guard let failure else { return true }
         // Port: the text certainly didn't go over the remote and ADB works — it goes over ADB, no error shown.
-        if let failure, TVConnectionText.remoteIsDown(failure), let adbTypeText, await adbTypeText(wholeField ?? text) {
+        if TVConnectionText.remoteIsDown(failure), let adbTypeText, await adbTypeText(wholeField ?? text) {
             lastError = nil
+            return true
         }
+        return false
     }
 
     /// One press opens voice search on the TV and starts streaming the Mac

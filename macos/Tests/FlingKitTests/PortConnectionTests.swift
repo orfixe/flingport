@@ -68,8 +68,14 @@ private final class Transports: @unchecked Sendable {
     private let lock = NSLock()
     private var made: [(host: String, t: PortFakeTransport)] = []
     private let refuse: @Sendable (Int, String) -> Bool
+    private let silent: @Sendable (Int, String) -> Bool
 
-    init(refuse: @escaping @Sendable (Int, String) -> Bool) { self.refuse = refuse }
+    /// `silent(n, host)`: the n-th attempt gets through TLS, then the TV says nothing.
+    init(refuse: @escaping @Sendable (Int, String) -> Bool,
+         silent: @escaping @Sendable (Int, String) -> Bool = { _, _ in false }) {
+        self.refuse = refuse
+        self.silent = silent
+    }
 
     func make(_ host: String) -> PortFakeTransport {
         let t = PortFakeTransport()
@@ -77,7 +83,7 @@ private final class Transports: @unchecked Sendable {
         let n = made.count
         made.append((host, t))
         lock.unlock()
-        if refuse(n, host) { t.startError = ATVError.tlsHandshakeFailed("-9806") } else { t.pushHandshake() }
+        if refuse(n, host) { t.startError = ATVError.tlsHandshakeFailed("-9806") } else if !silent(n, host) { t.pushHandshake() }
         return t
     }
 
@@ -198,6 +204,8 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
         #expect(TVConnectionText.message(for: ATVError.commandDropped) == nil, "said nothing")
         #expect(!t.sent.contains(key(ATVKeyCode.dpadUp)))
         #expect(!t.sent.contains(key(ATVKeyCode.dpadDown)))
+        // the key gave up at its deadline; the connect carried on and comes up
+        #expect(await waitUntil { await atv.waitingHost == nil && t.all.count == 2 })
 
         // The session is up now: the next press goes through at once.
         try await atv.pressKey(ATVKeyCode.dpadLeft, host: "tv")
@@ -393,6 +401,44 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
         await #expect(throws: ATVError.commandDropped) { try await atv.pressKey(ATVKeyCode.home, host: "tv") }
         #expect(!t.sent.contains(key(ATVKeyCode.home)))
         #expect(TVConnectionText.message(for: ATVError.commandDropped) == nil, "nothing red for it")
+    }
+
+    @Test func aKeyDoesNotWaitForASilentHandshakePastItsDeadline() async throws {
+        let s = try makeStore(paired: ["tv"])
+        // refused once, then the retry gets through TLS and the TV says nothing (for now)
+        let t = Transports(refuse: { n, _ in n == 0 }, silent: { n, _ in n == 1 })
+        let atv = makeFacade(s, t, waits: [0.1], keyWait: 0.5)
+        let first = Task { try await atv.pressKey(ATVKeyCode.dpadUp, host: "tv") }
+        #expect(await waitUntil { await atv.waitingHost == "tv" })
+        let started = Date()
+        await #expect(throws: ATVError.commandDropped) { try await atv.pressKey(ATVKeyCode.dpadDown, host: "tv") }
+        #expect(Date().timeIntervalSince(started) < 2, "not the 16 s of the handshake's own timeout")
+        await #expect(throws: ATVError.commandDropped) { try await first.value }
+        // the shared connect was not stopped: the TV answers now and the session comes up
+        #expect(t.all.count == 2)
+        t.all[1].t.pushHandshake()
+        try await atv.pressKey(ATVKeyCode.dpadLeft, host: "tv")
+        #expect(t.all.count == 2, "no new connect: the late handshake was the one")
+        #expect(t.sent.contains(key(ATVKeyCode.dpadLeft)))
+        #expect(!t.sent.contains(key(ATVKeyCode.dpadUp)) && !t.sent.contains(key(ATVKeyCode.dpadDown)))
+    }
+
+    @Test func aKeyForTheOldTVIsDroppedOnceAnotherIsChosen() async throws {
+        let s = try makeStore(paired: ["a", "b"])
+        let t = Transports { _, host in host == "a" }
+        let atv = makeFacade(s, t, waits: [5, 5, 5], keyWait: 2)
+        let old = Task { try await atv.connect(host: "a") }
+        #expect(await waitUntil { await atv.waitingHost == "a" })
+        let keyForA = Task { try await atv.pressKey(ATVKeyCode.dpadUp, host: "a") }
+        try? await Task.sleep(nanoseconds: 100_000_000)  // the key is waiting for A's retry
+        try await atv.pressKey(ATVKeyCode.home, host: "b")   // B chosen
+        await #expect(throws: ATVError.commandDropped) { try await keyForA.value }
+        _ = try? await old.value
+        #expect(t.all.filter { $0.host == "a" }.count == 1, "A not knocked on again")
+        try await atv.pressKey(ATVKeyCode.dpadDown)       // the last TV used is still B
+        #expect(t.all.last?.host == "b")
+        #expect(t.all.last?.t.sentMessages.contains(key(ATVKeyCode.dpadDown)) == true)
+        #expect(!t.sent.contains(key(ATVKeyCode.dpadUp)))
     }
 
     @Test func aKeyOnAnOpenSessionGoesAtOnce() async throws {

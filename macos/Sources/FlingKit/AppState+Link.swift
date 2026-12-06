@@ -89,21 +89,34 @@ extension AppState {
     // MARK: - live typing
 
     /// Live typing sets the TV's whole field: Flingport's keyboard on the TV over ADB, used
-    /// while the network remote isn't paired.
+    /// while the network remote isn't paired, and always on a Fire TV (its text goes that way).
     public var liveTypingSetsWholeField: Bool {
-        !isSamsungSelected && !isNetTVSelected && !tvPaired && adbTypeText != nil
+        isFireTVSelected || (!isSamsungSelected && !isNetTVSelected && !tvPaired && adbTypeText != nil)
     }
 
+    var isFireTVSelected: Bool { selectedNetTV?.kind == .firetv }
+
     /// One step of live typing (see `LiveTyping`); `field` is the whole text typed so far.
-    public func liveType(_ step: LiveTyping.Step, field: String) async {
+    /// False when the step certainly didn't reach the TV.
+    @discardableResult
+    public func liveType(_ step: LiveTyping.Step, field: String) async -> Bool {
         switch step {
         case .delete(let n):
-            for _ in 0..<n { await pressTVKey(LiveTyping.delKey) }
+            for _ in 0..<n { guard await pressTVKey(LiveTyping.delKey) else { return false } }
+            return true
         case .insert(let text):
-            await sendTVText(text, wholeField: field)
+            return await sendTVText(text, wholeField: field)
         case .setField(let text):
-            if let adbTypeText, await adbTypeText(text) { return }
-            if !text.isEmpty { await sendTVText(text) }
+            // Port: a Fire TV's field over its own ADB link, awaited so fields go in order; an
+            // empty field goes too (it clears the TV's).
+            if isFireTVSelected, let hub = netTV, let tv = selectedNetTV {
+                let line: String?
+                do { line = try await hub.media.text(tv, text) } catch { line = NetTVText.noAnswer }
+                if let line { lastError = line }
+                return line == nil
+            }
+            if let adbTypeText, await adbTypeText(text) { return true }
+            return text.isEmpty ? false : await sendTVText(text)
         }
     }
 }
