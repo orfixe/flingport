@@ -61,6 +61,16 @@ public actor AndroidTVRemote {
     static let defaultRetryWaits: [TimeInterval] = [2, 4, 6]
     /// After the TV refused this Mac, no retries / extra attempts for this long.
     static let defaultRefusalMemory: TimeInterval = 60
+    /// Port (as on Android `Atv.rejectedLong`): the pairing mark is dropped only when the TV
+    /// has refused this Mac's certificate for longer than this, at least `distrustCount` times.
+    /// A TV waking up or restarting refuses for a few seconds; that isn't "forgotten".
+    static let defaultDistrustAfter: TimeInterval = 60
+    static let distrustCount = 3
+    /// A refusal streak older than this starts over.
+    static let streakReset: TimeInterval = 5 * 60
+    private let distrustAfter: TimeInterval
+    /// Host -> the current refusal streak (first, count, last).
+    private var refusals: [String: (first: Date, count: Int, last: Date)] = [:]
     private let retryWaits: [TimeInterval]
     private let refusalMemory: TimeInterval
     /// Port (as on Android): a key pressed while the remote reconnects waits for it this
@@ -92,7 +102,9 @@ public actor AndroidTVRemote {
          remote: ATVRemoteClient,
          retryWaits: [TimeInterval] = AndroidTVRemote.defaultRetryWaits,
          refusalMemory: TimeInterval = AndroidTVRemote.defaultRefusalMemory,
-         keyWait: TimeInterval = AndroidTVRemote.defaultKeyWait) {
+         keyWait: TimeInterval = AndroidTVRemote.defaultKeyWait,
+         distrustAfter: TimeInterval = AndroidTVRemote.defaultDistrustAfter) {
+        self.distrustAfter = distrustAfter
         self.clientName = clientName
         self.store = store
         self.remote = remote
@@ -196,7 +208,14 @@ public actor AndroidTVRemote {
                 break
             } catch ATVError.tlsHandshakeFailed(let detail) {
                 if Task.isCancelled { throw ATVError.superseded }
+                let distrusted = countRefusal(host)
                 guard attempt < waits.count else {
+                    guard distrusted || !store.pairedHosts().contains(host) else {
+                        // Refused, but not for long enough to believe it: keep the pairing and
+                        // let the caller try again later (the reconnect waits 1, 2, 4 … 30 s).
+                        ATVLog.shared.log("remote", "\(host) refused this Mac (\(detail)); not for a minute yet, pairing kept")
+                        throw ATVError.reconnecting
+                    }
                     refusedAt[host] = Date()
                     if store.pairedHosts().contains(host) {
                         // The TV really has forgotten this Mac: the panel offers "Pair with TV".
@@ -234,7 +253,20 @@ public actor AndroidTVRemote {
         }
         droppedMarks.remove(host)
         refusedAt[host] = nil
+        refusals[host] = nil
         return waited
+    }
+
+    /// Counts one refusal by `host`; true when they have gone on for over `distrustAfter`
+    /// (at least `distrustCount` of them).
+    private func countRefusal(_ host: String) -> Bool {
+        let now = Date()
+        var r = refusals[host] ?? (now, 0, now)
+        if now.timeIntervalSince(r.last) > Self.streakReset { r = (now, 0, now) }
+        r.count += 1
+        r.last = now
+        refusals[host] = r
+        return r.count >= Self.distrustCount && now.timeIntervalSince(r.first) >= distrustAfter
     }
 
     /// Power state from the TV's last RemoteStart; meaningful once connected.
