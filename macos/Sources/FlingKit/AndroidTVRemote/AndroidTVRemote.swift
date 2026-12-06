@@ -77,6 +77,11 @@ public actor AndroidTVRemote {
     /// long; a key older than this is not sent late (it would land on whatever is on screen by then).
     static let defaultKeyWait: TimeInterval = 2
     private let keyWait: TimeInterval
+    /// Port (as on Android `Atv.MAX_PENDING`): at most this many keys wait for a reconnect;
+    /// one more is dropped (`commandDropped`, nothing red) instead of piling up.
+    static let maxWaitingKeys = 3
+    /// Keys waiting for a reconnect right now.
+    public private(set) var waitingKeys = 0
     /// Host -> when the TV last refused this Mac (after the retries).
     private var refusedAt: [String: Date] = [:]
     /// Hosts whose pairing mark Flingport dropped in this run: one later attempt
@@ -347,6 +352,10 @@ public actor AndroidTVRemote {
             if try await connectTracked(host: target) { throw ATVError.commandDropped }
             return
         }
+        // Port (as on Android): "key dropped: 3 keys wait already".
+        guard waitingKeys < Self.maxWaitingKeys else { throw ATVError.commandDropped }
+        waitingKeys += 1
+        defer { waitingKeys -= 1 }
         while waitingHost == target, Date().timeIntervalSince(pressed) < keyWait {
             try? await Task.sleep(nanoseconds: 20_000_000)
         }
