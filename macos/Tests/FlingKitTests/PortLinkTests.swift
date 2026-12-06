@@ -250,6 +250,7 @@ private func waitUntil(_ timeout: TimeInterval = 2, _ cond: () -> Bool) async ->
             case .insert(let s): tv += s
             case .setField(let s): tv = s
             }
+            return true
         }
         for text in ["c", "ca", "cat", "ca", "car", "cart"] { typist.update(text) }
         await typist.flush()
@@ -261,6 +262,7 @@ private func waitUntil(_ timeout: TimeInterval = 2, _ cond: () -> Bool) async ->
         var log: [String] = []
         let typist = LiveTypist(setsWholeField: { false }) { step, _ in
             if case .insert(let s) = step { log.append("text:" + s) }
+            return true
         }
         typist.update("ca")
         typist.submit("cat") { log.append("enter") }
@@ -282,6 +284,92 @@ private func waitUntil(_ timeout: TimeInterval = 2, _ cond: () -> Bool) async ->
         state.adbTypeText = nil
         #expect(!state.liveTypingSetsWholeField)
     }
+
+    @MainActor @Test func aLostChangeIsSentAgainWithTheNextOne() async {
+        var tv = ""
+        var up = true
+        let typist = LiveTypist(setsWholeField: { false }) { step, _ in
+            guard up else { return false }
+            switch step {
+            case .delete(let n): tv.unicodeScalars.removeLast(n)
+            case .insert(let s): tv += s
+            case .setField(let s): tv = s
+            }
+            return true
+        }
+        typist.update("c")
+        await typist.flush()
+        up = false
+        typist.update("ca")                              // lost: the remote is down
+        await typist.flush()
+        #expect(typist.sent == "c", "only what the TV took")
+        up = true
+        typist.update("cat")
+        await typist.flush()
+        #expect(tv == "cat")
+        #expect(typist.sent == "cat")
+    }
+
+    @MainActor @Test func delsThatFailPartwayAreCountedOneByOne() async {
+        var tv = "cart"
+        var budget = 1                                   // one Del gets through, then the link drops
+        let typist = LiveTypist(setsWholeField: { false }) { step, _ in
+            switch step {
+            case .delete(let n):
+                #expect(n == 1, "one Del at a time")
+                guard budget > 0 else { return false }
+                budget -= 1
+                tv.unicodeScalars.removeLast(n)
+            case .insert(let s): tv += s
+            case .setField(let s): tv = s
+            }
+            return true
+        }
+        typist.update("cart")                            // the TV already shows it
+        await typist.flush()
+        tv = "cart"
+        typist.update("ca")
+        await typist.flush()
+        #expect(tv == "car" && typist.sent == "car")
+        budget = 10
+        typist.update("cab")
+        await typist.flush()
+        #expect(tv == "cab")
+    }
+
+    @MainActor @Test func aTextTheRemoteAndADBBothMissedReportsNotDelivered() async throws {
+        let dir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("fling-port-typing-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let atv = AndroidTVRemote(store: ATVCertificateStore(directory: dir))   // never paired
+        let state = AppState(catt: nil, browsers: BrowserReader(runner: Quiet()), atv: atv)
+        state.selectedDevice = demoTV
+        state.adbTypeText = { _ in false }               // ADB can't reach the TV either
+        #expect(await state.liveType(.insert("c"), field: "c") == false)
+        #expect(await state.liveType(.delete(1), field: "") == false)
+        state.adbTypeText = { _ in true }
+        #expect(await state.liveType(.insert("c"), field: "c"), "ADB took it")
+    }
+
+    @MainActor @Test func aFireTVGetsTheWholeFieldEvenEmpty() async {
+        let name = "fling-tests-\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: name)!
+        defer { d.removePersistentDomain(forName: name) }
+        let hub = NetTVHub(defaults: d)
+        hub.media = MediaTVDriver(defaults: d, locateADB: { nil })
+        hub.remember([NetTV(kind: .firetv, ip: "192.0.2.20", name: "Demo Fire TV", model: "AFTMM")])
+        let state = AppState(catt: nil, browsers: BrowserReader(runner: Quiet()))
+        state.enableNetTV(hub)
+        state.selectedDevice = DeviceInfo(ip: "192.0.2.20", name: "Demo Fire TV", model: "AFTMM")
+        state.tvPaired = true
+        #expect(state.liveTypingSetsWholeField, "Flingport's keyboard on the Fire TV sets the field")
+        #expect(LiveTyping.steps(sent: "c", now: "ca", setsWholeField: state.liveTypingSetsWholeField) == [.setField("ca")])
+        // no adb on this test Mac: the empty field still went the Fire TV's way (and said why it failed)
+        let delivered = await state.liveType(.setField(""), field: "")
+        #expect(!delivered)
+        #expect(state.lastError == MediaTVText.noADB)
+    }
 }
 
 // MARK: - the pairing code
@@ -298,6 +386,12 @@ private func waitUntil(_ timeout: TimeInterval = 2, _ cond: () -> Bool) async ->
     @Test func russianLayoutAndCyrillicOCount() {
         #expect(TVPairingCode.clean("фис") == "ABC")     // the A B C keys with the Russian layout on
         #expect(TVPairingCode.clean("1О2") == "102")     // Cyrillic capital O
+    }
+
+    @Test func lettersThatUpperCaseToTwoAreDroppedNotACrash() {
+        #expect(TVPairingCode.clean("ßa1") == "A1")       // ß → "SS"
+        #expect(TVPairingCode.clean("\u{FB00}b2") == "B2") // ﬀ → "FF"
+        #expect(TVPairingCode.clean("İc3") == "C3")
     }
 
     @Test func aWrongCodeKeepsThePairingOpen() {
