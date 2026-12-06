@@ -336,3 +336,33 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
         #expect(await TVReachability.isReachable(host: "127.0.0.1", ports: [port], timeout: 1) == false)
     }
 }
+
+/// Upstream #6: under TLS 1.3 the TV's bad_certificate alert (-9825) arrives
+/// after `.ready`, on the first read or write.
+@Suite struct PortTLSAfterReadyTests {
+
+    @Test func tlsAlertAfterReadyIsARefusal() {
+        guard case .tlsHandshakeFailed(let detail) = ATVFramedConnection.transferFailure(NWError.tls(-9825)) else {
+            Issue.record("expected tlsHandshakeFailed"); return
+        }
+        #expect(detail.contains("9825"))
+    }
+
+    @Test func resetMidSessionIsNotARefusal() {
+        let error = NWError.posix(.ECONNRESET)
+        guard case .connectionFailed(let detail) = ATVFramedConnection.transferFailure(error) else {
+            Issue.record("expected connectionFailed"); return
+        }
+        #expect(detail == String(describing: error))
+    }
+
+    @Test func tlsAlertAfterReadyDoesNotLatchVoiceOff() {
+        let error = ATVFramedConnection.transferFailure(NWError.tls(-9825))
+        #expect(!ATVRemoteClient.shouldRetryWithoutVoice(after: error, voiceRequested: true, tlsEstablished: true))
+    }
+
+    @Test func tlsAlertAfterReadyReadsAsForgotten() {
+        let error = ATVFramedConnection.transferFailure(NWError.tls(-9825))
+        #expect(TVConnectionText.message(for: error) == TVConnectionText.forgotten)
+    }
+}
