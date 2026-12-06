@@ -10,6 +10,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed
+- macOS: one main volume control for the devices the sound goes through, the one that really sets the loudness (as on Android and the PC): an Android TV itself; the TV behind a box, with its keys over HDMI-CEC when the box passes them on; an AV receiver or soundbar in CEC System Audio, with its keys. A box or TV that isn't the main one stays a tap away under it ("<box> volume: 15 of 15"), that line opening by itself only while a box is below its top. With ADB the box's HDMI-CEC is read for this (the TV and the receiver, their names and makers, whether the device is a TV itself, whether the box passes its volume keys on); a box whose sound goes through a receiver keeps its own slider unless it passes its keys on. Not on the Mac yet: the TV's or receiver's own network remote behind a box (no TV or UPnP receiver slider there; their keys over HDMI-CEC instead). Checked only through tests / CI: no receiver, soundbar or real box was tried.
+- macOS: the volume slider behaves like the system's: a click away from the handle moves one step of 5 % toward it (no more jumps to the click), the handle is dragged as before with the level shown over it, a tick on the trackpad on every 5 %, and VoiceOver reads it and moves it by 5 %. Checked only through tests / CI.
+
 ### Fixed
 - macOS: when an Android TV / Google TV no longer trusts this Mac, the remote now says so and offers "Pair with TV" instead of "Couldn't reach the TV (-9825: misc. bad security)". Under TLS 1.3 the TV's certificate rejection arrives only after the connection looks ready; it now gets the same 2/4/6 s retries before the pairing mark is dropped, and no longer switches voice off. Checked on a real Android TV box with a certificate it never paired: the connection comes up, the TV then sends -9825, and the panel now asks to pair instead of saying the TV is off. Same fix sent to upstream Fling (tatianathevisionary/fling#9).
 

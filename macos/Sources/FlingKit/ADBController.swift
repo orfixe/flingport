@@ -55,6 +55,10 @@ public final class ADBController: ObservableObject {
     private var lastPoll = Date.distantPast
     /// Per-TV quiet period after a refusal, so polling never re-prompts the TV.
     private var backoff: [String: Date] = [:]
+    /// What the box last said about its HDMI-CEC volume, and who wants to know (AppState).
+    public var onCECVolume: ((String, CECVolume?) -> Void)?
+    private var cecReadAt: [String: Date] = [:]
+    static let cecEvery: TimeInterval = 60
     private var artCache: [String: (URL, TimeInterval?)] = [:]
 
     public init(locate: @escaping () -> String? = { ADBLocator.find() },
@@ -261,6 +265,7 @@ public final class ADBController: ObservableObject {
             let (np, st) = result
             if var np {
                 if !self.isConnected { self.link = .connected(port: c.savedPort(ip) ?? 5555) }
+                self.readCECVolume(c, ip: ip)
                 if let title = np.title, np.isLive {
                     let key = "\(title)|\(np.artist ?? "")"
                     if let hit = self.artCache[key] {
@@ -284,6 +289,17 @@ public final class ADBController: ObservableObject {
                     self.link = st == "unauthorized" ? .waitingAllow : .unknown
                 }
             }
+        }
+    }
+
+    /// The box answers over ADB: ask what its HDMI-CEC does with the volume keys (not more
+    /// often than once a minute — a setting changed on the TV is seen then).
+    private func readCECVolume(_ c: ADBClient, ip: String) {
+        if let at = cecReadAt[ip], Date().timeIntervalSince(at) < Self.cecEvery { return }
+        cecReadAt[ip] = Date()
+        Task { [weak self] in
+            let cec = await Task.detached(priority: .utility) { c.cecVolume(ip: ip) }.value
+            self?.onCECVolume?(ip, cec)
         }
     }
 
