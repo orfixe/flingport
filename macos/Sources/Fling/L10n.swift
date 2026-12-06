@@ -64,6 +64,7 @@ func tr<S: StringProtocol>(_ s: S) -> String {
         PlainWords.russian,
         SamsungRU.exact,
         NetTVRU.exact,
+        MediaTVRU.exact,
         TVHelperRU.exact,
         TVTweaksRU.exact,
         LayoutRU.exact,
@@ -77,6 +78,7 @@ func tr<S: StringProtocol>(_ s: S) -> String {
         RemoteRU.patterns,
         SamsungRU.patterns,
         NetTVRU.patterns,
+        MediaTVRU.patterns,
         TVHelperRU.patterns,
     ]
     for table in exactTables { if let ru = table[text] { return ru } }
