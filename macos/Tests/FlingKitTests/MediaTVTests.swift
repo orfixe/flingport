@@ -358,3 +358,100 @@ struct MediaTVCapabilityTests {
         #expect((try? JSONDecoder().decode([NetTV].self, from: Data(old.utf8)))?.first?.kind == .roku)
     }
 }
+
+private struct QuietRunner: ProcessRunning {
+    func run(_ executable: String, _ args: [String], timeout: TimeInterval) throws -> ProcessResult {
+        ProcessResult(exitCode: 0, stdout: "", stderr: "", timedOut: false)
+    }
+    func run(_ executable: String, _ args: [String]) throws -> String { "" }
+}
+
+@MainActor private final class Log { var lines: [String] = [] }
+
+/// Port: what a TV answers never crashes the app; a renderer on a new port is found again;
+/// Kodi and a Fire TV get the whole field; a TV's commands go in order.
+struct NetTVSafetyTests {
+
+    @Test func dlnaTimeTooLongIsUnknown() {
+        #expect(DLNAProto.seconds("1:02:03") == 3723)
+        #expect(DLNAProto.seconds("0:00:05.250") == 5)
+        #expect(DLNAProto.seconds("9999999999999999:00:00") == nil)          // the hours fit, the seconds don't
+        #expect(DLNAProto.seconds("99999999999999999999:00:00") == nil)      // not even the hours fit
+        #expect(DLNAProto.seconds("2562047788015215:30:07") == Int.max)      // the longest that fits
+        #expect(DLNAProto.seconds("2562047788015215:30:08") == nil)
+        let xml = "<RelTime>0:00:10</RelTime><TrackDuration>9999999999999999:00:00</TrackDuration>"
+        let p = DLNAProto.position(xml)
+        #expect(p.position == 10 && p.duration == nil)
+    }
+
+    @Test func kodiTimeTooLongIsUnknown() {
+        #expect(KodiProto.seconds(["hours": 1, "minutes": 2, "seconds": 3, "milliseconds": 0]) == 3723)
+        #expect(KodiProto.seconds(["hours": 9999999999999999, "minutes": 0, "seconds": 0]) == nil)
+        #expect(KodiProto.seconds(["hours": 0, "minutes": Int.max, "seconds": 0]) == nil)
+        #expect(KodiProto.seconds(["hours": 0, "minutes": 0, "seconds": Int.max]) == Int.max)
+        #expect(KodiProto.seconds(["hours": 0, "minutes": 1, "seconds": Int.max]) == nil)
+    }
+
+    @Test func rendererOnANewPortIsSearchedFor() async {
+        let old = "http://192.0.2.40:49152/description.xml", new = "http://192.0.2.40:49153/description.xml"
+        var searched = 0
+        let found = await MediaTVDriver.firstAt([old], ip: "192.0.2.40",
+                                                search: { searched += 1; return [old, "http://192.0.2.99/x.xml", new] },
+                                                describe: { $0 == new ? "renderer" : nil })
+        #expect(found == "renderer")
+        #expect(searched == 1)
+        // the kept one still answers: no search
+        let fast = await MediaTVDriver.firstAt([old], ip: "192.0.2.40",
+                                               search: { searched += 1; return [] },
+                                               describe: { $0 == old ? "renderer" : nil })
+        #expect(fast == "renderer" && searched == 1)
+        // the old one is not asked twice, another address never
+        var asked: [String] = []
+        let none = await MediaTVDriver.firstAt([old], ip: "192.0.2.40", search: { [old, "http://192.0.2.99/x.xml"] },
+                                               describe: { url -> String? in asked.append(url); return nil })
+        #expect(none == nil && asked == [old])
+    }
+
+    @Test func kodiAndFireTVTextSetsTheWholeField() {
+        #expect(NetTVKind.kodi.textSetsWholeField && NetTVKind.firetv.textSetsWholeField)
+        #expect(!NetTVKind.webos.textSetsWholeField && !NetTVKind.roku.textSetsWholeField)
+        // Kodi's Input.SendText replaces the field: the whole text goes, "" clears it
+        #expect(KodiProto.text("ab").1["text"] as? String == "ab")
+        #expect(KodiProto.text("").1["text"] as? String == "")
+    }
+
+    @MainActor @Test func liveTypingOnKodiSendsTheWholeField() async throws {
+        let d = try #require(UserDefaults(suiteName: "NetTVSafetyTests-\(UUID().uuidString)"))
+        let hub = NetTVHub(defaults: d)
+        let kodi = NetTV(kind: .kodi, ip: "192.0.2.30", name: "Demo Kodi", model: "Kodi 21.1")
+        let roku = NetTV(kind: .roku, ip: "192.0.2.60", name: "Demo Roku", model: "Roku")
+        hub.remember([kodi, roku])
+        let state = AppState(catt: nil, browsers: BrowserReader(runner: QuietRunner()))
+        state.enableNetTV(hub)
+        state.selectedDevice = kodi.device
+        #expect(state.liveTypingSetsWholeField)
+        state.selectedDevice = roku.device
+        #expect(!state.liveTypingSetsWholeField, "Roku adds what it gets: only the change")
+
+        // with the whole field, "a" then "ab" then "" reaches the TV as "a", "ab", ""
+        var sent: [LiveTyping.Step] = []
+        let typist = LiveTypist(setsWholeField: { true }) { step, _ in sent.append(step) }
+        typist.update("a")
+        typist.update("ab")
+        typist.update("")
+        await typist.flush()
+        #expect(sent == [.setField("a"), .setField("ab"), .setField("")])
+    }
+
+    @MainActor @Test func aTVsCommandsGoInOrder() async throws {
+        let d = try #require(UserDefaults(suiteName: "NetTVSafetyTests-\(UUID().uuidString)"))
+        let hub = NetTVHub(defaults: d)
+        let tv = NetTV(kind: .roku, ip: "192.0.2.61", name: "Demo Roku", model: "Roku")
+        let log = Log()
+        hub.send(tv) { try await Task.sleep(for: .milliseconds(80)); log.lines.append("text") }   // slow: a keyboard switch
+        hub.send(tv) { log.lines.append("enter") }
+        hub.send(tv) { log.lines.append("next") }
+        await hub.flushSending(tv.ip)
+        #expect(log.lines == ["text", "enter", "next"])
+    }
+}
