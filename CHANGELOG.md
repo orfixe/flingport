@@ -10,12 +10,20 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added
+- macOS: Settings → Panel layout: presets «Крестик» (D-pad: the TV row with power, a bigger ring, Back, Home and volume) and «Медиа» (Media: now playing on top, the media keys and volume; no apps or keyboard), and "Remote": the tabs, or only the D-pad or the Media page without tabs. Checked only through tests/CI.
+- macOS: Settings → Panel layout → "Keys" (Tonal, Filled, Outline, No fill) and "Shape" (Round, Rounded, Square) for the remote's keys; "Filled" keeps the ring's arrows tonal so that OK stands out; a pressed key shrinks a little unless "Reduce motion" is on. Checked only through tests/CI.
+- macOS: "Not needed" beside "Pair with TV" hides the pairing offer for this TV; pairing stays in the TVs menu at the bottom ("Pair with TV…"), and a TV that forgot this Mac shows the offer again. Checked only through tests/CI.
+- macOS: a YouTube video sent from the browser extension (or with ⌃⌥⌘C from a tab the extension reported) where another audio track (a dub) is picked now asks the TV's YouTube app for that track once the video plays (Chromecast / Google TV; the TV's YouTube screen is found over its DIAL service, then the YouTube Lounge API's setAudioTrack, as on the PC). "Cast this tab" from the panel reads Safari / Chrome over AppleScript and does not know the track. Checked only through tests/CI with a scripted TV; not tried on a real TV.
+
 ### Changed
 - macOS: one main volume control for the devices the sound goes through, the one that really sets the loudness (as on Android and the PC): an Android TV itself; the TV behind a box, with its keys over HDMI-CEC when the box passes them on; an AV receiver or soundbar in CEC System Audio, with its keys. A box or TV that isn't the main one stays a tap away under it ("<box> volume: 15 of 15"), that line opening by itself only while a box is below its top. With ADB the box's HDMI-CEC is read for this (the TV and the receiver, their names and makers, whether the device is a TV itself, whether the box passes its volume keys on); a box whose sound goes through a receiver keeps its own slider unless it passes its keys on. Not on the Mac yet: the TV's or receiver's own network remote behind a box (no TV or UPnP receiver slider there; their keys over HDMI-CEC instead). Checked only through tests / CI: no receiver, soundbar or real box was tried.
 - macOS: the volume slider behaves like the system's: a click away from the handle moves one step of 5 % toward it (no more jumps to the click), the handle is dragged as before with the level shown over it, a tick on the trackpad on every 5 %, and VoiceOver reads it and moves it by 5 %. Checked only through tests / CI.
+- macOS: the card of what plays on the TV shows the whole 16:9 cover (a square or upright one whole, over a blurred copy); a new cover fades in over the previous one, a cover seen once shows at once, and a failed load is tried again. The progress bar and the times under it glide between the TV's reports instead of jumping every few seconds. A long title takes two lines and ends in "…". Checked only through tests/CI.
 
 ### Fixed
 - macOS: when an Android TV / Google TV no longer trusts this Mac, the remote now says so and offers "Pair with TV" instead of "Couldn't reach the TV (-9825: misc. bad security)". Under TLS 1.3 the TV's certificate rejection arrives only after the connection looks ready; it now gets the same 2/4/6 s retries before the pairing mark is dropped, and no longer switches voice off. Checked on a real Android TV box with a certificate it never paired: the connection comes up, the TV then sends -9825, and the panel now asks to pair instead of saying the TV is off. Same fix sent to upstream Fling (tatianathevisionary/fling#9).
+- macOS: with no TV chosen the panel no longer offers "Pair with TV" and "Turn TV On". Checked only through tests/CI.
 
 ## [0.10.8] - 2026-12-05
 

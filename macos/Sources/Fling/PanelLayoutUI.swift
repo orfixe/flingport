@@ -11,7 +11,12 @@ import FlingKit
 final class PanelLayoutStore: ObservableObject {
     static let shared = PanelLayoutStore()
     @Published var layout: PanelLayout { didSet { layout.save() } }
-    private init() { layout = PanelLayout.load() }
+    /// Settings → Panel layout → Keys / Shape (PanelLookUI.swift draws it).
+    @Published var look: KeyLook { didSet { look.save() } }
+    private init() {
+        layout = PanelLayout.load()
+        look = KeyLook.load()
+    }
 }
 
 private struct KeyScaleKey: EnvironmentKey { static let defaultValue: CGFloat = 1 }
@@ -39,6 +44,23 @@ struct PanelLayoutSettings: View {
                     }
                     if lay.preset == nil { Text(tr("Your own")).tag("") }
                 }
+                // port: the remote's tabs, or only the D-pad / Media page without tabs
+                Picker(tr("Remote"), selection: Binding(get: { lay.pad ?? "" },
+                                                        set: { store.layout = lay.withPad($0.isEmpty ? nil : $0) })) {
+                    ForEach(PanelLayout.pads.map { $0 ?? "" }, id: \.self) { id in
+                        Text(tr(PanelLayout.padNames[id] ?? id)).tag(id)
+                    }
+                }
+            }
+            Section(tr("Keys")) {
+                Picker(tr("Keys"), selection: Binding(get: { store.look.style }, set: { store.look.style = $0 })) {
+                    ForEach(KeyStyle.allCases, id: \.self) { Text(tr($0.title)).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                Picker(tr("Shape"), selection: Binding(get: { store.look.shape }, set: { store.look.shape = $0 })) {
+                    ForEach(KeyShape.allCases, id: \.self) { Text(tr($0.title)).tag($0) }
+                }
+                .pickerStyle(.segmented)
             }
             Section(tr("Blocks")) {
                 ForEach(Array(lay.order.enumerated()), id: \.element) { i, id in
