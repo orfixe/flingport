@@ -177,11 +177,12 @@ public enum KodiProto {
         ("Player.GetProperties", ["playerid": player, "properties": ["time", "totaltime", "speed"]])
     }
 
-    /// Seconds in a Kodi time object ({hours, minutes, seconds, milliseconds}).
+    /// Seconds in a Kodi time object ({hours, minutes, seconds, milliseconds}); nil when too long to count.
     public static func seconds(_ t: Any?) -> Int? {
         let o = NetTVProto.obj(t)
         guard o["hours"] != nil || o["minutes"] != nil || o["seconds"] != nil else { return nil }
-        return NetTVProto.num(o, "hours", 0) * 3600 + NetTVProto.num(o, "minutes", 0) * 60 + NetTVProto.num(o, "seconds", 0)
+        return NetTVProto.seconds(hours: NetTVProto.num(o, "hours", 0), minutes: NetTVProto.num(o, "minutes", 0),
+                                  seconds: NetTVProto.num(o, "seconds", 0))
     }
 
     /// What Kodi plays, from Player.GetItem and Player.GetProperties; nil when nothing is named.

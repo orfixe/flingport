@@ -174,13 +174,14 @@ public enum DLNAProto {
 
     public static func transportState(_ xml: String) -> String? { value(xml, "CurrentTransportState") }
 
-    /// "1:02:03" (or "0:00:05.250") → seconds; nil for "NOT_IMPLEMENTED" and the like.
+    /// "1:02:03" (or "0:00:05.250") → seconds; nil for "NOT_IMPLEMENTED" and the like, and for
+    /// a time too long to count.
     public static func seconds(_ hms: String?) -> Int? {
         guard let hms, NetTVProto.matches(hms.trimmingCharacters(in: .whitespaces), "\\d+:\\d{1,2}:\\d{1,2}(?:\\.\\d+)?(?:/\\d+)?") else { return nil }
         let parts = hms.trimmingCharacters(in: .whitespaces).split(separator: ":")
-        let h = Int(parts[0]) ?? 0, m = Int(parts[1]) ?? 0
+        guard let h = Int(parts[0]), let m = Int(parts[1]) else { return nil }   // nil: too many digits for an Int
         let s = Int(parts[2].split(separator: ".").first ?? "0") ?? 0
-        return h * 3600 + m * 60 + s
+        return NetTVProto.seconds(hours: h, minutes: m, seconds: s)
     }
 
     public static func hms(_ s: Int) -> String {

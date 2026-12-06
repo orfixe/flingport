@@ -89,9 +89,10 @@ extension AppState {
     // MARK: - live typing
 
     /// Live typing sets the TV's whole field: Flingport's keyboard on the TV over ADB, used
-    /// while the network remote isn't paired, and always on a Fire TV (its text goes that way).
+    /// while the network remote isn't paired; Kodi and a Fire TV, whose text sets the field.
     public var liveTypingSetsWholeField: Bool {
-        isFireTVSelected || (!isSamsungSelected && !isNetTVSelected && !tvPaired && adbTypeText != nil)
+        if isFireTVSelected || netTVTypingSetsWholeField { return true }
+        return !isSamsungSelected && !isNetTVSelected && !tvPaired && adbTypeText != nil
     }
 
     var isFireTVSelected: Bool { selectedNetTV?.kind == .firetv }
@@ -115,6 +116,8 @@ extension AppState {
                 if let line { lastError = line }
                 return line == nil
             }
+            // Kodi: Input.SendText sets the whole field; the hub keeps each TV's sends in order.
+            if netTVTypingSetsWholeField { netTV?.setField(text); return true }
             if let adbTypeText, await adbTypeText(text) { return true }
             return text.isEmpty ? false : await sendTVText(text)
         }

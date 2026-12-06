@@ -132,22 +132,38 @@ final class MediaTVDriver {
     /// The MediaRenderer at `ip`: at the description its SSDP answers name, else at the usual
     /// places. Only this address's own controls are taken.
     nonisolated static func findRenderer(ip: String, ssdp: [String], location: String? = nil) async -> DLNARenderer? {
-        var urls = (location.map { [$0] } ?? []) + DLNAProto.locations(ssdp)
+        var urls = (location.map { [$0] } ?? []) + DLNAProto.locations(ssdp)   // the kept one first: the fast way
         for (port, path) in DLNAProto.knownDescriptions where await NetTVNet.answers(ip, ports: [port], timeout: 0.4) {
             urls.append("http://\(ip):\(port)\(path)")
         }
-        if urls.isEmpty {                       // a renderer that answers only a search sent to it
+        // none of these is it (a renderer that answers only a search sent to it, or a kept one
+        // that came back on a new port): a search sent to this address. A search of the network
+        // doesn't wait for one where other descriptions answered.
+        let searchAgain = urls.isEmpty || location != nil
+        return await firstAt(urls, ip: ip, search: {
+            guard searchAgain else { return [] }
             let answers = await Task.detached { NetTVNet.ssdp(targets: [DLNAProto.rendererST], timeout: 1.2, only: ip) }.value
-            urls = DLNAProto.locations(answers.map(\.text))
-        }
+            return DLNAProto.locations(answers.map(\.text))
+        }, describe: { url in
+            guard let x = try? await NetTVNet.text("GET", url, timeout: 2.5) else { return nil }
+            return DLNAProto.describe(x, url: url).flatMap { DLNAProto.ownedBy($0, ip: ip) }
+        })
+    }
+
+    /// The first description among `urls` (on `ip` only) that is a renderer; when none is,
+    /// the ones `search` finds (not tried twice).
+    nonisolated static func firstAt<R>(_ urls: [String], ip: String, search: () async -> [String],
+                                       describe: (String) async -> R?) async -> R? {
         var seen = Set<String>()
-        for url in urls where seen.insert(url).inserted {
-            guard URL(string: url)?.host == ip,
-                  let x = try? await NetTVNet.text("GET", url, timeout: 2.5),
-                  let r = DLNAProto.describe(x, url: url).flatMap({ DLNAProto.ownedBy($0, ip: ip) }) else { continue }
-            return r
+        func first(_ list: [String]) async -> R? {
+            for url in list where seen.insert(url).inserted {
+                guard URL(string: url)?.host == ip, let r = await describe(url) else { continue }
+                return r
+            }
+            return nil
         }
-        return nil
+        if let r = await first(urls) { return r }
+        return await first(await search())
     }
 
     /// A plain DLNA renderer as a TV of its own; Kodi's renderer becomes Kodi when its JSON-RPC
