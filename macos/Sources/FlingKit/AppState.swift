@@ -48,6 +48,12 @@ public final class AppState: ObservableObject {
     private(set) var reportedTVVolume: TVVolume?
     /// Port: what the chosen box last said about its HDMI-CEC bus over ADB (`audioChain`).
     @Published public private(set) var cecVolume: CECVolume?
+    /// Port: the TV / receiver behind a box over its own network remote (AudioBehindBox.swift).
+    lazy var behindBox: BehindBoxVolume = {
+        let b = BehindBoxVolume()
+        b.onChange = { [weak self] in self?.objectWillChange.send() }
+        return b
+    }()
     /// Port: the arrow held with the mouse (`holdTVKey`); the same timing as on the PC.
     static let keyHoldDelay = 350, keyHoldRepeat = 110
     private var keyHold: Task<Void, Never>?
