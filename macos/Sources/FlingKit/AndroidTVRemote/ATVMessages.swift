@@ -162,6 +162,7 @@ enum ATVRemoteMessage {
         static let remoteKeyInject = 10
         static let remoteImeKeyInject = 20
         static let remoteImeBatchEdit = 21
+        static let remoteImeShowRequest = 22
         static let remoteVoiceBegin = 30
         static let remoteVoicePayload = 31
         static let remoteVoiceEnd = 32
@@ -328,6 +329,14 @@ enum ATVRemoteMessage {
             }
             // text_field_status.counter_field: the focused field's number, needed with it
             if let field = try imeKey.message(2), let f = field.varint(1), f != 0 { msg.imeFieldCounter = f; msg.imeFromKeyInject = true }
+        }
+        // Port: a text field opened on the TV (RemoteImeShowRequest.remote_text_field_status
+        // .counter_field). Edits must carry its number, else the TV drops them ("the input
+        // field has changed from 1 to 24"), as on Android (Atv.java).
+        if let show = try reader.message(Field.remoteImeShowRequest),
+           let field = try show.message(2), let f = field.varint(1), f != 0 {
+            msg.imeFieldCounter = f
+            msg.imeFromKeyInject = true
         }
         if let batch = try reader.message(Field.remoteImeBatchEdit) {
             if msg.imeCounter == nil { msg.imeCounter = batch.varint(1) ?? 0 }

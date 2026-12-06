@@ -26,3 +26,27 @@ import Testing
         }
     }
 }
+
+/// A real Android TV box (2026-12-06): after each accepted edit the TV sends
+/// RemoteImeShowRequest (22) with the field's text and a NEW field number; edits
+/// carrying the old number were dropped, so only the first letter arrived.
+@Suite struct ImeShowRequestTests {
+
+    // remote_ime_show_request { 1: 1, 2: { counter_field: 222, value: "c", start: 1, end: 1, 5: 1 } }
+    static let showC = Data([0xb2, 0x01, 0x10, 0x08, 0x01, 0x12, 0x0c,
+                             0x08, 0xde, 0x01, 0x12, 0x01, 0x63, 0x18, 0x01, 0x20, 0x01, 0x28, 0x01])
+
+    @Test func showRequestCarriesTheNewFieldNumber() throws {
+        let msg = try ATVRemoteMessage.parse(Self.showC)
+        #expect(msg.imeFieldCounter == 222)
+        #expect(msg.imeFromKeyInject, "the TV's own number replaces ours, even when lower")
+    }
+
+    @Test func nextEditCarriesTheNumberTheTVJustGave() throws {
+        let msg = try ATVRemoteMessage.parse(Self.showC)
+        let edit = ATVRemoteMessage.imeBatchEdit(text: "a", imeCounter: 97, fieldCounter: msg.imeFieldCounter ?? 0)
+        // field_counter (2) = 222 as a varint right after ime_counter (1) = 97
+        #expect(edit.starts(with: [0xaa, 0x01]))
+        #expect(edit.range(of: Data([0x08, 0x61, 0x10, 0xde, 0x01])) != nil)
+    }
+}
