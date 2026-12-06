@@ -340,7 +340,7 @@ public actor ATVRemoteClient {
         // the TV's current counters replace ours; a batch-edit echo (1/1 on Google TV) only raises them
         if let counter = message.imeCounter, message.imeFromKeyInject || counter > imeCounter { imeCounter = counter }
         if let v = message.volume { emit(.volumeChanged(level: v.level, max: v.max, muted: v.muted)) }
-        if let fieldCounter = message.imeFieldCounter, message.imeFromKeyInject || fieldCounter > imeFieldCounter { imeFieldCounter = fieldCounter }
+        if let fieldCounter = message.imeFieldCounter, message.imeFromKeyInject || message.imeFieldFromShow || fieldCounter > imeFieldCounter { imeFieldCounter = fieldCounter }
         if message.imeCounter != nil || message.imeFieldCounter != nil {
             ATVLog.shared.log("remote", "recv ime counter=\(message.imeCounter.map(String.init) ?? "-") field=\(message.imeFieldCounter.map(String.init) ?? "-") → now \(imeCounter)/\(imeFieldCounter)")
         }
