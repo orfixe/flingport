@@ -10,6 +10,18 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added
+- macOS: Settings → Panel layout: presets «Крестик» (D-pad: the TV row with power, a bigger ring, Back, Home and volume) and «Медиа» (Media: now playing on top, the media keys and volume; no apps or keyboard), and "Remote": the tabs, or only the D-pad or the Media page without tabs. Checked only through tests/CI.
+- macOS: Settings → Panel layout → "Keys" (Tonal, Filled, Outline, No fill) and "Shape" (Round, Rounded, Square) for the remote's keys; "Filled" keeps the ring's arrows tonal so that OK stands out; a pressed key shrinks a little unless "Reduce motion" is on. Checked only through tests/CI.
+- macOS: "Not needed" beside "Pair with TV" hides the pairing offer for this TV; pairing stays in the TVs menu at the bottom ("Pair with TV…"), and a TV that forgot this Mac shows the offer again. Checked only through tests/CI.
+- macOS: a YouTube video sent from the browser extension (or with ⌃⌥⌘C from a tab the extension reported) where another audio track (a dub) is picked now asks the TV's YouTube app for that track once the video plays (Chromecast / Google TV; the TV's YouTube screen is found over its DIAL service, then the YouTube Lounge API's setAudioTrack, as on the PC). "Cast this tab" from the panel reads Safari / Chrome over AppleScript and does not know the track. Checked only through tests/CI with a scripted TV; not tried on a real TV.
+
+### Changed
+- macOS: the card of what plays on the TV shows the whole 16:9 cover (a square or upright one whole, over a blurred copy); a new cover fades in over the previous one, a cover seen once shows at once, and a failed load is tried again. The progress bar and the times under it glide between the TV's reports instead of jumping every few seconds. A long title takes two lines and ends in "…". Checked only through tests/CI.
+
+### Fixed
+- macOS: with no TV chosen the panel no longer offers "Pair with TV" and "Turn TV On". Checked only through tests/CI.
+
 ## [0.10.8] - 2026-12-05
 
 ### Added
