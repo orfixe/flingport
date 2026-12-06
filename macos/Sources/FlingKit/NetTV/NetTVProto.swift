@@ -134,6 +134,17 @@ public enum NetTVProto {
         }
     }
 
+    /// Hours, minutes and seconds → seconds; nil when the sum doesn't fit in an Int (a TV's
+    /// answer must never crash the app).
+    static func seconds(hours h: Int, minutes m: Int, seconds s: Int) -> Int? {
+        let hs = h.multipliedReportingOverflow(by: 3600), ms = m.multipliedReportingOverflow(by: 60)
+        guard !hs.overflow, !ms.overflow else { return nil }
+        let a = hs.partialValue.addingReportingOverflow(ms.partialValue)
+        guard !a.overflow else { return nil }
+        let b = a.partialValue.addingReportingOverflow(s)
+        return b.overflow ? nil : b.partialValue
+    }
+
     static func num(_ m: [String: Any], _ k: String, _ def: Int) -> Int {
         switch m[k] {
         case let n as NSNumber: return n.intValue

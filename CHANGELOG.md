@@ -25,6 +25,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - macOS: when an Android TV / Google TV no longer trusts this Mac, the remote now says so and offers "Pair with TV" instead of "Couldn't reach the TV (-9825: misc. bad security)". Under TLS 1.3 the TV's certificate rejection arrives only after the connection looks ready; it now gets the same 2/4/6 s retries before the pairing mark is dropped, and no longer switches voice off. Checked on a real Android TV box with a certificate it never paired: the connection comes up, the TV then sends -9825, and the panel now asks to pair instead of saying the TV is off. Same fix sent to upstream Fling (tatianathevisionary/fling#9).
 - macOS: with no TV chosen the panel no longer offers "Pair with TV" and "Turn TV On". Checked only through tests/CI.
 - macOS: live "Type on TV" sent the whole field at every letter, which a TV adds to what it has ("c", "ca", "cat" would become "ccacat" now that the text arrives); only the change goes now, letter by letter, and a deleted letter is deleted on the TV. Return is the TV's Enter. Flingport's keyboard on the TV over ADB still gets the whole field (it sets it). Checked only through tests and CI, not on a real TV.
+- macOS: live "Type on TV" on Kodi and on a Fire TV sends the whole field each time, as both set the field to the text they get (typing "a", then "b" left only "b"); emptying the field here empties it on the TV. Checked only through tests and CI, not on a real Kodi or Fire TV.
+- macOS: keys and text for Kodi, a DLNA renderer, a Fire TV, Roku, Philips and Panasonic go to the TV one after the other, in the order given: Return after typed text no longer reaches a Fire TV before the text (its keyboard is switched first). Checked only through tests and CI.
+- macOS: a Kodi or DLNA renderer reporting an absurdly long time no longer closes Flingport; the time shows as unknown. Checked only through tests and CI.
+- macOS: a DLNA renderer that came back on another port (many take a new one at every start) is found again by asking it directly when its saved address no longer answers. Checked only through tests and CI.
 
 ## [0.10.8] - 2026-12-05
 
