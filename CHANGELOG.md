@@ -24,6 +24,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - macOS: the pairing code field takes only 0–9 and A–F (O becomes 0, lower case is upper-cased); a wrong code keeps the pairing open, so the same code on the TV stays valid to fix the typo. Checked only through tests and CI.
 
 ### Fixed
+- macOS: the test suite no longer writes its fake TVs into the user's ~/Library/Logs/Fling.log.
+- macOS: fast typing on an Android TV no longer loses a letter: each letter or Del waits (at most 0.3 s) for the TV's answer to the one before, so it carries the field number the TV expects. Live typing checked on a real Android TV box in the app.
 - macOS: during an Android TV reconnect at most 3 keys wait for it, as on Android; a fourth is dropped silently instead of piling up. Checked only through tests/CI.
 - macOS: "Add TV by IP…" now also names Kodi, Fire TV and DLNA renderers when nothing answers (it already finds them at an address), in English and Russian. Checked only through tests/CI.
 - macOS: the pairing with an Android TV is forgotten only after the TV has refused this Mac for over a minute (as on Android); a TV waking up or restarting refuses for a few seconds, and the remote now just keeps reconnecting instead of asking to pair again. Checked only through tests/CI.
