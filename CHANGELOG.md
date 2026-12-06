@@ -10,6 +10,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed
+- macOS: one main volume control for the devices the sound goes through, the one that really sets the loudness (as on Android and the PC): an Android TV itself; the TV behind a box, with its keys over HDMI-CEC when the box passes them on; an AV receiver or soundbar in CEC System Audio, with its keys. A box or TV that isn't the main one stays a tap away under it ("<box> volume: 15 of 15"), that line opening by itself only while a box is below its top. With ADB the box's HDMI-CEC is read for this (the TV and the receiver, their names and makers, whether the device is a TV itself, whether the box passes its volume keys on); a box whose sound goes through a receiver keeps its own slider unless it passes its keys on. Not on the Mac yet: the TV's or receiver's own network remote behind a box (no TV or UPnP receiver slider there; their keys over HDMI-CEC instead). Checked only through tests / CI: no receiver, soundbar or real box was tried.
+- macOS: the volume slider behaves like the system's: a click away from the handle moves one step of 5 % toward it (no more jumps to the click), the handle is dragged as before with the level shown over it, a tick on the trackpad on every 5 %, and VoiceOver reads it and moves it by 5 %. Checked only through tests / CI.
+
 ## [0.10.8] - 2026-12-05
 
 ### Added

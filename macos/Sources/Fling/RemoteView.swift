@@ -167,11 +167,7 @@ struct RemoteView: View {
         case "modes":
             RemoteModes(state: state) { dpad }           // port: Arrows · Touchpad · Numbers · Media
         case "volume":
-            if let vol = state.tvVolume {
-                TVVolumeRow(state: state, volume: vol)   // the TV reports its volume: a slider
-            } else {
-                volumeKeys
-            }
+            VolumeChainView(state: state)                // port: the one main volume (VolumeChainView.swift)
         case "keyboard":
             typeRow
         default:

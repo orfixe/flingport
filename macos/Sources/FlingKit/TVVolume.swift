@@ -14,6 +14,15 @@ public struct CECVolume: Equatable, Sendable {
     public var audioSystem: String?
     /// The sound goes through that receiver (CEC "system audio"): the volume that counts is its own.
     public var audioSystemActive = false
+    /// Its maker (CEC vendor id), nil when it gave none.
+    public var audioSystemVendor: Int?
+    /// The device asked is a TV itself (its own CEC type is 0: an Android TV / Google TV set),
+    /// not a box plugged into one.
+    public var selfIsTV = false
+    /// A TV at CEC logical address 0, the name it gives itself ("" none) and its maker.
+    public var tv = false
+    public var tvName = ""
+    public var tvVendor: Int?
 
     public init(forwarding: Bool?, audioSystem: String? = nil, audioSystemActive: Bool = false) {
         self.forwarding = forwarding
@@ -21,9 +30,11 @@ public struct CECVolume: Equatable, Sendable {
         self.audioSystemActive = audioSystemActive
     }
 
-    /// The box's own level is not the volume one hears: the keys, no slider. nil: not known.
+    /// The box's own level is held at its top (it passes its volume keys on): no slider of it.
+    /// nil: not known. A receiver in System Audio doesn't fix the box's level: which control
+    /// is the main one is `AudioChain`'s choice.
     public var keysOnly: Bool? {
-        if audioSystem != nil, audioSystemActive { return true }
+        if selfIsTV { return false }
         return forwarding
     }
 }
