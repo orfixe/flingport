@@ -1,0 +1,128 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 orfixe and the Fling port contributors
+// Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
+import Testing
+import Foundation
+@testable import FlingKit
+
+/// Port: a box plugged into a TV says over ADB what its HDMI-CEC does with the volume keys
+/// (desktop/tests/test_tvaudio.py, `cec_forwarding` / `cec_audio_system`). Read, not guessed,
+/// and nothing here depends on who made the box or the TV.
+struct CECVolumeTests {
+
+    private func output(setting: String = "", cec: String = "", global: String = "null", master: String = "null",
+                        dump: String = "") -> String {
+        [setting, cec, global, master, dump].joined(separator: "\n__FLING__\n")
+    }
+
+    private let avr = "  CEC: logical_address: 0x05 device_type: 5 cec_version: 5 vendor_id: 0x0000a0 "
+        + "display_name: AV Receiver power_status: 0 physical_address: 0x1000 port_id: 1\n"
+    private let tv = "  CEC: logical_address: 0x00 device_type: 0 cec_version: 5 vendor_id: 0x00e091 "
+        + "display_name: TV power_status: 0 physical_address: 0x0000 port_id: -1\n"
+
+    // MARK: - what the box says
+
+    @Test func android12SaysWhetherItPassesTheKeysOn() {
+        #expect(ADBParse.cecVolume(output(setting: "volume_control_enabled = 1", cec: "hdmi_cec_enabled = 1")).forwarding == true)
+        #expect(ADBParse.cecVolume(output(setting: "volume_control_enabled = 0", cec: "hdmi_cec_enabled = 1")).forwarding == false)
+        // the setting stays 1 with HDMI-CEC itself off: nothing is passed on
+        #expect(ADBParse.cecVolume(output(setting: "volume_control_enabled = 1", cec: "hdmi_cec_enabled = 0")).forwarding == false)
+        // the second answer missing is not held against the first
+        #expect(ADBParse.cecVolume(output(setting: "volume_control_enabled = 1", cec: "")).forwarding == true)
+    }
+
+    @Test func olderAndroidSaysItInTheGlobalSettings() {
+        let unknown = "Error: unknown command 'cec_setting'"
+        #expect(ADBParse.cecVolume(output(setting: unknown, cec: unknown, global: "1", master: "1")).forwarding == true)
+        #expect(ADBParse.cecVolume(output(setting: unknown, cec: unknown, global: "0", master: "1")).forwarding == false)
+        #expect(ADBParse.cecVolume(output(setting: unknown, cec: unknown, global: "1", master: "0")).forwarding == false)
+        #expect(ADBParse.cecVolume(output(setting: unknown, cec: unknown, global: "1", master: "null")).forwarding == true)
+    }
+
+    @Test func aBoxThatSaysNothingIsNotGuessedAbout() {
+        #expect(ADBParse.cecVolume(output(setting: "Error", cec: "Error")).forwarding == nil)
+        #expect(ADBParse.cecVolume("").forwarding == nil)
+        #expect(ADBParse.cecVolume("").keysOnly == nil)
+        #expect(ADBParse.cecVolume("garbage with no separators").audioSystem == nil)
+    }
+
+    @Test func aReceiverOrSoundbarOnTheBus() {
+        let playing = ADBParse.cecVolume(output(setting: "volume_control_enabled = 0", cec: "hdmi_cec_enabled = 1",
+                                                dump: tv + avr + "  mSystemAudioActivated: true\n"))
+        #expect(playing.audioSystem == "AV Receiver")
+        #expect(playing.audioSystemActive)
+        // the box keeps its keys: its own level stays a slider; that the receiver's volume is the
+        // main one is AudioChain's choice (AudioChainTests)
+        #expect(playing.keysOnly == false)
+
+        let silent = ADBParse.cecVolume(output(setting: "volume_control_enabled = 0", cec: "hdmi_cec_enabled = 1",
+                                               dump: tv + avr + "  mSystemAudioActivated: false\n"))
+        #expect(silent.audioSystem == "AV Receiver" && !silent.audioSystemActive)
+        #expect(silent.keysOnly == false)
+
+        // "system audio" with no receiver on the bus means nothing; a TV alone is no receiver
+        let none = ADBParse.cecVolume(output(setting: "volume_control_enabled = 0", cec: "hdmi_cec_enabled = 1",
+                                             dump: tv + "  mSystemAudioActivated: true\n"))
+        #expect(none.audioSystem == nil && !none.audioSystemActive && none.keysOnly == false)
+
+        // a name with odd characters is cleaned and cut, a missing one is ""
+        let odd = ADBParse.cecVolume(output(dump: "logical_address: 0x05 display_name: Sound<b>bar\u{7}! "
+                                            + String(repeating: "x", count: 80) + " power_status: 0\n"))
+        #expect(odd.audioSystem?.hasPrefix("Soundbbar x") == true && (odd.audioSystem?.count ?? 0) <= 40)
+        #expect(ADBParse.cecVolume(output(dump: "logical_address: 0x05 vendor_id: 0x01\n")).audioSystem == "")
+    }
+
+    @Test func theCommandOnlyReads() {
+        #expect(!ADBClient.cecCommand.contains(" set "))
+        #expect(!ADBClient.cecCommand.contains(" put "))
+        #expect(ADBClient.cecCommand.components(separatedBy: "__FLING__").count == 5)
+    }
+
+    // MARK: - the slider
+
+    @Test func whatTheBoxSaysDecidesNotAStuckWalk() {
+        var f = FixedVolume()
+        let top = TVVolume(level: 15, max: 15, muted: false)
+        let mid = TVVolume(level: 7, max: 15, muted: false)
+
+        // it passes its keys on: no slider, at any level
+        f.told(host: "box", keysOnly: true)
+        #expect(f.shown(top, host: "box") == nil)
+        #expect(f.shown(mid, host: "box") == nil)
+
+        // it says it doesn't: the slider stays, even after a walk that got stuck at the top
+        f.told(host: "box", keysOnly: false)
+        f.walkStuck(host: "box", level: 15, max: 15, target: 6)
+        #expect(f.shown(top, host: "box") == top)
+
+        // it says nothing (no ADB): the old sign is all there is
+        f.told(host: "box", keysOnly: nil)
+        #expect(f.shown(top, host: "box") == top)
+        f.walkStuck(host: "box", level: 15, max: 15, target: 6)
+        #expect(f.shown(top, host: "box") == nil)
+        #expect(f.shown(mid, host: "box") == mid)
+
+        // another box is not this one
+        f.told(host: "box", keysOnly: true)
+        #expect(f.shown(top, host: "other") == top)
+    }
+
+    @MainActor @Test func theSliderGoesAndComesBackWithWhatTheBoxSays() async {
+        let runner = SilentRunner()
+        let state = AppState(catt: CattClient(executable: "/usr/bin/catt", runner: runner),
+                             browsers: BrowserReader(runner: runner))
+        await state.select(device: DeviceInfo(ip: "192.0.2.9", name: "Box", model: "Chromecast"))
+        let v = TVVolume(level: 9, max: 15, muted: false)
+        state.gotTVVolume(v)
+        #expect(state.tvVolume == v)
+
+        state.gotCECVolume(host: "192.0.2.9", CECVolume(forwarding: true))
+        #expect(state.tvVolume == nil, "the keys, no slider")
+        state.gotCECVolume(host: "192.0.2.8", CECVolume(forwarding: false))      // another box's word
+        #expect(state.tvVolume == nil)
+        state.gotCECVolume(host: "192.0.2.9", CECVolume(forwarding: false))      // switched off on the TV
+        #expect(state.tvVolume == v, "the slider is back with the level the box reported")
+        state.gotCECVolume(host: "192.0.2.9", nil)                               // ADB went away
+        #expect(state.tvVolume == v)
+    }
+}

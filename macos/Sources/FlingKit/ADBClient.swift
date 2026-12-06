@@ -190,6 +190,21 @@ public final class ADBClient: @unchecked Sendable {
         try adb(["-s", serial(ip), "shell", command], timeout: timeout)
     }
 
+    /// The box's HDMI-CEC volume: its forwarding setting (Android 12+, then older) and its bus.
+    /// Reads only — Flingport never switches the forwarding itself.
+    public static let cecCommand =
+        "cmd hdmi_control cec_setting get volume_control_enabled 2>&1; echo __FLING__; "
+        + "cmd hdmi_control cec_setting get hdmi_cec_enabled 2>&1; echo __FLING__; "
+        + "settings get global hdmi_control_volume_control_enabled 2>&1; echo __FLING__; "
+        + "settings get global hdmi_control_enabled 2>&1; echo __FLING__; "
+        + "dumpsys hdmi_control 2>&1"
+
+    /// nil when the TV didn't answer over ADB.
+    public func cecVolume(ip: String) -> CECVolume? {
+        guard let r = try? shell(ip, Self.cecCommand, timeout: 8), r.succeeded else { return nil }
+        return ADBParse.cecVolume(r.stdout)
+    }
+
     public static let nowPlayingCommand = "dumpsys media_session; echo __UP__; cat /proc/uptime"
 
     /// nil when the TV didn't answer over ADB (not connected / refused).
