@@ -226,6 +226,7 @@ struct TVPinEntry: View {
 /// Always the last row of the panel, in every state.
 struct DeviceFooter: View {
     @ObservedObject var state: AppState
+    @ObservedObject private var pairOffers = PairOfferStore.shared   // port: "Not needed"
     // Port: "Add TV by IP…" edited in place (a dialog would close the panel)
     @State private var addingIP = false
     @State private var ipText = ""
@@ -329,6 +330,10 @@ struct DeviceFooter: View {
                     if !state.devices.isEmpty { Divider() }
                     // Port: a TV discovery can't see (another subnet, SSDP blocked)
                     Button(tr("Add TV by IP…")) { addingIP = true; message = nil }
+                    // Port: pairing after "Not needed" hid its offer (PairOfferRows.swift)
+                    if pairOffers.hidden(for: state) {
+                        Button(tr("Pair with TV…")) { pairOffers.pair(state) }
+                    }
                     let own = state.forgettableNetTVs
                     if !own.isEmpty {
                         Menu(tr("Forget a TV")) {

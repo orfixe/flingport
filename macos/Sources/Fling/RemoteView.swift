@@ -131,20 +131,8 @@ struct RemoteView: View {
 
     // MARK: - unpaired
 
-    private var setup: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text(tr("Pair once with the TV to unlock apps, the d-pad, and typing."))
-                .font(.system(size: 11)).foregroundStyle(.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 6)
-            MenuRow(title: "Turn TV On", icon: "power") { Task { await state.wakeTV() } }
-            MenuRow(title: "Pair with TV", icon: "dot.radiowaves.left.and.right",
-                    accented: true) {
-                Task { await state.startTVPairing() }
-            }
-        }
-        .padding(.bottom, 4)
-    }
+    /// Port: "Not needed" beside "Pair with TV"; nothing without a TV (PairOfferRows.swift).
+    private var setup: some View { PairOfferRows(state: state) }
 
     // MARK: - paired
 
@@ -165,7 +153,8 @@ struct RemoteView: View {
         case "apps":
             FavoriteAppsGrid(state: state)               // port: favourite apps per TV (was appGrid)
         case "modes":
-            RemoteModes(state: state) { dpad }           // port: Arrows · Touchpad · Numbers · Media
+            // port: Arrows · Touchpad · Numbers · Media, or only one page (Settings → Panel → Remote)
+            RemoteModes(state: state, only: layoutStore.layout.onlyMode) { dpad }
         case "volume":
             VolumeChainView(state: state)                // port: the one main volume (VolumeChainView.swift)
         case "keyboard":
@@ -213,6 +202,7 @@ struct RemoteView: View {
     private var dpad: some View {
         VStack(spacing: 6) {
             DPadRingView(state: state)
+                .environment(\.flingKeyScale, CGFloat(layoutStore.layout.ringScale))   // port: bigger alone
             HStack(spacing: 8) {
                 WideKey(symbol: "arrow.uturn.backward", label: "Back", state: state, code: ATVKeyCode.back)
                     .help(tr("Back"))
@@ -536,7 +526,7 @@ struct KeyButton: View {
                 } label: {
                     face(side)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(KeyPressStyle())      // port: the pressed look (PanelLookUI.swift)
             }
         }
         .onHover { hovering = $0 }
@@ -555,17 +545,9 @@ struct KeyButton: View {
                 Text(tr(label ?? "")).font(.system(size: side * 0.3, weight: .semibold))
             }
         }
-        .foregroundStyle(danger ? Self.red : accented ? Color.accentColor : Color.primary)
-        .frame(width: side, height: side)
-        .background(Circle().fill(fill))
-        .contentShape(Circle())
-    }
-
-    private var fill: Color {
-        if danger { return Self.red.opacity(flash ? 0.4 : hovering ? 0.28 : 0.16) }
-        if flash { return Color.accentColor.opacity(0.35) }
-        if hovering { return Color.accentColor.opacity(0.22) }
-        return Color.primary.opacity(accented ? 0.1 : 0.07)
+        // port: Settings → Panel layout → Keys / Shape (PanelLookUI.swift)
+        .modifier(KeyFace(accented: accented, ringArrow: holdName != nil, danger: danger,
+                          hovering: hovering, flash: flash, width: side, height: side))
     }
 }
 
@@ -676,24 +658,16 @@ struct WideKey: View {
                 Image(systemName: symbol).font(.system(size: h * 0.38, weight: .semibold))
                 Text(tr(label)).font(.system(size: h * 0.4, weight: .semibold)).lineLimit(1)
             }
-            .foregroundStyle(Color.primary)
-            .frame(width: 92 * keyScale, height: h)
-            .background(Capsule().fill(fill))
-            .contentShape(Capsule())
+            // port: Settings → Panel layout → Keys / Shape (PanelLookUI.swift)
+            .modifier(KeyFace(hovering: hovering, flash: flash, width: 92 * keyScale, height: h))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KeyPressStyle())
         .onHover { hovering = $0 }
         .onReceive(NotificationCenter.default.publisher(for: RemoteKeyFlash.name)) { note in
             guard note.userInfo?["code"] as? Int32 == code else { return }
             flash = true
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { flash = false }
         }
-    }
-
-    private var fill: Color {
-        if flash { return Color.accentColor.opacity(0.35) }
-        if hovering { return Color.accentColor.opacity(0.22) }
-        return Color.primary.opacity(0.07)
     }
 }
 

@@ -185,21 +185,13 @@ struct PanelView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(tr(state.status.title ?? "Playing"))
                     .font(.system(size: 12.5, weight: .semibold)).lineLimit(2)
+                    .truncationMode(.tail).fixedSize(horizontal: false, vertical: true)   // port: 2 lines, "…"
                 Text(tr(host)).font(.system(size: 11)).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 14).padding(.top, 10)
 
-            VStack(spacing: 5) {
-                SlimProgress(value: state.progress)
-                HStack {
-                    Text(tr(state.elapsedLabel))
-                    Spacer()
-                    Text(tr(state.remainingLabel))
-                }
-                .font(.system(size: 10.5).monospacedDigit())
-                .foregroundStyle(.tertiary)
-            }
-            .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 5)
+            GlidingProgress(status: state.status)   // port: glides between reports (PanelLookUI.swift)
+                .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 5)
 
             MenuRow(title: state.status.isPlaying ? "Pause" : "Play", shortcut: "Space") {
                 Task { await state.togglePlayPause() }
@@ -223,8 +215,8 @@ struct PanelView: View {
     }
 
     private var artwork: some View {
-        Artwork(url: state.tab?.thumbnailURL, height: 120)
-            .clipShape(RoundedRectangle(cornerRadius: 8))
+        // port: the whole 16:9 cover, a new one fading in (PanelLookUI.swift)
+        NowPlayingCover(url: state.tab?.thumbnailURL)
             .padding(.horizontal, 12).padding(.top, 4)
     }
 
