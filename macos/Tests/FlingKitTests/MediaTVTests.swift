@@ -435,7 +435,7 @@ struct NetTVSafetyTests {
 
         // with the whole field, "a" then "ab" then "" reaches the TV as "a", "ab", ""
         var sent: [LiveTyping.Step] = []
-        let typist = LiveTypist(setsWholeField: { true }) { step, _ in sent.append(step) }
+        let typist = LiveTypist(setsWholeField: { true }) { step, _ in sent.append(step); return true }
         typist.update("a")
         typist.update("ab")
         typist.update("")
