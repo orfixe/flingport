@@ -126,8 +126,8 @@ public extension AppState {
         }
     }
 
-    private static let netTVLines: Set<String> = [
+    private static let netTVLines: Set<String> = Set([
         NetTVText.pressAllow, NetTVText.denied, NetTVText.noAnswer, NetTVText.refused, NetTVText.noText,
         NetTVText.noApp, NetTVText.noApps, NetTVText.noLinks, NetTVText.noWake, NetTVText.noMAC, "Turning the TV on…",
-    ]
+    ]).union(MediaTVText.all)                             // port: Kodi, DLNA, Fire TV
 }
