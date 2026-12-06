@@ -21,6 +21,7 @@ struct NetTVRows: View {
                 }
                 .font(.system(size: 10.5)).foregroundStyle(.secondary)
             }
+            MediaTVRows(state: state)                    // port: Kodi, DLNA, Fire TV
             let apps = state.netTVApps
             if !apps.isEmpty {
                 Text(tr("Apps on this TV")).font(.system(size: 10.5, weight: .semibold)).foregroundStyle(.secondary)
