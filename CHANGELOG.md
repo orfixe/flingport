@@ -36,6 +36,13 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - macOS: the pairing code field takes only 0–9 and A–F (O becomes 0, lower case is upper-cased); a wrong code keeps the pairing open, so the same code on the TV stays valid to fix the typo. Checked only through tests and CI.
 
 ### Fixed
+- macOS: live "Type on TV" on Kodi and on a Fire TV sends the whole field each time, as both set the field to the text they get (typing "a", then "b" left only "b"); emptying the field here empties it on the TV. Checked only through tests and CI, not on a real Kodi or Fire TV.
+- macOS: keys and text for Kodi, a DLNA renderer, a Fire TV, Roku, Philips and Panasonic go to the TV one after the other, in the order given: Return after typed text no longer reaches a Fire TV before the text (its keyboard is switched first). Checked only through tests and CI.
+- macOS: a Kodi or DLNA renderer reporting an absurdly long time no longer closes Flingport; the time shows as unknown. Checked only through tests and CI.
+- macOS: a DLNA renderer that came back on another port (many take a new one at every start) is found again by asking it directly when its saved address no longer answers. Checked only through tests and CI.
+- macOS: live "Type on TV" on a Fire TV now keeps the whole text (typing "ca" no longer left only "a"), and emptying the field empties the TV's. A letter or Del that didn't reach the TV (remote and ADB both down) is sent again with the next change instead of being lost for good. Checked only through tests and CI.
+- macOS: a remote key pressed while the remote reconnects no longer turns back to the previous TV after another one was chosen, and no longer waits past its 2 s for a TV that answers slowly. Checked only through tests and CI.
+- macOS: a German ß or the ﬀ ligature typed or pasted into the pairing code field no longer quits the app. Checked only through tests and CI.
 - macOS: the test suite no longer writes its fake TVs into the user's ~/Library/Logs/Fling.log.
 - macOS: fast typing on an Android TV no longer loses a letter: each letter or Del waits (at most 0.3 s) for the TV's answer to the one before, so it carries the field number the TV expects. Live typing checked on a real Android TV box in the app.
 - macOS: during an Android TV reconnect at most 3 keys wait for it, as on Android; a fourth is dropped silently instead of piling up. Checked only through tests/CI.
