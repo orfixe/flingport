@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from PyQt6.QtWidgets import QApplication  # noqa: E402
 
 import fling_app as A  # noqa: E402
+import fling_keys as KV  # noqa: E402
 import fling_remote as R  # noqa: E402
 import fling_samsung as SV  # noqa: E402
 import fling_tvaudio as TA  # noqa: E402
@@ -90,13 +91,17 @@ class Base(unittest.TestCase):
         self.how, self.made = {}, []
         self.catt = []
 
-        def make(atv, host):
+        def make(atv, host, key):
             r = FakeRemote(host, self.how.get(host, "ok"))
             self.made.append(r)
             return r
         conf = os.path.join(self.data, "fling.json")
+        self.vault = KV.Vault(os.path.join(self.data, "keys"))
+        self.vault.load()
         for target, name, value in (
                 (A, "DATA", self.data), (A, "CONF", conf), (A.ATV, "_make", make),
+                (KV, "VAULT", self.vault), (A.KA, "neighbour_mac", lambda ip: ""),
+                (KV, "new_atv", lambda name: {"cert": "Y2VydA==", "pkcs8": "a2V5"}),     # FakeRemote needs none
                 (A, "catt_run", lambda args, timeout=25: self.catt.append(args) or ""),
                 (A.State, "refresh", lambda s, *a, **k: None),
                 (A.State, "check_online", lambda s, *a, **k: None),
@@ -109,8 +114,7 @@ class Base(unittest.TestCase):
 
     def pair(self, *hosts):
         for h in hosts:
-            os.makedirs(os.path.join(self.data, "atv", h), exist_ok=True)
-            open(os.path.join(self.data, "atv", h, "paired"), "w").close()
+            self.vault.put("atv", {"cert": "Y2VydA==", "pkcs8": "a2V5", "paired": True}, h)
 
     def state(self, device=TV_A, **conf):
         A.save_conf({"devices": [dict(TV_A), dict(TV_B)], "device": device and dict(device), **conf})

@@ -39,6 +39,7 @@ import urllib.request
 
 from PyQt6.QtCore import QObject, QTimer
 
+import fling_keys as KV
 import fling_nettv as NT
 import fling_samsung as SV
 
@@ -144,7 +145,7 @@ def find_allowed_samsungs(tokens: dict, near_ip: str) -> list[dict]:
     """Samsung TVs on the network that already allowed Flingport (a token by MAC or IP): SSDP
     first, then the ARP table for the tokens' MACs, then the Samsung port in the box's /24."""
     def allowed(tv):
-        return bool(tv and (tokens.get(tv.get("mac") or "") or tokens.get(tv.get("ip") or "")))
+        return bool(tv and KV.fetch(tokens, tv))
     found = [tv for tv in SV.discover(3.0)[0] if allowed(tv)]
     if found:
         return found
@@ -251,8 +252,7 @@ def known_tvs(devices, conf: dict) -> list[dict]:
     """TVs Flingport knows and may drive without a new "Allow?" on their screen: Samsungs with a
     permission token, LGs with a key, Philips / Panasonic / Roku (no permission needed)."""
     sam = conf.get("samsung") or {}
-    tokens = sam.get("tokens") or {}
-    keys = sam.get("webos_keys") or {}
+    tokens, keys = KV.store(sam, "tokens"), KV.store(sam, "webos_keys")
     seen, out = set(), []
     for d in list(devices) + list(sam.get("tvs") or []):
         ip = d.get("ip") or ""
@@ -260,10 +260,10 @@ def known_tvs(devices, conf: dict) -> list[dict]:
         if not ip or ip in seen:
             continue
         if kind == "samsung":
-            if not (tokens.get(d.get("mac") or "") or tokens.get(ip)):
+            if not KV.fetch(tokens, d):
                 continue
         elif kind == "webos":
-            if not (keys.get(d.get("mac") or "") or keys.get(ip)):
+            if not KV.fetch(keys, d):
                 continue
         elif kind not in ("philips", "viera", "roku"):
             continue
@@ -461,7 +461,7 @@ class TvAudio(QObject):
         super().__init__()
         self.s = state
         self.bridge = SV._Bridge()
-        tokens = state.conf.setdefault("samsung", {}).setdefault("tokens", {})
+        tokens = KV.store(state.conf.setdefault("samsung", {}), "tokens")
         self.remote = SV.SamsungRemote(tokens, lambda: self._F().save_conf(self.s.conf))
         self.remote.state_changed.connect(self._on_remote)
         self.level: int | None = None
@@ -689,8 +689,7 @@ class TvAudio(QObject):
             self._ensure_remote(t)
 
     def _has_token(self, t) -> bool:
-        tokens = (self.s.conf.get("samsung") or {}).get("tokens") or {}
-        return bool(tokens.get(t.get("mac") or "") or tokens.get(t.get("ip") or ""))
+        return bool(KV.fetch(KV.store(self.s.conf.get("samsung") or {}, "tokens"), t))
 
     # ---- the box's own volume
     def box_volume(self) -> dict | None:
@@ -804,12 +803,12 @@ class TvAudio(QObject):
             if not isinstance(res, list):
                 return
             sam = self.s.conf.setdefault("samsung", {})
-            tokens = sam.get("tokens") or {}
+            tokens = KV.store(sam, "tokens")
             tvs = sam.setdefault("tvs", [])
             added = False
             for tv in res:
                 ip, mac = tv.get("ip") or "", tv.get("mac") or ""
-                if not ip or not (tokens.get(mac) or tokens.get(ip)):
+                if not ip or not KV.fetch(tokens, tv):
                     continue                  # never allowed Flingport: it would ask "Allow?" — not now
                 old = next((x for x in tvs if (mac and x.get("mac") == mac) or x.get("ip") == ip), None)
                 if old is None:
@@ -821,7 +820,7 @@ class TvAudio(QObject):
                 self._reach, self._reach_at = {}, 0.0
                 print("tv audio: found the Samsung behind the box", flush=True)
                 self._tick()
-        tokens = dict((self.s.conf.get("samsung") or {}).get("tokens") or {})
+        tokens = KV.store(self.s.conf.get("samsung") or {}, "tokens")
         near = (self._box() or {}).get("ip") or ""
         self.bridge.run(lambda: find_allowed_samsungs(tokens, near), done)
 

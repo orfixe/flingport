@@ -60,6 +60,8 @@ GW.F = sys.modules[__name__]
 import fling_samsung as SV           # Smart View for Samsung TVs: mirroring, remote, apps, DLNA
 import fling_tvaudio as TA           # the TV behind an Android TV box: its volume, not the box's
 import fling_fastkeys as FK          # ADB keys over one open scrcpy control session
+import fling_keys as KV             # the key vault: what lets Flingport into each TV
+import fling_keys_ui as KUI         # Settings → Keys
 import fling_layout as LY           # the panel layout: block order, hidden blocks, tiles, key size
 import fling_pin as PIN             # the pinned remote window
 import fling_live as LV              # LIVE picture: codec the TV encodes in hardware, scrcpy flags
@@ -377,6 +379,8 @@ def cast_scan(known: frozenset = frozenset(), limit: float = 5.0) -> list[dict]:
                         cc.disconnect(timeout=1)
                 except Exception:
                     pass
+            if info.cast_type != "group":         # a speaker group borrows the address of one of its members
+                KV.VAULT.saw(info.host, {"cast": info.uuid}, info.friendly_name or "")
             return {"ip": info.host, "name": info.friendly_name or info.host,
                     "model": f"{maker} {model}"}          # as `catt scan` prints it
 
@@ -709,6 +713,7 @@ class ATV(QObject):
         # bumped by close() and a new pairing (on self.loop): a connect started earlier sees it
         # after its next await, closes its own remote and gives up without a verdict
         self._gen = 0
+        self._pairing_with = None     # the certificate the running pairing uses (fling_keys)
         self._retrying = None         # host whose connect is waiting between retries
         self._auth_fail = {}          # host -> monotonic time the TV last refused this PC
         self._watch_refusals()
@@ -771,32 +776,30 @@ class ATV(QObject):
             r.disconnect()
         self._go(run())
 
-    def _dir(self, host):
-        d = os.path.join(DATA, "atv", host)
-        os.makedirs(d, exist_ok=True)
-        return d
-
     def paired(self, host) -> bool:
-        return bool(host) and os.path.exists(os.path.join(DATA, "atv", host, "paired"))
+        a = KV.VAULT.secret("atv", host) if host else None
+        return bool(a and a.get("paired"))
 
-    def _make(self, host):
+    def _make(self, host, atv):
         from androidtvremote2 import AndroidTVRemote
-        d = self._dir(host)
-        return AndroidTVRemote(P.CLIENT_NAME, os.path.join(d, "cert.pem"), os.path.join(d, "key.pem"), host,
-                               loop=self.loop, enable_voice=True)
+        return KV.use_atv(AndroidTVRemote, P.CLIENT_NAME, host, atv, os.path.join(DATA, "keys", "remote"),
+                          loop=self.loop, enable_voice=True)
+
+    async def _who(self, host):
+        """Ask the network which TV is at this address now: its key is chosen by that (fling_keys)."""
+        mac = await self.loop.run_in_executor(None, KA.neighbour_mac, host)
+        KV.VAULT.saw(host, {"mac": mac})
 
     def forgotten(self, host) -> bool:
         """This PC has a key for the TV but no pairing mark: the TV refused it (forgot us)."""
-        return (bool(host) and os.path.exists(os.path.join(DATA, "atv", host, "cert.pem"))
-                and not self.paired(host))
+        return bool(host) and KV.VAULT.secret("atv", host) is not None and not self.paired(host)
 
     def recently_refused(self, host) -> bool:
         return time.monotonic() - self._auth_fail.get(host, -1e9) < AUTH_FAIL_MEMORY
 
     def may_try(self, host) -> bool:
         """Not marked paired, but worth one attempt: we have a cert the TV may still trust."""
-        return bool(host) and os.path.exists(os.path.join(DATA, "atv", host, "cert.pem")) \
-            and not self.recently_refused(host)
+        return bool(host) and KV.VAULT.secret("atv", host) is not None and not self.recently_refused(host)
 
     def _go(self, coro, host=None):
         """`host`: the TV the work is for. Not self.host: by the time it fails, the next TV's
@@ -811,10 +814,7 @@ class ATV(QObject):
                 return                                # Flingport is closing for the setup: no verdict now
             if e:
                 if type(e).__name__ == "InvalidAuth" and host:
-                    try:
-                        os.remove(os.path.join(DATA, "atv", host, "paired"))
-                    except OSError:
-                        pass
+                    KV.VAULT.set_paired(host, False)
                     self._tell("pairing", host, "idle", "")      # the panel now shows "Pair with TV"
                 self._tell("error", host or self.host, self.message(e))
         fut.add_done_callback(done)
@@ -841,34 +841,39 @@ class ATV(QObject):
         async def run():
             self._tell("pairing", host, "starting", "")
             self._give_up()                        # a connect in progress or retrying ends now
+            if KV.VAULT.error:                     # no new identity over keys that can't be read right now
+                self._tell("pairing", host, "failed", "Ключи ТВ не открываются: сначала откройте «Настройки → Ключи».")
+                return
             r = None
             try:
+                await self._who(host)
+                atv = KV.VAULT.secret("atv", host) or await self.loop.run_in_executor(None, KV.new_atv, P.CLIENT_NAME)
                 async with self._lock:             # don't swap the remote under a running connect
                     if self._left(host):
                         return
                     if self.remote:
                         self.remote.disconnect()
-                    r = self.remote = self._make(host)
-                    self.host = host
+                    r = self.remote = self._make(host, atv)
+                    self.host, self._pairing_with = host, atv
                     self.connected = False
-                await r.async_generate_cert_if_missing()
                 await r.async_start_pairing()
                 if r is not self.remote:            # closed meanwhile (quit, update, another TV)
                     r.disconnect()                  # the code leaves that TV's screen
                     return
                 self._tell("pairing", host, "pin", "")
             except Exception as e:
-                if r is self.remote:                # else: cancelled, or another TV chosen
+                if r is None or r is self.remote:   # else: cancelled; another TV chosen: _tell drops it
                     self._tell("pairing", host, "failed", self.message(e))
         asyncio.run_coroutine_threadsafe(run(), self.loop)
 
     def finish_pairing(self, pin):
         async def run():
-            r, host = self.remote, self.host       # both may be the next TV's once the TV answers
+            # all three may be the next TV's once the TV answers
+            r, host, atv = self.remote, self.host, self._pairing_with
             self._tell("pairing", host, "verifying", "")
             try:
                 await r.async_finish_pairing(pin)
-                open(os.path.join(self._dir(host), "paired"), "w").close()
+                KV.VAULT.put("atv", {**atv, "paired": True}, host)
                 self._auth_fail.pop(host, None)
                 self._tell("pairing", host, "idle", "")
                 await self._connect(host)
@@ -907,9 +912,15 @@ class ATV(QObject):
                 # told already and the mark is gone; a new pairing clears this
                 raise _Closed()
             gen = self._gen
+            await self._who(host)
+            atv = KV.VAULT.secret("atv", host)
+            if gen != self._gen or self._left(host) or not atv:
+                if not atv:                             # another TV took this address: its own pairing is needed
+                    self._tell("pairing", host, "idle", "")
+                raise _Closed()
             if self.remote:
                 self.remote.disconnect()
-            remote = self.remote = self._make(host)
+            remote = self.remote = self._make(host, atv)
             self.host = host
             # callbacks from a remote we have already replaced must not touch the live state
             remote.add_is_on_updated_callback(lambda on: remote is self.remote and self._tell("power", host, on))
@@ -977,8 +988,8 @@ class ATV(QObject):
                 break
             if not self.paired(host):
                 # the TV accepted our cert, so it does trust this PC: the mark was lost, not the pairing
-                open(os.path.join(self._dir(host), "paired"), "w").close()
                 print("remote: the TV still trusts this PC — pairing mark restored", flush=True)
+            KV.VAULT.put("atv", {**atv, "paired": True}, host)     # … and which TV it is, for its next address
             self._auth_fail.pop(host, None)
             self.connected = True
             remote.keep_reconnecting()
@@ -1924,6 +1935,8 @@ class State(QObject):
                 self.bridge.call.emit(lambda: self._mark_firetv(ip, fire))
         except Exception as e:
             print("firetv:", e, flush=True)
+        if KV.ADB is not None:               # the key this TV accepted may be new (adb made one): keep a copy
+            KV.ADB.capture()
         try:
             KA.learn(self.conf, ip)
             tv = self.tva.tv() if self.ip == ip else None
@@ -2576,42 +2589,6 @@ class State(QObject):
             save_conf(self.conf)
             self.select_device(d)                      # switch to the TV that was just added
         self.bg(work, done)                            # network checks run off the UI thread
-
-    def forget_keys(self, what: str) -> None:
-        """Drop pairing keys without resetting Flingport: "atv" (this TV's Android TV remote
-        pairing), "atv_all", "samsung" (Samsung permission tokens), "adb" (this PC's ADB key:
-        every TV asks "Allow USB debugging?" again)."""
-        import shutil
-        if what in ("atv", "atv_all"):
-            hosts = [self.ip] if what == "atv" and self.ip else None
-            try:
-                self.atv.close(timeout=1.5)
-            except Exception:
-                pass
-            base = os.path.join(DATA, "atv")
-            for h in (hosts if hosts is not None else (os.listdir(base) if os.path.isdir(base) else [])):
-                shutil.rmtree(os.path.join(base, h), ignore_errors=True)
-                self.atv._auth_fail.pop(h, None)
-            self.tv_volume = None
-            self.tv_pairing = "idle"                 # the panel offers "Pair with TV" again
-        elif what == "samsung":                      # every network TV's permission: Samsung tokens, LG keys
-            self.tva.remote.close()
-            self.sv.forget_permissions()             # clears, closes, saves and reconnects the chosen TV
-        elif what == "adb":
-            self.fastkeys_stop()
-            def work():
-                if P.adb_available():
-                    P.run([_ADB, "disconnect"], capture_output=True, timeout=6)
-                    P.run([_ADB, "kill-server"], capture_output=True, timeout=8)
-                home = os.environ.get("ANDROID_USER_HOME") or os.path.join(os.path.expanduser("~"), ".android")
-                for n in ("adbkey", "adbkey.pub"):
-                    try:
-                        os.remove(os.path.join(home, n))
-                    except OSError:
-                        pass
-                _ADB_HOST.clear()                    # forget "unauthorized" & co: ask the TV afresh
-            self.bg(work, lambda r, e: QTimer.singleShot(500, lambda: self.refresh(with_tab=False)))
-        self.changed.emit()
 
     def forget_device(self, d):
         """Remove a TV that was added by IP (discovered TVs come back on the next search)."""
@@ -3523,20 +3500,6 @@ EN_PHRASES += [   # the TV behind a box (fling_tvaudio), keys and permissions
     ('Текст не ушёл на ТВ: ', 'The text did not reach the TV: '),
     ('Авто', 'Auto'),
     ('Ключи и разрешения…', 'Keys and permissions…'),
-    ('Забыть связь пульта с «%s»', 'Forget the remote pairing with “%s”'),
-    ('Flingport забудет ключ пульта для этого ТВ. Чтобы снова управлять, нажмите «Связать с ТВ» и введите код с экрана.',
-     'Flingport forgets the remote key for this TV. To control it again, press “Pair with TV” and enter the code from the screen.'),
-    ('Забыть связи пульта со всеми ТВ (Android TV)', 'Forget remote pairings with all TVs (Android TV)'),
-    ('Flingport забудет ключи пульта для всех телевизоров Android TV / Google TV.',
-     'Flingport forgets the remote keys for all Android TV / Google TV sets.'),
-    ('Забыть разрешения телевизоров', 'Forget TV permissions'),
-    ('При следующем подключении телевизор снова спросит «Разрешить?» на своём экране.',
-     'On the next connection the TV asks “Allow?” on its screen again.'),
-    ('Новый ключ ADB для этого компьютера', 'New ADB key for this computer'),
-    ('Ключ ADB этого компьютера будет удалён и создан заново. Каждый ТВ снова спросит «Разрешить отладку?» — '
-     'отметьте «Всегда разрешать». Ключ общий для всех программ с adb на этом компьютере.',
-     "This computer's ADB key is deleted and created again. Every TV asks “Allow debugging?” again — tick "
-     '“Always allow”. The key is shared by all programs that use adb on this computer.'),
     ('Громкость телевизора: ТВ Samsung не ответил по сети.', 'TV volume: the Samsung TV did not answer over the network.'),
     ('Громкость телевизора: ТВ не ответил по сети.', 'TV volume: the TV did not answer over the network.'),
     ('Для приставок Android TV (Mi TV Stick и т. п.), вставленных в телевизор.',
@@ -3844,6 +3807,7 @@ TRAY_PHRASES = [
     ("Как пользоваться…", "How to use…"),
 ]
 EN_PHRASES += GW.PHRASES + TRAY_PHRASES + KA.PHRASES + AG.PHRASES   # the gateway (fling_gateway.py), the tray remote
+EN_PHRASES += KUI.PHRASES   # Settings → Keys (fling_keys_ui.py)
 EN_PHRASES += SV.PHRASES   # Smart View for Samsung TVs (fling_samsung.py)
 EN_PHRASES.sort(key=lambda kv: -len(kv[0]))
 EN_REGEX = [(re.compile(r"(\d+) с\b"), r"\1s")]
@@ -6190,6 +6154,8 @@ class TvScreen(QObject):
         env = QProcessEnvironment.systemEnvironment()
         if os.path.isfile(_ADB):
             env.insert("ADB", _ADB)              # one adb server: Flingport's, not scrcpy's own copy
+        for k, val in (KV.adb_env(_ADB) or {}).items():
+            env.insert(k, val)
         p.setProcessEnvironment(env)
         p.setWorkingDirectory(os.path.dirname(exe))
         p.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
@@ -7534,6 +7500,11 @@ class AdbConsole(QWidget):
 
         p.errorOccurred.connect(failed)
         p.setWorkingDirectory(P.downloads_dir())      # `adb pull` / `bugreport` files go here
+        from PyQt6.QtCore import QProcessEnvironment
+        env = QProcessEnvironment.systemEnvironment()
+        for k, val in (KV.adb_env(_ADB) or {}).items():
+            env.insert(k, val)
+        p.setProcessEnvironment(env)
         p.setProgram(_ADB)
         p.setArguments(["-s", _adb_serial(ip), *args])
         self.proc = p
@@ -8302,6 +8273,10 @@ class Panel(QWidget):
         self.err = plain(label("", 10.5, T.fg_a(0.6), wrap=True))
         self.err_box = padded(self.err, 14, 4, 14, 4)
         v.addWidget(self.err_box)
+        self.keys_row = MenuRow("Ключи ТВ не открываются — исправить…", icon="tv",
+                                on=lambda: open_settings(self, "keys"))
+        self.keys_row.setVisible(bool(KV.VAULT.error))
+        v.addWidget(self.keys_row)
 
         self.house = QWidget()
         hv = QVBoxLayout(self.house); hv.setContentsMargins(0, 0, 0, 0); hv.setSpacing(0)
@@ -9321,6 +9296,7 @@ class Panel(QWidget):
         busy = (s.last_error or "").rstrip().endswith("…")
         self.err.setStyleSheet(f"color:{Theme.css(T.fg_a(0.6) if busy else T.red)};background:transparent")
         self.err_box.setVisible(bool(s.last_error))
+        self.keys_row.setVisible(bool(KV.VAULT.error))
         if s.last_error and s.last_error != getattr(self, "_err_shown", None):
             # a message is a hint, not a state: it goes away by itself after 10 s
             def fade(msg=s.last_error):
@@ -11523,6 +11499,11 @@ def main():
     install_translation()
     signal.signal(signal.SIGINT, signal.SIG_DFL)
 
+    KV.open_vault(DATA, conf0)                     # before State: the remotes take their keys from it
+    P.TOOL_ENV = lambda exe: KV.adb_env(_ADB if "scrcpy" in os.path.basename(exe).lower() else exe)
+    if P.adb_available() and KV.adb_env(_ADB):       # its start takes ~4 s: not inside the first command's timeout
+        threading.Thread(target=lambda: P.run([_ADB, "start-server"], capture_output=True, timeout=30),
+                         daemon=True, name="fling-adb-server").start()
     state = State()
     fling_catalog.bind_state(state)                # the Catalog installs on / reads from this TV
     panel = Panel(state)
@@ -11613,6 +11594,7 @@ def main():
     app.aboutToQuit.connect(state.screen.stop)
     app.aboutToQuit.connect(state.atv.close)             # no half-open remote session left on the TV
     app.aboutToQuit.connect(lambda: state.fastkeys_stop(2.0))   # the TV's scrcpy session + forward
+    app.aboutToQuit.connect(lambda: KV.adb_env(_ADB) and P.popen([_ADB, "kill-server"]))   # our own server only
     QLocalServer.removeServer(SOCKET)
     server = QLocalServer()
     # Only this user may talk to it: "send\t<file>" / "play\t<file>" would otherwise let any

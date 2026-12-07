@@ -33,6 +33,8 @@ import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 
+import fling_keys as KV
+
 KINDS = {"webos": "LG", "roku": "Roku", "philips": "Philips", "viera": "Panasonic"}
 STALE_PRESS = 6.0        # s: a key press that waited this long in a remote's queue is dropped
 PORTS = {"webos": (3001, 3000), "roku": (8060,), "philips": (1925,), "viera": (55000,)}
@@ -811,6 +813,8 @@ class _Ws:
 
 
 def _webos_key(tv: dict, conf: dict) -> str | None:
+    if KV.VAULT.folder is not None:
+        return KV.fetch(KV.store({}, "webos_keys"), tv)
     # conf is state.conf["samsung"] (as make_remotes gets it); state.conf itself is accepted too
     for c in (conf or {}, ((conf or {}).get("samsung") or {})):
         keys = c.get("webos_keys") if isinstance(c, dict) else None
@@ -1815,8 +1819,8 @@ def make_remotes(conf: dict, save) -> dict:
             ws.open(QUrl(url))
             return ws
 
-        def _keys(self) -> dict:
-            return conf.setdefault("webos_keys", {})
+        def _keys(self):
+            return KV.store(conf, "webos_keys")
 
         def connect_to(self, tv: dict, plain: bool = False):
             self.close()
@@ -1827,7 +1831,7 @@ def make_remotes(conf: dict, save) -> dict:
             url = f"ws://{tv['ip']}:{plain_port}/" if plain else f"wss://{tv['ip']}:{tls_port}/"
             ws = self._socket(url, self._on_message, self._on_closed, self._on_error)
             ws.connected.connect(lambda w=ws: w is self.ws and w.sendTextMessage(
-                webos_register(self._keys().get(tv["ip"]) or self._keys().get(tv.get("mac") or ""))))
+                webos_register(_webos_key(tv, conf))))
             self.ws = ws
             self._timer.start(8000)
 
@@ -1888,7 +1892,9 @@ def make_remotes(conf: dict, save) -> dict:
             if typ == "registered":
                 self._timer.stop()
                 key = p.get("client-key")
-                if key and tv:
+                if key and tv and KV.VAULT.folder is not None:
+                    KV.put(self._keys(), tv, str(key))
+                elif key and tv:
                     self._keys()[tv["ip"]] = str(key)
                     if tv.get("mac"):                   # the address changes (DHCP), the TV doesn't
                         self._keys()[tv["mac"]] = str(key)
@@ -1911,7 +1917,10 @@ def make_remotes(conf: dict, save) -> dict:
                 if macs and (id_ == "net" or not tv.get("mac")) and tv.get("mac") != macs[0]:
                     tv["mac"] = macs[0]                 # to turn it on later (Wake-on-LAN)
                     key = self._keys().get(tv["ip"])
-                    if key:                             # and to know the TV again under a new address
+                    if key and KV.VAULT.folder is not None:
+                        if not self._keys().get(macs[0]):
+                            KV.put(self._keys(), tv, key)
+                    elif key:                           # and to know the TV again under a new address
                         self._keys().setdefault(macs[0], key)   # never over another TV's key: the MAC is its word
                     save()
 

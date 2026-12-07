@@ -45,6 +45,7 @@ PAGES = (   # key, sidebar title, icon, tile colour
     ("layout", "Вид панели", "layout", "#ff9f0a"),
     ("general", "Основные", "gear", "#8e8e93"),
     ("remote", "Пульт", "remote", "#0a84ff"),
+    ("keys", "Ключи", "key", "#ff375f") ,                    # fling_keys_ui.settings_page
     ("cast", "Трансляция", "cast", "#30b158"),
     ("tailscale", "Удалённый доступ", "globe", "#5e5ce6"),   # fling_tailscale.settings_page
     ("about", "О программе", "info", None),          # None: the Flingport logo
@@ -336,6 +337,9 @@ def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
     elif name == "exclaim":                                # "!" — a step waits for you
         p.drawLine(at(.5, .2), at(.5, .58))
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(color); p.drawEllipse(at(.5, .78), s * .07, s * .07)
+    elif name == "key":                                    # TV keys
+        p.drawEllipse(at(.3, .5), s * .18, s * .18)
+        p.drawLine(at(.48, .5), at(.92, .5)); p.drawLine(at(.88, .5), at(.88, .68)); p.drawLine(at(.7, .5), at(.7, .64))
     elif name == "xmark":
         p.drawLine(at(.3, .3), at(.7, .7)); p.drawLine(at(.7, .3), at(.3, .7))
     p.restore()
@@ -344,7 +348,7 @@ def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
 # every name paint_icon draws (fling_app falls back to its own glyph() for the others)
 ICONS = frozenset({"gear", "palette", "sliders", "remote", "cast", "globe", "moon", "info", "link", "refresh",
                    "copy", "check", "chevron", "search", "install", "terminal", "chain", "unlink", "sun",
-                   "apps", "app_x", "code", "wifi", "bolt", "exclaim", "xmark", "store"})
+                   "apps", "app_x", "code", "wifi", "bolt", "exclaim", "xmark", "store", "key"})
 
 
 def tile_icon(name, tint, size=22) -> QIcon:
@@ -1021,6 +1025,8 @@ class SettingsWindow(QWidget):
             self._sync_remote()
         elif key == "tailscale":
             self.pages[key]._tailnet.refresh()
+        elif key == "keys":
+            self.pages[key]._keys.refresh()
 
     def _save(self, **kw):
         conf = self.state.conf
@@ -1454,8 +1460,7 @@ class SettingsWindow(QWidget):
         v.addWidget(box)
         row = QHBoxLayout(); row.setSpacing(8)
         row.addWidget(button("ADB-консоль…", lambda: F.open_adb_console(self.holder or self, self.state)))
-        self.keys_btn = button("Ключи и разрешения…", lambda: self._keys_menu())
-        row.addWidget(self.keys_btn)
+        row.addWidget(button("Ключи и разрешения…", lambda: self.show_page("keys")))
         row.addStretch(1)
         v.addLayout(row)
         v.addStretch(1)
@@ -1534,35 +1539,6 @@ class SettingsWindow(QWidget):
         a = m.addAction(F.tr("Выкл. — громкость приставки"), lambda: (tva.set_pref("off"), self._sync_remote()))
         a.setCheckable(True); a.setChecked(pref == "off")
         m.exec(self.tva_btn.mapToGlobal(self.tva_btn.rect().bottomLeft()))
-
-    def _keys_menu(self):
-        """Forget pairing keys without resetting Flingport."""
-        from PyQt6.QtWidgets import QMenu, QMessageBox
-        s = self.state
-        items = []
-        if s.device and not F.SV.is_sv(s.device):
-            items.append(("atv", F.tr("Забыть связь пульта с «%s»") % s.device.get("name", s.ip),
-                          F.tr("Flingport забудет ключ пульта для этого ТВ. Чтобы снова управлять, "
-                               "нажмите «Связать с ТВ» и введите код с экрана.")))
-        items.append(("atv_all", F.tr("Забыть связи пульта со всеми ТВ (Android TV)"),
-                      F.tr("Flingport забудет ключи пульта для всех телевизоров Android TV / Google TV.")))
-        items.append(("samsung", F.tr("Забыть разрешения телевизоров"),
-                      F.tr("При следующем подключении телевизор снова спросит «Разрешить?» на своём экране.")))
-        items.append(("adb", F.tr("Новый ключ ADB для этого компьютера"),
-                      F.tr("Ключ ADB этого компьютера будет удалён и создан заново. Каждый ТВ снова спросит "
-                           "«Разрешить отладку?» — отметьте «Всегда разрешать». Ключ общий для всех "
-                           "программ с adb на этом компьютере.")))
-        m = QMenu(self)
-        for what, title, warn in items:
-            def go(_=False, what=what, title=title, warn=warn):
-                r = QMessageBox.question(self, "Flingport", f"{title}?\n\n{warn}",
-                                         QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
-                                         QMessageBox.StandardButton.Cancel)
-                if r == QMessageBox.StandardButton.Yes:
-                    s.forget_keys(what)
-                    self._sync_remote()
-            m.addAction(title, go)
-        m.exec(self.keys_btn.mapToGlobal(self.keys_btn.rect().bottomLeft()))
 
     def _open_setup(self):
         h = self.holder
@@ -1661,6 +1637,11 @@ class SettingsWindow(QWidget):
     def _page_tailscale(self):
         import fling_tailscale
         return fling_tailscale.settings_page(self)
+
+    # ----------------------------------------------------------- Keys
+    def _page_keys(self):
+        import fling_keys_ui
+        return fling_keys_ui.settings_page(self)
 
     # ----------------------------------------------------------- About
     def _page_about(self):
