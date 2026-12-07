@@ -30,6 +30,8 @@ public final class AppState: ObservableObject {
     /// True when the selected device has completed Android TV Remote pairing.
     @Published public internal(set) var tvPaired = false
     @Published public private(set) var tvPairing: TVPairing = .idle
+    /// Port: bumped when a pairing starts or is given up; an older one's answer is ignored.
+    private var pairingRun = 0
     /// Set by the app (ADBGlue): types over ADB through Flingport's keyboard on the TV; false when
     /// ADB isn't connected. Used while the network remote isn't paired.
     public var adbTypeText: ((String) async -> Bool)?
@@ -263,18 +265,34 @@ public final class AppState: ObservableObject {
         let found: [DeviceInfo]? = (castFound == nil && samsungList.isEmpty && netList.isEmpty)
             ? nil : mergeNetTVs(mergeDevices(cast: castFound ?? [], samsung: samsungList), net: netList)
         guard gen == interactionGeneration else { return }
+        let old = selectedDevice
+        let merged = DeviceMemory.merge(found: found, known: devices, selected: old, alsoSeen: castFound ?? [])
+        // The router gave the chosen TV a new address: its pairing goes along (upstream PR #16).
+        // A tailnet address stays the TV's own.
+        if let old, let new = merged.selected, old.ip != new.ip, !old.isTailnet {
+            await atv?.movePairing(from: old.ip, to: new.ip)
+            guard gen == interactionGeneration else { return }
+        }
         // Port: a failed search keeps the known TVs; a chosen TV that didn't answer stays
         // chosen; away from home (nothing found, nothing chosen) a saved TV — e.g. on the
         // tailnet — is picked.
         if let found, !found.isEmpty { scanned = true }
-        let merged = DeviceMemory.merge(found: found, known: devices, selected: selectedDevice)
         devices = TailnetTVStore.shared.merged(into: merged.devices)
         guard !devices.isEmpty else { return }
-        let before = selectedDevice?.ip
-        selectedDevice = merged.selected ?? devices.first
-        if selectedDevice?.ip != before { samsungSelectionChanged(); netTVSelectionChanged() }
-        deviceMemory?.save(selected: selectedDevice, known: devices)
+        let next = merged.selected ?? (old == nil ? devices.first : nil)
+        let moved = old != nil && old?.ip != next?.ip
+        if moved { leaveTV() }
+        // Before the choice is dropped: a watcher of it may have more to say (the sleep timer).
+        if let old, next == nil { lastError = TVConnectionText.addressTaken(old.name) }
+        selectedDevice = next
+        if next?.ip != old?.ip { samsungSelectionChanged(); netTVSelectionChanged() }
+        deviceMemory?.save(selected: next, known: devices)
         refreshTVPaired()
+        if moved {
+            if next == nil { apply(tab: tab, status: .empty) }      // what plays there is the other TV's
+            await closeLeftSession(keeping: next?.ip)
+            guard gen == interactionGeneration else { return }
+        }
         Task { await self.checkOnline(force: true) }
         if knownDevice == nil, !isSamsungSelected, !isNetTVSelected, let ip = castTarget {
             let status = await Task.detached(priority: .userInitiated) {
@@ -337,20 +355,11 @@ public final class AppState: ObservableObject {
 
     public func select(device: DeviceInfo) async {
         interactionGeneration += 1
-        // Port: another TV — the last one's volume is not this one's. The slider would show the
-        // old level, and a walk still running would send its volume keys to the new TV.
-        if selectedDevice?.ip != device.ip {
-            tvVolumeTask?.cancel()
-            tvVolumeTarget = nil
-            tvVolume = nil
-            reportedTVVolume = nil
-            cecVolume = nil
-            volumeAskedAt = nil
-        }
-        selectedDevice = device
+        let switching = selectedDevice?.ip != device.ip
+        // Cleared before the switch: a watcher may post a notice about it (the sleep timer).
         lastError = nil
-        // Port: a retry wait for the previous TV ends now; the choice survives a restart.
-        await atv?.stopReconnecting()
+        if switching { leaveTV() }
+        selectedDevice = device
         if atvLink.host != device.ip { atvLink.stop() }      // port: reconnecting by itself (AppState+Link)
         switchAdvisor.reset()
         suggestedDevice = nil
@@ -358,7 +367,55 @@ public final class AppState: ObservableObject {
         samsungSelectionChanged()
         netTVSelectionChanged()
         refreshTVPaired()
+        // The previous TV's session and any retry wait end now.
+        if switching { await closeLeftSession(keeping: device.ip) }
         await refresh()
+    }
+
+    /// Nothing aimed at the TV being left may reach the next one (upstream PRs #15, #16): its
+    /// volume walk, a pending cast-volume command, a held arrow, a pairing in progress, and
+    /// its session's state (power, foreground app, volume). `closeLeftSession` follows.
+    private func leaveTV() {
+        cancelTVVolumeWalk()
+        volumeTask?.cancel()
+        volumeTask = nil
+        volumeAskedAt = nil
+        tvVolume = nil
+        reportedTVVolume = nil
+        cecVolume = nil
+        tvIsOn = nil
+        tvCurrentApp = nil
+        keyHold?.cancel()
+        keyHold = nil
+        keyDown = nil                       // the old session ends, and the held key with it
+        pairingRun += 1
+        tvPairing = .idle
+        atvLink.stop()
+        // What the old session still has to say is not about the next TV; a command
+        // to that one subscribes again.
+        atvEvents?.cancel()
+        atvEvents = nil
+    }
+
+    /// The network part of leaving a TV. `ip`: the TV chosen now, whose own connect stays.
+    private func closeLeftSession(keeping ip: String?) async {
+        await atv?.cancelPairing()
+        if tvVoiceActive { await endVoiceSearch() }
+        await atv?.disconnect(keeping: ip)
+    }
+
+    /// Port: is `device` (the choice now) still `tv`? Its address may have changed (the router);
+    /// a second TV of the same name, with `tv` still on the list, is another TV.
+    func isSameTV(_ device: DeviceInfo?, as tv: DeviceInfo?) -> Bool {
+        guard let device, let tv else { return device == nil && tv == nil }
+        if device.ip == tv.ip { return true }
+        return device.name == tv.name && !devices.contains { $0.ip == tv.ip && $0.name == tv.name }
+    }
+
+    /// Stops a volume walk in progress (another TV, a scene was stopped).
+    public func cancelTVVolumeWalk() {
+        tvVolumeTask?.cancel()
+        tvVolumeTarget = nil
     }
 
     /// Global-shortcut path: reads the frontmost browser's tab directly so an
@@ -452,10 +509,15 @@ public final class AppState: ObservableObject {
         guard let atv else { return }
         guard let host = selectedDevice?.ip else { lastError = "No device selected"; return }
         tvPairing = .starting
+        pairingRun += 1
+        let run = pairingRun
+        atvLink.stop()                       // port: no reconnecting with the old pairing meanwhile
         do {
             try await atv.startPairing(host: host)
+            guard run == pairingRun else { return }          // another TV was chosen meanwhile
             tvPairing = .waitingForPIN
         } catch {
+            guard run == pairingRun else { return }
             tvPairing = .failed(Self.atvMessage(error) ?? TVConnectionText.generic)
         }
     }
@@ -463,11 +525,15 @@ public final class AppState: ObservableObject {
     public func submitTVPIN(_ pin: String) async {
         guard let atv else { return }
         tvPairing = .verifying
+        let run = pairingRun
         if lastError == TVConnectionText.wrongPIN { lastError = nil }
         do {
             try await atv.finishPairing(pin: pin)
+            guard run == pairingRun else { return }
             tvPairing = .idle
             refreshTVPaired()
+        } catch where run != pairingRun {
+            return                           // another TV was chosen meanwhile
         } catch where TVPairingCode.keepsPairingOpen(after: error) {
             // port: the same code on the TV is still valid — the field stays to fix a typo
             tvPairing = .waitingForPIN
@@ -478,6 +544,7 @@ public final class AppState: ObservableObject {
     }
 
     public func cancelTVPairing() async {
+        pairingRun += 1
         await atv?.cancelPairing()
         tvPairing = .idle
         if lastError == TVConnectionText.wrongPIN { lastError = nil }
@@ -495,6 +562,13 @@ public final class AppState: ObservableObject {
         if isSamsungSelected { samsungLaunch(app); return }
         if isNetTVSelected { netTV?.launch(app); return }
         await sendATV { atv, host in try await atv.launchApp(link: app.link, host: host) }
+    }
+
+    /// Opens the remote session without sending anything, so the TV reports
+    /// its state (power, foreground app, volume). Android TV remote only.
+    public func connectTV() async {
+        guard usesATVSession else { return }
+        await sendATV { atv, host in try await atv.connect(host: host) }
     }
 
     /// False when the key certainly didn't reach the TV (Android TV remote only).
@@ -564,37 +638,42 @@ public final class AppState: ObservableObject {
         guard let v = tvVolume else { return }
         let target = min(v.max, max(0, level))
         let chosen = selectedDevice?.ip                     // the walk is this TV's only
-        let host = chosen ?? ""
         tvVolumeTarget = target
         let previous = tvVolumeTask
         previous?.cancel()
         tvVolumeTask = Task { [weak self] in
             _ = await previous?.value                           // one walk at a time
             try? await Task.sleep(for: .milliseconds(150))      // until the slider settles
-            var stuck = 0
-            for _ in 0..<200 {
-                guard !Task.isCancelled, let self, self.selectedDevice?.ip == chosen,
-                      let now = self.tvVolume?.level else { return }
-                if now == target { self.tvVolumeTarget = nil; return }
-                let code = target > now ? ATVKeyCode.volumeUp : ATVKeyCode.volumeDown
-                let failure = await self.sendATV { atv, host in try await atv.pressKey(code, host: host) }
-                if failure != nil {                             // the key didn't go out
-                    if !Task.isCancelled { self.tvVolumeTarget = nil }
-                    return
-                }
-                var moved = false
-                for _ in 0..<20 {
-                    try? await Task.sleep(for: .milliseconds(20))
-                    if Task.isCancelled { return }
-                    if self.tvVolume?.level != now { moved = true; break }
-                }
-                stuck = moved ? 0 : stuck + 1
-                if stuck >= 3 {                                 // limit / locked / fixed volume
-                    self.fixedVolume.walkStuck(host: host, level: now, max: v.max, target: target)
-                    self.tvVolumeTarget = nil
-                    self.gotTVVolume(self.tvVolume)
-                    return
-                }
+            guard !Task.isCancelled else { return }
+            await self?.walkTVVolume(to: target, max: v.max, chosen: chosen)
+        }
+    }
+
+    private func walkTVVolume(to target: Int, max: Int, chosen: String?) async {
+        // Every exit but a newer drag clears the target, so the slider never
+        // stays on a level the TV isn't at.
+        defer { if !Task.isCancelled { tvVolumeTarget = nil } }
+        var stuck = 0
+        var previousUp: Bool?
+        for _ in 0..<TVVolumeWalk.maxPresses {
+            guard !Task.isCancelled, selectedDevice?.ip == chosen, let now = tvVolume?.level else { return }
+            let step = TVVolumeWalk.next(now: now, target: target, previousUp: previousUp)
+            guard case .press(let up) = step else { return }
+            previousUp = up
+            let code = up ? ATVKeyCode.volumeUp : ATVKeyCode.volumeDown
+            let failure = await sendATV { atv, host in try await atv.pressKey(code, host: host) }
+            if failure != nil { return }                        // the key didn't go out
+            var moved = false
+            for _ in 0..<20 {
+                try? await Task.sleep(for: .milliseconds(20))
+                if Task.isCancelled { return }
+                if tvVolume?.level != now { moved = true; break }
+            }
+            stuck = moved ? 0 : stuck + 1
+            if stuck >= 3 {                                     // limit / locked / fixed volume
+                fixedVolume.walkStuck(host: chosen ?? "", level: now, max: max, target: target)
+                gotTVVolume(tvVolume)
+                return
             }
         }
     }
@@ -652,7 +731,12 @@ public final class AppState: ObservableObject {
         watchATVEvents()
         do {
             try await atv.beginVoice(host: host)
+            guard selectedDevice?.ip == host else {            // another TV was chosen meanwhile
+                try? await atv.endVoice()
+                return
+            }
         } catch {
+            guard selectedDevice?.ip == host else { return }
             lastError = Self.atvMessage(error)
             if case ATVError.tlsHandshakeFailed = error { refreshTVPaired() }   // port
             return
@@ -715,11 +799,14 @@ public final class AppState: ObservableObject {
         watchATVEvents()
         do {
             try await body(atv, host)
+            guard selectedDevice?.ip == host else { return nil }    // port: another TV's panel by now
             lastError = nil
             if !tvPaired { refreshTVPaired() }       // port: the TV still trusted us — mark restored
             return nil
         } catch {
-            lastError = Self.atvMessage(error)
+            let message = Self.atvMessage(error)
+            guard selectedDevice?.ip == host else { return error }
+            lastError = message
             // Port: the TV forgot this Mac (mark dropped) → the panel shows "Pair with TV".
             if case ATVError.tlsHandshakeFailed = error { refreshTVPaired() }
             if case ATVError.notPaired = error { refreshTVPaired() }
@@ -786,6 +873,7 @@ public final class AppState: ObservableObject {
         guard atvEvents == nil, let atv else { return }
         atvEvents = Task { [weak self] in
             for await event in await atv.events() {
+                if Task.isCancelled { return }       // another TV was chosen: not about it
                 switch event {
                 case .connected: self?.atvSessionConnected()
                 case .powerChanged(let on): self?.tvIsOn = on
@@ -808,7 +896,7 @@ public final class AppState: ObservableObject {
             }
             // The stream ends with the session; without this reset the next
             // command would never re-subscribe and power state would freeze.
-            self?.atvEvents = nil
+            if !Task.isCancelled { self?.atvEvents = nil }
         }
     }
 
@@ -903,9 +991,11 @@ public final class AppState: ObservableObject {
     public func removeTailnetTV(ip: String) {
         TailnetTVStore.shared.remove(ip: ip)
         devices.removeAll { $0.ip == ip }
-        if selectedDevice?.ip == ip {
-            selectedDevice = devices.first
-            refreshTVPaired()
-        }
+        guard selectedDevice?.ip == ip else { return }
+        leaveTV()
+        selectedDevice = devices.first
+        refreshTVPaired()
+        let next = selectedDevice?.ip
+        Task { await self.closeLeftSession(keeping: next) }
     }
 }

@@ -45,7 +45,12 @@ public struct DeviceMemory {
     ///   that is unambiguous: exactly one TV with its name (and model, if known).
     /// - The chosen TV not seen this time (asleep, off, a slow mDNS reply) stays
     ///   chosen and stays in the list, shown offline.
-    public static func merge(found: [DeviceInfo]?, known: [DeviceInfo], selected: DeviceInfo?)
+    /// - Another TV answering on the chosen TV's old address doesn't silently become the
+    ///   chosen one (it would inherit its pairing): nothing is chosen until the user picks
+    ///   (upstream PR #16). `alsoSeen`: the same search before its duplicates were dropped —
+    ///   a Samsung goes by another name over Cast.
+    public static func merge(found: [DeviceInfo]?, known: [DeviceInfo], selected: DeviceInfo?,
+                             alsoSeen: [DeviceInfo] = [])
         -> (devices: [DeviceInfo], selected: DeviceInfo?) {
         guard let found, !found.isEmpty else {
             var devices = known
@@ -53,21 +58,16 @@ public struct DeviceMemory {
             return (devices, selected ?? devices.first)
         }
         var devices = found
-        var chosen = selected
-        if let sel = selected {
-            if let same = found.first(where: { $0.ip == sel.ip }) {
-                chosen = same
-            } else {
-                let renamed = found.filter {
-                    $0.name == sel.name && ($0.model.isEmpty || sel.model.isEmpty || $0.model == sel.model)
-                }
-                if renamed.count == 1 {
-                    chosen = renamed[0]
-                } else {
-                    devices.append(sel)
-                }
-            }
+        guard let sel = selected else { return (devices, devices.first) }
+        let there = found.first { $0.ip == sel.ip }
+        let sameName = (found + alsoSeen).contains { $0.ip == sel.ip && $0.name == sel.name }
+        if let there, sameName { return (devices, there) }
+        let moved = found.filter {
+            $0.name == sel.name && ($0.model.isEmpty || sel.model.isEmpty || $0.model == sel.model)
         }
-        return (devices, chosen ?? devices.first)
+        if moved.count == 1 { return (devices, moved[0]) }
+        if there != nil { return (devices, nil) }
+        devices.append(sel)
+        return (devices, sel)
     }
 }

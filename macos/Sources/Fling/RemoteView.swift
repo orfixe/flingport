@@ -27,8 +27,9 @@ struct RemoteView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if showBadge && !state.tvPaired && state.panel == .casting {
-                keyboardBadge   // no TV header yet — sit quietly at the top
+            // No TV header yet, but the keys are still captured: show it, so it can be turned off.
+            if showBadge && !state.tvPaired && (state.panel == .casting || state.selectedDevice != nil) {
+                keyboardBadge   // sit quietly at the top
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.horizontal, 14).padding(.top, 8)
             }
@@ -50,6 +51,15 @@ struct RemoteView: View {
                         .padding(.horizontal, 14).padding(.bottom, 7)
                 }
             }
+        }
+        // Text typed for one TV must not be deleted from, or entered on, another.
+        .onChange(of: state.tvPaired) { _, paired in
+            if !paired { showTypeField = false; resetTyping() }
+        }
+        .onChange(of: state.selectedDevice?.ip) { _, _ in
+            showTypeField = false
+            resetTyping()
+            typist = nil                      // a typist belongs to one TV
         }
     }
 
@@ -314,12 +324,6 @@ struct RemoteView: View {
             }
         }
         .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 9)
-        .onChange(of: state.tvPaired) { _, paired in
-            if !paired {
-                showTypeField = false
-                resetTyping()
-            }
-        }
     }
 
     private func smallIcon(_ symbol: String, tint: Color = .primary, help: String,
@@ -346,8 +350,7 @@ struct RemoteView: View {
 
     private func liveTypist() -> LiveTypist {
         if let typist { return typist }
-        let made = LiveTypist(setsWholeField: { [state] in state.liveTypingSetsWholeField },
-                              perform: { [state] step, field in await state.liveType(step, field: field) })
+        let made = state.makeLiveTypist()
         typist = made
         return made
     }
@@ -356,7 +359,10 @@ struct RemoteView: View {
         if liveTyping {
             // text is already on the TV — Return is the TV's Enter (search / OK), field starts fresh
             liveTask?.cancel()
-            liveTypist().submit(typed) { [state] in await state.pressTVKey(PortKey.enter) }
+            let ip = state.selectedDevice?.ip
+            liveTypist().submit(typed) { [state] in
+                if state.selectedDevice?.ip == ip { await state.pressTVKey(PortKey.enter) }
+            }
             typed = ""
             return
         }

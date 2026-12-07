@@ -97,6 +97,17 @@ extension AppState {
 
     var isFireTVSelected: Bool { selectedNetTV?.kind == .firetv }
 
+    /// Port: a live-typing link bound to the TV chosen now: what was typed for it is never
+    /// deleted from, or entered on, another one (upstream PR #16).
+    public func makeLiveTypist() -> LiveTypist {
+        let ip = selectedDevice?.ip
+        return LiveTypist(setsWholeField: { [weak self] in self?.liveTypingSetsWholeField ?? false },
+                          perform: { [weak self] step, field in
+            guard let self, self.selectedDevice?.ip == ip else { return false }
+            return await self.liveType(step, field: field)
+        })
+    }
+
     /// One step of live typing (see `LiveTyping`); `field` is the whole text typed so far.
     /// False when the step certainly didn't reach the TV.
     @discardableResult

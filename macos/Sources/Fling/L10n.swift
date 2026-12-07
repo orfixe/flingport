@@ -210,6 +210,8 @@ private enum RU {
         (#"^Now: (.+)$"#, "Сейчас: $1"),
         (#"^Resume on TV at (.+)$"#, "Возобновить на ТВ с $1"),
         (#"^Couldn't reach the TV \((.*)\)\.$"#, "Не удалось связаться с ТВ ($1)."),
+        (#"^Another TV now answers at the address of “(.+)”\. Choose your TV\.$"#,
+         "По адресу ТВ «$1» теперь отвечает другой ТВ. Выберите свой ТВ."),
         (#"^Certificate problem \((.*)\)\.$"#, "Проблема с сертификатом ($1)."),
         (#"^Turn on (.+) ▸ Develop ▸ Allow JavaScript from Apple Events to resume videos where you left off\.$"#,
          "Включите в $1 ▸ Разработка ▸ «Разрешить JavaScript из событий Apple», чтобы видео продолжалось с того же места."),

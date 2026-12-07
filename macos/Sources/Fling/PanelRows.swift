@@ -311,7 +311,8 @@ struct DeviceFooter: View {
                 Circle()
                     .fill(dotColor)
                     .frame(width: 6, height: 6)
-                Text(tr(state.selectedDevice?.name ?? "No device found"))
+                // Port: a name is never translated; TVs known but none chosen is not "not found"
+                Text(state.selectedDevice?.name ?? tr(state.devices.isEmpty ? "No device found" : "Choose TV"))
                     .font(.system(size: 11.5))
                     .lineLimit(1)
                     .help(dotHelp)
