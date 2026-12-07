@@ -8,7 +8,7 @@ The code in `runtime/` is partly MagicMirror²'s own (2.38.0, MIT). Flingport is
 ## What native code does
 
 Each widget gets its own origin that serves only `/index.html`, `/runtime/…`, `/vendor/…` and `/modules/<name>/…`, with
-correct MIME types (`text/javascript`, `text/css`, `application/json`, `image/svg+xml`, `font/woff2`).
+correct MIME types (`text/javascript`, `text/css`, `application/json`, `image/svg+xml`, `font/woff2`, `font/woff`).
 The module's main file is `/modules/<name>/<name>.js`, where `<name>` is the name in its `Module.register` call (case-sensitive).
 A file that is not there answers 404.
 
@@ -16,7 +16,8 @@ A file that is not there answers 404.
 
 `mock/serve.py`, function `policy()`, builds it. `'unsafe-eval'` is needed by nunjucks templates, `'unsafe-inline'` by the
 modules' own styles and handlers; both run inside the widget's private origin. Approved hosts are added as `https://host` to
-script, style, img, font, media and connect. With a custom scheme, check that `'self'` matches it in that web view; else name the scheme.
+script, style, img, font, media and connect. `upgrade-insecure-requests` lets modules with an old `http://` address work
+over https. Frames stay closed even for approved hosts: a web view may inject the bridge into frames too. With a custom scheme, check that `'self'` matches it in that web view; else name the scheme.
 
 ### Bridge
 
@@ -57,6 +58,7 @@ A change of language, config or approved hosts: reload the page.
 - MagicMirror²'s `Module`, `MM`, `Log`, `Translator`, `config`, `moment` and so on, as modules expect them. The module is at position `top_center`.
 - `getScripts` / `getStyles` names served from `vendor/`: moment.js, moment-timezone.js (about ten years of data), nunjucks.js,
   suncalc.js, croner.js, font-awesome.css (with the version 4 names), weather-icons.css, weather-icons-wind.css.
+- `Class` and `performWebRequest`, which MagicMirror² dropped after 2.33 and older modules use.
 - `sendSocketNotification` goes nowhere and is logged once per name: `node_helper.js` never runs.
 - Colours come through `--color-text`, `--color-text-dimmed`, `--color-text-bright`, `--color-background` (and `--color-accent`).
   A module that writes its text in a fixed white gets a dark card in the light theme too.
@@ -85,4 +87,4 @@ Unchanged files from the npm packages. Licence texts are in `licenses/`.
 | suncalc | 1.9.0 (2.x is only an ES module) | BSD-2-Clause |
 | Font Awesome Free | 7.3.1 | fonts OFL-1.1, CSS MIT |
 | Weather Icons | 2.1.0 | font OFL-1.1, CSS MIT |
-| MagicMirror² parts in `runtime/` | 2.38.0, commit f138f5b690ceab6450f55c852ac81d268363f563 | MIT |
+| MagicMirror² parts in `runtime/` | 2.38.0, commit f138f5b690ceab6450f55c852ac81d268363f563; `legacy.js` 2.33.0, commit b0c592401953662b74da6984fd5d87acd158376f | MIT |
