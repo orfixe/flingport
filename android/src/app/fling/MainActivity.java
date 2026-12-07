@@ -488,6 +488,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         atv.disconnect();
         fast.destroy();
         widgets.destroy();
+        WidgetApi.unregister(widgetClimate);
         if (mouseBox != null) mouseBox.destroy();
         net.shutdownNow();
     }
@@ -518,6 +519,19 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             return null;
         }
     };
+
+    private final WidgetProvider widgetClimate = new WidgetClimate(new WidgetClimate.App() {
+        @Override public ClimateHub hub() { return Climate.hub(MainActivity.this); }
+        @Override public void listen(Runnable r) { Climate.listen(r); }
+        @Override public void unlisten(Runnable r) { Climate.unlisten(r); }
+        @Override public void setup(WidgetApi.Reply r) {
+            main.post(() -> {
+                if (!resumed) { r.fail("unavailable"); return; }
+                ClimateActivity.open(MainActivity.this);
+                r.ok(null);
+            });
+        }
+    });
 
     private void syncWidgets() {
         if (!widgets.any()) return;
@@ -3887,6 +3901,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         buildTvCard();
         root.removeView(tvCard);                                     // the remote: right under the header
         root.addView(tvCard, root.indexOfChild(headerBox) + 1);
+        WidgetApi.register(widgetClimate);
         widgets = new WidgetsPanel(this, ui, widgetTv);              // the widgets: right under the remote
         root.addView(widgets.box, root.indexOfChild(tvCard) + 1, Ui.lp(-1, -2));
         applyLayout();

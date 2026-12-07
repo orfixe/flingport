@@ -67,10 +67,31 @@ final class WidgetsPanel {
 
     static File dir(Context c) { return new File(c.getFilesDir(), "widgets"); }
 
-    /** The modules that come with Flingport (assets/mm-modules). */
-    static String[] bundled(Context c) {
-        try { String[] l = c.getAssets().list("mm-modules"); return l == null ? new String[0] : l; }
-        catch (IOException e) { return new String[0]; }
+    /** The modules that come with Flingport: desktop/mm/modules, put into the assets by build.gradle.kts. */
+    static List<String> bundled(Context c) {
+        List<String> out = new ArrayList<>();
+        try {
+            for (String m : c.getAssets().list("mm-modules"))
+                if (java.util.Arrays.asList(c.getAssets().list("mm-modules/" + m)).contains(m + ".js")) out.add(m);
+        } catch (IOException ignored) {}
+        out.sort((a, b) -> title(c, a).compareToIgnoreCase(title(c, b)));
+        return out;
+    }
+
+    private static Map<String, WidgetCatalog.Entry> catalog;
+    private static String catalogLang;
+
+    /** What a module that comes with Flingport starts with. Main thread. */
+    static WidgetCatalog.Entry start(Context c, String module) {
+        String lang = L.english() ? "en" : "ru";
+        if (!lang.equals(catalogLang)) {
+            String s = null;
+            try (InputStream in = c.getAssets().open("mm-modules/catalog.json")) { s = new String(WidgetStore.read(in, 1 << 20), java.nio.charset.StandardCharsets.UTF_8); }
+            catch (IOException ignored) {}
+            catalog = WidgetCatalog.read(s, lang);
+            catalogLang = lang;
+        }
+        return catalog.getOrDefault(module, WidgetCatalog.NONE);
     }
 
     static WidgetPackage load(Context c, WidgetStore s, WidgetStore.Item i) throws IOException, WidgetPackage.Bad {
@@ -164,10 +185,16 @@ final class WidgetsPanel {
             boolean want = false;
             for (Card c : cards) want |= shown && c.web != null && c.web.api.may(p.name());
             if (want && open.add(p)) {
-                final String name = p.name();
-                p.open(v -> main.post(() -> { if (shown) for (Card c : cards) if (c.web != null) c.web.api.event(name, v); }));
+                p.open(() -> main.post(() -> tell(p)));
             } else if (!want && open.remove(p)) p.close();
         }
+    }
+
+    private void tell(WidgetProvider p) {
+        if (!shown) return;
+        List<WidgetApi> to = new ArrayList<>();
+        for (Card c : cards) if (c.web != null) to.add(c.web.api);
+        WidgetView.worker().post(() -> { for (WidgetApi a : to) a.event(p); });
     }
 
     boolean any() { return !cards.isEmpty(); }
@@ -179,7 +206,8 @@ final class WidgetsPanel {
 
     void destroy() {
         shown = false;
-        providers();
+        for (WidgetProvider p : open) p.close();
+        open.clear();
         for (Card c : cards) c.end();
         cards.clear();
         main.removeCallbacksAndMessages(null);
@@ -204,9 +232,10 @@ final class WidgetsPanel {
             item = i;
             mark = store.mark(i);
             told = motion;
+            ((android.graphics.drawable.GradientDrawable) view.getBackground()).setColor(ui.dark ? WidgetRules.PAGE_DARK : WidgetRules.PAGE_LIGHT);
             LinearLayout head = ui.row();
             head.setPadding(ui.dp(10), 0, 0, ui.dp(2));
-            TextView name = ui.text(title(i.module), 13, ui.fgA(0.5f), false);
+            TextView name = ui.text(title(act, i.module), 13, ui.fgA(0.5f), false);
             name.setSingleLine(true);
             name.setEllipsize(android.text.TextUtils.TruncateAt.END);
             head.addView(name, Ui.lpW(1));
@@ -328,7 +357,7 @@ final class WidgetsPanel {
 
         /** A menu cuts a long name, and its end is what counts: here it is whole. */
         private void asked(String h) {
-            ui.ask(act, L.f("Разрешить «%s» подключаться?", title(item.module)), h, null,
+            ui.ask(act, L.f("Разрешить «%s» подключаться?", title(act, item.module)), h, null,
                     new String[]{L.t("Разрешить"), L.t("Отмена")}, new Runnable[]{() -> allow(h), null});
         }
 
@@ -385,12 +414,11 @@ final class WidgetsPanel {
     }
 
     /** How Flingport calls a module it brings along; any other by its own name. */
-    static String title(String module) {
-        switch (module) {
-            case "clock": return L.t("Часы");
+    static String title(Context c, String module) {
+        switch (module) {                                              // Flingport's own are not in the catalogue
             case "MMM-FlingportKeys": return L.t("Быстрые сцены");
             case "MMM-FlingportClimate": return L.t("Климат");
-            default: return module;
+            default: { String t = start(c, module).title; return t == null ? module : t; }
         }
     }
 }

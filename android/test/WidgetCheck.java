@@ -41,6 +41,7 @@ public final class WidgetCheck {
         texts();
         api();
         providers();
+        bundled();
         store();
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -382,7 +383,7 @@ public final class WidgetCheck {
 
         w = widget();
         w.state("{\"a\":1}");
-        w.event("climate", "x");
+        w.event(WidgetApi.providers().iterator().next());
         check("events need the permission", got.isEmpty());
         w.visible(false);
         check("but every widget hears that it is hidden", got.equals(List.of("{\"ev\":\"visible\",\"v\":{\"visible\":false}}")));
@@ -394,21 +395,72 @@ public final class WidgetCheck {
 
     private static void providers() throws Exception {
         check("climate without a provider", call(widget("climate"), 0, "climate.get", "[]").equals("{\"i\":1,\"v\":{\"configured\":false,\"sources\":[]}}"));
-        WidgetApi.register(new WidgetProvider() {
+        WidgetProvider mine = new WidgetProvider() {
             @Override public String name() { return "climate"; }
             @Override public String permission(String m) { return m.equals("get") ? "climate" : m.equals("set") ? "climate.set" : null; }
-            @Override public void call(String m, Map<String, Object> a, WidgetApi.Reply r) {
+            @Override public void call(String m, Map<String, Object> a, java.util.function.Predicate<String> may, WidgetApi.Reply r) {
                 did.add(m + a);
                 if (m.equals("get")) r.ok(Map.of("name", "at 192.168.1.9")); else r.fail("no answer from 192.168.1.9");
             }
-            @Override public void open(java.util.function.Consumer<Object> c) {}
+            @Override public Object value(java.util.function.Predicate<String> may) { return may.test("climate.set") ? "sets at 192.168.1.9" : "reads"; }
+            @Override public void open(Runnable c) {}
             @Override public void close() {}
-        });
+        };
+        WidgetApi.register(mine);
         check("a provider answers, its address cut out", call(widget("climate"), 0, "climate.get", "[]").equals("{\"i\":1,\"v\":{\"name\":\"at …\"}}"));
         check("also from its errors", call(widget("climate.set"), 0, "climate.set", "{\"id\":\"a\",\"target\":21.5}").contains("from …") && did.equals(List.of("set{id=a, target=21.5}")));
         check("reading is not setting", call(widget("climate"), 0, "climate.set", "[]").contains("permission") && did.isEmpty());
-        WidgetApi.unregister("climate");
+        WidgetApi w = widget("climate");
+        w.event(mine);
+        check("an event for one that reads", got.equals(List.of("{\"ev\":\"climate\",\"v\":\"reads\"}")));
+        w = widget("climate", "climate.set");
+        w.event(mine);
+        check("another for one that sets, no address in it", got.equals(List.of("{\"ev\":\"climate\",\"v\":\"sets at …\"}")));
+        w = widget("climate.set", "state");
+        w.event(mine);
+        check("none without the permission to read", got.isEmpty());
+        WidgetApi.unregister(new WidgetClimate(null));
+        check("only the registered one can go", call(widget("climate"), 0, "climate.get", "[]").contains("at …"));
+        WidgetApi.unregister(mine);
         check("gone again", call(widget("climate"), 0, "climate.get", "[]").contains("\"configured\":false"));
+    }
+
+    private static void bundled() throws Exception {
+        java.nio.file.Path at = java.nio.file.Paths.get("../desktop/mm/modules");
+        String json = new String(Files.readAllBytes(at.resolve("catalog.json")), "UTF-8");
+        Map<String, WidgetCatalog.Entry> en = WidgetCatalog.read(json, "en"), ru = WidgetCatalog.read(json, "ru");
+        int n = 0;
+        for (File d : at.toFile().listFiles(File::isDirectory)) {
+            Map<String, byte[]> files = new java.util.LinkedHashMap<>();
+            try (java.util.stream.Stream<java.nio.file.Path> all = Files.walk(d.toPath())) {
+                for (java.nio.file.Path f : (Iterable<java.nio.file.Path>) all.filter(Files::isRegularFile)::iterator)
+                    files.put(d.toPath().relativize(f).toString().replace('\\', '/'), Files.readAllBytes(f));
+            }
+            WidgetPackage p = WidgetPackage.of(files);
+            check("comes with Flingport and is fine: " + d.getName(), p.name.equals(d.getName()) && !p.needsServer);
+            n++;
+            WidgetCatalog.Entry e = en.get(p.name);
+            check("in the catalogue, in both languages, or Flingport's own: " + p.name, e != null && e.title != null && ru.get(p.name).title != null || p.name.startsWith("MMM-Flingport"));
+        }
+        check("each one in the catalogue is there", n > 0 && en.keySet().stream().allMatch(m -> at.resolve(m).resolve(m + ".js").toFile().isFile()));
+
+        String c = "{\"modules\":[{\"module\":\"m\",\"title\":{\"en\":\"T\"},\"config\":{\"en\":{\"a\":1},\"ru\":{\"a\":2}},\"height\":5000,\"hosts\":[\"a.example.com\",\"192.168.1.1\"],\"hostsNotNeeded\":[\"b.example.com\"]},7,{}]}";
+        WidgetCatalog.Entry e = WidgetCatalog.read(c, "ru").get("m");
+        check("a catalogue", e.title.equals("T") && e.config.equals(Map.of("a", 2L)) && e.height == 400 && e.hosts.equals(Set.of("a.example.com")) && e.notNeeded.equals(Set.of("b.example.com")));
+        check("none, or a broken one", WidgetCatalog.read(null, "en").isEmpty() && WidgetCatalog.read("[", "en").isEmpty() && WidgetCatalog.read("{\"modules\":3}", "en").isEmpty());
+
+        File d = Files.createTempDirectory("widgets").toFile();
+        WidgetStore s = new WidgetStore(d);
+        s.add(pkg("m.js", "Module.register('m', {})"), null, List.of(), e.hosts, e);
+        WidgetStore.Item i = new WidgetStore(d).find("m");
+        check("it starts with that", i.config.equals(Map.of("a", 2L)) && i.height == 400 && i.hosts.equals(e.hosts));
+        s.items.get(0).config = new java.util.LinkedHashMap<>(Map.of("a", 3L));
+        s.add(pkg("m.js", "Module.register('m', {})"), null, List.of(), List.of(), e);
+        check("but keeps what was changed", s.items.get(0).config.equals(Map.of("a", 3L)) && s.items.get(0).hosts.isEmpty());
+
+        String js = new String(Files.readAllBytes(java.nio.file.Paths.get("assets/mm/runtime/flingport.js")), "UTF-8");
+        check("the card has the page's colours", js.contains(String.format("DARK = { text: \"#b9b5c0\", dimmed: \"#8f8a97\", bright: \"#f4f2f7\", background: \"#%06x\"", WidgetRules.PAGE_DARK & 0xffffff))
+                && js.matches(String.format("(?s).*LIGHT = \\{[^}]*background: \"#%06x\".*", WidgetRules.PAGE_LIGHT & 0xffffff)));
     }
 
     // ------------------------------------------------------------ what is kept

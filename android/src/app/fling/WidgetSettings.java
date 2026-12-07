@@ -45,7 +45,7 @@ final class WidgetSettings {
             card.addView(ui.separator());
         }
         for (String m : WidgetsPanel.bundled(act))
-            if (store.find(m) == null) card.addView(ui.row(L.f("Добавить: %s", WidgetsPanel.title(m)), "plus", null, false, v -> addBundled(m)));
+            if (store.find(m) == null) card.addView(ui.row(L.f("Добавить: %s", WidgetsPanel.title(act, m)), "plus", null, false, v -> addBundled(m)));
         if (BuildConfig.WIDGET_FILES) card.addView(ui.row(L.t("Добавить из файла"), "plus", "ZIP", false, v -> pick()));
         TextView hint = ui.text(BuildConfig.WIDGET_FILES ? L.t("Карточки под пультом. Подходят модули MagicMirror²: ZIP с GitHub.") : L.t("Карточки под пультом."), 13, ui.fgA(0.5f), false);
         hint.setLineSpacing(0, 1.15f);
@@ -57,14 +57,14 @@ final class WidgetSettings {
         WidgetStore.Item i = store.items.get(at);
         LinearLayout r = ui.row();
         r.setPadding(ui.dp(12), ui.dp(6), ui.dp(8), ui.dp(6));
-        TextView name = ui.text(WidgetsPanel.title(i.module), 16, ui.fg, false);
+        TextView name = ui.text(WidgetsPanel.title(act, i.module), 16, ui.fg, false);
         name.setMaxLines(2);
         name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         r.addView(name, Ui.lpW(1));
         r.addView(small("up", L.t("Выше"), at > 0, v -> move(at, -1)));
         r.addView(small("down", L.t("Ниже"), at < store.items.size() - 1, v -> move(at, 1)));
         Ui.M3Switch sw = ui.new M3Switch(i.enabled);
-        sw.setContentDescription(WidgetsPanel.title(i.module));
+        sw.setContentDescription(WidgetsPanel.title(act, i.module));
         sw.onChange = () -> { i.enabled = sw.on; save(); };
         r.addView(sw, ui.margins(Ui.lp(-2, -2), 10, 0, 0, 0));
         r.setBackground(ui.rippleRound(0, 12));
@@ -153,23 +153,26 @@ final class WidgetSettings {
             ui.ask(act, L.t("Виджетов уже 12"), L.t("Удалите один из списка, чтобы добавить новый."), null, new String[]{L.t("Закрыть")}, new Runnable[]{null});
             return;
         }
-        Set<String> perms = new LinkedHashSet<>(p.permissions), hosts = new LinkedHashSet<>();
+        WidgetCatalog.Entry start = zip == null ? WidgetsPanel.start(act, p.name) : WidgetCatalog.NONE;       // never for somebody's file with the same name
+        Set<String> perms = new LinkedHashSet<>(p.permissions), hosts = new LinkedHashSet<>(start.hosts), named = new LinkedHashSet<>(start.hosts);
+        named.addAll(p.hosts);
+        named.removeAll(start.notNeeded);
         StringBuilder about = new StringBuilder();
         if (store.find(p.name) != null) about.append(L.t("Заменит установленный. Настройки и данные виджета останутся.")).append("\n\n");
         if (p.needsServer) about.append(L.t("Модулю нужна серверная часть MagicMirror, Flingport её не запускает. Может не работать.")).append("\n\n");
-        about.append(p.permissions.isEmpty() && p.hosts.isEmpty() ? L.t("Доступа к ТВ и интернету нет.") : L.t("Что разрешить виджету:"));
+        about.append(p.permissions.isEmpty() && named.isEmpty() ? L.t("Доступа к ТВ и интернету нет.") : L.t("Что разрешить виджету:"));
         LinearLayout list = ui.col();
         for (String x : p.permissions) list.addView(choice(permission(x), true, on -> { if (on) perms.add(x); else perms.remove(x); }));
-        for (String h : p.hosts) list.addView(choice(L.f("Подключаться к %s", h), false, on -> { if (on) hosts.add(h); else hosts.remove(h); }));
-        ui.ask(act, L.f("Добавить «%s»?", WidgetsPanel.title(p.name)), about.toString(), list.getChildCount() == 0 ? null : scroll(list, 300),
-                new String[]{p.needsServer ? L.t("Всё равно добавить") : L.t("Добавить"), L.t("Отмена")}, new Runnable[]{() -> add(p, zip, perms, hosts), null});
+        for (String h : named) list.addView(choice(L.f("Подключаться к %s", h), hosts.contains(h), on -> { if (on) hosts.add(h); else hosts.remove(h); }));
+        ui.ask(act, L.f("Добавить «%s»?", WidgetsPanel.title(act, p.name)), about.toString(), list.getChildCount() == 0 ? null : scroll(list, 300),
+                new String[]{p.needsServer ? L.t("Всё равно добавить") : L.t("Добавить"), L.t("Отмена")}, new Runnable[]{() -> add(p, zip, perms, hosts, start), null});
     }
 
-    private void add(WidgetPackage p, byte[] zip, Set<String> perms, Set<String> hosts) {
-        try { store.add(p, zip, perms, hosts); }
+    private void add(WidgetPackage p, byte[] zip, Set<String> perms, Set<String> hosts, WidgetCatalog.Entry start) {
+        try { store.add(p, zip, perms, hosts, start); }
         catch (IOException e) {
             ui.ask(act, L.t("Не удалось сохранить."), L.t("Возможно, на телефоне нет места."), null,
-                    new String[]{L.t("Повторить"), L.t("Отмена")}, new Runnable[]{() -> add(p, zip, perms, hosts), null});
+                    new String[]{L.t("Повторить"), L.t("Отмена")}, new Runnable[]{() -> add(p, zip, perms, hosts, start), null});
         }
         fill();
     }
@@ -240,7 +243,7 @@ final class WidgetSettings {
         known.addAll(WidgetPackage.hostsIn(text));
         for (String h : known) c.addView(choice(L.f("Подключаться к %s", h), hosts.contains(h), on -> { if (on) hosts.add(h); else hosts.remove(h); }));
         List<String> labels = new ArrayList<>(List.of(L.t("Сохранить"), L.t("Удалить виджет"), L.t("Отмена")));
-        ui.ask(act, WidgetsPanel.title(i.module), null, scroll(c, 360), labels.toArray(new String[0]), new Runnable[]{() -> {
+        ui.ask(act, WidgetsPanel.title(act, i.module), null, scroll(c, 360), labels.toArray(new String[0]), new Runnable[]{() -> {
             String t = config.getText().toString(), h = high.getText().toString().trim();
             String bad = null;
             Map<String, Object> m = new LinkedHashMap<>();
@@ -257,7 +260,7 @@ final class WidgetSettings {
             for (String x : hosts) i.allow(x);
             save();
             fill();
-        }, () -> ui.ask(act, L.f("Удалить виджет «%s»?", WidgetsPanel.title(i.module)), L.t("Вместе с настройками и данными виджета."), null,
+        }, () -> ui.ask(act, L.f("Удалить виджет «%s»?", WidgetsPanel.title(act, i.module)), L.t("Вместе с настройками и данными виджета."), null,
                 new String[]{L.t("Удалить виджет"), L.t("Отмена")}, new Runnable[]{() -> remove(i.module), null}), null});
     }
 

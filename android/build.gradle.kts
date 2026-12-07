@@ -149,6 +149,18 @@ android {
     }
 }
 
+// The widgets that come with Flingport are the PC's: one copy in git, desktop/mm/modules.
+abstract class WidgetModules : DefaultTask() {
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val from: DirectoryProperty
+    @get:OutputDirectory abstract val into: DirectoryProperty
+    @TaskAction fun copy() {
+        into.get().asFile.deleteRecursively()
+        from.get().asFile.copyRecursively(into.get().asFile.resolve("mm-modules"))
+    }
+}
+val widgetModules = tasks.register<WidgetModules>("widgetModules") { from.set(file("../desktop/mm/modules")) }
+androidComponents { onVariants { it.sources.assets?.addGeneratedSourceDirectory(widgetModules, WidgetModules::into) } }
+
 dependencies {
     implementation("androidx.core:core:1.19.1")
     implementation("androidx.appcompat:appcompat:1.8.0")
