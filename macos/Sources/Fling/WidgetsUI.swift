@@ -13,6 +13,7 @@ import FlingKit
 enum WidgetGlue {
     private static var sinks = Set<AnyCancellable>()
     private static var observers: [NSObjectProtocol] = []
+    private static let climate = ClimateWidgetProvider(hub: Climate.hub, openSetup: { ClimateWindow.show() })
 
     /// Fling.app/Contents/Resources/widgets: the runtime page and modules/ with the samples.
     static var resources: URL? {
@@ -32,6 +33,8 @@ enum WidgetGlue {
         center.runtime = resources
         center.tv = AppStateWidgetTV(state: state, look: { look() },
                                      cast: { await PortServices.shared.castLink($0, start: MediaFiles.urlStart($0)) })
+        center.register(climate, for: "climate")
+        observe(NotificationCenter.default, Climate.didChange) { climate.changed() }
         // the panel opens and closes: pages start, pause and are freed
         for name in [NSPopover.didShowNotification, NSPopover.didCloseNotification] {
             observe(NotificationCenter.default, name) { updateVisible() }
@@ -40,7 +43,10 @@ enum WidgetGlue {
         // the TV, the title, the volume
         state.objectWillChange.debounce(for: .milliseconds(200), scheduler: RunLoop.main)
             .sink { _ in WidgetCenter.shared.stateChanged() }.store(in: &sinks)
-        // light / dark, the accent colour, Reduce motion
+        // Settings → Animations and the system's Reduce motion (Motion watches both)
+        Motion.shared.objectWillChange.receive(on: RunLoop.main)
+            .sink { _ in WidgetCenter.shared.stateChanged() }.store(in: &sinks)
+        // light / dark, the accent colour, Increase contrast
         NSApp.publisher(for: \.effectiveAppearance).receive(on: RunLoop.main)
             .sink { _ in WidgetCenter.shared.stateChanged() }.store(in: &sinks)
         observe(NotificationCenter.default, NSColor.systemColorsDidChangeNotification) { WidgetCenter.shared.stateChanged() }
@@ -65,7 +71,7 @@ enum WidgetGlue {
         var l = WidgetLook()
         l.lang = Lang.current
         l.dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
-        l.motion = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        l.motion = Motion.shared.on
         if let c = NSColor.controlAccentColor.usingColorSpace(.sRGB) {
             let parts = [c.redComponent, c.greenComponent, c.blueComponent].map { Int((min(1, max(0, $0)) * 255).rounded()) }
             l.accent = String(format: "#%02x%02x%02x", parts[0], parts[1], parts[2])
@@ -220,6 +226,14 @@ struct WidgetSettings: View {
                 if let e = readError { problem(e) }
                 note("A widget is a MagicMirror² module: its zip file (GitHub: Code → Download ZIP) or its folder. Flingport is not connected with the MagicMirror² project.")
                 note("Widgets can't see your files, your home network or your TVs' logins, and connect only to the addresses you allow.")
+            }
+            Section {
+                HStack {
+                    Text(tr("Climate"))
+                    Spacer()
+                    Button(tr("Set up…")) { ClimateWindow.show() }
+                }
+                note(ClimateText.intro)
             }
             let offered = WidgetGlue.samples.filter { url in !center.widgets.contains { $0.id == url.lastPathComponent } }
             if !offered.isEmpty {
