@@ -467,6 +467,7 @@ class TvAudio(QObject):
         self.level: int | None = None
         self.muted = False
         self.want: int | None = None          # where the slider asked the TV to go
+        self._gen = 0                         # bumped when another box is chosen (switched)
         self._read_at = 0.0
         self._miss_at = 0.0                   # the last read the TV didn't answer
         self._tv: dict | None = None          # the TV the level belongs to
@@ -632,6 +633,20 @@ class TvAudio(QObject):
         self.level, self.want, self._tv = None, None, None
         self._stepping = False
 
+    def switched(self):
+        """Another box was chosen: levels, waiting keys and half-done walks are the last one's."""
+        self._gen += 1
+        self._reset()
+        self._pending = []
+        self._box_timer.stop()
+        self.box_level = self.box_max = self.box_want = None
+        self._box_at = 0.0
+
+    def _catch_up(self):
+        """A walk for the last box's TV ended: the level asked for since goes to this one's."""
+        if self.want is not None:
+            self.set_level(self.want)
+
     def _tick(self):
         box = self._box()
         if box and self.s.adb_ok():
@@ -695,6 +710,7 @@ class TvAudio(QObject):
         if self._box_busy or not ip:
             return
         self._box_busy = True
+        gen = self._gen
         F = self._F()
 
         def work():
@@ -704,6 +720,8 @@ class TvAudio(QObject):
 
         def done(res):
             self._box_busy = False
+            if gen != self._gen:                  # the last box's answer
+                return
             if isinstance(res, tuple) and self.box_want is None:
                 changed = res != (self.box_level, self.box_max)
                 self.box_level, self.box_max = res
@@ -727,6 +745,7 @@ class TvAudio(QObject):
             return
         if self.s.adb_ok():
             self._box_sending = True
+            gen = self._gen
             F = self._F()
 
             def level():
@@ -750,6 +769,10 @@ class TvAudio(QObject):
 
             def done(res):
                 self._box_sending = False
+                if gen != self._gen:                      # the last box's walk
+                    if self.box_want is not None:
+                        self._box_timer.start()
+                    return
                 cur, first = res if isinstance(res, tuple) else (None, None)
                 if self.box_want is not None and self.box_want != want:
                     self._box_timer.start()               # the slider moved meanwhile: its last value
@@ -997,10 +1020,14 @@ class TvAudio(QObject):
         if self._net_busy:
             return                                # the running walk picks up the newest `want`
         self._net_busy = True
+        gen = self._gen
         conf = self._nconf()
 
         def done(res):
             self._net_busy = False
+            if gen != self._gen:
+                self._catch_up()
+                return
             level, target = res if isinstance(res, tuple) else (None, None)
             if isinstance(level, int):
                 self._tv, self.level, self._read_at = t, level, time.monotonic()
@@ -1009,7 +1036,7 @@ class TvAudio(QObject):
                 return
             self.want = None
             self.s.changed.emit()
-        self._serial(lambda: walk(be, t, conf, lambda: self.want), done)
+        self._serial(lambda: walk(be, t, conf, lambda: self.want if gen == self._gen else None), done)
 
     # ---- the network remote
     def _ensure_remote(self, t) -> bool:
@@ -1086,10 +1113,13 @@ class TvAudio(QObject):
         # KEY_VOLDOWN could stall, and a stray key opens apps in the TV's menu). Keys only
         # when the TV refuses it.
         self._direct_busy = True
-        want, ip = self.want, t["ip"]
+        want, ip, gen = self.want, t["ip"], self._gen
 
         def done(ok):
             self._direct_busy = False
+            if gen != self._gen:
+                self._catch_up()
+                return
             if ok is True:
                 self.level, self._read_at = want, time.monotonic()
                 if self.want == want:
@@ -1103,7 +1133,10 @@ class TvAudio(QObject):
                 self._step(t)
         self.bridge.run(lambda: set_volume_direct(ip, want), done)
 
-    def _step(self, t):
+    def _step(self, t, gen=None):
+        gen = self._gen if gen is None else gen
+        if gen != self._gen:                    # another box since: its walk has its own steps
+            return
         if not self._stepping or self.want is None:
             self._stepping = False
             return
@@ -1113,11 +1146,11 @@ class TvAudio(QObject):
                 self._stepping, self.want = False, None
                 self.s.changed.emit()
                 return
-            QTimer.singleShot(400, lambda: self._step(t))
+            QTimer.singleShot(400, lambda: self._step(t, gen))
             return
 
         def got(level):
-            if not self._stepping or self.want is None:
+            if gen != self._gen or not self._stepping or self.want is None:
                 return
             self._steps_left -= 1
             if level is None or level == self.want or self._steps_left <= 0:
@@ -1133,8 +1166,8 @@ class TvAudio(QObject):
                 ms = _HOLD_DELAY_MS + int(far * _HOLD_SHARE / _HOLD_RATE * 1000)
                 self.remote.key(code, "Press")
                 QTimer.singleShot(ms, lambda: (self.remote.key(code, "Release"),
-                                               QTimer.singleShot(_SETTLE_MS, lambda: self._step(t))))
+                                               QTimer.singleShot(_SETTLE_MS, lambda: self._step(t, gen))))
                 return
             self.remote.key(code)
-            QTimer.singleShot(_STEP_MS, lambda: self._step(t))
+            QTimer.singleShot(_STEP_MS, lambda: self._step(t, gen))
         self._read(t, got)
