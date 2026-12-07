@@ -1,0 +1,196 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 orfixe and the Fling port contributors
+// Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
+import Foundation
+
+/// Extra calls for widgets from another part of Flingport: "climate.get", "climate.set" and
+/// "climate.setup" go to the provider registered for "climate" (WidgetCenter.register). The
+/// bridge has already checked the widget's permission when it calls the provider.
+@MainActor
+public protocol WidgetProvider: AnyObject {
+    /// `method` without the namespace ("get", "set", "setup"); `args` as the page sent them:
+    /// {} or, for "set", {"id": …, "target": …} / {"id": …, "low": …, "high": …} / {"id": …, "mode": …}.
+    /// The result is JSON-like (String, Int, Double, Bool, NSNull, arrays, dictionaries).
+    /// Throw WidgetError to reject the page's promise with its message. The provider itself
+    /// limits values and how often it sends them on.
+    func widgetCall(_ method: String, _ args: [String: Any]) async throws -> Any
+    /// Set at registration. Call it with a new value (the same shape as "get") for
+    /// `flingport.on("climate", …)`; only widgets with the read permission get it.
+    var widgetEvent: ((Any) -> Void)? { get set }
+    /// True while the panel is open and a running widget has the read permission: refresh now and
+    /// every 60 s until false.
+    func widgetsActive(_ active: Bool)
+}
+
+/// At most `limit` calls in any `window` seconds.
+public struct WidgetRate: Sendable {
+    let limit: Int
+    let window: TimeInterval
+    private var times: [TimeInterval] = []
+
+    public init(_ limit: Int, per window: TimeInterval = 1) { self.limit = limit; self.window = window }
+
+    public mutating func allow(at now: TimeInterval) -> Bool {
+        times.removeAll { now - $0 >= window }
+        guard times.count < limit else { return false }
+        times.append(now)
+        return true
+    }
+}
+
+/// The native side of `__flingportCall(method, jsonArgs)` for one widget. Which widget it is comes
+/// from the object, never from the message; every call is checked here, whatever the page's
+/// script did before sending it.
+@MainActor
+public final class WidgetBridge {
+    public enum Reply: Equatable, Sendable { case json(String), error(String) }
+
+    public enum Refusal {
+        static let method = "unknown method", args = "wrong arguments", permission = "permission not granted"
+        static let busy = "too many calls", paused = "the panel is closed", size = "too big"
+        static let failed = "that didn't work", notSetUp = "not set up"
+    }
+
+    /// What each method needs; a method that isn't here doesn't exist.
+    private enum Need { case nothing, permission(WidgetPermission) }
+    private static let methods: [String: Need] = [
+        "boot": .nothing, "resize": .nothing, "blocked": .nothing, "store.get": .nothing, "store.set": .nothing,
+        "state": .permission(.state), "key": .permission(.keys), "volume": .permission(.volume),
+        "launch": .permission(.launch), "climate.get": .permission(.climate),
+        "climate.setup": .permission(.climate), "climate.set": .permission(.climateSet),
+    ]
+
+    static let maxMessage = 192 * 1024
+
+    /// The widget as approved. A change of config, hosts or height arrives through `update`; the page then loads again.
+    public private(set) var widget: InstalledWidget
+    private let store: WidgetKV
+    private weak var tv: WidgetTV?
+    private let provider: (String) -> WidgetProvider?
+    private let clock: () -> TimeInterval
+    private var all = WidgetRate(100), keys = WidgetRate(20), volumes = WidgetRate(10)
+    private var launches = WidgetRate(2, per: 2), writes = WidgetRate(20), sets = WidgetRate(10)
+
+    /// The page is on screen. Closed panel: every call is refused.
+    public var active = false
+    var onResize: ((Int) -> Void)?
+    /// A host the page tried to reach and may not.
+    var onBlocked: ((String) -> Void)?
+
+    public init(widget: InstalledWidget, store: WidgetKV, tv: WidgetTV?,
+                provider: @escaping (String) -> WidgetProvider? = { _ in nil },
+                clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }) {
+        self.widget = widget
+        self.store = store
+        self.tv = tv
+        self.provider = provider
+        self.clock = clock
+    }
+
+    /// Changed settings of the same widget: the limits above keep counting.
+    func update(_ w: InstalledWidget) { if w.id == widget.id { widget = w } }
+
+    public func has(_ p: WidgetPermission) -> Bool { widget.permissions.contains(p) }
+
+    /// `args`: JSON text.
+    public func call(_ method: String, _ args: String) async -> Reply {
+        guard active else { return .error(Refusal.paused) }
+        guard all.allow(at: clock()) else { return .error(Refusal.busy) }
+        guard let need = Self.methods[method] else { return .error(Refusal.method) }
+        if case .permission(let p) = need, !has(p) { return .error(Refusal.permission) }
+        guard args.utf8.count <= Self.maxMessage else { return .error(Refusal.size) }
+        let a = Args(args)
+        do {
+            let value = try await run(method, a)
+            guard let text = WidgetJSON.text(value) else { return .error(Refusal.failed) }
+            return .json(text)
+        } catch let e as WidgetError {
+            return .error(WidgetScrub.text(e.message))
+        } catch {
+            return .error(Refusal.failed)           // a system error's text can hold an address
+        }
+    }
+
+    private func run(_ method: String, _ a: Args) async throws -> Any {
+        switch method {
+        case "boot":
+            return boot
+        case "resize":
+            guard let h = a.number("height") else { throw WidgetError(Refusal.args) }
+            onResize?(Int(min(10_000, max(0, h.rounded(.up)))))
+            return NSNull()
+        case "blocked":                     // the page's word: only shown, and only a name that could be approved
+            if let host = a.string("host").flatMap(WidgetHostName.checked), !widget.hosts.contains(host) { onBlocked?(host) }
+            return NSNull()
+        case "state":
+            return (tv?.widgetState() ?? WidgetState()).object
+        case "key":
+            guard let name = a.string("key"), let code = WidgetKeys.code(name) else { throw WidgetError(Refusal.args) }
+            try limit(&keys)
+            try await reach().widgetKey(code)
+            return true
+        case "volume":
+            guard let v = a.number("level") else { throw WidgetError(Refusal.args) }
+            try limit(&volumes)
+            try await reach().widgetVolume(Int(min(100, max(0, v)).rounded()))
+            return true
+        case "launch":
+            guard let text = a.string("url"), let url = WidgetLaunch.checked(text) else { throw WidgetError(Refusal.args) }
+            try limit(&launches)
+            try await reach().widgetLaunch(url)
+            return true
+        case "store.get":
+            guard let k = a.string("key") else { throw WidgetError(Refusal.args) }
+            return store.get(k).flatMap(WidgetJSON.parse) ?? NSNull()
+        case "store.set":
+            guard let k = a.string("key") else { throw WidgetError(Refusal.args) }
+            try limit(&writes)
+            let value = a.named["value"] ?? NSNull()
+            guard store.set(k, value is NSNull ? nil : WidgetJSON.text(value)) else { throw WidgetError(Refusal.size) }
+            return true
+        default:
+            return try await provided(method, a)
+        }
+    }
+
+    private func provided(_ method: String, _ a: Args) async throws -> Any {
+        let parts = method.split(separator: ".").map(String.init)
+        guard parts.count == 2 else { throw WidgetError(Refusal.method) }
+        guard let p = provider(parts[0]) else {
+            if method == "climate.get" { return ["configured": false, "sources": [Any]()] as [String: Any] }
+            throw WidgetError(Refusal.notSetUp)
+        }
+        if parts[1] != "get" { try limit(&sets) }
+        return WidgetScrub.value(try await p.widgetCall(parts[1], a.named))
+    }
+
+    private func limit(_ r: inout WidgetRate) throws {
+        guard r.allow(at: clock()) else { throw WidgetError(Refusal.busy) }
+    }
+
+    private func reach() throws -> WidgetTV {
+        guard let tv else { throw WidgetError(Refusal.failed) }
+        return tv
+    }
+
+    /// The module's own settings and the panel's look; nothing about the TV.
+    private var boot: [String: Any] {
+        let look = tv?.widgetState().look ?? WidgetLook()
+        return ["module": widget.module, "config": WidgetJSON.object(widget.config) ?? [:],
+                "lang": look.lang, "theme": look.theme, "motion": look.motion, "height": widget.height]
+    }
+
+    /// The arguments of a call, a JSON object: {"key": "HOME"}.
+    struct Args {
+        let named: [String: Any]
+        init(_ text: String) { named = WidgetJSON.object(text) ?? [:] }
+
+        func string(_ name: String) -> String? { named[name] as? String }
+
+        /// Not true / false, which Foundation would turn into 1 / 0.
+        func number(_ name: String) -> Double? {
+            guard let n = named[name] as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(), n.doubleValue.isFinite else { return nil }
+            return n.doubleValue
+        }
+    }
+}

@@ -28,6 +28,7 @@ struct SettingsView: View {
             QueueSettings().tabItem { Label(tr("Files & queue"), systemImage: "list.bullet") }
             PanelLayoutSettings().tabItem { Label(tr("Panel layout"), systemImage: "rectangle.3.group") }   // port
             KeysSettings().tabItem { Label(tr("TV keys"), systemImage: "key") }   // port: KeysSettings.swift
+            WidgetSettings().tabItem { Label(tr("Widgets"), systemImage: "square.grid.2x2") }   // port
         }
         .padding(16)
         .frame(width: 520)

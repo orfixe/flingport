@@ -20,16 +20,7 @@ struct PanelView: View {
                     setup
                 } else {
                     let lay = layoutStore.layout
-                    if lay.castFirst && lay.shows("cast") {
-                        castSection
-                        Separator()
-                    }
-                    RemoteView(state: state)
-                    Separator()
-                    if !lay.castFirst && lay.shows("cast") {
-                        castSection
-                        Separator()
-                    }
+                    ForEach(lay.parts.filter(lay.shows), id: \.self) { part($0) }
                     ADBSection(adb: ADBGlue.shared, state: state)   // port: ADB (ADBView.swift)
                     if state.isSamsungSelected { SamsungRows(state: state) }   // port: Smart View
                     if state.isNetTVSelected { NetTVRows(state: state) }       // port: LG / Roku / Philips / Panasonic
@@ -47,6 +38,20 @@ struct PanelView: View {
         .frame(width: 340)
         // Probing spawns osascript per browser — never on the main actor.
         .task { await recheckPermissions() }
+    }
+
+    /// Port: the parts of the panel that Settings → Panel layout orders.
+    @ViewBuilder private func part(_ id: String) -> some View {
+        switch id {
+        case "cast":
+            castSection
+            Separator()
+        case "widgets":
+            WidgetCards()                 // port: MagicMirror² modules (WidgetsUI.swift); nothing until one is added
+        default:
+            RemoteView(state: state)
+            Separator()
+        }
     }
 
     @ViewBuilder private var castSection: some View {

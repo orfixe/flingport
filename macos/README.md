@@ -72,6 +72,12 @@ Fling.app/Contents/MacOS/Fling --verify-release SHA256SUMS.txt Fling Info.plist
   (`TVAgent.swift`, `TVIcons.swift`, `TVHelper.swift`);
 - **Optimise TV…** in the ADB block: `pm disable-user` only, Safe / Caution / Expert, Restore all
   (`TVTweaks.swift`, lists in `android/assets/tv-cleanup.json`);
+- **widgets** (Settings → Widgets, none until one is added): MagicMirror² modules as cards on the panel
+  (`Sources/FlingKit/Widgets/`, `WidgetsUI.swift`; the page is `widgets/mm-runtime/`). A module is untrusted:
+  a web view of its own with an in-memory data store, files only from its own origin, https only to the
+  hosts the person allowed (CSP, content rules and a filtering proxy that also refuses names pointing into
+  the home network), WebRTC off, and every bridge call checked in `WidgetBridge.swift`. Widgets get no
+  keyboard: the Mac's keys stay with the TV;
 - **Settings → Panel layout** (presets, block order, hidden blocks, tiles per row, key size) and
   the **pinned remote** window ("⋯" → Pin the remote).
 
