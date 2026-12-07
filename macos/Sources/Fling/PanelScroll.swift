@@ -72,7 +72,8 @@ struct TVScrollArea: NSViewRepresentable {
     @MainActor static func contains(_ event: NSEvent) -> Bool {
         areas.allObjects.contains { v in
             v.window != nil && v.window === event.window
-                && v.visibleRect.contains(v.convert(event.locationInWindow, from: nil))
+                // visibleRect alone reaches outside a view that doesn't clip, the default since macOS 14
+                && v.bounds.intersection(v.visibleRect).contains(v.convert(event.locationInWindow, from: nil))
         }
     }
 }
