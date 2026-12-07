@@ -173,7 +173,9 @@ title supplies the thumbnail and duration (cached per title).
 | Path | Contents |
 |---|---|
 | `~/.config/fling.json` | Found devices, chosen device, YouTube link, language |
-| `~/.local/share/fling/atv/<ip>/` | Remote-pairing client certificate and a "paired" flag |
+| `~/.local/share/fling/keys/vault.json` | Remote certificates, Samsung tokens, LG keys, one record per TV (`fling_keys.py`) |
+| `~/.local/share/fling/keys/adb/` | ADB keys for Flingport's own adb server |
+| `~/.local/share/fling/atv/<ip>/` | Remote pairings of versions before the vault; copied, no longer used |
 | `~/.local/share/fling/venv/` | Python environment created by `install.sh` |
 | `~/.cache/fling/app.log`, `bt.log` | Logs |
 | `~/Pictures/Fling/` | TV screenshots |
