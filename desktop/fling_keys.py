@@ -5,6 +5,8 @@
   DATA/keys/vault.json      Android TV remote certificates with their keys, Samsung tokens, LG keys:
                             one record per TV. Windows: encrypted with DPAPI for this user. Linux:
                             readable by the owner only (0600).
+  DATA/keys/climate_token.json   The Home Assistant address and token (class Secrets), protected the same way.
+                            A file of its own: it is never in an export, and it opens when the vault doesn't.
   DATA/keys/adb/*.adb_key   ADB keys. The adb program reads them itself, so they are plain files for
                             the owner only — as adb keeps its own in ~/.android.
 
@@ -102,6 +104,39 @@ def unprotect(how: str, data: bytes) -> bytes:
     if how == "none":
         return data
     raise OSError(f"can't open protection {how!r} here")
+
+
+class Secrets:
+    """Secrets that belong to no TV, a file each, protected as the vault. get() gives None when there is
+    nothing and raises when there is something it can't open; set() then writes over it (unlike a TV's
+    key, such a secret is easy to make again, and the user has just entered a new one)."""
+
+    def __init__(self, folder: str):
+        self.folder = folder
+
+    def _path(self, name: str) -> str:
+        return os.path.join(self.folder, name + ".json")
+
+    def get(self, name: str) -> str | None:
+        try:
+            with open(self._path(name), "rb") as f:
+                head = json.loads(f.read().decode("utf-8"))
+        except FileNotFoundError:
+            return None
+        if not isinstance(head, dict) or head.get("format") != "flingport-secret" or head.get("v") != 1:
+            raise ValueError("not a secret")
+        return unprotect(str(head.get("protect")), KF.unb64(head.get("data"))).decode("utf-8")
+
+    def set(self, name: str, value: str) -> None:
+        how, data = protect(value.encode("utf-8"))
+        _write(self._path(name), json.dumps({"format": "flingport-secret", "v": 1, "protect": how,
+                                             "data": KF.b64(data)}).encode("ascii"))
+
+    def delete(self, name: str) -> None:
+        try:
+            os.remove(self._path(name))
+        except FileNotFoundError:
+            pass
 
 
 # ---------------------------------------------------------------- which TV
