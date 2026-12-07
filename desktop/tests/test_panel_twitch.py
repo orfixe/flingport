@@ -16,6 +16,7 @@ for _k in ("APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_C
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from PyQt6.QtCore import QEvent, QObject  # noqa: E402
+from PyQt6.QtTest import QTest  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QWidget  # noqa: E402
 
 import fling_app as A  # noqa: E402
@@ -74,6 +75,37 @@ class Twitch(unittest.TestCase):
         for device, ready, tabs, compact in itertools.product((GOOGLE, SAMSUNG), (False, True), (False, True), (False, True)):
             with self.subTest(tv=device["name"], ready=ready, hide_tabs=tabs, compact=compact):
                 self.assertEqual(self.twice(device, ready, hide_tabs=tabs, compact=compact), [])
+
+
+    def test_a_panel_higher_than_the_screen_comes_to_rest(self):
+        """The low cover was put back to the high one at every fit, which asked for the next fit: the panel changed
+        its size 70 times a second for as long as something played."""
+        A.save_conf({"devices": [dict(GOOGLE)], "device": dict(GOOGLE)})
+        s = A.State()
+        self.addCleanup(s.atv.close)
+        self.addCleanup(s.tva._poll.stop)
+        with mock.patch.object(A.State, "remote_ready", new_callable=mock.PropertyMock, return_value=True),                 mock.patch.object(A.Panel, "sync", lambda p, *a: None):
+            panel = A.Panel(s)
+            self.addCleanup(panel.deleteLater)
+            panel.casting.show()
+            with mock.patch.dict(os.environ, {"FLING_PANEL_CAP": "5000"}):
+                panel.show()
+                panel.place()
+                QTest.qWait(300)
+                whole = panel.body.height()
+            self.assertEqual(panel.c_art.height(), panel.ART_H)
+            saved = panel.ART_H - panel.ART_LOW
+            # the low cover is enough; it isn't, and the panel scrolls; there is room again
+            for cap, art, bar in ((whole - 20, panel.ART_LOW, 0), (whole - saved - 40, panel.ART_LOW, 1), (whole + 20, panel.ART_H, 0)):
+                with self.subTest(cap=cap), mock.patch.dict(os.environ, {"FLING_PANEL_CAP": str(cap)}):
+                    panel.place()
+                    QTest.qWait(300)
+                    sizes, place = set(), panel.place
+                    with mock.patch.object(panel, "place", side_effect=lambda: (place(), sizes.add((panel.width(), panel.height())))) as again:
+                        QTest.qWait(500)
+                    self.assertEqual((again.call_count, sizes), (0, set()))
+                    self.assertEqual((panel.c_art.height(), panel.scroll.width() > 340), (art, bool(bar)))
+            panel.hide()
 
 
 if __name__ == "__main__":

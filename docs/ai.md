@@ -13,7 +13,7 @@ There are three levels. Each works without the next ones:
 
 1. **Simple commands.** They work at once: no account, no key, no internet.
 2. **Voice.** Press the microphone to the right of the line.
-3. **An AI.** For things like “make it like a cinema”. It has to be set up, and usually it costs money.
+3. **An AI.** For things like “make it like a cinema”. It has to be turned on: a free one on this PC, or a paid one over the internet.
 
 ## Voice
 
@@ -28,6 +28,12 @@ itself, and it is off while the panel is closed.
 ## The AI
 
 Settings → Commands and AI. Choose where it runs:
+
+**On this PC**: free, with no key and no other program. Press “Download and turn on”: it downloads 1.3 GB, the engine
+[llama.cpp](https://github.com/ggml-org/llama.cpp) and the model [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B). No
+graphics card is needed, but while the model runs it takes about 2 GB of memory; it stops after 5 minutes without a command.
+The model is small: in our test on a simulated TV it got 30 of 36 Russian phrases right and did the wrong thing in five
+(it rewound in the wrong direction, for example). It can't open links, type, run scenes or switch TVs.
 
 **Claude** (from Anthropic)
 
@@ -62,7 +68,7 @@ nothing into other programs' settings.
 |---|---|---|
 | Simple commands | nothing | — |
 | Voice | the recording isn't sent; a model is downloaded once | huggingface.co |
-| The AI | the text of a command Flingport didn't understand itself, the list of its actions and their answers: what is playing, for example, or the names of TVs, apps and scenes; also details of the connecting software, such as the Windows and Python versions | Anthropic; or OpenRouter and the company of the chosen model; with LM Studio nowhere |
+| The AI | the text of a command Flingport didn't understand itself, the list of its actions and their answers: what is playing, for example, or the names of TVs, apps and scenes; also details of the connecting software, such as the Windows and Python versions | Anthropic; or OpenRouter and the company of the chosen model; with LM Studio and “On this PC” nowhere (the model is downloaded once from github.com and huggingface.co) |
 | Other programs | what they asked for: what is playing, for example, or the names of TVs, apps and scenes | the program, which may pass it to its AI |
 
 The addresses in your network, the keys to your TVs, the log and your files aren't sent. The AI key is kept on this
