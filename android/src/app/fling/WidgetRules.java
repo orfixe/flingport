@@ -33,9 +33,13 @@ final class WidgetRules {
         }
     }
 
+    /** A new site for a widget being added. Random: one added later under the same name can't read what the
+     *  web view still keeps for an earlier one (its own deleting leaves localStorage alone). */
+    static String newSite() { return "w" + java.util.UUID.randomUUID().toString().replace("-", ""); }
+    static boolean site(String s) { return s != null && s.matches("w[0-9a-f]{32}"); }
+
     /** Each widget's own site: .invalid never resolves (RFC 6761), and no two share a parent domain. */
-    static String host(String module) { return key(module) + ".invalid"; }
-    static String origin(String module) { return "https://" + host(module); }
+    static String origin(String site) { return "https://" + site + ".invalid"; }
 
     // ------------------------------------------------------------ hosts and addresses
 

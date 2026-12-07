@@ -257,13 +257,15 @@ final class WidgetSettings {
             for (String x : hosts) i.allow(x);
             save();
             fill();
-        }, () -> ui.ask(act, L.f("Удалить «%s»?", WidgetsPanel.title(i.module)), L.t("Вместе с настройками и данными виджета."), null,
-                new String[]{L.t("Удалить"), L.t("Отмена")}, new Runnable[]{() -> remove(i.module), null}), null});
+        }, () -> ui.ask(act, L.f("Удалить виджет «%s»?", WidgetsPanel.title(i.module)), L.t("Вместе с настройками и данными виджета."), null,
+                new String[]{L.t("Удалить виджет"), L.t("Отмена")}, new Runnable[]{() -> remove(i.module), null}), null});
     }
 
     private void remove(String module) {
+        WidgetStore.Item i = store.find(module);
+        if (i == null) return;
         try { store.remove(module); } catch (IOException e) { failed(); }
-        WidgetsPanel.forget(module);
+        WidgetsPanel.forget(i.site, store.items.isEmpty());
         fill();
     }
 }

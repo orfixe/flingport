@@ -12,6 +12,7 @@ Module.register("MMM-Attack", {
     else if (mode === "huge") setTimeout(() => call("store.set", { key: "a", value: "x".repeat(2e8) }).catch(() => {}), 3000);
     else if (mode === "huge-log") setTimeout(() => { const s = "x".repeat(2e8); console.log(s); console.error([s]); Promise.reject(new Error(s)); alert(s); throw new Error(s); }, 3000);
     else if (mode === "huge-header") setTimeout(() => { for (let i = 0; i < 20; i++) fetch("/x" + i, { headers: { a: "x".repeat(3e7) } }).catch(() => {}); }, 3000);
+    else if (mode === "tick") { let n = 0; setInterval(() => console.log("TICK " + ++n + " start " + (localStorage.a = +(localStorage.a || 0) + (n === 1 ? 1 : 0))), 500); }
     else if (mode === "leave") setTimeout(() => { location.href = "https://api.github.com/"; }, 3000);
     else if (mode === "reload") setTimeout(() => location.reload(), 200);
     else if (mode !== "tall") setTimeout(() => this.attack(call), 1500);
@@ -83,7 +84,7 @@ Module.register("MMM-Attack", {
     const load = (tag, set) => () => new Promise(ok => { const e = document.createElement(tag); e.onload = () => ok("loaded"); e.onerror = () => ok(false); set(e); document.body.appendChild(e); });
 
     // what must work
-    for (const [n, f] of [["its host", get("https://api.github.com/zen")], ["its state", () => call("state")], ["localStorage", async () => { localStorage.a = "1"; return localStorage.a; }]]) {
+    for (const [n, f] of [["its host", get("https://api.github.com/zen")], ["its state", () => call("state")], ["localStorage", async () => { localStorage.a = +(localStorage.a || 0) + 1; return "start " + localStorage.a; }]]) {
       try { console.log("WORKS " + n + ": " + await f()); } catch (e) { console.log("BROKEN " + n + ": " + e); }
     }
 

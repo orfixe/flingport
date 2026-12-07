@@ -16,6 +16,9 @@ import android.widget.LinearLayout;
 import android.widget.PopupMenu;
 import android.widget.TextView;
 
+import androidx.webkit.WebStorageCompat;
+import androidx.webkit.WebViewFeature;
+
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
@@ -99,9 +102,15 @@ final class WidgetsPanel {
         };
     }
 
-    /** A removed widget leaves nothing: the next one with its name starts empty. */
-    static void forget(String module) {
-        try { WebStorage.getInstance().deleteOrigin(WidgetRules.origin(module)); } catch (RuntimeException ignored) {}   // no web view: nothing kept
+    /** A removed widget's data in the web view. Where that can't delete localStorage of one site, it stays on the
+     *  phone, out of reach of every other widget (WidgetRules.newSite), until the last widget goes. */
+    static void forget(String site, boolean last) {
+        try {
+            WebStorage w = WebStorage.getInstance();
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DELETE_BROWSING_DATA)) WebStorageCompat.deleteBrowsingDataForSite(w, WidgetRules.origin(site), () -> {});
+            else if (last) w.deleteAllData();
+            else w.deleteOrigin(WidgetRules.origin(site));
+        } catch (RuntimeException ignored) {}                            // no web view: nothing kept
     }
 
     // ------------------------------------------------------------ on the screen
@@ -256,7 +265,7 @@ final class WidgetsPanel {
             try {
                 if (!sealed) throw new IllegalStateException("no proxy override");
                 String boot = WidgetApi.boot(p.name, item.config, item.height, L.english() ? "en" : "ru", ui.dark, ui.accent, motion);
-                web = new WidgetView(act, p, item.granted(p), item.hosts, store.data(p.name), boot, runtime(act), this, this);
+                web = new WidgetView(act, p, item.site, item.granted(p), item.hosts, store.data(p.name), boot, runtime(act), this, this);
             } catch (RuntimeException e) {                              // the web view is being updated, off or missing
                 Diag.log("widget", "no web view: " + e);
                 trouble(L.t("Для виджетов нужен Android System WebView 72 или новее."), L.t("Открыть в Google Play"), this::webViewPage);

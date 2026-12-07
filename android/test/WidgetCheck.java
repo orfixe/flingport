@@ -289,7 +289,9 @@ public final class WidgetCheck {
         for (String s : new String[]{null, "", "/", "/secret", "/runtime/../secret", "/modules/MMM-Demo/../../secret", "/modules/MMM-Other/secret.js", "/modules/MMM-Demo",
                 "/modules/MMM-Demo/", "/modules/mmm-demo/MMM-Demo.js", "/MMM-Demo.js", "//index.html", "/index.html/", "/runtime/..\\secret", "/list.json", "/runtime/"})
             check("nothing at " + s, WidgetRules.site(s, p, rt) == null);
-        check("sites of their own", !WidgetRules.origin("a").equals(WidgetRules.origin("A")) && WidgetRules.origin("../x").matches("https://w[0-9a-f]{32}\\.invalid"));
+        check("sites of their own", !WidgetRules.newSite().equals(WidgetRules.newSite()) && WidgetRules.site(WidgetRules.newSite())
+                && WidgetRules.origin(WidgetRules.newSite()).matches("https://w[0-9a-f]{32}\\.invalid"));
+        for (String x : new String[]{null, "", "w", "x/../y", "wABCDEF0123456789abcdef0123456789a", "w0123456789abcdef0123456789abcdef.evil"}) check("no site: " + x, !WidgetRules.site(x));
     }
 
     private static void texts() {
@@ -445,6 +447,13 @@ public final class WidgetCheck {
         s.move(5, 1);
         check("order", new WidgetStore(d).items.get(0).module.equals("clock") && new WidgetStore(d).items.get(0).bundled);
         s.data("MMM-Demo").set("k", "v");
+        String site = s.find("MMM-Demo").site;
+        check("a widget keeps its site", WidgetRules.site(site) && new WidgetStore(d).find("MMM-Demo").site.equals(site));
+        s.add(p, z, List.of(), List.of());
+        check("also with new files", s.find("MMM-Demo").site.equals(site));
+        s.remove("MMM-Demo");
+        s.add(p, z, List.of(), List.of());
+        check("removed and added again: another site", !s.find("MMM-Demo").site.equals(site));
         s.remove("MMM-Demo");
         boolean gone = false;
         try { s.zip("MMM-Demo"); } catch (IOException e) { gone = true; }

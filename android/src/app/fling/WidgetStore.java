@@ -24,9 +24,10 @@ final class WidgetStore {
     static final int MAX = 12, MAX_DATA = 64 << 10, MAX_CONFIG = 64 << 10;
 
     /** {"v":1,"module":"MMM-Name","config":{},"height":0,"hosts":[],"permissions":[],"enabled":true}; here also
-     *  "bundled": its files come with Flingport. */
+     *  "bundled": its files come with Flingport, "site": its address in the web view. */
     static final class Item {
         final String module;
+        String site;
         boolean bundled, enabled = true;
         int height;                                    // 0: as high as its content
         Map<String, Object> config = new LinkedHashMap<>();
@@ -51,6 +52,8 @@ final class WidgetStore {
             Map<String, Object> m = WebOsProto.Json.obj(o);
             Item i = new Item(WebOsProto.Json.str(m, "module"));
             if (!WidgetPackage.validName(i.module) || find(i.module) != null || items.size() >= MAX) continue;
+            String site = WebOsProto.Json.str(m, "site");
+            i.site = WidgetRules.site(site) ? site : WidgetRules.key(i.module);
             i.bundled = Boolean.TRUE.equals(m.get("bundled"));
             i.enabled = Boolean.TRUE.equals(m.get("enabled"));
             i.height = height(WebOsProto.Json.num(m, "height", 0));
@@ -83,6 +86,7 @@ final class WidgetStore {
             m.put("permissions", new ArrayList<>(i.permissions));
             m.put("enabled", i.enabled);
             m.put("bundled", i.bundled);
+            m.put("site", i.site);
             l.add(m);
         }
         Map<String, Object> m = new LinkedHashMap<>();
@@ -96,6 +100,7 @@ final class WidgetStore {
         Item old = find(p.name), n = new Item(p.name);
         if (old == null && items.size() >= MAX) throw new IOException("full");
         n.bundled = zip == null;
+        n.site = old == null ? WidgetRules.newSite() : old.site;
         if (old != null) { n.config = old.config; n.height = old.height; }
         for (String x : permissions) if (p.permissions.contains(x)) n.permissions.add(x);
         for (String x : hosts) n.allow(x);
@@ -126,7 +131,7 @@ final class WidgetStore {
 
     /** Changes whenever this widget has to be started again. */
     String mark(Item i) {
-        return i.module + i.bundled + i.height + i.permissions + i.hosts + WebOsProto.Json.str((Object) i.config) + zipFile(i.module).lastModified();
+        return i.module + i.site + i.bundled + i.height + i.permissions + i.hosts + WebOsProto.Json.str((Object) i.config) + zipFile(i.module).lastModified();
     }
 
     private File zipFile(String module) { return new File(dir, WidgetRules.key(module) + ".zip"); }
