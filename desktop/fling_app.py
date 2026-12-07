@@ -9199,7 +9199,9 @@ class Panel(QWidget):
             why = None if reason == "Нет открытой страницы" else reason
             self.i_why.setText(why or "")
             self.i_why_box.setVisible(bool(why) and tabs_on)
-            cast_vol = not s.tv_paired and not SV.is_sv(s.device)   # the Cast volume: not on Samsung
+            # the Cast volume: not on Samsung, and not beside the remote's own (one_vol below)
+            cast_vol = (not s.tv_paired and not SV.is_sv(s.device)
+                        and not (panel != "setup" and s.tv_pairing in ("idle", "failed") and s.remote_ready))
             self.i_vol_sep.setVisible(cast_vol)
             self.i_vol.setVisible(cast_vol)
             self.i_vol.sync()
@@ -9207,9 +9209,12 @@ class Panel(QWidget):
         # remote
         p = s.tv_pairing
         show_remote = panel != "setup"
-        self.sep_remote.setVisible(show_remote)
-        self.r_starting_box.setVisible(show_remote and p == "starting")
-        self.r_pin.setVisible(show_remote and p in ("pin", "verifying"))
+        # Every row is shown or hidden once per pass. One shown here and hidden further down took
+        # its place for a moment, and a repaint in between made the whole panel twitch.
+        compact = bool(s.conf.get("compact"))
+        rows_on = show_remote and not compact
+        self.r_starting_box.setVisible(rows_on and p == "starting")
+        self.r_pin.setVisible(rows_on and p in ("pin", "verifying"))
         verifying = p == "verifying"
         self.pin_edit.setEnabled(not verifying)
         self.pin_ok.setVisible(not verifying); self.pin_cancel.setVisible(not verifying)
@@ -9226,12 +9231,12 @@ class Panel(QWidget):
         declined = s.ip in (s.conf.get("pair_not_needed") or [])
         # "Not needed" hides the offer, but not after the TV forgot this PC: the error says to pair
         # no TV chosen: nothing to pair with or to turn on (the footer's "Select" is the way)
-        self.r_setup.setVisible(show_remote and bool(s.device) and idle_like and (not ready or forgot)
+        self.r_setup.setVisible(rows_on and bool(s.device) and idle_like and (not ready or forgot)
                                 and not s.bt_setup and not sv and (forgot or not declined))
         self.r_setup_no.setVisible(not forgot)
         self.r_setup_hint.setVisible(not ready)
         self.r_setup_wake.setVisible(not ready)
-        self.r_bt.setVisible(show_remote and idle_like and not s.tv_paired and s.bt_setup)
+        self.r_bt.setVisible(rows_on and idle_like and not s.tv_paired and s.bt_setup)
         if s.bt.get("connected"):
             self.r_bt_state.setText(f"✓ Подключено: {s.bt.get('peer') or 'ТВ'}")
         elif s.bt.get("pairing"):
@@ -9240,15 +9245,16 @@ class Panel(QWidget):
             self.r_bt_state.setText("Служба Bluetooth-пульта не запущена.")
         else:
             self.r_bt_state.setText("Окно сопряжения закрылось — нажмите «Подключить как Bluetooth-пульт» ещё раз.")
-        self._ctl_on = show_remote and idle_like and ready
+        self._ctl_on = rows_on and idle_like and ready
         self._show_blocks()
-        if sv and not ready:                       # Samsung not connected yet: no remote section to set apart
-            self.sep_remote.hide()                 # (it left a double separator above "Mirror screen")
+        # Samsung not connected yet: no remote section to set apart (it left a double separator
+        # above "Mirror screen")
+        self.sep_remote.setVisible(rows_on and not (sv and not ready))
         # one volume control: with the remote's own (slider or − / +) on screen, the casting card
         # and the idle card show no second one for the same TV (YouTube started, ADB-only remote…)
         one_vol = show_remote and idle_like and ready
         self.c_vol.setVisible(not one_vol)
-        if one_vol:
+        if one_vol and not panel.startswith("idle"):   # the idle card's own pass has seen to it above
             self.i_vol.hide()
             self.i_vol_sep.hide()
         bt_only = ready and not s.tv_paired and not s.adb_ok() and not sv
@@ -9283,7 +9289,7 @@ class Panel(QWidget):
             self.r_now.setVisible(False)
         if not ready and self.type_edit.isVisible():
             self._hide_type()
-        self.r_fail_box.setVisible(show_remote and p == "failed")
+        self.r_fail_box.setVisible(rows_on and p == "failed")
         self.r_fail.setText(s.tv_pairing_msg)
         if p != "pin" and self.pin_edit.text():
             self.pin_edit.clear() if p == "idle" else None
@@ -9321,23 +9327,15 @@ class Panel(QWidget):
         self._err_shown = s.last_error
 
         # compact mode: just what's playing / this tab, volume and the footer
-        compact = bool(s.conf.get("compact"))
         self.corner.sync(compact)
-        if compact:
-            for w in (self.sep_remote, self.r_starting_box, self.r_pin, self.r_setup, self.r_bt,
-                      *self.r_blocks, self.r_fail_box, self.house):
-                w.setVisible(False)
-        else:
-            self.house.setVisible(True)
-        for w in (self.i_rows, self.i_clip):
-            w.setVisible(not compact)
+        self.house.setVisible(not compact)
+        self.i_clip.setVisible(not compact)
         # what plays: one row of round keys (⏮ ⏪ ⏯ ⏩ ⏭ ■ ▶TV) like the remote's, the words in the
         # tooltips — the five rows and "Cast this tab / Stop" took half the panel while YouTube plays
         self.c_rows.setVisible(False)
         self.c_tail.setVisible(False)
         tabs_on = not s.conf.get("hide_tabs")            # Settings → General → Browser tabs
-        if not tabs_on:
-            self.i_rows.setVisible(False)
+        self.i_rows.setVisible(tabs_on and not compact)
         self.c_cast.setVisible(tabs_on)
         self.i_bar_cast.setVisible(tabs_on)
         self.c_bar.keys[-1].setVisible(tabs_on)          # ▶TV: cast this tab instead
