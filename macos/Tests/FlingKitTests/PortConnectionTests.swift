@@ -288,6 +288,25 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
                 "two TVs with that name: keep the chosen one")
     }
 
+    /// Another TV on the chosen TV's old address must not silently become the chosen one
+    /// and inherit its pairing (upstream PR #16).
+    @Test func anotherTVOnTheOldAddressIsNotChosen() {
+        let stranger = DeviceInfo(ip: a.ip, name: "Kitchen", model: a.model)
+        let r = DeviceMemory.merge(found: [stranger, b], known: [a, b], selected: a)
+        #expect(r.selected == nil)
+        #expect(r.devices == [stranger, b])
+        // the chosen TV is there too, at a new address
+        let moved = DeviceInfo(ip: "10.0.0.9", name: a.name, model: a.model)
+        #expect(DeviceMemory.merge(found: [stranger, moved], known: [a], selected: a).selected == moved)
+        #expect(DeviceMemory.merge(found: [a, b], known: [a, b], selected: a).selected == a)
+    }
+
+    @Test func aSamsungSeenUnderItsCastNameStaysChosen() {
+        let samsung = DeviceInfo(ip: a.ip, name: "Samsung Q80", model: "Samsung")
+        let r = DeviceMemory.merge(found: [samsung], known: [a], selected: a, alsoSeen: [a])
+        #expect(r.selected == samsung)
+    }
+
     @Test func firstSearchPicksTheFirstTV() {
         #expect(DeviceMemory.merge(found: [b, a], known: [], selected: nil).selected == b)
     }
