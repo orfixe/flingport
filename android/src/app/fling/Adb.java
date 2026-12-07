@@ -48,6 +48,25 @@ final class Adb {
 
     /** "ok" | "unauthorized" (accept the prompt on the TV) | "closed" (ADB off) | error text */
     static volatile String lastState = "?";
+    /** The TV lastState is about; null (no screen open): whichever answered last. */
+    private static String chosen;
+
+    /** Another TV is chosen: nothing is known about it yet, and a late answer of the last one isn't its. */
+    static synchronized void choose(String host) {
+        if (java.util.Objects.equals(chosen, host)) return;       // the screen was only built again
+        chosen = host;
+        lastState = "?";
+    }
+
+    private static synchronized void state(String host, String st) { if (chosen == null || chosen.equals(host)) lastState = st; }
+
+    /** The person left the TV that was being asked "Allow debugging?": the next one isn't asked for
+     *  it, and doesn't wait for the answer. */
+    void dropAsk() {
+        askNow = false;
+        Socket w = waiting;
+        if (w != null) try { w.close(); } catch (IOException ignored) {}
+    }
 
     private final Context ctx;
     private PrivateKey priv;
@@ -173,7 +192,7 @@ final class Adb {
     /** Same, on another adbd port (wireless debugging, a Tailscale port map). */
     synchronized Session connect(String host, int port) throws Exception {
         if (host != null && host.indexOf(':') >= 0) {
-            lastState = "closed";
+            state(host, "closed");
             throw new IOException("IPv6 ADB is not used");
         }
         // The TV's "Allow debugging?" only when the person asked for it (Check, LIVE): a prompt
@@ -186,7 +205,7 @@ final class Adb {
         }
         keys();
         Socket s = new Socket();
-        boolean ok = false;
+        boolean ok = false, asking = false;
         try {
             try {
                 // Numeric IPv4 host → IPv4 socket; never open an IPv6 path here
@@ -205,7 +224,7 @@ final class Adb {
                     } catch (IOException ignored) {}
                 }
                 if (!alt) {
-                    lastState = "closed";
+                    state(host, "closed");
                     throw new IOException("ADB is off on the TV");
                 }
             }
@@ -218,7 +237,7 @@ final class Adb {
             Msg m;
             while (true) {
                 try { m = read(in); } catch (java.net.SocketTimeoutException e) {
-                    lastState = "unauthorized";
+                    state(host, "unauthorized");
                     noPubkeyUntil.put(host, SystemClock.elapsedRealtime() + 300_000L);
                     throw new IOException("Accept the debugging prompt on the TV");
                 }
@@ -228,7 +247,7 @@ final class Adb {
                     javax.net.ssl.SSLSocket t;
                     try { t = AdbPair.wrap(AdbPair.tls(priv, pub), s, host, port); }
                     catch (IOException e) {                           // the TV doesn't know this key: pair first
-                        lastState = "unpaired";
+                        state(host, "unpaired");
                         throw new IOException(L.t("ТВ не знает этот телефон — выполните сопряжение по коду."));
                     }
                     s = t;
@@ -249,12 +268,12 @@ final class Adb {
                     // Public key → TV "Allow debugging?" dialog. Only once per quiet window.
                     send(o, AUTH, 3, 0, androidPubKey());
                     sentKey = true;
-                    lastState = "asking";                    // the TV now shows "Allow debugging?"
+                    state(host, "asking"); asking = true;                    // the TV now shows "Allow debugging?"
                     waiting = s;
                     s.setSoTimeout(askNow ? 90000 : 30000);
                     askNow = false;
                 } else {
-                    lastState = "unauthorized";
+                    state(host, "unauthorized");
                     noPubkeyUntil.put(host, SystemClock.elapsedRealtime() + 300_000L);
                     throw new IOException("Accept the debugging prompt on the TV");
                 }
@@ -262,12 +281,12 @@ final class Adb {
             waiting = null;
             noPubkeyUntil.remove(host);
             s.setSoTimeout(8000);
-            lastState = "ok";
+            state(host, "ok");
             ok = true;
             return new Session(s, in, o, Math.max(4096, Math.min(m.a1, MAX_PAYLOAD)));
         } finally {
             waiting = null;
-            if (!ok && "asking".equals(lastState)) lastState = "unauthorized";   // dropped or refused
+            if (!ok && asking && "asking".equals(lastState)) state(host, "unauthorized");   // dropped or refused
             if (!ok) try { s.close(); } catch (IOException ignored) {}
         }
     }
