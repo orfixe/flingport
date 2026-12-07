@@ -20,7 +20,7 @@ struct PanelLayoutTests {
 
     @Test func missingBlockComesBackAfterItsNeighbour() {
         let l = PanelLayout(preset: nil, order: ["cast", "tv", "modes", "volume", "keyboard"], hidden: [], tiles: 0, keys: "m").normalized()
-        #expect(l.order == ["cast", "tv", "apps", "modes", "volume", "keyboard"])
+        #expect(l.order == ["cast", "tv", "apps", "modes", "volume", "keyboard", "widgets"])
     }
 
     @Test func presets() {
@@ -31,6 +31,21 @@ struct PanelLayoutTests {
         #expect(PanelLayout.preset("big").keyScale == 1.25)
         #expect(PanelLayout.standard.tilesPerRow == 4)
         #expect(PanelLayout.standard.remoteOrder == ["tv", "apps", "modes", "volume", "keyboard"])
+    }
+
+    /// Above or below the remote, and in which order with the casting block.
+    @Test func partsOfThePanel() {
+        #expect(PanelLayout.standard.parts == ["cast", "remote", "widgets"])
+        #expect(PanelLayout.preset("big").parts == ["remote", "cast", "widgets"])
+        let top = PanelLayout.standard.moving("widgets", by: -9)
+        #expect(top.parts == ["widgets", "cast", "remote"])
+        #expect(top.castFirst)
+        #expect(PanelLayout.standard.moving("widgets", by: -2).parts == ["cast", "remote", "widgets"])
+        #expect(!top.remoteOrder.contains("widgets"))
+        // a layout stored before widgets existed keeps its preset
+        let old = PanelLayout(preset: "compact", order: ["cast", "tv", "modes", "volume", "apps", "keyboard"],
+                              hidden: [], tiles: 5, keys: "s")
+        #expect(old.normalized().preset == "compact")
     }
 
     @Test func moveAndToggle() {
