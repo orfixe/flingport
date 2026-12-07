@@ -164,7 +164,7 @@ final class Cast {
         if (n != tv) throw new IOException("another TV is chosen");
         closeNow();
         host = h;
-        sock = dial.open(() -> Tls.connect(h, 8009, false, 8000), () -> n == tv);
+        sock = dial.open(() -> Tls.connect(h, 8009, null, 8000), () -> n == tv);
         if (n != tv) { closeNow(); throw new IOException("another TV is chosen"); }
         out = new DataOutputStream(sock.getOutputStream());
         try {                                       // a real Cast device, no man in the middle

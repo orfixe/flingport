@@ -48,12 +48,12 @@ final class AdbPair {
 
     // ------------------------------------------------------------ the certificate (our ADB key)
 
-    private static volatile SSLContext tls;
+    private static final Map<RSAPublicKey, SSLContext> tls = new java.util.HashMap<>();   // a new key: its own context
 
     /** TLS with our ADB RSA key as the client certificate — the TV recognises the key it paired
      *  with; the TV's own certificate isn't checked (adb doesn't either: the pairing is the trust). */
     static synchronized SSLContext tls(PrivateKey priv, RSAPublicKey pub) throws Exception {
-        if (tls != null) return tls;
+        if (tls.containsKey(pub)) return tls.get(pub);
         X509Certificate cert = selfSigned(priv, pub);
         // adbd lists its known keys as "certificate authorities"; the stock key manager would then
         // offer nothing (PEER_DID_NOT_RETURN_A_CERTIFICATE) — always present our ADB key instead
@@ -74,7 +74,8 @@ final class AdbPair {
         };
         SSLContext c = SSLContext.getInstance("TLSv1.3");
         c.init(new javax.net.ssl.KeyManager[]{km}, new TrustManager[]{trustAll}, null);
-        return tls = c;
+        tls.put(pub, c);
+        return c;
     }
 
     /** TLS 1.3 over an open socket (the STLS step of a paired connection, or pairing itself). */

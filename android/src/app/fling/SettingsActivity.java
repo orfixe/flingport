@@ -415,10 +415,12 @@ public class SettingsActivity extends Activity {
     private void buildKeys() {
         section(L.t("Ключи и разрешения"));
         LinearLayout c = card();
+        c.addView(ui.row(L.t("Ключи телевизоров"), "tv_play", null, false, v -> KeysActivity.open(this)));   // the list, forget one, to a file and back
+        c.addView(ui.separator());
         c.addView(ui.row(L.t("Сбросить связь пульта"), "tv_plus", null, false, v -> confirmReset(
                 L.t("Сбросить связь пульта?"),
                 L.t("Flingport сделает новый ключ пульта и забудет связанные ТВ. Чтобы снова управлять телевизором, нажмите «Связать с ТВ» и введите код с его экрана."),
-                L.t("Сбросить"), () -> { Tls.resetIdentity(this); Atv.forgetAll(this); })));
+                L.t("Сбросить"), () -> Tls.resetIdentity(this))));
         c.addView(ui.separator());
         c.addView(ui.row(L.t("Новый ключ ADB"), "refresh", null, false, v -> confirmReset(
                 L.t("Сделать новый ключ ADB?"),
@@ -437,9 +439,16 @@ public class SettingsActivity extends Activity {
         c.addView(hint);
     }
 
-    private void confirmReset(String title, String message, String action, Runnable reset) {
+    private interface Reset { void run() throws java.io.IOException; }
+
+    private void confirmReset(String title, String message, String action, Reset reset) {
         ui.ask(this, title, message, null, new String[]{action, L.t("Отмена")}, new Runnable[]{() -> {
-            reset.run();
+            try { reset.run(); }
+            catch (java.io.IOException e) {              // nothing was changed: the repairs are on the keys' own screen
+                ui.ask(this, L.t("Не получилось"), e.getMessage(), null,
+                        new String[]{L.t("Открыть «Ключи телевизоров»"), L.t("Отмена")}, new Runnable[]{() -> KeysActivity.open(this), null});
+                return;
+            }
             // the main screen sees a new epoch and rebuilds: its sessions reconnect with the new keys
             prefs.edit().putInt("keys_epoch", prefs.getInt("keys_epoch", 0) + 1).apply();
             android.widget.Toast.makeText(this, L.t("Готово"), android.widget.Toast.LENGTH_SHORT).show();

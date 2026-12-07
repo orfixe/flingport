@@ -8,7 +8,6 @@ import android.os.SystemClock;
 import android.util.Base64;
 
 import java.io.DataInputStream;
-import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.math.BigInteger;
@@ -18,14 +17,13 @@ import java.net.URLEncoder;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.security.KeyFactory;
-import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.PrivateKey;
+import java.security.interfaces.RSAPrivateCrtKey;
 import java.security.interfaces.RSAPublicKey;
 import java.security.spec.PKCS8EncodedKeySpec;
-import java.security.spec.X509EncodedKeySpec;
+import java.security.spec.RSAPublicKeySpec;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -69,53 +67,64 @@ final class Adb {
     }
 
     private final Context ctx;
-    private PrivateKey priv;
-    private RSAPublicKey pub;
+    /** One ADB key: the phone's own comes first; the ones behind it (replaced by an import) are known to some TVs. */
+    private static final class Key { PrivateKey priv; RSAPublicKey pub; }
+    private List<Key> keys;
+    private int keysEpoch;
     private final Map<String, String[]> lookups = new java.util.concurrent.ConcurrentHashMap<>();   // title → {videoId, duration}
 
     Adb(Context ctx) { this.ctx = ctx; }
 
     // ------------------------------------------------------------ keys
 
-    private synchronized void keys() throws Exception {
-        File kf = new File(ctx.getFilesDir(), "adbkey"), pf = new File(ctx.getFilesDir(), "adbkey.pub.der");
-        if (priv != null && kf.exists()) return;                   // gone: Settings made a new key (resetKey)
-        KeyFactory f = KeyFactory.getInstance("RSA");
-        if (kf.exists() && pf.exists()) {
-            priv = f.generatePrivate(new PKCS8EncodedKeySpec(Files.readAllBytes(kf.toPath())));
-            pub = (RSAPublicKey) f.generatePublic(new X509EncodedKeySpec(Files.readAllBytes(pf.toPath())));
-            return;
+    /** From KeyVault; the first use ever makes one. Throws (KeyVault.Unavailable) when the kept ones
+     *  can't be opened: never a new one over them. */
+    private synchronized List<Key> keys() throws Exception {
+        int now = KeyVault.epoch;                                  // Settings made a new key, an import: read again
+        if (keys != null && keysEpoch == now) return keys;
+        List<byte[]> kept;
+        synchronized (Adb.class) {                                 // several screens, one new key
+            kept = KeyVault.need(ctx, b -> new ArrayList<>(b.adb));
+            if (kept.isEmpty()) {
+                KeyPairGenerator g = KeyPairGenerator.getInstance("RSA");
+                g.initialize(2048);
+                kept.add(g.generateKeyPair().getPrivate().getEncoded());
+                byte[] made = kept.get(0);
+                KeyVault.edit(ctx, b -> b.adb.add(made));
+                now = KeyVault.epoch;
+            }
         }
-        KeyPairGenerator g = KeyPairGenerator.getInstance("RSA");
-        g.initialize(2048);
-        KeyPair kp = g.generateKeyPair();
-        Files.write(kf.toPath(), kp.getPrivate().getEncoded());
-        Files.write(pf.toPath(), kp.getPublic().getEncoded());
-        priv = kp.getPrivate();
-        pub = (RSAPublicKey) kp.getPublic();
+        KeyFactory f = KeyFactory.getInstance("RSA");
+        List<Key> out = new ArrayList<>();
+        for (byte[] b : kept) {
+            Key k = new Key();
+            k.priv = f.generatePrivate(new PKCS8EncodedKeySpec(b));
+            RSAPrivateCrtKey r = (RSAPrivateCrtKey) k.priv;
+            k.pub = (RSAPublicKey) f.generatePublic(new RSAPublicKeySpec(r.getModulus(), r.getPublicExponent()));
+            out.add(k);
+        }
+        keysEpoch = now;
+        return keys = out;
     }
 
     /** Settings → Keys: forget this phone's ADB key; the next connection makes a new one and the
      *  TV asks "Allow debugging?" again (or Wireless debugging needs its code again). */
-    static void resetKey(Context ctx) {
-        //noinspection ResultOfMethodCallIgnored
-        new File(ctx.getFilesDir(), "adbkey").delete();
-        //noinspection ResultOfMethodCallIgnored
-        new File(ctx.getFilesDir(), "adbkey.pub.der").delete();
+    static void resetKey(Context ctx) throws IOException {
+        KeyVault.edit(ctx, b -> b.adb.clear());
+        KeyVault.dropOldFiles(ctx, "adbkey", "adbkey.pub.der");
         lastState = "?";
     }
 
     /** Pairs with the TV's "Pair device with pairing code" window (Wireless debugging). */
     void pair(String host, int port, String code) throws Exception {
-        keys();
-        byte[] k = androidPubKey();
-        AdbPair.pair(AdbPair.tls(priv, pub), host, port, code, k);
+        Key k = keys().get(0);
+        AdbPair.pair(AdbPair.tls(k.priv, k.pub), host, port, code, androidPubKey(k.pub));
         noPubkeyUntil.remove(host);
         lastState = "?";
     }
 
     /** Android's mincrypt RSAPublicKey struct, base64 + " name". */
-    private byte[] androidPubKey() {
+    private static byte[] androidPubKey(RSAPublicKey pub) {
         BigInteger n = pub.getModulus(), r32 = BigInteger.ONE.shiftLeft(32);
         int words = 64;
         BigInteger n0inv = n.mod(r32).modInverse(r32).negate().mod(r32);
@@ -203,7 +212,19 @@ final class Adb {
             if (SystemClock.elapsedRealtime() < quiet) allowPubkey = false;
             else noPubkeyUntil.remove(host);
         }
-        keys();
+        List<Key> ks = keys();
+        for (int i = 0; ; i++) {
+            try { return connect(host, port, ks, i, allowPubkey); }
+            catch (Unpaired e) { if (i + 1 >= ks.size()) throw e; }   // Wireless debugging takes one key per connection
+        }
+    }
+
+    /** Wireless debugging: the TV doesn't know the key offered. */
+    private static final class Unpaired extends IOException {
+        Unpaired() { super(L.t("ТВ не знает этот телефон — выполните сопряжение по коду.")); }
+    }
+
+    private Session connect(String host, int port, List<Key> ks, int tlsKey, boolean allowPubkey) throws Exception {
         Socket s = new Socket();
         boolean ok = false, asking = false;
         try {
@@ -233,40 +254,45 @@ final class Adb {
             DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(s.getInputStream(), 64 * 1024));
             OutputStream o = s.getOutputStream();
             send(o, CNXN, VERSION, MAX_PAYLOAD, "host::fling\0".getBytes(StandardCharsets.UTF_8));
-            boolean sentSig = false, sentKey = false;
+            int sigs = 0;
+            boolean sentKey = false, tls = false;
             Msg m;
             while (true) {
                 try { m = read(in); } catch (java.net.SocketTimeoutException e) {
                     state(host, "unauthorized");
                     noPubkeyUntil.put(host, SystemClock.elapsedRealtime() + 300_000L);
                     throw new IOException("Accept the debugging prompt on the TV");
+                } catch (javax.net.ssl.SSLException e) {              // TLS 1.3 says no to a key only here
+                    if (!tls) throw e;
+                    state(host, "unpaired");
+                    throw new Unpaired();
                 }
                 if (m.cmd == CNXN) break;
                 if (m.cmd == STLS) {                                 // paired (Wireless debugging): TLS with our key
                     send(o, STLS, STLS_VERSION, 0, null);
                     javax.net.ssl.SSLSocket t;
-                    try { t = AdbPair.wrap(AdbPair.tls(priv, pub), s, host, port); }
+                    try { t = AdbPair.wrap(AdbPair.tls(ks.get(tlsKey).priv, ks.get(tlsKey).pub), s, host, port); }
                     catch (IOException e) {                           // the TV doesn't know this key: pair first
                         state(host, "unpaired");
-                        throw new IOException(L.t("ТВ не знает этот телефон — выполните сопряжение по коду."));
+                        throw new Unpaired();
                     }
+                    tls = true;
                     s = t;
                     in = new DataInputStream(new java.io.BufferedInputStream(t.getInputStream(), 64 * 1024));
                     o = t.getOutputStream();
                     continue;
                 }
                 if (m.cmd != AUTH || m.a0 != 1) throw new IOException("unexpected adb reply");
-                if (!sentSig) {
+                if (sigs < ks.size()) {                             // each refused signature brings a new token
                     Cipher c = Cipher.getInstance("RSA/ECB/PKCS1Padding");
-                    c.init(Cipher.ENCRYPT_MODE, priv);
+                    c.init(Cipher.ENCRYPT_MODE, ks.get(sigs++).priv);
                     byte[] payload = new byte[SHA1_PREFIX.length + m.data.length];
                     System.arraycopy(SHA1_PREFIX, 0, payload, 0, SHA1_PREFIX.length);
                     System.arraycopy(m.data, 0, payload, SHA1_PREFIX.length, m.data.length);
                     send(o, AUTH, 2, 0, c.doFinal(payload));
-                    sentSig = true;
                 } else if (!sentKey && allowPubkey) {
                     // Public key → TV "Allow debugging?" dialog. Only once per quiet window.
-                    send(o, AUTH, 3, 0, androidPubKey());
+                    send(o, AUTH, 3, 0, androidPubKey(ks.get(0).pub));
                     sentKey = true;
                     state(host, "asking"); asking = true;                    // the TV now shows "Allow debugging?"
                     waiting = s;
