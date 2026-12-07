@@ -1,0 +1,112 @@
+/*
+ * The base styles modules rely on, from MagicMirror² 2.38.0 (css/main.css, commit f138f5b), MIT License,
+ * Copyright © Michael Teeuw and the MagicMirror² contributors: see licenses/MagicMirror.txt.
+ * Changed for Flingport: one card instead of a full-screen mirror, smaller type, system fonts.
+ * The --color-* variables are set by flingport.js for the dark and light theme.
+ */
+:root {
+  --font-primary: "Segoe UI Variable Text", "Segoe UI", -apple-system, Roboto, "Noto Sans";
+  --font-secondary: var(--font-primary);
+  --font-size: 14px;
+  --font-size-xsmall: 0.8rem;
+  --font-size-small: 1rem;
+  --font-size-medium: 1.2rem;
+  --font-size-large: 2.6rem;
+  --font-size-xlarge: 2rem;
+  --gap-body-top: 0px;
+  --gap-body-right: 0px;
+  --gap-body-bottom: 0px;
+  --gap-body-left: 0px;
+  --gap-modules: 0px;
+}
+
+* { box-sizing: border-box }
+
+html {
+  height: 100%;
+  background: transparent;
+  font-size: var(--font-size);
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+::-webkit-scrollbar { display: none }
+
+body {
+  margin: 0;
+  min-height: 100%;
+  height: 100%;
+  padding: 10px 14px;
+  overflow: hidden auto;
+  border-radius: 12px;
+  background: var(--color-background);
+  color: var(--color-text);
+  font-family: var(--font-primary), sans-serif;
+  font-weight: 400;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.dimmed { color: var(--color-text-dimmed) }
+.normal { color: var(--color-text) }
+.bright { color: var(--color-text-bright) }
+.xsmall { font-size: var(--font-size-xsmall); line-height: 1.275 }
+.small { font-size: var(--font-size-small); line-height: 1.25 }
+.medium { font-size: var(--font-size-medium); line-height: 1.225 }
+.large { font-size: var(--font-size-large); line-height: 1 }
+.xlarge { font-size: var(--font-size-xlarge); line-height: 1.1 }
+.thin { font-family: var(--font-secondary), sans-serif; font-weight: 300 }
+.light { font-family: var(--font-primary), sans-serif; font-weight: 300 }
+.regular { font-family: var(--font-primary), sans-serif; font-weight: 400 }
+.bold { font-family: var(--font-primary), sans-serif; font-weight: 700 }
+.align-right { text-align: right }
+.align-left { text-align: left }
+
+header {
+  text-transform: uppercase;
+  font-size: var(--font-size-xsmall);
+  border-bottom: 1px solid var(--color-text-dimmed);
+  line-height: 15px;
+  padding-bottom: 5px;
+  margin-bottom: 10px;
+  color: var(--color-text);
+}
+
+sup { font-size: 50%; line-height: 50% }
+.module.hidden { pointer-events: none }
+.no-wrap { white-space: nowrap; overflow: hidden; text-overflow: ellipsis }
+.pre-line { white-space: pre-line }
+.region { text-align: center }
+.region .container { display: flex; flex-direction: column }
+.region table { width: 100%; border-spacing: 0; border-collapse: separate }
+.region .flex { justify-content: center }
+.module img { max-width: 100% }
+
+/* The default clock draws its analog face with a white border in the element's own style */
+.clock .clock-circle { border-color: var(--color-text-bright) !important }
+
+/* Motion off: transitions and animations are at their end at once */
+.still *, .still *::before, .still *::after {
+  transition: none !important;
+  animation-duration: 0.001s !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+}
+
+#flingport-error {
+  display: block;
+  width: 100%;
+  padding: 6px 2px;
+  border: 0;
+  background: transparent;
+  color: var(--color-text-bright);
+  font: inherit;
+  line-height: 1.35;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+#flingport-error[hidden] { display: none }
+#flingport-error:focus-visible { outline: 2px solid var(--color-accent); border-radius: 6px }

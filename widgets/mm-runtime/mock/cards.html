@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>Widget preview</title>
+<style>
+body { margin: 0; display: flex; font: 13px sans-serif }
+div { width: 340px; padding: 10px; box-sizing: border-box; min-height: 100vh; background: #2a292e }
+div + div { background: #e6e3ea }
+iframe { display: block; border: 0; width: 320px; height: 40px }
+</style>
+<body><script>
+for (const dark of ["1", "0"]) {
+	const q = new URLSearchParams(location.search), box = document.createElement("div"), f = document.createElement("iframe");
+	q.set("dark", dark);
+	f.src = "/index.html?" + q;
+	box.append(f);
+	document.body.append(box);
+}
+addEventListener("message", (e) => {
+	for (const f of document.querySelectorAll("iframe")) {
+		if (f.contentWindow === e.source) f.style.height = Math.min(400, Math.max(40, e.data.resize)) + "px";
+	}
+});
+</script>
