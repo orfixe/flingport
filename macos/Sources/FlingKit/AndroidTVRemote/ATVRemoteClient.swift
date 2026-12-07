@@ -128,7 +128,7 @@ public actor ATVRemoteClient {
                 connection = try transportFactory(host, port)
             } else {
                 connection = ATVFramedConnection(host: host, port: port,
-                                                 identity: try store.loadIdentity())
+                                                 identity: try store.loadIdentity(for: host))
             }
         } catch {
             if replacedLiveSession { emit(.disconnected) }
@@ -148,6 +148,7 @@ public actor ATVRemoteClient {
                 }
                 started = try await handle(message, on: connection)
             }
+            store.sawTV(host, certificate: connection.serverCertificateDER, accepted: true)   // port: key vault
             isConnected = true
             connectedHost = host
             isOn = started ?? false
@@ -156,6 +157,9 @@ public actor ATVRemoteClient {
             emit(.powerChanged(isOn))
         } catch {
             ATVLog.shared.log("remote", "connect failed: \(error)")
+            if case ATVError.tlsHandshakeFailed = error {    // port: is another TV at this address now?
+                store.sawTV(host, certificate: connection.serverCertificateDER, accepted: false)
+            }
             if self.connection === connection {
                 teardown(emitDisconnected: replacedLiveSession)
             } else {

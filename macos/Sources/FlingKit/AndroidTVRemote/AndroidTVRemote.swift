@@ -124,7 +124,7 @@ public actor AndroidTVRemote {
     /// secret once. The TV clearing its side surfaces as a TLS failure on
     /// `connect`, which is the signal to re-pair.
     public nonisolated func hasPairing(host: String) -> Bool {
-        store.identityExists && store.pairedHosts().contains(host)
+        store.hasIdentity(for: host) && store.pairedHosts().contains(host)
     }
 
     /// When this returns, the TV is displaying a 6-hex-character PIN.
@@ -140,7 +140,7 @@ public actor AndroidTVRemote {
     public func finishPairing(pin: String) async throws {
         guard let pairing, let pairingHost else { throw ATVError.pairingNotStarted }
         try await pairing.finish(pin: pin)
-        store.recordPairedHost(pairingHost)
+        store.recordPairing(pairingHost)
         refusedAt[pairingHost] = nil
         droppedMarks.remove(pairingHost)
         self.pairing = nil
@@ -188,7 +188,7 @@ public actor AndroidTVRemote {
     /// Port: not marked paired, but worth one attempt — Flingport dropped the mark
     /// itself earlier, and the TV may trust this Mac all the same.
     public func mayTry(host: String) -> Bool {
-        store.identityExists && droppedMarks.contains(host) && !recentlyRefused(host)
+        store.hasIdentity(for: host) && droppedMarks.contains(host) && !recentlyRefused(host)
     }
 
     public func recentlyRefused(_ host: String) -> Bool {
@@ -204,7 +204,8 @@ public actor AndroidTVRemote {
 
     /// Port: the TLS refusal policy around `ATVRemoteClient.connect`.
     private func connectWithRetries(host: String) async throws -> Bool {
-        let waits = hasPairing(host: host) && !recentlyRefused(host) ? retryWaits : []
+        let wasPaired = hasPairing(host: host)
+        let waits = wasPaired && !recentlyRefused(host) ? retryWaits : []
         var waited = false
         var attempt = 0
         while true {
@@ -213,6 +214,9 @@ public actor AndroidTVRemote {
                 break
             } catch ATVError.tlsHandshakeFailed(let detail) {
                 if Task.isCancelled { throw ATVError.superseded }
+                // Port: the certificate it showed is another TV's (key vault): this address isn't
+                // the paired TV any more, and its pairing is kept for where it went.
+                if wasPaired, !hasPairing(host: host) { throw ATVError.notPaired }
                 let distrusted = countRefusal(host)
                 guard attempt < waits.count else {
                     guard distrusted || !store.pairedHosts().contains(host) else {

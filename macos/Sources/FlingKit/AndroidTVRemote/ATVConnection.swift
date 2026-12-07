@@ -10,6 +10,12 @@ protocol ATVTransporting: AnyObject, Sendable {
     func send(_ message: Data) async throws
     func receiveMessage() async throws -> Data
     func cancel()
+    /// Port: the TV's certificate from the TLS handshake (who answers at this address).
+    var serverCertificateDER: Data? { get }
+}
+
+extension ATVTransporting {
+    var serverCertificateDER: Data? { nil }
 }
 
 /// TLS transport carrying varint-length-framed protobuf messages — the wire

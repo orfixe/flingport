@@ -703,6 +703,7 @@ public final class AppState: ObservableObject {
         if let hub = netTV, isNetTVSelected { tvPaired = hub.ready; return }
         guard let atv, let host = selectedDevice?.ip else { tvPaired = false; return }
         tvPaired = atv.hasPairing(host: host)
+        followTV(atv, host)                          // port: a paired TV at a new address (Keys/)
     }
 
     /// Counterpart of `send` for the remote session: resolves the host, starts
