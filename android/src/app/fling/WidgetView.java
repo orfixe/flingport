@@ -90,7 +90,7 @@ final class WidgetView extends FrameLayout {
     }
 
     /** After seal(). Fails when the phone's web view is missing or switched off. */
-    WidgetView(Context c, WidgetPackage pkg, Collection<String> granted, Collection<String> hosts, WidgetStore.Data data, String boot,
+    WidgetView(Context c, WidgetPackage pkg, String site, Collection<String> granted, Collection<String> hosts, WidgetStore.Data data, String boot,
                WidgetRules.Runtime runtime, WidgetApi.Host host, Owner owner) {
         super(c);
         this.pkg = pkg;
@@ -98,7 +98,7 @@ final class WidgetView extends FrameLayout {
         this.runtime = runtime;
         this.host = host;
         this.owner = owner;
-        origin = WidgetRules.origin(pkg.name);
+        origin = WidgetRules.origin(site);
         page = origin + "/index.html";
         slop = ViewConfiguration.get(c).getScaledTouchSlop();
         api = new WidgetApi(granted, data, boot, host, this::send);

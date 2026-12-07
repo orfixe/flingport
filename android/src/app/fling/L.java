@@ -866,6 +866,7 @@ final class L {
         e("Открыть в Google Play", "Open in Google Play");
         e("Flingport закрылся с ошибкой, когда виджеты работали.", "Flingport closed with an error while the widgets were running.");
         e("Разрешить «%s» подключаться?", "Let “%s” connect?");
+        e("Удалить виджет «%s»?", "Remove “%s”?");
         e("Виджет остановился.", "The widget stopped.");
         e("Запустить", "Start");
         e("Выключить", "Turn off");
