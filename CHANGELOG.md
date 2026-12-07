@@ -203,6 +203,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - PC: Connect TV is a window of its own (in the panel's place its lower cards were cut off).
 - Android: pairing ADB by code crashed on Android 8–12 (it needs Android 12, and says so now); Back in the app list cleared nothing on Android 16.
 - Windows: the Cast-tab shortcut page says when no key could be taken, and the labels follow the key Windows gave after Esc.
+### Added
+
+- Android IR remote: 64 more TV code sets, 66 brands in all (Akai, Bush, Grundig, Hitachi, Insignia, JVC, Medion, Telefunken, Thomson, Vizio and others). Only codes recorded from at least two real remotes (Flipper-IRDB).
 
 ## [0.9.0] - 2026-11-30
 
