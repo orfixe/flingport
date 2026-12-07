@@ -978,7 +978,7 @@ class _Dialog(QDialog):
 class AddDialog(_Dialog):
     """What the module is and what it asks for; nothing is written before "Add"."""
 
-    def __init__(self, pkg: W.Package, old: dict | None, parent=None):
+    def __init__(self, pkg: W.Package, old: dict | None, parent=None, start: dict | None = None):
         super().__init__(parent, title_of(pkg.name) + (f" {pkg.version}" if pkg.version else ""),
                          "Обновить виджет" if old else "Добавить")
         import fling_settings as S
@@ -987,8 +987,9 @@ class AddDialog(_Dialog):
                                         "запускает, поэтому модуль может не работать.", 12, F.T.orange, wrap=True))
         self.body.addWidget(S.section("Виджет сможет:" if pkg.permissions else "Доступа к ТВ виджет не просит."))
         self.perms = self.ticks([(p, True) for p in pkg.permissions], PERMISSION_TEXT)
-        allowed = (old or {}).get("hosts", [])
-        hosts = [*allowed, *(h for h in pkg.hosts if h not in allowed)]
+        start = start or {}                           # a bundled module: what it needs is ticked already
+        allowed = (old or start).get("hosts", [])
+        hosts = [*allowed, *(h for h in pkg.hosts if h not in allowed and h not in start.get("skip", []))]
         self.hosts = {}
         if hosts:
             self.body.addWidget(S.note("Сайты, которые упоминает модуль. Отметьте, куда ему можно подключаться:", 11.5))
@@ -1165,10 +1166,11 @@ class WidgetsPage(QWidget):
     def add(self, path: str) -> dict | None:
         try:
             pkg = W.Package(W.read_package(path))
-            dlg = AddDialog(pkg, self.library.get(pkg.name), self.window())
+            start = W.bundled_start(path, "en" if F.LANG == "en" else "ru")
+            dlg = AddDialog(pkg, self.library.get(pkg.name), self.window(), start)
             if dlg.exec() != QDialog.DialogCode.Accepted:
                 return None
-            return self.library.install(pkg, *dlg.approved(), W.bundled_start(path, "en" if F.LANG == "en" else "ru"))
+            return self.library.install(pkg, *dlg.approved(), start)
         except W.WidgetError as e:
             self._refuse(str(e))
             return None
