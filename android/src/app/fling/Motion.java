@@ -169,13 +169,34 @@ final class Motion {
         t.setSelected(run);
     }
 
-    /** A ripple that fills at once with motion off. "Always" cannot help it: the system draws it. */
+    /** A ripple; with motion off the whole shape is tinted while pressed, and the ripple never hears of the
+     *  press (jumpToCurrentState() doesn't help: it starts at the next draw). "Always" cannot make it move
+     *  when the system's animations are off: the system draws it. */
     static Drawable ripple(Context c, int color, Drawable content, Drawable mask) {
+        final Paint tint = new Paint();
+        tint.setColorFilter(new android.graphics.PorterDuffColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN));
         return new RippleDrawable(ColorStateList.valueOf(color), content, mask) {
+            private boolean flat;
+
             @Override protected boolean onStateChange(int[] state) {
+                boolean was = flat, pressed = false;
+                for (int s : state) if (s == android.R.attr.state_pressed) pressed = true;
+                flat = pressed && !on(c);
+                if (flat) {
+                    state = state.clone();
+                    for (int i = 0; i < state.length; i++) if (state[i] == android.R.attr.state_pressed) state[i] = -android.R.attr.state_pressed;
+                }
                 boolean r = super.onStateChange(state);
-                if (!on(c)) jumpToCurrentState();
-                return r;
+                if (flat != was) invalidateSelf();
+                return r || flat != was;
+            }
+
+            @Override public void draw(Canvas cv) {
+                super.draw(cv);
+                if (!flat || mask == null) return;
+                cv.saveLayer(new android.graphics.RectF(getBounds()), tint);
+                mask.draw(cv);
+                cv.restore();
             }
         };
     }

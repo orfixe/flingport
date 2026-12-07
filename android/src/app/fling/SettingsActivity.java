@@ -155,6 +155,7 @@ public class SettingsActivity extends Activity {
             motionText();
         });
         c.addView(ui.iconRow("play", L.t("Анимации"), mv));
+        for (int i = 0; i < mv.getChildCount(); i++) mv.getChildAt(i).getLayoutParams().height = -1;   // one name takes two lines
         motionNote = ui.text("", 13, ui.fgA(0.5f), false);
         motionNote.setLineSpacing(0, 1.15f);
         c.addView(motionNote, ui.margins(Ui.lp(-1, -2), 12, 0, 12, 12));
