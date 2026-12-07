@@ -103,6 +103,7 @@ public class SettingsActivity extends Activity {
         buildAccent();
         buildBehaviour();
         buildYoutube();
+        buildClimate();
         buildKeys();
         buildLanguage();
         buildAbout();
@@ -407,6 +408,13 @@ public class SettingsActivity extends Activity {
                 restyle();
             }));
         }
+    }
+
+    // ------------------------------------------------------------ climate
+
+    private void buildClimate() {
+        section(L.t("Климат"));
+        card().addView(ui.row(L.t("Термостат и температура"), "gear", "Home Assistant", false, v -> ClimateActivity.open(this)));
     }
 
     // ------------------------------------------------------------ keys and permissions

@@ -941,7 +941,11 @@ final class L {
                 "Home Assistant blocked this phone after failed logins. Remove its address from ip_bans.yaml and restart Home Assistant.");
         e("Home Assistant просит подождать. Повторите через минуту.",
                 "Home Assistant asks to wait. Try again in a minute.");
-        e("Сохранённый токен не читается. Вставьте его ещё раз.", "The saved token can't be read. Paste it again.");
+        e("Сохранённый токен не открывается, например после переноса данных на другой телефон. Вставьте токен ещё раз.",
+                "The saved token can't be opened, for example after moving to another phone. Paste the token again.");
+        e("Токен не удалось сохранить или удалить: не хватает места или не отвечает хранилище ключей Android. Повторите ещё раз.",
+                "The token couldn't be saved or deleted: there's no space left, or Android's key storage doesn't answer. Try again.");
+        e("Термостат и температура", "Thermostat and temperature");
         // self-check (Guard)
         e("Эта копия Flingport изменена и не работает с ТВ.", "This copy of Flingport was modified and won't work with a TV.");
         e("Скачать Flingport с GitHub", "Get Flingport from GitHub");

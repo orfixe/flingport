@@ -16,7 +16,7 @@ enum Climate {
 }
 
 /// Port: the Climate window (fling_climate_ui.py, plus Shortcuts). ClimateWindow.show() opens it, from
-/// Settings and for flingport.climate.setup().
+/// Settings → Widgets and for flingport.climate.setup().
 @MainActor
 enum ClimateWindow {
     private static var window: NSWindow?

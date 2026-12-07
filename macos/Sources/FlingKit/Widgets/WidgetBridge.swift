@@ -13,6 +13,7 @@ public protocol WidgetProvider: AnyObject {
     /// The result is JSON-like (String, Int, Double, Bool, NSNull, arrays, dictionaries).
     /// Throw WidgetError to reject the page's promise with its message. The provider itself
     /// limits values and how often it sends them on.
+    /// `canSet` of a source: what the thermostat allows; the bridge turns it off for a widget without climate.set.
     func widgetCall(_ method: String, _ args: [String: Any]) async throws -> Any
     /// Set at registration. Call it with a new value (the same shape as "get") for
     /// `flingport.on("climate", …)`; only widgets with the read permission get it.
@@ -161,7 +162,18 @@ public final class WidgetBridge {
             throw WidgetError(Refusal.notSetUp)
         }
         if parts[1] != "get" { try limit(&sets) }
-        return WidgetScrub.value(try await p.widgetCall(parts[1], a.named))
+        return allowed(WidgetScrub.value(try await p.widgetCall(parts[1], a.named)))
+    }
+
+    /// {"configured", "sources"} as this widget may see it: nothing to change without climate.set.
+    func allowed(_ value: Any) -> Any {
+        guard !has(.climateSet), var d = value as? [String: Any], let sources = d["sources"] as? [[String: Any]] else { return value }
+        d["sources"] = sources.map { source -> [String: Any] in
+            var s = source
+            s["canSet"] = false
+            return s
+        }
+        return d
     }
 
     private func limit(_ r: inout WidgetRate) throws {
