@@ -46,6 +46,11 @@ extension ATVCertificateStore {
         removePairedHost(old)
     }
 
+    /// Another TV seems to be at this paired address.
+    func doubtPairing(_ host: String) {
+        if let vault { vault.doubt(host) } else { removePairedHost(host) }
+    }
+
     /// The TV at `host` showed its certificate and took ours, or refused it.
     func sawTV(_ host: String, certificate: Data?, accepted: Bool) {
         guard let vault, let certificate else { return }

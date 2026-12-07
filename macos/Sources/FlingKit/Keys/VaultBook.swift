@@ -103,6 +103,13 @@ struct VaultBook: Codable, Equatable, Sendable {
         place(i, at: new)
     }
 
+    /// Another TV seems to be at `host`. A TV whose certificate is known only loses the address: it
+    /// stays paired and is recognised wherever it is, here too. Without one only the mark goes.
+    mutating func doubt(_ host: String) {
+        guard let i = tvs.firstIndex(where: { $0.atv != nil && $0.addresses.contains(host) }) else { return }
+        if tvs[i].ids["atv"] != nil { tvs[i].dropAddress(host) } else { tvs[i].atv?.paired = false }
+    }
+
     /// Paired from this Mac with a code just now: its own certificate from here on.
     mutating func pairedHere(_ host: String) {
         setPaired(host, true)

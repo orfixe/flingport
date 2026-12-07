@@ -360,6 +360,23 @@ private final class RefusingTV: ATVTransporting, @unchecked Sendable {
         #expect(vault.tvs.first?.atv?.paired == true, "kept for where the TV went")
     }
 
+    /// The TV search saw the chosen TV at a new address: an imported certificate goes along.
+    @Test func aMovedPairingKeepsItsCertificate() async throws {
+        let dir = temporaryFolder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        var tv = pairedTV("192.0.2.10", atv: "one")
+        tv.atv = VaultTV.Remote(cert: Data([1]), pkcs8: Data([2]), paired: true)
+        let (vault, store) = try pairedStore(dir, tv)
+        let atv = AndroidTVRemote(store: store)
+        await atv.movePairing(from: "192.0.2.10", to: "192.0.2.77")
+        #expect(vault.importedRemote("192.0.2.77")?.cert == Data([1]))
+        #expect(atv.hasPairing(host: "192.0.2.77"))
+        #expect(!atv.hasPairing(host: "192.0.2.10"))
+        await atv.doubtPairing(host: "192.0.2.77")
+        #expect(!atv.hasPairing(host: "192.0.2.77"))
+        #expect(vault.tvs.first?.atv?.paired == true)
+    }
+
     @MainActor @Test func aMovedTVIsFollowed() async throws {
         let dir = temporaryFolder()
         defer { try? FileManager.default.removeItem(at: dir) }
