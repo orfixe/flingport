@@ -116,22 +116,22 @@ final class Samsung {
             }
             out.put(info);
             prefs.edit().putString("tvs", out.toString()).apply();
+            KeyVault.observe(ctx, info.optString("host"), info.optString("name"), "mac", mac);   // its permission comes along
         } catch (Exception ignored) {}
     }
 
     /** Settings → Keys shows "Forget TV permissions" only when some TV gave one. */
     static boolean hasTokens(Context ctx) {
-        for (String k : ctx.getSharedPreferences("samsung", Context.MODE_PRIVATE).getAll().keySet())
-            if (k.startsWith("token_")) return true;
-        return false;
+        return KeyVault.read(ctx, false, b -> {
+            for (KeyBook.Tv t : b.tvs) if (!t.samsung.isEmpty()) return true;
+            return false;
+        });
     }
 
     /** Settings → Keys: forget every TV's permission token; each TV asks "Allow?" again. */
-    static void forgetTokens(Context ctx) {
-        SharedPreferences p = ctx.getSharedPreferences("samsung", Context.MODE_PRIVATE);
-        SharedPreferences.Editor e = p.edit();
-        for (String k : p.getAll().keySet()) if (k.startsWith("token_")) e.remove(k);
-        e.apply();
+    static void forgetTokens(Context ctx) throws IOException {
+        KeyVault.edit(ctx, b -> { for (KeyBook.Tv t : b.tvs) t.samsung = ""; });
+        KeyVault.dropOld(ctx, "samsung", "token_", k -> true);
     }
 
     void forget(String h) {
@@ -273,24 +273,20 @@ final class Samsung {
     /** Flingport has this TV's permission token (it was allowed once). */
     boolean hasToken(String h) { return token(h) != null; }
 
-    /** The token is kept under the TV's MAC and its address: a TV whose address changed, or one
-     *  Flingport first saw without its MAC, still finds it. */
+    /** The token is the TV's (KeyBook: by its MAC), not the address's: a TV whose address changed
+     *  still finds it, another TV at the old address doesn't get it. */
     private String token(String h) {
         if (h == null) return null;
-        JSONObject e = entry(h);
-        String mac = e == null ? "" : e.optString("mac");
-        String t = mac.isEmpty() ? null : prefs.getString("token_" + mac, null);
-        if (t == null || t.isEmpty()) t = prefs.getString("token_" + h, null);
-        return t == null || t.isEmpty() ? null : t;
+        String t = KeyVault.read(ctx, "", b -> {
+            KeyBook.Tv tv = b.at(h);
+            return tv == null ? "" : tv.samsung;
+        });
+        return t.isEmpty() ? null : t;
     }
 
     private void saveToken(String h, String tok) {
         if (h == null || tok == null || tok.isEmpty() || tok.equals(token(h))) return;
-        JSONObject e = entry(h);
-        String mac = e == null ? "" : e.optString("mac");
-        SharedPreferences.Editor ed = prefs.edit().putString("token_" + h, tok);
-        if (!mac.isEmpty()) ed.putString("token_" + mac, tok);
-        ed.apply();
+        KeyVault.keep(ctx, b -> b.make(h).samsung = tok);
         Diag.log("samsung", "token saved");
     }
 
@@ -351,10 +347,14 @@ final class Samsung {
         String name = Base64.encodeToString("Fling (Android)".getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
         String q = "name=" + java.net.URLEncoder.encode(name, "UTF-8");
         String tok = token(h);
+        if (tok != null && !Tls.pinned(h, WS_TLS)) {          // no certificate known at this address: whose TV is it?
+            JSONObject i = info(h, 1500);
+            if (i != null) { remember(i); tok = token(h); }
+        }
         if (tok != null) q += "&token=" + java.net.URLEncoder.encode(tok, "UTF-8");
         Socket sock;
         if (tls) {
-            sock = Tls.connect(h, WS_TLS, false, timeoutMs);          // the TV's certificate is self-signed
+            sock = Tls.connect(h, WS_TLS, null, timeoutMs);           // the TV's certificate is self-signed
         } else {
             sock = new Socket();
             sock.connect(new InetSocketAddress(h, WS), timeoutMs);

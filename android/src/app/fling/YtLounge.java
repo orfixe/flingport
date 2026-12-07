@@ -28,15 +28,24 @@ final class YtLounge {
             GSESSION = Pattern.compile("\\[\"S\",\"([^\"]+)\""),
             EVENT_ID = Pattern.compile("\\[(\\d+),\\[\"");
 
-    private final SharedPreferences prefs;
+    private final Context ctx;
+    private final SharedPreferences prefs;                  // only this phone's id for YouTube; the TV's code is in KeyVault
     private String sid, gsession;
     private long aid = 0;
     private int ofs = 0;
 
-    YtLounge(Context c) { prefs = c.getSharedPreferences("yt-lounge", Context.MODE_PRIVATE); }
+    YtLounge(Context c) {
+        ctx = c.getApplicationContext();
+        prefs = c.getSharedPreferences("yt-lounge", Context.MODE_PRIVATE);
+    }
 
-    boolean paired() { return prefs.getString("screen", null) != null; }
-    String screenName() { return prefs.getString("name", null); }
+    private String kept(String key) {
+        String v = KeyVault.read(ctx, "", b -> b.yt.getOrDefault(key, ""));
+        return v.isEmpty() ? null : v;
+    }
+
+    boolean paired() { return kept("screen") != null; }
+    String screenName() { return kept("name"); }
 
     private String deviceId() {
         String id = prefs.getString("device", null);
@@ -55,17 +64,27 @@ final class YtLounge {
         }
         String screen = field(body, "screenId"), token = field(body, "loungeToken");
         if (screen == null || token == null) throw new IOException(L.t("Код не подошёл — проверьте его на экране ТВ."));
-        prefs.edit().putString("screen", screen).putString("token", token).putString("name", field(body, "name")).apply();
+        String name = field(body, "name");
+        KeyVault.edit(ctx, b -> {
+            b.yt.clear();
+            b.yt.put("screen", screen);
+            b.yt.put("token", token);
+            if (name != null) b.yt.put("name", name);
+        });
         sid = null;
     }
 
-    void forget() { prefs.edit().remove("screen").remove("token").remove("name").apply(); sid = null; }
+    void forget() {
+        KeyVault.keep(ctx, b -> b.yt.clear());
+        prefs.edit().remove("screen").remove("token").remove("name").apply();   // the copy of versions up to 0.10.9
+        sid = null;
+    }
 
     private void refreshToken() throws IOException {
-        String body = post(API + "/pairing/get_lounge_token_batch", form("screen_ids", prefs.getString("screen", "")));
+        String body = post(API + "/pairing/get_lounge_token_batch", form("screen_ids", String.valueOf(kept("screen"))));
         String token = field(body, "loungeToken");
         if (token == null) throw new IOException("lounge token");
-        prefs.edit().putString("token", token).apply();
+        KeyVault.edit(ctx, b -> b.yt.put("token", token));
     }
 
     private void connect() throws IOException {
@@ -79,7 +98,7 @@ final class YtLounge {
         f.put("magnaKey", "cloudPairedDevice");
         f.put("ui", "false");
         f.put("theme", "cl");
-        f.put("loungeIdToken", prefs.getString("token", ""));
+        f.put("loungeIdToken", String.valueOf(kept("token")));
         String body = post(API + "/bc/bind?RID=1&VER=8&CVER=1&auth_failure_option=send_error", form(f));
         Matcher m = SID.matcher(body), g = GSESSION.matcher(body);
         if (!m.find() || !g.find()) throw new IOException("lounge: no session");
@@ -104,7 +123,7 @@ final class YtLounge {
                 ofs++;
                 Map<String, String> q = new LinkedHashMap<>();
                 q.put("name", "Flingport");
-                q.put("loungeIdToken", prefs.getString("token", ""));
+                q.put("loungeIdToken", String.valueOf(kept("token")));
                 q.put("SID", sid);
                 q.put("AID", String.valueOf(aid));
                 q.put("gsessionid", gsession);

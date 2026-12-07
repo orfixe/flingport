@@ -126,7 +126,7 @@ final class Cast {
         if (connected && h.equals(host)) return;
         closeNow();
         host = h;
-        sock = Tls.connect(h, 8009, false, 8000);
+        sock = Tls.connect(h, 8009, null, 8000);
         out = new DataOutputStream(sock.getOutputStream());
         try {                                       // a real Cast device, no man in the middle
             sock.setSoTimeout(8000);

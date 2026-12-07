@@ -444,6 +444,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             prefs.edit().remove("tour_after_lang").apply();
             maybeSetup();
         }
+        KeysActivity.warn(this, ui);                                  // the TVs' keys don't open: say it, with the repairs
         discovery.start();
         AdbPair.start(this);                                          // Wireless debugging ports (mDNS)
         links.discover(() -> main.post(() -> onDevices(lastFound)));   // Samsung / LG TVs (SSDP) join the same list
@@ -1307,6 +1308,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (m == null) return null;
         if (m.equals(L.t("Устройство не выбрано")) || m.equals(L.t("Телевизор ещё не найден.")))
             return fix(L.t("Выбрать ТВ"), this::openPicker);
+        if (m.equals(KeyVault.Unavailable.message())) return fix(L.t("Исправить"), () -> KeysActivity.open(this));
         if (host == null || demo) return null;
         if (m.equals(L.t("ТВ не принимает пульт.")))
             return fix(L.t("Повторить"), this::reconnect, L.t("Связать заново"), this::pairAgain);
