@@ -23,6 +23,8 @@ import re
 import sys
 import time
 
+import fling_platform as P
+
 PKG = "app.fling.tv"
 APK = "tv-agent.apk"
 URI = "content://app.fling.tv.state/health"
@@ -250,7 +252,7 @@ class CursorFeed:
         import subprocess
         try:
             r = subprocess.run([self.adb_exe, "-s", self.serial, "forward", "tcp:0", "localabstract:fling-cursor"],
-                               capture_output=True, text=True, timeout=5,
+                               capture_output=True, text=True, timeout=5, env=P.tool_env(self.adb_exe),
                                creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             self.port = int((r.stdout or "0").strip() or 0)
             if not self.port:
@@ -300,7 +302,7 @@ class CursorFeed:
         if self.port:
             try:
                 subprocess.run([self.adb_exe, "-s", self.serial, "forward", "--remove", f"tcp:{self.port}"],
-                               capture_output=True, timeout=5, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                               capture_output=True, timeout=5, env=P.tool_env(self.adb_exe), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
             except Exception:
                 pass
             self.port = 0
@@ -342,7 +344,7 @@ class AgentLink:
     def _adb(self, *args):
         import subprocess
         return subprocess.run([self.adb_exe, "-s", self.serial, *args], capture_output=True, text=True,
-                              timeout=5, creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+                              timeout=5, env=P.tool_env(self.adb_exe), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 
     def open(self, timeout: float = 2.0) -> bool:
         import json
