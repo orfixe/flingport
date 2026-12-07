@@ -59,6 +59,7 @@ func tr<S: StringProtocol>(_ s: S) -> String {
         MediaTVRU.exact,
         TVHelperRU.exact,
         TVTweaksRU.exact,
+        ClimateRU.exact,
         LayoutRU.exact,
         MotionRU.exact,
         KeysRU.exact,

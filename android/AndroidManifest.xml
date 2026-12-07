@@ -87,6 +87,13 @@
             android:exported="false"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
 
+        <!-- Home Assistant's address and token, and what the Climate widget shows from it -->
+        <activity
+            android:name=".ClimateActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize|stateHidden"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+
         <!-- LIVE: the TV screen over scrcpy with a mini remote on top -->
         <activity
             android:name=".LiveActivity"
