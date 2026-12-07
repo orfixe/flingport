@@ -281,12 +281,15 @@ class Voice:
 
     def panel_hidden(self) -> None:
         """Nobody sees that the microphone is on: it goes off. A download goes on."""
+        asked = len(self.com.questions)
         self.com.questions = [q for q in self.com.questions if q[0] is not self]
         if self.state == "ask":
             self.state = ""
         elif self.state in ("listen", "hear"):
             self.cancel()
             self.com.clear()
+        if len(self.com.questions) != asked:
+            self.com.changed.emit()              # else the panel opens with a question whose Yes does nothing
 
     def _quiet(self) -> None:
         rec, self.rec = self.rec, None
