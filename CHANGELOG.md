@@ -14,6 +14,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Fixed
 - PC: while something played, a panel higher than the screen changed its size many times a second and kept a processor core busy. It happened most easily with a widget on the panel. Android and macOS are the same as 0.10.10 but for the version number.
+- PC: YouTube on a TV box that had slept showed the end of the video as the time, and it stood still. The time is now counted by YouTube's own clock. Right after Flingport starts it may be missing until the video is paused, moved or changed.
 
 ## [0.10.10] - 2026-12-07
 
