@@ -32,6 +32,8 @@ Code name: Supernova. Nothing in it was tried on a real TV or a real thermostat:
 ### Fixed
 - PC: the open panel no longer twitches every few seconds while it refreshes in the background (mostly seen with browser tabs hidden).
 - Choosing another TV ends what belonged to the last one: its connection, pairing, pending volume, typed text and late answers no longer reach the new TV. A scene and the sleep timer stay with the TV they were started on. macOS: from upstream Fling #15 and #16.
+- macOS: the Settings window opened as high as its tab bar, with no settings to see (seen on macOS 27).
+- macOS: a panel higher than the screen scrolls; its top was cut off. Over the remote's keys the wheel still moves around the TV.
 - macOS: a TV that doesn't answer no longer hangs the remote, and a dropped connection is not taken for a refused pairing (upstream #15, #16).
 - macOS: ⌘⇧C and ⌘. work in Flingport's own windows, holding a key doesn't repeat seeking, and the permission ⌘⇧C needs is offered in place (upstream #15, #17).
 - PC: one damaged scene no longer breaks the scenes menu. Android: one unreadable entry in the TV list, recent links or tiles no longer takes the others along.
