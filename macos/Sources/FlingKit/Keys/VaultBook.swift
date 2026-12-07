@@ -127,12 +127,19 @@ struct VaultBook: Codable, Equatable, Sendable {
             // other Flingport knew it by another of its MACs.
             if accepted, tvs[here].atv?.cert != nil, known == nil || known == here {
                 if TVIDs.compare(tvs[here].ids, ids) == .different { tvs[here].ids = ids } else { tvs[here].learn(ids) }
+                tvs[here].atv?.paired = true
                 return
             }
-            if known == here { tvs[here].learn(ids); return }
+            if known == here {
+                tvs[here].learn(ids)
+                if accepted { tvs[here].atv?.paired = true }
+                return
+            }
             let match = TVIDs.compare(tvs[here].ids, ids)
             if match == .unknown, known == nil {
-                if accepted { tvs[here].learn(ids) }         // refused: it may be any TV
+                guard accepted else { return }               // refused: it may be any TV
+                tvs[here].learn(ids)
+                tvs[here].atv?.paired = true
                 return
             }
             tvs[here].dropAddress(host)                      // another TV took this address
