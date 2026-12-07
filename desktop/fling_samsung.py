@@ -47,6 +47,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from PyQt6.QtCore import QObject, QTimer, QUrl, pyqtSignal
 
+import fling_keys as KV              # the key vault: Samsung tokens, LG keys
 import fling_nettv as NT            # LG, Roku, Philips, Panasonic: their own network remotes
 import fling_platform as P
 
@@ -566,7 +567,7 @@ class SamsungRemote(QObject):
         self._tried_plain = plain
         name = base64.b64encode(P.CLIENT_NAME.encode()).decode()
         q = {"name": name}
-        tok = self.tokens.get(tv.get("mac") or tv["ip"])
+        tok = KV.fetch(self.tokens, tv)
         if tok:
             q["token"] = tok
         scheme, port = ("ws", WS_PORT) if plain else ("wss", WS_PORT_TLS)
@@ -604,7 +605,7 @@ class SamsungRemote(QObject):
         # A TV with the TLS port (or one that already gave Flingport a token) must stay on TLS: the
         # plain port 8001 carries no token, so falling back there on a slow answer (a video
         # playing) put a new "Allow?" on the TV every time. Retry TLS once instead.
-        tls_tv = bool(tv and (tv.get("tls") or self.tokens.get(tv.get("mac") or tv.get("ip") or "")))
+        tls_tv = bool(tv and (tv.get("tls") or KV.fetch(self.tokens, tv)))
         if tv and tls_tv:
             if not getattr(self, "_tls_retry", False):
                 self._tls_retry = True
@@ -652,7 +653,7 @@ class SamsungRemote(QObject):
             self._wait_timer.stop()
             tok = data.get("token") if isinstance(data, dict) else None
             if tok and self.tv:
-                self.tokens[self.tv.get("mac") or self.tv["ip"]] = str(tok)
+                KV.put(self.tokens, self.tv, str(tok))
                 self._save_tokens()
             self._tls_retry = False
             self._set("ready")
@@ -962,12 +963,11 @@ class Hub(QObject):
         super().__init__()
         self.state = state
         conf = state.conf.setdefault("samsung", {})
-        conf.setdefault("tokens", {})
         conf.pop("layout", None)       # the old TV only / extend / duplicate choice: that's Win+P's now
         self.conf = conf
         self.bridge = _Bridge()
         self.server = FileServer()
-        self.samsung = SamsungRemote(conf["tokens"], self._save)
+        self.samsung = SamsungRemote(KV.store(conf, "tokens"), self._save)
         # LG, Roku, Philips, Panasonic: one remote per system; LG's key lives in the same settings
         self.net = NT.make_remotes(conf, self._save)
         for r in self.net.values():
@@ -1011,10 +1011,8 @@ class Hub(QObject):
         r = self._net()
         return r if r is not None else self.samsung
 
-    def forget_permissions(self):
-        """Settings: every TV asks on its screen again (Samsung's tokens, LG's keys)."""
-        self.conf.setdefault("tokens", {}).clear()
-        self.conf.setdefault("webos_keys", {}).clear()
+    def reconnect(self):
+        """Settings → Keys changed the Samsung tokens / LG keys: every session starts again with them."""
         self.samsung.close()
         for r in self.net.values():
             r.close()
