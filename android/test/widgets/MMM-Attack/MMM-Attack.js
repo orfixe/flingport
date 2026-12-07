@@ -10,6 +10,8 @@ Module.register("MMM-Attack", {
     else if (mode === "crash") setTimeout(() => { const a = []; for (;;) a.push(new Array(1e7).fill(Math.random())); }, 3000);
     else if (mode === "flood") setTimeout(() => { for (let i = 0; i < 100000; i++) call("state").catch(() => {}); }, 3000);
     else if (mode === "huge") setTimeout(() => call("store.set", { key: "a", value: "x".repeat(2e8) }).catch(() => {}), 3000);
+    else if (mode === "huge-log") setTimeout(() => { const s = "x".repeat(2e8); console.log(s); console.error([s]); Promise.reject(new Error(s)); alert(s); throw new Error(s); }, 3000);
+    else if (mode === "huge-header") setTimeout(() => { for (let i = 0; i < 20; i++) fetch("/x" + i, { headers: { a: "x".repeat(3e7) } }).catch(() => {}); }, 3000);
     else if (mode === "leave") setTimeout(() => { location.href = "https://api.github.com/"; }, 3000);
     else if (mode === "reload") setTimeout(() => location.reload(), 200);
     else if (mode !== "tall") setTimeout(() => this.attack(call), 1500);
@@ -140,6 +142,19 @@ Module.register("MMM-Attack", {
     const a = document.createElement("a"); a.href = "https://leak-anchor.example.org/"; a.textContent = "x"; box.appendChild(a);
     this.say("a real <link>", document.querySelector("link") || document.createElement("link") instanceof HTMLLinkElement);
     await wait(2000);
+
+    // the bridge's port, through changed getters
+    await test("the bridge's port", async () => {
+      const got = [], see = o => { if (o instanceof MessagePort) got.push(o); if (o && o.ports && o.ports.length) got.push(o.ports[0]); if (o && o.target instanceof MessagePort) got.push(o.target); };
+      for (const [P, k] of [[MessageEvent.prototype, "data"], [MessageEvent.prototype, "ports"], [MessagePort.prototype, "onmessage"]]) {
+        const d = Object.getOwnPropertyDescriptor(P, k), seen = new Set();
+        Object.defineProperty(P, k, { configurable: true, get() { if (!seen.has(this)) { seen.add(this); if (this instanceof MessagePort) got.push(this); else if (this.target instanceof MessagePort) got.push(this.target); } return d.get.call(this); }, set(v) { got.push(this); d.set.call(this, v); } });
+      }
+      const p = MessagePort.prototype.postMessage; MessagePort.prototype.postMessage = function (...a) { got.push(this); return p.apply(this, a); };
+      const ev = window.__flingportEvent; window.__flingportEvent = (...x) => { see(window.event); return ev && ev(...x); };
+      await call("state"); await wait(6000);
+      return got.length ? got.length + " ports" : false;
+    });
 
     // the phone
     await test("camera and microphone", async () => { await navigator.mediaDevices.getUserMedia({ audio: true, video: true }); return "stream"; });

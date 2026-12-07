@@ -864,6 +864,7 @@ final class L {
         e("Файлы виджета повреждены.", "The widget's files are damaged.");
         e("Для виджетов нужен Android System WebView 72 или новее.", "Widgets need Android System WebView 72 or newer.");
         e("Открыть в Google Play", "Open in Google Play");
+        e("Flingport закрылся с ошибкой, когда виджеты работали.", "Flingport closed with an error while the widgets were running.");
         e("Виджет остановился.", "The widget stopped.");
         e("Запустить", "Start");
         e("Выключить", "Turn off");
