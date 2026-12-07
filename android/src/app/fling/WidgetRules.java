@@ -171,6 +171,9 @@ final class WidgetRules {
         return path.startsWith(own) ? p.file(path.substring(own.length())) : null;
     }
 
+    /** The page's own background (assets/mm/runtime/flingport.js, DARK and LIGHT): its card has the same. */
+    static final int PAGE_DARK = 0xFF1D1C20, PAGE_LIGHT = 0xFFF7F5FA;
+
     static final String READY = "/.flingport/ready";
 
     /** The first script of the page (assets/mm-bridge/bridge.js): no module code runs before it. */
