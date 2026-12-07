@@ -184,8 +184,8 @@ class Copy(Base):
         cmd = [r"C:\Program Files\Fling\Fling.exe", "mcp"]
         got = {n: t for n, t, _ in M.setups(cmd)}
         for n in ("Claude Desktop", "Cursor", "LM Studio"):
-            self.assertEqual(json.loads(got[n]), {"mcpServers": {"flingport": {"command": cmd[0], "args": ["mcp"]}}})
-        self.assertEqual(got["Claude Code"], r'claude mcp add --scope user flingport -- "C:\Program Files\Fling\Fling.exe" mcp')
+            self.assertEqual(json.loads(got[n]), {"mcpServers": {"flingport": {**({"type": "stdio"} if n == "Cursor" else {}), "command": cmd[0], "args": ["mcp"]}}})
+        self.assertEqual(got["Claude Code"], r'claude mcp add --transport stdio --scope user flingport -- "C:\Program Files\Fling\Fling.exe" mcp')
 
     def test_switch_and_copy(self):
         import fling_settings as S

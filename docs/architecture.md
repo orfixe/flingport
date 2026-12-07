@@ -42,6 +42,7 @@ Larger features live in their own modules; `fling_app.py` only calls into them t
 | `fling_phrases.py` | Typed and spoken commands in Russian and English by rules, without a model |
 | `fling_command.py` | The panel's command line: typed command, one line about what was done, Undo, questions |
 | `fling_ai.py`, `fling_ai_ui.py` | Commands the rules don't understand: a model (Claude, OpenRouter, LM Studio) that may call the actions; its Settings page |
+| `fling_voice.py` | the microphone of the command line: downloads the speech model after a yes, records at 16 kHz, recognises in a process of its own (`Fling.exe hear ru`) |
 | `fling_mcp.py` | `fling mcp`: an MCP server over the same actions for other programs; passes calls to the running Flingport |
 | `fling_media.py` | Formats, queues, playlists, slideshows, subtitles, resume and recent casts |
 | `fling_tools.py` | Registry of outside tools (adb, scrcpy): detection, choice in `tools.json`, verified install |

@@ -15,6 +15,7 @@ APP="$HOME/.local/share/fling/fling_app.py"
 PY="$HOME/.local/share/fling/venv/bin/python"
 case "${1:-}" in
   mcp) exec "$PY" "$APP" mcp ;;                      # stdin and stdout belong to the program that started it
+  hear) exec "$PY" "$APP" hear "${2:-}" ;;           # Flingport's own speech recogniser (fling_voice.py)
   tui) shift; exec "$HOME/.local/bin/fling-tui" "$@" ;;
   -h|--help) sed -n "s/^#   fling/fling/p" "$0"; exit ;;
 esac

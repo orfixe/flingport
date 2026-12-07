@@ -232,12 +232,13 @@ def setups(command: list[str]) -> list[tuple[str, str, str]]:
     """(program, text to copy, where it goes) for each program; `command` starts `fling mcp`."""
     entry = {"command": command[0], "args": command[1:]}
     js = json.dumps({"mcpServers": {"flingport": entry}}, ensure_ascii=False, indent=2)
+    typed = json.dumps({"mcpServers": {"flingport": {"type": "stdio", **entry}}}, ensure_ascii=False, indent=2)     # Cursor's table asks for it
     line = " ".join(f'"{x}"' if " " in x or "\\" in x else x for x in command)
     return [
         ("Claude Desktop", js, "Claude Desktop: Settings → Developer → Edit Config. Вставьте в открывшийся файл "
                                "claude_desktop_config.json, сохраните и перезапустите Claude Desktop."),
-        ("Claude Code", f"claude mcp add --scope user flingport -- {line}", "Claude Code: вставьте эту строку в терминал и нажмите Enter."),
-        ("Cursor", js, "Cursor: вставьте в файл .cursor/mcp.json в вашей домашней папке и перезапустите Cursor."),
+        ("Claude Code", f"claude mcp add --transport stdio --scope user flingport -- {line}", "Claude Code: вставьте эту строку в терминал и нажмите Enter."),
+        ("Cursor", typed, "Cursor: вставьте в файл .cursor/mcp.json в вашей домашней папке и перезапустите Cursor."),
         ("LM Studio", js, "LM Studio: вкладка Program → Install → Edit mcp.json. Вставьте и сохраните."),
     ]
 

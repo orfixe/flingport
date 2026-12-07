@@ -23,6 +23,7 @@ F = None                         # the fling_app module (bind)
 
 NOT_UNDERSTOOD = "Не понял команду, поэтому ничего не сделано."
 NO_AI = "Не понял команду, поэтому ничего не сделано. Сложные команды понимает ИИ, но он не настроен."
+OFF_HEARD = "Услышал только «выключи». Выключить ТВ?"
 WORKING, THINKING = "Выполняю…", "Думаю…"
 # what the examples menu offers: every one of them is understood without a model (tests/test_command.py)
 EXAMPLES = {"ru": ("тише", "громкость 20", "пауза", "перемотай вперёд на 2 минуты", "включи ютуб", "выключи через 30 минут",
@@ -56,24 +57,34 @@ class Commander(QObject):
         self.cmd: AC.Command | None = None       # under way, or the last one (for its Undo)
         self.busy = False
         self.text, self.kind = "", ""            # the line under the field; kind: work · ok · error · hint
+        self.heard = ""                          # the command was spoken: what was understood
         self.note = ""                           # what the model used
         self.fix: tuple | None = None            # (button, page to open; "" is Settings → Commands and AI)
         self.undo_steps: list = []
         self.questions: list = []                # (command, question, reply)
         self._window = None
+        self.voice = F.VO.Voice(self)
         state.changed.connect(self._other_tv)
 
     # --- a command
-    def submit(self, text: str) -> None:
+    def submit(self, text: str, heard: bool = False) -> None:
         text = " ".join((text or "").split())
         if not text or self.busy:
             return
+        if self.voice.active:
+            self.voice.cancel()
+        self.heard = text if heard else ""
         steps = PH.parse(text, names(self.runner.link) if self.s.device else PH.Names(tvs=[n for n, _ in self.runner.link.tv_names()]))
         if steps is None:
             if AIU.settings_of(self.s).ready:
                 return self._think(text)
             return self._say("hint", F.tr(NO_AI), fix=("Настроить ИИ…", ""))
-        self.run(self.runner.command("person", text), steps)
+        cmd = self.runner.command("person", text)
+        if heard and steps == [("tv_power", {"on": False})] and not any(w in text.casefold() for w in ("тв", "тел", "tv", "t.v", "t. v", "tel")):
+            # "выключи" alone can be what was left of "выключи звук"
+            self._say("", "")
+            return self._ask(self.voice, F.tr(OFF_HEARD), lambda yes: yes and not self.busy and self.run(cmd, steps))
+        self.run(cmd, steps)
 
     # --- the model: it thinks on a thread of its own, every action runs here
     def _think(self, text: str) -> None:
@@ -155,9 +166,12 @@ class Commander(QObject):
 
     def undo(self) -> None:
         if self.undo_steps and not self.busy:
+            self.heard = ""
             self.run(self.runner.command("person"), self.undo_steps)
 
     def cancel(self) -> None:
+        if self.voice.active:
+            return self.voice.cancel()
         if self.busy and self.cmd:
             self.cmd.cancel()
             if self.cmd.origin == "model":       # its answer may take a while to come: nobody waits for it
@@ -167,14 +181,14 @@ class Commander(QObject):
 
     def clear(self) -> None:
         """The line goes; a command under way stays."""
-        if not self.busy:
-            self.undo_steps = []
+        if not self.busy and not self.voice.active:
+            self.undo_steps, self.heard = [], ""
             self._say("", "")
 
     def told(self, text: str, res: AC.Result) -> None:
         """What another program did (fling_mcp): said here too, unless the person's own command is under way."""
-        if not self.busy:
-            self.undo_steps = []
+        if not self.busy and not self.voice.active:
+            self.undo_steps, self.heard = [], ""
             self._say("ok" if res.ok else "error", text)
 
     def _say(self, kind, text, note="", fix=None) -> None:
@@ -307,6 +321,13 @@ class CommandBar(QWidget):
         self.edit.returnPressed.connect(self._enter)
         self.edit.hide()
         row.addWidget(self.open_btn, 1); row.addWidget(self.edit, 1)
+        self.b_mic = _button("", lambda: None)
+        self.b_mic.setFixedSize(34, 26)
+        self.b_mic.setToolTip("Сказать команду: нажмите и говорите")
+        self.b_mic.setAccessibleName(F.tr("Сказать команду: нажмите и говорите"))
+        self.b_mic.pressed.connect(self.com.voice.press)
+        self.b_mic.released.connect(self.com.voice.release)
+        row.addWidget(self.b_mic)
         v.addLayout(row)
         self.line = _text_label(11, T.fg_a(0.7))
         v.addWidget(self.line)
@@ -330,6 +351,8 @@ class CommandBar(QWidget):
 
     # --- the field
     def open(self, text: str = "") -> None:
+        if not text and self.com.kind == "hint":
+            text = self.com.heard                # heard wrong: it is there to correct
         self.open_btn.hide()
         self.edit.show()
         if text:
@@ -377,11 +400,14 @@ class CommandBar(QWidget):
     def sync(self) -> None:
         com, T = self.com, F.T
         q = com.question
-        F.set_verbatim(self.line, F.typo_ru(q or com.text))
+        said = f"«{com.heard}»" if F.LANG != "en" else f"“{com.heard}”"
+        F.set_verbatim(self.line, F.typo_ru(q or (said + "\n" if com.heard and com.text else "") + com.text))
+        on = com.voice.state == "listen"
+        self.b_mic.setIcon(F.glyph("mic", 14, T.red if on else T.on_tonal))
         self.line.setStyleSheet(f"color:{F.Theme.css(T.red if com.kind == 'error' and not q else T.fg_a(0.8))};background:transparent")
         self.line.setVisible(bool(q or com.text))
         self.b_yes.setVisible(bool(q)); self.b_no.setVisible(bool(q))
-        self.b_cancel.setVisible(com.busy and not q)
+        self.b_cancel.setVisible((com.busy or com.voice.active) and not q)
         self.b_undo.setVisible(bool(com.undo_steps) and not com.busy and not q)
         self.b_examples.setVisible(com.kind == "hint" and not q)
         self.b_fix.setText(com.fix[0] if com.fix else "")
@@ -390,10 +416,12 @@ class CommandBar(QWidget):
         self.note.setVisible(bool(com.note) and not q)
         self.keys.setVisible(any(not b.isHidden() for b in (self.b_yes, self.b_cancel, self.b_undo, self.b_examples, self.b_fix)))
         self._gone.stop()
-        if com.text and not com.busy and not q:
+        if com.text and not com.busy and not com.voice.active and not q:
             self._gone.start()
 
     def event(self, e):
+        if e.type() == QEvent.Type.Hide:
+            self.com.voice.panel_hidden()
         if e.type() in (QEvent.Type.Show, QEvent.Type.Hide) and self.com.questions:
             QTimer.singleShot(0, self.com.show_question)         # the question follows: here or in its window
         return super().event(e)
@@ -402,7 +430,7 @@ class CommandBar(QWidget):
 EN = [
     (NOT_UNDERSTOOD, "I didn't understand this command, so nothing was done."), (WORKING, "Working on it…"),
     (NO_AI, "I didn't understand this command, so nothing was done. An AI understands complex commands, but it isn't set up."),
-    (THINKING, "Thinking…"), ("Настроить ИИ…", "Set up the AI…"), ("Настройки ИИ…", "AI settings…"),
+    (OFF_HEARD, "I only heard “turn off”. Turn off the TV?"), (THINKING, "Thinking…"), ("Настроить ИИ…", "Set up the AI…"), ("Настройки ИИ…", "AI settings…"),
     ("ИИ: токенов — %s", "AI: tokens — %s"),
     ("Напишите команду: «тише», «включи ютуб»…", "Type a command: “quieter”, “open youtube”…"),
     ("Команда, затем Enter", "A command, then Enter"),

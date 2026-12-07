@@ -26,6 +26,10 @@ license; the full license texts come with each package (in the Windows setup: in
 | [jsonschema, jsonschema-specifications, referencing](https://github.com/python-jsonschema), [rpds-py](https://github.com/crate-py/rpds), [PyJWT](https://github.com/jpadilla/pyjwt) (for mcp) | required by the package | MIT |
 | [python-multipart](https://github.com/Kludex/python-multipart) (for mcp) | required by the package | Apache-2.0 |
 | [pywin32](https://github.com/mhammond/pywin32) (for mcp) | Windows handles | PSF-2.0 |
+| [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | spoken commands become text on this computer | Apache-2.0 |
+| [ONNX Runtime](https://github.com/microsoft/onnxruntime) (inside sherpa-onnx) | runs the speech model | MIT |
+| [vosk-model-ru 0.54](https://huggingface.co/alphacep/vosk-model-ru) (not in the installer: downloaded when the microphone is first used) | Russian speech | Apache-2.0 |
+| [Moonshine tiny, English](https://github.com/moonshine-ai/moonshine) (not in the installer: downloaded when the microphone is first used) | English speech | MIT |
 | [python-lz4](https://github.com/python-lz4/python-lz4) | reading Firefox's session file | BSD-3-Clause |
 | [Android platform-tools](https://developer.android.com/tools/releases/platform-tools) (adb) | ADB | [Android SDK License](https://developer.android.com/studio/terms) (the binaries; adb's source is Apache-2.0) |
 | [scrcpy](https://github.com/Genymobile/scrcpy) | LIVE: the TV screen and the mouse | Apache-2.0 |

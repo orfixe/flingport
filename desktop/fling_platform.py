@@ -1639,12 +1639,11 @@ def force_foreground(win_id) -> bool:
 # ---------------------------------------------------------------- microphone (voice search: 8 kHz, 16-bit, mono PCM)
 
 class _Resampler:
-    """int16 interleaved PCM at any rate / channel count → 8 kHz mono, linear
+    """int16 interleaved PCM at any rate / channel count → 8 kHz (or `out`) mono, linear
     interpolation with the fractional position carried across blocks."""
-    OUT = 8000
 
-    def __init__(self, rate: int, channels: int):
-        self.step = rate / self.OUT
+    def __init__(self, rate: int, channels: int, out: int = 8000):
+        self.step = rate / out
         self.ch = channels
         self.pos = 0.0          # read position (in input frames) relative to the current block
         self.prev = 0           # last sample of the previous block
@@ -1691,43 +1690,44 @@ class MicRecorder:
             return None
         return "Нет parecord/pw-record для записи микрофона."
 
-    def start(self, on_chunk) -> None:
+    def start(self, on_chunk, hz: int = 8000) -> None:
+        """8 kHz is what the TV's voice search takes; speech recognition here needs 16 (fling_voice)."""
         if IS_WIN or IS_MAC:
-            self._start_sounddevice(on_chunk)
+            self._start_sounddevice(on_chunk, hz)
             return
         rec = shutil.which("parecord") or shutil.which("pw-record")
         if rec.endswith("parecord"):
-            cmd = [rec, "--raw", "--format=s16le", "--rate=8000", "--channels=1"]
+            cmd = [rec, "--raw", "--format=s16le", f"--rate={hz}", "--channels=1"]
         else:
-            cmd = [rec, "--format=s16", "--rate=8000", "--channels=1", "-"]
+            cmd = [rec, "--format=s16", f"--rate={hz}", "--channels=1", "-"]
         self._proc = proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
 
         def pump():
             while True:
-                chunk = proc.stdout.read(8192)
+                chunk = proc.stdout.read(4096)
                 if not chunk:
                     break
                 on_chunk(chunk)
         threading.Thread(target=pump, daemon=True).start()
 
-    def _start_sounddevice(self, on_chunk):
+    def _start_sounddevice(self, on_chunk, hz):
         import sounddevice as sd
         last = None
         # Laptop microphones differ a lot between vendors: some drivers resample to 8 kHz
         # themselves (MME usually does), Realtek/Intel/AMD array mics often accept only
         # 44.1/48 kHz and only 2 or 4 channels.  Try the cheapest format first, then the
-        # device's own; downmix to the first channel and resample to 8 kHz here.
+        # device's own; downmix to the first channel and resample here.
         try:
             dev = sd.query_devices(kind="input")
             native_rate = int(dev.get("default_samplerate") or 48000)
             max_ch = max(1, int(dev.get("max_input_channels") or 1))
         except Exception as e:
             raise RuntimeError(f"Микрофон недоступен: {e}")
-        rates = list(dict.fromkeys((8000, 16000, native_rate, 48000, 44100)))
+        rates = list(dict.fromkeys((hz, 16000, native_rate, 48000, 44100)))
         chans = list(dict.fromkeys((1, min(2, max_ch), max_ch)))
         for ch in chans:
             for rate in rates:
-                conv = _Resampler(rate, ch)
+                conv = _Resampler(rate, ch, hz)
                 try:
                     self._stream = sd.RawInputStream(samplerate=rate, channels=ch, dtype="int16",
                                                      blocksize=rate // 10,
