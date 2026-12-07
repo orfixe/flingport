@@ -55,15 +55,14 @@ licenses apply.
 | [Material Components for Android](https://github.com/material-components/material-components-android) | themes and widgets | Apache-2.0 |
 | [Material Icons](https://github.com/google/material-design-icons) — "settings" (outlined) | the Settings gear | Apache-2.0 |
 | Cast Root CA and Eureka Root CA certificates, from [openscreen](https://chromium.googlesource.com/openscreen/) `cast/common/certificate/` | checking that a Cast device is genuine (`CastAuth.java`) | BSD-3-Clause, © The Chromium Authors (public certificates) |
-| MagicMirror²'s module loader, parts of it, changed (`assets/mm/runtime/`) | runs MagicMirror² modules as widgets; no link to or endorsement by that project | MIT, © Michael Teeuw and contributors |
+| Parts of [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) 2.38.0 and 2.33.0 (`legacy.js`), changed (`assets/mm/runtime/`) | runs MagicMirror² modules as widgets; no link to or endorsement by that project | MIT, © Michael Teeuw and contributors |
 | moment 2.31.0 (`assets/mm/vendor/`) | libraries that widgets use | MIT |
 | moment-timezone 0.6.4 (`assets/mm/vendor/`) | libraries that widgets use | MIT |
 | nunjucks 3.2.4 (`assets/mm/vendor/`) | libraries that widgets use | BSD-2-Clause |
 | croner 10.0.1 (`assets/mm/vendor/`) | libraries that widgets use | MIT |
-| suncalc 1.9.0 (2.x is only an ES module) (`assets/mm/vendor/`) | libraries that widgets use | BSD-2-Clause |
+| suncalc 1.9.0 (`assets/mm/vendor/`) | libraries that widgets use | BSD-2-Clause |
 | Font Awesome Free 7.3.1 (`assets/mm/vendor/`) | libraries that widgets use | fonts OFL-1.1, CSS MIT |
 | Weather Icons 2.1.0 (`assets/mm/vendor/`) | libraries that widgets use | font OFL-1.1, CSS MIT |
-| MagicMirror² parts in `runtime/` 2.38.0, commit f138f5b690ceab6450f55c852ac81d268363f563; `legacy.js` 2.33.0, commit b0c592401953662b74da6984fd5d87acd158376f (`assets/mm/vendor/`) | libraries that widgets use | MIT |
 
 The licence texts of the widget parts are in the app too: `android/assets/mm/licenses/`.
 
