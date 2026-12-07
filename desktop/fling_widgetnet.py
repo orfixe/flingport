@@ -15,6 +15,9 @@ import threading
 from fling_widgets import good_host
 
 _NAT64 = ipaddress.ip_network("64:ff9b::/96")
+# VPN programs and routers with "fake IP" DNS answer with these for sites they tunnel (RFC 2544, a
+# range for lab tests: no home network uses it). Without them widgets would be offline there.
+_FAKE_IP = ipaddress.ip_network("198.18.0.0/15")
 _GLOBAL6 = ipaddress.ip_network("2000::/3")
 
 
@@ -31,6 +34,8 @@ def public_address(ip: str) -> bool:
             return public_address(str(inner))
         if a not in _GLOBAL6:
             return False
+    elif a in _FAKE_IP:
+        return True
     return a.is_global and not (a.is_multicast or a.is_reserved or a.is_private)
 
 

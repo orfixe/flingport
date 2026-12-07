@@ -58,7 +58,7 @@ PHRASES = [
     ("Виджетов пока нет.", "No widgets yet."), ("Найти модули…", "Find modules…"),
     ("Добавить zip…", "Add a zip…"), ("Добавить папку…", "Add a folder…"),
     ("Модуль в zip (*.zip)", "Module in a zip (*.zip)"), ("Папка модуля", "The module's folder"),
-    ("Добавить виджет", "Add a widget"), ("Добавить", "Add"), ("Обновить", "Update"),
+    ("Добавить виджет", "Add a widget"), ("Добавить", "Add"), ("Обновить виджет", "Update the widget"),
     ("Виджет не добавлен", "The widget was not added"),
     ("Этому модулю нужна серверная часть MagicMirror (node_helper.js). Flingport её не запускает, поэтому модуль может не работать.",
      "This module needs a MagicMirror server part (node_helper.js). Flingport does not run it, so the module may not work."),
@@ -69,7 +69,7 @@ PHRASES = [
     ("Без отмеченных сайтов у виджета нет доступа в интернет.", "With no site ticked the widget has no internet access."),
     ("Настройки виджета (JSON)", "Widget settings (JSON)"), ("Вставить настройки модуля", "Insert the module's defaults"),
     ("Высота карточки", "Card height"), ("по содержимому", "fits the content"),
-    ("Настроить…", "Set up…"), ("Выключить виджет", "Turn the widget off"), ("Перезагрузить", "Reload"),
+    ("Настроить…", "Set up…"), ("Выключить виджет", "Turn the widget off"), ("Загрузить виджет заново", "Reload the widget"),
     ("Хочет подключиться к {h}: разрешить", "Wants to connect to {h}: Allow"),
     ("Удалить виджет «{n}» вместе с его данными?", "Remove the widget “{n}” and its data?"),
     ("Виджет загружается…", "The widget is loading…"), ("Запустить снова", "Start again"),
@@ -752,7 +752,7 @@ class Card(QFrame):
                         lambda h=h: lib.update(name, hosts=[*self.record["hosts"], h]))
         if self.blocked:
             m.addSeparator()
-        m.addAction("Перезагрузить", self.restart)
+        m.addAction("Загрузить виджет заново", self.restart)
         m.addAction("Настроить…", lambda: self.cards.open_setup(name))
         m.addAction("Выключить виджет", lambda: lib.update(name, enabled=False))
         return m
@@ -975,7 +975,7 @@ class AddDialog(_Dialog):
 
     def __init__(self, pkg: W.Package, old: dict | None, parent=None):
         super().__init__(parent, title_of(pkg.name) + (f" {pkg.version}" if pkg.version else ""),
-                         "Обновить" if old else "Добавить")
+                         "Обновить виджет" if old else "Добавить")
         import fling_settings as S
         if pkg.helper:
             self.body.addWidget(F.label("Этому модулю нужна серверная часть MagicMirror (node_helper.js). Flingport её не "
@@ -1025,6 +1025,7 @@ class SetupDialog(_Dialog):
         self.height_ = QSpinBox()
         self.height_.setRange(W.MIN_H - 1, W.MAX_H)               # one below the least: "fits the content"
         self.height_.setSpecialValueText(F.tr("по содержимому"))
+        self.height_.setMinimumWidth(190)
         self.height_.setValue(record["height"] or W.MIN_H - 1)
         row.addWidget(self.height_); row.addStretch(1)
         self.body.addLayout(row)
