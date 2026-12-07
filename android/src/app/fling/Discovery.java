@@ -38,6 +38,7 @@ final class Discovery {
     private static final String TYPE = "_googlecast._tcp.";
     private static final long SWEEP_MS = 12_000, BUSY_RETRY_MS = 300;
 
+    private final Context ctx;
     private final NsdManager nsd;
     private final WifiManager wifi;
     private final Listener l;
@@ -54,6 +55,7 @@ final class Discovery {
     private final Runnable sweep = this::sweep;
 
     Discovery(Context ctx, Listener l) {
+        this.ctx = ctx.getApplicationContext();
         this.nsd = (NsdManager) ctx.getApplicationContext().getSystemService(Context.NSD_SERVICE);
         this.wifi = (WifiManager) ctx.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
         this.l = l;
@@ -187,6 +189,8 @@ final class Discovery {
         String name = attr(attrs, "fn");
         if (name == null || name.isEmpty()) name = i.getServiceName();
         String model = attr(attrs, "md");
+        // a speaker group answers at one speaker's address with an id of its own, on another port
+        if (i.getPort() == Tls.CAST_PORT) KeyVault.observe(ctx, host, name, "cast", attr(attrs, "id"));
         List<Device> snapshot;
         synchronized (this) {
             if (from != search) return;                       // started before stop(): another search's result

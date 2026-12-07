@@ -219,6 +219,66 @@ final class L {
         e("Один раз свяжите телефон с ТВ, чтобы открыть приложения, стрелки, ввод текста, голосовой ввод и отправку YouTube-ссылок.",
           "Pair once with the TV to use apps, the d-pad, typing, voice typing and sending YouTube links.");
         e("Связать с ТВ", "Pair with TV");
+        // Settings → TV keys (KeysActivity, KeyVault)
+        e("Ключи телевизоров", "TV keys");
+        e("Ключи телевизоров не открываются", "The TV keys don't open");
+        e("Ключи телевизоров не открываются.", "The TV keys don't open.");
+        e("Телефон не может расшифровать сохранённые ключи. Файл с ними цел, новые ключи без вас не создаются. Загрузите ключи из файла или начните с новых.",
+          "The phone can't decrypt the saved keys. Their file is kept, and no new keys are made without you. Load the keys from a file or start with new ones.");
+        e("Открыть «Ключи телевизоров»", "Open “TV keys”");
+        e("Исправить", "Fix");
+        e("Не получилось", "That didn't work");
+        e("Так бывает, если данные перенесли с другого телефона или Android удалил ключ шифрования. Файл с ключами цел и останется на телефоне.",
+          "This happens when the data was copied from another phone or Android deleted the encryption key. The file with the keys stays on the phone.");
+        e("Загрузить из файла", "Load from a file");
+        e("Сохранить в файл", "Save to a file");
+        e("Начать с новых ключей", "Start with new keys");
+        e("Начать с новых ключей?", "Start with new keys?");
+        e("Телевизоры, ключи которых не нашлись на телефоне, снова спросят разрешение или код. Старый файл останется на телефоне.",
+          "TVs whose keys aren't found on the phone ask for permission or a code again. The old file stays on the phone.");
+        e("Здесь появятся телевизоры, которые разрешили этому телефону управлять ими.", "TVs that have let this phone control them show up here.");
+        e("Ключ ADB", "ADB key");
+        e("Появится при первом подключении по отладке.", "Made on the first debugging connection.");
+        e("Один для всех ТВ.", "One for all TVs.");
+        e("Свой и прежние: ТВ пустит с любым.", "The current one and earlier ones: a TV lets in any of them.");
+        e("Пока нечего сохранять.", "Nothing to save yet.");
+        e("Для нового телефона, компьютера или переустановки: телевизоры не попросят связать их заново. Файл зашифрован вашим паролем. Кто знает пароль и получит файл, сможет управлять вашими ТВ.",
+          "For a new phone, a computer or a reinstall: the TVs won't ask to be paired again. The file is encrypted with your password. Anyone with the file and the password can control your TVs.");
+        e("Забыть ключи «%s»?", "Forget the keys of “%s”?");
+        e("Чтобы снова управлять этим телевизором, его нужно будет связать заново. Остальные ТВ не изменятся.",
+          "To control this TV again you'll have to pair it again. Other TVs don't change.");
+        e("Пароль", "Password");
+        e("Пароль для файла", "Password for the file");
+        e("Не короче 8 символов. Без него файл не открыть, восстановить пароль нельзя.",
+          "At least 8 characters. The file doesn't open without it, and it can't be recovered.");
+        e("Пароль слишком короткий.", "The password is too short.");
+        e("Пароли не совпали.", "The passwords don't match.");
+        e("Шифрую…", "Encrypting…");
+        e("Сохраняю…", "Saving…");
+        e("сохраните ещё раз.", "save it once more.");
+        e("Ключи сохранены в файл.", "The keys are saved to the file.");
+        e("Ключи не загружены", "The keys weren't loaded");
+        e("Этот файл сделан более новой версией Flingport. Обновите приложение.", "This file was made by a newer Flingport. Update the app.");
+        e("Это не файл ключей Flingport (.flingkeys), или он повреждён.", "This isn't a Flingport key file (.flingkeys), or it's damaged.");
+        e("Файл не прочитался.", "The file couldn't be read.");
+        e("Выбрать другой файл", "Choose another file");
+        e("Пароль от файла", "The file's password");
+        e("Тот, с которым файл сохраняли.", "The one the file was saved with.");
+        e("Расшифровываю…", "Decrypting…");
+        e("Пароль не подошёл, или файл изменён. Попробуйте ещё раз.", "Wrong password, or the file was changed. Try again.");
+        e("В файле нет ключей.", "The file has no keys.");
+        e("Начать с ключей из файла?", "Start with the keys from the file?");
+        e("Старый файл с ключами, который не открывается, останется на телефоне.", "The old key file that doesn't open stays on the phone.");
+        e("Взять ключ ADB из файла?", "Use the ADB key from the file?");
+        e("У телефона уже есть свой ключ ADB. С ключом из файла телефон войдёт в телевизоры, которые разрешили отладку тому устройству. Прежний ключ останется запасным.",
+          "This phone already has its own ADB key. With the key from the file it gets into the TVs that allowed debugging for that device. The current key stays as a spare.");
+        e("Оставить свой", "Keep mine");
+        e("Взять из файла", "Use the file's");
+        e("Заменить ключ «%s»?", "Replace the key of “%s”?");
+        e("Для этого ТВ на телефоне уже есть другой ключ (%s). Если телевизор сейчас слушается телефона, оставьте свой.",
+          "This phone already has a different key for this TV (%s). If the phone controls the TV now, keep yours.");
+        e("Новых ключей в файле нет.", "The file has no new keys.");
+        e("Загружено ключей: %d", "Keys loaded: %d");
         // Settings → Keys and permissions
         e("Ключи и разрешения", "Keys and permissions");
         e("Сбросить связь пульта", "Reset the remote pairing");

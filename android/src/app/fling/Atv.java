@@ -4,7 +4,6 @@
 package app.fling;
 
 import android.content.Context;
-import android.content.SharedPreferences;
 import android.os.SystemClock;
 
 import java.io.BufferedOutputStream;
@@ -14,6 +13,7 @@ import java.io.OutputStream;
 import java.security.MessageDigest;
 import java.security.cert.X509Certificate;
 import java.security.interfaces.RSAPublicKey;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -59,7 +59,6 @@ final class Atv {
 
     private final Context ctx;
     private final Listener l;
-    private final SharedPreferences prefs;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
 
     private SSLSocket sock;
@@ -74,6 +73,7 @@ final class Atv {
     private volatile Boolean isOn;
 
     private SSLSocket pairSock;
+    private Tls.Identity pairAs;                           // always this phone's own, also for a TV with an imported one
 
     /** A TV right after it wakes or restarts can drop the first TLS handshakes, and Android TV
      *  says "pair again" with any TLS error. For a paired TV: try again after 2, 4 and 6 s before
@@ -128,7 +128,6 @@ final class Atv {
         this.ctx = ctx;
         this.l = l;
         Tls.init(ctx);                                     // TV certificate pins
-        this.prefs = ctx.getSharedPreferences("atv", Context.MODE_PRIVATE);
     }
 
     /** TVs with a network remote of their own (Samsung, LG webOS: TvLink) are driven over it:
@@ -142,36 +141,40 @@ final class Atv {
 
     boolean paired(String host) {
         if (sam(host)) return true;       // no code to type: the TV asks "Allow?" on its own screen
-        return host != null && prefs.getBoolean("paired_" + host, false);
+        return host != null && KeyVault.read(ctx, false, b -> {
+            KeyBook.Tv t = b.at(host);
+            return t != null && t.atv != null && t.atv.paired;
+        });
     }
 
-    /** Settings → Keys: no TV counts as paired any more (the certificate is new: Tls.resetIdentity). */
-    static void forgetAll(Context ctx) {
-        SharedPreferences p = ctx.getSharedPreferences("atv", Context.MODE_PRIVATE);
-        SharedPreferences.Editor e = p.edit();
-        for (String k : p.getAll().keySet()) if (k.startsWith("paired_")) e.remove(k);
-        e.apply();
-    }
+    /** The certificate this address is being tried with (adopt); else the one its TV was paired with. On `io`. */
+    private Tls.Identity trying;
 
-    /** True when this phone has been paired with any TV address. */
-    boolean pairedAnywhere() {
-        for (String k : prefs.getAll().keySet()) if (k.startsWith("paired_") && prefs.getBoolean(k, false)) return true;
-        return false;
-    }
-
-    /** The TV trusts this phone's certificate, not an address: a TV paired at home is already
-     *  paired when it is reached again by its Tailscale address. Tries a session quietly and,
-     *  if the TV accepts it, remembers the new address as paired. No code on the TV screen. */
+    /** The TV trusts a certificate, not an address: a TV paired at home is already paired when it is
+     *  reached again by its Tailscale address. Tries a session quietly (this phone's certificate, then
+     *  the imported ones) and, if the TV accepts it, remembers the new address as paired. No code on
+     *  the TV screen. */
     void adopt(String host) {
         if (sam(host)) return;
-        if (host == null || paired(host) || !pairedAnywhere()) return;
+        if (host == null || paired(host)) return;
+        final List<KeyBook.Atv> keys = KeyVault.read(ctx, java.util.Collections.emptyList(), b -> b.tryAt(host));
+        if (keys.isEmpty()) return;
         io.execute(() -> {
-            try {
-                connectNow(host);
-                prefs.edit().putBoolean("paired_" + host, true).apply();
-                l.onPairing("idle", "");
-            } catch (Exception e) {
-                disconnectNow();   // not trusted at this address (or not reachable): pairing stays manual
+            for (KeyBook.Atv k : keys) {
+                try {
+                    trying = new Tls.Identity(k);
+                    connectNow(host);
+                    KeyVault.keep(ctx, b -> b.make(host).atv = k.paired(true));
+                    l.onPairing("idle", "");
+                    return;
+                } catch (javax.net.ssl.SSLException e) {
+                    disconnectNow();   // not trusted at this address: the next one, or pairing stays manual
+                } catch (Exception e) {
+                    disconnectNow();   // not reachable
+                    return;
+                } finally {
+                    trying = null;
+                }
             }
         });
     }
@@ -186,11 +189,11 @@ final class Atv {
         io.execute(() -> {
             l.onPairing("starting", "");
             try {
-                Tls.ensureIdentity(ctx);
+                pairAs = Tls.own(ctx);
                 Tls.closeQuietly(pairSock);
                 // the TV may have a new certificate: not checked against the old pin here (the code
                 // proves it), and the old pins go only once the pairing is done
-                pairSock = Tls.connectUnpinned(host, 6467, true, 8000);
+                pairSock = Tls.connectUnpinned(host, 6467, pairAs, 8000);
                 this.host = host;
                 sendPair(outer().msg(10, new Proto.W().str(1, "atvremote").str(2, clientName())));
                 if (!recvPair().has(11)) throw new IOException("unexpected reply");
@@ -216,7 +219,7 @@ final class Atv {
             l.onPairing("verifying", "");
             try {
                 if (pairSock == null) throw new IOException(L.t("Сначала нажмите «Связать с ТВ»"));
-                RSAPublicKey c = Tls.clientPublic();
+                RSAPublicKey c = (RSAPublicKey) pairAs.cert.getPublicKey();
                 RSAPublicKey s = (RSAPublicKey) ((X509Certificate) pairSock.getSession().getPeerCertificates()[0]).getPublicKey();
                 MessageDigest h = MessageDigest.getInstance("SHA-256");
                 h.update(Tls.unsigned(c.getModulus()));
@@ -231,7 +234,7 @@ final class Atv {
                 }
                 sendPair(outer().msg(40, new Proto.W().bytes(1, digest)));
                 if (!recvPair().has(41)) throw new IOException("unexpected reply");
-                prefs.edit().putBoolean("paired_" + host, true).apply();
+                KeyVault.edit(ctx, b -> b.make(host).atv = pairAs.kept.paired(true));
                 rejected.remove(host);
                 refusedAt.remove(host);
                 // paired: now the TV's old pins go, the code-checked one stays (the session's is learnt next)
@@ -363,7 +366,10 @@ final class Atv {
                     if (gone && paired(host) && !sam(host)) {
                         // a clear "no" for over a minute: the screen shows "Pair with TV" instead of
                         // a remote that sends keys nowhere
-                        prefs.edit().remove("paired_" + host).apply();
+                        KeyVault.keep(ctx, b -> {
+                            KeyBook.Tv tv = b.at(host);
+                            if (tv != null && tv.atv != null) tv.atv = tv.atv.paired(false);
+                        });
                         rejected.remove(host);
                         Diag.log("atv", host + " rejects this phone's certificate: pairing mark removed");
                         l.onPairing("idle", "");
@@ -401,10 +407,10 @@ final class Atv {
 
     private void connectOnce(String host) throws Exception {
         disconnectNow();
-        Tls.ensureIdentity(ctx);
+        Tls.Identity me = trying != null ? trying : Tls.identity(ctx, host);
         this.host = host;
         vol = null;                                          // the last TV's level isn't this one's
-        sock = Tls.connect(host, 6466, true, 8000);
+        sock = Tls.connect(host, 6466, me, 8000);
         out = new BufferedOutputStream(sock.getOutputStream());
         final CountDownLatch st = started = new CountDownLatch(1);
         final boolean[] closedEarly = new boolean[1];

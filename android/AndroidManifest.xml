@@ -81,6 +81,12 @@
             android:label="@string/settings_label"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
 
+        <!-- Settings → TV keys: the list, forget one, to a file and back (through the system file picker) -->
+        <activity
+            android:name=".KeysActivity"
+            android:exported="false"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
+
         <!-- LIVE: the TV screen over scrcpy with a mini remote on top -->
         <activity
             android:name=".LiveActivity"
