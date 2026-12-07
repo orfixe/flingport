@@ -13,7 +13,11 @@ enum SettingsWindow {
         let host = NSHostingController(rootView: SettingsView())
         let w = NSWindow(contentViewController: host)
         w.title = tr("Flingport Settings")
-        w.styleMask = [.titled, .closable, .miniaturizable]
+        w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        // The tabs are scrolling forms with no height of their own: on macOS 27 the window
+        // was only as high as the tab bar.
+        let room = (NSScreen.main?.visibleFrame.height ?? 700) - 60
+        w.setContentSize(NSSize(width: 520, height: min(620, room)))
         w.isReleasedWhenClosed = false
         w.center()
         return w
@@ -32,6 +36,7 @@ struct SettingsView: View {
         }
         .padding(16)
         .frame(width: 520)
+        .frame(minHeight: 360, maxHeight: .infinity)
     }
 }
 
