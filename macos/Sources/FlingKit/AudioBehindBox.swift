@@ -147,7 +147,7 @@ final class SamsungKeyLink: SamsungVolumeKeys {
     private let tokens: SamsungTokenStore
     private let remote: SamsungRemote
 
-    init(tokens: SamsungTokenStore = DefaultsSamsungTokens()) {
+    init(tokens: SamsungTokenStore = SamsungTokens.standard) {
         self.tokens = tokens
         remote = SamsungRemote(tokens: tokens)
         remote.onState = { [weak self] _ in self?.onChange?() }
@@ -226,7 +226,7 @@ public final class BehindBoxVolume {
             try await NetTVNet.text(r.method, r.url, body: r.body, type: r.type, headers: r.headers, timeout: 3)
         }
         self.findRenderer = findRenderer ?? { ip in await MediaTVDriver.findRenderer(ip: ip, ssdp: []) }
-        self.keys = webosKeys ?? { (UserDefaults.standard.dictionary(forKey: NetTVHub.keysKey) as? [String: String]) ?? [:] }
+        self.keys = webosKeys ?? { NetTVHub.savedWebOSKeys() }
         self.samsungKeys.onChange = { [weak self] in self?.onChange?() }
     }
 

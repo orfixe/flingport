@@ -122,6 +122,9 @@ enum ATVPairingMessage {
 /// Field numbers and enum values come from tronikos/androidtvremote2.
 enum ATVRemoteMessage {
 
+    /// Port: no TV counts its volume further than this; a bigger number is taken as this one.
+    static let volumeCap: UInt64 = 1_000_000
+
     /// Feature bits negotiated in RemoteConfigure.code1 (remote.py `Feature`).
     struct Features: OptionSet, Equatable {
         let rawValue: UInt64
@@ -349,7 +352,10 @@ enum ATVRemoteMessage {
             msg.voiceBeginSessionId = voice.varint(1) ?? 0
         }
         if let vol = try reader.message(Field.remoteSetVolumeLevel) {
-            msg.volume = (Int(vol.varint(7) ?? 0), Int(vol.varint(6) ?? 0), (vol.varint(8) ?? 0) != 0)
+            // A varint above Int.max from the network must not trap, here or in the percent sums.
+            let level = min(vol.varint(7) ?? 0, Self.volumeCap)
+            let top = min(vol.varint(6) ?? 0, Self.volumeCap)
+            msg.volume = (Int(level), Int(top), (vol.varint(8) ?? 0) != 0)
         }
         msg.hasError = reader.has(Field.remoteError)
         return msg

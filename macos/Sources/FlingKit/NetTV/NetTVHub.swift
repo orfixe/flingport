@@ -22,6 +22,7 @@ public final class NetTVHub {
     public var onMessage: ((String?) -> Void)?
 
     private let defaults: UserDefaults
+    private let vault: KeyVault?                         // port: LG keys (Keys/), nil = in `defaults`
     private var current: NetTV?
     private lazy var webos: WebOSSession = makeWebOS()
     /// Port: Kodi, DLNA renderers, Fire TV (MediaTVDriver.swift, NetTVHub+Media.swift).
@@ -55,23 +56,29 @@ public final class NetTVHub {
     private var vieraTurns = 0
     static let knownKey = "netTVs", keysKey = "webosKeys", appsKey = "netTVApps"
 
-    public init(defaults: UserDefaults = .standard) {
+    public init(defaults: UserDefaults = .standard, vault: KeyVault? = KeyVault.standard) {
         self.defaults = defaults
+        self.vault = vault
         known = (defaults.data(forKey: Self.knownKey)).flatMap { try? JSONDecoder().decode([NetTV].self, from: $0) } ?? []
         appsOf = (defaults.data(forKey: Self.appsKey)).flatMap { try? JSONDecoder().decode([String: [NetTVApp]].self, from: $0) } ?? [:]
     }
 
     private func makeWebOS() -> WebOSSession {
-        let d = defaults
+        let d = defaults, vault = self.vault
         // The key is kept under the TV's id and its address, and found under either: a TV added
         // by IP has no id yet, and the router may give it a new address — either way it must
         // not ask "Allow?" again.
         let s = WebOSSession(keys: { [weak self] id in
+                                 if let vault { return (self?.current).flatMap { vault.lgKey($0) } }
                                  let all = (d.dictionary(forKey: Self.keysKey) as? [String: String]) ?? [:]
                                  if let tv = self?.current, tv.kind == .webos, let k = NetTVProto.webosKey(all, for: tv) { return k }
                                  return all[id]
                              },
                              saveKey: { [weak self] id, key in
+                                 if let vault {
+                                     if let tv = self?.current { vault.setLGKey(key, tv) }
+                                     return
+                                 }
                                  var all = (d.dictionary(forKey: Self.keysKey) as? [String: String]) ?? [:]
                                  all[id] = key
                                  if let tv = self?.current, tv.kind == .webos { all = NetTVProto.webosKeys(all, adding: key, for: tv) }
@@ -119,6 +126,10 @@ public final class NetTVHub {
     /// An LG's key goes under an id learned since (a search found the id of a TV added by IP):
     /// at once, not at the next connection — its address may have changed by then.
     private func fillWebOSKeys(_ tvs: [NetTV]) {
+        if let vault {
+            for tv in tvs where tv.kind == .webos { if let now = self.tv(ip: tv.ip) { vault.learnLG(now) } }
+            return
+        }
         let all = (defaults.dictionary(forKey: Self.keysKey) as? [String: String]) ?? [:]
         var next = all
         for tv in tvs where tv.kind == .webos {

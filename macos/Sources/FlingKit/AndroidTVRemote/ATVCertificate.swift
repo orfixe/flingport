@@ -31,32 +31,40 @@ public final class ATVCertificateStore: @unchecked Sendable {
         .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("Fling", isDirectory: true)
 
-    public static let shared = ATVCertificateStore()
+    /// Port: in the app the files are in the key vault's folder (Keys/KeyVault.swift), which also
+    /// keeps the pairing marks per TV.
+    public static let shared = ATVCertificateStore(directory: KeyVault.standard?.directory ?? defaultDirectory,
+                                                   vault: KeyVault.standard)
 
-    private let directory: URL
+    let directory: URL
     private let clientName: String
-    private let opensslPath: String
-    private let runner: ProcessRunning
+    let opensslPath: String
+    let runner: ProcessRunning
+    /// Port: nil = the marks are in atv-paired-hosts.json (tests).
+    let vault: KeyVault?
+    let imported = ATVImportedIdentities()
     private let lock = NSLock()
     private var cachedIdentity: SecIdentity?
 
     /// Local-only transport protection for the .p12 file; the pairing trust
     /// model is the certificate itself, not this passphrase.
-    private static let passphrase = "fling-atv-remote"
-    private static let keychainLabel = "Fling Android TV Remote"
+    static let passphrase = "fling-atv-remote"
+    static let keychainLabel = "Fling Android TV Remote"
 
     public init(directory: URL = ATVCertificateStore.defaultDirectory,
                 clientName: String = "Fling",
                 opensslPath: String = "/usr/bin/openssl",
-                runner: ProcessRunning = SystemProcessRunner()) {
+                runner: ProcessRunning = SystemProcessRunner(),
+                vault: KeyVault? = nil) {
+        self.vault = vault
         self.directory = directory
         self.clientName = clientName
         self.opensslPath = opensslPath
         self.runner = runner
     }
 
-    private var identityURL: URL { directory.appendingPathComponent("atv-identity.p12") }
-    private var certificateURL: URL { directory.appendingPathComponent("atv-client-cert.der") }
+    var identityURL: URL { directory.appendingPathComponent("atv-identity.p12") }
+    var certificateURL: URL { directory.appendingPathComponent("atv-client-cert.der") }
     private var pairedHostsURL: URL { directory.appendingPathComponent("atv-paired-hosts.json") }
 
     public var identityExists: Bool {
@@ -71,9 +79,14 @@ public final class ATVCertificateStore: @unchecked Sendable {
         lock.lock()
         defer { lock.unlock() }
         if let cachedIdentity { return cachedIdentity }
-        if !identityExists { try generateIdentityFiles() }
+        if !identityExists {
+            // Port: the key is there and only the copy of its certificate is gone: the TVs know
+            // this key, so it is never replaced by a new one.
+            if FileManager.default.fileExists(atPath: identityURL.path) { try recoverCertificate() }
+            else { try generateIdentityFiles() }
+        }
         let p12 = try Data(contentsOf: identityURL)
-        let identity = try importIdentity(from: p12)
+        let identity = try Self.importIdentity(from: p12, certificate: try Data(contentsOf: certificateURL))
         cachedIdentity = identity
         return identity
     }
@@ -160,6 +173,7 @@ public final class ATVCertificateStore: @unchecked Sendable {
     /// Client-side mirror of the TV remembering the client certificate, so the
     /// UI can offer "pair" or "power" without probing the network.
     public func pairedHosts() -> [String] {
+        if let vault { return vault.pairedHosts() }          // port
         lock.lock()
         defer { lock.unlock() }
         guard let data = try? Data(contentsOf: pairedHostsURL),
@@ -168,12 +182,14 @@ public final class ATVCertificateStore: @unchecked Sendable {
     }
 
     public func recordPairedHost(_ host: String) {
+        if let vault { vault.setPaired(host, true); return }  // port
         mutatePairedHosts { hosts in
             if !hosts.contains(host) { hosts.append(host) }
         }
     }
 
     public func removePairedHost(_ host: String) {
+        if let vault { vault.setPaired(host, false); return } // port
         mutatePairedHosts { hosts in
             hosts.removeAll { $0 == host }
         }
@@ -237,7 +253,7 @@ public final class ATVCertificateStore: @unchecked Sendable {
 
     /// openssl reports usage errors on stderr while still exiting 0 in some
     /// modes, so success is judged by the output file existing.
-    private func runOpenSSL(_ args: [String], produces path: String) throws {
+    func runOpenSSL(_ args: [String], produces path: String) throws {
         let output = try runner.run(opensslPath, args)
         guard FileManager.default.fileExists(atPath: path) else {
             throw ATVError.certificateFailure("openssl \(args.first ?? "") failed: \(output)")
@@ -246,8 +262,8 @@ public final class ATVCertificateStore: @unchecked Sendable {
 
     // MARK: - keychain import
 
-    private func importIdentity(from p12: Data) throws -> SecIdentity {
-        var opts: [String: Any] = [kSecImportExportPassphrase as String: Self.passphrase]
+    static func importIdentity(from p12: Data, certificate: Data) throws -> SecIdentity {
+        var opts: [String: Any] = [kSecImportExportPassphrase as String: passphrase]
         // Port: keep the identity in memory, out of the login keychain. In the
         // keychain macOS asks "allow access?" again after every rebuild of an
         // app without an Apple team ID; the .p12 on disk is the source anyway.
@@ -267,14 +283,13 @@ public final class ATVCertificateStore: @unchecked Sendable {
         case errSecDuplicateItem:
             // A previous run already put this identity in the default keychain;
             // find it by matching the certificate bytes on disk.
-            return try findImportedIdentity()
+            return try findImportedIdentity(certificate)
         default:
             throw ATVError.certificateFailure("SecPKCS12Import failed: \(status)")
         }
     }
 
-    private func findImportedIdentity() throws -> SecIdentity {
-        let expectedDER = try Data(contentsOf: certificateURL)
+    private static func findImportedIdentity(_ expectedDER: Data) throws -> SecIdentity {
         let query: [String: Any] = [
             kSecClass as String: kSecClassIdentity,
             kSecMatchLimit as String: kSecMatchLimitAll,

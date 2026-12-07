@@ -42,14 +42,8 @@ enum Lang {
     }
 }
 
-/// Pairing code: the keys under A–F on a Russian layout give ф и с в у а —
-/// map them back, keep hex only, at most 6 (same as the Windows build).
-func pinClean(_ s: String) -> String {
-    let ru: [Character: Character] = ["ф": "A", "и": "B", "с": "C", "в": "D", "у": "E", "а": "F"]
-    let mapped = s.lowercased().map { ru[$0] ?? Character($0.uppercased()) }
-    return String(mapped.filter { "0123456789ABCDEF".contains($0) }.prefix(6))
-}
-
+/// Data (tab titles, hosts, TV, app and scene names) is never passed to `tr()`:
+/// a page titled "Pause" must stay "Pause".
 func tr<S: StringProtocol>(_ s: S) -> String {
     let text = PlainWords.english[String(s)] ?? String(s)   // port: L10nConnection.swift
     guard Lang.isRussian, !text.isEmpty else { return text }
@@ -67,6 +61,7 @@ func tr<S: StringProtocol>(_ s: S) -> String {
         TVTweaksRU.exact,
         LayoutRU.exact,
         MotionRU.exact,
+        KeysRU.exact,
         RUCasting.exact,
         GuardL10n.ru,
         GuardL10n.ru,
@@ -90,7 +85,10 @@ func tr<S: StringProtocol>(_ s: S) -> String {
     for (rx, template) in patternTables.joined() {
         let range = NSRange(text.startIndex..., in: text)
         if rx.firstMatch(in: text, range: range) != nil {
-            return RU.fixList(rx.stringByReplacingMatches(in: text, range: range, withTemplate: template))
+            let replaced = rx.stringByReplacingMatches(in: text, range: range, withTemplate: template)
+            // Only the onboarding text joins browser names into a list; other
+            // patterns capture names (TVs, apps, scenes) that must stay as they are.
+            return rx.pattern.hasPrefix(RU.onboarding) ? RU.fixList(replaced) : replaced
         }
     }
     return text
@@ -98,6 +96,8 @@ func tr<S: StringProtocol>(_ s: S) -> String {
 
 private enum RU {
     static let exact: [String: String] = [
+        "Allow ⌘⇧C in other apps…": "Разрешить ⌘⇧C в других приложениях…",
+        "Space": "Пробел",
         // panel
         "Flingport needs permission": "Flingport нужно разрешение",
         "Grant access": "Дать доступ",
@@ -202,6 +202,8 @@ private enum RU {
         "The TV didn't open voice search.": "ТВ не открыл голосовой поиск.",
         "The TV did not respond. Make sure it is awake, then try again.":
             "ТВ не отвечает. Убедитесь, что он включён, и попробуйте снова.",
+        "catt did not finish in time and was stopped. Try again.":
+            "catt не успел ответить и был остановлен. Попробуйте снова.",
     ]
 
     static let patterns: [(NSRegularExpression, String)] = [
@@ -211,12 +213,18 @@ private enum RU {
         (#"^Now: (.+)$"#, "Сейчас: $1"),
         (#"^Resume on TV at (.+)$"#, "Возобновить на ТВ с $1"),
         (#"^Couldn't reach the TV \((.*)\)\.$"#, "Не удалось связаться с ТВ ($1)."),
+        (#"^catt failed \(exit (-?\d+)\)$"#, "Ошибка catt (код $1)"),
+        (#"^Another TV now answers at the address of “(.+)”\. Choose your TV\.$"#,
+         "По адресу ТВ «$1» теперь отвечает другой ТВ. Выберите свой ТВ."),
         (#"^Certificate problem \((.*)\)\.$"#, "Проблема с сертификатом ($1)."),
         (#"^Turn on (.+) ▸ Develop ▸ Allow JavaScript from Apple Events to resume videos where you left off\.$"#,
          "Включите в $1 ▸ Разработка ▸ «Разрешить JavaScript из событий Apple», чтобы видео продолжалось с того же места."),
         (#"^macOS asks separately for each app\. Flingport needs (.+) so it can read the address of your frontmost tab\.$"#,
          "macOS спрашивает отдельно для каждого приложения. Flingport нужен доступ к $1, чтобы читать адрес открытой вкладки."),
     ].map { (try! NSRegularExpression(pattern: $0.0, options: [.dotMatchesLineSeparators]), $0.1) }
+
+    /// How the onboarding pattern above starts.
+    static let onboarding = "^macOS asks separately"
 
     /// Pieces the onboarding text builds its browser list from.
     static func fixList(_ s: String) -> String {
