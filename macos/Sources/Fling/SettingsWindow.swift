@@ -67,6 +67,7 @@ private struct GeneralSettings: View {
                 Note("The tab, “Cast this tab” and the browser extension hint in the panel.")
                 Toggle(tr("Browser extension hint"), isOn: $s.extensionHint).disabled(!s.showTabs)
             }
+            Section { MotionSettings() }
             Section {   // port: TVHelper.swift
                 Toggle(tr("TV helper"), isOn: Binding(get: { helper.consent == .yes },
                                                       set: { helper.setConsent($0) }))

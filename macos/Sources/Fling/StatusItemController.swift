@@ -98,8 +98,10 @@ final class StatusItemController: NSObject {
     private func togglePopover(_ sender: NSStatusBarButton) {
         if popover.isShown {
             scrollRemote?.resetGesture()
+            popover.animates = Motion.shared.on   // port
             popover.performClose(nil)
         } else {
+            popover.animates = Motion.shared.on   // port
             popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
             Task { await state.refresh() }
