@@ -10,7 +10,8 @@ import Testing
 
 // MARK: - the file
 
-@Suite struct KeyFileTests {
+/// One at a time: PBKDF2 keeps a core busy, and other suites' tests run against the clock.
+@Suite(.serialized) struct KeyFileTests {
     private let plain = Data(#"{"tvs":[]}"#.utf8)
     private let passphrase = "long enough"
 

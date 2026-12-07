@@ -101,6 +101,15 @@ private final class Flag: @unchecked Sendable {
     }
 }
 
+/// A clock that stands still until it is moved: how long a busy test machine takes for the
+/// retries doesn't count as the TV refusing for that long.
+private final class HandClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var time = Date()
+    var now: Date { lock.lock(); defer { lock.unlock() }; return time }
+    func advance(_ seconds: TimeInterval) { lock.lock(); time += seconds; lock.unlock() }
+}
+
 private func makeStore(paired: [String]) throws -> ATVCertificateStore {
     let dir = FileManager.default.temporaryDirectory
         .appendingPathComponent("fling-port-retry-\(UUID().uuidString)", isDirectory: true)
@@ -117,10 +126,11 @@ private func makeFacade(_ store: ATVCertificateStore, _ transports: Transports,
                         waits: [TimeInterval] = [0.05, 0.05, 0.05],
                         memory: TimeInterval = 60,
                         keyWait: TimeInterval = AndroidTVRemote.defaultKeyWait,
-                        distrustAfter: TimeInterval = 0) -> AndroidTVRemote {
+                        distrustAfter: TimeInterval = 0,
+                        now: @escaping @Sendable () -> Date = { Date() }) -> AndroidTVRemote {
     let remote = ATVRemoteClient(store: store, transportFactory: { host, _ in transports.make(host) })
     return AndroidTVRemote(store: store, remote: remote, retryWaits: waits, refusalMemory: memory,
-                           keyWait: keyWait, distrustAfter: distrustAfter)
+                           keyWait: keyWait, distrustAfter: distrustAfter, now: now)
 }
 
 private func waitUntil(_ timeout: TimeInterval = 2, _ cond: () async -> Bool) async -> Bool {
@@ -491,9 +501,10 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
     @Test func refusalsForLongerThanTheLimitDropThePairing() async throws {
         let s = try makeStore(paired: ["tv"])
         let t = Transports { _, _ in true }
-        let atv = makeFacade(s, t, distrustAfter: 0.3)
+        let clock = HandClock()
+        let atv = makeFacade(s, t, distrustAfter: 0.3, now: { clock.now })
         await #expect(throws: ATVError.reconnecting) { try await atv.connect(host: "tv") }
-        try await Task.sleep(nanoseconds: 400_000_000)
+        clock.advance(0.4)
         await #expect(throws: ATVError.tlsHandshakeFailed("-9806")) { try await atv.connect(host: "tv") }
         #expect(!atv.hasPairing(host: "tv"), "refused for longer than the limit: Pair with TV")
     }
@@ -501,9 +512,10 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
     @Test func aWorkingConnectEndsTheStreak() async throws {
         let s = try makeStore(paired: ["tv"])
         let t = Transports { n, _ in n < 4 }           // four refusals, then the TV is up
-        let atv = makeFacade(s, t, distrustAfter: 0.3)
+        let clock = HandClock()
+        let atv = makeFacade(s, t, distrustAfter: 0.3, now: { clock.now })
         await #expect(throws: ATVError.reconnecting) { try await atv.connect(host: "tv") }
-        try await Task.sleep(nanoseconds: 400_000_000)
+        clock.advance(0.4)
         try await atv.connect(host: "tv")
         #expect(atv.hasPairing(host: "tv"))
     }

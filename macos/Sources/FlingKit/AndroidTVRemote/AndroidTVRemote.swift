@@ -69,6 +69,8 @@ public actor AndroidTVRemote {
     /// A refusal streak older than this starts over.
     static let streakReset: TimeInterval = 5 * 60
     private let distrustAfter: TimeInterval
+    /// The clock refusals are timed by (tests move it by hand).
+    private let now: @Sendable () -> Date
     /// Host -> the current refusal streak (first, count, last).
     private var refusals: [String: (first: Date, count: Int, last: Date)] = [:]
     private let retryWaits: [TimeInterval]
@@ -108,8 +110,10 @@ public actor AndroidTVRemote {
          retryWaits: [TimeInterval] = AndroidTVRemote.defaultRetryWaits,
          refusalMemory: TimeInterval = AndroidTVRemote.defaultRefusalMemory,
          keyWait: TimeInterval = AndroidTVRemote.defaultKeyWait,
-         distrustAfter: TimeInterval = AndroidTVRemote.defaultDistrustAfter) {
+         distrustAfter: TimeInterval = AndroidTVRemote.defaultDistrustAfter,
+         now: @escaping @Sendable () -> Date = { Date() }) {
         self.distrustAfter = distrustAfter
+        self.now = now
         self.clientName = clientName
         self.store = store
         self.remote = remote
@@ -193,7 +197,7 @@ public actor AndroidTVRemote {
 
     public func recentlyRefused(_ host: String) -> Bool {
         guard let at = refusedAt[host] else { return false }
-        return Date().timeIntervalSince(at) < refusalMemory
+        return now().timeIntervalSince(at) < refusalMemory
     }
 
     /// Port: ends a retry wait at once (another TV chosen, the app closing).
@@ -225,7 +229,7 @@ public actor AndroidTVRemote {
                         ATVLog.shared.log("remote", "\(host) refused this Mac (\(detail)); not for a minute yet, pairing kept")
                         throw ATVError.reconnecting
                     }
-                    refusedAt[host] = Date()
+                    refusedAt[host] = now()
                     if store.pairedHosts().contains(host) {
                         // The TV really has forgotten this Mac: the panel offers "Pair with TV".
                         store.removePairedHost(host)
@@ -269,7 +273,7 @@ public actor AndroidTVRemote {
     /// Counts one refusal by `host`; true when they have gone on for over `distrustAfter`
     /// (at least `distrustCount` of them).
     private func countRefusal(_ host: String) -> Bool {
-        let now = Date()
+        let now = self.now()
         var r = refusals[host] ?? (now, 0, now)
         if now.timeIntervalSince(r.last) > Self.streakReset { r = (now, 0, now) }
         r.count += 1
