@@ -14,6 +14,7 @@ on 127.0.0.1 only and wants a key made for that start: other programs and web pa
 from __future__ import annotations
 
 import os
+import re
 import secrets
 import shutil
 import socket
@@ -23,6 +24,7 @@ import urllib.request
 from dataclasses import dataclass
 
 import fling_ai as AI
+import fling_phrases as PH
 import fling_platform as P
 import fling_tools as T
 
@@ -249,6 +251,64 @@ def close() -> None:
     _end()
 
 
+# ---------------------------------------------------------------- what the sentence itself says
+
+_DONT = re.compile(r"(?<!\w)(?:не (?:надо|нужно|стоит|смей|вздумай|(?:вы|в)?ключать|делать|трогать|(?!\w+ть(?!\w))\w+(?:ай|яй|ей|уй|ь|и)(?:те)?)|(?:don t|dont|do not|never) \w+)(?!\w)")
+_BACK = re.compile(r"(?<!\w)(?:назад|обратно|верни\w*|отмотай\w*|rewind|back)(?!\w)")
+_AHEAD = re.compile(r"(?<!\w)(?:вперед|дальше|перемотай\w*|промотай\w*|пропусти\w*|проскочи\w*|skip|forward|ahead)(?!\w)")
+_QUIET = re.compile(r"(?<!\w)(?:по)?(?:тише|quieter)(?!\w)")
+_LOUD = re.compile(r"(?<!\w)(?:по)?(?:громче|louder)(?!\w)")
+_UNITS = ((PH.HOUR, 3600), (PH.MIN, 60), (PH.SEC, 1))
+
+
+def times(s: str) -> list[int]:
+    """The lengths of time in a tidied sentence, in seconds: also "минут через 40", "минуты на 2"."""
+    out = []
+
+    def take(pattern, sec):
+        nonlocal s
+        for m in re.finditer(pattern, s):
+            out.append(sec if isinstance(sec, int) else sec(m))
+        s = re.sub(pattern, " | ", s)
+    take(r"(?<!\w)(?:полтора часа|an hour and a half)(?!\w)", 5400)
+    take(r"(?<!\w)(?:полчаса|пол часа|half an hour|half hour)(?!\w)", 1800)
+    take(rf"(?<!\w)(\d+) {PH.HOUR} (?:и |and )?(\d+) {PH.MIN}(?!\w)", lambda m: int(m[1]) * 3600 + int(m[2]) * 60)
+    for unit, sec in _UNITS:
+        take(rf"(?<!\w)(\d+) {unit}(?!\w)", lambda m: int(m[1]) * sec)
+        take(rf"(?<!\w){unit} (?:через |на |in )?(\d+)(?!\w)", lambda m: int(m[1]) * sec)
+    take(r"(?<!\w)(?:через|на|in|an) (?:час|hour)(?!\w)", 3600)
+    take(r"(?<!\w)(?:минут(?:у|ку|очку)|a minute)(?!\w)", 60)
+    return out
+
+
+def checked(text: str, calls: list[tuple[str, dict]]) -> list[tuple[str, dict]]:
+    """A small model mixes up back and ahead, 40 and 60 minutes, "do" and "don't". Where the sentence says it in
+    plain words, the words count. Only what the model chose is changed or left out; nothing is added."""
+    s = PH.tidy(text)
+    if _DONT.search(s):
+        return []
+    long, out = times(s), []
+    back, ahead, quiet, loud = (bool(x.search(s)) for x in (_BACK, _AHEAD, _QUIET, _LOUD))
+    later = long and any(n == "sleep_timer" for n, _ in calls)
+    for name, args in calls:
+        n = next(iter(args.values()), None) if isinstance(args, dict) and len(args) == 1 else None
+        number = isinstance(n, (int, float)) and not isinstance(n, bool)
+        if name == "seek" and number:
+            n = long[0] if len(long) == 1 else abs(n)
+            args = {"seconds": -n if back else n if ahead else n if args["seconds"] > 0 else -n} if "seconds" in args else args
+        elif name == "sleep_timer" and number:
+            if n and not long:
+                continue                                         # nobody said when
+            if n and len(long) == 1:
+                args = {"minutes": max(1, round(long[0] / 60))}
+        elif name == "tv_power" and n is False and later:
+            continue                                             # later, not now
+        elif name == "change_volume" and number and quiet != loud:
+            args = {"by": -abs(n) if quiet else abs(n)} if "by" in args else args
+        out.append((name, args))
+    return out
+
+
 # ---------------------------------------------------------------- one command
 
 def choose(text: str, apps: list[str], usage: AI.Usage, stopped=lambda: False) -> list[tuple[str, dict]]:
@@ -272,7 +332,7 @@ def choose(text: str, apps: list[str], usage: AI.Usage, stopped=lambda: False) -
     calls = [(b.name, b.input) for b in content if getattr(b, "type", "") == "tool_use"]
     if any(n not in USE for n, _ in calls):                      # `nothing`, alone or beside others: it isn't sure
         return []
-    return calls
+    return checked(text, calls)
 
 
 def run(text: str, act, stopped=lambda: False) -> AI.Answer:

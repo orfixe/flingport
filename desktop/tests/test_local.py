@@ -77,6 +77,30 @@ class Page(TU.Page):
             self.assertEqual((s.ai.data["place"], p.get.isHidden()), ("local", False))
 
 
+class Checked(unittest.TestCase):
+    def test_the_words_count(self):
+        for say, chosen, want in (
+                ("отмотай минуты на две назад", [("seek", {"seconds": 120})], [("seek", {"seconds": -120})]),
+                ("перемотай рекламу, секунд тридцать", [("seek", {"seconds": -30})], [("seek", {"seconds": 30})]),
+                ("чтобы погас минут через сорок", [("sleep_timer", {"minutes": 60})], [("sleep_timer", {"minutes": 40})]),
+                ("через полтора часа выключи", [("sleep_timer", {"minutes": 60}), ("tv_power", {"on": False})], [("sleep_timer", {"minutes": 90})]),
+                ("гаси телек, идём спать", [("tv_power", {"on": False}), ("sleep_timer", {"minutes": 1440})], [("tv_power", {"on": False})]),
+                ("не делай громче", [("change_volume", {"by": -10})], []),
+                ("don't turn it off", [("tv_power", {"on": False})], []),
+                ("ничего не разобрать, прибавь", [("change_volume", {"by": 15})], [("change_volume", {"by": 15})]),
+                ("телек не выключать", [("tv_power", {"on": False})], []),
+                ("не слышу, сделай погромче", [("change_volume", {"by": -10})], [("change_volume", {"by": 10})]),
+                ("не расслышал, верни на десять секунд", [("seek", {"seconds": 10})], [("seek", {"seconds": -10})]),
+                ("отмени таймер", [("sleep_timer", {"minutes": 0})], [("sleep_timer", {"minutes": 0})]),
+                ("включи ютуб", [("open_app", {"name": "YouTube"})], [("open_app", {"name": "YouTube"})])):
+            with self.subTest(say):
+                self.assertEqual(L.checked(say, chosen), want)
+
+    def test_odd_arguments_are_left_for_the_check_of_the_actions(self):
+        for args in ({}, {"x": 5}, {"seconds": "ten"}, [], None, {"seconds": 5, "x": 1}):
+            self.assertEqual(L.checked("назад", [("seek", args)]), [("seek", args)])
+
+
 class Files(unittest.TestCase):
     def setUp(self):
         d = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
