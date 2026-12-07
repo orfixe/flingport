@@ -27,7 +27,7 @@ final class ClimateProto {
 
     /** Why something didn't work; `code` also is a source's "error". The same words as on the PC:
      *  address, insecure, unreachable, tls, redirect, not_ha, auth, blocked, busy, missing,
-     *  unavailable, refused, invalid, locked. Never an address or a token. */
+     *  unavailable, refused, invalid, locked, unsaved (only the form sees that one). Never an address or a token. */
     static final class Failure extends Exception {
         final String code;
         Failure(String code) { super(code); this.code = code; }

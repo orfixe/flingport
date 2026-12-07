@@ -36,6 +36,7 @@ public final class ClimateCheck {
         changes();
         client();
         settings();
+        tokenFile();
         hub();
         sensors();
         sets();
@@ -288,6 +289,62 @@ public final class ClimateCheck {
         m.conf = "{\"thermostats\":[1,{\"entity\":\"climate.x/../y\"}],\"temperature\":5}";
         check("bad settings", s.thermostats().isEmpty() && s.sensor("temperature").isEmpty());
         eq("hub not set up", new ClimateHub(s, null).get(true).toString(), "{configured=false, sources=[]}");
+    }
+
+    /** The Keystore's part, with keys in memory. */
+    private static final class FakeLock implements KeyBox.Lock {
+        final Map<String, byte[]> keys = new LinkedHashMap<>();
+        int made;
+        boolean busy;
+        private javax.crypto.Cipher cipher(int mode, String key, byte[] iv) throws Exception {
+            if (busy || !keys.containsKey(key)) throw new IOException("no such key");
+            javax.crypto.Cipher c = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(mode, new javax.crypto.spec.SecretKeySpec(keys.get(key), "AES"), new javax.crypto.spec.GCMParameterSpec(128, iv));
+            return c;
+        }
+        private static byte[] random(int n) { byte[] b = new byte[n]; new java.security.SecureRandom().nextBytes(b); return b; }
+        public String create() { keys.put("k" + ++made, random(32)); return "k" + made; }
+        public byte[][] seal(String key, byte[] plain) throws Exception {
+            byte[] iv = random(12);
+            return new byte[][]{iv, cipher(javax.crypto.Cipher.ENCRYPT_MODE, key, iv).doFinal(plain)};
+        }
+        public byte[] open(String key, byte[] iv, byte[] data) throws Exception { return cipher(javax.crypto.Cipher.DECRYPT_MODE, key, iv).doFinal(data); }
+    }
+
+    private static void tokenFile() throws Exception {
+        java.io.File dir = java.nio.file.Files.createTempDirectory("climate-check").toFile(), file = new java.io.File(dir, "climate.vault");
+        FakeLock lock = new FakeLock();
+        Memory m = new Memory();
+        List<HomeAssistant.Choice> hall = Arrays.asList(new HomeAssistant.Choice(HALL, "Зал"));
+        ClimateHub.Settings s = new ClimateHub.Settings(m, new ClimateSecrets(file, lock));
+        eq("no token file", s.login(), null);
+        s.forget();
+        check("forgetting nothing makes no file", !file.exists());
+        s.save("ha.local:8123", TOKEN, hall, "", "");
+        String raw = new String(java.nio.file.Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8);
+        check("encrypted", !raw.contains(TOKEN) && !raw.contains(KeyFile.b64(TOKEN.getBytes(StandardCharsets.UTF_8)).substring(4, 20)));
+        ClimateHub.Settings again = new ClimateHub.Settings(m, new ClimateSecrets(file, lock));
+        eq("after a restart", Arrays.asList(again.login()), Arrays.asList("http://ha.local:8123", TOKEN));
+        again.forget();
+        eq("token forgotten", again.login(), null);
+        again.save("ha.local:8123", TOKEN, hall, "", "");
+        eq("the same Keystore key is used again", lock.made, 1);
+        lock.keys.clear();                                         // the file came to another phone
+        fails("lost key", "locked", again::login);
+        again.save("ha.local:8123", "demo.another-token", hall, "", "");
+        eq("a new token takes its place", again.login()[1], "demo.another-token");
+        java.nio.file.Files.write(file.toPath(), "{\"v\":1".getBytes(StandardCharsets.UTF_8));
+        fails("damaged file", "locked", again::login);
+        again.forget();
+        eq("damaged file forgotten", again.login(), null);
+        again.save("ha.local:8123", TOKEN, hall, "", "");
+        lock.keys.clear();
+        again.forget();
+        check("forgotten without its key", !file.exists());
+        ClimateHub.Settings full = new ClimateHub.Settings(m, new ClimateSecrets(new java.io.File(new java.io.File(dir, "none"), "x"), lock));
+        fails("no place to write", "unsaved", () -> full.save("ha.local:8123", TOKEN, hall, "", ""));
+        for (java.io.File f : dir.listFiles()) f.delete();
+        dir.delete();
     }
 
     // ------------------------------------------------------------ the hub

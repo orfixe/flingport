@@ -17,7 +17,7 @@ import java.util.Map;
  *  thread. `changed` runs on a worker thread after every new reading; ask snapshot() for the data.
  *  No address, token or entity id leaves this class. The same behaviour as desktop/fling_climate.py. */
 final class ClimateHub {
-    /** Where the address and the token are kept: prefs now, the key vault later. get() gives null when
+    /** Where the address and the token are kept (ClimateSecrets). get() gives null when
      *  there is nothing and throws when there is something it can't read. */
     interface Secrets {
         String get(String name) throws IOException;
@@ -72,14 +72,14 @@ final class ClimateHub {
 
         void save(String url, String token, List<HomeAssistant.Choice> thermostats, String temperature, String humidity) throws ClimateProto.Failure {
             Map<String, Object> login = WebOsProto.map("url", ClimateProto.cleanUrl(url), "token", ClimateProto.cleanToken(token));
-            try { secrets.set(SECRET, WebOsProto.Json.str(login)); } catch (IOException | RuntimeException e) { throw new ClimateProto.Failure("locked"); }
+            try { secrets.set(SECRET, WebOsProto.Json.str(login)); } catch (IOException | RuntimeException e) { throw new ClimateProto.Failure("unsaved"); }
             List<Object> l = new ArrayList<>();
             for (HomeAssistant.Choice c : thermostats) l.add(WebOsProto.map("entity", c.entity, "name", c.name));
             store.save(WebOsProto.Json.str(WebOsProto.map("thermostats", l, "temperature", temperature, "humidity", humidity)));
         }
 
         void forget() throws ClimateProto.Failure {
-            try { secrets.delete(SECRET); } catch (IOException | RuntimeException e) { throw new ClimateProto.Failure("locked"); }
+            try { secrets.delete(SECRET); } catch (IOException | RuntimeException e) { throw new ClimateProto.Failure("unsaved"); }
             store.save("");
         }
 
