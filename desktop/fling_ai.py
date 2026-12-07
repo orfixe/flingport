@@ -7,7 +7,8 @@
         act(name, args) → Result       carries out one action and waits for it
         stopped() → bool               Cancel was pressed
 
-One client (the official `anthropic` SDK, Messages API) for all three places the model can be:
+One client (the official `anthropic` SDK, Messages API) for all places the model can be:
+    local        a small model Flingport itself downloads and runs (fling_local: one request, not this loop)
     anthropic    api.anthropic.com, with the person's own key
     openrouter   openrouter.ai, which offers the same Messages API
     lmstudio     a model on this computer (LM Studio 0.4.1 or newer); nothing leaves the PC
@@ -34,7 +35,8 @@ REQUEST_TIME = 45.0              # s for one request; one retry
 MAX_TEXT = 600                   # characters of a command
 MAX_ANSWER = 400                 # characters of the answer shown
 
-PLACES = {"anthropic": "https://api.anthropic.com", "openrouter": "https://openrouter.ai/api", "lmstudio": "http://127.0.0.1:1234"}
+PLACES = {"anthropic": "https://api.anthropic.com", "openrouter": "https://openrouter.ai/api", "lmstudio": "http://127.0.0.1:1234",
+          "local": ""}                           # its address is new with each start (fling_local)
 DEFAULT_MODEL = "claude-opus-5-5"
 
 # USD per million tokens: input, output, input read from the cache. https://platform.claude.com/docs/en/about-claude/pricing
@@ -203,15 +205,15 @@ def sdk():
         return anthropic
 
 
-def client(place: str, key: str | None, timeout: float = REQUEST_TIME):
+def client(place: str, key: str | None, timeout: float = REQUEST_TIME, base: str | None = None):
     a = sdk()
     if key is not None and not (key.isascii() and key.isprintable() and " " not in key):
         raise AiError("auth")                                    # no header can hold it; a key never looks like this
     if not key and place != "lmstudio":
         raise AiError("no_key")
     # no redirects: the key goes to this address only. A model on this PC is not asked through a proxy.
-    http = a.DefaultHttpxClient(follow_redirects=False, trust_env=place != "lmstudio")
-    return a.Anthropic(api_key=key or "lm-studio", base_url=PLACES[place], timeout=timeout, max_retries=1, http_client=http,
+    http = a.DefaultHttpxClient(follow_redirects=False, trust_env=place not in ("lmstudio", "local"))
+    return a.Anthropic(api_key=key or "lm-studio", base_url=base or PLACES[place], timeout=timeout, max_retries=0 if place == "local" else 1, http_client=http,
                        open_telemetry=False)
 
 
@@ -225,7 +227,7 @@ def _code(e: Exception, place: str) -> str:
     if isinstance(e, a.APITimeoutError):
         return "slow"
     if isinstance(e, a.APIConnectionError):
-        return "lmstudio_off" if place == "lmstudio" else "offline"
+        return {"lmstudio": "lmstudio_off", "local": "local_off"}.get(place, "offline")
     if status == 401:
         return "auth"
     if status == 402 or err.get("type") == "billing_error":
@@ -352,6 +354,9 @@ class Brain:
         d = self.settings.data
         if not d:
             raise AiError("not_set_up")
+        if d["place"] == "local":
+            import fling_local
+            return fling_local.run(text, act, stopped)
         place, model, usage = d["place"], d["model"], Usage()
         c = client(place, self.settings.key(place))
         try:

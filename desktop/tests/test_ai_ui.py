@@ -135,6 +135,7 @@ class Page(Base):
         U.S = S
         self.p = U.AiPage(mock.Mock(state=s))
         self.addCleanup(self.p.deleteLater)
+        self.p._pick("anthropic")
         return f, s, self.p
 
     def press(self, key=""):

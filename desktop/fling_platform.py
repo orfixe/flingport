@@ -152,6 +152,35 @@ def popen(cmd, **kw) -> subprocess.Popen:
     return subprocess.Popen(cmd, **NOWIN, **_with_env(cmd, kw))
 
 
+_JOB = None
+
+
+def die_with_us(p: subprocess.Popen) -> None:
+    """Windows: the program ends when this one does, however that happens (a job object). Elsewhere: nothing."""
+    global _JOB
+    if not IS_WIN:
+        return
+    import ctypes
+    from ctypes import wintypes as W
+
+    class Limits(ctypes.Structure):              # JOBOBJECT_EXTENDED_LIMIT_INFORMATION
+        _fields_ = [("times", ctypes.c_int64 * 2), ("flags", W.DWORD), ("min_ws", ctypes.c_size_t), ("max_ws", ctypes.c_size_t),
+                    ("active", W.DWORD), ("affinity", ctypes.c_size_t), ("priority", W.DWORD), ("scheduling", W.DWORD),
+                    ("io", ctypes.c_uint64 * 6), ("memory", ctypes.c_size_t * 4)]
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    k32.CreateJobObjectW.restype, k32.CreateJobObjectW.argtypes = W.HANDLE, [ctypes.c_void_p, W.LPCWSTR]
+    k32.SetInformationJobObject.argtypes = [W.HANDLE, ctypes.c_int, ctypes.c_void_p, W.DWORD]
+    k32.AssignProcessToJobObject.argtypes = [W.HANDLE, W.HANDLE]
+    if _JOB is None:
+        job, lim = k32.CreateJobObjectW(None, None), Limits()
+        lim.flags = 0x2000                       # KILL_ON_JOB_CLOSE: Windows closes it when we end
+        if not job or not k32.SetInformationJobObject(job, 9, ctypes.byref(lim), ctypes.sizeof(lim)):
+            return print("job object:", ctypes.get_last_error(), flush=True)
+        _JOB = job
+    if not k32.AssignProcessToJobObject(_JOB, int(p._handle)):
+        print("job object:", ctypes.get_last_error(), flush=True)
+
+
 def _exe(name: str) -> str:
     return name + ".exe" if IS_WIN else name
 

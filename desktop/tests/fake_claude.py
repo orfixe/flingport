@@ -119,7 +119,7 @@ class FakeClaude:
 
     def check(self, b) -> str | None:
         """What the API would answer 400 to."""
-        if set(b) - {"model", "max_tokens", "messages", "system", "tools", "output_config"}:
+        if set(b) - {"model", "max_tokens", "messages", "system", "tools", "output_config"} - ({"tool_choice"} if b.get("model") == "local" else set()):
             return f"fields {sorted(b)}"                 # no temperature, no forced tool_choice, no thinking switch on Opus 5.5
         if not isinstance(b.get("max_tokens"), int) or b["max_tokens"] < 1:
             return "max_tokens"
