@@ -125,9 +125,9 @@ public final class WidgetCenter: ObservableObject {
 
     /// After the person approved the module's permissions; `hosts`: the ones they ticked.
     @discardableResult
-    public func install(_ p: WidgetPackage, hosts: [String]) -> Bool {
+    public func install(_ p: WidgetPackage, hosts: [String], start: BundledWidget? = nil) -> Bool {
         runners.removeValue(forKey: p.module.name)?.shutDown()
-        let ok = save(p.module.name, reload: false) { try library.install(p, hosts: hosts) }
+        let ok = save(p.module.name, reload: false) { try library.install(p, hosts: hosts, start: start) }
         if !ok { changed(p.module.name, reload: false) }         // the one from before runs again
         return ok
     }

@@ -74,9 +74,7 @@ python3 "$EXT_OUT/build.py" chrome firefox >/dev/null
   for part in index.html runtime vendor licenses; do
     cp -R "$ROOT/widgets/mm-runtime/$part" "$APP/Contents/Resources/widgets/"
   done
-  if [ -d "$ROOT/widgets/modules" ]; then
-    cp -R "$ROOT/widgets/modules/." "$APP/Contents/Resources/widgets/modules/"
-  fi
+  cp -R "$ROOT/desktop/mm/modules/." "$APP/Contents/Resources/widgets/modules/"
   # Hardened runtime (macOS guard): no code injection through DYLD_* variables, no
   # unsigned libraries, no debugger attach. The entitlements re-allow the microphone
   # (voice search) and Apple Events (browser tab) under it.

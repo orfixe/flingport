@@ -209,6 +209,26 @@ struct WidgetLibraryTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: root.path) == ["index.json"])
     }
 
+    @Test func aBundledModuleStartsWithTheCataloguesSettings() throws {
+        let catalog = Data(#"{"v":1,"modules":[{"module":"MMM-Demo","title":{"en":"Demo","ru":"Демо"},"hosts":["api.example.com"],"hostsNotNeeded":["b.example.com"],"height":120,"config":{"en":{"a":1},"ru":{"a":2}}}]}"#.utf8)
+        let ru = BundledWidget.read(catalog: catalog, language: "ru")
+        let demo = try #require(ru["MMM-Demo"])
+        #expect(demo == BundledWidget(title: "Демо", config: #"{"a":2}"#, height: 120, hosts: ["api.example.com"],
+                                      notNeeded: ["b.example.com"]))
+        #expect(ru["MMM-FlingportClimate"]?.title == "Климат")
+        #expect(BundledWidget.read(catalog: nil, language: "en")["MMM-FlingportKeys"]?.title == "Quick keys")
+
+        let root = FakeModule.tempFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        let lib = WidgetLibrary(root: root)
+        try lib.install(FakeModule.package(), hosts: [], start: demo)
+        #expect(lib.widgets[0].config == #"{"a":2}"#)
+        #expect(lib.widgets[0].height == 120)
+        try lib.setConfig("MMM-Demo", #"{"a":3}"#)
+        try lib.install(FakeModule.package(), hosts: [], start: demo)
+        #expect(lib.widgets[0].config == #"{"a":3}"#)            // the person's own stay
+    }
+
     @Test func configIsAJSONObject() throws {
         let root = FakeModule.tempFolder()
         defer { try? FileManager.default.removeItem(at: root) }
