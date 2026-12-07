@@ -11541,7 +11541,8 @@ def main():
         save_conf(state.conf)
     guard_watch(app)
     # LIVE windows a killed Flingport left streaming the TV: close them (off the UI thread)
-    threading.Thread(target=P.reap_orphan_live, daemon=True, name="fling-reap-live").start()
+    if not P.PROFILE:
+        threading.Thread(target=P.reap_orphan_live, daemon=True, name="fling-reap-live").start()
     rc = app.exec()
     # Quit means quit now. Worker threads (a `catt scan` still running, the YouTube loop)
     # would otherwise keep the process alive for seconds after the windows are gone; a

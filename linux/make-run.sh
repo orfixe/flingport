@@ -17,6 +17,7 @@ STAGE="$(mktemp -d)"; trap 'rm -rf "$STAGE"' EXIT
 P="$STAGE/fling-$VER"
 mkdir -p "$P/desktop" "$P/linux"
 cp "$REPO"/desktop/*.py "$P/desktop/"
+cp -r "$REPO/desktop/mm"      "$P/desktop/"                 # the widgets' page and the bundled widgets
 cp "$REPO/android/assets/tv-keyboard.apk" "$P/desktop/"     # typing in any alphabet over ADB
 cp "$REPO/android/assets/tv-icons.dex" "$P/desktop/"        # names and icons of the TV's apps (the tiles)
 cp "$REPO/android/assets/tv-agent.apk" "$P/desktop/"        # Fling Agent (app.fling.tv) for the TV
@@ -25,7 +26,7 @@ cp "$REPO/docs/screenshots/logo.png" "$P/linux/fling.png"
 cp "$REPO"/{LICENSE,NOTICE,CREDITS.md,THIRD-PARTY-NOTICES.md} "$P/"
 # a Windows checkout (core.autocrlf) has CRLF: bash scripts would not run, the hash would differ
 sed -i 's/\r$//' "$P"/desktop/*.py "$P"/linux/{install.sh,fling,fling-tui,bt_remote.py,requirements.txt} "$P"/*.md "$P/LICENSE" "$P/NOTICE"
-chmod 644 "$P"/desktop/* "$P"/linux/* "$P"/*.md "$P/LICENSE" "$P/NOTICE"
+chmod 644 "$P"/desktop/*.* "$P"/linux/* "$P"/*.md "$P/LICENSE" "$P/NOTICE"
 chmod 755 "$P"/linux/{install.sh,fling,fling-tui}
 
 MTIME="$(git -C "$REPO" log -1 --format=%cI 2>/dev/null || echo 2026-01-01T00:00:00Z)"
