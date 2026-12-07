@@ -42,7 +42,7 @@ final class StatusItemController: NSObject {
         updateTitle()
         startPolling()
         scrollRemote = ScrollRemote(state: state) { [weak popover] event in
-            guard let popover, popover.isShown else { return false }
+            guard let popover, popover.isShown, !WidgetWebView.takesScroll(event) else { return false }   // port: widgets
             return event.window === popover.contentViewController?.view.window
         }
         // Port: the Mac keyboard drives the TV while the panel is open (KeyRemote.swift)

@@ -1,0 +1,468 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 orfixe and the Fling port contributors
+// Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
+import AppKit
+import Combine
+import SwiftUI
+import UniformTypeIdentifiers
+import FlingKit
+
+/// Port: widgets — MagicMirror² modules as cards on the panel (FlingKit/Widgets). This file is
+/// their SwiftUI side: the cards, Settings → Widgets and what connects them to the app.
+@MainActor
+enum WidgetGlue {
+    private static var sinks = Set<AnyCancellable>()
+    private static var observers: [NSObjectProtocol] = []
+
+    /// Fling.app/Contents/Resources/widgets: the runtime page and modules/ with the samples.
+    static var resources: URL? {
+        guard let u = Bundle.main.resourceURL?.appendingPathComponent("widgets"),
+              FileManager.default.fileExists(atPath: u.appendingPathComponent("index.html").path) else { return nil }
+        return u
+    }
+
+    static var samples: [URL] {
+        guard let dir = resources?.appendingPathComponent("modules") else { return [] }
+        let found = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
+        return (found ?? []).sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    static func install(state: AppState) {
+        let center = WidgetCenter.shared
+        center.runtime = resources
+        center.tv = AppStateWidgetTV(state: state, look: { look() },
+                                     cast: { await PortServices.shared.castLink($0, start: MediaFiles.urlStart($0)) })
+        // the panel opens and closes: pages start, pause and are freed
+        for name in [NSPopover.didShowNotification, NSPopover.didCloseNotification] {
+            observe(NotificationCenter.default, name) { updateVisible() }
+        }
+        PanelLayoutStore.shared.$layout.receive(on: RunLoop.main).sink { _ in updateVisible() }.store(in: &sinks)
+        // the TV, the title, the volume
+        state.objectWillChange.debounce(for: .milliseconds(200), scheduler: RunLoop.main)
+            .sink { _ in WidgetCenter.shared.stateChanged() }.store(in: &sinks)
+        // light / dark, the accent colour, Reduce motion
+        NSApp.publisher(for: \.effectiveAppearance).receive(on: RunLoop.main)
+            .sink { _ in WidgetCenter.shared.stateChanged() }.store(in: &sinks)
+        observe(NotificationCenter.default, NSColor.systemColorsDidChangeNotification) { WidgetCenter.shared.stateChanged() }
+        observe(NSWorkspace.shared.notificationCenter, NSWorkspace.accessibilityDisplayOptionsDidChangeNotification) {
+            WidgetCenter.shared.stateChanged()
+        }
+    }
+
+    private static func observe(_ center: NotificationCenter, _ name: Notification.Name, _ body: @escaping @MainActor () -> Void) {
+        observers.append(center.addObserver(forName: name, object: nil, queue: .main) { _ in
+            Task { @MainActor in body() }
+        })
+    }
+
+    private static func updateVisible() {
+        let shown = PortServices.shared.isPanelShown() && PanelLayoutStore.shared.layout.shows("widgets")
+        WidgetCenter.shared.setVisible(shown)
+        if shown { WidgetCenter.shared.stateChanged() }
+    }
+
+    private static func look() -> WidgetLook {
+        var l = WidgetLook()
+        l.lang = Lang.current
+        l.dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        l.motion = !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        if let c = NSColor.controlAccentColor.usingColorSpace(.sRGB) {
+            let parts = [c.redComponent, c.greenComponent, c.blueComponent].map { Int((min(1, max(0, $0)) * 255).rounded()) }
+            l.accent = String(format: "#%02x%02x%02x", parts[0], parts[1], parts[2])
+        }
+        return l
+    }
+
+    static func text(_ e: WidgetError) -> String {
+        e.detail.map { tr(e.message) + " " + $0 } ?? tr(e.message)
+    }
+}
+
+// MARK: - the panel
+
+private struct CardsHeight: PreferenceKey {
+    static let defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
+}
+
+/// The enabled widgets, in the order of Settings → Widgets. Nothing at all without one.
+struct WidgetCards: View {
+    @ObservedObject private var center = WidgetCenter.shared
+    @State private var total: CGFloat = 100
+    /// More than this scrolls: the panel must fit on a laptop's screen.
+    private static let most: CGFloat = 420
+
+    var body: some View {
+        if !center.shown.isEmpty {
+            ScrollView(.vertical, showsIndicators: total > Self.most) {
+                VStack(spacing: 8) {
+                    ForEach(center.shown) { w in WidgetCard(widget: w, runner: center.runner(w)) }
+                }
+                .padding(.horizontal, 12).padding(.vertical, 4)
+                .background(GeometryReader { g in Color.clear.preference(key: CardsHeight.self, value: g.size.height) })
+            }
+            .frame(height: min(total, Self.most))
+            .onPreferenceChange(CardsHeight.self) { h in
+                DispatchQueue.main.async {
+                    total = max(40, h)
+                    WidgetWebView.listScrolls = h > Self.most
+                }
+            }
+            Separator()
+        }
+    }
+}
+
+/// Puts the runner's web view on the card; the view itself lives in the runner.
+private struct WidgetSurface: NSViewRepresentable {
+    let web: WidgetWebView
+
+    func makeNSView(context: Context) -> NSView { NSView() }
+
+    func updateNSView(_ box: NSView, context: Context) {
+        guard web.superview !== box else { return }
+        box.subviews.forEach { $0.removeFromSuperview() }
+        web.frame = box.bounds
+        web.autoresizingMask = [.width, .height]
+        box.addSubview(web)
+    }
+}
+
+private struct WidgetCard: View {
+    let widget: InstalledWidget
+    @ObservedObject var runner: WidgetRunner
+    @State private var hovering = false
+
+    var body: some View {
+        content
+            .frame(maxWidth: .infinity)
+            .background(Color.primary.opacity(0.05))
+            .clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay(alignment: .topTrailing) {
+                if hovering || !runner.blocked.isEmpty { menu.padding(5) }
+            }
+            .onHover { hovering = $0 }
+            .accessibilityElement(children: .contain)
+            .accessibilityLabel(widget.module)
+    }
+
+    @ViewBuilder private var content: some View {
+        if case .stopped(let why) = runner.phase {
+            VStack(alignment: .leading, spacing: 6) {
+                Text(widget.module).font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
+                Text(tr(why)).font(.system(size: 11)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                HStack {
+                    Button(tr("Reload")) { runner.reload() }
+                    Button(tr("Turn off")) { WidgetCenter.shared.setEnabled(widget.id, false) }
+                }
+                .controlSize(.small)
+            }
+            .padding(12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else if let web = runner.webView {
+            WidgetSurface(web: web).frame(height: CGFloat(runner.height))
+        } else {
+            ProgressView().controlSize(.small)
+                .frame(maxWidth: .infinity)
+                .frame(height: CGFloat(runner.height))
+        }
+    }
+
+    private var menu: some View {
+        Menu {
+            ForEach(runner.blocked, id: \.self) { host in
+                Button(String(format: tr("Wants to connect to %@: Allow"), host)) {
+                    WidgetCenter.shared.allow(host, for: widget.id)
+                }
+            }
+            if !runner.blocked.isEmpty { Divider() }
+            Button(tr("Reload")) { runner.reload() }
+            Button(tr("Turn off")) { WidgetCenter.shared.setEnabled(widget.id, false) }
+            Button(tr("Widget settings…")) { PortServices.shared.openSettings() }
+        } label: {
+            Image(systemName: runner.blocked.isEmpty ? "ellipsis.circle.fill" : "exclamationmark.circle.fill")
+                .foregroundStyle(runner.blocked.isEmpty ? Color.secondary : Color.orange)
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(tr(runner.blocked.isEmpty ? "Widget menu" : "The widget wants to connect to the internet"))
+    }
+}
+
+// MARK: - Settings → Widgets
+
+/// A module read from its file, waiting for the person's yes.
+private struct PendingWidget: Identifiable {
+    let id = UUID()
+    let package: WidgetPackage
+}
+
+struct WidgetSettings: View {
+    @ObservedObject private var center = WidgetCenter.shared
+    @State private var pending: PendingWidget?
+    @State private var editing: InstalledWidget?
+    @State private var removing: InstalledWidget?
+    @State private var readError: WidgetError?
+
+    var body: some View {
+        Form {
+            Section {
+                if center.widgets.isEmpty {
+                    Text(tr("No widgets yet.")).foregroundStyle(.secondary)
+                }
+                ForEach(center.widgets) { w in row(w) }
+                if let e = center.error { problem(e) }
+            }
+            Section {
+                Button(tr("Add from a file or folder…")) { choose() }
+                if let e = readError { problem(e) }
+                note("A widget is a MagicMirror² module: its zip file (GitHub: Code → Download ZIP) or its folder. Flingport is not connected with the MagicMirror² project.")
+                note("Widgets can't see your files, your home network or your TVs' logins, and connect only to the addresses you allow.")
+            }
+            let offered = WidgetGlue.samples.filter { url in !center.widgets.contains { $0.id == url.lastPathComponent } }
+            if !offered.isEmpty {
+                Section(tr("Included with Flingport")) {
+                    ForEach(offered, id: \.self) { url in
+                        HStack {
+                            Text(url.lastPathComponent)
+                            Spacer()
+                            Button(tr("Add…")) { read(url) }
+                        }
+                    }
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .sheet(item: $pending) { p in WidgetApproval(package: p.package) { pending = nil } }
+        .sheet(item: $editing) { w in WidgetEditor(widget: w) { editing = nil } }
+        .confirmationDialog(String(format: tr("Remove %@ with its settings?"), removing?.module ?? ""),
+                            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
+            Button(tr("Remove"), role: .destructive) {
+                if let w = removing { center.remove(w.id) }
+                removing = nil
+            }
+            Button(tr("Cancel"), role: .cancel) { removing = nil }
+        }
+    }
+
+    private func row(_ w: InstalledWidget) -> some View {
+        HStack {
+            Toggle(isOn: Binding(get: { w.enabled }, set: { center.setEnabled(w.id, $0) })) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text(w.version.isEmpty ? w.module : w.module + " " + w.version).lineLimit(1)
+                    if w.needsServer { note("Needs a MagicMirror server part, may not work.") }
+                }
+            }
+            .toggleStyle(.checkbox)
+            Spacer()
+            Button(tr("Up")) { center.move(w.id, by: -1) }.disabled(center.widgets.first?.id == w.id)
+            Button(tr("Down")) { center.move(w.id, by: 1) }.disabled(center.widgets.last?.id == w.id)
+            Button(tr("Set up…")) { editing = w }
+            Button(tr("Remove")) { removing = w }
+        }
+        .controlSize(.small)
+    }
+
+    private func problem(_ e: WidgetError) -> some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(WidgetGlue.text(e)).font(.system(size: 11)).foregroundStyle(.orange)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer()
+            Button(tr("Choose another…")) { choose() }.controlSize(.small)
+        }
+    }
+
+    private func note(_ s: String) -> some View {
+        Text(tr(s)).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+    }
+
+    private func choose() {
+        let p = NSOpenPanel()
+        p.canChooseDirectories = true
+        p.canChooseFiles = true
+        p.allowsMultipleSelection = false
+        p.allowedContentTypes = [.zip, .folder]
+        p.message = tr("Choose a module's zip file or folder")
+        NSApp.activate(ignoringOtherApps: true)
+        guard p.runModal() == .OK, let url = p.url else { return }
+        read(url)
+    }
+
+    private func read(_ url: URL) {
+        center.error = nil
+        do {
+            pending = PendingWidget(package: try WidgetPackage.read(url))
+            readError = nil
+        } catch {
+            readError = error as? WidgetError ?? WidgetError(WidgetText.badZip)
+        }
+    }
+}
+
+/// Hosts with a tick each.
+private struct HostTicks: View {
+    let hosts: [String]
+    @Binding var allowed: Set<String>
+
+    var body: some View {
+        ForEach(hosts, id: \.self) { h in
+            Toggle(h, isOn: Binding(get: { allowed.contains(h) },
+                                    set: { if $0 { allowed.insert(h) } else { allowed.remove(h) } }))
+                .toggleStyle(.checkbox)
+        }
+    }
+}
+
+/// What the module may do, before it is added.
+private struct WidgetApproval: View {
+    let package: WidgetPackage
+    let done: () -> Void
+    @State private var allowed: Set<String>
+
+    private var module: WidgetModule { package.module }
+    private let old: InstalledWidget?
+    private let hosts: [String]
+
+    init(package: WidgetPackage, done: @escaping () -> Void) {
+        self.package = package
+        self.done = done
+        let old = WidgetCenter.shared.widgets.first { $0.id == package.module.name }
+        self.old = old
+        let before = old?.hosts ?? []
+        hosts = before + package.module.suggestedHosts.filter { !before.contains($0) }
+        _allowed = State(initialValue: Set(before))          // a new module starts with none
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(String(format: tr(old == nil ? "Add %@?" : "Replace %@?"), module.name)).font(.headline)
+            if module.needsServer {
+                Text(tr("This module has a server part (node_helper.js) for a MagicMirror. Flingport never runs it, so the module may not work."))
+                    .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+            }
+            if module.permissions.isEmpty {
+                Text(tr("It can't control the TV or see what is playing."))
+            } else {
+                Text(tr("It will be able to:"))
+                ForEach(module.permissions, id: \.self) { p in
+                    Text("• " + tr(p.title)).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            if !hosts.isEmpty {
+                Text(tr("Addresses found in it. Tick the ones it may connect to; you can do it later too."))
+                    .fixedSize(horizontal: false, vertical: true)
+                ScrollView { VStack(alignment: .leading) { HostTicks(hosts: hosts, allowed: $allowed) }.frame(maxWidth: .infinity, alignment: .leading) }
+                    .frame(height: min(160, CGFloat(hosts.count) * 24))
+            }
+            HStack {
+                Spacer()
+                Button(tr("Cancel"), role: .cancel, action: done).keyboardShortcut(.cancelAction)
+                Button(tr(old == nil ? (module.needsServer ? "Add anyway" : "Add") : "Replace")) {
+                    WidgetCenter.shared.install(package, hosts: hosts.filter(allowed.contains))
+                    done()
+                }
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 420)
+    }
+}
+
+/// The module's config, height and hosts.
+private struct WidgetEditor: View {
+    let widget: InstalledWidget
+    let done: () -> Void
+    @State private var text = ""
+    @State private var loading = true
+    @State private var problem: WidgetError?
+    @State private var fits: Bool
+    @State private var height: Int
+    @State private var allowed: Set<String>
+
+    init(widget: InstalledWidget, done: @escaping () -> Void) {
+        self.widget = widget
+        self.done = done
+        _fits = State(initialValue: widget.height == 0)
+        _height = State(initialValue: widget.height == 0 ? 160 : widget.height)
+        _allowed = State(initialValue: Set(widget.hosts))
+    }
+
+    /// The approved ones, the ones the running page asked for and the ones in the text.
+    private var hosts: [String] {
+        var out = widget.hosts
+        let more = WidgetCenter.shared.blockedHosts(widget.id) + WidgetModule.hosts(in: text)
+        for h in more where !out.contains(h) { out.append(h) }
+        return out
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(widget.module).font(.headline)
+            Text(tr("Settings of the module (its “config” in MagicMirror²), as JSON:"))
+            if loading {
+                ProgressView().controlSize(.small).frame(maxWidth: .infinity).frame(height: 220)
+            } else {
+                TextEditor(text: $text)
+                    .font(.system(size: 12, design: .monospaced))
+                    .autocorrectionDisabled()
+                    .frame(height: 220)
+                    .border(Color.primary.opacity(0.15))
+            }
+            if let problem {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(WidgetGlue.text(problem)).font(.system(size: 11)).foregroundStyle(.orange)
+                        .fixedSize(horizontal: false, vertical: true)
+                    Spacer()
+                    Button(tr("Undo changes")) { load() }.controlSize(.small)
+                }
+            }
+            Toggle(tr("Height fits the content"), isOn: $fits).toggleStyle(.checkbox)
+            if !fits {
+                Stepper(String(format: tr("Height: %d"), height), value: $height, in: InstalledWidget.heights, step: 10)
+            }
+            if !hosts.isEmpty {
+                Text(tr("May connect to:"))
+                ScrollView { VStack(alignment: .leading) { HostTicks(hosts: hosts, allowed: $allowed) }.frame(maxWidth: .infinity, alignment: .leading) }
+                    .frame(height: min(120, CGFloat(hosts.count) * 24))
+            }
+            HStack {
+                Spacer()
+                Button(tr("Cancel"), role: .cancel, action: done).keyboardShortcut(.cancelAction)
+                Button(tr("Save")) { save() }.disabled(loading)
+            }
+        }
+        .padding(20)
+        .frame(width: 460)
+        .onAppear { load() }
+    }
+
+    private func load() {
+        loading = true
+        problem = nil
+        Task {
+            text = await WidgetCenter.shared.configText(widget)
+            loading = false
+        }
+    }
+
+    private func save() {
+        let center = WidgetCenter.shared
+        do {
+            // quotes that macOS made curly are JSON quotes again
+            let straight = text.replacingOccurrences(of: "“", with: "\"").replacingOccurrences(of: "”", with: "\"")
+            let valid = WidgetLibrary.isConfig(text)
+            try center.setConfig(widget.id, valid ? text : straight)
+        } catch {
+            problem = error as? WidgetError ?? WidgetError(WidgetText.badConfig)
+            return
+        }
+        let newHeight = fits ? 0 : height
+        if newHeight != widget.height { center.setHeight(widget.id, newHeight) }
+        let newHosts = hosts.filter(allowed.contains)
+        if newHosts != widget.hosts { center.setHosts(widget.id, newHosts) }
+        done()
+    }
+}

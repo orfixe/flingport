@@ -7,7 +7,7 @@ import Foundation
 /// blocks, which ones show, tiles per row and the size of the keys, with three presets. Kept in
 /// UserDefaults ("panelLayout"). Only these blocks move or hide: the ADB and LIVE blocks, the
 /// menu rows and the TV chooser are not in the list, so no stored value can move or hide them.
-/// The remote's blocks (tv … keyboard) stay together; "cast" goes above or below them.
+/// The remote's blocks (tv … keyboard) stay together; "cast" and "widgets" go above or below them.
 /// `pad`: nil shows the remote's tabs (Arrows · Touchpad · Numbers · Media); "dpad" or "media"
 /// shows only that page, without the tabs (presets «Крестик» / D-pad and «Медиа» / Media).
 public struct PanelLayout: Codable, Equatable, Sendable {
@@ -27,6 +27,7 @@ public struct PanelLayout: Codable, Equatable, Sendable {
     public static let blocks: [(id: String, name: String)] = [
         ("cast", "Now playing and casting"), ("tv", "On the TV"), ("apps", "Apps"),
         ("modes", "Arrows and modes"), ("volume", "Volume"), ("keyboard", "Keyboard"),
+        ("widgets", "Widgets"),
     ]
     public static let ids = blocks.map(\.id)
     public static let tileChoices = [0, 2, 3, 4, 5]
@@ -45,16 +46,16 @@ public struct PanelLayout: Codable, Equatable, Sendable {
     public static func preset(_ id: String) -> PanelLayout {
         switch id {
         case "compact":
-            return PanelLayout(preset: "compact", order: ["cast", "tv", "modes", "volume", "apps", "keyboard"],
+            return PanelLayout(preset: "compact", order: ["cast", "tv", "modes", "volume", "apps", "keyboard", "widgets"],
                                hidden: [], tiles: 5, keys: "s")
         case "big":
-            return PanelLayout(preset: "big", order: ["tv", "modes", "volume", "apps", "keyboard", "cast"],
+            return PanelLayout(preset: "big", order: ["tv", "modes", "volume", "apps", "keyboard", "cast", "widgets"],
                                hidden: [], tiles: 3, keys: "l")
         case "dpad":     // the TV row with power, a bigger ring, Back, Home and volume
             return PanelLayout(preset: "dpad", order: ids, hidden: ["apps", "keyboard", "cast"],
                                tiles: 0, keys: "l", pad: "dpad")
         case "media":    // now playing, play / pause, previous / next, seek and volume
-            return PanelLayout(preset: "media", order: ["cast", "tv", "modes", "volume", "apps", "keyboard"],
+            return PanelLayout(preset: "media", order: ["cast", "tv", "modes", "volume", "apps", "keyboard", "widgets"],
                                hidden: ["apps", "keyboard"], tiles: 0, keys: "l", pad: "media")
         default:
             return PanelLayout(preset: "classic", order: ids, hidden: [], tiles: 0, keys: "m")
@@ -118,9 +119,15 @@ public struct PanelLayout: Codable, Equatable, Sendable {
     }
     public var tilesPerRow: Int { tiles == 0 ? 4 : tiles }
     /// The casting block goes above the remote when it comes before every remote block.
-    public var castFirst: Bool { order.first == "cast" }
-    /// The remote's blocks in order (cast left out).
-    public var remoteOrder: [String] { order.filter { $0 != "cast" } }
+    public var castFirst: Bool { order.first { $0 != "widgets" } == "cast" }
+    static let outside: Set<String> = ["cast", "widgets"]
+    /// The remote's blocks in order (cast and widgets left out).
+    public var remoteOrder: [String] { order.filter { !Self.outside.contains($0) } }
+    /// The panel from the top: "cast", "remote" and "widgets", each once.
+    public var parts: [String] {
+        let start = order.firstIndex { !Self.outside.contains($0) } ?? order.count
+        return Array(order[..<start]) + ["remote"] + order[start...].filter(Self.outside.contains)
+    }
 
     public static func load(_ defaults: UserDefaults = .standard) -> PanelLayout {
         guard let d = defaults.data(forKey: storeKey), let l = try? JSONDecoder().decode(PanelLayout.self, from: d) else {
