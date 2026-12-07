@@ -32,8 +32,8 @@ Settings → Commands and AI. Choose where it runs:
 **On this PC**: free, with no key and no other program. Press “Download and turn on”: it downloads 1.3 GB, the engine
 [llama.cpp](https://github.com/ggml-org/llama.cpp) and the model [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B). No
 graphics card is needed, but while the model runs it takes about 2 GB of memory; it stops after 5 minutes without a command.
-The model is small: in our test on a simulated TV it got 30 of 36 Russian phrases right and did the wrong thing in five
-(it rewound in the wrong direction, for example). It can't open links, type, run scenes or switch TVs.
+The model is small: in our test on a simulated TV 50 of 56 Russian phrases were carried out right, and two did the wrong thing.
+Flingport itself checks the direction of a seek, the minutes and a “don't” against the words of the command. It can't open links, type, run scenes or switch TVs.
 
 **Claude** (from Anthropic)
 
