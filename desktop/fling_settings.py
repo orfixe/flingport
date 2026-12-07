@@ -43,8 +43,10 @@ LATEST_API = "https://api.github.com/repos/orfixe/flingport/releases/latest"
 PAGES = (   # key, sidebar title, icon, tile colour
     ("appearance", "Оформление", "palette", "#af52de"),
     ("layout", "Вид панели", "layout", "#ff9f0a"),
+    ("widgets", "Виджеты", "widgets", "#ff375f"),            # fling_widgetui.WidgetsPage
     ("general", "Основные", "gear", "#8e8e93"),
     ("remote", "Пульт", "remote", "#0a84ff"),
+    ("keys", "Ключи", "key", "#ff375f") ,                    # fling_keys_ui.settings_page
     ("cast", "Трансляция", "cast", "#30b158"),
     ("tailscale", "Удалённый доступ", "globe", "#5e5ce6"),   # fling_tailscale.settings_page
     ("about", "О программе", "info", None),          # None: the Flingport logo
@@ -54,6 +56,9 @@ PHRASES = [
     ("Flingport — настройки", "Flingport — Settings"),
     ("Оформление", "Appearance"), ("Основные", "General"), ("Пульт", "Remote"),
     ("Трансляция", "Casting"), ("О программе", "About"),
+    ("Климат", "Climate"), ("Настроить климат…", "Set up climate…"),
+    ("Температура в комнате и термостат из Home Assistant для виджета.",
+     "The room temperature and the thermostat from Home Assistant, for the widget."),
     # Appearance
     ("Тема", "Theme"), ("Тёмные", "Dark"), ("Светлые", "Light"), ("Как в системе", "Match system"),
     ("Светлая или тёмная — как в Windows, и меняется вместе с ней.",
@@ -151,6 +156,15 @@ PHRASES = [
     ("Репозиторий пока закрыт, автопроверка недоступна. Проверьте «Выпуски» на GitHub.",
      "The repository is private for now; automatic checks are unavailable. See “Releases” on GitHub."),
     ("Не удалось связаться с GitHub.", "Couldn't reach GitHub."),
+    ("Анимации", "Animations"), ("Всегда", "Always"), ("Выключены", "Off"),
+    ("Анимации выключены переменной окружения FLING_NO_MOTION.",
+     "Animations are switched off by the FLING_NO_MOTION environment variable."),
+    ("Всё меняется сразу, без движения.", "Everything changes at once, with no movement."),
+    ("Flingport анимирует всегда. Как открываются и сворачиваются сами окна, решает система.",
+     "Flingport always animates. How the windows themselves open and minimise is up to the system."),
+    ("Сейчас в системе анимации включены.", "Animations are on in the system now."),
+    ("Сейчас в системе анимации выключены, поэтому Flingport тоже не анимирует.",
+     "Animations are off in the system now, so Flingport does not animate either."),
     ("Скопировать сведения", "Copy details"), ("Скопировано", "Copied"),
     ("Версия Flingport, системы, Python и Qt — для сообщения о проблеме.",
      "The Flingport, system, Python and Qt versions, for a problem report."),
@@ -255,6 +269,10 @@ def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
         pa.addEllipse(c, s * .36, s * .36)
         cut = QPainterPath(); cut.addEllipse(at(.66, .34), s * .3, s * .3)
         p.drawPath(pa.subtracted(cut))
+    elif name == "widgets":                                # four cards
+        for fx in (.16, .55):
+            for fy in (.16, .55):
+                p.drawRoundedRect(QRectF(x0 + s * fx, y0 + s * fy, s * .29, s * .29), s * .06, s * .06)
     elif name == "layout":                                 # the panel: stacked blocks
         p.drawRoundedRect(QRectF(x0 + s * .2, y0 + s * .14, s * .6, s * .72), s * .1, s * .1)
         p.drawLine(at(.34, .36), at(.66, .36))
@@ -336,6 +354,9 @@ def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
     elif name == "exclaim":                                # "!" — a step waits for you
         p.drawLine(at(.5, .2), at(.5, .58))
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(color); p.drawEllipse(at(.5, .78), s * .07, s * .07)
+    elif name == "key":                                    # TV keys
+        p.drawEllipse(at(.3, .5), s * .18, s * .18)
+        p.drawLine(at(.48, .5), at(.92, .5)); p.drawLine(at(.88, .5), at(.88, .68)); p.drawLine(at(.7, .5), at(.7, .64))
     elif name == "xmark":
         p.drawLine(at(.3, .3), at(.7, .7)); p.drawLine(at(.7, .3), at(.3, .7))
     p.restore()
@@ -344,7 +365,7 @@ def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
 # every name paint_icon draws (fling_app falls back to its own glyph() for the others)
 ICONS = frozenset({"gear", "palette", "sliders", "remote", "cast", "globe", "moon", "info", "link", "refresh",
                    "copy", "check", "chevron", "search", "install", "terminal", "chain", "unlink", "sun",
-                   "apps", "app_x", "code", "wifi", "bolt", "exclaim", "xmark", "store"})
+                   "apps", "app_x", "code", "wifi", "bolt", "exclaim", "xmark", "store", "key"})
 
 
 def tile_icon(name, tint, size=22) -> QIcon:
@@ -1021,6 +1042,8 @@ class SettingsWindow(QWidget):
             self._sync_remote()
         elif key == "tailscale":
             self.pages[key]._tailnet.refresh()
+        elif key == "keys":
+            self.pages[key]._keys.refresh()
 
     def _save(self, **kw):
         conf = self.state.conf
@@ -1128,6 +1151,9 @@ class SettingsWindow(QWidget):
         cb.addLayout(hr)
         self.custom_box.setVisible(TH.is_custom(self.pend["accent"]))
         left.addWidget(self.custom_box)
+
+        left.addWidget(section("Анимации"))
+        left.addWidget(self._motion_row())
         left.addStretch(1)
         body.addLayout(left, 1)
 
@@ -1158,6 +1184,46 @@ class SettingsWindow(QWidget):
         self.look_bar.setVisible(False)
         self._refresh_look()
         return w
+
+    def _motion_row(self):
+        """Works at once, unlike the theme above: no restart."""
+        w = QWidget()
+        v = QVBoxLayout(w); v.setContentsMargins(2, 0, 0, 0); v.setSpacing(6)
+        row = QHBoxLayout(); row.setContentsMargins(0, 0, 0, 0)
+        self.motion_seg = F.MiniSeg([F.tr("Как в системе"), F.tr("Всегда"), F.tr("Выключены")],
+                                    F.MO.MODES.index(F.MO.mode()), self._set_motion)
+        self.motion_seg.setEnabled(not F.MO.forced_off())
+        row.addWidget(self.motion_seg); row.addStretch(1)
+        v.addLayout(row)
+        self.motion_note = note("")
+        v.addWidget(self.motion_note)
+        self._motion_text()
+        t = QTimer(w, interval=1000)                       # the system's switch may change meanwhile
+        t.timeout.connect(lambda: self.motion_note.isVisible() and self._motion_text())
+        t.start()
+        return w
+
+    def _motion_text(self):
+        m = F.MO.mode()
+        if F.MO.forced_off():
+            s = "Анимации выключены переменной окружения FLING_NO_MOTION."
+        elif m == "off":
+            s = "Всё меняется сразу, без движения."
+        elif m == "on":
+            s = "Flingport анимирует всегда. Как открываются и сворачиваются сами окна, решает система."
+        elif F.MO.system():
+            s = "Сейчас в системе анимации включены."
+        else:
+            s = "Сейчас в системе анимации выключены, поэтому Flingport тоже не анимирует."
+        s = F.tr(s)
+        if self.motion_note.text() != s:
+            self.motion_note.setText(s)
+
+    def _set_motion(self, i):
+        m = F.MO.MODES[i]
+        self._save(motion=None if m == "system" else m)
+        F.MO.set_mode(m)
+        self._motion_text()
 
     def _card(self, pid):
         card_ = ThemeCard(pid, lambda pid=pid: self._card_palettes(pid))
@@ -1385,6 +1451,15 @@ class SettingsWindow(QWidget):
                                  not self.state.conf.get("hide_tabs"), self._set_tabs))
         v.addWidget(box)
 
+        box, lay = card()
+        lay.addWidget(F.label("Климат", 12.5, weight=QFont.Weight.DemiBold))
+        lay.addWidget(note("Температура в комнате и термостат из Home Assistant для виджета."))
+        row = QHBoxLayout()
+        row.addWidget(button("Настроить климат…", self._open_climate))
+        row.addStretch(1)
+        lay.addLayout(row)
+        v.addWidget(box)
+
         row = QHBoxLayout(); row.setSpacing(8)
         row.addWidget(button("Как пользоваться…", lambda: F.open_help(self.holder or self)))
         row.addWidget(button("Журнал Flingport", lambda: F.P.open_path(F.P.LOG)))
@@ -1399,6 +1474,10 @@ class SettingsWindow(QWidget):
         line = QFrame(); line.setFixedHeight(1)
         line.setStyleSheet(f"background:{_css(F.T.fg_a(0.08))}")
         return line
+
+    def _open_climate(self):
+        import fling_climate_ui
+        fling_climate_ui.open_climate(F, self.holder or self, fling_climate_ui.app_hub(F, self.state))
 
     def _set_lang(self, code):
         self._save(lang=code)
@@ -1454,8 +1533,7 @@ class SettingsWindow(QWidget):
         v.addWidget(box)
         row = QHBoxLayout(); row.setSpacing(8)
         row.addWidget(button("ADB-консоль…", lambda: F.open_adb_console(self.holder or self, self.state)))
-        self.keys_btn = button("Ключи и разрешения…", lambda: self._keys_menu())
-        row.addWidget(self.keys_btn)
+        row.addWidget(button("Ключи и разрешения…", lambda: self.show_page("keys")))
         row.addStretch(1)
         v.addLayout(row)
         v.addStretch(1)
@@ -1534,35 +1612,6 @@ class SettingsWindow(QWidget):
         a = m.addAction(F.tr("Выкл. — громкость приставки"), lambda: (tva.set_pref("off"), self._sync_remote()))
         a.setCheckable(True); a.setChecked(pref == "off")
         m.exec(self.tva_btn.mapToGlobal(self.tva_btn.rect().bottomLeft()))
-
-    def _keys_menu(self):
-        """Forget pairing keys without resetting Flingport."""
-        from PyQt6.QtWidgets import QMenu, QMessageBox
-        s = self.state
-        items = []
-        if s.device and not F.SV.is_sv(s.device):
-            items.append(("atv", F.tr("Забыть связь пульта с «%s»") % s.device.get("name", s.ip),
-                          F.tr("Flingport забудет ключ пульта для этого ТВ. Чтобы снова управлять, "
-                               "нажмите «Связать с ТВ» и введите код с экрана.")))
-        items.append(("atv_all", F.tr("Забыть связи пульта со всеми ТВ (Android TV)"),
-                      F.tr("Flingport забудет ключи пульта для всех телевизоров Android TV / Google TV.")))
-        items.append(("samsung", F.tr("Забыть разрешения телевизоров"),
-                      F.tr("При следующем подключении телевизор снова спросит «Разрешить?» на своём экране.")))
-        items.append(("adb", F.tr("Новый ключ ADB для этого компьютера"),
-                      F.tr("Ключ ADB этого компьютера будет удалён и создан заново. Каждый ТВ снова спросит "
-                           "«Разрешить отладку?» — отметьте «Всегда разрешать». Ключ общий для всех "
-                           "программ с adb на этом компьютере.")))
-        m = QMenu(self)
-        for what, title, warn in items:
-            def go(_=False, what=what, title=title, warn=warn):
-                r = QMessageBox.question(self, "Flingport", f"{title}?\n\n{warn}",
-                                         QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
-                                         QMessageBox.StandardButton.Cancel)
-                if r == QMessageBox.StandardButton.Yes:
-                    s.forget_keys(what)
-                    self._sync_remote()
-            m.addAction(title, go)
-        m.exec(self.keys_btn.mapToGlobal(self.keys_btn.rect().bottomLeft()))
 
     def _open_setup(self):
         h = self.holder
@@ -1647,7 +1696,7 @@ class SettingsWindow(QWidget):
         lay.addWidget(toggle_row("Связь с расширением браузера",
                                  "Расширение сообщает Flingport, какая вкладка открыта, и добавляет кнопку Flingport на панель браузера. "
                                  "Изменение вступит в силу после перезапуска Flingport.",
-                                 self.state.conf.get("bridge", True),
+                                 self.state.conf.get("bridge", not P.PROFILE),
                                  lambda on: self._save(bridge=bool(on))))
         v.addWidget(box)
         row = QHBoxLayout(); row.setSpacing(8)
@@ -1657,10 +1706,19 @@ class SettingsWindow(QWidget):
         v.addStretch(1)
         return w
 
+    # ----------------------------------------------------------- Widgets
+    def _page_widgets(self):
+        return F.WG.WidgetsPage(self.state, getattr(self.holder, "widgets", None))
+
     # ----------------------------------------------------------- Remote access (Tailscale)
     def _page_tailscale(self):
         import fling_tailscale
         return fling_tailscale.settings_page(self)
+
+    # ----------------------------------------------------------- Keys
+    def _page_keys(self):
+        import fling_keys_ui
+        return fling_keys_ui.settings_page(self)
 
     # ----------------------------------------------------------- About
     def _page_about(self):

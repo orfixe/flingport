@@ -53,6 +53,7 @@ public final class ADBController: ObservableObject {
     private var pollTask: Task<Void, Never>?
     private var polling = false
     private var lastPoll = Date.distantPast
+    private var cecTask: Task<Void, Never>?
     /// Per-TV quiet period after a refusal, so polling never re-prompts the TV.
     private var backoff: [String: Date] = [:]
     /// What the box last said about its HDMI-CEC volume, and who wants to know (AppState).
@@ -297,15 +298,16 @@ public final class ADBController: ObservableObject {
     private func readCECVolume(_ c: ADBClient, ip: String) {
         if let at = cecReadAt[ip], Date().timeIntervalSince(at) < Self.cecEvery { return }
         cecReadAt[ip] = Date()
-        Task { [weak self] in
+        cecTask = Task { [weak self] in
             let cec = await Task.detached(priority: .utility) { c.cecVolume(ip: ip) }.value
             self?.onCECVolume?(ip, cec)
         }
     }
 
-    /// For tests: waits for the poll in flight.
+    /// For tests: waits for the poll in flight and the HDMI-CEC question it may ask.
     public func settle() async {
         await pollTask?.value
+        await cecTask?.value
     }
 
     // MARK: - screenshot / APK

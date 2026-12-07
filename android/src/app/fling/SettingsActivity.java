@@ -27,6 +27,7 @@ public class SettingsActivity extends Activity {
     private Ui ui;
     private SharedPreferences prefs;
     private LinearLayout root;
+    private TextView motionNote;
     private Updater updater;
 
     @Override protected void attachBaseContext(Context base) { super.attachBaseContext(base); Ui.applyNight(this, base); }
@@ -102,6 +103,8 @@ public class SettingsActivity extends Activity {
         buildAccent();
         buildBehaviour();
         buildYoutube();
+        buildWidgets();
+        buildClimate();
         buildKeys();
         buildLanguage();
         buildAbout();
@@ -147,6 +150,33 @@ public class SettingsActivity extends Activity {
                 c.addView(off);
             }
         }
+        c.addView(ui.separator());
+        LinearLayout mv = ui.segmentedCompact(new String[]{L.t("Как в системе"), L.t("Всегда"), L.t("Выключены")},
+                MotionRule.index(Motion.mode(this)), idx -> {
+            prefs.edit().putString("motion", MotionRule.MODES[idx]).apply();          // works at once
+            motionText();
+        });
+        c.addView(ui.iconRow("play", L.t("Анимации"), mv));
+        for (int i = 0; i < mv.getChildCount(); i++) mv.getChildAt(i).getLayoutParams().height = -1;   // one name takes two lines
+        motionNote = ui.text("", 13, ui.fgA(0.5f), false);
+        motionNote.setLineSpacing(0, 1.15f);
+        c.addView(motionNote, ui.margins(Ui.lp(-1, -2), 12, 0, 12, 12));
+        motionText();
+    }
+
+    private void motionText() {
+        if (motionNote == null) return;
+        String m = Motion.mode(this);
+        motionNote.setText(m.equals("on") ? L.t("Flingport анимирует, даже если в системе анимации выключены. Круги от касания, окна и переходы между экранами рисует система — они как в ней.")
+                : m.equals("off") ? L.t("Всё меняется сразу, без движения. Окна и переходы между экранами рисует система — они как в ней.")
+                : Motion.system(this) > 0 ? L.t("Сейчас в системе анимации включены.")
+                : L.t("Сейчас в системе анимации выключены, поэтому Flingport тоже не анимирует."));
+    }
+
+    /** Back from the notification shade or the system's settings: its switch may have changed. */
+    @Override public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        if (has) motionText();
     }
 
     /** A small "now playing" card in the chosen colours. */
@@ -341,12 +371,14 @@ public class SettingsActivity extends Activity {
         section("YouTube");
         LinearLayout c = card();
         YtLounge yt = new YtLounge(this);
-        boolean exact = "lounge".equals(prefs.getString("yt_seek", "keys")) && yt.paired();
+        boolean exact = "lounge".equals(prefs.getString("yt_seek", "keys")) && yt.paired()
+                && yt.here(prefs.getString("host", null), prefs.getString("name", null));
         LinearLayout box = ui.col();
         box.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(6));
         box.addView(ui.segmented(new String[]{L.t("Кнопками ±30 с"), L.t("Точно, по коду с ТВ")}, exact ? 1 : 0, idx -> {
             if (idx == 0) { prefs.edit().putString("yt_seek", "keys").apply(); restyle(); return; }
-            if (yt.paired()) { prefs.edit().putString("yt_seek", "lounge").apply(); restyle(); return; }
+            final String tv = prefs.getString("host", null), tvName = prefs.getString("name", null);
+            if (yt.paired() && yt.here(tv, tvName)) { prefs.edit().putString("yt_seek", "lounge").apply(); restyle(); return; }
             EditText code = ui.field("1234 5678 9012", true);
             code.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
             ui.ask(this, L.t("Подключить YouTube на ТВ"),
@@ -355,6 +387,7 @@ public class SettingsActivity extends Activity {
                     new Runnable[]{() -> new Thread(() -> {
                         try {
                             yt.pair(code.getText().toString());
+                            yt.linkedOn(tv, tvName);
                             prefs.edit().putString("yt_seek", "lounge").apply();
                             runOnUiThread(this::restyle);
                         } catch (Exception e) {
@@ -378,16 +411,42 @@ public class SettingsActivity extends Activity {
         }
     }
 
+    // ------------------------------------------------------------ climate
+
+    private void buildClimate() {
+        section(L.t("Климат"));
+        card().addView(ui.row(L.t("Термостат и температура"), "gear", "Home Assistant", false, v -> ClimateActivity.open(this)));
+    }
+
+    // ------------------------------------------------------------ widgets
+
+    private WidgetSettings widgets;
+
+    private void buildWidgets() {
+        section(L.t("Виджеты"));
+        widgets = new WidgetSettings(this, ui, card());
+        String one = getIntent().getStringExtra("widget");           // from the card's menu
+        getIntent().removeExtra("widget");
+        if (one != null) root.post(() -> widgets.edit(one));
+    }
+
+    @Override protected void onActivityResult(int req, int res, android.content.Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == WidgetSettings.REQ_FILE && res == RESULT_OK && data != null) widgets.picked(data.getData());
+    }
+
     // ------------------------------------------------------------ keys and permissions
 
     /** Pairing keys, each reset on its own: the rest of Flingport (TVs, tiles, settings) stays. */
     private void buildKeys() {
         section(L.t("Ключи и разрешения"));
         LinearLayout c = card();
+        c.addView(ui.row(L.t("Ключи телевизоров"), "tv_play", null, false, v -> KeysActivity.open(this)));   // the list, forget one, to a file and back
+        c.addView(ui.separator());
         c.addView(ui.row(L.t("Сбросить связь пульта"), "tv_plus", null, false, v -> confirmReset(
                 L.t("Сбросить связь пульта?"),
                 L.t("Flingport сделает новый ключ пульта и забудет связанные ТВ. Чтобы снова управлять телевизором, нажмите «Связать с ТВ» и введите код с его экрана."),
-                L.t("Сбросить"), () -> { Tls.resetIdentity(this); Atv.forgetAll(this); })));
+                L.t("Сбросить"), () -> Tls.resetIdentity(this))));
         c.addView(ui.separator());
         c.addView(ui.row(L.t("Новый ключ ADB"), "refresh", null, false, v -> confirmReset(
                 L.t("Сделать новый ключ ADB?"),
@@ -406,9 +465,16 @@ public class SettingsActivity extends Activity {
         c.addView(hint);
     }
 
-    private void confirmReset(String title, String message, String action, Runnable reset) {
+    private interface Reset { void run() throws java.io.IOException; }
+
+    private void confirmReset(String title, String message, String action, Reset reset) {
         ui.ask(this, title, message, null, new String[]{action, L.t("Отмена")}, new Runnable[]{() -> {
-            reset.run();
+            try { reset.run(); }
+            catch (java.io.IOException e) {              // nothing was changed: the repairs are on the keys' own screen
+                ui.ask(this, L.t("Не получилось"), e.getMessage(), null,
+                        new String[]{L.t("Открыть «Ключи телевизоров»"), L.t("Отмена")}, new Runnable[]{() -> KeysActivity.open(this), null});
+                return;
+            }
             // the main screen sees a new epoch and rebuilds: its sessions reconnect with the new keys
             prefs.edit().putInt("keys_epoch", prefs.getInt("keys_epoch", 0) + 1).apply();
             android.widget.Toast.makeText(this, L.t("Готово"), android.widget.Toast.LENGTH_SHORT).show();

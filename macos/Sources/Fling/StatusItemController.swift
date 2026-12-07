@@ -22,7 +22,8 @@ final class StatusItemController: NSObject {
         popover.behavior = .transient
         // No fixed contentSize: panel height varies by state, and pinning it
         // clips the taller states.
-        let host = NSHostingController(rootView: PanelView(state: state))
+        // Port: up to the screen's height, then it scrolls (PanelScroll.swift)
+        let host = NSHostingController(rootView: PanelScroll { PanelView(state: state) })
         host.sizingOptions = [.preferredContentSize]
         popover.contentViewController = host
 
@@ -39,14 +40,22 @@ final class StatusItemController: NSObject {
             .sink { [weak self] in self?.updateTitle() }
             .store(in: &cancellables)
 
+        // Port: Settings → Animations and the system's "Reduce motion", also while the panel is open
+        Motion.shared.objectWillChange
+            .receive(on: RunLoop.main)
+            .sink { [weak self] in self?.popover.animates = Motion.shared.on }
+            .store(in: &cancellables)
+        popover.animates = Motion.shared.on
+
         updateTitle()
         startPolling()
         scrollRemote = ScrollRemote(state: state) { [weak popover] event in
-            guard let popover, popover.isShown else { return false }
+            guard let popover, popover.isShown, !WidgetWebView.takesScroll(event),          // port: widgets
+                  !PanelRoom.shared.takesScroll(event) else { return false }           // port: a panel that scrolls
             return event.window === popover.contentViewController?.view.window
         }
         // Port: the Mac keyboard drives the TV while the panel is open (KeyRemote.swift)
-        keyRemote = KeyRemote(state: state) { [weak popover] event in
+        keyRemote = KeyRemote(state: state, popover: popover) { [weak popover] event in
             guard let popover, popover.isShown else { return false }
             return event.window === popover.contentViewController?.view.window
         }
@@ -100,6 +109,7 @@ final class StatusItemController: NSObject {
             scrollRemote?.resetGesture()
             popover.performClose(nil)
         } else {
+            PanelRoom.shared.fit(sender.window?.screen)   // port
             popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
             Task { await state.refresh() }

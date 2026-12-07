@@ -49,8 +49,8 @@ android {
         applicationId = "app.fling"
         minSdk = 26
         targetSdk = 36
-        versionCode = 53
-        versionName = "0.10.9"
+        versionCode = 54
+        versionName = "0.10.10"
         buildConfigField("String", "GIT_COMMIT", "\"$commit\"")
         buildConfigField("String", "BUILD_DATE", "\"${LocalDate.now()}\"")
         buildConfigField("String", "ASSET_SHA256", "\"$assetSums\"")
@@ -89,6 +89,7 @@ android {
         create("github") {
             dimension = "store"
             buildConfigField("boolean", "SELF_UPDATE", "true")
+            buildConfigField("boolean", "WIDGET_FILES", "true")
             buildConfigField("String", "SIGNERS", "\"$githubSigners\"")
             // release APKs are signed by build.sh (apksigner, key rotation), not here
             signingConfig = null
@@ -96,6 +97,9 @@ android {
         create("play") {
             dimension = "store"
             buildConfigField("boolean", "SELF_UPDATE", "false")
+            // Play: "a webview with added JavaScript Interface that loads untrusted web content" is a violation,
+            // so only the widgets that come with the app
+            buildConfigField("boolean", "WIDGET_FILES", "false")
             buildConfigField("String", "SIGNERS", "\"\"")      // Play signs the app with its own key
             signingConfig = signingConfigs.getByName("upload")
         }
@@ -145,9 +149,22 @@ android {
     }
 }
 
+// The widgets that come with Flingport are the PC's: one copy in git, desktop/mm/modules.
+abstract class WidgetModules : DefaultTask() {
+    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val from: DirectoryProperty
+    @get:OutputDirectory abstract val into: DirectoryProperty
+    @TaskAction fun copy() {
+        into.get().asFile.deleteRecursively()
+        from.get().asFile.copyRecursively(into.get().asFile.resolve("mm-modules"))
+    }
+}
+val widgetModules = tasks.register<WidgetModules>("widgetModules") { from.set(file("../desktop/mm/modules")) }
+androidComponents { onVariants { it.sources.assets?.addGeneratedSourceDirectory(widgetModules, WidgetModules::into) } }
+
 dependencies {
     implementation("androidx.core:core:1.19.1")
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.activity:activity:1.13.0")
+    implementation("androidx.webkit:webkit:1.14.0")          // WidgetView.seal: the proxy of the web view
     implementation("com.google.android.material:material:1.14.0")
 }

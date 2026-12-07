@@ -132,8 +132,8 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
 - **Quick keys in the tray icon's menu** (right-click): TV power, pause and mute as icons, without
   opening the panel; everything else about the TV stays in the panel.
 - The laptop as a **Bluetooth LE remote** when the network remote isn't paired (Linux).
-- **Settings → Remote → Keys and permissions…**: forget the remote pairing with one TV or all,
-  forget Samsung permissions, or make a new ADB key — without resetting the app.
+- **Settings → Keys**: the TVs Flingport is paired with (they are recognised under a new address too),
+  forget one, and move the keys to another computer in a file under a passphrase.
 
 ### Casting
 - The current browser tab (system-wide shortcut or the extension), links from the clipboard,
@@ -426,8 +426,8 @@ titles/artwork lookups (oEmbed and search) and the YouTube Lounge API when you l
 Only when you ask, it checks GitHub for a newer release (*Settings → About*) and downloads
 adb / scrcpy from Google and GitHub (*Tools*).
 The browser extension sends tab addresses only to the Flingport app on the same computer and never
-from private windows. Pairing certificates live in `~/.local/share/fling/atv/` (Linux),
-`%LOCALAPPDATA%\Fling\atv\` (Windows) or the app's private storage (Android).
+from private windows. TV keys live in `~/.local/share/fling/keys/` (Linux),
+`%LOCALAPPDATA%\Fling\keys\` (Windows) or the app's private storage (Android).
 No analytics, no accounts.
 
 ## Documentation

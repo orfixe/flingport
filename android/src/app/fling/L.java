@@ -219,6 +219,66 @@ final class L {
         e("Один раз свяжите телефон с ТВ, чтобы открыть приложения, стрелки, ввод текста, голосовой ввод и отправку YouTube-ссылок.",
           "Pair once with the TV to use apps, the d-pad, typing, voice typing and sending YouTube links.");
         e("Связать с ТВ", "Pair with TV");
+        // Settings → TV keys (KeysActivity, KeyVault)
+        e("Ключи телевизоров", "TV keys");
+        e("Ключи телевизоров не открываются", "The TV keys don't open");
+        e("Ключи телевизоров не открываются.", "The TV keys don't open.");
+        e("Телефон не может расшифровать сохранённые ключи. Файл с ними цел, новые ключи без вас не создаются. Загрузите ключи из файла или начните с новых.",
+          "The phone can't decrypt the saved keys. Their file is kept, and no new keys are made without you. Load the keys from a file or start with new ones.");
+        e("Открыть «Ключи телевизоров»", "Open “TV keys”");
+        e("Исправить", "Fix");
+        e("Не получилось", "That didn't work");
+        e("Так бывает, если данные перенесли с другого телефона или Android удалил ключ шифрования. Файл с ключами цел и останется на телефоне.",
+          "This happens when the data was copied from another phone or Android deleted the encryption key. The file with the keys stays on the phone.");
+        e("Загрузить из файла", "Load from a file");
+        e("Сохранить в файл", "Save to a file");
+        e("Начать с новых ключей", "Start with new keys");
+        e("Начать с новых ключей?", "Start with new keys?");
+        e("Телевизоры, ключи которых не нашлись на телефоне, снова спросят разрешение или код. Старый файл останется на телефоне.",
+          "TVs whose keys aren't found on the phone ask for permission or a code again. The old file stays on the phone.");
+        e("Здесь появятся телевизоры, которые разрешили этому телефону управлять ими.", "TVs that have let this phone control them show up here.");
+        e("Ключ ADB", "ADB key");
+        e("Появится при первом подключении по отладке.", "Made on the first debugging connection.");
+        e("Один для всех ТВ.", "One for all TVs.");
+        e("Свой и прежние: ТВ пустит с любым.", "The current one and earlier ones: a TV lets in any of them.");
+        e("Пока нечего сохранять.", "Nothing to save yet.");
+        e("Для нового телефона, компьютера или переустановки: телевизоры не попросят связать их заново. Файл зашифрован вашим паролем. Кто знает пароль и получит файл, сможет управлять вашими ТВ.",
+          "For a new phone, a computer or a reinstall: the TVs won't ask to be paired again. The file is encrypted with your password. Anyone with the file and the password can control your TVs.");
+        e("Забыть ключи «%s»?", "Forget the keys of “%s”?");
+        e("Чтобы снова управлять этим телевизором, его нужно будет связать заново. Остальные ТВ не изменятся.",
+          "To control this TV again you'll have to pair it again. Other TVs don't change.");
+        e("Пароль", "Password");
+        e("Пароль для файла", "Password for the file");
+        e("Не короче 8 символов. Без него файл не открыть, восстановить пароль нельзя.",
+          "At least 8 characters. The file doesn't open without it, and it can't be recovered.");
+        e("Пароль слишком короткий.", "The password is too short.");
+        e("Пароли не совпали.", "The passwords don't match.");
+        e("Шифрую…", "Encrypting…");
+        e("Сохраняю…", "Saving…");
+        e("сохраните ещё раз.", "save it once more.");
+        e("Ключи сохранены в файл.", "The keys are saved to the file.");
+        e("Ключи не загружены", "The keys weren't loaded");
+        e("Этот файл сделан более новой версией Flingport. Обновите приложение.", "This file was made by a newer Flingport. Update the app.");
+        e("Это не файл ключей Flingport (.flingkeys), или он повреждён.", "This isn't a Flingport key file (.flingkeys), or it's damaged.");
+        e("Файл не прочитался.", "The file couldn't be read.");
+        e("Выбрать другой файл", "Choose another file");
+        e("Пароль от файла", "The file's password");
+        e("Тот, с которым файл сохраняли.", "The one the file was saved with.");
+        e("Расшифровываю…", "Decrypting…");
+        e("Пароль не подошёл, или файл изменён. Попробуйте ещё раз.", "Wrong password, or the file was changed. Try again.");
+        e("В файле нет ключей.", "The file has no keys.");
+        e("Начать с ключей из файла?", "Start with the keys from the file?");
+        e("Старый файл с ключами, который не открывается, останется на телефоне.", "The old key file that doesn't open stays on the phone.");
+        e("Взять ключ ADB из файла?", "Use the ADB key from the file?");
+        e("У телефона уже есть свой ключ ADB. С ключом из файла телефон войдёт в телевизоры, которые разрешили отладку тому устройству. Прежний ключ останется запасным.",
+          "This phone already has its own ADB key. With the key from the file it gets into the TVs that allowed debugging for that device. The current key stays as a spare.");
+        e("Оставить свой", "Keep mine");
+        e("Взять из файла", "Use the file's");
+        e("Заменить ключ «%s»?", "Replace the key of “%s”?");
+        e("Для этого ТВ на телефоне уже есть другой ключ (%s). Если телевизор сейчас слушается телефона, оставьте свой.",
+          "This phone already has a different key for this TV (%s). If the phone controls the TV now, keep yours.");
+        e("Новых ключей в файле нет.", "The file has no new keys.");
+        e("Загружено ключей: %d", "Keys loaded: %d");
         // Settings → Keys and permissions
         e("Ключи и разрешения", "Keys and permissions");
         e("Сбросить связь пульта", "Reset the remote pairing");
@@ -477,6 +537,15 @@ final class L {
         e("отключено Flingport", "disabled by Flingport");
         e("уже отключено", "already off");
         e("изменено Flingport", "changed by Flingport");
+        e("Анимации", "Animations");
+        e("Как в системе", "As in the system");
+        e("Всегда", "Always");
+        e("Выключены", "Off");
+        e("Показать анимацию", "Play the animation");
+        e("Flingport анимирует, даже если в системе анимации выключены. Круги от касания, окна и переходы между экранами рисует система — они как в ней.", "Flingport animates even when the system's animations are off. Touch ripples, windows and screen transitions are drawn by the system and follow it.");
+        e("Всё меняется сразу, без движения. Окна и переходы между экранами рисует система — они как в ней.", "Everything changes at once, with no movement. Windows and screen transitions are drawn by the system and follow it.");
+        e("Сейчас в системе анимации включены.", "Animations are on in the system now.");
+        e("Сейчас в системе анимации выключены, поэтому Flingport тоже не анимирует.", "Animations are off in the system now, so Flingport does not animate either.");
         e("Анимации быстрее (×0,5)", "Faster animations (×0.5)");
         e("Окна, переходы и анимации интерфейса в два раза короче. Сейчас: ", "Window, transition and UI animations take half as long. Now: ");
         e(". Прежние значения Flingport запомнит и вернёт кнопкой «Вернуть всё».", ". Flingport keeps the old values and puts them back with “Restore all”.");
@@ -824,6 +893,111 @@ final class L {
         e("Нужно число от 0 до 100.", "Enter a number from 0 to 100.");
         e("Громкость %s", "Volume %s");
         e("Ввод текста", "Typing");
+        // climate (ClimateActivity)
+        e("Климат", "Climate");
+        e("Температура в комнате и термостат из Home Assistant. Их показывает виджет «Климат».",
+                "The room temperature and the thermostat from Home Assistant, shown by the Climate widget.");
+        e("Адрес Home Assistant", "Home Assistant address");
+        e("Долгосрочный токен доступа", "Long-lived access token");
+        e("Токен сохранён. Вставьте новый, чтобы заменить.", "The token is saved. Paste a new one to replace it.");
+        e("Создаётся в Home Assistant: ваш профиль → Безопасность → Долгосрочные токены доступа.",
+                "Made in Home Assistant: your profile → Security → Long-lived access tokens.");
+        e("Открыть профиль Home Assistant", "Open the Home Assistant profile");
+        e("На телефоне нет браузера.", "There's no browser on this phone.");
+        e("Проверить связь", "Test");
+        e("Проверяю Home Assistant…", "Checking Home Assistant…");
+        e("Связь есть. Выберите, что показывать.", "Connected. Choose what to show.");
+        e("Связь есть, но в Home Assistant нет ни термостатов, ни датчиков температуры и влажности.",
+                "Connected, but Home Assistant has no thermostats and no temperature or humidity sensors.");
+        e("Какие термостаты показывать", "Thermostats to show");
+        e("Отдельный датчик температуры", "Separate temperature sensor");
+        e("Отдельный датчик влажности", "Separate humidity sensor");
+        e("Без отдельного датчика", "No separate sensor");
+        e("С одним термостатом значения датчика показываются на нём, иначе отдельно.",
+                "With one thermostat, the sensor's values show on it; otherwise on their own.");
+        e("Отметьте термостат или выберите датчик.", "Turn on a thermostat or choose a sensor.");
+        e("Забыть Home Assistant", "Forget Home Assistant");
+        e("Сохранено. Температура появится в виджете.", "Saved. The temperature will show in the widget.");
+        e("Home Assistant забыт. Токен удалён с этого телефона; в Home Assistant его можно отозвать в профиле.",
+                "Home Assistant is forgotten. The token is deleted from this phone; you can revoke it in your Home Assistant profile.");
+        e("Адрес без шифрования (http): токен могут увидеть те, кто подключён к вашей сети.",
+                "This address isn't encrypted (http): people on your network could see the token.");
+        e("Вставьте токен для этого адреса.", "Paste the token for this address.");
+        e("Это не похоже на адрес. Пример: http://homeassistant.local:8123",
+                "That doesn't look like an address. Example: http://homeassistant.local:8123");
+        e("Этот адрес не в домашней сети: для него нужен https://, иначе токен уйдёт без шифрования.",
+                "This address is outside the home network: it needs https://, or the token would travel unencrypted.");
+        e("Home Assistant не отвечает. Проверьте адрес и порт (обычно :8123) и что телефон в той же сети. Если имя с .local не находится, введите IP-адрес.",
+                "Home Assistant doesn't answer. Check the address and the port (usually :8123), and that the phone is on the same network. If a .local name isn't found, enter the IP address.");
+        e("Защищённое соединение не установлено: сертификату не доверяет система или по этому адресу нужен http://.",
+                "No secure connection: the system doesn't trust the certificate, or this address needs http://.");
+        e("Этот адрес перенаправляет на другой. Введите тот, который остаётся в строке браузера.",
+                "This address redirects to another one. Enter the one that stays in the browser's address bar.");
+        e("По этому адресу отвечает не Home Assistant.",
+                "Something other than Home Assistant answers at this address.");
+        e("Home Assistant не принял токен. Создайте новый в профиле и вставьте его целиком.",
+                "Home Assistant didn't accept the token. Make a new one in the profile and paste all of it.");
+        e("Home Assistant заблокировал этот телефон после неудачных входов. Уберите его адрес из ip_bans.yaml и перезапустите Home Assistant.",
+                "Home Assistant blocked this phone after failed logins. Remove its address from ip_bans.yaml and restart Home Assistant.");
+        e("Home Assistant просит подождать. Повторите через минуту.",
+                "Home Assistant asks to wait. Try again in a minute.");
+        e("Сохранённый токен не открывается, например после переноса данных на другой телефон. Вставьте токен ещё раз.",
+                "The saved token can't be opened, for example after moving to another phone. Paste the token again.");
+        e("Токен не удалось сохранить или удалить: не хватает места или не отвечает хранилище ключей Android. Повторите ещё раз.",
+                "The token couldn't be saved or deleted: there's no space left, or Android's key storage doesn't answer. Try again.");
+        e("Термостат и температура", "Thermostat and temperature");
+        // widgets (WidgetsPanel, WidgetSettings)
+        e("Виджеты", "Widgets");
+        e("Добавить: %s", "Add: %s");
+        e("Добавить из файла", "Add from a file");
+        e("Карточки под пультом. Подходят модули MagicMirror²: ZIP с GitHub.", "Cards under the remote. MagicMirror² modules work: a ZIP from GitHub.");
+        e("Карточки под пультом.", "Cards under the remote.");
+        e("Не удалось сохранить.", "Couldn't save.");
+        e("Возможно, на телефоне нет места.", "The phone may be out of space.");
+        e("Виджет не добавлен", "The widget wasn't added");
+        e("Выбрать другой файл", "Choose another file");
+        e("Виджет слишком большой: до 5 МБ в архиве, 20 МБ без сжатия, 200 файлов.", "The widget is too big: up to 5 MB zipped, 20 MB unpacked, 200 files.");
+        e("В архиве есть ссылки или пути за пределы папки виджета.", "The archive has links or paths that lead out of the widget's folder.");
+        e("В архиве нет модуля MagicMirror².", "There's no MagicMirror² module in the archive.");
+        e("Виджет просит разрешение, которого нет в этой версии Flingport.", "The widget asks for a permission this version of Flingport doesn't have.");
+        e("Это не ZIP, или файл повреждён.", "It isn't a ZIP, or the file is damaged.");
+        e("Виджетов уже 12", "There are 12 widgets already");
+        e("Удалите один из списка, чтобы добавить новый.", "Remove one from the list to add a new one.");
+        e("Заменит установленный. Настройки и данные виджета останутся.", "Replaces the installed one. The widget's settings and data stay.");
+        e("Модулю нужна серверная часть MagicMirror, Flingport её не запускает. Может не работать.", "The module needs a MagicMirror server part, which Flingport doesn't run. It may not work.");
+        e("Доступа к ТВ и интернету нет.", "No access to the TV or the internet.");
+        e("Что разрешить виджету:", "What the widget may do:");
+        e("Подключаться к %s", "Connect to %s");
+        e("Добавить «%s»?", "Add “%s”?");
+        e("Всё равно добавить", "Add anyway");
+        e("Видеть, что идёт на ТВ", "See what's on the TV");
+        e("Нажимать кнопки пульта", "Press remote keys");
+        e("Менять громкость", "Change the volume");
+        e("Открывать ссылки на ТВ", "Open links on the TV");
+        e("Видеть температуру в доме", "See the temperature at home");
+        e("Менять температуру в доме", "Change the temperature at home");
+        e("Настройки (config)", "Settings (config)");
+        e("Высота: 40–400, 0 — по содержимому", "Height: 40–400, 0 fits the content");
+        e("Удалить виджет", "Remove the widget");
+        e("Настройки длиннее 64 КБ.", "The settings are longer than 64 KB.");
+        e("Ошибка в строке %s: нужен JSON.", "Mistake in line %s: JSON is needed.");
+        e("Высота — от 40 до 400 или 0.", "The height is 40 to 400, or 0.");
+        e("Вместе с настройками и данными виджета.", "With the widget's settings and data.");
+        e("Файлы виджета повреждены.", "The widget's files are damaged.");
+        e("Для виджетов нужен Android System WebView 72 или новее.", "Widgets need Android System WebView 72 or newer.");
+        e("Открыть в Google Play", "Open in Google Play");
+        e("Flingport закрылся с ошибкой, когда виджеты работали.", "Flingport closed with an error while the widgets were running.");
+        e("Разрешить «%s» подключаться?", "Let “%s” connect?");
+        e("Удалить виджет «%s»?", "Remove “%s”?");
+        e("Виджет остановился.", "The widget stopped.");
+        e("Запустить", "Start");
+        e("Выключить", "Turn off");
+        e("Меню виджета", "Widget menu");
+        e("Меню виджета: есть запрос на подключение", "Widget menu: it wants to connect");
+        e("Хочет подключиться к %s: разрешить", "Wants to connect to %s: allow");
+        e("Запустить заново", "Restart");
+        e("Настроить виджет", "Widget settings");
+        e("Быстрые сцены", "Quick keys");
         // self-check (Guard)
         e("Эта копия Flingport изменена и не работает с ТВ.", "This copy of Flingport was modified and won't work with a TV.");
         e("Скачать Flingport с GitHub", "Get Flingport from GitHub");

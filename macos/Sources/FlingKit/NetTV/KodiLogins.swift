@@ -46,6 +46,20 @@ public final class KeychainKodiLogins: KodiLoginStore {
     public func remove(for ip: String) { SecItemDelete(query(ip) as CFDictionary) }
 }
 
+extension KeychainKodiLogins {
+    /// The addresses that have a login. Asks for no passwords, so macOS doesn't ask the user.
+    public func hosts() -> [String] {
+        let q: [String: Any] = [kSecClass as String: kSecClassInternetPassword,
+                                kSecAttrLabel as String: Self.label,
+                                kSecReturnAttributes as String: true,
+                                kSecMatchLimit as String: kSecMatchLimitAll]
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess,
+              let items = out as? [[String: Any]] else { return [] }
+        return items.compactMap { $0[kSecAttrServer as String] as? String }.sorted()
+    }
+}
+
 /// For tests and previews: nothing leaves memory.
 public final class MemoryKodiLogins: KodiLoginStore {
     private var all: [String: (String, String)] = [:]

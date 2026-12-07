@@ -16,7 +16,8 @@ struct FavoriteAppsGrid: View {
     @ObservedObject private var adb = ADBGlue.shared
     @ObservedObject private var layoutStore = PanelLayoutStore.shared   // port: tiles per row
 
-    private enum Edit: Equatable { case rename(Int), package }
+    /// Rename holds the app's id, not its index: the list can change while the field is open.
+    private enum Edit: Equatable { case rename(String), package }
     @State private var editing: Edit?
     @State private var text = ""
     @FocusState private var fieldFocused: Bool
@@ -61,7 +62,7 @@ struct FavoriteAppsGrid: View {
             .disabled(i == 0)
         Button(tr("Move right")) { extras.setFavorites(FavoriteApps.moving(apps, at: i, by: 1)) }
             .disabled(i >= apps.count - 1)
-        Button(tr("Rename…")) { startEdit(.rename(i), text: apps[i].name) }
+        Button(tr("Rename…")) { startEdit(.rename(apps[i].id), text: apps[i].name) }
         Divider()
         Button(tr("Remove")) {
             var next = apps
@@ -163,9 +164,9 @@ struct FavoriteAppsGrid: View {
         let value = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !value.isEmpty else { editing = nil; return }
         switch e {
-        case .rename(let i):
+        case .rename(let id):
             var apps = extras.favorites
-            guard apps.indices.contains(i) else { break }
+            guard let i = apps.firstIndex(where: { $0.id == id }) else { break }
             apps[i].name = String(value.prefix(40))
             extras.setFavorites(apps)
         case .package:

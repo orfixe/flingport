@@ -42,6 +42,8 @@ public actor ATVRemoteClient {
     /// notice a host switch instead of steering the wrong TV.
     public private(set) var connectedHost: String?
     private var connection: ATVTransporting?
+    /// Port: the host `connection` goes to, from the start of its connect.
+    private var connectionHost: String?
     private var readTask: Task<Void, Never>?
     private var continuations: [UUID: AsyncStream<Event>.Continuation] = [:]
     private var activeFeatures: ATVRemoteMessage.Features
@@ -49,7 +51,7 @@ public actor ATVRemoteClient {
     // IME counters the TV pushes when a text field is focused; text entry is a
     // no-op on the TV until these are non-zero.
     private var imeCounter: UInt64 = 0
-    private var imeFieldCounter: UInt64 = 0
+    private(set) var imeFieldCounter: UInt64 = 0
 
     // Voice session state.
     private var voiceSession: UInt64?
@@ -68,7 +70,9 @@ public actor ATVRemoteClient {
 
     init(store: ATVCertificateStore = .shared,
          enableVoice: Bool = false,
+         imeAnswerWait: TimeInterval = 0.3,
          transportFactory: TransportFactory?) {
+        self.imeAnswerWait = imeAnswerWait
         self.store = store
         self.enableVoice = enableVoice
         self.transportFactory = transportFactory
@@ -89,9 +93,8 @@ public actor ATVRemoteClient {
         let voiceRequested = enableVoice && !voiceRejectedByTV
         do {
             try await connectOnce(host: host, port: port, voice: voiceRequested)
-        } catch let error where Self.shouldRetryWithoutVoice(after: error,
-                                                            voiceRequested: voiceRequested,
-                                                            tlsEstablished: tlsEstablishedInLastConnect) {
+        } catch let error where !Task.isCancelled && Self.shouldRetryWithoutVoice(
+            after: error, voiceRequested: voiceRequested, tlsEstablished: tlsEstablishedInLastConnect) {
             ATVLog.shared.log("remote", "handshake failed with VOICE requested (\(error)); retrying without voice")
             voiceRejectedByTV = true
             try await connectOnce(host: host, port: port, voice: false)
@@ -128,15 +131,21 @@ public actor ATVRemoteClient {
                 connection = try transportFactory(host, port)
             } else {
                 connection = ATVFramedConnection(host: host, port: port,
-                                                 identity: try store.loadIdentity())
+                                                 identity: try store.loadIdentity(for: host))
             }
         } catch {
             if replacedLiveSession { emit(.disconnected) }
             throw error
         }
         self.connection = connection
+        connectionHost = host
         do {
-            try await connection.start()
+            // Port: a connect cancelled during TCP / TLS ends now, not after start()'s own 15 s.
+            try await withTaskCancellationHandler {
+                try await connection.start()
+            } onCancel: {
+                connection.cancel()
+            }
             tlsEstablishedInLastConnect = true
             // The TV opens with RemoteConfigure → RemoteSetActive → RemoteStart;
             // handle() answers the first two and returns power state on the third.
@@ -148,6 +157,9 @@ public actor ATVRemoteClient {
                 }
                 started = try await handle(message, on: connection)
             }
+            // Port: torn down while the last message was on its way here.
+            guard self.connection === connection else { throw ATVError.superseded }
+            store.sawTV(host, certificate: connection.serverCertificateDER, accepted: true)   // port: key vault
             isConnected = true
             connectedHost = host
             isOn = started ?? false
@@ -156,6 +168,9 @@ public actor ATVRemoteClient {
             emit(.powerChanged(isOn))
         } catch {
             ATVLog.shared.log("remote", "connect failed: \(error)")
+            if case ATVError.tlsHandshakeFailed = error {    // port: is another TV at this address now?
+                store.sawTV(host, certificate: connection.serverCertificateDER, accepted: false)
+            }
             if self.connection === connection {
                 teardown(emitDisconnected: replacedLiveSession)
             } else {
@@ -185,11 +200,11 @@ public actor ATVRemoteClient {
     /// new one. The next edit waits for that answer (at most `imeAnswerWait`): sent sooner, it
     /// would carry the old number and the TV would drop it (fast typing lost letters).
     private var imeAwaiting: UInt64?
-    static var imeAnswerWait: TimeInterval = 0.3
+    private let imeAnswerWait: TimeInterval
 
     private func waitForImeAnswer() async {
         guard let sent = imeAwaiting else { return }
-        let deadline = Date().addingTimeInterval(Self.imeAnswerWait)
+        let deadline = Date().addingTimeInterval(imeAnswerWait)
         while imeFieldCounter == sent, isConnected, Date() < deadline {
             try? await Task.sleep(nanoseconds: 5_000_000)
         }
@@ -405,11 +420,19 @@ public actor ATVRemoteClient {
         }
     }
 
+    /// Ends the session, or the connect in progress, on purpose (another TV was chosen).
+    /// Port: one to `host` is kept.
+    public func disconnect(keeping host: String? = nil) {
+        if let host, connectionHost == host { return }
+        teardown(emitDisconnected: isConnected)
+    }
+
     private func teardown(emitDisconnected: Bool) {
         readTask?.cancel()
         readTask = nil
         connection?.cancel()
         connection = nil
+        connectionHost = nil
         isConnected = false
         connectedHost = nil
         currentApp = nil

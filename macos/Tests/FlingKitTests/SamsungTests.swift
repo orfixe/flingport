@@ -159,7 +159,7 @@ struct SamsungTests {
     // MARK: - the remote against the simulator
 
     @Test func remoteFallsBackToPlainAndKeepsTheToken() async throws {
-        let sim = try FakeSamsungRemoteServer(mode: .allow(token: "tok-1"))
+        let sim = try await FakeSamsungRemoteServer(mode: .allow(token: "tok-1"))
         defer { sim.stop() }
         let tokens = MemorySamsungTokens()
         let remote = SamsungRemote(tokens: tokens, tlsPort: closedPort, plainPort: Int(sim.port))
@@ -192,7 +192,7 @@ struct SamsungTests {
     }
 
     @Test func remoteWaitsForAllowThenBecomesReady() async throws {
-        let sim = try FakeSamsungRemoteServer(mode: .silent)
+        let sim = try await FakeSamsungRemoteServer(mode: .silent)
         defer { sim.stop() }
         let remote = SamsungRemote(tokens: MemorySamsungTokens(), tlsPort: closedPort, plainPort: Int(sim.port),
                                    waitAfterOpen: .milliseconds(300))
@@ -206,7 +206,7 @@ struct SamsungTests {
     }
 
     @Test func remoteDenied() async throws {
-        let sim = try FakeSamsungRemoteServer(mode: .deny)
+        let sim = try await FakeSamsungRemoteServer(mode: .deny)
         defer { sim.stop() }
         let remote = SamsungRemote(tokens: MemorySamsungTokens(), tlsPort: closedPort, plainPort: Int(sim.port))
         remote.connect(SamsungTV(ip: "127.0.0.1", name: "Sim", model: "", mac: ""))
@@ -224,11 +224,11 @@ struct SamsungTests {
     // MARK: - discovery and DLNA against the simulator
 
     @Test func ssdpDiscoveryFindsTheSimulatedTV() async throws {
-        let http = try FakeHTTPServer { req in
+        let http = try await FakeHTTPServer { req in
             req.path == "/api/v2/" ? (200, FakeTVDocs.apiV2()) : (404, "")
         }
         defer { http.stop() }
-        let ssdp = try FakeSSDPResponder(location: "http://127.0.0.1:\(http.port)/dmr")
+        let ssdp = try await FakeSSDPResponder(location: "http://127.0.0.1:\(http.port)/dmr")
         defer { ssdp.stop() }
         let found = await SamsungDiscovery.discover(timeout: 1, target: ("127.0.0.1", ssdp.port),
                                                     apiPort: Int(http.port))
@@ -239,7 +239,7 @@ struct SamsungTests {
     }
 
     @Test func dlnaPlaySendsStopSetURIPlay() async throws {
-        let http = try FakeHTTPServer { req in
+        let http = try await FakeHTTPServer { req in
             if req.method == "GET", req.path == "/dmr" { return (200, FakeTVDocs.description) }
             if req.method == "POST" { return (200, "<ok/>") }
             return (404, "")
@@ -258,9 +258,9 @@ struct SamsungTests {
     // MARK: - AppState with a Samsung TV selected
 
     @Test func appStateRoutesTheRemoteAppsAndCastsToASamsung() async throws {
-        let sim = try FakeSamsungRemoteServer(mode: .allow(token: "tok"))
+        let sim = try await FakeSamsungRemoteServer(mode: .allow(token: "tok"))
         defer { sim.stop() }
-        let http = try FakeHTTPServer { req in
+        let http = try await FakeHTTPServer { req in
             if req.method == "GET", req.path == "/dmr" { return (200, FakeTVDocs.description) }
             return req.method == "POST" ? (200, "<ok/>") : (404, "")
         }

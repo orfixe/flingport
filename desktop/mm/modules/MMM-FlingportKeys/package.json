@@ -1,0 +1,7 @@
+{
+  "name": "mmm-flingportkeys",
+  "version": "1.0.0",
+  "description": "Quick keys for the TV: each runs a few steps in a row. Needs Flingport.",
+  "license": "MIT",
+  "flingport": {"permissions": ["state", "keys", "volume", "launch"], "hosts": []}
+}

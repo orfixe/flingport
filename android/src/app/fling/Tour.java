@@ -3,9 +3,6 @@
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 package app.fling;
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
-import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -28,7 +25,7 @@ import java.util.List;
 /** First-run tips shown one at a time: the screen dims, a spotlight moves to the part of the
  *  app being explained, and a small card with one or two lines slides in next to it.
  *  Motion uses the platform's own Material curves (fast_out_slow_in / linear_out_slow_in /
- *  fast_out_linear_in) and respects the system "animation scale" setting. */
+ *  fast_out_linear_in) and goes through Motion. */
 final class Tour {
 
     static final class Step {
@@ -101,7 +98,7 @@ final class Tour {
 
         decor.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
         overlay.setAlpha(0f);
-        overlay.animate().alpha(1f).setDuration(220).setInterpolator(decelerate).start();
+        Motion.of(overlay).alpha(1f).ms(220).ease(decelerate).start();
         overlay.post(this::advance);                       // after the overlay has its size
     }
 
@@ -133,8 +130,8 @@ final class Tour {
         boolean first = index == 0;
         Runnable show = () -> scrollTo(steps.get(index).target, this::reveal);
         if (first) show.run();
-        else bubble.animate().alpha(0f).translationY(-ui.dp(8)).setDuration(140)
-                .setInterpolator(accelerate).withEndAction(show).start();
+        else Motion.of(bubble).alpha(0f).translationY(-ui.dp(8)).ms(140)
+                .ease(accelerate).end(show).start();
     }
 
     /** Bring the target into view (smoothly), then continue. */
@@ -146,8 +143,8 @@ final class Tour {
         int top = t[1] - s[1], h = scroll.getHeight();
         int want = scroll.getScrollY() + top - Math.max(ui.dp(96), (h - target.getHeight()) / 3);
         if (top < ui.dp(72) || top + target.getHeight() > h - ui.dp(220)) {
-            scroll.smoothScrollTo(0, Math.max(0, want));
-            scroll.postDelayed(then, 320);
+            Motion.scrollTo(scroll, Math.max(0, want));
+            scroll.postDelayed(then, Motion.on(a) ? 320 : 0);
         } else then.run();
     }
 
@@ -191,21 +188,18 @@ final class Tour {
         bubble.setPivotY(below ? 0 : bh);
         float from = below ? -ui.dp(10) : ui.dp(10);
         bubble.setTranslationY(from);
-        bubble.animate().alpha(1f).translationY(0).scaleX(1f).scaleY(1f)
-                .setStartDelay(120).setDuration(260).setInterpolator(decelerate)
-                .withEndAction(() -> busy = false).start();
+        Motion.of(bubble).alpha(1f).translationY(0).scale(1f)
+                .delay(120).ms(260).ease(decelerate)
+                .end(() -> busy = false).start();
     }
 
     private void close() {
         if (overlay == null) return;
         FrameLayout o = overlay;
         overlay = null;
-        o.animate().alpha(0f).setDuration(180).setInterpolator(accelerate)
-                .setListener(new AnimatorListenerAdapter() {
-                    @Override public void onAnimationEnd(Animator an) {
-                        if (o.getParent() instanceof ViewGroup) ((ViewGroup) o.getParent()).removeView(o);
-                    }
-                }).start();
+        Motion.of(o).alpha(0f).ms(180).ease(accelerate).end(() -> {
+            if (o.getParent() instanceof ViewGroup) ((ViewGroup) o.getParent()).removeView(o);
+        }).start();
     }
 
     // ------------------------------------------------------------ dimmed layer with a moving spotlight
@@ -215,7 +209,7 @@ final class Tour {
         private final Path path = new Path();
         private final RectF hole = new RectF();
         private final float radius;
-        private ValueAnimator anim;
+        private Motion.Run anim;
 
         Scrim(Context c, Ui ui) {
             super(c);
@@ -232,16 +226,11 @@ final class Tour {
                 hole.set(to.centerX(), to.centerY(), to.centerX(), to.centerY());
             }
             RectF from = new RectF(hole);
-            anim = ValueAnimator.ofFloat(0f, 1f);
-            anim.setDuration(380);
-            anim.setInterpolator(in);
-            anim.addUpdateListener(va -> {
-                float f = (float) va.getAnimatedValue();
+            anim = Motion.run(getContext(), 380, in, f -> {
                 hole.set(from.left + (to.left - from.left) * f, from.top + (to.top - from.top) * f,
                         from.right + (to.right - from.right) * f, from.bottom + (to.bottom - from.bottom) * f);
                 invalidate();
             });
-            anim.start();
         }
 
         @Override protected void onDraw(Canvas c) {

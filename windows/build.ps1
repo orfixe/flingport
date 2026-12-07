@@ -75,6 +75,8 @@ VSVersionInfo(
 
 Write-Host '==> PyInstaller' -ForegroundColor Cyan
 $D = Join-Path $Repo 'desktop'
+$Loader = Join-Path $Work 'WebView2Loader.dll'          # the widgets' web view
+& (Join-Path $PSScriptRoot 'webview2-loader.ps1') -OutFile $Loader
 # Settings → About shows which build this is
 $BuildInfo = Join-Path $Work 'build-info.json'
 $commit = (git -C $Repo log -1 --format=%h 2>$null)
@@ -88,7 +90,7 @@ Exec $Py -m PyInstaller --noconfirm --clean --windowed --name Fling `
   --paths $D `
   --hidden-import fling_platform --hidden-import fling_bridge --hidden-import fling_help --hidden-import sf_icons `
   --hidden-import fling_themes --hidden-import fling_settings --hidden-import fling_remote --hidden-import fling_tools `
-  --hidden-import fling_media --hidden-import fling_devices --hidden-import fling_catalog --hidden-import fling_catalog_icons --hidden-import fling_tailscale --hidden-import fling_samsung --hidden-import fling_welcome --hidden-import fling_report --hidden-import fling_update --hidden-import PyQt6.QtWebSockets `
+  --hidden-import fling_media --hidden-import fling_devices --hidden-import fling_catalog --hidden-import fling_catalog_icons --hidden-import fling_tailscale --hidden-import fling_samsung --hidden-import fling_welcome --hidden-import fling_motion --hidden-import fling_report --hidden-import fling_update --hidden-import fling_climate --hidden-import fling_climate_ui --hidden-import PyQt6.QtWebSockets `
   --collect-submodules catt --collect-submodules pychromecast --collect-submodules yt_dlp `
   --collect-submodules androidtvremote2 --collect-data androidtvremote2 `
   --collect-submodules pyytlounge --collect-submodules zeroconf `
@@ -100,6 +102,8 @@ Exec $Py -m PyInstaller --noconfirm --clean --windowed --name Fling `
   --add-data "$(Join-Path $Repo 'android\assets\tv-agent.apk');assets" `
   --hidden-import fling_tvagent --hidden-import fling_keepawake --hidden-import fling_gateway `
   --hidden-import fling_tvkeyboard --hidden-import fling_tvaudio --hidden-import fling_fastkeys `
+  --add-binary "$Loader;." --add-data "$(Join-Path $D 'mm');mm" `
+  --hidden-import fling_widgets --hidden-import fling_widgetui --hidden-import fling_widgetnet --hidden-import fling_webview2 `
   --hidden-import fling_tvicons --hidden-import fling_tvtweaks --hidden-import fling_nettv --hidden-import fling_live `
   (Join-Path $D 'fling_app.py')
 

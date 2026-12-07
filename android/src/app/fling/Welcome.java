@@ -3,7 +3,6 @@
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 package app.fling;
 
-import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Canvas;
@@ -44,10 +43,10 @@ final class Welcome {
             android.graphics.drawable.AnimatedVectorDrawable avd = (android.graphics.drawable.AnimatedVectorDrawable) logo.getDrawable();
             avd.registerAnimationCallback(new android.graphics.drawable.Animatable2.AnimationCallback() {
                 @Override public void onAnimationEnd(android.graphics.drawable.Drawable d) {
-                    logo.postDelayed(() -> { if (logo.isAttachedToWindow()) avd.start(); }, 2600);
+                    logo.postDelayed(() -> { if (logo.isAttachedToWindow() && Motion.on(a)) avd.start(); }, 2600);
                 }
             });
-            logo.post(avd::start);
+            logo.post(() -> { if (Motion.on(a)) avd.start(); });      // not started, it is the whole logo
         }
         logoBox.addView(logo, new FrameLayout.LayoutParams(ui.dp(96), ui.dp(96), Gravity.CENTER));
         col.addView(logoBox, new LinearLayout.LayoutParams(ui.dp(240), ui.dp(220)));
@@ -83,44 +82,35 @@ final class Welcome {
         // in: the column rises and fades in on the platform's decelerate curve
         col.setAlpha(0f);
         col.setTranslationY(ui.dp(24));
-        col.animate().alpha(1f).translationY(0).setDuration(420)
-                .setInterpolator(AnimationUtils.loadInterpolator(a, android.R.interpolator.linear_out_slow_in)).start();
+        Motion.of(col).alpha(1f).translationY(0).ms(420)
+                .ease(AnimationUtils.loadInterpolator(a, android.R.interpolator.linear_out_slow_in)).start();
 
-        finish[0] = () -> overlay.animate().alpha(0f).setDuration(220)
-                .setInterpolator(AnimationUtils.loadInterpolator(a, android.R.interpolator.fast_out_linear_in))
-                .withEndAction(() -> {
-                    rings.stop();
+        finish[0] = () -> Motion.of(overlay).alpha(0f).ms(220)
+                .ease(AnimationUtils.loadInterpolator(a, android.R.interpolator.fast_out_linear_in))
+                .end(() -> {
                     decor.removeView(overlay);
                     done.run();
                 }).start();
     }
 
-    /** Three rings spreading from the logo, fading as they grow. */
+    /** Three rings spreading from the logo, fading as they grow; still with motion off. */
     private static final class Rings extends View {
         private final Ui ui;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final ValueAnimator anim = ValueAnimator.ofFloat(0f, 1f);
-        private float t;
 
         Rings(Context c, Ui ui) {
             super(c);
             this.ui = ui;
             p.setStyle(Paint.Style.STROKE);
             p.setStrokeWidth(ui.dp(2));
-            anim.setDuration(2400);
-            anim.setRepeatCount(ValueAnimator.INFINITE);
-            anim.setInterpolator(null);
-            anim.addUpdateListener(v -> { t = (float) v.getAnimatedValue(); invalidate(); });
-            anim.start();
         }
-
-        void stop() { anim.cancel(); }
-
-        @Override protected void onDetachedFromWindow() { anim.cancel(); super.onDetachedFromWindow(); }
 
         @Override protected void onDraw(Canvas c) {
             float cx = getWidth() / 2f, cy = getHeight() / 2f;
             float min = ui.dp(52), max = Math.min(cx, cy);
+            boolean moving = Motion.on(getContext());
+            float t = moving ? android.os.SystemClock.uptimeMillis() % 2400 / 2400f : 0.15f;
+            Motion.next(this, moving);
             for (int i = 0; i < 3; i++) {
                 float k = (t + i / 3f) % 1f;
                 p.setColor(ui.accA((1f - k) * 0.55f));

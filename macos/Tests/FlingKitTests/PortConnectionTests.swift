@@ -101,6 +101,15 @@ private final class Flag: @unchecked Sendable {
     }
 }
 
+/// A clock that stands still until it is moved: how long a busy test machine takes for the
+/// retries doesn't count as the TV refusing for that long.
+private final class HandClock: @unchecked Sendable {
+    private let lock = NSLock()
+    private var time = Date()
+    var now: Date { lock.lock(); defer { lock.unlock() }; return time }
+    func advance(_ seconds: TimeInterval) { lock.lock(); time += seconds; lock.unlock() }
+}
+
 private func makeStore(paired: [String]) throws -> ATVCertificateStore {
     let dir = FileManager.default.temporaryDirectory
         .appendingPathComponent("fling-port-retry-\(UUID().uuidString)", isDirectory: true)
@@ -117,10 +126,11 @@ private func makeFacade(_ store: ATVCertificateStore, _ transports: Transports,
                         waits: [TimeInterval] = [0.05, 0.05, 0.05],
                         memory: TimeInterval = 60,
                         keyWait: TimeInterval = AndroidTVRemote.defaultKeyWait,
-                        distrustAfter: TimeInterval = 0) -> AndroidTVRemote {
+                        distrustAfter: TimeInterval = 0,
+                        now: @escaping @Sendable () -> Date = { Date() }) -> AndroidTVRemote {
     let remote = ATVRemoteClient(store: store, transportFactory: { host, _ in transports.make(host) })
     return AndroidTVRemote(store: store, remote: remote, retryWaits: waits, refusalMemory: memory,
-                           keyWait: keyWait, distrustAfter: distrustAfter)
+                           keyWait: keyWait, distrustAfter: distrustAfter, now: now)
 }
 
 private func waitUntil(_ timeout: TimeInterval = 2, _ cond: () async -> Bool) async -> Bool {
@@ -192,7 +202,9 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
         let s = try makeStore(paired: ["tv"])
         let t = Transports { n, _ in n == 0 }
         // the retry wait is longer than a key waits for it
-        let atv = makeFacade(s, t, waits: [0.6], keyWait: 0.3)
+        let remote = ATVRemoteClient(store: s, transportFactory: { host, _ in t.make(host) })
+        let atv = AndroidTVRemote(store: s, remote: remote, retryWaits: [0.6], refusalMemory: 60,
+                                  keyWait: 0.3, distrustAfter: 0, now: { Date() })
         let first = Task { try await atv.pressKey(ATVKeyCode.dpadUp, host: "tv") }
         #expect(await waitUntil { await atv.waitingHost == "tv" })
         await #expect(throws: ATVError.reconnecting) { try await atv.pressKey(ATVKeyCode.dpadDown, host: "tv") }
@@ -206,7 +218,8 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
         #expect(!t.sent.contains(key(ATVKeyCode.dpadUp)))
         #expect(!t.sent.contains(key(ATVKeyCode.dpadDown)))
         // the key gave up at its deadline; the connect carried on and comes up
-        #expect(await waitUntil { await atv.waitingHost == nil && t.all.count == 2 })
+        #expect(await waitUntil { await remote.isConnected })
+        #expect(t.all.count == 2)
 
         // The session is up now: the next press goes through at once.
         try await atv.pressKey(ATVKeyCode.dpadLeft, host: "tv")
@@ -288,6 +301,25 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
                 "two TVs with that name: keep the chosen one")
     }
 
+    /// Another TV on the chosen TV's old address must not silently become the chosen one
+    /// and inherit its pairing (upstream PR #16).
+    @Test func anotherTVOnTheOldAddressIsNotChosen() {
+        let stranger = DeviceInfo(ip: a.ip, name: "Kitchen", model: a.model)
+        let r = DeviceMemory.merge(found: [stranger, b], known: [a, b], selected: a)
+        #expect(r.selected == nil)
+        #expect(r.devices == [stranger, b])
+        // the chosen TV is there too, at a new address
+        let moved = DeviceInfo(ip: "10.0.0.9", name: a.name, model: a.model)
+        #expect(DeviceMemory.merge(found: [stranger, moved], known: [a], selected: a).selected == moved)
+        #expect(DeviceMemory.merge(found: [a, b], known: [a, b], selected: a).selected == a)
+    }
+
+    @Test func aSamsungSeenUnderItsCastNameStaysChosen() {
+        let samsung = DeviceInfo(ip: a.ip, name: "Samsung Q80", model: "Samsung")
+        let r = DeviceMemory.merge(found: [samsung], known: [a], selected: a, alsoSeen: [a])
+        #expect(r.selected == samsung)
+    }
+
     @Test func firstSearchPicksTheFirstTV() {
         #expect(DeviceMemory.merge(found: [b, a], known: [], selected: nil).selected == b)
     }
@@ -354,7 +386,7 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
 @Suite struct PortTLSAfterReadyTests {
 
     @Test func tlsAlertAfterReadyIsARefusal() {
-        guard case .tlsHandshakeFailed(let detail) = ATVFramedConnection.transferFailure(NWError.tls(-9825)) else {
+        guard case .tlsHandshakeFailed(let detail) = ATVFramedConnection.transferFailure(NWError.tls(-9825), afterData: false) else {
             Issue.record("expected tlsHandshakeFailed"); return
         }
         #expect(detail.contains("9825"))
@@ -362,20 +394,119 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
 
     @Test func resetMidSessionIsNotARefusal() {
         let error = NWError.posix(.ECONNRESET)
-        guard case .connectionFailed(let detail) = ATVFramedConnection.transferFailure(error) else {
+        guard case .connectionFailed(let detail) = ATVFramedConnection.transferFailure(error, afterData: true) else {
             Issue.record("expected connectionFailed"); return
         }
         #expect(detail == String(describing: error))
     }
 
+    /// Once the TV has sent anything it accepted this Mac's certificate: a later TLS error
+    /// must not read as "the TV forgot this Mac" (upstream PR #16).
+    @Test func tlsErrorAfterTheTVHasSpokenIsADroppedSession() {
+        let error = ATVFramedConnection.transferFailure(NWError.tls(-9806), afterData: true)
+        guard case .connectionFailed = error else {
+            Issue.record("expected connectionFailed"); return
+        }
+        #expect(TVConnectionText.message(for: error) != TVConnectionText.forgotten)
+        #expect(!ATVReconnector.givesUp(after: error), "the link connects again by itself")
+    }
+
     @Test func tlsAlertAfterReadyDoesNotLatchVoiceOff() {
-        let error = ATVFramedConnection.transferFailure(NWError.tls(-9825))
+        let error = ATVFramedConnection.transferFailure(NWError.tls(-9825), afterData: false)
         #expect(!ATVRemoteClient.shouldRetryWithoutVoice(after: error, voiceRequested: true, tlsEstablished: true))
     }
 
     @Test func tlsAlertAfterReadyReadsAsForgotten() {
-        let error = ATVFramedConnection.transferFailure(NWError.tls(-9825))
+        let error = ATVFramedConnection.transferFailure(NWError.tls(-9825), afterData: false)
         #expect(TVConnectionText.message(for: error) == TVConnectionText.forgotten)
+    }
+}
+
+// MARK: - a connect that is stopped (upstream PR #16)
+
+@Suite struct PortStoppedConnectTests {
+
+    /// Choosing another TV cancels a connect in progress; a TV that went silent must not keep
+    /// the remote waiting on it.
+    @Test func switchingTVDuringASilentConnectDoesNotHang() async throws {
+        let s = try makeStore(paired: ["a", "b"])
+        let t = Transports(refuse: { _, _ in false }, silent: { _, host in host == "a" })
+        let atv = makeFacade(s, t, waits: [])
+        let first = Task { try await atv.connect(host: "a") }
+        #expect(await waitUntil { t.all.count == 1 })
+        try await Task.sleep(nanoseconds: 100_000_000)       // it waits on a read now
+        let done = Flag(false)
+        let second = Task { try await atv.connect(host: "b"); done.on = true }
+        let ok = await waitUntil(3) { done.on }
+        #expect(ok, "connecting to the second TV waited on the silent first one")
+        guard ok else { return }                             // without the fix both stay stuck
+        try await second.value
+        await #expect(throws: ATVError.superseded) { try await first.value }
+        #expect(atv.hasPairing(host: "a"))
+    }
+
+    @Test func aStoppedConnectDoesNotSwitchVoiceOff() async throws {
+        let s = try makeStore(paired: ["a"])
+        let t = Transports(refuse: { _, _ in false }, silent: { n, _ in n == 0 })
+        let remote = ATVRemoteClient(store: s, enableVoice: true, transportFactory: { host, _ in t.make(host) })
+        let connect = Task { try await remote.connect(host: "a") }
+        #expect(await waitUntil { t.all.count == 1 })
+        try await Task.sleep(nanoseconds: 100_000_000)
+        connect.cancel()
+        let ended = Flag(false)
+        Task { _ = try? await connect.value; ended.on = true }
+        #expect(await waitUntil(3) { ended.on })
+        #expect(t.all.count == 1, "no second attempt without voice")
+    }
+
+    @Test func disconnectEndsTheOldSessionAndKeepsTheNewOne() async throws {
+        let s = try makeStore(paired: ["a", "b"])
+        let t = Transports { _, _ in false }
+        let remote = ATVRemoteClient(store: s, transportFactory: { host, _ in t.make(host) })
+        let atv = AndroidTVRemote(store: s, remote: remote, retryWaits: [])
+        try await atv.connect(host: "a")
+        await atv.disconnect(keeping: "a")
+        #expect(await remote.isConnected)
+        await atv.disconnect(keeping: "b")
+        #expect(await remote.isConnected == false)
+        try await atv.connect(host: "a")                     // chosen again: a new session
+        #expect(await remote.connectedHost == "a")
+        #expect(t.all.count == 2)
+    }
+
+    @Test func aKeyWaitingForTheOldTVIsDroppedByDisconnect() async throws {
+        let s = try makeStore(paired: ["a"])
+        let t = Transports { _, _ in true }
+        let atv = makeFacade(s, t, waits: [5], keyWait: 3)
+        let old = Task { try await atv.connect(host: "a") }
+        #expect(await waitUntil { await atv.waitingHost == "a" })
+        let keyForA = Task { try await atv.pressKey(ATVKeyCode.dpadUp, host: "a") }
+        #expect(await waitUntil { await atv.waitingKeys == 1 })
+        await atv.disconnect(keeping: "b")
+        await #expect(throws: ATVError.commandDropped) { try await keyForA.value }
+        _ = try? await old.value
+        #expect(t.all.count == 1, "the old TV isn't knocked on again")
+    }
+
+    @Test func thePairingFollowsTheTVToItsNewAddress() async throws {
+        let s = try makeStore(paired: ["192.0.2.10"])
+        let atv = makeFacade(s, Transports { _, _ in false })
+        await atv.movePairing(from: "192.0.2.10", to: "192.0.2.20")
+        #expect(atv.hasPairing(host: "192.0.2.20"))
+        #expect(!atv.hasPairing(host: "192.0.2.10"), "whatever gets the old address isn't paired")
+        await atv.movePairing(from: "192.0.2.30", to: "192.0.2.31")
+        #expect(!atv.hasPairing(host: "192.0.2.31"), "no pairing to move")
+    }
+}
+
+@Suite struct PortVolumeMessageBoundsTests {
+    /// A level of 2^63 from the network used to trap (upstream PR #15).
+    @Test func oversizedVolumeDoesNotCrash() throws {
+        // remote_set_volume_level(50){ volume_max=100, volume_level=2^63 }
+        let data = try #require(ATVHex.data("92030d30643880808080808080808001"))
+        let msg = try ATVRemoteMessage.parse(data)
+        #expect(msg.volume?.level == Int(ATVRemoteMessage.volumeCap))
+        #expect(msg.volume?.max == 100)
     }
 }
 
@@ -408,7 +539,9 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
         let s = try makeStore(paired: ["tv"])
         // refused once, then the retry gets through TLS and the TV says nothing (for now)
         let t = Transports(refuse: { n, _ in n == 0 }, silent: { n, _ in n == 1 })
-        let atv = makeFacade(s, t, waits: [0.1], keyWait: 0.5)
+        let remote = ATVRemoteClient(store: s, transportFactory: { host, _ in t.make(host) })
+        let atv = AndroidTVRemote(store: s, remote: remote, retryWaits: [0.1], refusalMemory: 60,
+                                  keyWait: 0.5, distrustAfter: 0, now: { Date() })
         let first = Task { try await atv.pressKey(ATVKeyCode.dpadUp, host: "tv") }
         #expect(await waitUntil { await atv.waitingHost == "tv" })
         let started = Date()
@@ -418,6 +551,7 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
         // the shared connect was not stopped: the TV answers now and the session comes up
         #expect(t.all.count == 2)
         t.all[1].t.pushHandshake()
+        #expect(await waitUntil { await remote.isConnected })
         try await atv.pressKey(ATVKeyCode.dpadLeft, host: "tv")
         #expect(t.all.count == 2, "no new connect: the late handshake was the one")
         #expect(t.sent.contains(key(ATVKeyCode.dpadLeft)))
@@ -491,9 +625,10 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
     @Test func refusalsForLongerThanTheLimitDropThePairing() async throws {
         let s = try makeStore(paired: ["tv"])
         let t = Transports { _, _ in true }
-        let atv = makeFacade(s, t, distrustAfter: 0.3)
+        let clock = HandClock()
+        let atv = makeFacade(s, t, distrustAfter: 0.3, now: { clock.now })
         await #expect(throws: ATVError.reconnecting) { try await atv.connect(host: "tv") }
-        try await Task.sleep(nanoseconds: 400_000_000)
+        clock.advance(0.4)
         await #expect(throws: ATVError.tlsHandshakeFailed("-9806")) { try await atv.connect(host: "tv") }
         #expect(!atv.hasPairing(host: "tv"), "refused for longer than the limit: Pair with TV")
     }
@@ -501,9 +636,10 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
     @Test func aWorkingConnectEndsTheStreak() async throws {
         let s = try makeStore(paired: ["tv"])
         let t = Transports { n, _ in n < 4 }           // four refusals, then the TV is up
-        let atv = makeFacade(s, t, distrustAfter: 0.3)
+        let clock = HandClock()
+        let atv = makeFacade(s, t, distrustAfter: 0.3, now: { clock.now })
         await #expect(throws: ATVError.reconnecting) { try await atv.connect(host: "tv") }
-        try await Task.sleep(nanoseconds: 400_000_000)
+        clock.advance(0.4)
         try await atv.connect(host: "tv")
         #expect(atv.hasPairing(host: "tv"))
     }
@@ -524,11 +660,14 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
     @Test func theNextLetterWaitsForTheTVsNewFieldNumber() async throws {
         let s = try makeStore(paired: ["tv"])
         let t = Transports { _, _ in false }
-        let atv = makeFacade(s, t)
+        // a long wait: a busy machine may deliver the TV's answer late
+        let remote = ATVRemoteClient(store: s, imeAnswerWait: 10, transportFactory: { host, _ in t.make(host) })
+        let atv = AndroidTVRemote(store: s, remote: remote, retryWaits: [0.05], refusalMemory: 60,
+                                  keyWait: AndroidTVRemote.defaultKeyWait, distrustAfter: 0, now: { Date() })
         try await atv.connect(host: "tv")
         let tv = t.all[0].t
         tv.push(Self.show(249))
-        try await Task.sleep(nanoseconds: 50_000_000)
+        #expect(await waitUntil { await remote.imeFieldCounter == 249 })
         try await atv.sendText("c", host: "tv")
         Task { try? await Task.sleep(nanoseconds: 100_000_000); tv.push(Self.show(250)) }
         try await atv.sendText("a", host: "tv")        // must not go with 249

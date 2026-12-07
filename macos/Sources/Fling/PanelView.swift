@@ -20,16 +20,7 @@ struct PanelView: View {
                     setup
                 } else {
                     let lay = layoutStore.layout
-                    if lay.castFirst && lay.shows("cast") {
-                        castSection
-                        Separator()
-                    }
-                    RemoteView(state: state)
-                    Separator()
-                    if !lay.castFirst && lay.shows("cast") {
-                        castSection
-                        Separator()
-                    }
+                    ForEach(lay.parts.filter(lay.shows), id: \.self) { part($0) }
                     ADBSection(adb: ADBGlue.shared, state: state)   // port: ADB (ADBView.swift)
                     if state.isSamsungSelected { SamsungRows(state: state) }   // port: Smart View
                     if state.isNetTVSelected { NetTVRows(state: state) }       // port: LG / Roku / Philips / Panasonic
@@ -47,6 +38,20 @@ struct PanelView: View {
         .frame(width: 340)
         // Probing spawns osascript per browser — never on the main actor.
         .task { await recheckPermissions() }
+    }
+
+    /// Port: the parts of the panel that Settings → Panel layout orders.
+    @ViewBuilder private func part(_ id: String) -> some View {
+        switch id {
+        case "cast":
+            castSection
+            Separator()
+        case "widgets":
+            WidgetCards()                 // port: MagicMirror² modules (WidgetsUI.swift); nothing until one is added
+        default:
+            RemoteView(state: state)
+            Separator()
+        }
     }
 
     @ViewBuilder private var castSection: some View {
@@ -97,12 +102,12 @@ struct PanelView: View {
             }
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(tr(state.tab?.title.nilIfEmpty ?? "No page open"))
+                Text(state.tab?.title.nilIfEmpty ?? tr("No page open"))
                     .font(.system(size: 12.5, weight: .semibold))
                     .lineSpacing(1)
                     .lineLimit(2)
                 HStack(spacing: 4) {
-                    Text(tr(host)).foregroundStyle(.secondary)
+                    Text(host).foregroundStyle(.secondary)
                     Text(tr("·")).foregroundStyle(.secondary)
                     if let reason {
                         Text(tr(reason)).foregroundStyle(.orange)
@@ -176,10 +181,10 @@ struct PanelView: View {
             artwork
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(tr(state.status.title ?? "Playing"))
+                Text(state.status.title ?? tr("Playing"))
                     .font(.system(size: 12.5, weight: .semibold)).lineLimit(2)
                     .truncationMode(.tail).fixedSize(horizontal: false, vertical: true)   // port: 2 lines, "…"
-                Text(tr(host)).font(.system(size: 11)).foregroundStyle(.secondary)
+                Text(host).font(.system(size: 11)).foregroundStyle(.secondary)
             }
             .padding(.horizontal, 14).padding(.top, 10)
 
@@ -189,10 +194,11 @@ struct PanelView: View {
             MenuRow(title: state.status.isPlaying ? "Pause" : "Play", shortcut: "Space") {
                 Task { await state.togglePlayPause() }
             }
-            MenuRow(title: "Back \(AppState.seekStep)s", shortcut: "←") {
+            // Once paired, plain arrows move on the TV and seeking is ⇧← / ⇧→.
+            MenuRow(title: "Back \(AppState.seekStep)s", shortcut: state.tvPaired ? "⇧←" : "←") {
                 Task { await state.seek(by: -AppState.seekStep) }
             }
-            MenuRow(title: "Forward \(AppState.seekStep)s", shortcut: "→") {
+            MenuRow(title: "Forward \(AppState.seekStep)s", shortcut: state.tvPaired ? "⇧→" : "→") {
                 Task { await state.seek(by: AppState.seekStep) }
             }
 

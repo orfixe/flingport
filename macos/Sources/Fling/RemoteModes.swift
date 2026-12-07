@@ -32,10 +32,11 @@ struct RemoteModes<Arrows: View>: View {
 
             ZStack {
                 page(.dpad) { arrows() }
-                page(.touch) { TouchpadPage(state: state) }
+                page(.touch) { TouchpadPage(state: state, active: mode == .touch) }
                 page(.num) { NumbersPage(state: state) }
                 page(.media) { MediaPage(state: state) }
             }
+            .background(TVScrollArea())
         }
     }
 
@@ -61,12 +62,13 @@ struct RemoteModes<Arrows: View>: View {
 /// middle-click = Home. (Two-finger scrolling anywhere on the panel moves too: ScrollRemote.)
 private struct TouchpadPage: View {
     @ObservedObject var state: AppState
+    let active: Bool
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 8) {
             KeyButton(symbol: "arrow.uturn.backward", size: 30, state: state, code: ATVKeyCode.back)
                 .help(tr("Back"))
-            Touchpad(state: state)
+            Touchpad(state: state, active: active)
                 .frame(width: 196, height: 140)
             KeyButton(symbol: "house", size: 30, state: state, code: ATVKeyCode.home)
                 .help(tr("Home"))
@@ -77,6 +79,7 @@ private struct TouchpadPage: View {
 
 private struct Touchpad: View {
     @ObservedObject var state: AppState
+    let active: Bool
     @State private var finger: CGPoint?
     @State private var flash: Int32?
 
@@ -101,7 +104,7 @@ private struct Touchpad: View {
                 if let flash { edge(flash, in: geo.size) }
             }
             .allowsHitTesting(false)
-            TouchpadSurface(onKey: press, onFinger: { finger = $0 })
+            TouchpadSurface(active: active, onKey: press, onFinger: { finger = $0 })
         }
         .help(tr("Touchpad: drag for arrows, click for OK, right-click for Back, middle-click for Home"))
     }
@@ -134,20 +137,28 @@ private struct Touchpad: View {
 
 /// AppKit view for the pad: SwiftUI gestures don't see the right / middle buttons.
 private struct TouchpadSurface: NSViewRepresentable {
+    /// The page is only faded out when another one is shown; its cursor area is
+    /// AppKit's and would still show the hand over that page (upstream PR #16).
+    let active: Bool
     let onKey: (Int32) -> Void
     let onFinger: (CGPoint?) -> Void
 
     func makeNSView(context: Context) -> PadView {
         let v = PadView()
+        v.active = active
         v.onKey = onKey; v.onFinger = onFinger
         return v
     }
 
     func updateNSView(_ v: PadView, context: Context) {
         v.onKey = onKey; v.onFinger = onFinger
+        guard v.active != active else { return }
+        v.active = active
+        v.window?.invalidateCursorRects(for: v)
     }
 
     final class PadView: NSView {
+        var active = true
         var onKey: (Int32) -> Void = { _ in }
         var onFinger: (CGPoint?) -> Void = { _ in }
         private var nav = TouchpadNav()
@@ -159,7 +170,10 @@ private struct TouchpadSurface: NSViewRepresentable {
         override var isFlipped: Bool { true }                 // y grows downwards, like SwiftUI
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
-        override func resetCursorRects() { addCursorRect(bounds, cursor: start == nil ? .openHand : .closedHand) }
+        override func resetCursorRects() {
+            guard active else { return }
+            addCursorRect(bounds, cursor: start == nil ? .openHand : .closedHand)
+        }
 
         private func point(_ e: NSEvent) -> CGPoint { convert(e.locationInWindow, from: nil) }
 
