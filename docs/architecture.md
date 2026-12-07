@@ -38,6 +38,7 @@ Larger features live in their own modules; `fling_app.py` only calls into them t
 | `fling_devices.py` | TV chooser window: discovery, cards, add by IP |
 | `fling_tailscale.py` | Remote access over Tailscale: tailnet TVs (read-only `tailscale status`), keep-alive, Settings page |
 | `fling_remote.py` | Remote modes, favourite apps, scenes, sleep timer, system-wide keys |
+| `fling_actions.py` | What typed, spoken, AI and MCP commands may do to the TV: one checked list, with limits and questions |
 | `fling_media.py` | Formats, queues, playlists, slideshows, subtitles, resume and recent casts |
 | `fling_tools.py` | Registry of outside tools (adb, scrcpy): detection, choice in `tools.json`, verified install |
 

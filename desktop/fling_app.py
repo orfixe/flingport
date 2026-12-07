@@ -66,6 +66,7 @@ import fling_layout as LY           # the panel layout: block order, hidden bloc
 import fling_pin as PIN             # the pinned remote window
 import fling_live as LV              # LIVE picture: codec the TV encodes in hardware, scrcpy flags
 import fling_motion as MO            # does anything move: the setting and the system's switch
+import fling_actions as AC           # what typed, spoken and AI commands may do to the TV
 import fling_climate_ui              # Home Assistant: temperature and thermostats
 import fling_widgetui as WG          # widgets: MagicMirror² modules in cards on the panel
 import fling_welcome                 # first run: language, then an animated tour (skippable)
@@ -3819,6 +3820,7 @@ R.bind(sys.modules[__name__])     # fling_remote reuses the helpers below and ad
 LY.bind(sys.modules[__name__])    # the panel layout the person picks (fling_layout)
 PIN.bind(sys.modules[__name__])
 WG.bind(sys.modules[__name__])
+AC.bind(sys.modules[__name__])    # what commands may do to the TV (fling_actions)
 def lang() -> str:
     l = load_conf().get("lang", "auto")
     if l == "auto":

@@ -586,6 +586,8 @@ class Remote(QObject):
             self.sleep_ip = new
         if self._run_ip == old:
             self._run_ip = new
+        if getattr(self.s, "actions", None) is not None:
+            self.s.actions.moved(old, new)
 
     def _watch_device(self):
         if self._run is not None and self.s.ip != self._run_ip:

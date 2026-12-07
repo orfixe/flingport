@@ -23,6 +23,7 @@ from PyQt6.QtGui import QDesktopServices, QFont
 from PyQt6.QtWidgets import (QCheckBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QMenu, QMessageBox,
                              QPlainTextEdit, QSpinBox, QToolButton, QVBoxLayout, QWidget)
 
+import fling_actions as AC
 import fling_platform as P
 import fling_webview2 as WV2
 import fling_widgetnet as NET
@@ -493,51 +494,18 @@ def install_qtwebengine(job) -> str:
 
 # ---------------------------------------------------------------- what the API does
 
-class AppLink:
-    """fling_widgets.Api's `app` for one card."""
+class AppLink(AC.TvLink):
+    """fling_widgets.Api's `app` for one card: the TV as the actions drive it, and the card."""
 
     def __init__(self, state, card):
-        self.s, self.card = state, card
+        super().__init__(F, state)
+        self.card = card
 
     def look(self) -> dict:
         return {"lang": F.LANG, "theme": {"dark": bool(F.T.dark), "accent": F.T.accent.name()}, "motion": bool(F.motion())}
 
     def state(self) -> dict:
-        s = self.s
-        st = s.status or {}
-        known = s.has_media and not s.cast_stuck
-        vol = F.tv_volume_known(s)
-        return {"tv": {"name": F.TA.clean_name(s.device["name"]) if s.device else None,
-                       "online": s.tv_status(s.device) is True},
-                "app": F.app_name(s.tv_app) or st.get("app"), "title": st.get("title") if known else None,
-                "playing": bool(s.is_playing),
-                "volume": 100 * vol["level"] / vol["max"] if vol else s.volume if s.device else None, **self.look()}
-
-    def key(self, name):
-        if not s_ready(self.s):
-            raise W.ApiError("unavailable")
-        self.s.tv_key(F.R.K[name])
-
-    def volume(self, v):
-        s = self.s
-        if not s.device:
-            raise W.ApiError("unavailable")
-        vol = F.tv_volume_known(s)
-        if s.tva.active():
-            s.tva.set_level(v)
-        elif vol:
-            s.set_tv_volume(round(v * vol["max"] / 100))
-        else:
-            s.set_volume(v)
-
-    def launch(self, url):
-        s = self.s
-        if F.SV.is_sv(s.device) or (s.ip and s.adb_ok()):
-            F.R.controller(s).launch({"link": url, "name": QUrl(url).host()})
-        elif s.ip and s.tv_paired:
-            s.tv_launch(url)
-        else:
-            raise W.ApiError("unavailable")
+        return {**super().state(), **self.look()}
 
     def resize(self, h):
         self.card.set_height(h)
@@ -545,7 +513,7 @@ class AppLink:
     def blocked(self, host):
         self.card.add_blocked(host)
 
-    def later(self, fn, done):
+    def later(self, fn, done):                        # Api's: a worker thread, not a timer
         emit = self.s.bridge.call.emit
 
         def run():
@@ -558,10 +526,6 @@ class AppLink:
 
 
 _WORKERS = ThreadPoolExecutor(max_workers=3, thread_name_prefix="widget")
-
-
-def s_ready(s) -> bool:
-    return bool(s.device and s.remote_ready)
 
 
 # ---------------------------------------------------------------- a card
