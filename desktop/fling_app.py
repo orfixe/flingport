@@ -79,7 +79,7 @@ SOCKET = P.instance("fling-panel")
 SEEK = 30
 GLOBAL_SHORTCUT = P.GLOBAL_SHORTCUT
 SHORTCUT_LABEL = P.SHORTCUT_LABEL
-VERSION = "0.10.10"
+VERSION = "0.10.11"
 P.UA = P.user_agent(VERSION)              # every request Flingport makes introduces itself this way
 
 # ---------------------------------------------------------------- config
@@ -9454,14 +9454,17 @@ class Panel(QWidget):
         # The whole 16:9 cover while the panel fits the screen; on a low screen (1366×768, or
         # 1080p at 150 %) the card would end below the edge with its keys out of sight, so the
         # cover becomes a strip there and the title, the bar and the keys move up into view.
+        # Worked out, not tried: a height set here asks for the next fit, so that trying the whole
+        # cover each time never came to rest. The layout knows a new height only after its event.
         art = getattr(self, "c_art", None)
-        if art is not None:
-            if art.height() != self.ART_H:
-                art.setFixedHeight(self.ART_H)
-            if measure() > cap and not self.casting.isHidden():
-                art.setFixedHeight(self.ART_LOW)
         m = lay.contentsMargins()
         bh = measure()
+        if art is not None and not self.casting.isHidden():
+            whole = bh - art.minimumHeight() + self.ART_H
+            want = self.ART_LOW if whole > cap else self.ART_H
+            if art.minimumHeight() != want:
+                art.setFixedHeight(want)
+            bh = whole - self.ART_H + want
         pad = self._pad = -bh % q
         if (m.top(), m.bottom()) != ((0, pad) if top else (pad, 0)):
             lay.setContentsMargins(0, 0 if top else pad, 0, pad if top else 0)
