@@ -16,22 +16,20 @@ private final class FakeHA: @unchecked Sendable {
         var unit = "°C"
         var status = 0             // answer everything with this
         var serviceStatus = 0
-        var delay: TimeInterval = 0
         var lag = false            // services run, the state stays as it was
     }
     let state: Locked<State>
     let server: FakeHTTPServer
     var url: String { "http://127.0.0.1:\(server.port)" }
 
-    init(_ entities: [[String: Any]], unit: String = "°C") throws {
+    init(_ entities: [[String: Any]], unit: String = "°C") async throws {
         var s = State()
         for e in entities { s.entities[e["entity_id"] as? String ?? ""] = e }
         s.unit = unit
         let state = Locked(s)
         self.state = state
-        server = try FakeHTTPServer { req in
+        server = try await FakeHTTPServer { req in
             let now = state.get()
-            if now.delay > 0 { Thread.sleep(forTimeInterval: now.delay) }
             if now.status != 0 { return (now.status, "{}") }
             if req.headers["authorization"] != "Bearer " + demoToken { return (401, "401: Unauthorized") }
             return FakeHA.answer(state, req)
@@ -195,8 +193,8 @@ private func urlCode(_ text: String) -> ClimateError.Code? {
 
 @Suite struct HomeAssistantTests {
     @Test func readsAndChooses() async throws {
-        let ha = try FakeHA([ecobee(), sensor("sensor.demo_t", "temperature", "68", "°F"), sensor("sensor.demo_h", "humidity", "41", "%"),
-                             ["entity_id": "light.demo", "state": "on", "attributes": [String: Any]()]])
+        let ha = try await FakeHA([ecobee(), sensor("sensor.demo_t", "temperature", "68", "°F"), sensor("sensor.demo_h", "humidity", "41", "%"),
+                                   ["entity_id": "light.demo", "state": "on", "attributes": [String: Any]()]])
         defer { ha.server.stop() }
         let choices = try await client(ha).choices()
         #expect(choices.thermostats == [ClimateChoice(entity: hallway, name: "Demo hallway")])
@@ -212,14 +210,14 @@ private func urlCode(_ text: String) -> ClimateError.Code? {
         var a = e["attributes"] as? [String: Any] ?? [:]
         a["temperature_unit"] = nil                       // versions without it: /api/config says
         e["attributes"] = a
-        let ha = try FakeHA([e], unit: "°F")
+        let ha = try await FakeHA([e], unit: "°F")
         defer { ha.server.stop() }
         let s = try await client(ha).read(now: 1)[0]
         #expect(s.unit == "F" && s.target == 72 && s.step == 1)
     }
 
     @Test func failures() async throws {
-        let ha = try FakeHA([ecobee()])
+        let ha = try await FakeHA([ecobee()])
         defer { ha.server.stop() }
         #expect(await code { _ = try await client(ha, token: "demo.wrong-token").read(now: 1) } == .auth)
         for (status, want) in [(302, ClimateError.Code.redirect), (403, .blocked), (429, .busy), (500, .unreachable), (418, .notHA)] {
@@ -228,13 +226,13 @@ private func urlCode(_ text: String) -> ClimateError.Code? {
         }
         ha.state.mutate { $0.status = 0; $0.entities = [:] }
         #expect(try await client(ha).read(now: 1)[0].error == .missing)
-        ha.state.mutate { $0.delay = 2 }
+        ha.server.delay.mutate { $0 = 2 }
         #expect(await code { _ = try await client(ha, timeout: 0.4).read(now: 1) } == .unreachable)
     }
 
     /// The name goes out in the Host header, the connection to the address it has.
     @Test func namesAtHome() async throws {
-        let ha = try FakeHA([ecobee()])
+        let ha = try await FakeHA([ecobee()])
         defer { ha.server.stop() }
         let c = try HomeAssistant(url: "http://localhost:\(ha.server.port)", token: demoToken,
                                   thermostats: [ClimateChoice(entity: hallway, name: "")])
@@ -246,7 +244,7 @@ private func urlCode(_ text: String) -> ClimateError.Code? {
     private let id = ClimateProto.sourceID(hallway)
 
     @Test func readsOnlyWhileOpen() async throws {
-        let ha = try FakeHA([ecobee()])
+        let ha = try await FakeHA([ecobee()])
         defer { ha.server.stop() }
         let hub = makeHub(try client(ha))
         let before = await hub.get()
@@ -262,7 +260,7 @@ private func urlCode(_ text: String) -> ClimateError.Code? {
     }
 
     @Test func clampsAndShowsTheNewTarget() async throws {
-        let ha = try FakeHA([ecobee()])
+        let ha = try await FakeHA([ecobee()])
         defer { ha.server.stop() }
         ha.state.mutate { $0.lag = true }
         let hub = makeHub(try client(ha))
@@ -274,7 +272,7 @@ private func urlCode(_ text: String) -> ClimateError.Code? {
     }
 
     @Test func rangeAndMode() async throws {
-        let ha = try FakeHA([ecobee("heat_cool", ["target_temp_low": 20, "target_temp_high": 24])])
+        let ha = try await FakeHA([ecobee("heat_cool", ["target_temp_low": 20, "target_temp_high": 24])])
         defer { ha.server.stop() }
         let hub = makeHub(try client(ha))
         let s = try await hub.set(id, .range(low: 19, high: 25))
@@ -285,7 +283,7 @@ private func urlCode(_ text: String) -> ClimateError.Code? {
     }
 
     @Test func quickChangesSendTheLastOne() async throws {
-        let ha = try FakeHA([ecobee()])
+        let ha = try await FakeHA([ecobee()])
         defer { ha.server.stop() }
         let hub = makeHub(try client(ha), gap: 0.6)
         _ = try await hub.set(id, .target(20))
@@ -299,7 +297,7 @@ private func urlCode(_ text: String) -> ClimateError.Code? {
     }
 
     @Test func refusedTokenStopsTheRequests() async throws {
-        let ha = try FakeHA([ecobee()])
+        let ha = try await FakeHA([ecobee()])
         defer { ha.server.stop() }
         let hub = makeHub(try client(ha, token: "demo.wrong-token"))
         await hub.opened()
@@ -312,7 +310,7 @@ private func urlCode(_ text: String) -> ClimateError.Code? {
     }
 
     @Test func keepsOldValuesWithTheirTime() async throws {
-        let ha = try FakeHA([ecobee()])
+        let ha = try await FakeHA([ecobee()])
         defer { ha.server.stop() }
         let provider = try client(ha)
         var t = ClimateHub.Times()
@@ -363,7 +361,7 @@ private func urlCode(_ text: String) -> ClimateError.Code? {
     }
 
     @Test func getNeedsClimateSetToChange() async throws {
-        let ha = try FakeHA([ecobee()])
+        let ha = try await FakeHA([ecobee()])
         defer { ha.server.stop() }
         let p = ClimateWidgetProvider(hub: makeHub(try client(ha)), openSetup: {})
         p.widgetsActive(true)
@@ -380,7 +378,7 @@ private func urlCode(_ text: String) -> ClimateError.Code? {
     }
 
     @Test func setAndItsErrors() async throws {
-        let ha = try FakeHA([ecobee()])
+        let ha = try await FakeHA([ecobee()])
         defer { ha.server.stop() }
         let b = bridge([.climate, .climateSet], ClimateWidgetProvider(hub: makeHub(try client(ha)), openSetup: {}))
         let r = object(await b.call("climate.set", "{\"id\":\"\(id)\",\"target\":23.4}"))
@@ -404,7 +402,7 @@ private func urlCode(_ text: String) -> ClimateError.Code? {
 
     /// The last of quick openings and closings counts, and a reading goes out as an event.
     @Test func activityAndEvents() async throws {
-        let ha = try FakeHA([ecobee()])
+        let ha = try await FakeHA([ecobee()])
         defer { ha.server.stop() }
         let hub = makeHub(try client(ha))
         let p = ClimateWidgetProvider(hub: hub, openSetup: {})

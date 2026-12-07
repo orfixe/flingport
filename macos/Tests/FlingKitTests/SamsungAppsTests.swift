@@ -94,7 +94,7 @@ struct SamsungAppsTests {
     // MARK: - the hub
 
     @Test func theTVsAppsByName() async throws {
-        let sim = try FakeSamsungRemoteServer(mode: .allow(token: nil))
+        let sim = try await FakeSamsungRemoteServer(mode: .allow(token: nil))
         defer { sim.stop() }
         sim.apps.mutate {
             $0 = [["appId": "111299001912", "name": "YouTube", "app_type": 2],
@@ -121,7 +121,7 @@ struct SamsungAppsTests {
     }
 
     @Test func noListYetAsksTheTVAgainOnlyWhenReady() async throws {
-        let sim = try FakeSamsungRemoteServer(mode: .silent)
+        let sim = try await FakeSamsungRemoteServer(mode: .silent)
         defer { sim.stop() }
         sim.apps.mutate { $0 = [] }
         try await withDefaults { d in
@@ -150,7 +150,7 @@ struct SamsungAppsTests {
     }
 
     @Test func aTileOpensThatVeryApp() async throws {
-        let sim = try FakeSamsungRemoteServer(mode: .allow(token: nil))
+        let sim = try await FakeSamsungRemoteServer(mode: .allow(token: nil))
         defer { sim.stop() }
         sim.apps.mutate {
             $0 = [["appId": "vYmY3ACVaa.emby", "name": "emby", "app_type": 2],
@@ -177,7 +177,7 @@ struct SamsungAppsTests {
     }
 
     @Test func knownAppsStillOpenByName() async throws {
-        let sim = try FakeSamsungRemoteServer(mode: .allow(token: nil))
+        let sim = try await FakeSamsungRemoteServer(mode: .allow(token: nil))
         defer { sim.stop() }
         try await withDefaults { d in
             let hub = makeHub(sim, d)

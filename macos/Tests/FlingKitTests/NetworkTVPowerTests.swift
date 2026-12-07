@@ -48,7 +48,7 @@ struct NetworkTVPowerTests {
     // MARK: - Samsung: play / pause
 
     @Test func samsungPlayPauseTakesTurns() async throws {
-        let sim = try FakeSamsungRemoteServer(mode: .allow(token: nil))
+        let sim = try await FakeSamsungRemoteServer(mode: .allow(token: nil))
         defer { sim.stop() }
         try await withDefaults { d in
             let hub = makeHub(sim, d)
@@ -78,7 +78,7 @@ struct NetworkTVPowerTests {
     }
 
     @Test func samsungPlayPauseNotCountedWhenTheKeyDidNotGo() async throws {
-        let sim = try FakeSamsungRemoteServer(mode: .allow(token: nil))
+        let sim = try await FakeSamsungRemoteServer(mode: .allow(token: nil))
         defer { sim.stop() }
         try await withDefaults { d in
             let hub = makeHub(sim, d)
@@ -97,7 +97,7 @@ struct NetworkTVPowerTests {
     // MARK: - Samsung: off
 
     @Test func samsungOffSendsPowerToATVThatIsOn() async throws {
-        let sim = try FakeSamsungRemoteServer(mode: .allow(token: nil))
+        let sim = try await FakeSamsungRemoteServer(mode: .allow(token: nil))
         defer { sim.stop() }
         let on = SamsungTV(ip: tv.ip, name: tv.name, model: tv.model, mac: tv.mac, isOn: true)
         try await withDefaults { d in
@@ -113,7 +113,7 @@ struct NetworkTVPowerTests {
     }
 
     @Test func samsungOffLeavesASleepingTVAlone() async throws {
-        let sim = try FakeSamsungRemoteServer(mode: .allow(token: nil))
+        let sim = try await FakeSamsungRemoteServer(mode: .allow(token: nil))
         defer { sim.stop() }
         let standby = SamsungTV(ip: tv.ip, name: tv.name, model: tv.model, mac: tv.mac, isOn: false)
         try await withDefaults { d in
@@ -131,7 +131,7 @@ struct NetworkTVPowerTests {
     }
 
     @Test func samsungOffSendsNothingOnAGuess() async throws {
-        let sim = try FakeSamsungRemoteServer(mode: .allow(token: nil))
+        let sim = try await FakeSamsungRemoteServer(mode: .allow(token: nil))
         defer { sim.stop() }
         try await withDefaults { d in
             let hub = makeHub(sim, d)                     // /api/v2/ doesn't answer: off or away
@@ -149,7 +149,7 @@ struct NetworkTVPowerTests {
     }
 
     @Test func samsungOffTwiceAtOnceSendsOneKey() async throws {
-        let sim = try FakeSamsungRemoteServer(mode: .allow(token: nil))
+        let sim = try await FakeSamsungRemoteServer(mode: .allow(token: nil))
         defer { sim.stop() }
         let on = SamsungTV(ip: tv.ip, name: tv.name, model: tv.model, mac: tv.mac, isOn: true)
         let asked = Locked<Int>(0)
@@ -175,7 +175,7 @@ struct NetworkTVPowerTests {
     }
 
     @Test func samsungOffAfterTheLinkDroppedConnectsAndTurnsOff() async throws {
-        let sim = try FakeSamsungRemoteServer(mode: .allow(token: nil))
+        let sim = try await FakeSamsungRemoteServer(mode: .allow(token: nil))
         defer { sim.stop() }
         let on = SamsungTV(ip: tv.ip, name: tv.name, model: tv.model, mac: tv.mac, isOn: true)
         try await withDefaults { d in
@@ -202,7 +202,7 @@ struct NetworkTVPowerTests {
     }
 
     @Test func samsungOffWaitingForTheLinkAsksAgainBeforeTheKey() async throws {
-        let sim = try FakeSamsungRemoteServer(mode: .allow(token: nil))
+        let sim = try await FakeSamsungRemoteServer(mode: .allow(token: nil))
         defer { sim.stop() }
         let asked = Locked<Int>(0)
         try await withDefaults { d in
@@ -228,7 +228,7 @@ struct NetworkTVPowerTests {
     }
 
     @Test func samsungOffAgainRightAfterTheKeySendsNoSecondKey() async throws {
-        let sim = try FakeSamsungRemoteServer(mode: .allow(token: nil))
+        let sim = try await FakeSamsungRemoteServer(mode: .allow(token: nil))
         defer { sim.stop() }
         let on = SamsungTV(ip: tv.ip, name: tv.name, model: tv.model, mac: tv.mac, isOn: true)
         try await withDefaults { d in
@@ -246,7 +246,7 @@ struct NetworkTVPowerTests {
     }
 
     @Test func samsungOffMeantForOneTVNeverGoesToAnother() async throws {
-        let sim = try FakeSamsungRemoteServer(mode: .allow(token: nil))
+        let sim = try await FakeSamsungRemoteServer(mode: .allow(token: nil))
         defer { sim.stop() }
         let on = SamsungTV(ip: tv.ip, name: tv.name, model: tv.model, mac: tv.mac, isOn: true)
         try await withDefaults { d in
@@ -266,7 +266,7 @@ struct NetworkTVPowerTests {
     }
 
     @Test func samsungOffWaitingForTheLinkIsDroppedWhenAnotherTVIsChosen() async throws {
-        let sim = try FakeSamsungRemoteServer(mode: .silent)      // the link never comes up by itself
+        let sim = try await FakeSamsungRemoteServer(mode: .silent)      // the link never comes up by itself
         defer { sim.stop() }
         let on = SamsungTV(ip: tv.ip, name: tv.name, model: tv.model, mac: tv.mac, isOn: true)
         try await withDefaults { d in
