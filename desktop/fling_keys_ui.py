@@ -17,7 +17,8 @@ KIND_NAMES = {"atv": "пульт Android TV", "samsung": "разрешение S
 
 ERRORS = {
     "locked": "Windows не отдаёт ключи ТВ: их зашифровал другой пользователь или другая установка Windows. "
-              "Файл с ключами не тронут.",
+              "Файл с ключами не тронут." if P.IS_WIN else
+              "Файл с ключами ТВ не читается: проверьте права на него. Он не тронут.",
     "damaged": "Файл с ключами ТВ повреждён. Он не тронут.",
     "newer": "Ключи ТВ сохранила более новая версия Flingport. Обновите Flingport — файл не тронут.",
 }
@@ -38,6 +39,8 @@ PHRASES = [
      "Файл с ключами не тронут.",
      "Windows doesn't give out the TV keys: another user or another Windows installation encrypted them. "
      "The key file is untouched."),
+    ("Файл с ключами ТВ не читается: проверьте права на него. Он не тронут.",
+     "The file with the TV keys can't be read: check its permissions. It is untouched."),
     ("Файл с ключами ТВ повреждён. Он не тронут.", "The file with the TV keys is damaged. It is untouched."),
     ("Ключи ТВ сохранила более новая версия Flingport. Обновите Flingport — файл не тронут.",
      "A newer version of Flingport saved the TV keys. Update Flingport; the file is untouched."),
