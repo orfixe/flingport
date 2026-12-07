@@ -60,7 +60,7 @@ final class WidgetPackage {
             for (Object x : (List<?>) own.get("hosts")) if (x instanceof String && WidgetRules.publicName((String) x)) h.add((String) x);
         for (String f : files.keySet())
             if (f.matches("(?i).*\\.(js|mjs|css|html?|njk)") && !f.equals("node_helper.js") && !f.matches("(?i)(.*/)?(node_modules|tests?)/.*"))
-                h.addAll(hostsIn(text(f)));
+                for (String x : hostsIn(f.matches("(?i).*(js|css)") ? COMMENT.matcher(text(f)).replaceAll(" ") : text(f))) if (!LINKS.contains(x)) h.add(x);
         hosts = Collections.unmodifiableSet(first(h));
     }
 
@@ -69,6 +69,10 @@ final class WidgetPackage {
         for (String x : in) if (out.size() < MAX_HOSTS) out.add(x);
         return out;
     }
+
+    /** A link in a comment is no reason to connect; "https://" isn't a comment. */
+    private static final Pattern COMMENT = Pattern.compile("(?s)/\\*.*?\\*/|(?<![:\"'`\\\\])//[^\\n]*");
+    private static final List<String> LINKS = Arrays.asList("www.w3.org", "github.com");
 
     private static final Pattern URL = Pattern.compile("https://([A-Za-z0-9.-]{4,253})");
 

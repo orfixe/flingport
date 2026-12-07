@@ -40,6 +40,7 @@ public final class ClimateCheck {
         hub();
         sensors();
         sets();
+        widgets();
         System.exit(failures == 0 ? 0 : 1);
     }
 
@@ -490,5 +491,85 @@ public final class ClimateCheck {
         eq("all answered", done.get(), 6);
         eq("the last wins", Arrays.asList(q.sent.size(), q.sent.get(q.sent.size() - 1).contains("23.0")), Arrays.asList(2, true));
         check("one change per gap", q.sentAt.get(1) - q.sentAt.get(0) >= 490);
+    }
+
+    // ------------------------------------------------------------ for the widgets (WidgetClimate)
+
+    /** One widget: what its page is sent comes out of `next`. */
+    private static final class Page {
+        final java.util.concurrent.LinkedBlockingQueue<String> got = new java.util.concurrent.LinkedBlockingQueue<>();
+        final WidgetApi api;
+        private long now;
+        Page(String... may) { api = new WidgetApi(Arrays.asList(may), null, "{}", null, got::add); }
+        void ask(String method, String args) { now += 5000; api.message("{\"i\":1,\"m\":\"climate." + method + "\",\"a\":" + args + "}", now); }
+        Map<String, Object> next() throws Exception {
+            String t = got.poll(10, java.util.concurrent.TimeUnit.SECONDS);
+            return WebOsProto.Json.obj(WebOsProto.Json.parse(t));
+        }
+        Map<String, Object> call(String method, String args) throws Exception { ask(method, args); return next(); }
+    }
+
+    private static Map<String, Object> source(Map<String, Object> m) { return src(WebOsProto.Json.obj(m.get("v")), 0); }
+
+    private static void widgets() throws Exception {
+        Fake f = new Fake();
+        ClimateHub[] h = {null};
+        List<Runnable> heard = Collections.synchronizedList(new ArrayList<>());
+        Memory m = new Memory();
+        ClimateHub.Settings set = new ClimateHub.Settings(m, m);
+        h[0] = new ClimateHub(set, () -> { for (Runnable r : new ArrayList<>(heard)) r.run(); });
+        h[0].setGapMs = 50;
+        AtomicInteger forms = new AtomicInteger(), told = new AtomicInteger();
+        WidgetClimate p = new WidgetClimate(new WidgetClimate.App() {
+            public ClimateHub hub() { return h[0]; }
+            public void listen(Runnable r) { heard.add(r); }
+            public void unlisten(Runnable r) { heard.remove(r); }
+            public void setup(WidgetApi.Reply r) { forms.incrementAndGet(); r.ok(null); }
+        });
+        WidgetApi.register(p);
+        Page sets = new Page("climate", "climate.set"), reads = new Page("climate"), none = new Page("state");
+        eq("widget: not set up", WebOsProto.Json.obj(sets.call("get", "{}").get("v")).get("configured"), false);
+        check("widget: setup opens the form", sets.call("setup", "{}").containsKey("v") && forms.get() == 1);
+        eq("widget: no form without the permission", none.call("setup", "{}").get("e"), "permission");
+
+        p.open(told::incrementAndGet);
+        eq("widget: told at once what it missed", told.get() >= 1, true);
+        set.save(f.url, TOKEN, Arrays.asList(new HomeAssistant.Choice(HALL, "")), "", "");
+        h[0].reload();
+        Map<String, Object> s = source(sets.call("get", "{}"));
+        eq("widget: the temperature", Arrays.asList(s.get("current"), s.get("target"), s.get("canSet")), Arrays.asList(21.8, 22.2, true));
+        eq("widget: canSet needs climate.set", source(reads.call("get", "{}")).get("canSet"), false);
+        sets.api.event(p);
+        reads.api.event(p);
+        none.api.event(p);
+        eq("widget: the event with climate.set", source(sets.next()).get("canSet"), true);
+        eq("widget: the event without", source(reads.next()).get("canSet"), false);
+        check("widget: no event without climate", none.got.isEmpty());
+
+        String id = "\"id\":\"" + HALL_ID + "\"";
+        int sent = f.sent.size();
+        eq("widget: no change without climate.set", reads.call("set", "{" + id + ",\"target\":23}").get("e"), "permission");
+        for (String bad : new String[]{"{\"target\":23}", "{" + id + "}", "{" + id + ",\"target\":\"23\"}", "{" + id + ",\"low\":20}", "{" + id + ",\"target\":23,\"mode\":\"off\"}",
+                "{" + id + ",\"mode\":1}", "{\"id\":7,\"target\":23}", "{" + id + ",\"target\":1e999}"}) eq("widget: bad " + bad, sets.call("set", bad).get("e"), "bad");
+        eq("widget: none of these was sent", f.sent.size(), sent);
+        eq("widget: a change", WebOsProto.Json.obj(sets.call("set", "{" + id + ",\"target\":23,\"mode\":null}").get("v")).get("target"), 23.0);
+        check("widget: it arrived", f.sent.size() == sent + 1 && f.sent.get(sent).contains("23"));
+        eq("widget: the hub's codes: missing", sets.call("set", "{\"id\":\"other\",\"target\":23}").get("e"), "missing");
+        eq("widget: the hub's codes: invalid", sets.call("set", "{" + id + ",\"mode\":\"dry\"}").get("e"), "invalid");
+
+        f.delay = 700;                                             // a slow Home Assistant holds up nobody else
+        long t = System.nanoTime();
+        for (int i = 0; i < 20; i++) sets.ask("set", "{" + id + ",\"target\":" + (15 + i % 5) + "}");
+        for (int i = 0; i < 20; i++) reads.ask("get", "{}");
+        check("widget: the widgets' thread never waits", (System.nanoTime() - t) / 1_000_000 < 400);
+        int answers = 0;
+        for (int i = 0; i < 20; i++) { if (!sets.next().isEmpty()) answers++; if (!reads.next().isEmpty()) answers++; }
+        eq("widget: each call is answered", answers, 40);
+        f.delay = 0;
+
+        p.close();
+        eq("widget: closed, nobody listens", heard.size(), 0);
+        WidgetApi.unregister(p);
+        f.server.stop(0);
     }
 }

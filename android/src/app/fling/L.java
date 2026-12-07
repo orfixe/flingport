@@ -997,7 +997,6 @@ final class L {
         e("Хочет подключиться к %s: разрешить", "Wants to connect to %s: allow");
         e("Запустить заново", "Restart");
         e("Настроить виджет", "Widget settings");
-        e("Часы", "Clock");
         e("Быстрые сцены", "Quick keys");
         // self-check (Guard)
         e("Эта копия Flingport изменена и не работает с ТВ.", "This copy of Flingport was modified and won't work with a TV.");
