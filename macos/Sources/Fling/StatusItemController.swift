@@ -46,7 +46,7 @@ final class StatusItemController: NSObject {
             return event.window === popover.contentViewController?.view.window
         }
         // Port: the Mac keyboard drives the TV while the panel is open (KeyRemote.swift)
-        keyRemote = KeyRemote(state: state) { [weak popover] event in
+        keyRemote = KeyRemote(state: state, popover: popover) { [weak popover] event in
             guard let popover, popover.isShown else { return false }
             return event.window === popover.contentViewController?.view.window
         }

@@ -9,14 +9,18 @@ import FlingKit
 /// Windows / Linux port: arrows (hold to repeat), Return = OK, Delete = Back,
 /// Home, + / − volume — or W A S D (E = OK, Q = Back) when that scheme is picked, Space (play/pause while casting, OK otherwise),
 /// Shift+← / → seek, ⌘V pastes the clipboard text on the TV. Not paired yet but casting: ← / → seek, Space pauses.
+/// What each key does is `RemoteKeyMap` in FlingKit; this class only reads events.
 ///
 /// Works like ScrollRemote: a local monitor, only for events in the panel's
 /// window, never while a text field ("Type on TV", pairing code) is being
 /// edited, never with ⌘ / ⌃ / ⌥ held.
 ///
 /// Flingport is a menu-bar (accessory) app, so macOS keeps the keyboard on the
-/// frontmost app even with the panel open. The app is activated while the
-/// panel is shown and handed back when it closes; Esc closes the panel.
+/// frontmost app even with the panel open. When the keys can do something (a TV
+/// chosen, or casting) the app is activated while the panel is shown and handed
+/// back when it closes; Esc closes the panel. While Flingport is active the global
+/// ⌘⇧C monitor never fires (it only sees other apps' events), so ⌘⇧C and ⌘. are
+/// handled here too (upstream PRs #15, #16).
 @MainActor
 final class KeyRemote {
     private let state: AppState
@@ -26,6 +30,7 @@ final class KeyRemote {
     private var activatedByUs = false
     private weak var popover: NSPopover?
     private var enabledSink: AnyCancellable?
+    private var stateSink: AnyCancellable?
 
     // Virtual key codes (layout-independent, so a Russian layout works the same)
     private enum K {
@@ -33,7 +38,7 @@ final class KeyRemote {
         static let ret: UInt16 = 36, enter: UInt16 = 76, delete: UInt16 = 51, fwdDelete: UInt16 = 117
         static let space: UInt16 = 49, home: UInt16 = 115
         static let equal: UInt16 = 24, minus: UInt16 = 27, padPlus: UInt16 = 69, padMinus: UInt16 = 78
-        static let escape: UInt16 = 53, v: UInt16 = 9
+        static let escape: UInt16 = 53, v: UInt16 = 9, c: UInt16 = 8, period: UInt16 = 47
         // WASD scheme (+ E = OK, Q = Back); key positions, so any layout works
         static let w: UInt16 = 13, a: UInt16 = 0, s: UInt16 = 1, d: UInt16 = 2, q: UInt16 = 12, e: UInt16 = 14
         static let none: UInt16 = 0xFFFF
@@ -57,38 +62,59 @@ final class KeyRemote {
             }
         }
     }
-    private static let repeatable: Set<UInt16> = [K.left, K.right, K.up, K.down,
-                                                  K.equal, K.minus, K.padPlus, K.padMinus]
-    private static let seekStep = 30
+    private static func remoteKey(_ key: UInt16) -> RemoteKeyMap.Key? {
+        switch key {
+        case K.up: return .up
+        case K.down: return .down
+        case K.left: return .left
+        case K.right: return .right
+        case K.ret, K.enter: return .ok
+        case K.delete, K.fwdDelete: return .back
+        case K.home: return .home
+        case K.equal, K.padPlus: return .volumeUp
+        case K.minus, K.padMinus: return .volumeDown
+        case K.space: return .space
+        default: return nil
+        }
+    }
     /// Digit keys, top row and keypad → 0…9: typed on the TV while the remote's Numbers page is open.
     private static let digits: [UInt16: Int] = [29: 0, 18: 1, 19: 2, 20: 3, 21: 4, 23: 5, 22: 6, 26: 7, 28: 8, 25: 9,
                                                 82: 0, 83: 1, 84: 2, 85: 3, 86: 4, 87: 5, 88: 6, 89: 7, 91: 8, 92: 9]
 
-    init(state: AppState, isTarget: @escaping (NSEvent) -> Bool) {
+    init(state: AppState, popover: NSPopover, isTarget: @escaping (NSEvent) -> Bool) {
         self.state = state
+        self.popover = popover
         self.isTarget = isTarget
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
-            guard let self, self.isTarget(event), self.handle(event) else { return event }
+            guard let self else { return event }
+            // Any Flingport window: while Flingport is active the global ⌘⇧C monitor is silent.
+            if self.handleShortcut(event) { return nil }
+            guard self.isTarget(event), self.handle(event) else { return event }
             return nil   // consumed: the TV got it
         }
         let nc = NotificationCenter.default
-        observers.append(nc.addObserver(forName: NSPopover.didShowNotification, object: nil,
-                                        queue: .main) { [weak self] note in
-            MainActor.assumeIsolated { self?.panelShown(note.object as? NSPopover) }
+        // Only this panel's popover: another popover closing must not hand the keyboard back.
+        observers.append(nc.addObserver(forName: NSPopover.didShowNotification, object: popover,
+                                        queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.panelShown() }
         })
-        observers.append(nc.addObserver(forName: NSPopover.didCloseNotification, object: nil,
+        observers.append(nc.addObserver(forName: NSPopover.didCloseNotification, object: popover,
                                         queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.panelClosed() }
         })
+        // A TV chosen or paired while the panel is open makes the keys useful now.
+        stateSink = state.$selectedDevice.map { $0 != nil }
+            .combineLatest(state.$tvPaired)
+            .dropFirst()
+            .removeDuplicates { $0 == $1 }
+            .sink { [weak self] _ in
+                DispatchQueue.main.async { self?.panelShown() }
+            }
         // the ⌨ badge turns capture on / off; turning it on takes the keyboard right away
         enabledSink = KeyCapture.shared.$enabled.dropFirst().sink { [weak self] enabled in
             DispatchQueue.main.async {
                 guard let self else { return }
-                if enabled, let popover = self.popover, popover.isShown, !NSApp.isActive {
-                    self.activatedByUs = true
-                    NSApp.activate(ignoringOtherApps: true)
-                }
-                self.updateCapture()
+                if enabled { self.panelShown() } else { self.updateCapture() }
             }
         }
         // the keyboard is ours only while Flingport is the active app
@@ -109,11 +135,19 @@ final class KeyRemote {
         for o in observers { NotificationCenter.default.removeObserver(o) }
     }
 
-    private func panelShown(_ shown: NSPopover?) {
-        if let shown { popover = shown }
+    /// With no TV chosen and nothing cast the keys do nothing, so the panel leaves
+    /// the keyboard with the app the user is in.
+    private var keysDoSomething: Bool {
+        state.tvPaired || state.panel == .casting || state.selectedDevice != nil
+    }
+
+    private func panelShown() {
         defer { updateCapture() }
-        guard KeyCapture.shared.enabled, !NSApp.isActive else { return }   // off: leave the keyboard alone
+        guard let popover, popover.isShown, KeyCapture.shared.enabled,     // off: leave the keyboard alone
+              !NSApp.isActive, keysDoSomething else { return }
         activatedByUs = true
+        // The forcing call: `NSApp.activate()` is cooperative and doesn't take focus from
+        // the app the user is in, so the panel would never get the keyboard.
         NSApp.activate(ignoringOtherApps: true)
     }
 
@@ -127,6 +161,22 @@ final class KeyRemote {
             $0.isVisible && $0.styleMask.contains(.titled) && !$0.className.contains("Popover")
         }
         if !otherWindows { NSApp.deactivate() }
+    }
+
+    /// ⌘⇧C and ⌘. by key position, so a Russian layout works too. Handled
+    /// before the text-field check: they mean the same while typing.
+    private func handleShortcut(_ event: NSEvent) -> Bool {
+        let mods = event.modifierFlags.intersection([.command, .control, .option, .shift])
+        if mods == [.command, .shift] && event.keyCode == K.c {
+            if !event.isARepeat { Task { await state.castFrontmostTab() } }
+            return true
+        }
+        // Only while casting, so ⌘. still means Cancel in a dialog otherwise.
+        if mods == .command && event.keyCode == K.period && state.panel == .casting {
+            if !event.isARepeat { Task { await state.stopCasting() } }
+            return true
+        }
+        return false
     }
 
     private func handle(_ event: NSEvent) -> Bool {
@@ -147,14 +197,7 @@ final class KeyRemote {
             popover.performClose(nil)
             return true
         }
-        if event.isARepeat && !Self.repeatable.contains(key) { return true }   // swallow, don't spam
-        let casting = state.panel == .casting
         let shift = event.modifierFlags.contains(.shift)
-
-        if casting && shift && (key == K.left || key == K.right) {
-            if !event.isARepeat { seek(key == K.right) }
-            return true
-        }
         if state.tvPaired, RemoteMode.current == .num, !shift, let d = Self.digits[event.keyCode] {
             if !event.isARepeat {
                 RemoteKeyFlash.post(TVKey.digit(d))
@@ -162,33 +205,11 @@ final class KeyRemote {
             }
             return true
         }
-        if casting && !state.tvPaired {   // no remote yet — keep cast transport on the keys
-            switch key {
-            case K.left, K.right: seek(key == K.right); return true
-            case K.space: Task { await state.togglePlayPause() }; return true
-            default: break
-            }
-        }
-        do {
-            let code: Int32
-            switch key {
-            case K.up: code = ATVKeyCode.dpadUp
-            case K.down: code = ATVKeyCode.dpadDown
-            case K.left: code = ATVKeyCode.dpadLeft
-            case K.right: code = ATVKeyCode.dpadRight
-            case K.ret, K.enter: code = ATVKeyCode.dpadCenter
-            case K.delete, K.fwdDelete: code = ATVKeyCode.back
-            case K.home: code = ATVKeyCode.home
-            case K.equal, K.padPlus: code = ATVKeyCode.volumeUp
-            case K.minus, K.padMinus: code = ATVKeyCode.volumeDown
-            case K.space:
-                if casting {
-                    Task { await state.togglePlayPause() }
-                    return true
-                }
-                code = ATVKeyCode.dpadCenter
-            default: return false
-            }
+        guard let remoteKey = Self.remoteKey(key) else { return false }
+        let action = RemoteKeyMap.action(for: remoteKey, shift: shift, isRepeat: event.isARepeat,
+                                         casting: state.panel == .casting, paired: state.tvPaired)
+        switch action {
+        case .tvKey(let code):
             if state.tvPaired {
                 RemoteKeyFlash.post(code)
                 Task { await state.pressTVKey(code) }
@@ -196,13 +217,14 @@ final class KeyRemote {
                 // Port: not paired — nothing is sent into the void; the panel says once to pair.
                 Task { await state.pressTVKeyUnpaired(code) }
             }
-            return true
+        case .seek(let forward):
+            Task { await state.seek(by: forward ? AppState.seekStep : -AppState.seekStep) }
+        case .playPause:
+            Task { await state.togglePlayPause() }
+        case .swallow:
+            break
         }
-    }
-
-    private func seek(_ forward: Bool) {
-        let s = forward ? Self.seekStep : -Self.seekStep
-        Task { await state.seek(by: s) }
+        return true
     }
 }
 

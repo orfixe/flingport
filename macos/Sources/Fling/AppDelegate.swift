@@ -8,6 +8,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Port (macOS guard): self check, launch checks, watchdog — before anything runs
         GuardBootstrap.start()
+        // Start watching app switches before the panel first takes the keyboard.
+        _ = FrontmostAppTracker.shared
         let catt = CattClient.resolveExecutable().map {
             CattClient(executable: $0, runner: SystemProcessRunner())
         }
