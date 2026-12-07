@@ -6,8 +6,8 @@ package app.fling;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Infrared remote control: the common TV protocols as on/off timings, and a small table of
- *  the main TV brands' key codes. Plain Java, no Android: test/IrCheck.java runs it on a JVM.
+/** Infrared remote control: the common TV protocols as on/off timings, and a table of TV
+ *  brands' key codes. Plain Java, no Android: test/IrCheck.java runs it on a JVM.
  *
  *  A pattern is what ConsumerIrManager.transmit() takes: microseconds, carrier on / off / on …,
  *  starting with "on"; every pattern here ends with the pause up to the next frame, so sending
@@ -117,6 +117,202 @@ final class IrProto {
         // Haier 2: NEC, address 04 (American models); Back is its Exit key
         {"Haier", "NEC", "04",
             "08 02 03 09 00 01  40 41 07 06 44  5B -- 43 0B  10 11 12 13 14 15 16 17 18 19  B0 --"},
+
+        // From here on: sets taken from Flipper-IRDB's TVs (CC0). A set is there only when its
+        // Power code was recorded from at least two remotes, and each key only when two of those
+        // remotes agree on it. "Same codes" are other brands whose remotes send the same Power.
+        // Samsung: Samsung32, address 07 (12 remotes)
+        {"Samsung", "SAMSUNG", "07",
+            "E6 07 0B 0F 12 10  60 61 65 62 68  58 79 1A 01  11 04 05 06 08 09 0A 0C 0D 0E  47 4A"},
+        // Philips: NEC, address C7EA (9 remotes; same codes: Onn, RCA, Sanyo, TCL)
+        {"Philips", "NEC", "C7EA",
+            "17 0F 10 20 -- --  19 33 1E 2D 2A  66 -- 03 --  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // Sharp: NEC, address 04 (54 remotes; same codes: GuestTek, Haier, Hisense, LG …)
+        {"Sharp", "NEC", "04",
+            "08 02 03 09 -- --  56 57 58 59 5A  04 43 -- --  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // Akai: NEC, address 7201 (3 remotes; same codes: Bauhn)
+        {"Akai", "NEC", "7201",
+            "1E 0A 06 5C 48 44  03 5E 02 40 5F  18 -- 1C 07  13 1A 1F 58 16 1B 54 12 17 50  -- --"},
+        // Amazon: NEC, address 7D02 (14 remotes; same codes: AmazonBasics, Bolva, Dual, Element …)
+        {"Amazon", "NEC", "7D02",
+            "46 0C 19 4C 0F 5A  48 4D 4E 49 4A  0D 9F 45 --  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // AmazonBasics: NEC, address 7D02 (14 remotes; same codes: Amazon, Bolva, Dual, Element …)
+        {"AmazonBasics", "NEC", "7D02",
+            "46 0C 19 4C -- --  48 4D 4E 49 4A  -- 9F -- --  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // AWA: NEC, address DF00 (2 remotes; same codes: BBK)
+        {"AWA", "NEC", "DF00",
+            "1C 4B 4F 08 09 05  1A 48 47 07 06  -- -- 18 17  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // Baird: NEC, address 01 (5 remotes; same codes: Cranker, Nevir, Sweex, Westinghouse)
+        {"Baird", "NEC", "01",
+            "10 0E 0F 17 0C 0D  19 1A 1B 1C 1D  16 -- 15 12  -- 01 02 03 04 05 06 07 08 09  -- --"},
+        // Bauhn: NEC, address 7201 (3 remotes; same codes: Akai)
+        {"Bauhn", "NEC", "7201",
+            "1E 0A 06 5C 48 44  03 5E 02 40 5F  18 -- 1C 07  13 1A 1F 58 16 1B 54 12 17 50  -- --"},
+        // BBK: NEC, address DF00 (2 remotes; same codes: AWA)
+        {"BBK", "NEC", "DF00",
+            "1C 4B 4F 08 09 05  1A 48 47 07 06  -- -- 18 17  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // Bolva: NEC, address 7D02 (14 remotes; same codes: Amazon, AmazonBasics, Dual, Element …)
+        {"Bolva", "NEC", "7D02",
+            "46 0C 19 4C 0F 5A  48 4D 4E 49 4A  16 -- 45 4B  00 01 02 03 04 05 06 07 08 09  -- --"},
+        // Boulanger: RCA, address 0F (11 remotes; same codes: EssentielB, Ffalcon, RCA, TCL …)
+        {"Boulanger", "RCA", "0F",
+            "54 F4 74 FC B4 34  9A 1A 6A EA 2F  -- -- -- --  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // Bush: RC5, address 01 (16 remotes; same codes: ContinentalEdison, Digihome, EdenWood, Finlux …)
+        {"Bush", "RC5", "01",
+            "0C 10 11 0D 20 21  14 13 15 16 35  0A -- -- 38  00 01 02 03 04 05 06 07 08 09  19 31"},
+        // Crown: NEC, address 20 (6 remotes; same codes: Elements, Erisson, Furrion, RCA …)
+        {"Crown", "NEC", "20",
+            "52 02 09 53 03 41  47 4D 49 4B 4A  -- -- -- --  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // Denver: NEC, address 7F00 (5 remotes; same codes: Apex, Blaupunkt, Sharp)
+        {"Denver", "NEC", "7F00",
+            "0A 1E 5F 50 1F 5C  5E 56 5B 58 5A  4E -- -- --  1A -- 06 -- -- 07 -- -- 02 --  -- --"},
+        // Devant: NEC, address BF00 (8 remotes; same codes: Hisense)
+        {"Devant", "NEC", "BF00",
+            "0D 44 43 0E -- --  16 17 19 18 15  48 -- -- --  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // Digihome: RC5, address 01 (16 remotes; same codes: Bush, ContinentalEdison, EdenWood, Finlux …)
+        {"Digihome", "RC5", "01",
+            "0C 10 11 0D 20 21  14 13 15 16 35  -- -- -- --  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // Dynex: NEC, address 0586 (8 remotes; same codes: Hisense, Insignia, RCA)
+        {"Dynex", "NEC", "0586",
+            "0F 0C 0D 0E 0A 0B  42 43 16 15 18  1B -- 14 1D  09 00 01 02 03 04 05 06 07 08  -- --"},
+        // Dyon: NEC, address 4040 (2 remotes; same codes: Wbox)
+        {"Dyon", "NEC", "4040",
+            "0A 15 1C 0F -- --  0B 0E 10 11 0D  -- -- -- --  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // Element: NEC, address 7D02 (14 remotes; same codes: Amazon, AmazonBasics, Bolva, Dual …)
+        {"Element", "NEC", "7D02",
+            "46 0C 19 4C 0F 5A  48 4D 4E 49 4A  16 -- 45 4B  00 01 02 03 04 05 06 07 08 09  -- --"},
+        // Elements: NEC, address 20 (6 remotes; same codes: Crown, Erisson, Furrion, RCA …)
+        {"Elements", "NEC", "20",
+            "52 02 09 53 03 41  47 4D 49 4B 4A  0A -- -- 4E  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // Emerson: NEC, address E084 (3 remotes; same codes: Funai)
+        {"Emerson", "NEC", "E084",
+            "20 60 61 64 50 51  73 74 76 75 77  78 -- 70 40  00 01 02 03 04 05 06 07 08 09  -- --"},
+        // Emerson: NEC, address 2287 (2 remotes; same codes: Magnavox)
+        {"Emerson", "NEC", "2287",
+            "E0 F0 F1 F3 D0 C8  F6 F7 C7 C6 CD  73 -- EF --  E9 DF E1 E2 E3 E4 E5 E6 E7 E8  5E --"},
+        // Enseo: NEC, address 6E (2 remotes)
+        {"Enseo", "NEC", "6E",
+            "02 06 0C 04 08 0E  07 0D 09 0B 0A  3A -- 18 37  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // Erisson: NEC, address 20 (6 remotes; same codes: Crown, Elements, Furrion, RCA …)
+        {"Erisson", "NEC", "20",
+            "52 02 09 53 03 41  47 4D 49 4B 4A  0A 40 06 4E  1B 00 10 11 13 14 15 17 18 19  -- --"},
+        // EssentielB: RCA, address 0F (11 remotes; same codes: Boulanger, Ffalcon, RCA, TCL …)
+        {"EssentielB", "RCA", "0F",
+            "54 F4 74 FC B4 34  9A 1A 6A EA 2F  -- -- -- --  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // Ffalcon: RCA, address 0F (11 remotes; same codes: Boulanger, EssentielB, RCA, TCL …)
+        {"Ffalcon", "RCA", "0F",
+            "54 F4 74 FC B4 34  9A 1A 6A EA 2F  E4 10 F3 C5  0C 8C 4C CC 2C AC 6C EC 1C 9C  A8 98"},
+        // Finlux: RC5, address 01 (16 remotes; same codes: Bush, ContinentalEdison, Digihome, EdenWood …)
+        {"Finlux", "RC5", "01",
+            "0C 10 11 0D 20 21  14 13 15 16 35  0A 30 -- 38  00 01 02 -- 04 05 06 07 08 09  19 31"},
+        // Funai: NEC, address E084 (3 remotes; same codes: Emerson)
+        {"Funai", "NEC", "E084",
+            "20 60 61 64 50 51  73 74 76 75 77  -- -- 70 --  00 01 02 03 04 05 06 07 08 09  -- --"},
+        // Furrion: NEC, address 20 (6 remotes; same codes: Crown, Elements, Erisson, RCA …)
+        {"Furrion", "NEC", "20",
+            "52 03 41 53 -- --  47 4D 49 4B 4A  0A -- 06 40  1B 00 10 11 13 14 15 17 18 19  -- --"},
+        // Gogen: RC5, address 01 (16 remotes; same codes: Bush, ContinentalEdison, Digihome, EdenWood …)
+        {"Gogen", "RC5", "01",
+            "0C 10 11 0D 20 21  14 13 15 16 35  0A -- 30 38  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // Grandin: NEC, address 40 (12 remotes; same codes: Kogan, Oky, Strong, Supra …)
+        {"Grandin", "NEC", "40",
+            "12 1A 1E 10 1B 1F  19 1D 46 47 0A  44 -- -- 14  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // Grundig: RC5, address 00 (14 remotes; same codes: Crown, Kendo, Magnavox, PDi …)
+        {"Grundig", "RC5", "00",
+            "0C 10 11 0D 20 21  16 17 13 12 35  -- -- -- 38  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // GuestTek: NEC, address 04 (54 remotes; same codes: Haier, Hisense, LG, Sharp …)
+        {"GuestTek", "NEC", "04",
+            "08 02 03 09 00 01  40 41 07 06 44  28 -- 0C 0B  10 11 12 13 14 15 16 17 18 19  B0 BA"},
+        // Hitachi: RC5, address 03 (4 remotes)
+        {"Hitachi", "RC5", "03",
+            "0C 10 11 0D 20 21  14 13 15 16 35  0A 30 -- 38  00 01 02 03 04 05 06 07 08 09  19 31"},
+        // Insignia: NEC, address 0586 (8 remotes; same codes: Dynex, Hisense, RCA)
+        {"Insignia", "NEC", "0586",
+            "0F 0C 0D 0E 0A 0B  42 43 16 15 18  1B -- 14 1D  09 00 01 02 03 04 05 06 07 08  -- --"},
+        // JVC: RC5, address 01 (16 remotes; same codes: Bush, ContinentalEdison, Digihome, EdenWood …)
+        {"JVC", "RC5", "01",
+            "0C 10 11 0D 20 21  14 13 15 16 35  0A 2E 30 --  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // JVC: Samsung32, address 0E (3 remotes; same codes: PrismPlus, Strong)
+        {"JVC", "SAMSUNG", "0E",
+            "0C 14 15 0D 12 13  42 43 44 45 46  -- 78 11 0F  00 01 02 03 04 05 06 07 08 09  -- --"},
+        // Kogan: NEC, address 40 (12 remotes; same codes: Grandin, Oky, Strong, Supra …)
+        {"Kogan", "NEC", "40",
+            "12 1A 1E 10 1B 1F  19 1D 46 47 89  40 -- 5B 0F  00 01 02 03 04 05 06 07 08 09  -- --"},
+        // Magnavox: NEC, address 2287 (2 remotes; same codes: Emerson)
+        {"Magnavox", "NEC", "2287",
+            "E0 F0 F1 F3 D0 C8  F6 F7 C7 C6 CD  73 -- EF --  E9 DF E1 E2 E3 E4 E5 E6 E7 E8  5E --"},
+        // Manta: NEC, address A0 (3 remotes; same codes: RCA)
+        {"Manta", "NEC", "A0",
+            "5F 40 5D 1C 03 1F  59 51 56 14 55  10 -- 13 1A  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // Medion: RC5, address 01 (16 remotes; same codes: Bush, ContinentalEdison, Digihome, EdenWood …)
+        {"Medion", "RC5", "01",
+            "0C 10 11 0D 20 21  14 13 15 16 35  0A 2E 30 38  00 01 02 03 04 05 06 07 08 09  -- --"},
+        // Neo: NEC, address 7F00 (5 remotes; same codes: ContinentalEdison, Elitelux, Platinum, Telefunken)
+        {"Neo", "NEC", "7F00",
+            "15 1B 1A 16 19 18  0C 0D 0F 0E 10  13 -- 11 12  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // Nevir: NEC, address 01 (5 remotes; same codes: Baird, Cranker, Sweex, Westinghouse)
+        {"Nevir", "NEC", "01",
+            "10 0E 0F 17 0C 0D  19 1A 1B 1C 1D  16 -- 15 12  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // Onn: NEC, address C7EA (9 remotes; same codes: Philips, RCA, Sanyo, TCL)
+        {"Onn", "NEC", "C7EA",
+            "17 0F 10 20 -- --  19 33 1E 2D 2A  66 -- 03 --  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // Platinum: NEC, address 7F00 (5 remotes; same codes: ContinentalEdison, Elitelux, Neo, Telefunken)
+        {"Platinum", "NEC", "7F00",
+            "15 1B 1A 16 19 18  0C 0D 0F 0E 10  13 -- 11 12  00 01 02 03 04 05 06 07 08 09  -- --"},
+        // PrismPlus: Samsung32, address 0E (3 remotes; same codes: JVC, Strong)
+        {"PrismPlus", "SAMSUNG", "0E",
+            "0C 14 15 0D -- --  42 43 44 45 46  -- 78 11 --  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // RCA: NEC, address 0586 (8 remotes; same codes: Dynex, Hisense, Insignia)
+        {"RCA", "NEC", "0586",
+            "0F 0C 0D 0E 0A 0B  42 43 16 15 18  -- -- 14 1D  09 00 01 02 03 04 05 06 07 08  -- --"},
+        // RCA: NEC, address A0 (3 remotes; same codes: Manta)
+        {"RCA", "NEC", "A0",
+            "5F 40 5D 1C 03 1F  59 51 56 14 55  10 -- 13 1A  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // Sankey: NEC, address 20 (6 remotes; same codes: Crown, Elements, Erisson, Furrion …)
+        {"Sankey", "NEC", "20",
+            "52 02 09 53 03 41  47 4D 49 4B 4A  0A 40 06 4E  1B 00 10 11 13 14 15 17 18 19  -- --"},
+        // Sanyo: NEC, address C7EA (9 remotes; same codes: Onn, Philips, RCA, TCL)
+        {"Sanyo", "NEC", "C7EA",
+            "17 0F 10 20 -- --  19 33 1E 2D 2A  66 03 -- --  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // Sanyo: NEC, address 38 (3 remotes)
+        {"Sanyo", "NEC", "38",
+            "12 0E 0F 18 0A 0B  4E 4F 1F 1E 54  53 -- 17 13  00 01 02 03 04 05 06 07 08 09  -- --"},
+        // Sceptre: Sony SIRC, address 01 (28 remotes; same codes: Sony)
+        {"Sceptre", "SONY", "01",
+            "15 12 13 14 10 11  74 75 34 33 0B  16 -- 60 25  09 00 01 02 03 04 05 06 07 08  -- --"},
+        // SkyVue: NEC, address 04 (54 remotes; same codes: GuestTek, Haier, Hisense, LG …)
+        {"SkyVue", "NEC", "04",
+            "08 02 03 09 00 01  40 41 07 06 44  28 7C 43 --  10 11 12 13 14 15 16 17 18 19  -- --"},
+        // Soniq: NEC, address DD72 (3 remotes)
+        {"Soniq", "NEC", "DD72",
+            "0E 49 43 1A 51 4D  44 1D 1C 48 5C  -- -- 03 1E  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // Supra: NEC, address 40 (12 remotes; same codes: Grandin, Kogan, Oky, Strong …)
+        {"Supra", "NEC", "40",
+            "12 1A 1E 10 1B 1F  19 1D 46 47 0A  44 -- 5B 14  00 01 02 03 04 05 06 07 08 09  -- --"},
+        // Technika: RC5, address 01 (16 remotes; same codes: Bush, ContinentalEdison, Digihome, EdenWood …)
+        {"Technika", "RC5", "01",
+            "0C 10 11 0D 20 21  14 13 15 16 35  0A -- 30 38  00 01 02 03 04 05 06 07 08 09  -- --"},
+        // Telefunken: RC5, address 01 (16 remotes; same codes: Bush, ContinentalEdison, Digihome, EdenWood …)
+        {"Telefunken", "RC5", "01",
+            "0C 10 11 0D 20 21  14 13 15 16 35  0A 30 30 38  00 01 02 03 04 05 06 07 08 09  19 31"},
+        // Telefunken: NEC, address 7D02 (14 remotes; same codes: Amazon, AmazonBasics, Bolva, Dual …)
+        {"Telefunken", "NEC", "7D02",
+            "46 0C 19 4C 0F 5A  48 4D 4E 49 4A  0D -- 45 4B  00 01 02 03 04 05 06 07 08 09  -- --"},
+        // Telefunken: NEC, address 7F00 (5 remotes; same codes: ContinentalEdison, Elitelux, Neo, Platinum)
+        {"Telefunken", "NEC", "7F00",
+            "15 1B 1A 16 19 18  0C 0D 0F 0E 10  13 -- 11 12  00 01 02 03 04 05 06 07 08 09  -- --"},
+        // Thomson: RCA, address 0F (11 remotes; same codes: Boulanger, EssentielB, Ffalcon, RCA …)
+        {"Thomson", "RCA", "0F",
+            "54 F4 74 FC B4 34  9A 1A 6A EA 2F  E4 -- 10 C5  0C 8C 4C CC 2C AC 6C EC 1C 9C  -- --"},
+        // Vizio: NEC, address 04 (54 remotes; same codes: GuestTek, Haier, Hisense, LG …)
+        {"Vizio", "NEC", "04",
+            "08 02 03 09 00 01  45 46 47 48 44  4A 2D 4F 2F  10 11 12 13 14 15 16 17 18 19  33 37"},
+        // Waltham: RC5, address 00 (14 remotes; same codes: Crown, Grundig, Kendo, Magnavox …)
+        {"Waltham", "RC5", "00",
+            "0C 10 11 0D 20 21  16 17 13 12 35  -- -- -- 38  -- -- -- -- -- -- -- -- -- --  -- --"},
+        // Wbox: NEC, address 4040 (2 remotes; same codes: Dyon)
+        {"Wbox", "NEC", "4040",
+            "0A 15 1C 0F -- --  0B 0E 10 11 0D  -- -- -- --  -- -- -- -- -- -- -- -- -- --  -- --"},
     };
 
     private static final int OWN = 1 << 30;                       // the key carries its own address
