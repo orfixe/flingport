@@ -451,6 +451,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         connectDevice();
         updater.resumed();                                           // back from "Install unknown apps": offer the update again
         if (BuildConfig.SELF_UPDATE) updater.checkDaily();             // quiet; speaks only if newer (GitHub build)
+        widgets.show(true);
+        syncWidgets();
         main.post(poll);
         main.post(tick);
         probeDelay = PROBE_MIN;
@@ -469,6 +471,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         main.removeCallbacks(probe);
         watchNetwork(false);
         discovery.stop();
+        widgets.show(false);
         if (dictation != null) dictation.cancel();
         holdUp(heldKey);
         if (mouseBox != null) mouseBox.show(false, null, adbOk());   // unplug the mouse from the TV
@@ -484,6 +487,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         cast.disconnect();
         atv.disconnect();
         fast.destroy();
+        widgets.destroy();
         if (mouseBox != null) mouseBox.destroy();
         net.shutdownNow();
     }
@@ -497,6 +501,34 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             main.postDelayed(this, 1500);
         }
     };
+
+    private WidgetsPanel widgets;
+
+    /** What the widgets' checked calls do here: the same as the remote's own keys. */
+    private final WidgetsPanel.Tv widgetTv = new WidgetsPanel.Tv() {
+        @Override public String key(int code) { if (host == null) return "offline"; tvKey(code); return null; }
+        @Override public String volume(int level) {
+            if (host == null || ir.handles(host)) return host == null ? "offline" : "unavailable";
+            runCustom(new CustomKeys.Key("v", String.valueOf(level), "", ""));
+            return null;
+        }
+        @Override public String launch(String url) {
+            if (host == null || ir.handles(host)) return host == null ? "offline" : "unavailable";
+            castLink(url, null);
+            return null;
+        }
+    };
+
+    private void syncWidgets() {
+        if (!widgets.any()) return;
+        Cast.Status v = view();
+        boolean media = v != null && v.hasMedia() && !v.stuck();
+        String title = !media ? null : v.title != null ? v.title : ytTitles.get(String.valueOf(v.contentId));
+        AudioChain.Hop m = mainHop;
+        int vol = m != null && m.known() ? m.pct() : v != null ? v.volume : -1;
+        widgets.state(WidgetApi.state(host == null ? null : nz(devName, host), L.t("Телевизор"), host != null && linkState() == LINK_UP,
+                appName(tvApp), title, media && v.playing(), vol, L.english() ? "en" : "ru", ui.dark, ui.accent, widgets.motion()));
+    }
 
     private int linkVolSeen = -1;
     private final Runnable tick = new Runnable() {
@@ -3855,6 +3887,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         buildTvCard();
         root.removeView(tvCard);                                     // the remote: right under the header
         root.addView(tvCard, root.indexOfChild(headerBox) + 1);
+        widgets = new WidgetsPanel(this, ui, widgetTv);              // the widgets: right under the remote
+        root.addView(widgets.box, root.indexOfChild(tvCard) + 1, Ui.lp(-1, -2));
         applyLayout();
     }
 
@@ -5285,6 +5319,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 && host != null && links.of(host) == null && !ir.handles(host), host);
 
         irSync();
+        syncWidgets();
     }
 
     /** An IR TV: the remote's keys, digits and channels; nothing that needs the network. */

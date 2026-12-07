@@ -585,6 +585,7 @@ final class Ui {
             float m = s / 2;
             switch (name) {
                 case "up": poly(c, false, s, .28f, .62f, .5f, .36f, .72f, .62f); break;
+                case "plus": poly(c, false, s, .5f, .22f, .5f, .78f); poly(c, false, s, .22f, .5f, .78f, .5f); break;
                 case "down": poly(c, false, s, .28f, .38f, .5f, .64f, .72f, .38f); break;
                 case "left": poly(c, false, s, .62f, .28f, .36f, .5f, .62f, .72f); break;
                 case "right": poly(c, false, s, .38f, .28f, .64f, .5f, .38f, .72f); break;

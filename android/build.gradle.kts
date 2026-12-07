@@ -89,6 +89,7 @@ android {
         create("github") {
             dimension = "store"
             buildConfigField("boolean", "SELF_UPDATE", "true")
+            buildConfigField("boolean", "WIDGET_FILES", "true")
             buildConfigField("String", "SIGNERS", "\"$githubSigners\"")
             // release APKs are signed by build.sh (apksigner, key rotation), not here
             signingConfig = null
@@ -96,6 +97,9 @@ android {
         create("play") {
             dimension = "store"
             buildConfigField("boolean", "SELF_UPDATE", "false")
+            // Play: "a webview with added JavaScript Interface that loads untrusted web content" is a violation,
+            // so only the widgets that come with the app
+            buildConfigField("boolean", "WIDGET_FILES", "false")
             buildConfigField("String", "SIGNERS", "\"\"")      // Play signs the app with its own key
             signingConfig = signingConfigs.getByName("upload")
         }
@@ -149,5 +153,6 @@ dependencies {
     implementation("androidx.core:core:1.19.1")
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.activity:activity:1.13.0")
+    implementation("androidx.webkit:webkit:1.14.0")          // WidgetView.seal: the proxy of the web view
     implementation("com.google.android.material:material:1.14.0")
 }
