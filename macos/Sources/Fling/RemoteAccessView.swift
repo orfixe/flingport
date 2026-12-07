@@ -92,7 +92,7 @@ struct RemoteAccessView: View {
     @ViewBuilder private var statusBlock: some View {
         switch model.state {
         case nil:
-            HStack(spacing: 8) { ProgressView().controlSize(.small); note("Checking Tailscale…") }
+            HStack(spacing: 8) { BusyMark(); note("Checking Tailscale…") }
         case .notInstalled?:
             title("Tailscale isn't installed on this Mac.")
             note("With Tailscale, the remote works away from home. Install it on this Mac and on the TV, and sign in to the same account on both.")
@@ -182,7 +182,7 @@ struct RemoteAccessView: View {
                     .disabled(model.address.trimmingCharacters(in: .whitespaces).isEmpty || model.adding != nil)
             }
             if let ip = model.adding {
-                HStack(spacing: 6) { ProgressView().controlSize(.small); note("Checking \(ip) over Tailscale…") }
+                HStack(spacing: 6) { BusyMark(); note("Checking \(ip) over Tailscale…") }
             } else if let m = model.message {
                 Text(tr(m)).font(.system(size: 11)).foregroundStyle(.orange)
                     .fixedSize(horizontal: false, vertical: true)

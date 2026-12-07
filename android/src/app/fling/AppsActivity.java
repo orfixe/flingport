@@ -10,13 +10,11 @@ import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
-import android.content.res.ColorStateList;
 import android.graphics.Bitmap;
 import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.net.Uri;
 import android.os.Build;
@@ -134,7 +132,7 @@ public class AppsActivity extends Activity {
         s.addState(new int[]{android.R.attr.state_pressed}, ui.round(on, r));
         s.addState(new int[]{}, ui.round(base, r));
         s.setExitFadeDuration(160);
-        return new RippleDrawable(ColorStateList.valueOf(ui.accA(0.22f)), s, ui.round(0xFFFFFFFF, r));
+        return ui.ripple(s, ui.round(0xFFFFFFFF, r));
     }
 
     private Drawable pressOval(int base) {
@@ -142,7 +140,7 @@ public class AppsActivity extends Activity {
         s.addState(new int[]{android.R.attr.state_pressed}, ui.oval(Ui.blend(base, ui.accent, ui.dark ? 0.38f : 0.26f)));
         s.addState(new int[]{}, ui.oval(base));
         s.setExitFadeDuration(160);
-        return new RippleDrawable(ColorStateList.valueOf(ui.accA(0.22f)), s, ui.oval(0xFFFFFFFF));
+        return ui.ripple(s, ui.oval(0xFFFFFFFF));
     }
 
     private TextView button(String label, int textColor, int base, View.OnClickListener on) {

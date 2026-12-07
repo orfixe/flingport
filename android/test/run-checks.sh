@@ -26,6 +26,7 @@ S=src/app/fling
     run CustomKeysCheck $S/CustomKeys.java $S/SamsungProto.java $S/WebOsProto.java test/CustomKeysCheck.java
     run IrCheck        $S/IrProto.java test/IrCheck.java
     run LayoutCheck    $S/RemoteLayout.java test/LayoutCheck.java
+    run MotionCheck    $S/MotionRule.java test/MotionCheck.java
     run NetTvCheck     $S/WebOsProto.java $S/NetTvProto.java test/NetTvCheck.java
     run SamsungCheck   $S/WebOsProto.java $S/SamsungProto.java test/SamsungCheck.java
     run ScrcpyCheck    $S/ScrcpyProto.java test/ScrcpyCheck.java

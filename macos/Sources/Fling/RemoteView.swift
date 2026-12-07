@@ -35,7 +35,7 @@ struct RemoteView: View {
             switch state.tvPairing {
             case .starting:
                 HStack(spacing: 7) {
-                    ProgressView().controlSize(.small)
+                    BusyMark()
                     Text(tr("Contacting TV…")).font(.system(size: 11.5)).foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, 14).padding(.vertical, 10)
@@ -87,7 +87,7 @@ struct RemoteView: View {
     private func schemeOption<L: View>(_ scheme: KeyScheme, @ViewBuilder label: () -> L) -> some View {
         let on = capture.scheme == scheme
         return Button {
-            withAnimation(.easeInOut(duration: 0.12)) { capture.scheme = scheme }
+            animate(.easeInOut(duration: 0.12)) { capture.scheme = scheme }
         } label: {
             label()
                 .foregroundStyle(on ? Color.primary : Color.secondary)
@@ -244,7 +244,7 @@ struct RemoteView: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
                 Button {
-                    withAnimation(.easeInOut(duration: 0.15)) {
+                    animate(.easeInOut(duration: 0.15)) {
                         showTypeField.toggle()
                     }
                     if showTypeField {
@@ -477,13 +477,13 @@ struct BubbleSlider: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { g in
-                        if !dragging { withAnimation(.easeOut(duration: 0.1)) { dragging = true } }
+                        if !dragging { animate(.easeOut(duration: 0.1)) { dragging = true } }
                         let f = min(1, max(0, g.location.x / max(w, 1)))
                         let v = (range.lowerBound + Double(f) * span).rounded()
                         if v != value { onChange(v) }
                     }
                     .onEnded { _ in
-                        withAnimation(.easeOut(duration: 0.15)) { dragging = false }
+                        animate(.easeOut(duration: 0.15)) { dragging = false }
                         onEnd()
                     }
             )

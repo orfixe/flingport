@@ -8,7 +8,6 @@ import android.content.Context;
 import android.content.res.ColorStateList;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.RippleDrawable;
 import android.graphics.drawable.StateListDrawable;
 import android.os.Build;
 import android.os.Bundle;
@@ -77,7 +76,7 @@ public class CleanupActivity extends Activity {
         s.addState(new int[]{android.R.attr.state_pressed}, ui.round(Ui.blend(base, ui.accent, ui.dark ? 0.38f : 0.26f), r));
         s.addState(new int[]{}, ui.round(base, r));
         s.setExitFadeDuration(160);
-        return new RippleDrawable(ColorStateList.valueOf(ui.accA(0.22f)), s, ui.round(0xFFFFFFFF, r));
+        return ui.ripple(s, ui.round(0xFFFFFFFF, r));
     }
 
     private Drawable pressOval(int base) {
@@ -85,7 +84,7 @@ public class CleanupActivity extends Activity {
         s.addState(new int[]{android.R.attr.state_pressed}, ui.oval(Ui.blend(base, ui.accent, ui.dark ? 0.38f : 0.26f)));
         s.addState(new int[]{}, ui.oval(base));
         s.setExitFadeDuration(160);
-        return new RippleDrawable(ColorStateList.valueOf(ui.accA(0.22f)), s, ui.oval(0xFFFFFFFF));
+        return ui.ripple(s, ui.oval(0xFFFFFFFF));
     }
 
     private TextView button(String label, int textColor, int base, View.OnClickListener on) {

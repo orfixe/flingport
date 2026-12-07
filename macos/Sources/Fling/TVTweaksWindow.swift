@@ -238,7 +238,7 @@ struct TVTweaksView: View {
             Divider()
             HStack(spacing: 8) {
                 Button(tr("Check TV")) { model.check() }.disabled(model.busy)
-                if model.busy { ProgressView().controlSize(.small) }
+                if model.busy { BusyMark() }
                 Spacer()
                 Button(tr("Restore all")) { confirmRestore = true }
                     .disabled(model.busy || model.changedCount == 0)
