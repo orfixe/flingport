@@ -153,7 +153,9 @@ EN = [
     ("Вечер кино", "Movie night"), ("Сцена «", "Scene “"), ("»: ", "”: "), ("» не найдена.", "” not found."),
     ("» запущена.", "” started."),
     ("ТВ не сообщает громкость — шаг пропущен.", "the TV doesn't report its volume — step skipped."),
-    ("ТВ «", "TV “"), ("» не найден — сцена выполнена на текущем ТВ.", "” not found — the scene ran on the current TV."),
+    ("ТВ «", "TV “"), ("» не найден — сцена не запущена. Найдите ТВ: «Выбрать» внизу панели.",
+     "” not found — the scene didn't run. Find the TV: “Select” at the bottom of the panel."),
+    ("» остановлена: выбран другой ТВ.", "” stopped: another TV was selected."),
     ("Flingport — сцена", "Flingport — scene"), ("Сцена", "Scene"),
     ("Сцена выполняет шаги по порядку: например, включает ТВ, открывает приложение и ставит громкость. "
      "Запустить её можно из меню «⋯» на панели, из меню значка в трее или командой ",
@@ -334,8 +336,11 @@ class Remote(QObject):
         self._sleep_t = QTimer(self, singleShot=True)
         self._sleep_t.timeout.connect(self._sleep_tick)
         self._warned = False
+        self._dim: dict[str, int] = {}   # ip → how far its picture is dimmed
         self._tv_apps: dict[str, list[str] | None] = {}     # ip → installed launcher apps (ADB), None = loading
         self._run = None                 # running scene token
+        self._run_ip = None              # the TV it runs on
+        self._run_name = ""
         self._hotkeys = None
         state.changed.connect(self._watch_device)
         if F.P.IS_WIN and (state.conf.get("tv_hotkeys") or state.conf.get("tv_media_keys")):
@@ -495,7 +500,9 @@ class Remote(QObject):
         return True
 
     # --- dimming (Fling Agent 7+: a black layer over the picture)
-    dim_level = 0
+    @property
+    def dim_level(self) -> int:
+        return self._dim.get(self.s.ip, 0)
 
     def set_dim(self, level: int):
         s, ip = self.s, self.s.ip
@@ -512,9 +519,11 @@ class Remote(QObject):
             except F.AG.AgentError as e:
                 return "overlay" if "overlay" in str(e) else "agent"
 
-        def done(r):
+        def done(r, e=None):
             if isinstance(r, int):
-                self.dim_level = r
+                self._dim[ip] = r
+            elif s.ip != ip:                                  # another TV chosen meanwhile
+                return
             elif r == "overlay":
                 s._set(last_error="ТВ не разрешил Fling Agent рисовать поверх приложений.")
             else:
@@ -534,6 +543,9 @@ class Remote(QObject):
             if was and not quiet:
                 F.notify_send("Таймер сна отменён.")
             self.s.changed.emit()
+            return
+        if not self.s.ip:                         # no TV: it would turn off one chosen later
+            self.s._set(last_error="Телевизор не выбран — нажмите «Выбрать» внизу панели.")
             return
         self.sleep_at = time.monotonic() + minutes * 60
         self.sleep_ip = self.s.ip
@@ -568,15 +580,29 @@ class Remote(QObject):
         self.tv_off()
         self.s.changed.emit()
 
+    def moved(self, old: str, new: str):
+        """The chosen TV got a new address from the router: still the same TV."""
+        if self.sleep_ip == old:
+            self.sleep_ip = new
+        if self._run_ip == old:
+            self._run_ip = new
+
     def _watch_device(self):
+        if self._run is not None and self.s.ip != self._run_ip:
+            self._run = None
+            F.notify_send(tr("Сцена «") + self._run_name + tr("» остановлена: выбран другой ТВ."))
         if self.sleep_at and self.sleep_ip and self.s.ip != self.sleep_ip:
             self.set_sleep(None, quiet=True)
             F.notify_send("Таймер сна отменён: выбран другой ТВ.")
 
     # --- scenes
     def scenes(self) -> list[dict]:
+        """The saved scenes that can be read: one damaged scene doesn't take the menu with it."""
         got = self.s.conf.get("scenes")
-        return [x for x in got if isinstance(x, dict) and x.get("name")] if isinstance(got, list) else []
+        return [dict(x, steps=[st for st in x["steps"] if isinstance(st, dict)])
+                for x in (got if isinstance(got, list) else [])
+                if isinstance(x, dict) and isinstance(x.get("name"), str) and x["name"]
+                and isinstance(x.get("steps"), list)]
 
     def save_scenes(self, scenes: list[dict]):
         self.s.conf["scenes"] = scenes
@@ -590,14 +616,28 @@ class Remote(QObject):
         F.notify_send(tr("Сцена «") + name + tr("» не найдена."))
 
     def run_scene(self, sc: dict):
+        """Every step goes to the TV the scene started on: "wait 10 min, turn off" must not turn
+        off a TV chosen during the wait. Choosing another TV stops the scene."""
+        s, want = self.s, sc.get("tv")
+        tv = s.device
+        if want and (tv or {}).get("name") != want:
+            tv = next((x for x in s.devices if x.get("name") == want), None)
+            if tv is None:
+                s._set(last_error=tr("ТВ «") + str(want) + tr("» не найден — сцена не запущена. Найдите ТВ: «Выбрать» внизу панели."))
+                if not s.panel_visible():
+                    F.notify_send(s.last_error)
+                return
+        if tv is None:
+            s._set(last_error="Телевизор не выбран — нажмите «Выбрать» внизу панели.")
+            return
         token = self._run = object()
+        self._run_ip, self._run_name = tv["ip"], sc["name"]
         steps = list(sc.get("steps") or [])
-        s = self.s
         if not s.panel_visible():
             F.notify_send(tr("Сцена «") + sc["name"] + tr("» запущена."))
 
         def alive():
-            return self._run is token
+            return self._run is token and s.ip == self._run_ip
 
         def wait_until(cond, timeout, then):
             end = time.monotonic() + timeout
@@ -633,7 +673,7 @@ class Remote(QObject):
             elif do == "app":
                 self.launch(st); nxt(2.5)
             elif do == "key" and st.get("key") in K:
-                n = max(1, min(20, int(st.get("n") or 1)))
+                n = step_num(st, "n", 1, 1, 20)
                 for j in range(n):                             # the TV drops keys sent faster
                     QTimer.singleShot(j * 300, lambda: alive() and self.key(K[st["key"]]))
                 nxt(0.5 + (n - 1) * 0.3)
@@ -650,9 +690,9 @@ class Remote(QObject):
             elif do == "live":
                 F.open_live(s); nxt(1.0)
             elif do == "wait":
-                nxt(max(0.0, min(600.0, float(st.get("s", 1) or 0))))
+                nxt(step_num(st, "s", 1, 0, 600))
             elif do == "sleep":
-                self.set_sleep(int(st.get("min") or 30)); nxt()
+                self.set_sleep(step_num(st, "min", 30, 1, 1440)); nxt()
             elif do == "volume":
                 def set_vol():
                     v = F.tv_volume_known(s)
@@ -660,21 +700,15 @@ class Remote(QObject):
                         note("ТВ не сообщает громкость — шаг пропущен.")
                     else:
                         top = int(v["max"])
-                        s.atv.set_volume(s.ip, max(0, min(top, round(top * int(st.get("pct", 20)) / 100))))
+                        s.atv.set_volume(s.ip, max(0, min(top, round(top * step_num(st, "pct", 20, 0, 100) / 100))))
                     nxt(1.0)
                 wait_until(lambda: F.tv_volume_known(s) is not None, 6, set_vol)
             else:
                 nxt(0)
 
-        want = sc.get("tv")
-        if want and (s.device or {}).get("name") != want:
-            d = next((x for x in s.devices if x.get("name") == want), None)
-            if d is None:
-                s._set(last_error=tr("ТВ «") + want + tr("» не найден — сцена выполнена на текущем ТВ."))
-                step(0)
-            else:
-                s.select_device(d)
-                wait_until(lambda: not s.tv_paired or (s.atv.connected and s.atv.host == s.ip), 8, lambda: step(0))
+        if s.ip != tv["ip"]:
+            s.select_device(tv)
+            wait_until(lambda: not s.tv_paired or (s.atv.connected and s.atv.host == s.ip), 8, lambda: step(0))
         else:
             step(0)
 
@@ -687,9 +721,9 @@ class Remote(QObject):
         if do == "app":
             return tr("Открыть: ") + (st.get("name") or st.get("pkg") or st.get("link") or "?")
         if do == "volume":
-            return tr("Громкость ТВ: ") + f"{int(st.get('pct', 20))}%"
+            return tr("Громкость ТВ: ") + f"{step_num(st, 'pct', 20, 0, 100)}%"
         if do == "key":
-            n = max(1, min(20, int(st.get("n") or 1)))
+            n = step_num(st, "n", 1, 1, 20)
             return tr("Кнопка: ") + tr(dict(SCENE_KEYS).get(st.get("key"), st.get("key") or "?")) + (f" ×{n}" if n > 1 else "")
         if do == "cast_tab":
             return tr("Отправить вкладку браузера")
@@ -704,9 +738,9 @@ class Remote(QObject):
         if do == "live":
             return tr("Открыть LIVE (экран ТВ)")
         if do == "wait":
-            return tr(f"Подождать {int(st.get('s', 1))} с")
+            return tr(f"Подождать {step_num(st, 's', 1, 0, 600)} с")
         if do == "sleep":
-            return tr(f"Таймер сна: {int(st.get('min') or 30)} мин")
+            return tr(f"Таймер сна: {step_num(st, 'min', 30, 1, 1440)} мин")
         return str(do)
 
     # --- system-wide TV keys (Windows, opt-in)
@@ -814,6 +848,14 @@ SCENE_KEYS = (("home", "Домой"), ("back", "Назад"), ("ok", "OK"),
 
 
 SCENE_LINK_MAX = 2000
+
+
+def step_num(st: dict, key: str, default: int, lo: int, hi: int) -> int:
+    """A number of a saved step, inside its limits; the default when it isn't one."""
+    try:
+        return max(lo, min(hi, int(float(st.get(key, default)))))
+    except (TypeError, ValueError, OverflowError):
+        return default
 
 
 def scene_link_ok(url) -> bool:
@@ -1040,7 +1082,7 @@ class Tile(QPushButton):
         self._moved = False
         self._hold = QTimer(self, singleShot=True, interval=self.HOLD_MS)
         self._hold.timeout.connect(self._held)
-        self._tint = F.Tint(self) if F.motion() else None   # painted hover / press, as on the keys
+        self._tint = F.Tint(self)                           # painted hover / press, as on the keys
         self.badge = QPushButton(self)                      # take the tile off: only while arranging
         self.badge.setIcon(F.glyph("close", 8, QColor("white"), 2.2))   # drawn: the ✕ character costs a font search
         self.badge.setIconSize(QSize(8, 8))
@@ -1076,13 +1118,7 @@ class Tile(QPushButton):
         on = self._active or self._target
         self.setFont(F.font(10.5, QFont.Weight.DemiBold if on else QFont.Weight.Normal))
         pad = "padding:0 4px;text-align:left;" if self.has_icon else ""
-        st = F.tonal_css(6, pad, accent=on)            # tonal tiles, like the phone's
-        if self._tint is not None:
-            st = f"QPushButton{{border:none;border-radius:6px;{pad}background:transparent}}"
-        elif self._target:
-            st += f"QPushButton{{background:{css(T.primary)};color:{css(T.on_primary)}}}"
-        elif self._lifted:
-            st += f"QPushButton{{color:{css(T.fg_a(0.35))}}}"
+        st = f"QPushButton{{border:none;border-radius:6px;{pad}background:transparent}}"   # the rest: paintEvent
         if st != getattr(self, "_st", None):         # a new style sheet re-styles the tile: only on a change
             self._st = st
             self.setStyleSheet(st)
@@ -1094,8 +1130,6 @@ class Tile(QPushButton):
         QPushButton.setText(self, fm.elidedText(self.name, Qt.TextElideMode.ElideRight, max(room, 20)))
 
     def paintEvent(self, e):
-        if self._tint is None:
-            return super().paintEvent(e)
         T = F.T
         if self._target or self.isDown():
             bg, fg, hv = T.primary, T.on_primary, T.primary

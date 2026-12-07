@@ -39,7 +39,7 @@ struct KeyFace: ViewModifier {
     var height: CGFloat
     @ObservedObject private var store = PanelLayoutStore.shared
     @Environment(\.flingKeyPressed) private var mousePressed
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @ObservedObject private var motion = Motion.shared
 
     static let red = Color(red: 0.898, green: 0.282, blue: 0.302)
 
@@ -56,9 +56,9 @@ struct KeyFace: ViewModifier {
                                           : hovering && !pressed ? hover(paint.hover) : fill(paint.fill)))
             .overlay(shape.strokeBorder(line(paint.line), lineWidth: accented ? 2 : 1.25))
             .contentShape(shape)
-            .scaleEffect(KeyLook.pressScale(pressed: pressed, reduceMotion: reduceMotion))
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: pressed)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: hovering)
+            .scaleEffect(KeyLook.pressScale(pressed: pressed, reduceMotion: !motion.on))
+            .animation(motion.on ? .easeOut(duration: 0.12) : nil, value: pressed)
+            .animation(motion.on ? .easeOut(duration: 0.12) : nil, value: hovering)
     }
 
     private func fill(_ f: KeyLook.Fill) -> Color {
@@ -130,7 +130,6 @@ final class CoverCache {
 struct NowPlayingCover: View {
     let url: URL?
     @State private var shown: (url: URL, image: NSImage)?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack {
@@ -157,7 +156,7 @@ struct NowPlayingCover: View {
 
     private func set(_ v: (url: URL, image: NSImage)?) {
         guard v?.url != shown?.url else { return }
-        withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.35)) { shown = v }
+        animate(.easeInOut(duration: 0.35)) { shown = v }
     }
 
     /// Wide covers fill the card; a square or upright one is shown whole over a blurred copy.
@@ -177,13 +176,14 @@ struct NowPlayingCover: View {
 }
 
 /// The progress bar and the times under it, moved on smoothly between the TV's reports
-/// while it plays.
+/// while it plays (motion off: once a second).
 struct GlidingProgress: View {
     let status: CastStatus
     @State private var reportedAt = Date()
+    @ObservedObject private var motion = Motion.shared
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !status.isPlaying)) { ctx in
+        TimelineView(.animation(minimumInterval: motion.on ? 1.0 / 30 : 1, paused: !status.isPlaying)) { ctx in
             let at = NowPlayingCard.position(elapsed: status.elapsed, duration: status.duration,
                                              playing: status.isPlaying, reportedAt: reportedAt, now: ctx.date)
             let frac = NowPlayingCard.progress(elapsed: status.elapsed, duration: status.duration,

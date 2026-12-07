@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 orfixe and the Fling port contributors
+// Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
+import Foundation
+
+/// Port: Russian for widgets: the cards, Settings → Widgets and the texts of FlingKit/Widgets.
+enum WidgetsRU {
+    static let exact: [String: String] = [
+        "Widgets": "Виджеты",
+        "No widgets yet.": "Виджетов пока нет.",
+        "Add from a file or folder…": "Добавить из файла или папки…",
+        "Add…": "Добавить…",
+        "Add": "Добавить",
+        "Add anyway": "Всё равно добавить",
+        "Replace": "Заменить",
+        "Remove": "Удалить",
+        "Save": "Сохранить",
+        "Reload": "Перезагрузить",
+        "Turn off": "Выключить",
+        "Set up…": "Настроить…",
+        "Choose another…": "Выбрать другой…",
+        "Undo changes": "Отменить правки",
+        "Widget settings…": "Настройки виджетов…",
+        "Widget menu": "Меню виджета",
+        "The widget wants to connect to the internet": "Виджет хочет подключиться к интернету",
+        "Wants to connect to %@: Allow": "Хочет подключиться к %@: разрешить",
+        "Included with Flingport": "Есть во Flingport",
+        "Choose a module's zip file or folder": "Выберите zip-файл или папку модуля",
+        "Needs a MagicMirror server part, may not work.": "Нужна серверная часть MagicMirror, может не работать.",
+        "A widget is a MagicMirror² module: its zip file (GitHub: Code → Download ZIP) or its folder. Flingport is not connected with the MagicMirror² project.":
+            "Виджет — это модуль MagicMirror²: его zip-файл (GitHub: Code → Download ZIP) или папка. Flingport не связан с проектом MagicMirror².",
+        "Widgets can't see your files, your home network or your TVs' logins, and connect only to the addresses you allow.":
+            "Виджеты не видят ваши файлы, домашнюю сеть и ключи телевизоров и подключаются только к разрешённым вами адресам.",
+        "Add %@?": "Добавить %@?",
+        "Replace %@?": "Заменить %@?",
+        "Remove %@ with its settings?": "Удалить %@ вместе с настройками?",
+        "This module has a server part (node_helper.js) for a MagicMirror. Flingport never runs it, so the module may not work.":
+            "У модуля есть серверная часть (node_helper.js) для MagicMirror. Flingport её не запускает, поэтому модуль может не работать.",
+        "It can't control the TV or see what is playing.": "Он не может управлять телевизором и не видит, что играет.",
+        "It will be able to:": "Он сможет:",
+        "Addresses found in it. Tick the ones it may connect to; you can do it later too.":
+            "Адреса, найденные в модуле. Отметьте те, к которым ему можно подключаться; это можно сделать и позже.",
+        "Settings of the module (its “config” in MagicMirror²), as JSON:": "Настройки модуля («config» в MagicMirror²) в виде JSON:",
+        "Height fits the content": "Высота по содержимому",
+        "Height: %d": "Высота: %d",
+        "May connect to:": "Может подключаться к:",
+        // permissions
+        "See the TV's name, the app and the title that is playing": "Видеть имя ТВ, приложение и название того, что играет",
+        "Press the remote's keys": "Нажимать кнопки пульта",
+        "Change the volume": "Менять громкость",
+        "Open links and apps on the TV": "Открывать ссылки и приложения на ТВ",
+        "See the room temperature": "Видеть температуру в комнате",
+        "Change the thermostat": "Управлять термостатом",
+        // problems
+        "This is not a MagicMirror² module: no file in it calls Module.register.":
+            "Это не модуль MagicMirror²: ни один файл в нём не вызывает Module.register.",
+        "The module's main file is missing:": "Нет главного файла модуля:",
+        "Flingport can't use a module with this name:": "Flingport не может использовать модуль с таким именем:",
+        "The module's zip file is damaged.": "Zip-файл модуля повреждён.",
+        "The module is too big: at most 5 MB packed, 20 MB unpacked and 200 files.":
+            "Модуль слишком большой: не больше 5 МБ в архиве, 20 МБ без сжатия и 200 файлов.",
+        "The module has a file with a forbidden name:": "В модуле есть файл с недопустимым именем:",
+        "The module contains a link to another file:": "В модуле есть ссылка на другой файл:",
+        "The module asks for something this Flingport doesn't know:": "Модуль просит то, чего этот Flingport не знает:",
+        "The module couldn't be saved:": "Не удалось сохранить модуль:",
+        "The settings must be JSON in curly braces: {\"name\": \"value\"}.": "Настройки должны быть JSON в фигурных скобках: {\"имя\": \"значение\"}.",
+        "This macOS can't keep widgets apart from the home network, so they stay off.":
+            "Эта macOS не может отделить виджеты от домашней сети, поэтому они выключены.",
+        "This Flingport was installed without its widget files. Install it again from the app's zip file.":
+            "Flingport установлен без файлов для виджетов. Установите его заново из zip-файла приложения.",
+        "The widget stopped working.": "Виджет перестал работать.",
+        "The widget doesn't respond.": "Виджет не отвечает.",
+        "The widget couldn't be opened.": "Не удалось открыть виджет.",
+    ]
+}

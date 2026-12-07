@@ -69,6 +69,8 @@ public actor AndroidTVRemote {
     /// A refusal streak older than this starts over.
     static let streakReset: TimeInterval = 5 * 60
     private let distrustAfter: TimeInterval
+    /// The clock refusals are timed by (tests move it by hand).
+    private let now: @Sendable () -> Date
     /// Host -> the current refusal streak (first, count, last).
     private var refusals: [String: (first: Date, count: Int, last: Date)] = [:]
     private let retryWaits: [TimeInterval]
@@ -108,8 +110,10 @@ public actor AndroidTVRemote {
          retryWaits: [TimeInterval] = AndroidTVRemote.defaultRetryWaits,
          refusalMemory: TimeInterval = AndroidTVRemote.defaultRefusalMemory,
          keyWait: TimeInterval = AndroidTVRemote.defaultKeyWait,
-         distrustAfter: TimeInterval = AndroidTVRemote.defaultDistrustAfter) {
+         distrustAfter: TimeInterval = AndroidTVRemote.defaultDistrustAfter,
+         now: @escaping @Sendable () -> Date = { Date() }) {
         self.distrustAfter = distrustAfter
+        self.now = now
         self.clientName = clientName
         self.store = store
         self.remote = remote
@@ -124,12 +128,14 @@ public actor AndroidTVRemote {
     /// secret once. The TV clearing its side surfaces as a TLS failure on
     /// `connect`, which is the signal to re-pair.
     public nonisolated func hasPairing(host: String) -> Bool {
-        store.identityExists && store.pairedHosts().contains(host)
+        store.hasIdentity(for: host) && store.pairedHosts().contains(host)
     }
 
     /// When this returns, the TV is displaying a 6-hex-character PIN.
     public func startPairing(host: String) async throws {
-        stopReconnecting()                 // a retry wait for the old pairing is pointless now
+        // A connect still running for the old pairing could otherwise fail after this
+        // pairing succeeds and drop the fresh mark (upstream PR #16).
+        inflightConnect?.task.cancel()
         await pairing?.cancel()
         let client = ATVPairingClient(clientName: clientName, store: store)
         pairing = client
@@ -140,8 +146,9 @@ public actor AndroidTVRemote {
     public func finishPairing(pin: String) async throws {
         guard let pairing, let pairingHost else { throw ATVError.pairingNotStarted }
         try await pairing.finish(pin: pin)
-        store.recordPairedHost(pairingHost)
+        store.recordPairing(pairingHost)
         refusedAt[pairingHost] = nil
+        refusals[pairingHost] = nil         // the old pairing's refusals say nothing about this one
         droppedMarks.remove(pairingHost)
         self.pairing = nil
         self.pairingHost = nil
@@ -166,15 +173,17 @@ public actor AndroidTVRemote {
         // Port: a press while the connect waits to retry would land 2-12 s late.
         if waitingHost == host { throw ATVError.reconnecting }
         lastHost = host
-        if let inflight = inflightConnect, inflight.host == host {
-            return try await inflight.task.value
-        }
-        if let inflight = inflightConnect {
-            // A connect to a different host is settling; let it finish so two
-            // teardowns can't interleave. Its outcome is that caller's to
-            // handle, not ours. Port: a retry wait for the other TV stops now.
+        // A connect to a different host (or one already stopped) is settling;
+        // let it finish so two teardowns can't interleave. Its outcome is that
+        // caller's to handle, not ours. Loop: while this call waited, another
+        // caller may have registered its own attempt.
+        while let inflight = inflightConnect {
+            if inflight.host == host, !inflight.task.isCancelled { return try await inflight.task.value }
             inflight.task.cancel()
             _ = try? await inflight.task.value
+            if inflightConnect?.id == inflight.id { inflightConnect = nil }
+            // Port: yet another TV was asked for meanwhile: that one wins.
+            guard lastHost == host else { throw ATVError.superseded }
         }
         let id = UUID()
         let task = Task { try await self.connectWithRetries(host: host) }
@@ -188,12 +197,39 @@ public actor AndroidTVRemote {
     /// Port: not marked paired, but worth one attempt — Flingport dropped the mark
     /// itself earlier, and the TV may trust this Mac all the same.
     public func mayTry(host: String) -> Bool {
-        store.identityExists && droppedMarks.contains(host) && !recentlyRefused(host)
+        store.hasIdentity(for: host) && droppedMarks.contains(host) && !recentlyRefused(host)
     }
 
     public func recentlyRefused(_ host: String) -> Bool {
         guard let at = refusedAt[host] else { return false }
-        return Date().timeIntervalSince(at) < refusalMemory
+        return now().timeIntervalSince(at) < refusalMemory
+    }
+
+    /// Ends the session and any connect still in progress, so nothing from the
+    /// previous TV reaches the app once another TV is chosen (upstream PR #16).
+    /// Port: what already goes to `host`, the new TV, is kept.
+    public func disconnect(keeping host: String? = nil) async {
+        if lastHost != host { lastHost = nil }       // a key still waiting for the old TV is dropped
+        if let inflight = inflightConnect, inflight.host != host { inflight.task.cancel() }
+        await remote.disconnect(keeping: host)
+    }
+
+    /// The router gave a paired TV a new address: the pairing follows it, and
+    /// whatever device later gets the old address isn't treated as paired.
+    public func movePairing(from old: String, to new: String) {
+        guard old != new else { return }
+        if droppedMarks.remove(old) != nil { droppedMarks.insert(new) }
+        store.movePairing(from: old, to: new)
+        refusals[old] = nil
+    }
+
+    /// Port: another TV (or the same one, renamed) answers on a paired address. It isn't taken
+    /// for paired; one key press may still find out that it trusts this Mac (`mayTry`).
+    func doubtPairing(host: String) {
+        guard store.pairedHosts().contains(host) else { return }
+        store.doubtPairing(host)
+        droppedMarks.insert(host)
+        refusals[host] = nil
     }
 
     /// Port: ends a retry wait at once (another TV chosen, the app closing).
@@ -204,7 +240,8 @@ public actor AndroidTVRemote {
 
     /// Port: the TLS refusal policy around `ATVRemoteClient.connect`.
     private func connectWithRetries(host: String) async throws -> Bool {
-        let waits = hasPairing(host: host) && !recentlyRefused(host) ? retryWaits : []
+        let wasPaired = hasPairing(host: host)
+        let waits = wasPaired && !recentlyRefused(host) ? retryWaits : []
         var waited = false
         var attempt = 0
         while true {
@@ -213,6 +250,9 @@ public actor AndroidTVRemote {
                 break
             } catch ATVError.tlsHandshakeFailed(let detail) {
                 if Task.isCancelled { throw ATVError.superseded }
+                // Port: the certificate it showed is another TV's (key vault): this address isn't
+                // the paired TV any more, and its pairing is kept for where it went.
+                if wasPaired, !hasPairing(host: host) { throw ATVError.notPaired }
                 let distrusted = countRefusal(host)
                 guard attempt < waits.count else {
                     guard distrusted || !store.pairedHosts().contains(host) else {
@@ -221,7 +261,7 @@ public actor AndroidTVRemote {
                         ATVLog.shared.log("remote", "\(host) refused this Mac (\(detail)); not for a minute yet, pairing kept")
                         throw ATVError.reconnecting
                     }
-                    refusedAt[host] = Date()
+                    refusedAt[host] = now()
                     if store.pairedHosts().contains(host) {
                         // The TV really has forgotten this Mac: the panel offers "Pair with TV".
                         store.removePairedHost(host)
@@ -265,7 +305,7 @@ public actor AndroidTVRemote {
     /// Counts one refusal by `host`; true when they have gone on for over `distrustAfter`
     /// (at least `distrustCount` of them).
     private func countRefusal(_ host: String) -> Bool {
-        let now = Date()
+        let now = self.now()
         var r = refusals[host] ?? (now, 0, now)
         if now.timeIntervalSince(r.last) > Self.streakReset { r = (now, 0, now) }
         r.count += 1

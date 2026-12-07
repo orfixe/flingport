@@ -132,6 +132,11 @@ say "Files"
 running=0
 pgrep -u "$USER" -f "$DATA/fling_app.py" >/dev/null 2>&1 && running=1
 install -m 644 "$SRC"/desktop/*.py "$HERE/bt_remote.py" "$DATA/"
+# widgets: the page they run in and the ones that come with Flingport (the web engine is optional:
+# Flingport offers to install PyQt6-WebEngine when a widget is added)
+rm -rf "$DATA/mm"
+cp -r "$SRC/desktop/mm" "$DATA/mm"
+chmod -R u=rwX,go=rX "$DATA/mm"
 # Flingport's keyboard for the TV (typing in any alphabet over ADB): in the .run, or in a checkout
 for kb in "$SRC/desktop/tv-keyboard.apk" "$SRC/android/assets/tv-keyboard.apk"; do
     [[ -f $kb ]] && { install -m 644 "$kb" "$DATA/"; break; }

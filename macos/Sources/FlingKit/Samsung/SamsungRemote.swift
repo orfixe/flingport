@@ -3,11 +3,20 @@
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import Foundation
 
-/// Where the remote's tokens live. The port keeps them in UserDefaults, not the
-/// keychain (like the rest of the port: no keychain prompt per build).
+/// Where the remote's tokens live: in the app the key vault (Keys/KeyVault.swift), elsewhere
+/// UserDefaults. Not the keychain (like the rest of the port: no keychain prompt per build).
 public protocol SamsungTokenStore: AnyObject {
     func token(for key: String) -> String?
     func setToken(_ token: String, for key: String)
+    /// Port: with everything known about the TV (the key vault finds it by MAC or address).
+    func token(for tv: SamsungTV) -> String?
+    /// Port: the TV let this Mac in; `token` when it handed one out.
+    func accepted(_ tv: SamsungTV, token: String?)
+}
+
+public extension SamsungTokenStore {
+    func token(for tv: SamsungTV) -> String? { token(for: tv.tokenKey) }
+    func accepted(_ tv: SamsungTV, token: String?) { if let token { setToken(token, for: tv.tokenKey) } }
 }
 
 public final class DefaultsSamsungTokens: SamsungTokenStore {
@@ -57,7 +66,7 @@ public final class SamsungRemote {
     private var timer: Task<Void, Never>?
     private var textOpen = false
 
-    public init(tokens: SamsungTokenStore = DefaultsSamsungTokens(),
+    public init(tokens: SamsungTokenStore = SamsungTokens.standard,
                 tlsPort: Int = SamsungProtocol.tlsPort, plainPort: Int = SamsungProtocol.plainPort,
                 waitAfterOpen: Duration = .seconds(4), waitForAllow: Duration = .seconds(30)) {
         self.tokens = tokens
@@ -74,7 +83,7 @@ public final class SamsungRemote {
         triedPlain = plain
         generation += 1
         let gen = generation
-        guard let url = SamsungProtocol.remoteURL(host: tv.ip, token: tokens.token(for: tv.tokenKey),
+        guard let url = SamsungProtocol.remoteURL(host: tv.ip, token: tokens.token(for: tv),
                                                   plain: plain, tlsPort: tlsPort, plainPort: plainPort)
         else { state = .error; return }
         let delegate = Delegate(host: tv.ip) { [weak self] event in
@@ -176,7 +185,7 @@ public final class SamsungRemote {
         switch SamsungProtocol.parse(text) {
         case .connected(let token):
             timer?.cancel(); timer = nil
-            if let token, let tv { tokens.setToken(token, for: tv.tokenKey) }
+            if let tv { tokens.accepted(tv, token: token) }      // port: key vault
             state = .ready
             send(SamsungProtocol.installedAppsMessage)
         case .unauthorized:

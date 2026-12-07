@@ -38,7 +38,9 @@ private struct NoProcesses: ProcessRunning {
 
     @Test func test_a_huge_jump_is_capped() {
         var nav = TouchpadNav()
-        #expect(nav.drag(dx: 1000, dy: 0).count == 4)
+        #expect(nav.drag(dx: 1000, dy: 0).count == TouchpadNav.maxStepsPerEvent)
+        // the rest of the jump is dropped, not sent with the next drag events
+        #expect(nav.drag(dx: 1, dy: 0) == [])
     }
 }
 
@@ -54,6 +56,14 @@ private struct NoProcesses: ProcessRunning {
         #expect(FavoriteApps.load(tv: "Bedroom", from: d) == FavoriteApps.defaults)
         FavoriteApps.save(nil, tv: "Living room", to: d)
         #expect(FavoriteApps.load(tv: "Living room", from: d) == FavoriteApps.defaults)
+    }
+
+    /// The link form upstream verified on hardware; a different one may open the browser.
+    @Test func test_apple_tv_launches_by_its_verified_link() {
+        let app = TVApp.catalog.first { $0.name == "Apple TV" }
+        #expect(app?.link == "https://tv.apple.com")
+        #expect(app?.package == "com.apple.atve.androidtv.appletv")
+        #expect(TVApp.displayName(forPackage: "com.apple.atve.androidtv.appletv") == "Apple TV")
     }
 
     @Test func test_package_app_launches_through_market_link() {
@@ -321,11 +331,105 @@ private struct NoProcesses: ProcessRunning {
         let name = "fling-tests-\(UUID().uuidString)"
         let d = UserDefaults(suiteName: name)!
         defer { d.removePersistentDomain(forName: name) }
+        state.selectedDevice = tvA
         let c = RemoteExtrasController(state: state, store: d)
         c.setSleep(minutes: 30)
         #expect(c.sleepMinutesLeft == 30)
         c.setSleep(minutes: nil)
         #expect(c.sleepDeadline == nil)
+    }
+
+    private let tvA = DeviceInfo(ip: "192.0.2.10", name: "Bedroom", model: "Demo")
+    private let tvB = DeviceInfo(ip: "192.0.2.11", name: "Living room", model: "Demo")
+
+    private func withController(_ body: @MainActor (AppState, RemoteExtrasController) async -> Void) async {
+        let state = AppState(catt: nil, browsers: BrowserReader(runner: NoProcesses()))
+        let name = "fling-tests-\(UUID().uuidString)"
+        let d = UserDefaults(suiteName: name)!
+        defer { d.removePersistentDomain(forName: name) }
+        await body(state, RemoteExtrasController(state: state, store: d))
+    }
+
+    private func sceneEnds(_ c: RemoteExtrasController) async {
+        for _ in 0..<300 where c.runningScene != nil { try? await Task.sleep(nanoseconds: 20_000_000) }
+        #expect(c.runningScene == nil)
+    }
+
+    /// Without a TV the timer would fire on whichever TV is chosen later.
+    @Test func test_sleep_timer_needs_a_tv() async {
+        await withController { state, c in
+            c.setSleep(minutes: 30)
+            #expect(c.sleepDeadline == nil)
+            #expect(state.errorFix == .chooseTV)
+        }
+    }
+
+    @Test func test_sleep_timer_follows_its_tv_to_a_new_address() async {
+        await withController { state, c in
+            state.selectedDevice = tvA
+            c.setSleep(minutes: 30)
+            let moved = DeviceInfo(ip: "192.0.2.99", name: tvA.name, model: tvA.model)
+            state.devices = [moved]
+            state.selectedDevice = moved
+            #expect(c.sleepDeadline != nil)
+            // a second TV of that name, chosen while the timer's own is still there
+            let twin = DeviceInfo(ip: "192.0.2.50", name: tvA.name, model: tvA.model)
+            state.devices = [moved, twin]
+            state.selectedDevice = twin
+            #expect(c.sleepDeadline == nil)
+        }
+    }
+
+    /// The notice used to be erased by `select` straight after it was posted.
+    @Test func test_choosing_another_tv_cancels_the_sleep_timer_and_says_so() async {
+        await withController { state, c in
+            state.selectedDevice = tvA
+            c.setSleep(minutes: 30)
+            await state.select(device: tvB)
+            #expect(c.sleepDeadline == nil)
+            #expect(state.lastError == "Sleep timer cancelled: another TV was selected.")
+        }
+    }
+
+    /// Running it on another TV could turn off the wrong one.
+    @Test func test_a_scene_for_a_tv_that_isnt_found_does_not_run() async {
+        await withController { state, c in
+            state.selectedDevice = tvA
+            state.devices = [tvA]
+            var shots = 0
+            c.sceneActions.screenshot = { shots += 1 }
+            c.run(TVScene(name: "Night", tv: tvB.name, steps: [.screenshot]))
+            await sceneEnds(c)
+            #expect(shots == 0)
+            #expect(state.lastError == "Scene “Night” didn't run: TV “Living room” wasn't found.")
+            #expect(state.selectedDevice == tvA)
+        }
+    }
+
+    /// "Wait, then turn off" must not turn off a TV chosen during the wait.
+    @Test func test_a_scene_stops_when_another_tv_is_chosen() async {
+        await withController { state, c in
+            state.selectedDevice = tvA
+            var shots = 0
+            c.sceneActions.screenshot = { shots += 1 }
+            c.run(TVScene(name: "Night", steps: [.wait(seconds: 1), .screenshot]))
+            try? await Task.sleep(nanoseconds: 200_000_000)
+            state.selectedDevice = tvB
+            await sceneEnds(c)
+            #expect(shots == 0)
+            #expect(state.lastError == "Scene “Night” stopped: another TV was selected.")
+        }
+    }
+
+    @Test func test_stopping_a_scene_stops_its_volume_change() async {
+        await withController { state, c in
+            state.selectedDevice = tvA
+            state.gotTVVolume(TVVolume(level: 8, max: 15, muted: false))
+            state.setTVVolume(3)
+            #expect(state.tvVolumeTarget == 3)
+            c.stopScene()
+            #expect(state.tvVolumeTarget == nil)
+        }
     }
 
     @Test func test_scene_calls_the_apps_actions_in_order() async {

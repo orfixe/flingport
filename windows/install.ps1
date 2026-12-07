@@ -133,6 +133,11 @@ Exec $Uv pip install --python $Py -r (Join-Path $PSScriptRoot 'requirements.txt'
 # ------------------------------------------------------------------ app files
 Step 'Files'
 Copy-Item (Join-Path $Repo 'desktop\*.py') (Join-Path $App 'app') -Force
+# widgets: the page they run in, the ones that come with Flingport, and Microsoft's loader of the web view
+Remove-Item (Join-Path $App 'app\mm') -Recurse -Force -ErrorAction SilentlyContinue
+Copy-Item (Join-Path $Repo 'desktop\mm') (Join-Path $App 'app\mm') -Recurse -Force
+try { & (Join-Path $PSScriptRoot 'webview2-loader.ps1') -OutFile (Join-Path $App 'app\WebView2Loader.dll') }
+catch { Write-Warning "Widgets will not work: $_" }
 Exec $Py $Main --make-icon (Join-Path $App 'fling.ico')
 
 # Fling.exe: the venv's interpreter under Fling's own name and icon, so Task Manager lists

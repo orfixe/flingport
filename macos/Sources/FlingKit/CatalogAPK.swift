@@ -119,7 +119,11 @@ func pkcs7Certificates(_ der: Data) throws -> [Data] {
 // MARK: - ZIP (enough for APKs and F-Droid's entry.jar)
 
 struct ZipReader {
-    struct Entry { let name: String; let method: Int; let compSize: Int; let size: Int; let local: Int }
+    struct Entry {
+        let name: String; let method: Int; let compSize: Int; let size: Int; let local: Int
+        let flags: Int
+        let mode: Int        // Unix file type and permissions, 0 when the zip has none
+    }
     let data: Data
     let entries: [Entry]
 
@@ -142,7 +146,8 @@ struct ZipReader {
             guard p + 46 + nameLen <= d.count else { throw CatalogError(CatalogText.notAPK) }
             let name = String(decoding: d.sub(p + 46, p + 46 + nameLen), as: UTF8.self)
             out.append(Entry(name: name, method: d.u16(p + 10), compSize: d.u32(p + 20),
-                             size: d.u32(p + 24), local: d.u32(p + 42)))
+                             size: d.u32(p + 24), local: d.u32(p + 42),
+                             flags: d.u16(p + 8), mode: d.u16(p + 40)))
             p += 46 + nameLen + extra + comment
         }
         entries = out
@@ -152,6 +157,10 @@ struct ZipReader {
 
     func read(_ name: String) throws -> Data {
         guard let e = entries.first(where: { $0.name == name }) else { throw CatalogError(CatalogText.notAPK) }
+        return try read(e)
+    }
+
+    func read(_ e: Entry) throws -> Data {
         let l = e.local
         guard l + 30 <= data.count, data.u32(l) == 0x04034B50 else { throw CatalogError(CatalogText.notAPK) }
         let start = l + 30 + data.u16(l + 26) + data.u16(l + 28)
@@ -161,7 +170,7 @@ struct ZipReader {
         case 0: return raw
         case 8:
             if e.size == 0 { return Data() }
-            guard e.size <= 64 << 20 else { throw CatalogError(CatalogText.notAPK) }
+            guard e.size <= 64 << 20, !raw.isEmpty else { throw CatalogError(CatalogText.notAPK) }
             var out = Data(count: e.size)
             let n = out.withUnsafeMutableBytes { dst in
                 raw.withUnsafeBytes { src in

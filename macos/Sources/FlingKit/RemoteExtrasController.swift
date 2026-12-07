@@ -31,7 +31,9 @@ public final class RemoteExtrasController: ObservableObject {
     @Published public private(set) var sleepDeadline: Date?
     @Published public private(set) var runningScene: String?
 
-    private var sleepHost: String?
+    /// The TV the sleep timer is for. Followed when the router gives it a new
+    /// address; choosing another TV cancels the timer.
+    private var sleepTV: DeviceInfo?
     private var sleepTask: Task<Void, Never>?
     private var sceneTask: Task<Void, Never>?
     private var deviceSink: AnyCancellable?
@@ -51,8 +53,11 @@ public final class RemoteExtrasController: ObservableObject {
         self.scenes = SceneStore.load(from: store)
         // a timer set for one TV must not turn off another one
         deviceSink = state.$selectedDevice.removeDuplicates().sink { [weak self] device in
-            guard let self, self.sleepDeadline != nil, let host = self.sleepHost,
-                  device?.ip != host else { return }
+            guard let self, self.sleepDeadline != nil, let timerTV = self.sleepTV else { return }
+            if self.state.isSameTV(device, as: timerTV) {
+                self.sleepTV = device
+                return
+            }
             self.setSleep(minutes: nil)
             self.state.lastError = "Sleep timer cancelled: another TV was selected."
         }
@@ -139,12 +144,19 @@ public final class RemoteExtrasController: ObservableObject {
         sleepTask = nil
         guard let minutes, minutes > 0 else {
             sleepDeadline = nil
-            sleepHost = nil
+            sleepTV = nil
+            return
+        }
+        // A timer needs its TV now, or it would fire on whichever is chosen later.
+        guard let tv = state.selectedDevice else {
+            sleepDeadline = nil
+            sleepTV = nil
+            state.lastError = TVConnectionText.noDevice
             return
         }
         let deadline = Date().addingTimeInterval(TimeInterval(minutes) * 60)
         sleepDeadline = deadline
-        sleepHost = state.selectedDevice?.ip
+        sleepTV = tv
         sleepTask = Task { [weak self] in
             while !Task.isCancelled {
                 let left = deadline.timeIntervalSinceNow
@@ -155,7 +167,7 @@ public final class RemoteExtrasController: ObservableObject {
             }
             guard !Task.isCancelled, let self else { return }
             self.sleepDeadline = nil
-            self.sleepHost = nil
+            self.sleepTV = nil
             self.sleepTask = nil
             await self.turnOff()
         }
@@ -191,10 +203,12 @@ public final class RemoteExtrasController: ObservableObject {
         sceneTask?.cancel()
         sceneTask = nil
         runningScene = nil
+        state.cancelTVVolumeWalk()                    // a volume step in progress stops too
     }
 
     /// Runs the steps in order; a new scene replaces a running one.
     public func run(_ scene: TVScene) {
+        if sceneTask != nil { state.cancelTVVolumeWalk() }
         sceneTask?.cancel()
         runningScene = scene.name
         sceneTask = Task { [weak self] in
@@ -224,17 +238,33 @@ public final class RemoteExtrasController: ObservableObject {
         state.lastError = "Scene “\(scene.name)”: \(msg)"
     }
 
+    /// False when the scene must end: stopped, or another TV was chosen (said in the error line).
+    private func stays(on tv: inout DeviceInfo?, _ scene: TVScene) -> Bool {
+        if Task.isCancelled { return false }
+        guard state.isSameTV(state.selectedDevice, as: tv) else {
+            state.lastError = "Scene “\(scene.name)” stopped: another TV was selected."
+            return false
+        }
+        tv = state.selectedDevice            // its new address, when the router moved it
+        return true
+    }
+
     private func perform(_ scene: TVScene) async {
-        if let want = scene.tv, state.selectedDevice?.name != want {
-            if let d = state.devices.first(where: { $0.name == want }) {
-                await state.select(device: d)
-                await pause(1)
-            } else {
-                state.lastError = "TV “\(want)” not found — the scene ran on the current TV."
+        // Every step goes to the TV the scene started on, never to one chosen meanwhile
+        // (upstream PR #16). Without any TV the steps that need none still run.
+        var tv = state.selectedDevice
+        if let want = scene.tv, tv?.name != want {
+            guard let d = state.devices.first(where: { $0.name == want }) else {
+                // Running it on another TV could turn off the wrong one.
+                state.lastError = "Scene “\(scene.name)” didn't run: TV “\(want)” wasn't found."
+                return
             }
+            tv = d
+            await state.select(device: d)
+            await pause(1)
         }
         for step in scene.steps {
-            if Task.isCancelled { return }
+            guard stays(on: &tv, scene) else { return }
             switch step {
             case .wake:
                 let paired = state.tvPaired
@@ -255,7 +285,7 @@ public final class RemoteExtrasController: ObservableObject {
                 if let k = TVKey.sceneKeys.first(where: { $0.id == id }) {
                     for i in 0..<SceneStep.presses(times) {
                         if i > 0 { await pause(0.3) }      // the TV drops keys sent faster
-                        if Task.isCancelled { return }
+                        guard stays(on: &tv, scene) else { return }
                         await state.pressTVKey(k.code)
                     }
                 }
@@ -289,7 +319,9 @@ public final class RemoteExtrasController: ObservableObject {
                 setSleep(minutes: m)
                 await pause(0.4)
             case .volume(let pct):
+                if state.tvVolume == nil { await state.connectTV() }     // the TV reports it on connect
                 await wait(6) { state.tvVolume != nil }
+                guard stays(on: &tv, scene) else { return }
                 guard let v = state.tvVolume else {
                     note(scene, "the TV doesn't report its volume — step skipped.")
                     continue

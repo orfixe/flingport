@@ -61,6 +61,7 @@ public enum RemoteMode: String, CaseIterable, Sendable {
 /// is one arrow press; the other axis' drift is dropped (Windows TouchPad, STEP = 34).
 public struct TouchpadNav {
     public static let step: CGFloat = 34
+    static let maxStepsPerEvent = 4
     private var accX: CGFloat = 0
     private var accY: CGFloat = 0
     public init() {}
@@ -70,7 +71,7 @@ public struct TouchpadNav {
         accX += dx
         accY += dy
         var keys: [Int32] = []
-        while keys.count < 4 {
+        while keys.count < Self.maxStepsPerEvent {
             if abs(accX) >= Self.step && abs(accX) >= abs(accY) {
                 keys.append(accX > 0 ? ATVKeyCode.dpadRight : ATVKeyCode.dpadLeft)
                 accX -= accX > 0 ? Self.step : -Self.step
@@ -83,6 +84,9 @@ public struct TouchpadNav {
                 break
             }
         }
+        // At the cap the rest of the jump is dropped, or it would keep
+        // sending presses on every following drag event (upstream PR #16).
+        if keys.count == Self.maxStepsPerEvent { reset() }
         return keys
     }
 

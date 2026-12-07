@@ -15,16 +15,31 @@ final class Locked<T>: @unchecked Sendable {
     func mutate(_ f: (inout T) -> Void) { lock.lock(); f(&value); lock.unlock() }
 }
 
-private func waitForPort(_ listener: NWListener) throws -> UInt16 {
-    let ready = DispatchSemaphore(value: 0)
-    listener.stateUpdateHandler = { st in
-        if case .ready = st { ready.signal() }
-        if case .failed = st { ready.signal() }
+/// Starts the listener and suspends until it has its port. It must not block: an async test runs on one
+/// of the few threads all tests share (as many as cores), and a few blocked ones stop the whole run.
+private func waitForPort(_ listener: NWListener, on queue: DispatchQueue) async throws -> UInt16 {
+    try await withCheckedThrowingContinuation { (c: CheckedContinuation<UInt16, Error>) in
+        let waiting = Locked<CheckedContinuation<UInt16, Error>?>(c)
+        let finish: @Sendable (Result<UInt16, Error>) -> Void = { result in
+            var first: CheckedContinuation<UInt16, Error>?
+            waiting.mutate { first = $0; $0 = nil }
+            first?.resume(with: result)
+        }
+        listener.stateUpdateHandler = { [weak listener] st in
+            switch st {
+            case .ready:
+                if let p = listener?.port?.rawValue, p != 0 {
+                    finish(.success(p))
+                } else {
+                    finish(.failure(NSError(domain: "sim", code: 1)))
+                }
+            case .failed(let error): finish(.failure(error))
+            default: break
+            }
+        }
+        listener.start(queue: queue)
+        queue.asyncAfter(deadline: .now() + 5) { finish(.failure(NSError(domain: "sim", code: 2))) }
     }
-    listener.start(queue: .global())
-    _ = ready.wait(timeout: .now() + 5)
-    guard let p = listener.port?.rawValue, p != 0 else { throw NSError(domain: "sim", code: 1) }
-    return p
 }
 
 private func localParams(_ base: NWParameters) -> NWParameters {
@@ -42,9 +57,10 @@ final class FakeSamsungRemoteServer: @unchecked Sendable {
     /// What the TV answers to `ed.installedApp.get`; empty: it doesn't answer.
     let apps = Locked<[[String: Any]]>([["appId": "3201504001965", "name": "Tubi", "app_type": 2]])
     private let listener: NWListener
+    private let queue = DispatchQueue(label: "fake-samsung-remote")
     private let mode: Mode
 
-    init(mode: Mode) throws {
+    init(mode: Mode) async throws {
         self.mode = mode
         let params = localParams(.tcp)
         let ws = NWProtocolWebSocket.Options()
@@ -54,7 +70,7 @@ final class FakeSamsungRemoteServer: @unchecked Sendable {
         listener.newConnectionHandler = { _ in }
         let sim = Locked<FakeSamsungRemoteServer?>(nil)
         listener.newConnectionHandler = { conn in sim.get()?.accept(conn) }
-        port = try waitForPort(listener)
+        port = try await waitForPort(listener, on: queue)
         sim.mutate { $0 = self }
     }
 
@@ -73,7 +89,7 @@ final class FakeSamsungRemoteServer: @unchecked Sendable {
                 break              // the TV is showing "Allow?"
             }
         }
-        conn.start(queue: .global())
+        conn.start(queue: queue)
         receive(conn)
     }
 
@@ -117,18 +133,22 @@ final class FakeHTTPServer: @unchecked Sendable {
     struct Request { let method: String; let path: String; let headers: [String: String]; let body: String }
     let port: UInt16
     let requests = Locked<[Request]>([])
+    /// How long an answer waits before it goes out.
+    let delay = Locked<TimeInterval>(0)
     private let listener: NWListener
+    private let queue = DispatchQueue(label: "fake-http")
     private let handler: @Sendable (Request) -> (Int, String)
 
-    init(handler: @escaping @Sendable (Request) -> (Int, String)) throws {
+    init(handler: @escaping @Sendable (Request) -> (Int, String)) async throws {
         self.handler = handler
+        let queue = self.queue
         listener = try NWListener(using: localParams(.tcp))
         let sim = Locked<FakeHTTPServer?>(nil)
         listener.newConnectionHandler = { conn in
-            conn.start(queue: .global())
+            conn.start(queue: queue)
             sim.get()?.read(conn, buffer: Data())
         }
-        port = try waitForPort(listener)
+        port = try await waitForPort(listener, on: queue)
         sim.mutate { $0 = self }
     }
 
@@ -142,7 +162,9 @@ final class FakeHTTPServer: @unchecked Sendable {
                 let (status, body) = self.handler(req)
                 let bytes = Data(body.utf8)
                 let head = "HTTP/1.1 \(status) X\r\nContent-Type: text/xml\r\nContent-Length: \(bytes.count)\r\nConnection: close\r\n\r\n"
-                conn.send(content: Data(head.utf8) + bytes, completion: .contentProcessed { _ in conn.cancel() })
+                self.queue.asyncAfter(deadline: .now() + self.delay.get()) {
+                    conn.send(content: Data(head.utf8) + bytes, completion: .contentProcessed { _ in conn.cancel() })
+                }
             } else if error == nil && !done {
                 self.read(conn, buffer: buf)
             } else {
@@ -177,11 +199,12 @@ final class FakeSSDPResponder: @unchecked Sendable {
     let searches = Locked<Int>(0)
     private let listener: NWListener
 
-    init(location: String) throws {
+    init(location: String) async throws {
+        let queue = DispatchQueue(label: "fake-ssdp")
         listener = try NWListener(using: localParams(.udp))
         let count = searches
         listener.newConnectionHandler = { conn in
-            conn.start(queue: .global())
+            conn.start(queue: queue)
             func loop() {
                 conn.receiveMessage { data, _, _, error in
                     guard error == nil, let data else { return }
@@ -199,7 +222,7 @@ final class FakeSSDPResponder: @unchecked Sendable {
             }
             loop()
         }
-        port = try waitForPort(listener)
+        port = try await waitForPort(listener, on: queue)
     }
 
     func stop() { listener.cancel() }

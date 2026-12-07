@@ -64,7 +64,9 @@ def _css(c: QColor) -> str:
 # ---------------------------------------------------------------- illustrations
 
 class Art(QWidget):
-    """A looping drawing for one page; `kind` picks it. Slides in when the page changes."""
+    """A looping drawing for one page; `kind` picks it. Slides in when the page changes.
+    Motion off: one telling moment of the loop, still."""
+    STILL = {"cast": 2.5, "remote": 2.4, "pair": 3.6, "mirror": 2.7, "tray": 1.6}
 
     def __init__(self):
         super().__init__()
@@ -75,15 +77,30 @@ class Art(QWidget):
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._tick)
         self._timer.start(16)
+        self._moved = True
         self._anim = QVariantAnimation(self)
         self._anim.setDuration(520)
         self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._anim.valueChanged.connect(self._on_enter)
 
     def _tick(self):
-        if self.isVisible():
+        if not self.isVisible():
+            return
+        if F.motion():
+            if not self._moved:
+                self._moved, self.t = True, 0.0
+            self._timer.setInterval(16)
             self.t += 0.016
             self.update()
+        elif self._moved:
+            self._still()
+
+    def _still(self):
+        self._moved = False
+        self._timer.setInterval(250)                     # only to see the switch change
+        self._anim.stop()
+        self.enter, self.t = 1.0, self.STILL.get(self.kind, 0.0)
+        self.update()
 
     def _on_enter(self, v):
         self.enter = float(v)
@@ -92,6 +109,9 @@ class Art(QWidget):
     def show_kind(self, kind: str):
         self.kind, self.t = kind, 0.0
         self._anim.stop()
+        if not F.motion():
+            self._still()
+            return
         self._anim.setStartValue(0.0)
         self._anim.setEndValue(1.0)
         self._anim.start()
@@ -101,7 +121,7 @@ class Art(QWidget):
         super().hideEvent(e)
 
     def showEvent(self, e):
-        self._timer.start(16)
+        self._timer.start(16 if self._moved else 250)
         super().showEvent(e)
 
     # ---- drawing helpers
@@ -455,8 +475,9 @@ class Welcome(QWidget):
                 self.body.setText(self._s(body))
                 self.skip.setVisible(not last)
             self._dots()
-        if not animate:
+        if not animate or not F.motion():
             fill()
+            self.fx.setOpacity(1.0)                      # Qt starts the effect at 0.7
             return
         out = QPropertyAnimation(self.fx, b"opacity", self)
         out.setDuration(140)

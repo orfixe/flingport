@@ -19,6 +19,12 @@ extension TVConnectionText {
     /// AppState's own words when no TV is chosen (shown in plainer English as `noTV`).
     public static let noDevice = "No device selected"
 
+    /// The chosen TV's address answers as another TV; nothing is chosen until the user picks.
+    public static func addressTaken(_ name: String) -> String {
+        addressTakenStart + name + "”. Choose your TV."
+    }
+    static let addressTakenStart = "Another TV now answers at the address of “"
+
     /// Errors about the link to the TV: "Reconnect" / "Retry" repairs them, and a link
     /// that is up again clears them.
     public static func isLinkError(_ message: String?) -> Bool {
@@ -32,6 +38,7 @@ extension TVConnectionText {
     public static func fix(for message: String?, hasDevice: Bool) -> TVFix? {
         guard let message else { return nil }
         if message == noDevice || message == noTV { return .chooseTV }
+        if message.hasPrefix(addressTakenStart) { return .chooseTV }
         guard hasDevice else { return nil }
         switch message {
         case forgotten, notPaired, certificate, pinRejected:

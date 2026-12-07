@@ -137,6 +137,7 @@ final class WebOs implements TvLink {
             out.put(info);
             prefs.edit().putString("tvs", out.toString()).apply();
             hosts = null;
+            KeyVault.observe(ctx, h, info.optString("name"), "uuid", info.optString("uuid"), "mac", info.optString("mac"), "mac2", info.optString("mac2"));
         } catch (Exception ignored) {}
     }
 
@@ -160,11 +161,10 @@ final class WebOs implements TvLink {
     }
 
     /** Settings → Keys: forget every TV's key and certificate; each TV asks on its screen again. */
-    static void forgetKeys(Context ctx) {
+    static void forgetKeys(Context ctx) throws IOException {
         SharedPreferences p = ctx.getSharedPreferences("webos", Context.MODE_PRIVATE);
-        SharedPreferences.Editor e = p.edit();
-        for (String k : p.getAll().keySet()) if (k.startsWith("key_")) e.remove(k);
-        e.apply();
+        KeyVault.edit(ctx, b -> { for (KeyBook.Tv t : b.tvs) t.lg = ""; });
+        KeyVault.dropOld(ctx, "webos", "key_", k -> true);
         Tls.init(ctx);
         try {
             JSONArray a = new JSONArray(p.getString("tvs", "[]"));
@@ -172,7 +172,7 @@ final class WebOs implements TvLink {
         } catch (Exception ignored) {}
     }
 
-    /** The name the TV's key and apps are kept under: its own id, so a new address keeps them. */
+    /** The name the TV's apps are kept under: its own id, so a new address keeps them. */
     private String tvId(String h) {
         JSONObject e = entry(h);
         String uuid = e == null ? "" : e.optString("uuid");
@@ -180,8 +180,25 @@ final class WebOs implements TvLink {
     }
 
     private String clientKey(String h) {
-        String k = prefs.getString("key_" + tvId(h), null);
-        return k != null ? k : prefs.getString("key_" + h, null);   // allowed before its id was known
+        String k = KeyVault.read(ctx, "", b -> {
+            KeyBook.Tv t = b.at(h);
+            return t == null ? "" : t.lg;
+        });
+        return k.isEmpty() ? null : k;
+    }
+
+    /** No certificate is known at this address, so the key would go to whatever answers; or there is no
+     *  key, and a TV that gave one may have moved here: ask the TV for its id first. No answer: the
+     *  address is all there is. */
+    private void whoseTv(String h) {
+        boolean any = KeyVault.read(ctx, false, b -> {
+            for (KeyBook.Tv t : b.tvs) if (!t.lg.isEmpty()) return true;
+            return false;
+        });
+        if (!any || clientKey(h) != null && Tls.pinned(h, TLS_PORT)) return;
+        String[] found = ssdp(h, 1200).get(h);
+        JSONObject i = found == null ? null : describe(h, found);
+        if (i != null) remember(i);
     }
 
     @Override public boolean allowed(String h) { return h != null && clientKey(h) != null; }
@@ -207,7 +224,7 @@ final class WebOs implements TvLink {
                 }
                 long end = System.currentTimeMillis() + waitMs;
                 byte[] buf = new byte[4096];
-                while (System.currentTimeMillis() < end && out.size() < 64) {
+                while (System.currentTimeMillis() < end && out.size() < 64 && (only == null || out.isEmpty() || out.get(only)[1].isEmpty())) {
                     DatagramPacket p = new DatagramPacket(buf, buf.length);
                     try { s.receive(p); } catch (SocketTimeoutException t) { continue; }
                     String text = new String(p.getData(), 0, p.getLength(), StandardCharsets.UTF_8);
@@ -292,7 +309,7 @@ final class WebOs implements TvLink {
     /** {socket, "1" for TLS}: 3001 first, the open 3000 for sets that have no other. */
     private static Object[] open(String h, int timeoutMs) throws Exception {
         try {
-            return new Object[]{Tls.connect(h, TLS_PORT, false, timeoutMs), "1"};
+            return new Object[]{Tls.connect(h, TLS_PORT, null, timeoutMs), "1"};
         } catch (Exception e) {
             if (pinChanged(e)) throw e;
             return new Object[]{plain(h, PORT, timeoutMs), ""};
@@ -366,8 +383,15 @@ final class WebOs implements TvLink {
         if (!again && h.equals(failedHost) && SystemClock.elapsedRealtime() - failedAt < 3000) return;
         closeNow();
         host = h;
+        if (KeyVault.broken(ctx)) {                         // without its key the TV would ask about a new device
+            failedHost = h;
+            failedAt = SystemClock.elapsedRealtime();
+            l.onLink(this, "denied", KeyVault.Unavailable.message());
+            return;
+        }
         Samsung.Ws w = null;
         try {
+            whoseTv(h);
             Object[] o = open(h, 4000);
             final Samsung.Ws[] me = new Samsung.Ws[1];
             w = me[0] = new Samsung.Ws((Socket) o[0], h + ":" + (o[1].equals("1") ? TLS_PORT : PORT), "/",
@@ -406,7 +430,7 @@ final class WebOs implements TvLink {
         final String h = host;
         if (m.type.equals("registered")) {
             String k = WebOsProto.clientKey(m);
-            if (!k.isEmpty() && h != null) prefs.edit().putString("key_" + tvId(h), k).apply();
+            if (!k.isEmpty() && h != null && !k.equals(clientKey(h))) KeyVault.keep(ctx, b -> b.make(h).lg = k);
             asking = false;
             ready = true;
             pauseNext = true;
@@ -492,7 +516,7 @@ final class WebOs implements TvLink {
         Samsung.Ws p = null;
         try {
             int port = Integer.parseInt(u[1]);
-            Socket s = u[0].equals("wss") ? Tls.connect(h, port, false, 4000) : plain(h, port, 4000);
+            Socket s = u[0].equals("wss") ? Tls.connect(h, port, null, 4000) : plain(h, port, 4000);
             final Samsung.Ws[] me = new Samsung.Ws[1];
             p = me[0] = new Samsung.Ws(s, h + ":" + port, u[2], t -> {}, () -> { if (ptr == me[0]) ptr = null; });
             p.start();
@@ -709,7 +733,7 @@ final class WebOs implements TvLink {
         int port = u.getPort() < 0 ? (tls ? 443 : 80) : u.getPort();
         String file = u.getFile().isEmpty() ? "/" : u.getFile();
         if (!file.matches("[\\x21-\\x7e]+")) throw new IOException("bad path");
-        Socket s = tls ? Tls.connect(h, port, false, 4000) : plain(h, port, 4000);
+        Socket s = tls ? Tls.connect(h, port, null, 4000) : plain(h, port, 4000);
         try {
             s.setSoTimeout(4000);
             OutputStream o = s.getOutputStream();

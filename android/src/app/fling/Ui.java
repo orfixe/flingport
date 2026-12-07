@@ -6,7 +6,6 @@ package app.fling;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Context;
-import android.content.res.ColorStateList;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
 import android.graphics.BitmapShader;
@@ -25,7 +24,6 @@ import android.graphics.Typeface;
 import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.text.InputType;
 import android.text.TextUtils;
 import android.util.TypedValue;
@@ -222,7 +220,7 @@ final class Ui {
     }
 
     Drawable ripple(Drawable content, Drawable mask) {
-        return new RippleDrawable(ColorStateList.valueOf(accA(0.22f)), content, mask);
+        return Motion.ripple(ctx, accA(0.22f), content, mask);
     }
 
     Drawable rippleRound(int color, float r) { return ripple(round(color, r), round(0xFFFFFFFF, r)); }
@@ -439,6 +437,7 @@ final class Ui {
         private float t;                                   // 0 off … 1 on, animated
         Runnable onChange;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private Motion.Run run;
         private final android.graphics.Path check = new android.graphics.Path();
 
         M3Switch(boolean on) {
@@ -455,9 +454,9 @@ final class Ui {
         void set(boolean v, boolean user) {
             if (v == on) return;
             on = v;
-            android.animation.ValueAnimator a = android.animation.ValueAnimator.ofFloat(t, on ? 1 : 0).setDuration(170);
-            a.addUpdateListener(x -> { t = (float) x.getAnimatedValue(); invalidate(); });
-            a.start();
+            if (run != null) run.cancel();
+            final float from = t, to = on ? 1 : 0;
+            run = Motion.run(ctx, 170, null, f -> { t = from + (to - from) * f; invalidate(); });
             describe();
             if (user) performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
             if (user && onChange != null) onChange.run();
@@ -586,6 +585,7 @@ final class Ui {
             float m = s / 2;
             switch (name) {
                 case "up": poly(c, false, s, .28f, .62f, .5f, .36f, .72f, .62f); break;
+                case "plus": poly(c, false, s, .5f, .22f, .5f, .78f); poly(c, false, s, .22f, .5f, .78f, .5f); break;
                 case "down": poly(c, false, s, .28f, .38f, .5f, .64f, .72f, .38f); break;
                 case "left": poly(c, false, s, .62f, .28f, .36f, .5f, .62f, .72f); break;
                 case "right": poly(c, false, s, .38f, .28f, .64f, .5f, .38f, .72f); break;
@@ -872,44 +872,42 @@ final class Ui {
 
     // ------------------------------------------------------------ refresh button on artwork
 
-    /** 30dp translucent disc with a white circular arrow; spins while refreshing. */
+    /** 30dp translucent disc with a white circular arrow; spins while refreshing (motion off: three dots). */
     final class RefreshButton extends View {
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private float angle;
-        private android.animation.ValueAnimator spin;
-        private long spinStart;
+        private static final int TURN = 600;
+        private long t0, least, stop = -1;                  // the first turn's start; not over before; over at (-1: busy)
+        private boolean busy;
 
         RefreshButton(Runnable onTap) {
             super(ctx);
             setClickable(true);
             setContentDescription(L.t("Обновить данные"));
             setOutlineProvider(ViewOutlineProvider.BACKGROUND);
-            setBackground(new RippleDrawable(ColorStateList.valueOf(0x55FFFFFF), null, oval(0xFFFFFFFF)));
+            setBackground(Motion.ripple(ctx, 0x55FFFFFF, null, oval(0xFFFFFFFF)));
             setOnClickListener(v -> { spin(); onTap.run(); });
         }
 
         void spin() {
-            spinStart = System.currentTimeMillis();
-            if (spin != null && spin.isRunning()) return;
-            spin = android.animation.ValueAnimator.ofFloat(0, 360);
-            spin.setDuration(600);
-            spin.setInterpolator(new android.view.animation.LinearInterpolator());
-            spin.setRepeatCount(android.animation.ValueAnimator.INFINITE);
-            spin.addUpdateListener(a -> { angle = (float) a.getAnimatedValue(); invalidate(); });
-            spin.start();
+            long now = android.os.SystemClock.uptimeMillis();
+            least = now + TURN;
+            stop = -1;
+            if (!busy) { busy = true; t0 = now; }
+            invalidate();
         }
 
         /** Stops after the current turn, never before 600 ms have passed. */
         void done() {
-            if (spin == null) return;
-            long left = Math.max(0, 600 - (System.currentTimeMillis() - spinStart));
-            postDelayed(() -> { if (spin != null) { spin.setRepeatCount(0); } }, left);
+            if (!busy) return;
+            long end = Math.max(android.os.SystemClock.uptimeMillis(), least);
+            stop = t0 + (end - t0 + TURN - 1) / TURN * TURN;
+            invalidate();
         }
 
         @Override public boolean onTouchEvent(MotionEvent e) {
-            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) animate().scaleX(0.88f).scaleY(0.88f).setDuration(90).start();
+            if (e.getActionMasked() == MotionEvent.ACTION_DOWN) Motion.of(this).scale(0.88f).ms(90).start();
             else if (e.getActionMasked() == MotionEvent.ACTION_UP || e.getActionMasked() == MotionEvent.ACTION_CANCEL)
-                animate().scaleX(1f).scaleY(1f).setDuration(160).start();
+                Motion.of(this).scale(1f).ms(160).start();
             return super.onTouchEvent(e);
         }
 
@@ -922,8 +920,13 @@ final class Ui {
             p.setStrokeWidth(dp(1));
             p.setColor(0x40FFFFFF);
             c.drawCircle(r, r, r - dp(0.5f), p);
+            long now = android.os.SystemClock.uptimeMillis();
+            if (busy && stop >= 0 && now >= stop) busy = false;
+            boolean moving = busy && Motion.on(ctx);
+            if (busy) Motion.next(this, moving);
+            if (busy && !moving) { Motion.dots(c, p, r, r, w * 0.2f, w * 0.065f, Color.WHITE, now - t0); return; }
             c.save();
-            c.rotate(angle, r, r);
+            c.rotate(moving ? (now - t0) % TURN * 360f / TURN : 0, r, r);
             float ir = w * 0.24f;
             p.setColor(Color.WHITE);
             p.setStrokeWidth(dp(1.8f));
@@ -991,7 +994,7 @@ final class Ui {
         private final Path path = new Path();
         private final float[] radii = new float[8];
         private float press;                                // 0 at rest → 1 held: the thumb narrows, the bubble shows
-        private android.animation.ValueAnimator anim;
+        private Motion.Run anim;
         private final Bubble bubble = new Bubble();
         private boolean bubbleOn;
 
@@ -1134,15 +1137,13 @@ final class Ui {
 
         private void animatePress(float to) {
             if (anim != null) anim.cancel();
-            anim = android.animation.ValueAnimator.ofFloat(press, to);
-            anim.setDuration(100);
-            anim.addUpdateListener(a -> {
-                press = (float) a.getAnimatedValue();
+            final float from = press;
+            anim = Motion.run(ctx, 100, null, f -> {
+                press = from + (to - from) * f;
                 invalidate();
                 if (bubbleOn) placeBubble();
                 if (press <= 0f && to == 0) hideBubbleNow();
             });
-            anim.start();
         }
 
         @Override protected void onDetachedFromWindow() {
@@ -1289,6 +1290,7 @@ final class Ui {
         private long lastEmit;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
         private float rippleX = -1, rippleY, rippleR;
+        private boolean spot;
 
         Touchpad(OnPad pad) {
             super(ctx);
@@ -1334,9 +1336,15 @@ final class Ui {
             c.drawText(L.t("долгое нажатие — назад"), getWidth() / 2f, getHeight() / 2f + dp(18), p);
             if (rippleX >= 0) {
                 p.setColor(accA(Math.max(0, 0.35f - rippleR / dp(160))));
-                c.drawCircle(rippleX, rippleY, rippleR, p);
-                rippleR += dp(6);
-                if (rippleR < dp(60)) postInvalidateOnAnimation(); else rippleX = -1;
+                if (Motion.on(ctx)) {
+                    c.drawCircle(rippleX, rippleY, rippleR, p);
+                    rippleR += dp(6);
+                    if (rippleR >= dp(60)) rippleX = -1;
+                    postInvalidateOnAnimation();
+                } else {                                        // a spot that is there, then gone
+                    c.drawCircle(rippleX, rippleY, dp(28), p);
+                    if (!spot) { spot = true; postDelayed(() -> { spot = false; rippleX = -1; invalidate(); }, 150); }
+                }
             }
         }
     }

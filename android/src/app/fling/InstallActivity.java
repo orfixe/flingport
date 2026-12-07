@@ -34,7 +34,6 @@ import android.widget.CheckBox;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
@@ -552,7 +551,7 @@ public class InstallActivity extends Activity {
     private static final class PmFailure extends IOException { PmFailure(String m) { super(m); } }
 
     private void install(Item it, boolean downgrade, boolean grant) throws Exception {
-        h.post(() -> { it.show(L.t("Подключаюсь к ТВ…"), ui.fgA(0.55f)); it.bar.setVisibility(View.VISIBLE); it.bar.setIndeterminate(true); });
+        h.post(() -> { it.show(L.t("Подключаюсь к ТВ…"), ui.fgA(0.55f)); it.bar.setVisibility(View.VISIBLE); it.bar.busy(); });
         AdbLink l = link();
         String flags = "-r -t" + (downgrade ? " -d" : "") + (grant ? " -g" : "");
         List<Part> apks = it.apks;
@@ -564,7 +563,7 @@ public class InstallActivity extends Activity {
         if (!it.bundle) {
             try (InputStream in = new FileInputStream(it.path)) { l.push(in, TMP, 0100644, m); }
             m.done();
-            h.post(() -> { it.bar.setIndeterminate(true); it.show(L.t("Устанавливаю…"), ui.fgA(0.55f)); });
+            h.post(() -> { it.bar.busy(); it.show(L.t("Устанавливаю…"), ui.fgA(0.55f)); });
             String out = l.shell("pm install " + flags + " " + TMP + "; rm -f " + TMP, 5000);
             check(out);
         } else {
@@ -584,7 +583,7 @@ public class InstallActivity extends Activity {
                     if (!w.contains("Success")) check(w);
                 }
                 m.done();
-                h.post(() -> { it.bar.setIndeterminate(true); it.show(L.t("Устанавливаю…"), ui.fgA(0.55f)); });
+                h.post(() -> { it.bar.busy(); it.show(L.t("Устанавливаю…"), ui.fgA(0.55f)); });
                 committed = true;
                 check(l.shell("pm install-commit " + sid, 5000));
             } finally {
@@ -709,8 +708,7 @@ public class InstallActivity extends Activity {
             final String s = L.f("%s из %s МБ · %s МБ/с", mb(done), mb(total), String.format(Locale.ROOT, "%.1f", done / secs / 1048576.0));
             final int pr = (int) Math.min(1000, done * 1000 / total);
             h.post(() -> {
-                it.bar.setIndeterminate(false);
-                it.bar.setProgress(pr);
+                it.bar.done(pr);
                 it.show(s, ui.fgA(0.55f));
             });
         }
@@ -755,7 +753,7 @@ public class InstallActivity extends Activity {
         final LinearLayout view;
         final ImageView iconView;
         final TextView title, sub, status;
-        final ProgressBar bar;
+        final Motion.Bar bar;
 
         Item(Uri uri, int n) {
             this.uri = uri;
@@ -780,10 +778,7 @@ public class InstallActivity extends Activity {
             texts.addView(sub);
             top.addView(texts, Ui.lpW(1));
             view.addView(top);
-            bar = new ProgressBar(InstallActivity.this, null, android.R.attr.progressBarStyleHorizontal);
-            bar.setMax(1000);
-            bar.setProgressTintList(ColorStateList.valueOf(ui.accent));
-            bar.setIndeterminateTintList(ColorStateList.valueOf(ui.accent));
+            bar = new Motion.Bar(InstallActivity.this, ui.accent, 1000);
             bar.setVisibility(View.GONE);
             view.addView(bar, ui.margins(Ui.lp(-1, ui.dp(6)), 0, 10, 0, 0));
             status = ui.text("", 14, ui.fgA(0.55f), false);

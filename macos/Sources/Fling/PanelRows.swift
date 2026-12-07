@@ -81,7 +81,7 @@ struct Artwork: View {
                     } else if phase.error != nil {
                         placeholderGlyph
                     } else {
-                        ProgressView().controlSize(.small)
+                        BusyMark()
                     }
                 }
             } else {
@@ -188,6 +188,9 @@ struct SectionLabel: View {
 struct TVPinEntry: View {
     @ObservedObject var state: AppState
     @State private var pin = ""
+    /// The panel holds the keyboard, so the field must have focus or the
+    /// first characters of the code would go to the TV.
+    @FocusState private var pinFocused: Bool
 
     private var verifying: Bool { state.tvPairing == .verifying }
     private var code: String { pin.trimmingCharacters(in: .whitespaces).uppercased() }
@@ -198,13 +201,18 @@ struct TVPinEntry: View {
                 .font(.system(size: 11.5)).foregroundStyle(.secondary)
             HStack(spacing: 6) {
                 TextField(tr("A1B2C3"), text: $pin)
+                    .focused($pinFocused)
+                    .onAppear { DispatchQueue.main.async { pinFocused = true } }
+                    .onChange(of: verifying) { _, busy in      // a typo: the field is open again
+                        if !busy { DispatchQueue.main.async { pinFocused = true } }
+                    }
                     .textFieldStyle(.roundedBorder)
                     .font(.system(size: 12, design: .monospaced))
                     .disabled(verifying)
                     .onSubmit { submit() }
                     .onChange(of: pin) { _, v in let c = TVPairingCode.clean(v); if c != v { pin = c } }   // port: 0–9 A–F, O → 0
                 if verifying {
-                    ProgressView().controlSize(.small)
+                    BusyMark()
                 } else {
                     Button(tr("Pair")) { submit() }
                         .font(.system(size: 11.5))
@@ -252,7 +260,7 @@ struct DeviceFooter: View {
                     .onSubmit { addTV() }
                     .onExitCommand { addingIP = false }
                 if checking {
-                    ProgressView().controlSize(.small)
+                    BusyMark()
                 } else {
                     Button(tr("Add")) { addTV() }.controlSize(.small)
                         .disabled(ipText.trimmingCharacters(in: .whitespaces).isEmpty)
@@ -311,7 +319,8 @@ struct DeviceFooter: View {
                 Circle()
                     .fill(dotColor)
                     .frame(width: 6, height: 6)
-                Text(tr(state.selectedDevice?.name ?? "No device found"))
+                // Port: a name is never translated; TVs known but none chosen is not "not found"
+                Text(state.selectedDevice?.name ?? tr(state.devices.isEmpty ? "No device found" : "Choose TV"))
                     .font(.system(size: 11.5))
                     .lineLimit(1)
                     .help(dotHelp)
@@ -366,7 +375,7 @@ struct SourcePicker: View {
         HStack(spacing: 3) {
             ForEach(options) { browser in
                 let selected = state.activeBrowser == browser
-                Button(tr(browser.displayName)) { Task { await state.select(browser: browser) } }
+                Button(browser.displayName) { Task { await state.select(browser: browser) } }
                     .buttonStyle(.plain)
                     .font(.system(size: 11, weight: selected ? .semibold : .regular))
                     .foregroundStyle(selected ? Color.accentColor : Color.secondary)

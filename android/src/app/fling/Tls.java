@@ -11,7 +11,6 @@ import java.io.File;
 import java.io.IOException;
 import java.math.BigInteger;
 import java.net.InetSocketAddress;
-import java.nio.file.Files;
 import java.security.KeyFactory;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
@@ -22,7 +21,6 @@ import java.security.Signature;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateFactory;
 import java.security.cert.X509Certificate;
-import java.security.interfaces.RSAPublicKey;
 import java.security.spec.PKCS8EncodedKeySpec;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -45,42 +43,77 @@ import javax.net.ssl.X509TrustManager;
  *  TLS certificate on their own every day or so, so it can't be pinned; Cast checks the
  *  device on the connection itself instead (CastAuth: Google's Cast device certificate). */
 final class Tls {
-    private static PrivateKey key;
-    private static X509Certificate cert;
+    /** A remote's certificate with its key, ready for TLS. */
+    static final class Identity {
+        final KeyBook.Atv kept;
+        final PrivateKey key;
+        final X509Certificate cert;
+        Identity(KeyBook.Atv a) throws Exception {
+            kept = a;
+            key = KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(a.key));
+            cert = (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(a.cert));
+        }
+    }
+
     private static File pinFile;                                   // host:port=sha256 per line
     private static final java.util.Properties PINS = new java.util.Properties();
     static final int CAST_PORT = 8009;
 
     /** Where the pins live; called by Atv and Samsung when they are created. */
-    static synchronized void init(Context ctx) {
-        if (pinFile != null) return;
-        pinFile = new File(ctx.getFilesDir(), "tls-pins.properties");
-        try (java.io.FileInputStream in = new java.io.FileInputStream(pinFile)) {
-            PINS.load(in);
-        } catch (IOException ignored) {                            // first run: no pins yet
+    static void init(Context ctx) {
+        synchronized (PINS) {
+            if (pinFile != null) return;
+            pinFile = new File(ctx.getFilesDir(), "tls-pins.properties");
+            try (java.io.FileInputStream in = new java.io.FileInputStream(pinFile)) {
+                PINS.load(in);
+            } catch (IOException ignored) {                        // first run: no pins yet
+            }
         }
     }
 
     /** Pairing again / forgetting a TV: its certificates may be new, learn them again. */
-    static synchronized void forget(String host) {
-        PINS.keySet().removeIf(k -> ((String) k).startsWith(host + ":"));
-        savePins();
+    static void forget(String host) { BY_HOST.set(host, java.util.Collections.emptyMap()); }
+
+    /** The certificate seen at this address is known: only the same TV gets through there. */
+    static boolean pinned(String host, int port) {
+        synchronized (PINS) { return PINS.getProperty(host + ":" + port) != null; }
     }
+
+    /** The pins go with their TV when its address changes (KeyBook.observe). */
+    static final KeyBook.Pins BY_HOST = new KeyBook.Pins() {
+        @Override public java.util.Map<String, String> get(String host) {
+            java.util.Map<String, String> out = new java.util.HashMap<>();
+            synchronized (PINS) {
+                for (String k : PINS.stringPropertyNames())
+                    if (k.startsWith(host + ":")) out.put(k.substring(host.length() + 1), PINS.getProperty(k));
+            }
+            return out;
+        }
+        @Override public void set(String host, java.util.Map<String, String> pins) {
+            synchronized (PINS) {
+                PINS.keySet().removeIf(k -> ((String) k).startsWith(host + ":"));
+                for (java.util.Map.Entry<String, String> e : pins.entrySet()) PINS.setProperty(host + ":" + e.getKey(), e.getValue());
+                savePins();
+            }
+        }
+    };
 
     /** Settings → Keys: a new client certificate for the remote; every TV asks for its code again. */
-    static synchronized void resetIdentity(Context ctx) {
-        key = null;
-        cert = null;
-        //noinspection ResultOfMethodCallIgnored
-        new File(ctx.getFilesDir(), "client.key").delete();
-        //noinspection ResultOfMethodCallIgnored
-        new File(ctx.getFilesDir(), "client.crt").delete();
+    static void resetIdentity(Context ctx) throws IOException {
+        KeyVault.edit(ctx, b -> {
+            b.own = null;
+            for (KeyBook.Tv t : b.tvs) t.atv = null;
+        });
+        KeyVault.dropOldFiles(ctx, "client.key", "client.crt");
+        KeyVault.dropOld(ctx, "atv", "paired_", k -> true);
         init(ctx);
-        PINS.clear();                                              // the TVs' certificates are learnt again too
-        savePins();
+        synchronized (PINS) {
+            PINS.clear();                                          // the TVs' certificates are learnt again too
+            savePins();
+        }
     }
 
-    private static synchronized void savePins() {
+    private static void savePins() {                               // with PINS locked
         if (pinFile == null) return;
         try (java.io.FileOutputStream out = new java.io.FileOutputStream(pinFile)) {
             PINS.store(out, "Flingport: TV certificate pins (SHA-256)");
@@ -88,7 +121,7 @@ final class Tls {
         }
     }
 
-    private static synchronized void checkPin(String host, int port, X509Certificate c)
+    private static void checkPin(String host, int port, X509Certificate c)
             throws java.security.cert.CertificateException {
         String fp;
         try {
@@ -99,65 +132,72 @@ final class Tls {
         } catch (Exception e) {
             throw new java.security.cert.CertificateException(e);
         }
-        String k = host + ":" + port, known = PINS.getProperty(k);
-        if (known == null) {
-            PINS.setProperty(k, fp);                               // trust on first use
-            savePins();
-        } else if (!known.equals(fp)) {
-            throw new java.security.cert.CertificateException(
-                    "the TV's certificate changed: pair the TV again (or forget it and add it again)");
+        synchronized (PINS) {
+            String k = host + ":" + port, known = PINS.getProperty(k);
+            if (known == null) {
+                PINS.setProperty(k, fp);                           // trust on first use
+                savePins();
+            } else if (!known.equals(fp)) {
+                throw new java.security.cert.CertificateException(
+                        "the TV's certificate changed: pair the TV again (or forget it and add it again)");
+            }
         }
     }
 
-    static synchronized void ensureIdentity(Context ctx) throws Exception {
-        if (cert != null) return;
-        File kf = new File(ctx.getFilesDir(), "client.key"), cf = new File(ctx.getFilesDir(), "client.crt");
-        if (kf.exists() && cf.exists()) {
-            key = KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(Files.readAllBytes(kf.toPath())));
-            cert = (X509Certificate) CertificateFactory.getInstance("X.509")
-                    .generateCertificate(new ByteArrayInputStream(Files.readAllBytes(cf.toPath())));
-            return;
-        }
+    /** This phone's own certificate, the one new pairings are made with; made the first time. Throws
+     *  (KeyVault.Unavailable) when the kept one can't be opened: never a new one over it. */
+    static synchronized Identity own(Context ctx) throws Exception {
+        KeyBook.Atv a = KeyVault.need(ctx, b -> b.own);
+        if (a != null) return new Identity(a);
         KeyPairGenerator g = KeyPairGenerator.getInstance("RSA");
         g.initialize(2048, new SecureRandom());
         KeyPair kp = g.generateKeyPair();
-        byte[] der = selfSigned(kp, "atvremote");
-        Files.write(kf.toPath(), kp.getPrivate().getEncoded());
-        Files.write(cf.toPath(), der);
-        key = kp.getPrivate();
-        cert = (X509Certificate) CertificateFactory.getInstance("X.509").generateCertificate(new ByteArrayInputStream(der));
+        KeyBook.Atv made = new KeyBook.Atv(selfSigned(kp, "atvremote"), kp.getPrivate().getEncoded(), false);
+        KeyVault.edit(ctx, b -> b.own = made);
+        return new Identity(made);
     }
 
-    static RSAPublicKey clientPublic() { return (RSAPublicKey) cert.getPublicKey(); }
+    /** What the TV at this address knows a remote by: the certificate it was paired with (this phone's,
+     *  or one imported from another Flingport), else this phone's own. */
+    static Identity identity(Context ctx, String host) throws Exception {
+        KeyBook.Atv a = KeyVault.need(ctx, b -> {
+            KeyBook.Tv t = b.at(host);
+            return t == null ? null : t.atv;
+        });
+        return a != null && a.paired ? new Identity(a) : own(ctx);
+    }
 
-    static SSLSocket connect(String host, int port, boolean withClientCert, int timeoutMs) throws Exception {
-        return connect(host, port, withClientCert, timeoutMs, true);
+    /** me: the client certificate; null: none. */
+    static SSLSocket connect(String host, int port, Identity me, int timeoutMs) throws Exception {
+        return connect(host, port, me, timeoutMs, true);
     }
 
     /** Pairing: the TV's certificate is proven by the code typed from its screen, not by the old pin
      *  (a reset TV has a new one). learn() keeps it once the pairing is done. */
-    static SSLSocket connectUnpinned(String host, int port, boolean withClientCert, int timeoutMs) throws Exception {
-        return connect(host, port, withClientCert, timeoutMs, false);
+    static SSLSocket connectUnpinned(String host, int port, Identity me, int timeoutMs) throws Exception {
+        return connect(host, port, me, timeoutMs, false);
     }
 
     /** The certificate a finished pairing proved: pinned from now on. */
-    static synchronized void learn(String host, int port, X509Certificate c) {
+    static void learn(String host, int port, X509Certificate c) {
         try {
             byte[] d = java.security.MessageDigest.getInstance("SHA-256").digest(c.getEncoded());
             StringBuilder b = new StringBuilder();
             for (byte x : d) b.append(String.format(Locale.ROOT, "%02x", x));
-            PINS.setProperty(host + ":" + port, b.toString());
-            savePins();
+            synchronized (PINS) {
+                PINS.setProperty(host + ":" + port, b.toString());
+                savePins();
+            }
         } catch (Exception ignored) {}
     }
 
-    private static SSLSocket connect(String host, int port, boolean withClientCert, int timeoutMs, boolean pin) throws Exception {
+    private static SSLSocket connect(String host, int port, Identity me, int timeoutMs, boolean pin) throws Exception {
         SSLContext ctx = SSLContext.getInstance("TLS");
         KeyManagerFactory kmf = null;
-        if (withClientCert) {
+        if (me != null) {
             KeyStore ks = KeyStore.getInstance(KeyStore.getDefaultType());
             ks.load(null, null);
-            ks.setKeyEntry("me", key, new char[0], new Certificate[]{cert});
+            ks.setKeyEntry("me", me.key, new char[0], new Certificate[]{me.cert});
             kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
             kmf.init(ks, new char[0]);
         }

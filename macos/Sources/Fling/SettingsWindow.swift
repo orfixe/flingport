@@ -13,7 +13,11 @@ enum SettingsWindow {
         let host = NSHostingController(rootView: SettingsView())
         let w = NSWindow(contentViewController: host)
         w.title = tr("Flingport Settings")
-        w.styleMask = [.titled, .closable, .miniaturizable]
+        w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+        // The tabs are scrolling forms with no height of their own: on macOS 27 the window
+        // was only as high as the tab bar.
+        let room = (NSScreen.main?.visibleFrame.height ?? 700) - 60
+        w.setContentSize(NSSize(width: 520, height: min(620, room)))
         w.isReleasedWhenClosed = false
         w.center()
         return w
@@ -27,9 +31,12 @@ struct SettingsView: View {
             CastingSettings().tabItem { Label(tr("Casting"), systemImage: "play.tv") }
             QueueSettings().tabItem { Label(tr("Files & queue"), systemImage: "list.bullet") }
             PanelLayoutSettings().tabItem { Label(tr("Panel layout"), systemImage: "rectangle.3.group") }   // port
+            KeysSettings().tabItem { Label(tr("TV keys"), systemImage: "key") }   // port: KeysSettings.swift
+            WidgetSettings().tabItem { Label(tr("Widgets"), systemImage: "square.grid.2x2") }   // port
         }
         .padding(16)
         .frame(width: 520)
+        .frame(minHeight: 360, maxHeight: .infinity)
     }
 }
 
@@ -67,6 +74,7 @@ private struct GeneralSettings: View {
                 Note("The tab, “Cast this tab” and the browser extension hint in the panel.")
                 Toggle(tr("Browser extension hint"), isOn: $s.extensionHint).disabled(!s.showTabs)
             }
+            Section { MotionSettings() }
             Section {   // port: TVHelper.swift
                 Toggle(tr("TV helper"), isOn: Binding(get: { helper.consent == .yes },
                                                       set: { helper.setConsent($0) }))
@@ -84,6 +92,7 @@ private struct GeneralSettings: View {
 private struct CastingSettings: View {
     @ObservedObject private var s = PortSettings.shared
     @ObservedObject private var port = PortServices.shared
+    @State private var shortcutAllowed = ShortcutAccess.granted
 
     var body: some View {
         Form {
@@ -98,6 +107,13 @@ private struct CastingSettings: View {
                     }
                 }
                 Note("Works everywhere, even with the panel closed. Chrome and Safari are read directly; other browsers through the Flingport extension. ⌘⇧C works too once Flingport has Accessibility access.")
+                if !shortcutAllowed {
+                    Button(tr(ShortcutAccess.title)) { ShortcutAccess.request() }
+                }
+            }
+            // back from System Settings: allowed by now?
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                shortcutAllowed = ShortcutAccess.granted
             }
             Section {
                 Toggle(tr("Link with the browser extension"), isOn: $s.bridge)

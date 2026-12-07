@@ -105,9 +105,11 @@ final class PortServices: ObservableObject {
     /// upstream's ⌘⇧C); any other browser through the tab its extension reported.
     func castFrontTab() async {
         guard let state else { return }
-        let front = NSWorkspace.shared.frontmostApplication
-        let frontName = front?.localizedName ?? ""
-        let scriptable = Browser.allCases.contains { $0.bundleIdentifier == front?.bundleIdentifier }
+        // The app behind the panel when the panel holds the keyboard
+        let front = FrontmostAppTracker.shared.frontmostBundleID()
+        let frontApp = front.flatMap { NSRunningApplication.runningApplications(withBundleIdentifier: $0).first }
+        let frontName = frontApp?.localizedName ?? ""
+        let scriptable = Browser.allCases.contains { $0.bundleIdentifier == front }
         if let tab = browserTab, tab.fresh, !frontName.isEmpty,
            frontName.localizedCaseInsensitiveContains(tab.browser) || !scriptable {
             await castLink(tab.url, title: tab.title, start: tab.resumeAt ?? MediaFiles.urlStart(tab.url),
@@ -324,6 +326,7 @@ final class PortServices: ObservableObject {
                       "elapsed": opt(st.elapsed), "duration": opt(st.duration),
                       "subtitle": opt(queue.isLive ? queue.positionLabel : nil)] as [String: Any],
             "volume": state.volume,
+            "motion": Motion.shared.on,   // the extension's popup follows
             "remote": ["paired": state.tvPaired, "on": opt(state.tvIsOn),
                        "app": opt(state.tvCurrentApp.map(TVApp.displayName(forPackage:)))] as [String: Any],
             "youtube_linked": false,

@@ -83,7 +83,7 @@ struct VolumeChainView: View {
                 readOnlyRow(hop)
             } else {
             Button {
-                withAnimation(.easeOut(duration: 0.15)) { othersOpen = !open }
+                animate(.easeOut(duration: 0.15)) { othersOpen = !open }
             } label: {
                 HStack(spacing: 4) {
                     Image(systemName: "chevron.right")
@@ -261,7 +261,7 @@ struct StepSlider: View {
                         }
                         if !grabbed, abs(g.location.x - (start ?? 0)) > 3 { grabbed = true }
                         guard grabbed else { return }
-                        if !dragging { withAnimation(.easeOut(duration: 0.1)) { dragging = true } }
+                        if !dragging { animate(.easeOut(duration: 0.1)) { dragging = true } }
                         let f = Swift.min(1, Swift.max(0, g.location.x / Swift.max(w, 1)))
                         apply(Int((Double(f) * Double(max)).rounded()))
                     }
@@ -271,7 +271,7 @@ struct StepSlider: View {
                         }
                         start = nil
                         grabbed = false
-                        withAnimation(.easeOut(duration: 0.15)) { dragging = false }
+                        animate(.easeOut(duration: 0.15)) { dragging = false }
                         onEnd()
                     }
             )

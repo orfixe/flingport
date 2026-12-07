@@ -27,15 +27,16 @@ struct RemoteView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if showBadge && !state.tvPaired && state.panel == .casting {
-                keyboardBadge   // no TV header yet — sit quietly at the top
+            // No TV header yet, but the keys are still captured: show it, so it can be turned off.
+            if showBadge && !state.tvPaired && (state.panel == .casting || state.selectedDevice != nil) {
+                keyboardBadge   // sit quietly at the top
                     .frame(maxWidth: .infinity, alignment: .trailing)
                     .padding(.horizontal, 14).padding(.top, 8)
             }
             switch state.tvPairing {
             case .starting:
                 HStack(spacing: 7) {
-                    ProgressView().controlSize(.small)
+                    BusyMark()
                     Text(tr("Contacting TV…")).font(.system(size: 11.5)).foregroundStyle(.secondary)
                 }
                 .padding(.horizontal, 14).padding(.vertical, 10)
@@ -50,6 +51,15 @@ struct RemoteView: View {
                         .padding(.horizontal, 14).padding(.bottom, 7)
                 }
             }
+        }
+        // Text typed for one TV must not be deleted from, or entered on, another.
+        .onChange(of: state.tvPaired) { _, paired in
+            if !paired { showTypeField = false; resetTyping() }
+        }
+        .onChange(of: state.selectedDevice?.ip) { _, _ in
+            showTypeField = false
+            resetTyping()
+            typist = nil                      // a typist belongs to one TV
         }
     }
 
@@ -87,7 +97,7 @@ struct RemoteView: View {
     private func schemeOption<L: View>(_ scheme: KeyScheme, @ViewBuilder label: () -> L) -> some View {
         let on = capture.scheme == scheme
         return Button {
-            withAnimation(.easeInOut(duration: 0.12)) { capture.scheme = scheme }
+            animate(.easeInOut(duration: 0.12)) { capture.scheme = scheme }
         } label: {
             label()
                 .foregroundStyle(on ? Color.primary : Color.secondary)
@@ -244,7 +254,7 @@ struct RemoteView: View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
                 Button {
-                    withAnimation(.easeInOut(duration: 0.15)) {
+                    animate(.easeInOut(duration: 0.15)) {
                         showTypeField.toggle()
                     }
                     if showTypeField {
@@ -314,12 +324,6 @@ struct RemoteView: View {
             }
         }
         .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 9)
-        .onChange(of: state.tvPaired) { _, paired in
-            if !paired {
-                showTypeField = false
-                resetTyping()
-            }
-        }
     }
 
     private func smallIcon(_ symbol: String, tint: Color = .primary, help: String,
@@ -346,8 +350,7 @@ struct RemoteView: View {
 
     private func liveTypist() -> LiveTypist {
         if let typist { return typist }
-        let made = LiveTypist(setsWholeField: { [state] in state.liveTypingSetsWholeField },
-                              perform: { [state] step, field in await state.liveType(step, field: field) })
+        let made = state.makeLiveTypist()
         typist = made
         return made
     }
@@ -356,7 +359,10 @@ struct RemoteView: View {
         if liveTyping {
             // text is already on the TV — Return is the TV's Enter (search / OK), field starts fresh
             liveTask?.cancel()
-            liveTypist().submit(typed) { [state] in await state.pressTVKey(PortKey.enter) }
+            let ip = state.selectedDevice?.ip
+            liveTypist().submit(typed) { [state] in
+                if state.selectedDevice?.ip == ip { await state.pressTVKey(PortKey.enter) }
+            }
             typed = ""
             return
         }
@@ -477,13 +483,13 @@ struct BubbleSlider: View {
             .gesture(
                 DragGesture(minimumDistance: 0)
                     .onChanged { g in
-                        if !dragging { withAnimation(.easeOut(duration: 0.1)) { dragging = true } }
+                        if !dragging { animate(.easeOut(duration: 0.1)) { dragging = true } }
                         let f = min(1, max(0, g.location.x / max(w, 1)))
                         let v = (range.lowerBound + Double(f) * span).rounded()
                         if v != value { onChange(v) }
                     }
                     .onEnded { _ in
-                        withAnimation(.easeOut(duration: 0.15)) { dragging = false }
+                        animate(.easeOut(duration: 0.15)) { dragging = false }
                         onEnd()
                     }
             )
@@ -718,7 +724,7 @@ struct AppChip: View {
                         .frame(width: 14, height: 14)
                         .clipShape(RoundedRectangle(cornerRadius: 3))
                 }
-                Text(tr(name))
+                Text(name)                   // data: an app called "Home" stays so
                     .font(.system(size: 10.5, weight: active ? .semibold : .regular))
                     .foregroundStyle(active ? Color.accentColor : Color.primary)
                     .lineLimit(1)
