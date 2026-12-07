@@ -899,7 +899,7 @@ def cleanup() -> None:
 
 def _adb_kill_server(folder: str) -> None:
     adb = os.path.join(folder, _exe("adb"))
-    if os.path.isfile(adb):                       # a running adb server keeps its folder locked
+    if os.path.isfile(adb) and not P.PROFILE:     # a running adb server keeps its folder locked
         P.run([adb, "kill-server"], capture_output=True, timeout=8)
 
 

@@ -33,3 +33,6 @@ android/app/build/
 # Claude Code local state (agent worktrees)
 .claude/
 docs/screenshots/.hero-gif/
+
+# Fetched by windows/webview2-loader.ps1
+desktop/WebView2Loader.dll

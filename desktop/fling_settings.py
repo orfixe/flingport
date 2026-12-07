@@ -43,6 +43,7 @@ LATEST_API = "https://api.github.com/repos/orfixe/flingport/releases/latest"
 PAGES = (   # key, sidebar title, icon, tile colour
     ("appearance", "Оформление", "palette", "#af52de"),
     ("layout", "Вид панели", "layout", "#ff9f0a"),
+    ("widgets", "Виджеты", "widgets", "#ff375f"),            # fling_widgetui.WidgetsPage
     ("general", "Основные", "gear", "#8e8e93"),
     ("remote", "Пульт", "remote", "#0a84ff"),
     ("cast", "Трансляция", "cast", "#30b158"),
@@ -255,6 +256,10 @@ def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
         pa.addEllipse(c, s * .36, s * .36)
         cut = QPainterPath(); cut.addEllipse(at(.66, .34), s * .3, s * .3)
         p.drawPath(pa.subtracted(cut))
+    elif name == "widgets":                                # four cards
+        for fx in (.16, .55):
+            for fy in (.16, .55):
+                p.drawRoundedRect(QRectF(x0 + s * fx, y0 + s * fy, s * .29, s * .29), s * .06, s * .06)
     elif name == "layout":                                 # the panel: stacked blocks
         p.drawRoundedRect(QRectF(x0 + s * .2, y0 + s * .14, s * .6, s * .72), s * .1, s * .1)
         p.drawLine(at(.34, .36), at(.66, .36))
@@ -1647,7 +1652,7 @@ class SettingsWindow(QWidget):
         lay.addWidget(toggle_row("Связь с расширением браузера",
                                  "Расширение сообщает Flingport, какая вкладка открыта, и добавляет кнопку Flingport на панель браузера. "
                                  "Изменение вступит в силу после перезапуска Flingport.",
-                                 self.state.conf.get("bridge", True),
+                                 self.state.conf.get("bridge", not P.PROFILE),
                                  lambda on: self._save(bridge=bool(on))))
         v.addWidget(box)
         row = QHBoxLayout(); row.setSpacing(8)
@@ -1656,6 +1661,10 @@ class SettingsWindow(QWidget):
         v.addLayout(row)
         v.addStretch(1)
         return w
+
+    # ----------------------------------------------------------- Widgets
+    def _page_widgets(self):
+        return F.WG.WidgetsPage(self.state, getattr(self.holder, "widgets", None))
 
     # ----------------------------------------------------------- Remote access (Tailscale)
     def _page_tailscale(self):
