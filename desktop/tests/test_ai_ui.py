@@ -180,6 +180,29 @@ class Page(Base):
         p.run_forget()
         self.assertEqual((s.ai.ready, dict(s.ai.secrets)), (False, {}))
 
+    def test_their_own_server(self):
+        f, s, p = self.page([call("ready")], [call("ready")])
+        f.key = None
+        p._pick("server")
+        self.assertEqual((p.server.isHidden(), p.price.isHidden()), (False, True))
+        p.known[1].click()
+        self.assertEqual(p.addr.text(), "http://127.0.0.1:11434")
+        p.addr.setText("http://ai.example.com")
+        p.run_test()
+        self.assertEqual((p.status.text().replace("\xa0", " "), f.headers, s.ai.ready), (U.ERRORS["open"], [], False))
+        p.addr.setText(f.url.removeprefix("http://") + "/v1/")
+        self.press(KEY)
+        self.assertEqual((s.ai.data["place"], s.ai.base, s.ai.key("server"), p.addr.text()), ("server", f.url, KEY, f.url))
+        other = FakeClaude([call("ready")])                       # another address: the saved key stays at home
+        other.key = None
+        self.addCleanup(other.close)
+        p.addr.setText(other.url)
+        self.press()
+        self.assertEqual((s.ai.base, s.ai.key("server")), (other.url, None))
+        self.assertNotIn(KEY, json.dumps(other.headers))
+        p.run_forget()
+        self.assertEqual((s.ai.ready, s.ai.base, p.addr.text()), (False, "", ""))
+
     def test_a_key_changed_meanwhile(self):
         f, s, p = self.page([call("ready")])
         f.delay = 0.3

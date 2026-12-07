@@ -11720,7 +11720,6 @@ def main():
 
     app.aboutToQuit.connect(state.media.shutdown)        # stop serving files to the LAN
     app.aboutToQuit.connect(CAST.close)
-    app.aboutToQuit.connect(AIU.L.close)                 # the model on this PC
     app.aboutToQuit.connect(panel.widgets.close_all)
     app.aboutToQuit.connect(state.screen.stop)
     app.aboutToQuit.connect(state.atv.close)             # no half-open remote session left on the TV

@@ -590,11 +590,11 @@ step = _step                          # for workers outside this module (fling_c
 
 # ---------------------------------------------------------------- download / verify / unpack
 
-def _download(rel: Release, j: Job, limit: int = MAX_DOWNLOAD) -> tuple[str, str]:
+def _download(rel: Release, j: Job) -> tuple[str, str]:
     """Archive into ROOT/.downloads (a cancelled download resumes); returns (path, sha256)."""
     if not rel.sha256 and not rel.sha1 and rel.trust != "signer":
         raise ToolError("издатель не опубликовал контрольную сумму — установка отменена")
-    if rel.size and rel.size > limit:
+    if rel.size and rel.size > MAX_DOWNLOAD:
         raise ToolError("архив подозрительно большой — отменено")
     safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", rel.name)
     folder = os.path.join(ROOT, ".downloads")
@@ -626,7 +626,7 @@ def _download(rel: Release, j: Job, limit: int = MAX_DOWNLOAD) -> tuple[str, str
         if have and getattr(r, "status", 200) != 206:
             have = 0                              # the server ignored Range: start over
         total = (have + int(r.headers.get("Content-Length") or 0)) or rel.size
-        if total > limit:
+        if total > MAX_DOWNLOAD:
             raise ToolError("архив подозрительно большой — отменено")
         done, mark_t, mark_b = have, time.monotonic(), have
         _step(j, "download", done, total)
@@ -639,7 +639,7 @@ def _download(rel: Release, j: Job, limit: int = MAX_DOWNLOAD) -> tuple[str, str
                     break
                 f.write(chunk)
                 done += len(chunk)
-                if done > limit:
+                if done > MAX_DOWNLOAD:
                     raise ToolError("архив подозрительно большой — отменено")
                 now = time.monotonic()
                 if now - mark_t >= 0.25:

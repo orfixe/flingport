@@ -9,33 +9,29 @@ from __future__ import annotations
 import os
 import threading
 
-from PyQt6.QtCore import Qt, QTimer, QUrl, pyqtSignal
+from PyQt6.QtCore import Qt, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QLineEdit, QVBoxLayout, QWidget
 
 import fling_ai as AI
 import fling_keys as KV
-import fling_local as L
 
 F = S = None                     # the fling_app and fling_settings modules (bind, settings_page)
 
-PLACES = ("local", "anthropic", "openrouter", "lmstudio")
-NAMES = ("На этом ПК", "Claude", "OpenRouter", "LM Studio")
-KEYS_URL = {"anthropic": "https://platform.claude.com/keys/api-keys", "openrouter": "https://openrouter.ai/keys",
-            "lmstudio": "https://lmstudio.ai/"}
+PLACES = ("anthropic", "openrouter", "server")
+NAMES = ("Claude", "OpenRouter", "Свой сервер")
+KEYS_URL = {"anthropic": "https://platform.claude.com/keys/api-keys", "openrouter": "https://openrouter.ai/keys"}
+GUIDE = {"ru": "https://github.com/orfixe/flingport/blob/main/docs/ai.ru.md#свой-сервер", "en": "https://github.com/orfixe/flingport/blob/main/docs/ai.md#your-own-server"}
 MONEY_URL = {"anthropic": "https://platform.claude.com/spending/billing", "openrouter": "https://openrouter.ai/settings/credits"}
 PRICE_URL = {"anthropic": "https://platform.claude.com/docs/en/about-claude/pricing", "openrouter": "https://openrouter.ai/models"}
 ABOUT = {
-    "local": "Небольшая модель Qwen работает на этом компьютере: бесплатно, без ключа, команды никуда не уходят. Видеокарта не нужна"
-             ". Пока она работает, она занимает около 2 ГБ памяти. Она понимает не всё и иногда ошибается, особенно с перемоткой: пр"
-             "оверяйте, что сделано.",
     "anthropic": "Claude от Anthropic. Нужны ключ и деньги на счёте Claude Console: это отдельный счёт, не подписка "
                  "Claude. Создайте ключ для одного рабочего пространства (Scope — не Organization), скопируйте его и вставьте сюда.",
     "openrouter": "Посредник, через которого доступны модели разных компаний. Нужны его ключ и деньги на его счёте. "
                   "Команды видят OpenRouter и компания, чья модель выбрана.",
-    "lmstudio": "Модель работает на этом компьютере: бесплатно, команды никуда не уходят. Нужны программа LM Studio и "
-                "мощный компьютер. В LM Studio скачайте модель, которая умеет вызывать инструменты (tool use), и на вкладке "
-                "Developer включите «Start server».",
+    "server": "Программа с ИИ, которая уже работает на этом компьютере или в вашей сети: LM Studio, Ollama, llama.cpp, vLLM. Команды "
+              "видит только она. Укажите её адрес; модель должна уметь вызывать инструменты (tool use). Ключ нужен, только если вы включили "
+              "его на сервере.",
 }
 SENT = ("Что отправляется: текст команды, список того, что умеет Flingport, и ответы на его действия, например название "
         "фильма или имя ТВ. Не отправляются адреса, ключи, журнал, файлы и звук. Простые команды («тише», «включи ютуб») "
@@ -58,10 +54,12 @@ ERRORS = {
     "offline": "Нет связи с сервисом. Проверьте интернет, VPN и повторите.",
     "slow": "Модель не ответила вовремя. Повторите или выберите модель побыстрее.",
     "odd": "Пришёл непонятный ответ: так бывает в сети гостиницы, за VPN или когда по этому адресу отвечает другая программа.",
-    "lmstudio_off": "LM Studio не отвечает. Откройте её и на вкладке Developer включите «Start server».",
-    "no_models": "В LM Studio нет ни одной модели. Скачайте модель, которая умеет вызывать инструменты (tool use).",
-    "local_off": "Модель на этом компьютере не запустилась или остановилась. Закройте лишние программы, чтобы освободить память, и повторите.",
-    "local_gone": "Модели на этом компьютере нет. Скачайте её в настройках ИИ.",
+    "server_off": "Сервер не отвечает по этому адресу. Проверьте адрес и порт, и что сервер запущен. Если он на другом компьютере, он должен "
+                  "быть открыт для вашей сети.",
+    "server_old": "Сервер отвечает, но не знает запросов /v1/messages. Обновите его программу или проверьте адрес.",
+    "address": "Это не похоже на адрес сервера. Пример: http://127.0.0.1:1234",
+    "open": "Этот сервер не в вашей домашней сети, а по http команды и ключ можно прочитать по дороге. Укажите адрес с https://.",
+    "no_models": "На сервере нет ни одной модели. Скачайте или загрузите в нём модель, которая умеет вызывать инструменты (tool use).",
     "refused": "Модель отказалась выполнять эту команду.",
     "cut_off": "Ответ модели оборвался, поэтому он не выполнен. Скажите короче.",
     "too_long": "Команда заняла слишком много шагов и остановлена. Разделите её на несколько.",
@@ -79,8 +77,6 @@ def fix_of(code: str, place: str) -> tuple[str, str] | None:
         return "Открыть страницу ключей", KEYS_URL[place]
     if code in ("money", "limit") and place in MONEY_URL:
         return "Открыть страницу счёта", MONEY_URL[place]
-    if code in ("lmstudio_off", "no_models"):
-        return "Открыть сайт LM Studio", KEYS_URL["lmstudio"]
     return ("Открыть страницу Flingport", REPO) if code == "missing" else None
 
 
@@ -139,6 +135,20 @@ class AiPage(QWidget):
         b.addWidget(self.seg, 0, Qt.AlignmentFlag.AlignLeft)
         self.about = S.note("", 11.5)
         b.addWidget(self.about)
+        self.server = QWidget()
+        sv = QVBoxLayout(self.server); sv.setContentsMargins(0, 0, 0, 0); sv.setSpacing(6)
+        self.addr = QLineEdit(); self.addr.setFont(F.font(12)); self.addr.setFixedHeight(30); self.addr.setStyleSheet(F.field_css())
+        self.addr.setMaxLength(300); self.addr.setAccessibleName(F.tr("Адрес сервера"))
+        self.addr.setPlaceholderText(F.tr("Адрес, например http://127.0.0.1:1234"))
+        self.addr.textEdited.connect(self._edited)
+        self.addr.returnPressed.connect(self.run_test)
+        row = QHBoxLayout(); row.setSpacing(6)
+        self.known = [S.button(name, lambda *_, u=url: (self.addr.setText(u), self._edited())) for name, url in AI.SERVERS]
+        for x in self.known:
+            row.addWidget(x)
+        row.addStretch(1)
+        sv.addWidget(self.addr); sv.addLayout(row)
+        b.addWidget(self.server)
         self.key = QLineEdit(); self.key.setFont(F.font(12)); self.key.setFixedHeight(30); self.key.setStyleSheet(F.field_css())
         self.key.setEchoMode(QLineEdit.EchoMode.Password); self.key.setAccessibleName(F.tr("Ключ"))
         self.key.setMaxLength(500)
@@ -158,7 +168,7 @@ class AiPage(QWidget):
         b.addWidget(self.model)
         row = QHBoxLayout(); row.setSpacing(8)
         self.test = S.button("Проверить и включить", lambda: self.run_test(), True)
-        self.get = S.button("", lambda: self._drop_model() if self.place == "local" else self._open(KEYS_URL[self.place]))
+        self.get = S.button("", lambda: self._open(KEYS_URL.get(self.place) or GUIDE["en" if F.LANG == "en" else "ru"]))
         self.fix = S.button("", lambda: self._open(self._fix))
         self._fix = ""
         row.addWidget(self.test); row.addWidget(self.get); row.addWidget(self.fix); row.addStretch(1)
@@ -183,8 +193,6 @@ class AiPage(QWidget):
         self._other_programs(v)
         v.addStretch(1)
         self._came.connect(self._show)
-        self._tick = QTimer(self, interval=300)      # a download under way
-        self._tick.timeout.connect(self._loading)
         self.refresh()
 
     def _voice(self, v) -> None:
@@ -245,7 +253,7 @@ class AiPage(QWidget):
         """The page is shown."""
         self._voice_state()
         self._run += 1
-        self._pick(self.set.data.get("place") or "local")
+        self._pick(self.set.data.get("place") or "anthropic")
 
     def _pick(self, place: str) -> None:
         self._run += 1
@@ -254,38 +262,14 @@ class AiPage(QWidget):
         self.about.setText(F.typo_ru(ABOUT[place]))
         self.key.clear()
         self.test.setEnabled(True)
-        self.get.setText({"lmstudio": "Открыть сайт LM Studio"}.get(place, "Получить ключ"))
+        self.get.setText("Инструкция" if place == "server" else "Получить ключ")
+        self.server.setVisible(place == "server")
+        self.addr.setText(self.set.base)
         d = self.set.data if self.set.data.get("place") == place else {}
         self._models = [AI.Model(d["model"], str(d.get("name") or d["model"]), bool(d.get("effort")), tuple(d["price"]) if d.get("price") else None)] if d else []
         self._fill(0)
         self._say("Включено. Эта модель выполняет команды, которых не понял сам Flingport." if d else "")
         self._sync()
-        if place == "local" and L.load and not L.load.ended:
-            self._tick.start()
-            self._loading()
-
-    # --- the model on this PC
-    def _loading(self) -> None:
-        d = L.load
-        if self.place != "local" or d is None:
-            return self._tick.stop()
-        if not d.ended:
-            self.test.setText("Отменить")
-            return self._say(F.tr("Скачиваю: %s%%. Настройки можно закрыть.") % d.percent)
-        self._tick.stop()
-        self._sync()
-        if d.why:
-            return self._say(F.tr("Не скачалось: %s. Нажмите ещё раз, чтобы продолжить.") % F.tr(d.why), "local")
-        self.run_test()
-
-    def _drop_model(self) -> None:
-        self._run += 1
-        L.remove()
-        if self.set.data.get("place") == "local":
-            self.set.conf.pop("ai", None)
-            F.save_conf(self.set.conf)
-        self._pick("local")
-        self._say("Модель удалена." if not L.ready() else "Модель не удалилась. Повторите через минуту.")
 
     def _edited(self, *_):
         self._run += 1                               # a test of the old key no longer counts
@@ -295,15 +279,8 @@ class AiPage(QWidget):
     def _sync(self) -> None:
         saved = self.set.has_key(self.place)
         self.key.setPlaceholderText(F.tr("Ключ сохранён. Вставьте новый, чтобы заменить." if saved else
-                                         "Ключ не нужен, если он не включён в LM Studio" if self.place == "lmstudio" else "Вставьте ключ сюда"))
+                                         "Ключ, если он включён на сервере" if self.place == "server" else "Вставьте ключ сюда"))
         self.test.setText("Проверить" if self.set.data.get("place") == self.place else "Проверить и включить")
-        here = self.place == "local"
-        self.key.setVisible(not here)
-        if here:
-            if not L.ready():
-                self.test.setText(F.tr("Скачать и включить (%s ГБ)") % ("%.1f" % (L.SIZE / 1e9)).replace(".", "." if F.LANG == "en" else ","))
-            self.get.setText("Удалить модель")
-            self.get.setVisible(L.ready())
         u = self.set.used()
         t = F.tr(USED) % (count(u["commands"]), count(u["tokens"]))
         self.used.setText(t + (F.tr(", примерно %s") % money(u["usd"]) if u["usd"] else "") + ".")
@@ -332,7 +309,7 @@ class AiPage(QWidget):
         self._fix = fix[1] if fix else ""
         self.fix.setText(fix[0] if fix else "")
         self.fix.setVisible(bool(fix))
-        self.get.setVisible(not fix and (self.place != "local" or L.ready()))      # three buttons don't fit in a row
+        self.get.setVisible(not fix)      # three buttons don't fit in a row
 
     @staticmethod
     def _open(url: str) -> None:
@@ -341,17 +318,11 @@ class AiPage(QWidget):
     # --- the test
     def run_test(self) -> None:
         self._run += 1
-        if self.place == "local" and not L.ready():
-            if L.load and not L.load.ended:
-                L.load.job.cancel.set()
-            else:
-                L.start_download()
-                self._tick.start()
-                self._loading()
-            return
         typed, place, wanted = self.key.text().strip(), self.place, self.model.currentData()
         try:
-            key = typed or self.set.key(place)
+            base = AI.address(self.addr.text()) if place == "server" else ""
+            # a saved key goes only to the server it was saved for
+            key = typed or (self.set.key(place) if place != "server" or base == self.set.base else None)
         except AI.AiError as e:
             return self._say(ERRORS[e.code], e.code)
         if not key and place in MONEY_URL:
@@ -359,17 +330,14 @@ class AiPage(QWidget):
             return self.key.setFocus()
         self.test.setEnabled(False)
         self._say("Проверяю…")
-        self._login = (place, typed or None)
+        self._login = (place, typed or None, base)
 
         def work(run=self._run):
             found, model = [], None
             try:
-                if place == "local":
-                    model = AI.Model(L.NAME, L.NAME, False, (0.0, 0.0, 0.0))
-                    return self._emit(run, ([model], model, L.test(), None))
-                found = AI.models(place, key)
+                found = AI.models(place, key, base)
                 model = next((m for m in found if m.id == wanted), None) or AI.default_model(place, found)
-                got = (found, model, AI.test(place, key, model), None)
+                got = (found, model, AI.test(place, key, model, base), None)
             except AI.AiError as e:
                 got = (found, model, e.usage, e.code)
             except Exception as e:
@@ -394,12 +362,14 @@ class AiPage(QWidget):
             self._fill(found.index(model))
         if code:
             return self._say(ERRORS[code], code)
-        place, typed = self._login
+        place, typed, base = self._login
         try:
-            self.set.store(place, model, typed)
+            self.set.store(place, model, typed, base)
         except AI.AiError as e:
             return self._say(ERRORS[e.code], e.code)
         self.key.clear()
+        if place == "server":
+            self.addr.setText(base)
         self._sync()
         self._say("Работает. ИИ включён: теперь в строке панели можно писать сложные команды.")
 
@@ -431,24 +401,15 @@ EN = [
      "Simple commands in the panel's command line work at once, with no account and no internet. The AI is for the others, for "
      "example “make it darker and quieter, like in a cinema”."),
     ("Где работает ИИ", "Where the AI runs"),
-    ("На этом ПК", "On this PC"),
-    (ABOUT["local"], "A small Qwen model runs on this computer: free, no key, and the commands go nowhere. No graphics card is needed. "
-     "While it runs it takes about 2 GB of memory. It doesn't understand everything and is sometimes wrong, above all about rewinding: "
-     "check what was done."),
-    ("Скачать и включить (%s ГБ)", "Download and turn on (%s GB)"), ("Удалить модель", "Delete the model"), ("Отменить", "Cancel"),
-    ("Скачиваю: %s%%. Настройки можно закрыть.", "Downloading: %s%%. You can close Settings."),
-    ("Не скачалось: %s. Нажмите ещё раз, чтобы продолжить.", "The download failed: %s. Press again to go on."),
-    ("мало места на диске: нужно 2 ГБ", "not enough disk space: 2 GB needed"),
-    ("отменено", "cancelled"), ("Модель удалена.", "The model is deleted."), ("Модель не удалилась. Повторите через минуту.", "The model wasn't deleted. Try again in a minute."),
-    (ERRORS["local_off"], "The model on this computer didn't start or stopped. Close programs you don't need, to free memory, and try again."),
-    (ERRORS["local_gone"], "The model isn't on this computer. Download it in the AI settings."),
     (ABOUT["anthropic"], "Claude by Anthropic. It needs a key and money on a Claude Console account: that is a separate account, not "
      "a Claude subscription. Create a key for one workspace (Scope: not Organization), copy it and paste it here."),
     (ABOUT["openrouter"], "A go-between that offers models of many companies. It needs its own key and money on its account. "
      "OpenRouter and the company whose model you choose see the commands."),
-    (ABOUT["lmstudio"], "The model runs on this computer: free, and the commands go nowhere. It needs the program LM Studio and a "
-     "powerful computer. In LM Studio download a model that can call tools (tool use), and turn on “Start server” on the "
-     "Developer tab."),
+    (ABOUT["server"], "A program with an AI that already runs on this computer or in your network: LM Studio, Ollama, llama.cpp, vLLM. Only "
+     "it sees the commands. Enter its address; the model has to be able to call tools (tool use). A key is needed only if you turned it on in "
+     "the server."),
+    ("Свой сервер", "My server"), ("Адрес сервера", "The server's address"), ("Инструкция", "Guide"),
+    ("Адрес, например http://127.0.0.1:1234", "The address, for example http://127.0.0.1:1234"),
     (SENT, "What is sent: the command's text, the list of what Flingport can do, and what its actions answer, for example the title of "
      "a film or the TV's name. Not sent: addresses, keys, the log, files and sound. Simple commands (“quieter”, “open youtube”) are "
      "carried out by Flingport itself, and nobody sees them."),
@@ -458,10 +419,10 @@ EN = [
      "The test and every command are paid from your account. Next to a model is about what one command costs%s. "),
     (" на %s", " as of %s"), ("Точные цены", "Exact prices"),
     ("Проверить и включить", "Test and turn on"), ("Получить ключ", "Get a key"),
-    ("Открыть сайт LM Studio", "Open the LM Studio site"), ("Открыть страницу ключей", "Open the keys page"),
+    ("Открыть страницу ключей", "Open the keys page"),
     ("Открыть страницу счёта", "Open the account page"), ("Открыть страницу Flingport", "Open Flingport's page"),
     ("Ключ сохранён. Вставьте новый, чтобы заменить.", "The key is saved. Paste a new one to replace it."),
-    ("Ключ не нужен, если он не включён в LM Studio", "No key needed unless LM Studio asks for one"),
+    ("Ключ, если он включён на сервере", "A key, if the server asks for one"),
     ("Вставьте ключ сюда", "Paste the key here"),
     ("Выключить ИИ и удалить ключи", "Turn the AI off and delete the keys"),
     ("Включено. Эта модель выполняет команды, которых не понял сам Flingport.",
@@ -484,8 +445,13 @@ EN = [
     (ERRORS["slow"], "The model didn't answer in time. Try again or choose a faster model."),
     (ERRORS["odd"], "The answer made no sense: this happens on a hotel network, behind a VPN, or when another program answers at "
      "this address."),
-    (ERRORS["lmstudio_off"], "LM Studio doesn't answer. Open it and turn on “Start server” on the Developer tab."),
-    (ERRORS["no_models"], "LM Studio has no model. Download one that can call tools (tool use)."),
+    (ERRORS["server_off"], "The server doesn't answer at this address. Check the address and the port, and that the server is running. If it is on "
+     "another computer, it has to be open to your network."),
+    (ERRORS["server_old"], "The server answers but doesn't know /v1/messages requests. Update its program or check the address."),
+    (ERRORS["address"], "This doesn't look like a server's address. Example: http://127.0.0.1:1234"),
+    (ERRORS["open"], "This server isn't in your home network, and over http the commands and the key could be read on the way. Enter an address "
+     "with https://."),
+    (ERRORS["no_models"], "The server has no model. Download or load one in it that can call tools (tool use)."),
     (ERRORS["refused"], "The model refused to carry out this command."),
     (ERRORS["cut_off"], "The model's answer was cut off, so it wasn't carried out. Say it shorter."),
     (ERRORS["too_long"], "The command took too many steps and was stopped. Split it into several."),
