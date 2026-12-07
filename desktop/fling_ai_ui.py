@@ -173,9 +173,46 @@ class AiPage(QWidget):
         end.addWidget(self.forget); end.addStretch(1)
         b.addLayout(end)
         v.addWidget(box)
+        self._other_programs(v)
         v.addStretch(1)
         self._came.connect(self._show)
         self.refresh()
+
+    def _other_programs(self, v) -> None:
+        M = F.MCP
+        box, b = S.card()
+        b.addWidget(S.section("Другие программы"))
+        self.mcp = S.toggle_row("Разрешить другим программам с ИИ управлять ТВ",
+                                "Например, Claude Desktop сможет прибавить громкость или открыть приложение. Ссылки, другой ТВ и сцены "
+                                "Flingport сначала спросит в своём окне. Программа видит название того, что играет, и имена ТВ, "
+                                "приложений и сцен.", self.state.conf.get("mcp") is True, self._set_mcp)
+        b.addWidget(self.mcp)
+        self.mcp_box = QWidget()
+        m = QVBoxLayout(self.mcp_box); m.setContentsMargins(0, 0, 0, 0); m.setSpacing(6)
+        m.addWidget(F.label("Скопировать настройку для:", 12))
+        row = QHBoxLayout(); row.setSpacing(6)
+        self.mcp_buttons = []
+        for name, text, where in M.setups(F.P.self_command("mcp")):
+            x = S.button(name, lambda _=False, t=text, w=where: self._copy(t, w))
+            row.addWidget(x); self.mcp_buttons.append(x)
+        row.addStretch(1)
+        m.addLayout(row)
+        self.mcp_note = S.note("", 11.5)
+        self.mcp_note.hide()
+        m.addWidget(self.mcp_note)
+        b.addWidget(self.mcp_box)
+        self.mcp_box.setVisible(self.state.conf.get("mcp") is True)
+        v.addWidget(box)
+
+    def _set_mcp(self, on: bool) -> None:
+        self.state.conf["mcp"] = bool(on)
+        F.save_conf(self.state.conf)
+        self.mcp_box.setVisible(bool(on))
+
+    def _copy(self, text: str, where: str) -> None:
+        F.QApplication.clipboard().setText(text)
+        self.mcp_note.setText(F.tr("Скопировано. ") + F.tr(where) + (F.tr(F.MCP.ALREADY) if text.startswith("{") else ""))
+        self.mcp_note.show()
 
     # --- what is saved, what is chosen
     def refresh(self) -> None:

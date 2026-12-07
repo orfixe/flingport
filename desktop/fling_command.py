@@ -171,6 +171,12 @@ class Commander(QObject):
             self.undo_steps = []
             self._say("", "")
 
+    def told(self, text: str, res: AC.Result) -> None:
+        """What another program did (fling_mcp): said here too, unless the person's own command is under way."""
+        if not self.busy:
+            self.undo_steps = []
+            self._say("ok" if res.ok else "error", text)
+
     def _say(self, kind, text, note="", fix=None) -> None:
         self.kind, self.text, self.note, self.fix = kind, text, note, fix
         self.changed.emit()
