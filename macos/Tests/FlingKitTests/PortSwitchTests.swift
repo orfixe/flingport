@@ -75,7 +75,8 @@ private final class Opened: @unchecked Sendable {
     /// The TV turns off and on until the panel hears of it (it may subscribe after the handshake).
     private func hearsPower(_ state: AppState, _ opened: Opened) async -> Bool {
         for i in 0..<200 where state.tvIsOn == nil {
-            opened.last?.push(Data([0xc2, 0x02, 0x02, 0x08, i % 2 == 0 ? 0 : 1]))
+            let on: UInt8 = i % 2 == 0 ? 0 : 1
+            opened.last?.push(Data([0xc2, 0x02, 0x02, 0x08, on]))
             try? await Task.sleep(nanoseconds: 20_000_000)
         }
         return state.tvIsOn != nil
@@ -146,6 +147,8 @@ private final class Opened: @unchecked Sendable {
         #expect(state.tvCurrentApp == nil)
         #expect(state.lastError == TVConnectionText.addressTaken("Bedroom"))
         #expect(state.errorFix == .chooseTV)
+        // choosing the TV that has the address now doesn't make it a paired one
+        #expect(store.pairedHosts().isEmpty)
     }
 
     @Test func textTypedForOneTVIsNotSentToAnother() async throws {

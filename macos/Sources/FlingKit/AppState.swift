@@ -273,6 +273,10 @@ public final class AppState: ObservableObject {
             await atv?.movePairing(from: old.ip, to: new.ip)
             guard gen == interactionGeneration else { return }
         }
+        if let old, merged.selected == nil {
+            await atv?.doubtPairing(host: old.ip)            // the TV there now may be another
+            guard gen == interactionGeneration else { return }
+        }
         // Port: a failed search keeps the known TVs; a chosen TV that didn't answer stays
         // chosen; away from home (nothing found, nothing chosen) a saved TV — e.g. on the
         // tailnet — is picked.
@@ -710,8 +714,10 @@ public final class AppState: ObservableObject {
         if isNetTVSelected { netTV?.text(text); return true }
         // No paired remote but ADB works: Flingport's keyboard on the TV (any alphabet)
         if !tvPaired, let adbTypeText, await adbTypeText(wholeField ?? text) { return true }
+        let chosen = selectedDevice?.ip
         let failure = await sendATV { atv, host in try await atv.sendText(text, host: host) }
         guard let failure else { return true }
+        guard selectedDevice?.ip == chosen else { return false }       // ADB would type on the next TV
         // Port: the text certainly didn't go over the remote and ADB works — it goes over ADB, no error shown.
         if TVConnectionText.remoteIsDown(failure), let adbTypeText, await adbTypeText(wholeField ?? text) {
             lastError = nil
