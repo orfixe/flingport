@@ -13,6 +13,7 @@ public class Context {
     /** A folder of the check's own (the ADB key goes there). */
     public java.io.File files;
     public java.io.File getFilesDir() { return files; }
+    public Context getApplicationContext() { return this; }
 
     public Object getContentResolver() { return null; }
 

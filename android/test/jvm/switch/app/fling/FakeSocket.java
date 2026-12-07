@@ -24,6 +24,7 @@ import javax.net.ssl.SSLSocket;
  *  (`sent`, one write+flush each) and writes what the TV says (say). */
 final class FakeSocket extends SSLSocket {
     static final RSAPublicKey KEY = key();
+    static final X509Certificate CERT = new Cert();
     final BlockingQueue<byte[]> sent = new LinkedBlockingQueue<>();
     volatile boolean shut;
     private final BlockingQueue<byte[]> said = new LinkedBlockingQueue<>();

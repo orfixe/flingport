@@ -132,7 +132,7 @@ public final class SwitchCheck {
 
     private static android.content.Context paired(String... hosts) {
         android.content.Context c = new android.content.Context();
-        for (String h : hosts) c.saved.put("paired_" + h, true);
+        for (String h : hosts) KeyVault.keep(c, b -> b.make(h).atv = KeyVault.OWN.paired(true));
         return c;
     }
 
