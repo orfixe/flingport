@@ -95,12 +95,10 @@ The example modules in `widgets/examples/` are unmodified; each folder has its l
 
 | Module | Commit | License |
 |---|---|---|
-| [clock, compliments](https://github.com/MagicMirrorOrg/MagicMirror) | f138f5b | MIT |
 | [weather](https://github.com/MagicMirrorOrg/MagicMirror) | b0c5924 | MIT |
-| [calendar_monthly](https://github.com/KirAsh4/calendar_monthly) | 8c98ec0 | MIT |
-| [MMM-CountDown](https://github.com/boazarad/MMM-CountDown) | eea1962 | MIT |
+| [MMM-APOD](https://github.com/grenagit/MMM-APOD) | e1aaee3 | MIT (code); the pictures come from NASA's site when shown and belong to the owners it names |
+| [MMM-SolarPicture](https://github.com/grenagit/MMM-SolarPicture) | b662c69 | MIT (code); pictures: courtesy of NASA/SDO and the AIA, EVE, and HMI science teams |
 | [MMM-WiFiPassword](https://github.com/TeraTech/MMM-WiFiPassword), with [QRCode.js](https://github.com/davidshimjs/qrcodejs) | 8a5b71d | MIT |
-| [MMM-WeeklySchedule](https://github.com/pinsdorf/MMM-WeeklySchedule) | 686e4bb | MIT |
 | [MMM-MCHF-Luna](https://github.com/FoggEyez/MMM-MCHF-Luna), with code from [MMM-NightSky](https://github.com/charleswest775/MMM-NightSky) and a Moon image from [NASA's CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) | 8f06da5 | MIT (code); NASA image: Ernie Wright / NASA / LRO / LROC, no endorsement implied |
 
 ## Used by other parts
