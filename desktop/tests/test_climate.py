@@ -5,6 +5,7 @@ Run: python -m unittest discover -s desktop/tests"""
 import json
 import os
 import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -13,7 +14,8 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
 import fling_climate as C  # noqa: E402
-from fake_ha import TOKEN, FakeHA, ecobee, sensor  # noqa: E402
+import fling_keys as KV  # noqa: E402
+from fake_ha import TOKEN, FakeHA, MemorySecrets, ecobee, sensor  # noqa: E402
 
 HALL = "climate.demo_hallway"
 HALL_ID = C.source_id(HALL)
@@ -126,7 +128,7 @@ class ServerCase(unittest.TestCase):
         self.ha = FakeHA(self.states, self.unit)
         self.addCleanup(self.ha.close)
         self.conf, self.saves = {}, 0
-        self.settings = C.ClimateSettings(self.conf, self._saved)
+        self.settings = C.ClimateSettings(self.conf, self._saved, MemorySecrets())
         self.events = []
         self.hub = C.ClimateHub(self.settings, lambda: self.events.append(1))
         self.addCleanup(self.hub.closed)
@@ -254,6 +256,63 @@ class SettingsTest(ServerCase):
         self.assertTrue(got["configured"])
         self.assertEqual([(s["name"], s["error"]) for s in got["sources"]], [("Hall", "locked")])
         self.error("locked", hub.set, HALL_ID, {"target": 20})
+
+
+class TokenFileTest(unittest.TestCase):
+    """The token in DATA/keys, with the vault's protection (fling_keys.Secrets)."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.folder = os.path.join(folder.name, "keys")
+        self.path = os.path.join(self.folder, "climate_token.json")
+        self.conf = {}
+        self.settings = C.ClimateSettings(self.conf, lambda c: None, KV.Secrets(self.folder))
+
+    def store(self, token=TOKEN):
+        self.settings.store("http://ha.local:8123", token, [{"entity": HALL, "name": "Hall"}])
+
+    def raw(self):
+        with open(self.path, "rb") as f:
+            return f.read()
+
+    def test_round_trip(self):
+        self.assertIsNone(self.settings.login())
+        self.store()
+        self.assertEqual(self.settings.login(), ("http://ha.local:8123", TOKEN))
+        head = json.loads(self.raw())
+        self.assertEqual(head["protect"], "dpapi" if KV.IS_WIN else "none")
+        if KV.IS_WIN:
+            self.assertNotIn(TOKEN.encode(), KV.KF.unb64(head["data"]))
+        else:
+            self.assertEqual(os.stat(self.path).st_mode & 0o777, 0o600)
+        self.assertNotIn(TOKEN, json.dumps(self.conf))
+        self.settings.forget()
+        self.settings.forget()
+        self.assertFalse(os.path.exists(self.path))
+        self.assertIsNone(self.settings.login())
+
+    def test_does_not_open(self):
+        self.store()
+        good = self.raw()
+        head = json.loads(good)
+        for bad in (b"", b"[]", b"{}", good[:40], json.dumps({**head, "protect": "other"}).encode(),
+                    json.dumps({**head, "data": "!"}).encode()):
+            with open(self.path, "wb") as f:
+                f.write(bad)
+            with self.assertRaises(C.ClimateError) as e:
+                self.settings.login()
+            self.assertEqual(e.exception.code, "locked", bad)
+        self.store("demo.another-token")                     # a new token takes its place
+        self.assertEqual(self.settings.login()[1], "demo.another-token")
+
+    def test_not_in_an_export(self):
+        self.store()
+        with mock.patch.object(KV, "VAULT", KV.Vault(self.folder)), \
+                mock.patch.object(KV, "ADB", KV.AdbKeys(os.path.join(self.folder, "adb"), os.path.join(self.folder, "no"))):
+            content = KV.KF.unseal(KV.export_file("demo passphrase"), "demo passphrase")
+        self.assertEqual(sorted(content), ["adb", "tvs"])
+        self.assertNotIn(TOKEN, json.dumps(content))
 
 
 class HubTest(ServerCase):

@@ -3,11 +3,13 @@
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 """The Climate window: Home Assistant's address and token, a test, and what to show from it.
 
-open_climate(app_module, holder, hub) opens it (Settings → Widgets, and flingport.climate.setup()).
+open_climate(app_module, holder, app_hub(app_module, state)) opens it (Settings → General, and
+flingport.climate.setup()).
 The saved token is never put into the field, and it is only ever tried at the address it was saved
 for: another address asks for a token again."""
 from __future__ import annotations
 
+import os
 import threading
 
 from PyQt6.QtCore import Qt, QUrl, pyqtSignal
@@ -16,6 +18,7 @@ from PyQt6.QtWidgets import (QComboBox, QFrame, QHBoxLayout, QLineEdit, QPushBut
                              QWidget)
 
 import fling_climate as C
+import fling_keys as KV
 import fling_settings as S
 
 F = None          # the fling_app module (open_climate)
@@ -33,7 +36,9 @@ ERRORS = {
     "auth": "Home Assistant не принял токен. Создайте новый в профиле и вставьте его целиком.",
     "blocked": "Home Assistant заблокировал этот компьютер после неудачных входов. Уберите его адрес из ip_bans.yaml и перезапустите Home Assistant.",
     "busy": "Home Assistant просит подождать. Повторите через минуту.",
-    "locked": "Сохранённый токен не читается. Вставьте его ещё раз.",
+    "locked": "Сохранённый токен не открывается: так бывает после переноса настроек с другого компьютера или "
+              "из другой учётной записи. Вставьте токен ещё раз.",
+    "unsaved": "Файл с токеном не записывается или не удаляется. Проверьте место на диске и доступ к папке настроек и повторите.",
 }
 
 EN = [
@@ -74,7 +79,10 @@ EN = [
     (ERRORS["blocked"], "Home Assistant blocked this computer after failed logins. Remove its address from ip_bans.yaml "
                         "and restart Home Assistant."),
     (ERRORS["busy"], "Home Assistant asks to wait. Try again in a minute."),
-    (ERRORS["locked"], "The saved token can't be read. Paste it again."),
+    (ERRORS["locked"], "The saved token can't be opened: this happens when the settings were copied from another "
+                       "computer or user account. Paste the token again."),
+    (ERRORS["unsaved"], "The file with the token can't be written or deleted. Check the free disk space and the access "
+                        "to the settings folder, then try again."),
 ]
 
 
@@ -325,7 +333,10 @@ class ClimateWindow(QWidget):
         temperature, humidity = self.temperature.currentData() or "", self.humidity.currentData() or ""
         if not (picked or temperature or humidity):
             return self._say("Отметьте термостат или выберите датчик.", True)
-        self.settings.store(*self._good, picked, temperature, humidity)
+        try:
+            self.settings.store(*self._good, picked, temperature, humidity)
+        except C.ClimateError as e:
+            return self._say(ERRORS[e.code], True)
         self.hub.reload()
         self.token.clear()
         self.token.setPlaceholderText("Токен сохранён. Вставьте новый, чтобы заменить.")
@@ -333,7 +344,10 @@ class ClimateWindow(QWidget):
         self._say("Сохранено. Температура появится в виджете.")
 
     def run_forget(self) -> None:
-        self.settings.forget()
+        try:
+            self.settings.forget()
+        except C.ClimateError as e:
+            return self._say(ERRORS[e.code], True)
         self.hub.reload()
         self.load()
         self._say("Home Assistant забыт. Токен удалён с этого компьютера; в Home Assistant его можно отозвать в профиле.")
@@ -342,6 +356,19 @@ class ClimateWindow(QWidget):
         self._run += 1
         self.token.clear()
         super().closeEvent(e)
+
+
+def app_hub(app_module, state):
+    """The app's one ClimateHub, made on first use; a widget host sets `on_change` to hear of new readings
+    (it runs on the hub's thread). The token is in DATA/keys, protected as the TVs' keys."""
+    hub = getattr(state, "climate", None)
+    if hub is None:
+        secrets = KV.Secrets(os.path.join(app_module.DATA, "keys"))
+        hub = C.ClimateHub(C.ClimateSettings(state.conf, app_module.save_conf, secrets),
+                           lambda: state.climate.on_change())
+        hub.on_change = lambda: None
+        state.climate = hub
+    return hub
 
 
 def open_climate(app_module, holder, hub):
