@@ -11359,6 +11359,9 @@ def main():
 
     KV.open_vault(DATA, conf0)                     # before State: the remotes take their keys from it
     P.TOOL_ENV = lambda exe: KV.adb_env(_ADB if "scrcpy" in os.path.basename(exe).lower() else exe)
+    if P.adb_available() and KV.adb_env(_ADB):       # its start takes ~4 s: not inside the first command's timeout
+        threading.Thread(target=lambda: P.run([_ADB, "start-server"], capture_output=True, timeout=30),
+                         daemon=True, name="fling-adb-server").start()
     state = State()
     fling_catalog.bind_state(state)                # the Catalog installs on / reads from this TV
     panel = Panel(state)
