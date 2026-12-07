@@ -29,8 +29,6 @@ license; the full license texts come with each package (in the Windows setup: in
 | [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) | spoken commands become text on this computer | Apache-2.0 |
 | [ONNX Runtime](https://github.com/microsoft/onnxruntime) (inside sherpa-onnx) | runs the speech model | MIT |
 | [vosk-model-ru 0.54](https://huggingface.co/alphacep/vosk-model-ru) (not in the installer: downloaded when the microphone is first used) | Russian speech | Apache-2.0 |
-| [llama.cpp](https://github.com/ggml-org/llama.cpp) (not in the installer: downloaded when the AI on this PC is switched on) | runs the model below | MIT |
-| [Qwen3.5-2B](https://huggingface.co/Qwen/Qwen3.5-2B), [GGUF by Unsloth](https://huggingface.co/unsloth/Qwen3.5-2B-GGUF) (downloaded in the same way) | complex commands on this computer | Apache-2.0 |
 | [Moonshine tiny, English](https://github.com/moonshine-ai/moonshine) (not in the installer: downloaded when the microphone is first used) | English speech | MIT |
 | [python-lz4](https://github.com/python-lz4/python-lz4) | reading Firefox's session file | BSD-3-Clause |
 | [Android platform-tools](https://developer.android.com/tools/releases/platform-tools) (adb) | ADB | [Android SDK License](https://developer.android.com/studio/terms) (the binaries; adb's source is Apache-2.0) |

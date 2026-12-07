@@ -232,18 +232,46 @@ class Choice(Base):
             ("demo/a", "Demo: A", (1.0, 2.0, 1.0), False), ("anthropic/claude-opus-5.5", "Anthropic: Claude Opus 5.5", None, False)])
         self.assertEqual(AI.default_model("openrouter", got).id, "anthropic/claude-opus-5.5")
 
-    def test_lm_studio(self):
+    def test_their_own_server(self):
         f = self.fake()
         f.key = None
         f.list = {"object": "list", "data": [{"id": "demo-model", "object": "model", "owned_by": "x"}]}
-        self.assertEqual([m.id for m in AI.models("lmstudio", None)], ["demo-model"])
+        self.assertEqual([m.id for m in AI.models("server", None, f.url)], ["demo-model"])
+        f.list = {"object": "list", "data": [{"id": "C:\\models\\demo-Q4.gguf", "object": "model"}]}
+        self.assertEqual([(m.id, m.name) for m in AI.models("server", None, f.url)], [("C:\\models\\demo-Q4.gguf", "demo-Q4.gguf")])
         f.list = {"object": "list", "data": []}
-        with self.assertRaises(AI.AiError) as e:
-            AI.models("lmstudio", None)
-        self.assertEqual(e.exception.code, "no_models")
-        with mock.patch.dict(AI.PLACES, {"lmstudio": "http://127.0.0.1:9"}), self.assertRaises(AI.AiError) as e:
-            AI.models("lmstudio", None)
-        self.assertEqual(e.exception.code, "lmstudio_off")
+        for base, code in ((f.url, "no_models"), ("http://127.0.0.1:9", "server_off"), ("", "address"), (f.url + "/nope", "no_models")):
+            with self.subTest(base), self.assertRaises(AI.AiError) as e:
+                AI.models("server", None, base)
+            self.assertEqual(e.exception.code, code)
+
+    def test_a_command_on_their_own_server(self):
+        f = self.fake([call("set_volume", 1, level=20)], [text("ok")], (404, "not_found_error"))
+        self.set.store("server", AI.Model("demo-model"), KEY, f.url)
+        self.assertEqual(AI.Brain(self.set).run("сделай как в кино", self.act).text, "ok")
+        self.assertEqual((self.did, f.wrong), ([("set_volume", {"level": 20})], []))
+        self.assertNotIn("cache_control", json.dumps(f.requests[0]["system"]))
+        with self.assertRaises(AI.AiError) as e:                  # it has no /v1/messages
+            AI.Brain(self.set).run("сделай как в кино", self.act)
+        self.assertEqual(e.exception.code, "server_old")
+        self.assertNotIn(KEY, self.saved[-1])
+        self.set.store("server", AI.Model("demo-model"), None, f.url)
+        self.assertEqual(self.set.key("server"), KEY)
+        self.set.store("server", AI.Model("demo-model"), None, "http://192.0.2.7:1234")
+        self.assertIsNone(self.set.key("server"))                 # another server: not the first one's key
+
+    def test_addresses(self):
+        for said, want in (("127.0.0.1:1234", "http://127.0.0.1:1234"), (" http://localhost:11434/ ", "http://localhost:11434"),
+                           ("http://192.0.2.5:8080/v1", "http://192.0.2.5:8080"), ("http://192.0.2.5:8080/v1/messages", "http://192.0.2.5:8080"),
+                           ("HTTPS://AI.example.com/llm/v1/", "https://ai.example.com/llm"), ("my-pc:1234", "http://my-pc:1234"),
+                           ("my-pc.local:1234", "http://my-pc.local:1234"), ("http://[::1]:1234", "http://[::1]:1234"), ("100.100.1.2:1", "http://100.100.1.2:1")):
+            self.assertEqual(AI.address(said), want)
+        for said, code in (("", "address"), ("http://", "address"), ("ftp://127.0.0.1", "address"), ("http://a:b@127.0.0.1", "address"), ("my pc", "address"),
+                           ("127.0.0.1:99999", "address"), ("http://127.0.0.1/?x=1", "address"), ("file:///c:/x", "address"),
+                           ("http://ai.example.com", "open"), ("8.8.8.8:1234", "open")):
+            with self.subTest(said), self.assertRaises(AI.AiError) as e:
+                AI.address(said)
+            self.assertEqual(e.exception.code, code)
 
     def test_the_test(self):
         m = AI.Model("claude-opus-5-5", effort=True)

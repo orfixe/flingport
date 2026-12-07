@@ -8,10 +8,10 @@
         stopped() → bool               Cancel was pressed
 
 One client (the official `anthropic` SDK, Messages API) for all places the model can be:
-    local        a small model Flingport itself downloads and runs (fling_local: one request, not this loop)
     anthropic    api.anthropic.com, with the person's own key
     openrouter   openrouter.ai, which offers the same Messages API
-    lmstudio     a model on this computer (LM Studio 0.4.1 or newer); nothing leaves the PC
+    server       the person's own: LM Studio, Ollama, llama.cpp, vLLM… on this computer or in their network. They all
+                 offer the Messages API at /v1/messages. The address is typed in; a key is sent only if one was
 
 What is sent: the command's text, the list of actions, and what an action answered. Never: addresses,
 keys, pairings, the log, files. Every command is a conversation of its own; nothing is kept.
@@ -21,11 +21,14 @@ take keys, addresses and headers from the environment, where other programs keep
 that off. An AiError carries a code, never the service's own text: that one may quote the request."""
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
+import re
 import threading
 import time
 from dataclasses import dataclass, field
+from urllib.parse import urlsplit
 
 import fling_actions as AC
 
@@ -35,8 +38,9 @@ REQUEST_TIME = 45.0              # s for one request; one retry
 MAX_TEXT = 600                   # characters of a command
 MAX_ANSWER = 400                 # characters of the answer shown
 
-PLACES = {"anthropic": "https://api.anthropic.com", "openrouter": "https://openrouter.ai/api", "lmstudio": "http://127.0.0.1:1234",
-          "local": ""}                           # its address is new with each start (fling_local)
+PLACES = {"anthropic": "https://api.anthropic.com", "openrouter": "https://openrouter.ai/api", "server": ""}          # "server": AiSettings.base
+SERVERS = (("LM Studio", "http://127.0.0.1:1234"), ("Ollama", "http://127.0.0.1:11434"), ("llama.cpp", "http://127.0.0.1:9931"))
+SERVER_TIME, SERVER_SECONDS = 120.0, 240.0       # the first answer of a model at home waits until it is loaded
 DEFAULT_MODEL = "claude-opus-5-5"
 
 # USD per million tokens: input, output, input read from the cache. https://platform.claude.com/docs/en/about-claude/pricing
@@ -107,11 +111,41 @@ def price_of(model: str):
     return PRICES.get(base)
 
 
+# ---------------------------------------------------------------- the person's own server
+
+def address(text: str) -> str:
+    """What was typed → "http://host:port", with a path if there is one before /v1. Raises AiError("address"), and
+    "open" for http to a place outside the home: the commands and the key could be read on the way."""
+    t = text.strip()
+    if not re.match(r"[a-z][a-z0-9+.-]*://", t, re.I):
+        t = "http://" + t
+    try:
+        u = urlsplit(t)
+        host, port = u.hostname or "", u.port
+    except ValueError:
+        raise AiError("address") from None
+    if u.scheme.lower() not in ("http", "https") or not re.fullmatch(r"[a-z0-9.:_-]+", host) or "@" in u.netloc or u.query or u.fragment or re.search(r"\s", t):
+        raise AiError("address")
+    if u.scheme.lower() == "http" and not _at_home(host):
+        raise AiError("open")
+    path = re.sub(r"/v1(/(messages|models|chat/completions))?$", "", u.path.rstrip("/"))
+    return f"{u.scheme.lower()}://{f'[{host}]' if ':' in host else host}{f':{port}' if port else ''}{path.rstrip('/')}"
+
+
+def _at_home(host: str) -> bool:
+    try:
+        ip = ipaddress.ip_address(host)
+        return not ip.is_unspecified and (ip.is_private or ip.is_loopback or ip.is_link_local or ip in ipaddress.ip_network("100.64.0.0/10"))   # Tailscale
+    except (ValueError, TypeError):
+        return "." not in host and ":" not in host or host.endswith((".local", ".lan", ".home", ".internal", ".home.arpa", ".ts.net"))
+
+
 # ---------------------------------------------------------------- what the person chose
 
 class AiSettings:
     """fling.json "ai": {"place", "model", "name", "effort": the model takes it, "price": [in, out, cached] or null},
-    "ai_used": {"month", "commands", "tokens", "usd"}. The keys are in `secrets`, never there."""
+    "ai_server": the address of the person's own server, "ai_used": {"month", "commands", "tokens", "usd"}.
+    The keys are in `secrets`, never there."""
 
     def __init__(self, conf: dict, save, secrets):
         self.conf, self._save, self.secrets = conf, save, secrets
@@ -125,6 +159,14 @@ class AiSettings:
     def ready(self) -> bool:
         return bool(self.data)
 
+    @property
+    def base(self) -> str:
+        """Their own server; checked again, the file may have been changed by hand. "": none."""
+        try:
+            return address(self.conf["ai_server"])
+        except (KeyError, TypeError, AttributeError, AiError):
+            return ""
+
     def key(self, place: str) -> str | None:
         try:
             return self.secrets.get("ai_" + place) or None
@@ -137,19 +179,24 @@ class AiSettings:
         except AiError:
             return False
 
-    def store(self, place: str, model: "Model", key: str | None) -> None:
-        """`key` None: the saved one stays."""
-        if key is not None:
-            try:
+    def store(self, place: str, model: "Model", key: str | None, base: str = "") -> None:
+        """`key` None: the saved one stays, but not for a server at another address."""
+        try:
+            if key is not None:
                 self.secrets.set("ai_" + place, key)
-            except Exception:
-                raise AiError("unsaved") from None
+            elif place == "server" and base != self.base:
+                self.secrets.delete("ai_server")
+        except Exception:
+            raise AiError("unsaved") from None
+        if place == "server":
+            self.conf["ai_server"] = base
         self.conf["ai"] = {"place": place, "model": model.id, "name": model.name, "effort": model.effort, "price": list(model.price) if model.price else None}
         self._save(self.conf)
 
     def forget(self) -> None:
         """Every key and the choice."""
         self.conf.pop("ai", None)
+        self.conf.pop("ai_server", None)
         self._save(self.conf)
         try:
             for p in PLACES:
@@ -205,16 +252,18 @@ def sdk():
         return anthropic
 
 
-def client(place: str, key: str | None, timeout: float = REQUEST_TIME, base: str | None = None):
+def client(place: str, key: str | None, timeout: float = REQUEST_TIME, base: str = ""):
     a = sdk()
     if key is not None and not (key.isascii() and key.isprintable() and " " not in key):
         raise AiError("auth")                                    # no header can hold it; a key never looks like this
-    if not key and place != "lmstudio":
+    if not key and place != "server":
         raise AiError("no_key")
-    # no redirects: the key goes to this address only. A model on this PC is not asked through a proxy.
-    http = a.DefaultHttpxClient(follow_redirects=False, trust_env=place not in ("lmstudio", "local"))
-    return a.Anthropic(api_key=key or "lm-studio", base_url=base or PLACES[place], timeout=timeout, max_retries=0 if place == "local" else 1, http_client=http,
-                       open_telemetry=False)
+    if place == "server" and not base:
+        raise AiError("address")
+    # no redirects: the key goes to this address only. Their own server is not asked through a proxy.
+    http = a.DefaultHttpxClient(follow_redirects=False, trust_env=place != "server")
+    return a.Anthropic(api_key=key or "none", base_url=base if place == "server" else PLACES[place], timeout=timeout,
+                       max_retries=0 if place == "server" else 1, http_client=http, open_telemetry=False)
 
 
 def _code(e: Exception, place: str) -> str:
@@ -227,15 +276,15 @@ def _code(e: Exception, place: str) -> str:
     if isinstance(e, a.APITimeoutError):
         return "slow"
     if isinstance(e, a.APIConnectionError):
-        return {"lmstudio": "lmstudio_off", "local": "local_off"}.get(place, "offline")
+        return "server_off" if place == "server" else "offline"
     if status == 401:
         return "auth"
     if status == 402 or err.get("type") == "billing_error":
         return "money"
     if status == 403:
         return "forbidden"
-    if status == 404:
-        return "model"
+    if status in (404, 405, 501):
+        return "server_old" if place == "server" and "model" not in str(err.get("message", "")).lower() else "model"
     if status == 429:
         return "limit" if details.get("error_code") == "enforced_spend_limit_reached" else "busy"
     if status in (400, 413, 422):
@@ -277,10 +326,10 @@ def _blocks(resp) -> list:
     return content
 
 
-def models(place: str, key: str | None) -> list[Model]:
+def models(place: str, key: str | None, base: str = "") -> list[Model]:
     """What can be chosen there, as the service lists it (all three have /v1/models)."""
     a = sdk()
-    c = client(place, key, 20.0)
+    c = client(place, key, 20.0, base)
     try:
         got = c.models.list(**({"limit": 1000} if place == "anthropic" else
                                {"extra_query": {"supported_parameters": "tools"}} if place == "openrouter" else {})).data
@@ -302,10 +351,13 @@ def models(place: str, key: str | None) -> list[Model]:
             if "tools" not in (raw.get("supported_parameters") or ()):
                 continue
             price = _router_price(raw.get("pricing"))
-        out.append(Model(mid, str(raw.get("display_name") or raw.get("name") or mid)[:80],
+        name = str(raw.get("display_name") or raw.get("name") or mid)
+        if place == "server" and name.lower().endswith(".gguf"):
+            name = re.split(r"[\\/]", name)[-1]                  # llama.cpp gives the file's whole path
+        out.append(Model(mid, name[:80],
                          place == "anthropic" and bool(cap.get("supported")), price))
     if not out:
-        raise AiError("no_models" if place == "lmstudio" else "odd")
+        raise AiError("no_models" if place == "server" else "odd")
     return out
 
 
@@ -324,13 +376,13 @@ def default_model(place: str, found: list[Model]) -> Model:
     return next((m for m in found if m.id == DEFAULT_MODEL or m.id.replace(".", "-") == "anthropic/" + DEFAULT_MODEL), found[0])
 
 
-def test(place: str, key: str | None, model: Model) -> Usage:
+def test(place: str, key: str | None, model: Model, base: str = "") -> Usage:
     """One small request with a tool, as a command makes them: the key, the money, the connection and whether
     the model calls tools. Raises AiError."""
     tool = {"name": "ready", "description": "Tells Flingport that the connection works.",
             "input_schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": False}}
     u = Usage()
-    c = client(place, key)
+    c = client(place, key, SERVER_TIME if place == "server" else REQUEST_TIME, base)
     try:
         r = _ask(c, place, **_request(place, model.id, model.effort, [{"role": "user", "content": "Call the tool `ready` once."}],
                                       [tool], "You check a connection. Call the tool you are asked to call."))
@@ -354,11 +406,8 @@ class Brain:
         d = self.settings.data
         if not d:
             raise AiError("not_set_up")
-        if d["place"] == "local":
-            import fling_local
-            return fling_local.run(text, act, stopped)
         place, model, usage = d["place"], d["model"], Usage()
-        c = client(place, self.settings.key(place))
+        c = client(place, self.settings.key(place), base=self.settings.base)
         try:
             return Answer(self._loop(c, place, model, bool(d.get("effort")), text[:MAX_TEXT], act, stopped, usage), usage)
         except AiError as e:
@@ -370,14 +419,15 @@ class Brain:
     def _loop(self, c, place, model, effort, text, act, stopped, usage) -> str:
         messages = [{"role": "user", "content": text}]
         tool_list = tools()
+        once, in_all = (SERVER_TIME, SERVER_SECONDS) if place == "server" else (REQUEST_TIME, MAX_SECONDS)
         waited = 0.0                                             # for the model; the person may take their time to say yes
         for _ in range(MAX_REQUESTS):
             if stopped():
                 raise AiError("cancelled")
-            if waited >= MAX_SECONDS or usage.tokens >= MAX_TOKENS:
+            if waited >= in_all or usage.tokens >= MAX_TOKENS:
                 break
             t = time.monotonic()
-            r = _ask(c.with_options(timeout=min(REQUEST_TIME, max(5.0, MAX_SECONDS - waited))), place,
+            r = _ask(c.with_options(timeout=min(once, max(5.0, in_all - waited))), place,
                      **_request(place, model, effort, messages, tool_list, SYSTEM))
             waited += time.monotonic() - t
             content = _blocks(r)

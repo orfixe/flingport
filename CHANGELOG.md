@@ -10,6 +10,13 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added
+- PC: a command line at the top of the panel. "quieter", "open youtube" or "turn off in 30 minutes" work at once, in English and Russian, with no account and no internet.
+- PC: the same by voice, with the microphone beside it. Speech becomes text on this computer; the recogniser (44 MB for English, 73 MB for Russian) is downloaded after a question.
+- PC: an AI for what the line doesn't understand, if you connect one: Claude, OpenRouter, or your own server (LM Studio, Ollama, llama.cpp, vLLM). Flingport has no AI inside. [Guide](docs/ai.md).
+- PC: other programs with an AI (Claude Desktop, Claude Code, Cursor, LM Studio) can control the TV over MCP, if you allow it.
+- PC: a click on the time shows what is left or the whole length.
+
 ## [0.10.11] - 2026-12-08
 
 ### Fixed
