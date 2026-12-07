@@ -21,6 +21,11 @@ license; the full license texts come with each package (in the Windows setup: in
 | [httpx2](https://pypi.org/project/httpx2/), [httpcore2](https://pypi.org/project/httpcore2/) (for anthropic) | HTTP | BSD-3-Clause |
 | [pydantic, pydantic-core](https://github.com/pydantic/pydantic), [jiter](https://github.com/pydantic/jiter), [truststore](https://github.com/sethmlarson/truststore), [anyio](https://github.com/agronholm/anyio), [docstring-parser](https://github.com/rr-/docstring_parser), [annotated-types](https://github.com/annotated-types/annotated-types), [typing-inspection](https://github.com/pydantic/typing-inspection) (for anthropic) | data and connections | MIT |
 | [opentelemetry-api](https://github.com/open-telemetry/opentelemetry-python) (for anthropic; switched off) | required by the package | Apache-2.0 |
+| [mcp, mcp-types](https://github.com/modelcontextprotocol/python-sdk) | letting other programs with an AI control the TV (`fling mcp`), once it is switched on | MIT |
+| [starlette](https://github.com/Kludex/starlette), [uvicorn](https://github.com/Kludex/uvicorn), [sse-starlette](https://github.com/sysid/sse-starlette) (for mcp; no web server is started) | required by the package | BSD-3-Clause |
+| [jsonschema, jsonschema-specifications, referencing](https://github.com/python-jsonschema), [rpds-py](https://github.com/crate-py/rpds), [PyJWT](https://github.com/jpadilla/pyjwt) (for mcp) | required by the package | MIT |
+| [python-multipart](https://github.com/Kludex/python-multipart) (for mcp) | required by the package | Apache-2.0 |
+| [pywin32](https://github.com/mhammond/pywin32) (for mcp) | Windows handles | PSF-2.0 |
 | [python-lz4](https://github.com/python-lz4/python-lz4) | reading Firefox's session file | BSD-3-Clause |
 | [Android platform-tools](https://developer.android.com/tools/releases/platform-tools) (adb) | ADB | [Android SDK License](https://developer.android.com/studio/terms) (the binaries; adb's source is Apache-2.0) |
 | [scrcpy](https://github.com/Genymobile/scrcpy) | LIVE: the TV screen and the mouse | Apache-2.0 |

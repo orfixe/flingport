@@ -68,6 +68,7 @@ import fling_live as LV              # LIVE picture: codec the TV encodes in har
 import fling_motion as MO            # does anything move: the setting and the system's switch
 import fling_actions as AC           # what typed, spoken and AI commands may do to the TV
 import fling_ai_ui as AIU            # Settings → Commands and AI
+import fling_mcp as MCP              # `fling mcp`: other programs with an AI drive the TV
 import fling_command as CMD          # the panel's command line
 import fling_climate_ui              # Home Assistant: temperature and thermostats
 import fling_widgetui as WG          # widgets: MagicMirror² modules in cards on the panel
@@ -3825,6 +3826,7 @@ WG.bind(sys.modules[__name__])
 AC.bind(sys.modules[__name__])    # what commands may do to the TV (fling_actions)
 CMD.bind(sys.modules[__name__])
 AIU.bind(sys.modules[__name__])
+MCP.bind(sys.modules[__name__])
 def lang() -> str:
     l = load_conf().get("lang", "auto")
     if l == "auto":
@@ -11488,6 +11490,8 @@ def main():
     global T
     if len(sys.argv) > 1 and sys.argv[1] == "--catt":
         return catt_main(sys.argv[2:])
+    if len(sys.argv) > 1 and sys.argv[1] == "mcp":                # stdout is the protocol: before the log takes it
+        return MCP.mcp_main()
     P.setup_logging()
     # PyQt6 aborts the whole process on an exception inside a slot unless an excepthook
     # is set. Log it and keep running: one failed click must not kill the tray icon.
@@ -11659,21 +11663,7 @@ def main():
     # local account make this Flingport push or serve this user's files (Unix socket / named pipe).
     server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
     server.listen(SOCKET)
-    def incoming():
-        conn = server.nextPendingConnection()
-        def read():
-            data = bytes(conn.readAll())
-            if data:
-                reply = handle(data.decode(errors="ignore"))
-                if isinstance(reply, str):         # a command with an answer (`fling gateway status`)
-                    conn.write(reply.encode("utf-8") + b"\n")
-                conn.write(b"ok\n")
-                conn.flush()
-        conn.readyRead.connect(read)
-        conn.disconnected.connect(conn.deleteLater)
-        if conn.bytesAvailable():
-            read()
-    server.newConnection.connect(incoming)
+    MCP.answer(server, state, handle)
 
     ui = _UiCall()
     ui.call.connect(lambda f: f(), Qt.ConnectionType.QueuedConnection)
