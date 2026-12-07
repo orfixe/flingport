@@ -211,7 +211,7 @@ class CardsTest(unittest.TestCase):
         self.assertEqual({r["module"] for r in self.lib.records}, {os.path.basename(p) for p in W.bundled()})
         self.assertEqual(len(self.lib.records), 10)
         self.assertEqual(self.lib.get("weather")["config"]["weatherProvider"], "openmeteo")     # catalog.json
-        self.assertEqual(self.lib.get("weather")["hosts"], [])                                  # only what was ticked
+        self.assertEqual(self.lib.get("weather")["hosts"], ["api.open-meteo.com"])              # without it there is no weather
         self.assertEqual(set(self.lib.get("MMM-FlingportClimate")["permissions"]), {"climate", "climate.set"})
         self.assertEqual(self.lib.get("clock")["permissions"], [])
         self.assertFalse(page.more_box.isVisibleTo(page))
