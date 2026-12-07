@@ -57,7 +57,7 @@ EN = [
     ("С одним термостатом значения датчика показываются на нём, иначе отдельно.",
      "With one thermostat, the sensor's values show on it; otherwise on their own."),
     ("Отметьте термостат или выберите датчик.", "Tick a thermostat or choose a sensor."),
-    ("Сохранить климат", "Save"), ("Забыть Home Assistant", "Forget Home Assistant"),
+    ("Сохранить", "Save"), ("Забыть Home Assistant", "Forget Home Assistant"),
     ("Сохранено. Температура появится в виджете.", "Saved. The temperature will show in the widget."),
     ("Home Assistant забыт. Токен удалён с этого компьютера; в Home Assistant его можно отозвать в профиле.",
      "Home Assistant is forgotten. The token is deleted from this computer; you can revoke it in your Home Assistant profile."),
@@ -146,7 +146,7 @@ class ClimateWindow(QWidget):
         v.addWidget(self.pick)
         v.addStretch(1)
         end = QHBoxLayout(); end.setSpacing(8)
-        self.save = self._button("Сохранить климат", self.run_save, True)
+        self.save = self._button("Сохранить", self.run_save, True)
         self.forget = self._button("Забыть Home Assistant", self.run_forget)
         end.addWidget(self.save); end.addWidget(self.forget); end.addStretch(1)
         v.addLayout(end)
