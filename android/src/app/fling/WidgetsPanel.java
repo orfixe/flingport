@@ -311,11 +311,17 @@ final class WidgetsPanel {
         private void menu() {
             PopupMenu m = new PopupMenu(act, more);
             for (String h : wants)
-                m.getMenu().add(L.f("Хочет подключиться к %s: разрешить", h)).setOnMenuItemClickListener(x -> { allow(h); return true; });
+                m.getMenu().add(L.f("Хочет подключиться к %s: разрешить", h)).setOnMenuItemClickListener(x -> { asked(h); return true; });
             m.getMenu().add(L.t("Запустить заново")).setOnMenuItemClickListener(x -> { again(); return true; });
             m.getMenu().add(L.t("Настроить виджет")).setOnMenuItemClickListener(x -> { settings(); return true; });
             m.getMenu().add(L.t("Выключить")).setOnMenuItemClickListener(x -> { off(); return true; });
             m.show();
+        }
+
+        /** A menu cuts a long name, and its end is what counts: here it is whole. */
+        private void asked(String h) {
+            ui.ask(act, L.f("Разрешить «%s» подключаться?", title(item.module)), h, null,
+                    new String[]{L.t("Разрешить"), L.t("Отмена")}, new Runnable[]{() -> allow(h), null});
         }
 
         private void allow(String h) {
