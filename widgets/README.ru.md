@@ -24,13 +24,10 @@
 
 | Модуль | Что показывает | Лицензия | Что отправляет в сеть |
 |---|---|---|---|
-| `clock` (MagicMirror² 2.38.0) | время и дату; умеет циферблат, восход и заход солнца и луны | MIT | ничего |
-| `compliments` (2.38.0) | фразу по времени суток. Свои фразы у него английские и игривые, нейтральные есть в `catalog.json` | MIT | ничего, если не задан `remoteFile` |
-| `weather` (2.33.0) | погоду сейчас или прогноз (`"type": "forecast"`) | MIT | см. ниже |
-| [calendar_monthly](https://github.com/KirAsh4/calendar_monthly) | текущий месяц. Тёмный и в светлой теме | MIT | ничего |
-| [MMM-CountDown](https://github.com/boazarad/MMM-CountDown) | сколько осталось до даты | MIT | ничего |
+| [MMM-APOD](https://github.com/grenagit/MMM-APOD) | астрономическую картинку дня NASA с названием (на английском) и автором | MIT | см. ниже |
+| [MMM-SolarPicture](https://github.com/grenagit/MMM-SolarPicture) | Солнце, каким его недавно снял спутник NASA | MIT | см. ниже |
+| `weather` (MagicMirror² 2.33.0) | погоду сейчас или прогноз (`"type": "forecast"`) | MIT | см. ниже |
 | [MMM-WiFiPassword](https://github.com/TeraTech/MMM-WiFiPassword) | QR-код, чтобы гости подключились к Wi-Fi. Подписи «Network» и «Password» только на английском | MIT | ничего |
-| [MMM-WeeklySchedule](https://github.com/pinsdorf/MMM-WeeklySchedule) | строки на сегодня из расписания на неделю. Его собственные тексты не переведены на русский | MIT | ничего |
 | [MMM-MCHF-Luna](https://github.com/FoggEyez/MMM-MCHF-Luna) | как сейчас освещена Луна. Только на английском, тёмный и в светлой теме | MIT, снимок NASA | ничего |
 
 **weather** каждые 10 минут отправляет широту и долготу из своих настроек на `api.open-meteo.com`; этот сервер видит и ваш
@@ -41,6 +38,15 @@ IP-адрес. Сам модуль не определяет, где вы, и н
 Ещё он спрашивает у `api.bigdatacloud.net` название места по тем же координатам. Этот сайт не отмечайте: погода работает и без
 него. [Open-Meteo](https://open-meteo.com/) не требует ключа и бесплатен для некоммерческого использования, данные под CC BY 4.0.
 Модуль взят из MagicMirror² 2.33.0, потому что новому нужна серверная часть; остальные погодные службы не взяты.
+
+**MMM-APOD** запрашивает картинку дня у `science.nasa.gov` при загрузке карточки и каждые 6 часов, а саму картинку (до 2 МБ
+примерно) берёт с `assets.science.nasa.gov`. Ключ не нужен. Снимки самого NASA можно использовать свободно. Многие другие
+принадлежат автору, указанному под картинкой: смотреть их можно, а перед публикацией спросите автора. Настройка
+`"retryDelay": 600000` из `catalog.json` важна: без неё модуль при отсутствии связи повторяет запрос каждые 2,5 секунды.
+
+**MMM-SolarPicture** берёт один снимок (около 200 КБ) с `sdo.gsfc.nasa.gov` при каждой загрузке карточки. Если панель не закрывать,
+снимок не обновится. Другие цвета: `"imageType": "AIA 171"`, см. его описание. Снимки: NASA/SDO и научные группы AIA, EVE и HMI.
+В обоих случаях NASA видит ваш IP-адрес. NASA не рекомендует и не поддерживает Flingport.
 
 **MMM-WiFiPassword** хранит пароль в настройках открытым текстом и показывает его на карточке (`"showPassword": false` убирает
 текст, но в QR-коде пароль остаётся). Если в имени сети или пароле есть `\ ; , : "`, QR-код может не сработать.
@@ -64,8 +70,9 @@ IP-адрес. Сам модуль не определяет, где вы, и н
 
 | Модуль | Итог | Почему или что нужно |
 |---|---|---|
-| MMM-WiFiPassword, MMM-WeeklySchedule, calendar_monthly, MMM-CountDown | работает | есть в `examples/` |
-| [MMM-RAIN-MAP](https://github.com/jalibu/MMM-RAIN-MAP) | работает | сайты карты и RainViewer |
+| MMM-WiFiPassword | работает | есть в `examples/` |
+| clock, compliments (из самого MagicMirror²), MMM-WeeklySchedule, calendar_monthly, MMM-CountDown | работает | clock и compliments в подсчёт не вошли |
+| [MMM-RAIN-MAP](https://github.com/jalibu/MMM-RAIN-MAP) | работает | сайты карты и RainViewer. Сервер карты по умолчанию не разрешает использование в приложениях без согласия, а модуль скрывает обязательные подписи карты и радара |
 | [MMM-EyeCandy](https://github.com/mykle1/MMM-EyeCandy) | работает | сайт media.giphy.com |
 | MMM-Globe | работает | сайты Google Fonts; без них другой шрифт |
 | MMM-AlarmClock | работает | сам сигнал не проверяли |

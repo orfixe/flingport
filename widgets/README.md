@@ -24,13 +24,10 @@ All are in `examples/`, unmodified, with their licence and a `SOURCE.md` (reposi
 
 | Module | Shows | Licence | Sends over the network |
 |---|---|---|---|
-| `clock` (MagicMirror² 2.38.0) | time and date; also an analog face, sun and moon times | MIT | nothing |
-| `compliments` (2.38.0) | a line of text by time of day. Its own lines are flirty English ones; `catalog.json` has neutral ones | MIT | nothing, unless you set `remoteFile` |
-| `weather` (2.33.0) | the weather now, or a forecast with `"type": "forecast"` | MIT | see below |
-| [calendar_monthly](https://github.com/KirAsh4/calendar_monthly) | this month. Dark in the light theme too | MIT | nothing |
-| [MMM-CountDown](https://github.com/boazarad/MMM-CountDown) | time left until a date | MIT | nothing |
+| [MMM-APOD](https://github.com/grenagit/MMM-APOD) | NASA's Astronomy Picture of the Day, with its title (English) and its author | MIT | see below |
+| [MMM-SolarPicture](https://github.com/grenagit/MMM-SolarPicture) | the Sun as a NASA satellite saw it a short while ago | MIT | see below |
+| `weather` (MagicMirror² 2.33.0) | the weather now, or a forecast with `"type": "forecast"` | MIT | see below |
 | [MMM-WiFiPassword](https://github.com/TeraTech/MMM-WiFiPassword) | a QR code for guests to join the Wi-Fi. The labels "Network" and "Password" are English only | MIT | nothing |
-| [MMM-WeeklySchedule](https://github.com/pinsdorf/MMM-WeeklySchedule) | today's lines of a weekly timetable. Its own texts have no Russian | MIT | nothing |
 | [MMM-MCHF-Luna](https://github.com/FoggEyez/MMM-MCHF-Luna) | the Moon as it is lit now. English only, dark in the light theme too | MIT, NASA image | nothing |
 
 **weather** sends the latitude and longitude from its settings to `api.open-meteo.com` every 10 minutes, and that server also sees
@@ -41,6 +38,15 @@ your IP address. It does not find out where you are and does not take a city nam
 It also asks `api.bigdatacloud.net` for the name of the place, with the same coordinates. Leave that site off: the weather works
 without it. [Open-Meteo](https://open-meteo.com/) needs no key, is free for non-commercial use, and its data is CC BY 4.0. It is
 the version from MagicMirror² 2.33.0 because the newer one needs a server part; the other weather services are left out.
+
+**MMM-APOD** asks `science.nasa.gov` for the picture of the day when the card loads and every 6 hours, and gets the picture (up to
+about 2 MB) from `assets.science.nasa.gov`. No key. NASA's own pictures are free to use. Many others belong to the photographer named
+under the picture: looking at them is fine, but ask the author before you publish one. `"retryDelay": 600000` in `catalog.json`
+matters: without it the module asks again every 2.5 seconds while there is no connection.
+
+**MMM-SolarPicture** gets one picture (about 200 KB) from `sdo.gsfc.nasa.gov` each time the card loads. A panel that stays open
+keeps showing that one. Other colours: `"imageType": "AIA 171"`, see its README. Courtesy of NASA/SDO and the AIA, EVE, and HMI
+science teams. NASA sees your IP address with both modules, and does not endorse Flingport.
 
 **MMM-WiFiPassword** keeps the password as plain text in its settings and shows it on the card (`"showPassword": false` hides the
 text, the QR code still holds it). A name or password with `\ ; , : "` in it may give a QR code that does not work.
@@ -64,8 +70,9 @@ With 16 random modules this is a rough estimate.
 
 | Module | Result | Why, or what it needs |
 |---|---|---|
-| MMM-WiFiPassword, MMM-WeeklySchedule, calendar_monthly, MMM-CountDown | works | in `examples/` |
-| [MMM-RAIN-MAP](https://github.com/jalibu/MMM-RAIN-MAP) | works | sites: the map and RainViewer |
+| MMM-WiFiPassword | works | in `examples/` |
+| clock, compliments (MagicMirror²'s own), MMM-WeeklySchedule, calendar_monthly, MMM-CountDown | works | clock and compliments are not counted above |
+| [MMM-RAIN-MAP](https://github.com/jalibu/MMM-RAIN-MAP) | works | sites: the map and RainViewer. Its default map server does not allow use in apps without consent, and the module hides the credits that map and radar require |
 | [MMM-EyeCandy](https://github.com/mykle1/MMM-EyeCandy) | works | site: media.giphy.com |
 | MMM-Globe | works | Google Fonts sites; without them another font |
 | MMM-AlarmClock | works | the alarm sound was not tried |

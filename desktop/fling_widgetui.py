@@ -30,11 +30,10 @@ import fling_widgets as W
 
 F = None          # the fling_app module (bind)
 
-NAMES = {"clock": ("Часы", "Clock"), "MMM-FlingportKeys": ("Быстрые кнопки", "Quick keys"),
+NAMES = {"MMM-FlingportKeys": ("Быстрые кнопки", "Quick keys"),
          "MMM-FlingportClimate": ("Климат", "Climate"), "weather": ("Погода", "Weather"),
-         "compliments": ("Комплименты", "Compliments"), "calendar_monthly": ("Календарь на месяц", "Month calendar"),
-         "MMM-CountDown": ("Обратный отсчёт", "Countdown"), "MMM-WiFiPassword": ("Wi-Fi для гостей", "Wi-Fi for guests"),
-         "MMM-WeeklySchedule": ("Расписание на неделю", "Weekly schedule"), "MMM-MCHF-Luna": ("Луна сейчас", "The Moon now")}
+         "MMM-APOD": ("Астрофото дня", "Astronomy picture of the day"), "MMM-SolarPicture": ("Солнце сейчас", "The Sun now"),
+         "MMM-WiFiPassword": ("Wi-Fi для гостей", "Wi-Fi for guests"), "MMM-MCHF-Luna": ("Луна сейчас", "The Moon now")}
 PERMISSION_TEXT = {
     "state": "Видеть, что играет на ТВ, его название и громкость",
     "keys": "Нажимать кнопки пульта",
