@@ -293,6 +293,13 @@ final class Samsung {
     /** On `io`. `asked`: a key or the screen asked for it now (a short wait is enough). */
     private void openIfNeeded(String h, boolean asked) {
         long t = now();
+        if (KeyVault.broken(ctx)) {                      // without its token the TV would ask about a new device
+            closeNow();
+            host = h;
+            refused = true;
+            l.onSamsung("denied", KeyVault.Unavailable.message());
+            return;
+        }
         if (h.equals(host) && ws != null) {
             // up, or the TV is still answering: leave it. With a token the answer comes in a
             // fraction of a second; a link silent for 8 s is dead. Without one the TV shows
@@ -319,6 +326,10 @@ final class Samsung {
                 else openNow(h, true, 12000);
             }
         } catch (Exception e) {
+            if (String.valueOf(e.getMessage()).contains("certificate changed")) {   // another TV at this address? Then it starts afresh
+                JSONObject i = info(h, 1500);
+                if (i != null) remember(i);
+            }
             failed(h, e);
             l.onSamsung("offline", L.t("ТВ не отвечает — он выключен или в другой сети."));
         }
@@ -347,7 +358,8 @@ final class Samsung {
         String name = Base64.encodeToString("Fling (Android)".getBytes(StandardCharsets.UTF_8), Base64.NO_WRAP);
         String q = "name=" + java.net.URLEncoder.encode(name, "UTF-8");
         String tok = token(h);
-        if (tok != null && !Tls.pinned(h, WS_TLS)) {          // no certificate known at this address: whose TV is it?
+        // no certificate known at this address, or no token: whose TV is it? (one with a token may have moved here)
+        if (tok == null ? hasTokens(ctx) : !Tls.pinned(h, WS_TLS)) {
             JSONObject i = info(h, 1500);
             if (i != null) { remember(i); tok = token(h); }
         }

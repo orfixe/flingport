@@ -187,10 +187,15 @@ final class WebOs implements TvLink {
         return k.isEmpty() ? null : k;
     }
 
-    /** No certificate is known at this address, so the key would go to whatever answers: ask the TV
-     *  for its id first. No answer: the address is all there is. */
+    /** No certificate is known at this address, so the key would go to whatever answers; or there is no
+     *  key, and a TV that gave one may have moved here: ask the TV for its id first. No answer: the
+     *  address is all there is. */
     private void whoseTv(String h) {
-        if (clientKey(h) == null || Tls.pinned(h, TLS_PORT)) return;
+        boolean any = KeyVault.read(ctx, false, b -> {
+            for (KeyBook.Tv t : b.tvs) if (!t.lg.isEmpty()) return true;
+            return false;
+        });
+        if (!any || clientKey(h) != null && Tls.pinned(h, TLS_PORT)) return;
         String[] found = ssdp(h, 1200).get(h);
         JSONObject i = found == null ? null : describe(h, found);
         if (i != null) remember(i);
@@ -378,6 +383,12 @@ final class WebOs implements TvLink {
         if (!again && h.equals(failedHost) && SystemClock.elapsedRealtime() - failedAt < 3000) return;
         closeNow();
         host = h;
+        if (KeyVault.broken(ctx)) {                         // without its key the TV would ask about a new device
+            failedHost = h;
+            failedAt = SystemClock.elapsedRealtime();
+            l.onLink(this, "denied", KeyVault.Unavailable.message());
+            return;
+        }
         Samsung.Ws w = null;
         try {
             whoseTv(h);
