@@ -127,7 +127,7 @@ class CastTabTest(unittest.TestCase):
         return {"url": URL, "title": "Demo video", "browser": "Chrome", "media": media, "at": time.monotonic()}
 
     def cast_tab(self, media):
-        st = types.SimpleNamespace(browser_tab=self.tab(media), cast=mock.Mock(),
+        st = types.SimpleNamespace(ip="192.0.2.20", browser_tab=self.tab(media), cast=mock.Mock(),
                                    bg=lambda fn, done: done(fn(), None))
         A.State.cast_tab(st)
         return st.cast.call_args

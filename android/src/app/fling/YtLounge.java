@@ -44,6 +44,16 @@ final class YtLounge {
         return id;
     }
 
+    /** The link is one TV's: the one chosen when its code was typed (its address, or its name after a
+     *  new address). Linked before Flingport kept that: taken for any. */
+    static boolean here(String tv, String tvName, String host, String name) {
+        return tv == null || tv.equals(host) || tvName != null && tvName.equals(name);
+    }
+
+    boolean here(String host, String name) { return here(prefs.getString("tv", null), prefs.getString("tv_name", null), host, name); }
+
+    void linkedOn(String host, String name) { prefs.edit().putString("tv", host).putString("tv_name", name).apply(); }
+
     /** The code the TV shows in YouTube → Settings → Link with TV code (spaces allowed). */
     synchronized void pair(String code) throws IOException {
         String digits = code.replaceAll("\\D", "");
@@ -59,7 +69,7 @@ final class YtLounge {
         sid = null;
     }
 
-    void forget() { prefs.edit().remove("screen").remove("token").remove("name").apply(); sid = null; }
+    void forget() { prefs.edit().remove("screen").remove("token").remove("name").remove("tv").remove("tv_name").apply(); sid = null; }
 
     private void refreshToken() throws IOException {
         String body = post(API + "/pairing/get_lounge_token_batch", form("screen_ids", prefs.getString("screen", "")));

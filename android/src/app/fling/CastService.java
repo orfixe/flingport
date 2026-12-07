@@ -118,7 +118,7 @@ public class CastService extends Service implements Cast.Listener {
         startForeground();
         if (h == null) { stopSelf(); return START_NOT_STICKY; }
         if (!h.equals(host)) {
-            if (host != null) cast.disconnect();
+            if (host != null) cast.leave();
             host = h;
             st = null;
             cast.connect(h);

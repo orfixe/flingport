@@ -690,9 +690,13 @@ class ATV(QObject):
     voice = pyqtSignal(bool)
     volume = pyqtSignal(object)      # {"level", "max", "muted"} as the TV reports it | None
     volume_walked = pyqtSignal()     # set_volume's walk is over, whether it got there or not
+    _event = pyqtSignal(str, str, object)   # signal name, the TV it is about, arguments (see _tell)
 
     def __init__(self):
         super().__init__()
+        self._target = None           # the chosen TV ("": one without this remote), None: not said yet
+        self._event.connect(self._deliver)
+        self._attempt = None          # the connect step being waited for (_give_up cancels it)
         self._vol_task = None
         self.loop = asyncio.new_event_loop()
         threading.Thread(target=self.loop.run_forever, daemon=True).start()
@@ -722,6 +726,51 @@ class ATV(QObject):
                     atv.error.emit("ТВ не открывает это приложение через пульт. С ADB оно откроется: «Подключение ТВ…».")
         logging.getLogger("androidtvremote2").addHandler(Refusals(logging.ERROR))
 
+    def _left(self, host) -> bool:
+        """Another TV was chosen since: `host` gets nothing more and says nothing more."""
+        return self._target is not None and host != self._target
+
+    def _tell(self, name, host, *args):
+        """Emit the signal `name` about `host` on the Qt thread, unless another TV is chosen by
+        the time it gets there: the last TV's volume or error is not the new one's."""
+        self._event.emit(name, host or "", args)
+
+    def _deliver(self, name, host, args):
+        if not self._left(host):
+            getattr(self, name).emit(*args)
+
+    def _give_up(self):
+        """On self.loop: a connect in progress ends now, without a verdict."""
+        self._gen += 1
+        if self._attempt:
+            self._attempt.cancel()
+
+    def switch(self, host):
+        """Another TV was chosen (None: one without this remote). The last one's session, pairing,
+        voice search and volume walk end here, also a connect still waiting for an answer."""
+        self._target = host = host or ""
+
+        async def run():
+            if self.remote is None or self.host == host:
+                return
+            self._give_up()
+            if self._vol_task:
+                self._vol_task.cancel()
+            rec, self._rec = self._rec, None
+            stream, self._voice_stream = self._voice_stream, None
+            if rec:
+                rec.stop()
+            if stream:
+                try:
+                    stream.end()
+                except Exception as e:
+                    print("remote: voice:", e, flush=True)
+            if rec or stream:
+                self.voice.emit(False)
+            r, self.remote, self.connected = self.remote, None, False
+            r.disconnect()
+        self._go(run())
+
     def _dir(self, host):
         d = os.path.join(DATA, "atv", host)
         os.makedirs(d, exist_ok=True)
@@ -749,23 +798,25 @@ class ATV(QObject):
         return bool(host) and os.path.exists(os.path.join(DATA, "atv", host, "cert.pem")) \
             and not self.recently_refused(host)
 
-    def _go(self, coro):
+    def _go(self, coro, host=None):
+        """`host`: the TV the work is for. Not self.host: by the time it fails, the next TV's
+        connect may have begun, and that one lost its pairing mark for the last one's refusal."""
         fut = asyncio.run_coroutine_threadsafe(coro, self.loop)
         def done(f):
-            e = f.exception()
+            e = None if f.cancelled() else f.exception()
             if isinstance(e, _Closed):
                 return                                # closed on purpose (quit, update, new pairing)
             if e and P.UPDATING:
                 print(f"remote: {type(e).__name__} while updating — ignored", flush=True)
                 return                                # Flingport is closing for the setup: no verdict now
             if e:
-                if type(e).__name__ == "InvalidAuth" and self.host:
+                if type(e).__name__ == "InvalidAuth" and host:
                     try:
-                        os.remove(os.path.join(DATA, "atv", self.host, "paired"))
+                        os.remove(os.path.join(DATA, "atv", host, "paired"))
                     except OSError:
                         pass
-                    self.pairing.emit("idle", "")      # the panel now shows "Pair with TV"
-                self.error.emit(self.message(e))
+                    self._tell("pairing", host, "idle", "")      # the panel now shows "Pair with TV"
+                self._tell("error", host or self.host, self.message(e))
         fut.add_done_callback(done)
         return fut
 
@@ -788,10 +839,13 @@ class ATV(QObject):
     # pairing
     def start_pairing(self, host):
         async def run():
-            self.pairing.emit("starting", "")
-            self._gen += 1                         # a connect retrying meanwhile gives up now
+            self._tell("pairing", host, "starting", "")
+            self._give_up()                        # a connect in progress or retrying ends now
+            r = None
             try:
                 async with self._lock:             # don't swap the remote under a running connect
+                    if self._left(host):
+                        return
                     if self.remote:
                         self.remote.disconnect()
                     r = self.remote = self._make(host)
@@ -799,40 +853,44 @@ class ATV(QObject):
                     self.connected = False
                 await r.async_generate_cert_if_missing()
                 await r.async_start_pairing()
-                if r is not self.remote:            # closed meanwhile (quit, update)
+                if r is not self.remote:            # closed meanwhile (quit, update, another TV)
+                    r.disconnect()                  # the code leaves that TV's screen
                     return
-                self.pairing.emit("pin", "")
+                self._tell("pairing", host, "pin", "")
             except Exception as e:
-                self.pairing.emit("failed", self.message(e))
+                if r is self.remote:                # else: cancelled, or another TV chosen
+                    self._tell("pairing", host, "failed", self.message(e))
         asyncio.run_coroutine_threadsafe(run(), self.loop)
 
     def finish_pairing(self, pin):
         async def run():
-            self.pairing.emit("verifying", "")
+            r, host = self.remote, self.host       # both may be the next TV's once the TV answers
+            self._tell("pairing", host, "verifying", "")
             try:
-                await self.remote.async_finish_pairing(pin)
-                open(os.path.join(self._dir(self.host), "paired"), "w").close()
-                self._auth_fail.pop(self.host, None)
-                self.pairing.emit("idle", "")
-                await self._connect(self.host)
+                await r.async_finish_pairing(pin)
+                open(os.path.join(self._dir(host), "paired"), "w").close()
+                self._auth_fail.pop(host, None)
+                self._tell("pairing", host, "idle", "")
+                await self._connect(host)
             except _Closed:
                 pass                               # closed meanwhile (quit, update): paired all the same
             except Exception as e:
                 if type(e).__name__ == "InvalidAuth":
-                    self.pairing.emit("failed", "Код не совпадает — посмотрите на экран ТВ ещё раз.")
+                    self._tell("pairing", host, "failed", "Код не совпадает — посмотрите на экран ТВ ещё раз.")
                 else:
-                    self.pairing.emit("failed", self.message(e))
+                    self._tell("pairing", host, "failed", self.message(e))
         asyncio.run_coroutine_threadsafe(run(), self.loop)
 
     def cancel_pairing(self):
         async def run():
-            self._gen += 1
+            host = self.host
+            self._give_up()
             async with self._lock:
-                if self.remote:
+                if self.remote and self.host == host:
                     self.remote.disconnect()
-                self.remote = None
-                self.connected = False
-            self.pairing.emit("idle", "")
+                    self.remote = None
+                    self.connected = False
+            self._tell("pairing", host, "idle", "")
         asyncio.run_coroutine_threadsafe(run(), self.loop)
 
     # session
@@ -840,6 +898,8 @@ class ATV(QObject):
         # One connect at a time: several key presses right after the TV wakes up used to
         # start parallel connects that tore down each other's half-open sessions.
         async with self._lock:
+            if self._left(host):                    # pressed for the last TV, waiting here since
+                raise _Closed()
             if self.connected and self.host == host and self.remote:
                 return
             if self.recently_refused(host):
@@ -852,19 +912,19 @@ class ATV(QObject):
             remote = self.remote = self._make(host)
             self.host = host
             # callbacks from a remote we have already replaced must not touch the live state
-            remote.add_is_on_updated_callback(lambda on: remote is self.remote and self.power.emit(on))
-            remote.add_current_app_updated_callback(lambda a: remote is self.remote and self.app.emit(a))
+            remote.add_is_on_updated_callback(lambda on: remote is self.remote and self._tell("power", host, on))
+            remote.add_current_app_updated_callback(lambda a: remote is self.remote and self._tell("app", host, a))
             # the TV pushes its own volume whenever it changes (remote, our keys, CEC) — no polling
             remote.add_volume_info_updated_callback(
-                lambda v: remote is self.remote and self.volume.emit(dict(v) if v else None))
+                lambda v: remote is self.remote and self._tell("volume", host, dict(v) if v else None))
             def avail(ok):
                 if remote is not self.remote:
                     return
                 self.connected = ok
                 if not ok:
-                    self.power.emit(None)
-                    self.app.emit(None)
-                    self.volume.emit(None)
+                    self._tell("power", host, None)
+                    self._tell("app", host, None)
+                    self._tell("volume", host, None)
             remote.add_is_available_updated_callback(avail)
             # androidtvremote2 calls any TLS error "InvalidAuth: Need to pair again". Right after
             # Flingport restarts (an update) the TV may still hold the old session and drop the first
@@ -879,10 +939,17 @@ class ATV(QObject):
                 remote.disconnect()
                 raise _Closed()
 
+            async def step(coro):                       # one _give_up can cut short
+                self._attempt = asyncio.ensure_future(coro)
+                try:
+                    await self._attempt
+                finally:
+                    self._attempt = None
+
             waits = (2, 4, 6) if self.paired(host) and not self.recently_refused(host) else ()
             for attempt in range(len(waits) + 1):
                 try:
-                    await remote.async_connect()
+                    await step(remote.async_connect())
                 except BaseException as e:
                     self.connected = False
                     if not alive():
@@ -894,7 +961,10 @@ class ATV(QObject):
                     print(f"remote: {e} — retrying in {waits[attempt]} s", flush=True)
                     self._retrying = host
                     try:
-                        await asyncio.sleep(waits[attempt])
+                        await step(asyncio.sleep(waits[attempt]))
+                    except asyncio.CancelledError:
+                        if alive():                     # the caller was cancelled, not the connect
+                            raise
                     finally:
                         self._retrying = None
                     if not alive():
@@ -912,20 +982,20 @@ class ATV(QObject):
             self._auth_fail.pop(host, None)
             self.connected = True
             remote.keep_reconnecting()
-            self.power.emit(remote.is_on)
-            self.app.emit(remote.current_app)
+            self._tell("power", host, remote.is_on)
+            self._tell("app", host, remote.current_app)
             if remote.volume_info:
-                self.volume.emit(dict(remote.volume_info))
+                self._tell("volume", host, dict(remote.volume_info))
 
     def connect(self, host):
         if self.paired(host):
-            self._go(self._connect(host))
+            self._go(self._connect(host), host)
 
     def close(self, timeout: float = 2.0):
         """Close the remote session politely (quit, update), so the TV doesn't keep a
         half-open one that trips the next Flingport's first connect. Blocks up to `timeout`."""
         async def run():
-            self._gen += 1                          # a connect in progress drops its own remote
+            self._give_up()                         # a connect in progress drops its own remote
             r, self.remote, self.connected = self.remote, None, False
             if r:
                 r.disconnect()
@@ -946,7 +1016,7 @@ class ATV(QObject):
         async def run():
             await self._connect(host)
             fn(self.remote)
-        return self._go(run())
+        return self._go(run(), host)
 
     def key(self, host, code):
         self._send(host, lambda r: r.send_key_command(code))
@@ -971,7 +1041,7 @@ class ATV(QObject):
             r = self.remote
             stuck = 0
             for _ in range(200):                        # never more steps than a full scale twice
-                v = r.volume_info if r else None
+                v = r.volume_info if r and r is self.remote else None
                 if not v or v.get("level") == target:
                     return
                 before = v["level"]
@@ -995,7 +1065,7 @@ class ATV(QObject):
                 raise
             except Exception as e:
                 print("remote: volume walk:", type(e).__name__, e, flush=True)
-            self.volume_walked.emit()
+            self._tell("volume_walked", host)
         async def start():
             if self._vol_task and not self._vol_task.done():
                 self._vol_task.cancel()
@@ -1013,8 +1083,11 @@ class ATV(QObject):
         why = P.MicRecorder.available()
         async def run():
             await self._connect(host)
-            self._voice_stream = await self.remote.start_voice()
-            stream, loop = self._voice_stream, self.loop
+            stream, loop = await self.remote.start_voice(), self.loop
+            if self._left(host):                    # another TV chosen meanwhile: no microphone
+                stream.end()
+                return
+            self._voice_stream = stream
             self._rec = P.MicRecorder()
             try:
                 self._rec.start(lambda chunk: loop.call_soon_threadsafe(stream.send_chunk, chunk))
@@ -1027,7 +1100,7 @@ class ATV(QObject):
         if why:
             self.error.emit(why)
             return
-        self._go(run())
+        self._go(run(), host)
 
     def voice_stop(self):
         async def run():
@@ -1134,6 +1207,9 @@ class Lounge(QObject):
                         raise RuntimeError("код не подошёл")
                     self._save(api)
                 self.linked.emit(True, "")
+                if self._task:                        # still talks to the app linked before
+                    self._task.cancel()
+                    self._task = self.api = None
                 self.start()
             except Exception as e:
                 self.linked.emit(False, f"Не удалось связать с YouTube: {e or type(e).__name__}. "
@@ -1549,8 +1625,16 @@ class State(QObject):
         ok = lambda d: isinstance(d, dict) and isinstance(d.get("ip"), str) and _is_ipv4(d["ip"])
         devs = self.conf.get("devices")
         self.devices = [d for d in devs if ok(d)] if isinstance(devs, list) else []
+        manual = self.conf.get("manual")
+        if manual is not None:       # one unreadable entry stopped every search from showing its TVs
+            self.conf["manual"] = [d for d in manual if ok(d)] if isinstance(manual, list) else []
+        for d in (*self.devices, *(self.conf.get("manual") or [])):
+            if not isinstance(d.get("name"), str):
+                d["name"] = d["ip"]
         saved = self.conf.get("device")
         self.device = saved if ok(saved) else (self.devices[0] if self.devices else None)
+        if self.device and not isinstance(self.device.get("name"), str):
+            self.device["name"] = self.device["ip"]
         self.cast_in_flight = False
         self.scanning = False
         self.last_error = None
@@ -1562,6 +1646,7 @@ class State(QObject):
         self._refreshing = False
         self._scanned = False
         self._vol_busy = False
+        self._vol_missed = None      # the TV whose level waits for the running walk
         self._vol_timer = QTimer(singleShot=True, interval=180)
         self._vol_timer.timeout.connect(self._send_volume)
         self.atv = ATV()
@@ -1579,6 +1664,7 @@ class State(QObject):
                                            and self.atv.set_volume(self.ip, self._tv_vol_want))
         self.atv.pairing.connect(self._on_pairing)
         self.yt = {}
+        self._yt_link_tv = None      # the TV whose code is being linked
         self.bt = {}
         self.tvm = {}            # now-playing from the TV over ADB
         self._tvm_busy = False
@@ -1621,16 +1707,42 @@ class State(QObject):
     def _on_yt_linked(self, ok, msg):
         self.yt_pairing = "idle" if ok else "entry"
         self.last_error = None if ok else msg
+        if ok:
+            self.yt = {}                              # what the app linked before was playing
+            self.conf["yt_lounge_tv"] = self._yt_link_tv
+            save_conf(self.conf)
         self.changed.emit()
 
+    @property
+    def yt_here(self) -> bool:
+        """The linked YouTube app is the chosen TV's. A link is with one TV: its video used to
+        show, and pause, as the next TV's. Links from before this was kept: not known, assume so."""
+        tv, d = self.conf.get("yt_lounge_tv"), self.device or {}
+        if not isinstance(tv, dict) or not tv.get("ip"):
+            return True
+        if tv["ip"] == d.get("ip"):
+            return True
+        # the same TV under a new address, unless the old one is still in the list
+        return bool(d) and tv.get("name") == d.get("name") and tv["ip"] not in [x["ip"] for x in self.devices]
+
+    def _yt_learn(self, vid):
+        """A link whose TV isn't known, and the chosen TV itself says it plays the linked app's
+        video: it is this TV's."""
+        if vid and self.device and vid == self.yt.get("video_id") and self.lounge.is_linked \
+                and "yt_lounge_tv" not in self.conf:
+            self.conf["yt_lounge_tv"] = {"ip": self.ip, "name": self.device.get("name")}
+            save_conf(self.conf)
+
     def yt_link(self, code):
+        self._yt_link_tv = {"ip": self.ip, "name": (self.device or {}).get("name")}
         self.yt_pairing = "linking"
         self.changed.emit()
         self.lounge.pair(code)
 
     @property
     def yt_live(self):
-        return bool(self.yt.get("video_id")) and self.yt.get("state") in ("PLAYING", "PAUSED", "BUFFERING")
+        return bool(self.yt.get("video_id")) and self.yt.get("state") in ("PLAYING", "PAUSED", "BUFFERING") \
+            and self.yt_here
 
     @property
     def tvm_live(self):
@@ -1984,6 +2096,7 @@ class State(QObject):
             if d is not None and ip == self.ip:      # not the old TV's video on the one chosen since
                 d["at"] = time.monotonic()
                 self.tvm = d
+                self._yt_learn(d.get("video_id"))
                 self.changed.emit()
         self.bg(work, done)
 
@@ -2149,6 +2262,7 @@ class State(QObject):
                     self.tab = tab
                 if st is not None and ip == self.ip:
                     self.status = st
+                    self._yt_learn(st.get("content_id"))
                     self.media.observe(st)
                     if st.get("volume") is not None and not self._vol_timer.isActive() and not self._vol_busy:
                         self.volume = st["volume"]
@@ -2188,7 +2302,10 @@ class State(QObject):
                 same = [d for d in found if d["name"] == self.device["name"]
                         and (not d.get("model") or not self.device.get("model") or d["model"] == self.device["model"])]
                 if len(same) == 1:                     # the same TV under a new address (DHCP)
-                    self.device = same[0]
+                    old, self.device = self.device["ip"], same[0]
+                    rx = getattr(self, "rx", None)
+                    if rx is not None:                 # its sleep timer and scene go on
+                        rx.moved(old, self.ip)
                 else:
                     # the chosen TV didn't answer this time (asleep, off, a slow mDNS reply): keep
                     # it — its dot shows it offline — instead of quietly switching to another TV
@@ -2198,6 +2315,7 @@ class State(QObject):
                 self.device = found[0]
             self.conf.update(devices=[d for d in found if not SV.is_miracast(d)], device=self.device)
             save_conf(self.conf)
+            self.atv.switch(None if SV.is_sv(self.device) else self.ip)
             if SV.is_sv(self.device):
                 self.sv.select(self.device)
             else:
@@ -2371,8 +2489,14 @@ class State(QObject):
             return
         QTimer.singleShot(0, lambda: self.check_online(force=True))
         self.media.stop(quiet=True)       # the old TV's file server and queue end here
+        self.media._track(None)           # a link cast there: its position isn't read off this TV
         self.fastkeys_stop()              # the old TV's key session too
+        self._vol_timer.stop()            # a level chosen for the old TV, not sent yet
+        self._tv_vol_timer.stop()
+        self.cast_in_flight = False       # a cast to the old TV doesn't hold up one to this TV
+        self.atv.switch(None if SV.is_sv(d) else d["ip"])
         self.device = d
+        self.tva.switched()
         self.status = {}
         self.tvm = {}                      # now-playing, remote state and screenshots belong to the old TV
         self.tv_on = self.tv_app = None
@@ -2499,8 +2623,13 @@ class State(QObject):
             if self.devices:
                 self.select_device(self.devices[0])
             else:
+                self.atv.switch(None)
                 self.device = None
-                self.status = {}
+                self.status, self.tvm = {}, {}
+                self.tv_on = self.tv_app = self.tv_volume = self._tv_vol_want = None
+                self.tv_pairing, self.tv_pairing_msg = "idle", ""
+                self._vol_timer.stop()
+                self.sv.select(None)
                 self.conf["device"] = None
                 save_conf(self.conf)
         self.changed.emit()
@@ -2512,6 +2641,8 @@ class State(QObject):
             self._set(last_error="Телевизор не выбран — нажмите «Выбрать» внизу панели.")
             return
         def done(r, e):
+            if ip != self.ip:                         # another TV chosen meanwhile: nothing about this one
+                return
             self.last_error = str(e) if e else None
             if after:
                 after()
@@ -2578,13 +2709,19 @@ class State(QObject):
     def _yt_audio_linked(self, vid, track, tries):
         """No Cast connection in this process (catt in its own environment): the YouTube app
         linked by TV code takes the command, once it says it plays this video."""
+        if not self.yt_here:                          # linked with another TV
+            return
         if self.yt.get("video_id") == vid:
             self.lounge.command("_command", "setAudioTrack", {"videoId": vid, "audioTrackId": track})
         elif tries > 0 and self.lounge.is_linked:
             QTimer.singleShot(2000, lambda: self._yt_audio_linked(vid, track, tries - 1))
 
     def cast_tab(self, notify=False):
+        ip = self.ip
+
         def done(tab, e):
+            if ip != self.ip:                          # another TV chosen meanwhile: not meant for it
+                return
             if not tab:
                 self._set(last_error="Нет открытой страницы")
                 if notify:
@@ -2683,13 +2820,17 @@ class State(QObject):
         # volume: with ADB, set the TV's own volume, whatever plays; Cast only without it.
         if self.ip and not SV.is_sv(self.device) and self.adb_ok():
             if self._vol_busy:                       # one walk at a time: two would add their keys up
+                self._vol_missed = self.ip
                 return
             ip, v = self.ip, self.volume
             self._vol_busy = True
 
             def done(r, e):
                 self._vol_busy = False
+                missed, self._vol_missed = self._vol_missed, None
                 if ip != self.ip:
+                    if missed == self.ip:            # this TV's slider moved while the last one's walk ran
+                        self._vol_timer.start()
                     return
                 if self.volume != v or self._vol_timer.isActive():
                     self._vol_timer.start()          # the slider moved meanwhile: its last value
@@ -9029,7 +9170,7 @@ class Panel(QWidget):
             self.c_el.setText(s.elapsed_label); self.c_rem.setText(s.remaining_label)
             self.c_play.setText("Пауза / Играть" if s.cast_stuck else ("Пауза" if s.is_playing else "Играть"))
             self.c_vol.sync()
-            linked = s.lounge.is_linked
+            linked = s.lounge.is_linked and s.yt_here
             self.yt_row.setVisible(not linked and s.yt_pairing == "idle" and s.status.get("app") == "YouTube"
                                    and (s.cast_stuck or not st.get("title") or not st.get("duration")))
             self.yt_box.setVisible(not linked and s.yt_pairing in ("entry", "linking"))
@@ -10548,11 +10689,7 @@ class SetupWindow(QWidget):
         d = {"ip": ip, "name": ip, "model": "", "manual": True}
         s.devices = [x for x in s.devices if x.get("ip") != ip] + [d]
         s.conf["manual"] = [x for x in s.conf.get("manual", []) if x.get("ip") != ip] + [d]
-        s.device = d
-        s.conf["device"] = d
-        save_conf(s.conf)
-        s.atv.connect(ip)
-        s.changed.emit()
+        s.select_device(d)                               # the last TV's state and session end with it
 
     def _adb_toggle_manual(self):
         self.adb_manual.setVisible(not self.adb_manual.isVisible())
@@ -10596,6 +10733,8 @@ class SetupWindow(QWidget):
 
     def _adb_after(self, ip, st, ann):
         print(f"adb: {ip} -> {st}, announces {ann}", flush=True)
+        if ip != self.state.ip:                          # another TV chosen meanwhile: not its answer
+            return
         if st == "device":
             self._adb_go("ok")
             self.state.poll_tvm()
@@ -10692,9 +10831,11 @@ class SetupWindow(QWidget):
             return (r.stdout + r.stderr).strip()
 
         def done(out, e):
+            if ip != self.state.ip:                      # another TV chosen meanwhile: it isn't asked
+                return
             if out and "Successfully paired" in out:
                 _MDNS["at"] = -99.0                      # the connect port appears right after pairing
-                QTimer.singleShot(1200, self.adb_connect)
+                QTimer.singleShot(1200, lambda: ip == self.state.ip and self.adb_connect())
             elif out == "no-pairing-port":
                 self._adb_go("fail", "Окно с кодом на ТВ уже закрыто. На ТВ: Беспроводная отладка → "
                                      "«Подключить по коду» — и впишите новый код.")

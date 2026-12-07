@@ -62,18 +62,52 @@ final class Atv {
     private final SharedPreferences prefs;
     private final ExecutorService io = Executors.newSingleThreadExecutor();
 
-    private SSLSocket sock;
+    private volatile SSLSocket sock;
     /** The session socket closed on purpose (disconnect, a new connect): its end is no drop. */
     private volatile SSLSocket quit;
     private OutputStream out;
     private volatile boolean connected;
-    private String host;
-    private long features = F_PING | F_KEY | F_IME | F_POWER | F_VOLUME | F_APPLINK;
+    private volatile String host;
+    private static final long FEATURES = F_PING | F_KEY | F_IME | F_POWER | F_VOLUME | F_APPLINK;
+    private long features = FEATURES;
     private long imeCounter, imeField;
-    private CountDownLatch started;
     private volatile Boolean isOn;
 
-    private SSLSocket pairSock;
+    private volatile SSLSocket pairSock;
+    /** The TV whose code is being asked for: not `host`, which another connect may have changed. */
+    private String pairHost;
+
+    /** Where the events go (the screen's thread). leave() is called there too, so an event of the
+     *  TV before is never delivered after another one was chosen. */
+    java.util.concurrent.Executor ui = Runnable::run;
+    /** Bumped by leave(): work and events begun for the TV before are dropped. */
+    private volatile int tv;
+    private volatile CountDownLatch left = new CountDownLatch(1);
+    private final Dial dial = new Dial();
+
+    /** An event of the session, connect or pairing begun when the count was `n`. */
+    private void tell(int n, Runnable event) {
+        if (n == tv) ui.execute(() -> { if (n == tv) event.run(); });
+    }
+
+    /** Another TV is chosen: the last one's connect, retry and pairing end now, what waits for it is
+     *  dropped and it says nothing more. disconnect() only ends the session after what waits. */
+    void leave() {
+        tv++;
+        gen++;
+        synchronized (this) {
+            backoff = 1000;
+            if (again != null) { again.cancel(false); again = null; }
+        }
+        troubleSaid = false;
+        errorAt = 0;
+        left.countDown();
+        left = new CountDownLatch(1);
+        dial.stop();
+        Dial.close(connected ? null : sock, pairSock);      // a session not up yet; one that is ends after its last key
+        if (links != null) links.disconnect();
+        io.execute(() -> { disconnectNow(); pairSock = null; });
+    }
 
     /** A TV right after it wakes or restarts can drop the first TLS handshakes, and Android TV
      *  says "pair again" with any TLS error. For a paired TV: try again after 2, 4 and 6 s before
@@ -165,11 +199,12 @@ final class Atv {
     void adopt(String host) {
         if (sam(host)) return;
         if (host == null || paired(host) || !pairedAnywhere()) return;
+        final int n = tv;
         io.execute(() -> {
             try {
-                connectNow(host);
+                connectNow(host, n);
                 prefs.edit().putBoolean("paired_" + host, true).apply();
-                l.onPairing("idle", "");
+                tell(n, () -> l.onPairing("idle", ""));
             } catch (Exception e) {
                 disconnectNow();   // not trusted at this address (or not reachable): pairing stays manual
             }
@@ -183,15 +218,18 @@ final class Atv {
         if (k != null) { k.connect(host); return; }
         gen++;                                             // a connect retrying meanwhile gives up
         refusedAt.remove(host);
+        final int n = tv;
         io.execute(() -> {
-            l.onPairing("starting", "");
+            if (n != tv) return;
+            tell(n, () -> l.onPairing("starting", ""));
             try {
                 Tls.ensureIdentity(ctx);
                 Tls.closeQuietly(pairSock);
                 // the TV may have a new certificate: not checked against the old pin here (the code
                 // proves it), and the old pins go only once the pairing is done
-                pairSock = Tls.connectUnpinned(host, 6467, true, 8000);
-                this.host = host;
+                pairSock = dial.open(() -> Tls.connectUnpinned(host, 6467, true, 8000), () -> n == tv);
+                if (n != tv) throw new Superseded();
+                pairHost = host;
                 sendPair(outer().msg(10, new Proto.W().str(1, "atvremote").str(2, clientName())));
                 if (!recvPair().has(11)) throw new IOException("unexpected reply");
                 Proto.W enc = new Proto.W().varint(1, 3).varint(2, 6);
@@ -199,21 +237,24 @@ final class Atv {
                 if (!recvPair().has(20)) throw new IOException("unexpected reply");
                 sendPair(outer().msg(30, new Proto.W().msg(1, enc).varint(2, 1)));
                 if (!recvPair().has(31)) throw new IOException("unexpected reply");
-                l.onPairing("pin", "");
+                tell(n, () -> l.onPairing("pin", ""));
             } catch (Exception e) {
                 Tls.closeQuietly(pairSock);
                 pairSock = null;
-                l.onPairing("failed", message(e));
+                tell(n, () -> l.onPairing("failed", message(e)));
             }
         });
     }
 
     void finishPairing(String pin) {
+        final int n = tv;
         io.execute(() -> {
+            if (n != tv) return;
+            final String host = pairHost;
             byte[] pinBytes;
             try { pinBytes = hex(pin); }
-            catch (IOException e) { l.onPairing("pin", e.getMessage()); return; }   // a typo: the code on the TV still holds
-            l.onPairing("verifying", "");
+            catch (IOException e) { tell(n, () -> l.onPairing("pin", e.getMessage())); return; }   // a typo: the code on the TV still holds
+            tell(n, () -> l.onPairing("verifying", ""));
             try {
                 if (pairSock == null) throw new IOException(L.t("Сначала нажмите «Связать с ТВ»"));
                 RSAPublicKey c = Tls.clientPublic();
@@ -226,7 +267,7 @@ final class Atv {
                 h.update(pinBytes, 1, pinBytes.length - 1);
                 byte[] digest = h.digest();
                 if (digest[0] != pinBytes[0]) {             // nothing sent yet: the same code still works
-                    l.onPairing("pin", L.t("Код не совпадает — посмотрите на экран ТВ ещё раз."));
+                    tell(n, () -> l.onPairing("pin", L.t("Код не совпадает — посмотрите на экран ТВ ещё раз.")));
                     return;
                 }
                 sendPair(outer().msg(40, new Proto.W().bytes(1, digest)));
@@ -239,18 +280,19 @@ final class Atv {
                 Tls.learn(host, 6467, (X509Certificate) pairSock.getSession().getPeerCertificates()[0]);
                 Tls.closeQuietly(pairSock);
                 pairSock = null;
-                l.onPairing("idle", "");
-                connectNow(host);
+                tell(n, () -> l.onPairing("idle", ""));
+                connectNow(host, n);
             } catch (Exception e) {
                 Tls.closeQuietly(pairSock);
                 pairSock = null;
-                l.onPairing("failed", message(e));
+                tell(n, () -> l.onPairing("failed", message(e)));
             }
         });
     }
 
     void cancelPairing() {
-        io.execute(() -> { Tls.closeQuietly(pairSock); pairSock = null; l.onPairing("idle", ""); });
+        final int n = tv;
+        io.execute(() -> { Tls.closeQuietly(pairSock); pairSock = null; tell(n, () -> l.onPairing("idle", "")); });
     }
 
     private Proto.W outer() { return new Proto.W().varint(1, 2).varint(2, 200); }
@@ -279,8 +321,9 @@ final class Atv {
         TvLink k = link(host);
         if (k != null) { k.connect(host); return; }
         if (!paired(host)) return;
+        final int n = tv;
         io.execute(() -> {
-            try { connectNow(host); } catch (Exception e) { failedInBackground(host, e); }
+            try { connectNow(host, n); } catch (Exception e) { failedInBackground(host, n, e); }
         });
     }
 
@@ -293,9 +336,10 @@ final class Atv {
         refusedAt.remove(host);
         synchronized (this) { backoff = 1000; if (again != null) again.cancel(false); }
         troubleSaid = false;
+        final int n = tv;
         io.execute(() -> {
             disconnectNow();
-            try { connectNow(host); } catch (Exception e) { failedInBackground(host, e); }
+            try { connectNow(host, n); } catch (Exception e) { failedInBackground(host, n, e); }
         });
     }
 
@@ -319,19 +363,19 @@ final class Atv {
 
     /** A connect nobody pressed for failed: the TV away is only status; the TV refusing is said
      *  once (with "Повторить" / "Связать заново"); then it is tried again later. */
-    private void failedInBackground(String host, Exception e) {
-        if (e instanceof Superseded) return;
+    private void failedInBackground(String host, int n, Exception e) {
+        if (n != tv || e instanceof Superseded) return;
         Diag.log("atv", "connect " + host + ": " + e);
         if (e instanceof javax.net.ssl.SSLException) {
-            if (!troubleSaid || e instanceof Distrusted) l.onTrouble(message(e));
+            if (!troubleSaid || e instanceof Distrusted) tell(n, () -> l.onTrouble(message(e)));
             troubleSaid = true;
-        } else l.onOffline(message(e));
-        if (!(e instanceof Distrusted)) again(host);
+        } else tell(n, () -> l.onOffline(message(e)));
+        if (!(e instanceof Distrusted)) again(host, n);
     }
 
     /** The next try after a drop or a failed connect, while the app is on screen. */
-    private synchronized void again(String host) {
-        if (!foreground || host == null || sam(host) || !paired(host)) return;
+    private synchronized void again(String host, int n) {
+        if (n != tv || !foreground || host == null || sam(host) || !paired(host)) return;
         if (again != null && !again.isDone()) return;
         final int g = gen;
         final long wait = backoff;
@@ -339,17 +383,19 @@ final class Atv {
         Diag.log("atv", "reconnecting to " + host + " in " + wait / 1000.0 + " s");
         again = timer.schedule(() -> io.execute(() -> {
             if (g != gen || !foreground || connected && host.equals(this.host)) return;
-            try { connectNow(host); } catch (Exception e) { failedInBackground(host, e); }
+            try { connectNow(host, n); } catch (Exception e) { failedInBackground(host, n, e); }
         }), wait, TimeUnit.MILLISECONDS);
     }
 
-    private void connectNow(String host) throws Exception {
+    /** `n`: the count of chosen TVs when this was asked for (see leave()). */
+    private void connectNow(String host, int n) throws Exception {
         if (connected && host.equals(this.host)) return;
+        if (n != tv) throw new Superseded();
         final int g = gen;
         long[] waits = paired(host) && !recentlyRefused(host) ? RETRY_MS : new long[0];
         for (int i = 0; ; i++) {
             try {
-                connectOnce(host);
+                connectOnce(host, n);
                 refusedAt.remove(host);
                 rejected.remove(host);
                 troubleSaid = false;
@@ -366,13 +412,14 @@ final class Atv {
                         prefs.edit().remove("paired_" + host).apply();
                         rejected.remove(host);
                         Diag.log("atv", host + " rejects this phone's certificate: pairing mark removed");
-                        l.onPairing("idle", "");
+                        tell(n, () -> l.onPairing("idle", ""));
                         throw new Distrusted(e);
                     }
                     throw e;                                // the pairing stays: tried again later
                 }
                 Diag.log("atv", "TLS refused by " + host + " (" + e.getMessage() + "), retrying in " + waits[i] / 1000 + " s");
-                Thread.sleep(waits[i]);
+                //noinspection ResultOfMethodCallIgnored
+                left.await(waits[i], TimeUnit.MILLISECONDS);   // cut short by leave()
                 if (g != gen) throw new Superseded();
             }
         }
@@ -399,21 +446,27 @@ final class Atv {
         return r[1] >= 3 && now - r[0] > DISTRUST_MS;
     }
 
-    private void connectOnce(String host) throws Exception {
+    private void connectOnce(String host, int n) throws Exception {
         disconnectNow();
         Tls.ensureIdentity(ctx);
         this.host = host;
-        vol = null;                                          // the last TV's level isn't this one's
-        sock = Tls.connect(host, 6466, true, 8000);
+        vol = null;                                          // the last TV's level isn't this one's,
+        isOn = null;
+        features = FEATURES;                                 // nor what it can do, nor its text field's number
+        imeCounter = imeField = 0;
+        sock = dial.open(() -> Tls.connect(host, 6466, true, 8000), () -> n == tv);
+        if (n != tv) { disconnectNow(); throw new Superseded(); }
         out = new BufferedOutputStream(sock.getOutputStream());
-        final CountDownLatch st = started = new CountDownLatch(1);
+        final CountDownLatch st = new CountDownLatch(1);
         final boolean[] closedEarly = new boolean[1];
         final Exception[] why = new Exception[1];
         final SSLSocket s = sock;
-        Thread t = new Thread(() -> readLoop(s, st, closedEarly, why), "atv-read");
+        Thread t = new Thread(() -> readLoop(s, host, n, st, closedEarly, why), "atv-read");
         t.setDaemon(true);
         t.start();
-        if (!st.await(16, TimeUnit.SECONDS)) {
+        boolean answered = st.await(16, TimeUnit.SECONDS);
+        if (n != tv) { disconnectNow(); throw new Superseded(); }
+        if (!answered) {
             disconnectNow();
             throw new IOException(L.t("ТВ не отвечает."));
         }
@@ -442,14 +495,16 @@ final class Atv {
         io.execute(this::disconnectNow);
     }
 
-    private void readLoop(SSLSocket s, CountDownLatch st, boolean[] closedEarly, Exception[] why) {
+    private void readLoop(SSLSocket s, String host, int tvNo, CountDownLatch st, boolean[] closedEarly, Exception[] why) {
         try {
             InputStream in = s.getInputStream();
             while (true) {
                 long n = Proto.readVarint(in);
                 if (n < 0) break;
                 if (n > MAX_FRAME) break;   // garbage or hostile peer: drop the session, don't OOM
-                handle(new Proto.R(Proto.readFully(in, (int) n)));
+                Proto.R m = new Proto.R(Proto.readFully(in, (int) n));
+                if (s != sock) break;       // a newer session is up: this one's last words aren't about it
+                handle(m, tvNo, st);
             }
         } catch (Exception e) {
             why[0] = e;
@@ -464,12 +519,11 @@ final class Atv {
                 connected = false;
                 vol = null;
                 isOn = null;
-                l.onPower(null);
-                l.onApp(null);
+                tell(tvNo, () -> { l.onPower(null); l.onApp(null); });
             }
             // the TV dropped a working session (its remote service restarted, it slept and woke):
             // back by itself, not at the next key press
-            if (!mine && !early && host != null) again(host);
+            if (!mine && !early) again(host, tvNo);
         }
     }
 
@@ -480,7 +534,7 @@ final class Atv {
         out.flush();
     }
 
-    private void handle(Proto.R m) throws IOException {
+    private void handle(Proto.R m, int tvNo, CountDownLatch started) throws IOException {
         Proto.R c = m.msg(1);
         if (c != null) {
             Long sup = c.varint(1);
@@ -506,9 +560,10 @@ final class Atv {
         Proto.R st = m.msg(40);
         if (st != null) {
             Long v = st.varint(1);
-            isOn = v != null && v != 0;
-            l.onPower(isOn);
-            if (started != null) started.countDown();
+            final boolean on = v != null && v != 0;
+            isOn = on;
+            tell(tvNo, () -> l.onPower(on));
+            started.countDown();
         }
         // RemoteSetVolumeLevel: player_model 3, volume_max 6, volume_level 7, volume_muted 8
         Proto.R sv = m.msg(50);
@@ -516,7 +571,7 @@ final class Atv {
             Long mx = sv.varint(6), lv = sv.varint(7), mu = sv.varint(8);
             if (mx != null && mx > 0 && mx <= 1000) {
                 vol = new int[]{(int) Math.max(0, Math.min(mx, lv == null ? 0 : lv)), (int) (long) mx, mu != null && mu != 0 ? 1 : 0};
-                l.onVolume();
+                tell(tvNo, l::onVolume);
             }
         }
         Proto.R ime = m.msg(20);
@@ -528,7 +583,7 @@ final class Atv {
                 Long ac = app.varint(1);                          // RemoteAppInfo.counter: the TV's IME counter for edits
                 if (ac != null && ac != 0) imeCounter = ac;
                 String pkg = app.str(12);
-                l.onApp(pkg == null || pkg.isEmpty() ? null : pkg);
+                tell(tvNo, () -> l.onApp(pkg == null || pkg.isEmpty() ? null : pkg));
             }
         }
         Proto.R batch = m.msg(21);
@@ -556,6 +611,7 @@ final class Atv {
             l.onError(L.t("Телевизор больше не доверяет этому телефону — свяжите его с ТВ заново."));
             return;
         }
+        final int n = tv;
         final long t0 = SystemClock.elapsedRealtime();
         if (stale && pending.get() >= MAX_PENDING) { Diag.log("atv", "key dropped: 3 keys wait already"); return; }
         if (stale) pending.incrementAndGet();
@@ -563,17 +619,17 @@ final class Atv {
             if (stale) pending.decrementAndGet();
             try {
                 if (stale && SystemClock.elapsedRealtime() - t0 > KEY_STALE_MS) { Diag.log("atv", "key dropped: pressed over 2 s ago"); return; }
-                connectNow(host);
+                connectNow(host, n);
                 if (stale && SystemClock.elapsedRealtime() - t0 > KEY_STALE_MS) { Diag.log("atv", "key dropped: sent after reconnect would be late"); return; }
                 body.run();
             } catch (Exception e) {
                 disconnectNow();
-                if (e instanceof Superseded) return;
+                if (n != tv || e instanceof Superseded) return;
                 Diag.log("atv", "send to " + host + ": " + e);
                 long now = SystemClock.elapsedRealtime();
-                if (now - errorAt > 3000) l.onError(message(e));   // a burst of keys: one message
+                if (now - errorAt > 3000) tell(n, () -> l.onError(message(e)));   // a burst of keys: one message
                 errorAt = now;
-                if (!(e instanceof Distrusted)) again(host);
+                if (!(e instanceof Distrusted)) again(host, n);
             }
         });
     }
@@ -607,9 +663,10 @@ final class Atv {
     void powerOff(String host, Runnable done) {
         TvLink k = link(host);
         if (k != null) { k.powerOff(host); done.run(); return; }       // the sleep timer: the TV is on if it answers
+        final int n = tv;
         io.execute(() -> {
             try {
-                connectNow(host);   // returns after the TV has reported its power state
+                connectNow(host, n);   // returns after the TV has reported its power state
                 if (Boolean.TRUE.equals(isOn)) send(new Proto.W().msg(10, new Proto.W().varint(1, POWER).varint(2, 3)).out());
             } catch (Exception e) {
                 disconnectNow();
