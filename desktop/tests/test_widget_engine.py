@@ -74,6 +74,10 @@ class Attacks:
         d = self.run_mode("hang")
         self.assertEqual((d["problem"], d["other_alive"]), ("hung", True))
 
+    def test_pages_come_back_after_the_browser_was_let_go(self):
+        d = self.run_mode("again")
+        self.assertEqual((d["result"], d["problem"]), (2, None))
+
 
 @unittest.skipUnless(has_webview2(), "no WebView2 runtime or loader")
 class WebView2Test(Attacks, unittest.TestCase):
