@@ -42,6 +42,8 @@ public actor ATVRemoteClient {
     /// notice a host switch instead of steering the wrong TV.
     public private(set) var connectedHost: String?
     private var connection: ATVTransporting?
+    /// Port: the host `connection` goes to, from the start of its connect.
+    private var connectionHost: String?
     private var readTask: Task<Void, Never>?
     private var continuations: [UUID: AsyncStream<Event>.Continuation] = [:]
     private var activeFeatures: ATVRemoteMessage.Features
@@ -89,9 +91,8 @@ public actor ATVRemoteClient {
         let voiceRequested = enableVoice && !voiceRejectedByTV
         do {
             try await connectOnce(host: host, port: port, voice: voiceRequested)
-        } catch let error where Self.shouldRetryWithoutVoice(after: error,
-                                                            voiceRequested: voiceRequested,
-                                                            tlsEstablished: tlsEstablishedInLastConnect) {
+        } catch let error where !Task.isCancelled && Self.shouldRetryWithoutVoice(
+            after: error, voiceRequested: voiceRequested, tlsEstablished: tlsEstablishedInLastConnect) {
             ATVLog.shared.log("remote", "handshake failed with VOICE requested (\(error)); retrying without voice")
             voiceRejectedByTV = true
             try await connectOnce(host: host, port: port, voice: false)
@@ -135,8 +136,14 @@ public actor ATVRemoteClient {
             throw error
         }
         self.connection = connection
+        connectionHost = host
         do {
-            try await connection.start()
+            // Port: a connect cancelled during TCP / TLS ends now, not after start()'s own 15 s.
+            try await withTaskCancellationHandler {
+                try await connection.start()
+            } onCancel: {
+                connection.cancel()
+            }
             tlsEstablishedInLastConnect = true
             // The TV opens with RemoteConfigure → RemoteSetActive → RemoteStart;
             // handle() answers the first two and returns power state on the third.
@@ -148,6 +155,8 @@ public actor ATVRemoteClient {
                 }
                 started = try await handle(message, on: connection)
             }
+            // Port: torn down while the last message was on its way here.
+            guard self.connection === connection else { throw ATVError.superseded }
             isConnected = true
             connectedHost = host
             isOn = started ?? false
@@ -405,11 +414,19 @@ public actor ATVRemoteClient {
         }
     }
 
+    /// Ends the session, or the connect in progress, on purpose (another TV was chosen).
+    /// Port: one to `host` is kept.
+    public func disconnect(keeping host: String? = nil) {
+        if let host, connectionHost == host { return }
+        teardown(emitDisconnected: isConnected)
+    }
+
     private func teardown(emitDisconnected: Bool) {
         readTask?.cancel()
         readTask = nil
         connection?.cancel()
         connection = nil
+        connectionHost = nil
         isConnected = false
         connectedHost = nil
         currentApp = nil
