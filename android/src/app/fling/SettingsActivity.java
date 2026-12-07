@@ -341,12 +341,14 @@ public class SettingsActivity extends Activity {
         section("YouTube");
         LinearLayout c = card();
         YtLounge yt = new YtLounge(this);
-        boolean exact = "lounge".equals(prefs.getString("yt_seek", "keys")) && yt.paired();
+        boolean exact = "lounge".equals(prefs.getString("yt_seek", "keys")) && yt.paired()
+                && yt.here(prefs.getString("host", null), prefs.getString("name", null));
         LinearLayout box = ui.col();
         box.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(6));
         box.addView(ui.segmented(new String[]{L.t("Кнопками ±30 с"), L.t("Точно, по коду с ТВ")}, exact ? 1 : 0, idx -> {
             if (idx == 0) { prefs.edit().putString("yt_seek", "keys").apply(); restyle(); return; }
-            if (yt.paired()) { prefs.edit().putString("yt_seek", "lounge").apply(); restyle(); return; }
+            final String tv = prefs.getString("host", null), tvName = prefs.getString("name", null);
+            if (yt.paired() && yt.here(tv, tvName)) { prefs.edit().putString("yt_seek", "lounge").apply(); restyle(); return; }
             EditText code = ui.field("1234 5678 9012", true);
             code.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
             ui.ask(this, L.t("Подключить YouTube на ТВ"),
@@ -355,6 +357,7 @@ public class SettingsActivity extends Activity {
                     new Runnable[]{() -> new Thread(() -> {
                         try {
                             yt.pair(code.getText().toString());
+                            yt.linkedOn(tv, tvName);
                             prefs.edit().putString("yt_seek", "lounge").apply();
                             runOnUiThread(this::restyle);
                         } catch (Exception e) {
