@@ -27,7 +27,8 @@ public enum WidgetNetwork {
         guard let c = URLComponents(url: url, resolvingAgainstBaseURL: false),
               c.scheme?.lowercased() == scheme, c.host?.lowercased() == key,
               c.port == nil, c.user == nil, c.password == nil else { return nil }
-        let path = String(c.path.dropFirst())          // percent-decoded once
+        // percent-decoded once; nunjucks asks for modules/weather//current.njk
+        let path = String(c.path.replacingOccurrences(of: "/+", with: "/", options: .regularExpression).dropFirst())
         return WidgetPath.isSafe(path) ? path : nil
     }
 
