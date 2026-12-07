@@ -6,7 +6,10 @@
  *    here at all. Nothing a module changes later (String, RegExp, arrays) is used in these checks.
  * 2. Takes away <link>: rel=dns-prefetch asks the phone's DNS for any name, past the policy and the
  *    proxy, and a name can carry data. <x-link> stands in for it and loads style sheets only.
- * 3. __flingportCall / __flingportEvent over a message port that Flingport gives to this page alone. */
+ * 3. Short texts only towards Flingport: one of 200 MB would end the whole app in the web view's own
+ *    code, before Flingport sees it. (What still gets through this way: WidgetsPanel.held.)
+ * 4. __flingportCall / __flingportEvent over a message port that Flingport gives to this page alone;
+ *    a module can't get hold of the port itself. */
 (function () {
   "use strict";
   var apply = Reflect.apply, define = Object.defineProperty, own = Object.getOwnPropertyDescriptor, names = Object.getOwnPropertyNames;
@@ -119,23 +122,63 @@
   });
   customElements.define("x-link", Link);
 
+  // ------------------------------------------------------------ short texts
+
+  var LONG = 2000, str = String, get = function (on, name) { return own(on, name).get; };
+  names(console).forEach(function (k) {
+    var f = console[k];
+    if (typeof f !== "function") return;
+    console[k] = function () {
+      var a = [];
+      for (var i = 0; i < arguments.length && i < 10; i++) {
+        var v = arguments[i];
+        if (typeof v !== "number" && typeof v !== "boolean") { try { v = apply(cut, str(v), [0, LONG]); } catch (e) { v = "?"; } }
+        define(a, i, { value: v, writable: true, enumerable: true, configurable: true });
+      }
+      return apply(f, console, a);
+    };
+  });
+  var message = get(ErrorEvent.prototype, "message"), reason = get(PromiseRejectionEvent.prototype, "reason"), quiet = Event.prototype.preventDefault;
+  addEventListener("error", function (e) {
+    if (e instanceof ErrorEvent && apply(message, e, []).length > LONG) apply(quiet, e, []);
+  }, true);
+  addEventListener("unhandledrejection", function (e) {
+    var long = true;
+    try { long = str(apply(reason, e, [])).length > LONG; } catch (x) {}
+    if (long) apply(quiet, e, []);
+  }, true);
+  ["alert", "confirm", "prompt", "print"].forEach(function (k) {
+    define(window, k, { value: function () { return k === "confirm" ? false : k === "prompt" ? null : undefined; }, writable: false, configurable: false });
+  });
+
   // ------------------------------------------------------------ the bridge
 
   var json = JSON.stringify, parse = JSON.parse, port = null, wait = [], calls = new Map(), n = 0, post = MessagePort.prototype.postMessage;
-  function send(o) { var t = json(o); if (port) apply(post, port, [t]); else if (wait.length < 200) wait.push(t); }
+  var data = get(MessageEvent.prototype, "data"), ports = get(MessageEvent.prototype, "ports");
+  var onmessage = own(MessagePort.prototype, "onmessage").set, only = Event.prototype.stopImmediatePropagation;
+  var now = own(window, "event");
+  if (now && now.get) define(window, "event", { get: function () { var e = apply(now.get, window, []); return e instanceof MessageEvent ? undefined : e; }, configurable: false });
+  function send(o) {
+    var t = json(o);
+    if (t.length > 262144) return false;
+    if (port) apply(post, port, [t]); else if (wait.length < 200) wait.push(t);
+    return true;
+  }
   addEventListener("message", function took(e) {
-    if (e.data !== "flingport-port" || !e.ports || !e.ports[0]) return;
-    e.stopImmediatePropagation();
+    if (port || !(e instanceof MessageEvent) || apply(data, e, []) !== "flingport-port") return;
+    var p = apply(ports, e, [])[0];
+    if (!p) return;
+    apply(only, e, []);
     removeEventListener("message", took, true);
-    port = e.ports[0];
-    port.onmessage = function (m) {
-      var d = parse(m.data);
+    port = p;
+    apply(onmessage, port, [function (m) {
+      var d = parse(apply(data, m, []));
       if ("ping" in d) { send({ pong: d.ping, frames: window.length }); return; }
       if ("ev" in d) { var f = window.__flingportEvent; if (typeof f === "function") f(d.ev, json(d.v)); return; }
       var c = calls.get(d.i);
       calls.delete(d.i);
       if (c) { if ("e" in d) c[1](new Error(d.e)); else c[0](json(d.v === undefined ? null : d.v)); }
-    };
+    }]);
     wait.forEach(function (t) { apply(post, port, [t]); });
     wait = [];
   }, true);
@@ -144,7 +187,7 @@
       var a = {};
       try { if (args) a = typeof args === "string" ? parse(args) : args; } catch (e) { no(new Error("args")); return; }
       calls.set(++n, [ok, no]);
-      send({ i: n, m: "" + method, a: a });
+      if (!send({ i: n, m: "" + method, a: a })) { calls.delete(n); no(new Error("quota")); }
     });
   } });
   fetch("/.flingport/ready").catch(function () {});

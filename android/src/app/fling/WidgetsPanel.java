@@ -48,6 +48,9 @@ final class WidgetsPanel {
     private final Set<WidgetProvider> open = new HashSet<>();
     private boolean shown, motion;
     private String state = "null";
+    /** Widgets that don't start by themselves: Flingport crashed while they ran. Otherwise one bad widget could
+     *  end the app at every start, and Settings, where it can be removed, would be out of reach. */
+    private static Set<String> held;
     private static final Map<String, Integer> heights = new HashMap<>();   // the last fit: no jump when the screen is built again
 
     WidgetsPanel(Activity act, Ui ui, Tv tv) {
@@ -108,6 +111,10 @@ final class WidgetsPanel {
         if (on) {
             motion = ValueAnimator.areAnimatorsEnabled();
             store = new WidgetStore(dir(act));
+            if (held == null) {
+                held = new HashSet<>();
+                if (running().exists() && crashed()) for (WidgetStore.Item i : store.items) held.add(i.module);
+            }
             List<Card> old = new ArrayList<>(cards);
             cards.clear();
             box.removeAllViews();
@@ -123,8 +130,24 @@ final class WidgetsPanel {
             box.setVisibility(cards.isEmpty() ? View.GONE : View.VISIBLE);
         }
         shown = on;
+        try { if (on && !cards.isEmpty()) new java.io.FileOutputStream(running()).close(); else running().delete(); }
+        catch (IOException ignored) {}
         for (Card c : cards) c.show();
         providers();
+    }
+
+    private File running() { return new File(dir(act), "running"); }
+
+    /** The last run ended in an error, not by Force stop, an update or the like (unknown before Android 11: yes). */
+    private boolean crashed() {
+        if (android.os.Build.VERSION.SDK_INT < 30) return true;
+        for (android.app.ApplicationExitInfo x : act.getSystemService(android.app.ActivityManager.class).getHistoricalProcessExitReasons(null, 0, 10)) {
+            if (!act.getPackageName().equals(x.getProcessName())) continue;                  // a page's process
+            int r = x.getReason();
+            return r == android.app.ApplicationExitInfo.REASON_CRASH || r == android.app.ApplicationExitInfo.REASON_CRASH_NATIVE
+                    || r == android.app.ApplicationExitInfo.REASON_ANR || r == android.app.ApplicationExitInfo.REASON_LOW_MEMORY;
+        }
+        return false;
     }
 
     /** Tells the parts of the API kept elsewhere (climate) when somebody listens. */
@@ -199,11 +222,15 @@ final class WidgetsPanel {
             if (web != null) {
                 if (shown && told != motion) { told = motion; web.api.look(look()); }
                 web.show(shown);
-            } else if (shown && !starting && trouble.getVisibility() != View.VISIBLE) start();
+            } else if (shown && !starting && trouble.getVisibility() != View.VISIBLE) {
+                if (held.contains(item.module)) trouble(L.t("Flingport закрылся с ошибкой, когда виджеты работали."), L.t("Запустить"), this::start);
+                else start();
+            }
         }
 
         private void start() {
             starting = true;
+            held.remove(item.module);
             trouble.setVisibility(View.GONE);
             final WidgetStore s = store;
             final WidgetStore.Item i = item;
