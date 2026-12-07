@@ -180,6 +180,7 @@ public final class KeyVault: @unchecked Sendable {
     func importedRemote(_ host: String) -> (cert: Data, pkcs8: Data)? { locked { book.importedRemote(host) } }
     func setPaired(_ host: String, _ paired: Bool) { change { $0.setPaired(host, paired) } }
     func move(from old: String, to new: String) { change { $0.move(from: old, to: new) } }
+    func doubt(_ host: String) { change { $0.doubt(host) } }
     func pairedHere(_ host: String) { change { $0.pairedHere(host) } }
 
     func sawRemote(_ host: String, ids: [String: String], accepted: Bool) {

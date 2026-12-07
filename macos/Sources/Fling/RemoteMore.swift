@@ -144,6 +144,10 @@ enum RemoteStatusMenu {
         let scenesItem = NSMenuItem(title: tr("Scenes"), action: nil, keyEquivalent: "")
         scenesItem.submenu = scenes
 
+        // The timer turns the TV off over the remote: without one it never could (upstream PR #16).
+        // Scenes stay: casting, waking over Cast and ADB steps need no pairing.
+        guard state.tvPaired || extras.sleepDeadline != nil else { return [scenesItem] }
+
         let timer = NSMenu()
         timer.autoenablesItems = false
         for m in SleepTimerMath.choices { timer.addItem(item(tr("\(m) min")) { extras.setSleep(minutes: m) }) }
@@ -360,7 +364,7 @@ private struct SceneEditorView: View {
         let (head, tail) = st.parts
         switch st {
         case .key: return tr(head) + RemoteRU.keyName(tail ?? "") + st.repeatSuffix
-        case .cast, .text: return tr(head) + (tail ?? "")      // the person's own words: not translated
+        case .app, .cast, .text: return tr(head) + (tail ?? "")      // names and the person's own words: not translated
         default: return tr(head) + (tail.map { tr($0) } ?? "")
         }
     }

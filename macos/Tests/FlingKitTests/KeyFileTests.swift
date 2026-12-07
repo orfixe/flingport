@@ -255,6 +255,18 @@ import Testing
         #expect(book.pairedHosts == ["192.0.2.77"])
     }
 
+    @Test func aDoubtedAddressDoesntUnpairAKnownTV() {
+        var book = VaultBook()
+        book.tvs = [remoteTV("192.0.2.10", ids: ["atv": "one"]), remoteTV("192.0.2.20", ids: [:])]
+        book.doubt("192.0.2.10")
+        book.doubt("192.0.2.20")
+        #expect(book.pairedHosts.isEmpty)
+        book.sawRemote("192.0.2.77", ids: ["atv": "one"], accepted: false)
+        #expect(book.pairedHosts == ["192.0.2.77"], "recognised at its new address")
+        book.sawRemote("192.0.2.20", ids: ["atv": "two"], accepted: true)
+        #expect(book.pairedHosts == ["192.0.2.77", "192.0.2.20"], "it took this Mac after all")
+    }
+
     // MARK: import
 
     @Test func anImportAsksBeforeReplacing() {
