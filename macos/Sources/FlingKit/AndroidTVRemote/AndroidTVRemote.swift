@@ -221,6 +221,15 @@ public actor AndroidTVRemote {
         refusals[old] = nil
     }
 
+    /// Port: another TV (or the same one, renamed) answers on a paired address. It isn't taken
+    /// for paired; one key press may still find out that it trusts this Mac (`mayTry`).
+    func doubtPairing(host: String) {
+        guard store.pairedHosts().contains(host) else { return }
+        store.removePairedHost(host)
+        droppedMarks.insert(host)
+        refusals[host] = nil
+    }
+
     /// Port: ends a retry wait at once (another TV chosen, the app closing).
     public func stopReconnecting() {
         guard waitingHost != nil else { return }
