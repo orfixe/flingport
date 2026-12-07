@@ -40,9 +40,11 @@ public final class WidgetCenter: ObservableObject {
     }
 
     private func event(_ namespace: String, _ value: Any) {
-        guard let read = WidgetPermission(rawValue: namespace),
-              let text = WidgetJSON.text(WidgetScrub.value(value)) else { return }
-        for r in shownRunners where r.bridge.has(read) { r.emit(namespace, text) }
+        guard let read = WidgetPermission(rawValue: namespace) else { return }
+        let clean = WidgetScrub.value(value)
+        for r in shownRunners where r.bridge.has(read) {
+            if let text = WidgetJSON.text(r.bridge.allowed(clean)) { r.emit(namespace, text) }
+        }
     }
 
     private func updateProviders() {

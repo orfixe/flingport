@@ -102,7 +102,7 @@ private func client(_ ha: FakeHA, token: String = demoToken, temperature: String
 private func makeHub(_ provider: ClimateProvider, gap: Double = 0.2) -> ClimateHub {
     var t = ClimateHub.Times()
     t.gap = gap
-    return ClimateHub(times: t) { provider }
+    return ClimateHub(times: t, load: { provider })
 }
 
 private func code(_ body: () async throws -> Void) async -> ClimateError.Code? {
@@ -318,7 +318,7 @@ private func urlCode(_ text: String) -> ClimateError.Code? {
         var t = ClimateHub.Times()
         t.refresh = 0.05
         t.retry = 0.01
-        let hub = ClimateHub(times: t) { provider }
+        let hub = ClimateHub(times: t, load: { provider })
         await hub.opened()
         let first = await hub.get().sources[0]
         #expect(first.current == 21.8)
@@ -330,10 +330,109 @@ private func urlCode(_ text: String) -> ClimateError.Code? {
     }
 
     @Test func nothingSetUpAndAnUnreadableToken() async {
-        let none = await ClimateHub { nil }.get()
+        let none = await ClimateHub(load: { nil }).get()
         #expect(!none.configured && none.sources.isEmpty)
-        let locked = await ClimateHub { throw ClimateError(.locked) }.get()
+        let locked = await ClimateHub(load: { throw ClimateError(.locked) }).get()
         #expect(locked.configured && locked.sources[0].error == .locked)
+    }
+}
+
+// MARK: - the widgets
+
+@MainActor
+@Suite struct ClimateWidgetTests {
+    private let id = ClimateProto.sourceID(hallway)
+    private let root = FakeModule.tempFolder()
+
+    private func bridge(_ p: Set<WidgetPermission>, _ provider: WidgetProvider) -> WidgetBridge {
+        let w = InstalledWidget(module: "MMM-Demo", version: "1", permissions: p, needsServer: false, hosts: [],
+                                config: "{}", height: 0, enabled: true)
+        let b = WidgetBridge(widget: w, store: WidgetKV(file: root.appendingPathComponent("store.json")), tv: nil,
+                             provider: { $0 == "climate" ? provider : nil })
+        b.active = true
+        return b
+    }
+
+    private func object(_ r: WidgetBridge.Reply) -> [String: Any] {
+        guard case .json(let text) = r else { return [:] }
+        return WidgetJSON.object(text) ?? [:]
+    }
+
+    private func first(_ r: WidgetBridge.Reply) -> [String: Any] {
+        (object(r)["sources"] as? [[String: Any]])?.first ?? [:]
+    }
+
+    @Test func getNeedsClimateSetToChange() async throws {
+        let ha = try FakeHA([ecobee()])
+        defer { ha.server.stop() }
+        let p = ClimateWidgetProvider(hub: makeHub(try client(ha)), openSetup: {})
+        p.widgetsActive(true)
+        let full = first(await bridge([.climate, .climateSet], p).call("climate.get", "{}"))
+        #expect(full["id"] as? String == id)                       // the scrubber left it as it is
+        #expect(full["current"] as? Double == 21.8)
+        #expect(full["canSet"] as? Bool == true)
+        let viewer = bridge([.climate], p)
+        #expect(first(await viewer.call("climate.get", "{}"))["canSet"] as? Bool == false)
+        let refused = await viewer.call("climate.set", "{\"id\":\"\(id)\",\"target\":20}")
+        #expect(refused == .error(WidgetBridge.Refusal.permission))
+        #expect(ha.sent.isEmpty)
+        p.widgetsActive(false)
+    }
+
+    @Test func setAndItsErrors() async throws {
+        let ha = try FakeHA([ecobee()])
+        defer { ha.server.stop() }
+        let b = bridge([.climate, .climateSet], ClimateWidgetProvider(hub: makeHub(try client(ha)), openSetup: {}))
+        let r = object(await b.call("climate.set", "{\"id\":\"\(id)\",\"target\":23.4}"))
+        #expect(r["target"] as? Double == 23.5)
+        #expect(r["canSet"] as? Bool == true)
+        let wrong = ["{}", "{\"id\":\"\(id)\"}", "{\"id\":\"\(id)\",\"target\":\"23\"}", "{\"id\":5,\"target\":20}"]
+        for args in wrong { #expect(await b.call("climate.set", args) == .error("invalid")) }
+        #expect(await b.call("climate.set", "{\"id\":\"c000000000000\",\"target\":20}") == .error("missing"))
+        ha.state.mutate { $0.serviceStatus = 500 }
+        #expect(await b.call("climate.set", "{\"id\":\"\(id)\",\"target\":20}") == .error("refused"))
+    }
+
+    @Test func setupOpensTheWindow() async {
+        let opened = Locked(0)
+        let p = ClimateWidgetProvider(hub: ClimateHub(load: { nil }), openSetup: { opened.mutate { $0 += 1 } })
+        let b = bridge([.climate], p)
+        #expect(await b.call("climate.setup", "{}") == .json("true"))
+        #expect(opened.get() == 1)
+        #expect(await b.call("climate.get", "{}") == .json("{\"configured\":false,\"sources\":[]}"))
+    }
+
+    /// The last of quick openings and closings counts, and a reading goes out as an event.
+    @Test func activityAndEvents() async throws {
+        let ha = try FakeHA([ecobee()])
+        defer { ha.server.stop() }
+        let hub = makeHub(try client(ha))
+        let p = ClimateWidgetProvider(hub: hub, openSetup: {})
+        let events = Locked<[[String: Any]]>([])
+        p.widgetEvent = { v in events.mutate { $0.append(v as? [String: Any] ?? [:]) } }
+        for on in [true, false, true, false] { p.widgetsActive(on) }
+        _ = try await p.widgetCall("get", [:])
+        let n = ha.count
+        _ = await hub.get()
+        #expect(ha.count == n)                                     // closed: nothing more is read
+        p.widgetsActive(true)
+        _ = try await p.widgetCall("get", [:])
+        p.changed()
+        for _ in 0..<100 where events.get().isEmpty { try await Task.sleep(nanoseconds: 20_000_000) }
+        let source = (events.get().first?["sources"] as? [[String: Any]])?.first
+        #expect(source?["current"] as? Double == 21.8)
+        p.widgetsActive(false)
+    }
+
+    /// An id never looks like an address, so the bridge's scrubber can't change it.
+    @Test func idsSurviveTheScrubber() {
+        for i in 0..<500 {
+            for kind in ["ha", "shortcut"] {
+                let id = ClimateProto.sourceID("climate.demo_\(i)", kind: kind)
+                #expect(WidgetScrub.text(id) == id && id.count == 13)
+            }
+        }
+        #expect(WidgetScrub.text("c0") == "c0")
     }
 }
 
