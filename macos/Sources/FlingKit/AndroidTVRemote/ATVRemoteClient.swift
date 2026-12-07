@@ -51,7 +51,7 @@ public actor ATVRemoteClient {
     // IME counters the TV pushes when a text field is focused; text entry is a
     // no-op on the TV until these are non-zero.
     private var imeCounter: UInt64 = 0
-    private var imeFieldCounter: UInt64 = 0
+    private(set) var imeFieldCounter: UInt64 = 0
 
     // Voice session state.
     private var voiceSession: UInt64?
@@ -70,7 +70,9 @@ public actor ATVRemoteClient {
 
     init(store: ATVCertificateStore = .shared,
          enableVoice: Bool = false,
+         imeAnswerWait: TimeInterval = 0.3,
          transportFactory: TransportFactory?) {
+        self.imeAnswerWait = imeAnswerWait
         self.store = store
         self.enableVoice = enableVoice
         self.transportFactory = transportFactory
@@ -198,11 +200,11 @@ public actor ATVRemoteClient {
     /// new one. The next edit waits for that answer (at most `imeAnswerWait`): sent sooner, it
     /// would carry the old number and the TV would drop it (fast typing lost letters).
     private var imeAwaiting: UInt64?
-    static var imeAnswerWait: TimeInterval = 0.3
+    private let imeAnswerWait: TimeInterval
 
     private func waitForImeAnswer() async {
         guard let sent = imeAwaiting else { return }
-        let deadline = Date().addingTimeInterval(Self.imeAnswerWait)
+        let deadline = Date().addingTimeInterval(imeAnswerWait)
         while imeFieldCounter == sent, isConnected, Date() < deadline {
             try? await Task.sleep(nanoseconds: 5_000_000)
         }

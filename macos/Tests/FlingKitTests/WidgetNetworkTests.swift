@@ -22,6 +22,33 @@ struct WidgetNetworkTests {
         }
     }
 
+    @Test func repeatedSlashesAreOne() throws {
+        let u = try #require(URL(string: "flingwidget://\(key)/modules/weather//current.njk"))
+        #expect(WidgetNetwork.file(for: u, key: key) == "modules/weather/current.njk")
+    }
+
+    @Test func secondTryGoesOnlyToApprovedHosts() throws {
+        func target(_ to: String, site: String? = nil) throws -> URL? {
+            let q = try #require(to.addingPercentEncoding(withAllowedCharacters: .alphanumerics))
+            let u = try #require(URL(string: "flingwidget://\(site ?? key)/flingport-fetch?url=\(q)"))
+            return WidgetFetch.target(u, key: key, hosts: ["api.example.com"])
+        }
+        #expect(try target("https://api.example.com/a?b=c&d=e")?.absoluteString == "https://api.example.com/a?b=c&d=e")
+        for bad in ["http://api.example.com/", "https://other.example.com/", "https://api.example.com:8443/",
+                    "https://u:p@api.example.com/", "https://192.0.2.1/", "file:///etc/hosts", ""] {
+            #expect(try target(bad) == nil, "\(bad)")
+        }
+        #expect(try target("https://api.example.com/", site: other) == nil)
+    }
+
+    @Test func secondTryKeepsTheServersRule() {
+        #expect(WidgetFetch.readable("*", key: key))
+        #expect(WidgetFetch.readable("https://\(key).invalid", key: key))
+        for no in [nil, "", "null", "https://\(other).invalid", "https://example.com"] as [String?] {
+            #expect(!WidgetFetch.readable(no, key: key), "\(no ?? "nil")")
+        }
+    }
+
     @Test func navigationStaysInside() {
         let page = WidgetNetwork.url(key, path: "index.html")
         func ok(_ u: URL?, main: Bool = true, download: Bool = false) -> Bool {

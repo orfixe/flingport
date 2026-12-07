@@ -10,13 +10,14 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Predicate;
 
 /** One widget's calls: each is checked here, not in its page. Which widget it is comes from the
  *  object its message port belongs to; nothing in a message can change that.
  *  Plain Java: test/WidgetCheck.java. Messages:
  *    page → here  {"i":7,"m":"key","a":{"key":"HOME"}}  {"pong":3,"frames":0}
  *    here → page  {"i":7,"v":…}  {"i":7,"e":"permission"}  {"ev":"state","v":…}  {"ping":3}
- *  Errors: permission, rate, args, offline, quota, storage, unavailable, unknown. */
+ *  Errors: permission, rate, args, offline, quota, storage, unavailable, unknown; a provider has its own. */
 final class WidgetApi {
     static final int MAX_MESSAGE = 100_000, FLOOD = 300;
 
@@ -49,14 +50,16 @@ final class WidgetApi {
         @Override public String permission(String m) {
             return m.equals("get") || m.equals("setup") ? "climate" : m.equals("set") ? "climate.set" : null;
         }
-        @Override public void call(String m, Map<String, Object> args, Reply r) {
-            if (!m.equals("get")) { r.fail("unavailable"); return; }
+        @Override public void call(String m, Map<String, Object> args, Predicate<String> may, Reply r) {
+            if (m.equals("get")) r.ok(value(may)); else r.fail("unavailable");
+        }
+        @Override public Object value(Predicate<String> may) {
             Map<String, Object> v = new LinkedHashMap<>();
             v.put("configured", false);
             v.put("sources", Collections.emptyList());
-            r.ok(v);
+            return v;
         }
-        @Override public void open(java.util.function.Consumer<Object> changed) {}
+        @Override public void open(Runnable changed) {}
         @Override public void close() {}
     };
 
@@ -65,8 +68,9 @@ final class WidgetApi {
     /** In place of the one with the same name. Before the panel is first shown. */
     static void register(WidgetProvider p) { PROVIDERS.put(p.name(), p); }
 
-    static void unregister(String name) {
-        if (name.equals(NO_CLIMATE.name())) PROVIDERS.put(name, NO_CLIMATE); else PROVIDERS.remove(name);
+    /** Nothing when another one has taken its place already. */
+    static void unregister(WidgetProvider p) {
+        if (p.name().equals(NO_CLIMATE.name())) PROVIDERS.replace(p.name(), p, NO_CLIMATE); else PROVIDERS.remove(p.name(), p);
     }
 
     static Collection<WidgetProvider> providers() { return PROVIDERS.values(); }
@@ -108,9 +112,9 @@ final class WidgetApi {
     void look(String json) { out.send("{\"ev\":\"theme\",\"v\":" + json + "}"); }
     void visible(boolean on) { out.send("{\"ev\":\"visible\",\"v\":{\"visible\":" + on + "}}"); }
 
-    /** A provider's event, for those that may read it. */
-    void event(String name, Object value) {
-        if (may(name)) out.send("{\"ev\":" + json(name) + ",\"v\":" + json(WidgetRules.scrubAll(value)) + "}");
+    /** A provider's event, for those that may read it, with what this widget may know. The widgets' thread. */
+    void event(WidgetProvider p) {
+        if (may(p.name())) out.send("{\"ev\":" + json(p.name()) + ",\"v\":" + json(WidgetRules.scrubAll(p.value(this::may))) + "}");
     }
 
     private static String json(Object o) { return WebOsProto.Json.str(o); }
@@ -211,7 +215,7 @@ final class WidgetApi {
         if (need == null) { r.fail("unknown"); return; }
         if (!may(need)) { r.fail("permission"); return; }
         if (!extra.take(now) || name.equals("setup") && !setup.take(now)) { r.fail("rate"); return; }
-        p.call(name, a, new Reply() {
+        p.call(name, a, this::may, new Reply() {
             @Override public void ok(Object v) { r.ok(WidgetRules.scrubAll(v)); }
             @Override public void fail(String code) { r.fail(code); }
         });

@@ -36,6 +36,7 @@ struct RemoteModes<Arrows: View>: View {
                 page(.num) { NumbersPage(state: state) }
                 page(.media) { MediaPage(state: state) }
             }
+            .background(TVScrollArea())
         }
     }
 

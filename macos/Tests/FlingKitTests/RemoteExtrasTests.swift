@@ -58,6 +58,14 @@ private struct NoProcesses: ProcessRunning {
         #expect(FavoriteApps.load(tv: "Living room", from: d) == FavoriteApps.defaults)
     }
 
+    /// The link form upstream verified on hardware; a different one may open the browser.
+    @Test func test_apple_tv_launches_by_its_verified_link() {
+        let app = TVApp.catalog.first { $0.name == "Apple TV" }
+        #expect(app?.link == "https://tv.apple.com")
+        #expect(app?.package == "com.apple.atve.androidtv.appletv")
+        #expect(TVApp.displayName(forPackage: "com.apple.atve.androidtv.appletv") == "Apple TV")
+    }
+
     @Test func test_package_app_launches_through_market_link() {
         let a = FavoriteApp(package: "org.videolan.vlc")
         #expect(a.link == "market://launch?id=org.videolan.vlc")
