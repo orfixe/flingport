@@ -46,18 +46,47 @@ public struct WidgetFiles: Sendable {
 @MainActor
 final class WidgetSchemeHandler: NSObject, WKURLSchemeHandler {
     private let key: String, hosts: [String], files: WidgetFiles
+    private let session: URLSession
+    /// Second tries under way (WidgetFetch). One that WebKit stopped is out of here and not touched again.
+    private var asking: [ObjectIdentifier: Task<Void, Never>] = [:]
+    private static let maxAsking = 8
 
-    init(key: String, hosts: [String], files: WidgetFiles) {
+    init(key: String, hosts: [String], files: WidgetFiles, proxy: ProxyConfiguration) {
         self.key = key
         self.hosts = hosts
         self.files = files
+        session = WidgetFetch.session(proxy: proxy)
     }
 
-    // answered before it returns, so a task is never touched after `stop`
+    deinit { session.invalidateAndCancel() }
+
+    private func ask(_ target: URL, from url: URL, _ task: any WKURLSchemeTask) {
+        let id = ObjectIdentifier(task)
+        asking[id] = Task { [weak self, key, hosts, session] in
+            let got = await WidgetFetch.get(target, key: key, session: session)
+            guard let self, self.asking.removeValue(forKey: id) != nil else { return }
+            var headers = WidgetNetwork.headers(path: "", length: got?.1.count ?? 0, hosts: hosts)
+            headers[WidgetFetch.mark] = got == nil ? "0" : "1"
+            guard let response = HTTPURLResponse(url: url, statusCode: got?.0 ?? 502, httpVersion: "HTTP/1.1",
+                                                 headerFields: headers) else {
+                task.didFailWithError(URLError(.badServerResponse))
+                return
+            }
+            task.didReceive(response)
+            task.didReceive(got?.1 ?? Data())
+            task.didFinish()
+        }
+    }
+
+    // a file is answered before it returns, so its task is never touched after `stop`
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
         let method = task.request.httpMethod ?? "GET"
         guard let url = task.request.url else {
             task.didFailWithError(URLError(.badURL))
+            return
+        }
+        if method == "GET", asking.count < Self.maxAsking, let target = WidgetFetch.target(url, key: key, hosts: hosts) {
+            ask(target, from: url, task)
             return
         }
         let path = WidgetNetwork.file(for: url, key: key)
@@ -73,7 +102,9 @@ final class WidgetSchemeHandler: NSObject, WKURLSchemeHandler {
         task.didFinish()
     }
 
-    func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
+    func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {
+        asking.removeValue(forKey: ObjectIdentifier(task))?.cancel()
+    }
 }
 
 /// A web view that leaves the keyboard and the wheel to the panel: the Mac's keys keep driving
@@ -149,12 +180,15 @@ enum WidgetWeb {
         proxy.allowFailover = false
         data.proxyConfigurations = [proxy]
         c.websiteDataStore = data
-        c.setURLSchemeHandler(WidgetSchemeHandler(key: key, hosts: hosts, files: files), forURLScheme: WidgetNetwork.scheme)
+        c.setURLSchemeHandler(WidgetSchemeHandler(key: key, hosts: hosts, files: files, proxy: proxy),
+                              forURLScheme: WidgetNetwork.scheme)
         c.userContentController.add(rules)
         if let messages {
             c.userContentController.addScriptMessageHandler(messages, contentWorld: .page, name: messageName)
-            c.userContentController.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentStart,
-                                                               forMainFrameOnly: true, in: .page))
+            for s in [script, WidgetFetch.script] {
+                c.userContentController.addUserScript(WKUserScript(source: s, injectionTime: .atDocumentStart,
+                                                                   forMainFrameOnly: true, in: .page))
+            }
         }
         c.mediaTypesRequiringUserActionForPlayback = .all
         c.allowsAirPlayForMediaPlayback = false

@@ -96,12 +96,16 @@ final class WidgetStore {
 
     /** With exactly what the person approved; zip null: it comes with Flingport. The same module again:
      *  new files in the old place, with its config and data; what it may do is approved anew. */
-    void add(WidgetPackage p, byte[] zip, Collection<String> permissions, Collection<String> hosts) throws IOException {
+    void add(WidgetPackage p, byte[] zip, Collection<String> permissions, Collection<String> hosts) throws IOException { add(p, zip, permissions, hosts, WidgetCatalog.NONE); }
+
+    /** start: the config and height of a module that is new here. */
+    void add(WidgetPackage p, byte[] zip, Collection<String> permissions, Collection<String> hosts, WidgetCatalog.Entry start) throws IOException {
         Item old = find(p.name), n = new Item(p.name);
         if (old == null && items.size() >= MAX) throw new IOException("full");
         n.bundled = zip == null;
         n.site = old == null ? WidgetRules.newSite() : old.site;
-        if (old != null) { n.config = old.config; n.height = old.height; }
+        n.config = old != null ? old.config : new LinkedHashMap<>(start.config);
+        n.height = old != null ? old.height : start.height;
         for (String x : permissions) if (p.permissions.contains(x)) n.permissions.add(x);
         for (String x : hosts) n.allow(x);
         if (zip != null) write(zipFile(p.name), zip); else zipFile(p.name).delete();

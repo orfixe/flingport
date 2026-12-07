@@ -28,6 +28,10 @@ if getattr(F, "T", None) is None:
 
 class ClimateWindowTest(unittest.TestCase):
     def setUp(self):
+        # the app's translation of widgets (install_translation) isn't on here: the texts stay Russian
+        lang = mock.patch.object(F, "LANG", "ru")
+        lang.start()
+        self.addCleanup(lang.stop)
         self.ha = FakeHA([ecobee(), ecobee("climate.demo_attic", "Attic & roof"),
                           sensor("sensor.demo_t", "temperature", "20", "°C")])
         self.addCleanup(self.ha.close)

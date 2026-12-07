@@ -12,7 +12,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [0.10.10] - 2026-12-07
 
-Code name: Supernova. Nothing in it was tried on a real TV or a real thermostat: it was checked with tests, emulators and a simulated Home Assistant.
+Nothing in it was tried on a real TV or a real thermostat: it was checked with tests, emulators, a simulated Home Assistant and, without a TV, on a Windows PC and a Mac.
 
 ### Added
 - Widgets on the panel, on every platform: [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) modules in cards. Settings → Widgets adds one from a zip (PC and Mac: also from a folder), sets it up, orders, switches off and removes it. A widget reaches the TV and the internet only as far as you allow. Modules that need MagicMirror's server part (about three in four of the official list) may not work; the guide is in [widgets/](widgets/README.md). Flingport is not connected with the MagicMirror² project.
@@ -21,6 +21,7 @@ Code name: Supernova. Nothing in it was tried on a real TV or a real thermostat:
 - Settings → Keys: the pairings and keys of your TVs are kept in Flingport and found by the TV, not by its address, so a TV whose address changed or that you switch back to does not ask to confirm a new device. They can be moved to another device in a file protected by a password (`.flingkeys`).
 - Settings → Animations: as in the system, always, or off. It works at once, also when the system has animations off. With them off, the marks of something working are lit in turn instead of moving.
 - Android IR remote: 64 more TV code sets, 66 brands in all (Akai, Bush, Grundig, Hitachi, Insignia, JVC, Medion, Telefunken, Thomson, Vizio and others). Only codes recorded from at least two real remotes (Flipper-IRDB).
+- macOS: Apple TV among the apps of the remote (upstream #20).
 - PC: `FLING_PROFILE=<folder>` starts a second, separate Flingport beside the installed one, for trying a build.
 
 ### Changed
@@ -31,6 +32,8 @@ Code name: Supernova. Nothing in it was tried on a real TV or a real thermostat:
 ### Fixed
 - PC: the open panel no longer twitches every few seconds while it refreshes in the background (mostly seen with browser tabs hidden).
 - Choosing another TV ends what belonged to the last one: its connection, pairing, pending volume, typed text and late answers no longer reach the new TV. A scene and the sleep timer stay with the TV they were started on. macOS: from upstream Fling #15 and #16.
+- macOS: the Settings window opened as high as its tab bar, with no settings to see (seen on macOS 27).
+- macOS: a panel higher than the screen scrolls; its top was cut off. Over the remote's keys the wheel still moves around the TV.
 - macOS: a TV that doesn't answer no longer hangs the remote, and a dropped connection is not taken for a refused pairing (upstream #15, #16).
 - macOS: ⌘⇧C and ⌘. work in Flingport's own windows, holding a key doesn't repeat seeking, and the permission ⌘⇧C needs is offered in place (upstream #15, #17).
 - PC: one damaged scene no longer breaks the scenes menu. Android: one unreadable entry in the TV list, recent links or tiles no longer takes the others along.
