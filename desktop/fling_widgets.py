@@ -1,0 +1,940 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 orfixe and the Fling port contributors
+"""Widgets on the panel: MagicMirror² modules in a locked-down web view. This half has no Qt:
+packages, records, the files of a widget's page, its storage and the API. The web views are in
+fling_widgetui, the network rules in fling_widgetnet.
+
+On the disk (ROOT = <Flingport's data>/widgets):
+    widgets.json          the records, in the order of the cards:
+                          {"v":1,"module":"MMM-Name","config":{},"height":0,"hosts":[],
+                           "permissions":[],"enabled":true}
+    files/<key>/…         the module's own files, as they came
+    store/<key>.json      flingport.store of that widget (64 KiB)
+
+A module is untrusted code. Its page has an origin of its own (`origin`), gets only the files
+`page_file` gives it, and reaches Flingport only through `Api.call`, which checks every call
+against the record the user approved. node_helper.js is never run."""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import os
+import re
+import shutil
+import stat
+import sys
+import time
+import zipfile
+from urllib.parse import unquote, urlsplit
+
+import fling_platform as P
+
+ROOT = os.path.join(P.DATA, "widgets")
+MAX_ZIP, MAX_UNPACKED, MAX_FILES = 5 << 20, 20 << 20, 200
+MAX_STORE, MAX_CONFIG, MAX_CALL = 64 << 10, 64 << 10, 128 << 10
+MIN_H, MAX_H = 40, 400
+MAX_HOSTS = 32
+NAME_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
+PERMISSIONS = ("state", "keys", "volume", "launch", "climate", "climate.set")
+
+
+class WidgetError(Exception):
+    """A package or a setting that can't be used (Russian text; the UI translates it)."""
+
+
+class ApiError(Exception):
+    """A refused call; the page sees the code: denied · rate · bad · full · unavailable · failed."""
+
+    def __init__(self, code: str):
+        super().__init__(code)
+        self.code = code
+
+
+def assets() -> str:
+    """index.html, runtime/, vendor/ (the shared runtime) and modules/ that come with Flingport."""
+    here = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
+    return os.path.join(here, "widgets")
+
+
+def good_name(name) -> bool:
+    return isinstance(name, str) and bool(NAME_RE.fullmatch(name)) and name[-1] != "."
+
+
+def key_of(name: str) -> str:
+    """The module's folder / file name here: two names that differ only in case are one widget."""
+    return "m-" + name.lower()
+
+
+def origin(name: str) -> str:
+    """A site of its own per widget (a name that never resolves), so cookies, storage and the
+    renderer process are never shared."""
+    return "https://w" + hashlib.sha256(name.lower().encode()).hexdigest()[:24] + ".invalid"
+
+
+# ---------------------------------------------------------------- packages
+
+_TOO_BIG = "Виджет слишком большой: архив до 5 МБ, распакованный до 20 МБ и 200 файлов."
+_BAD_ZIP = "Это не zip-архив, или он повреждён."
+
+
+def _parts(name: str) -> list[str]:
+    """A path in a package → its parts; an error for anything that could leave the folder."""
+    bad = WidgetError("В архиве опасные пути, виджет не установлен.")
+    n = name.replace("\\", "/")
+    if n.startswith("/"):
+        raise bad
+    parts = [p for p in n.rstrip("/").split("/") if p not in ("", ".")]
+    for p in parts:
+        # ":" is a drive or a Windows stream; a trailing dot or space is dropped by Windows (".. " is "..")
+        if p != p.rstrip(". ") or any(ord(c) < 32 or c in '<>:"|?*' for c in p) or \
+                re.fullmatch(r"(?i)(con|prn|aux|nul|com\d|lpt\d)(\..*)?", p):
+            raise bad
+    return parts
+
+
+def read_package(path: str) -> dict[str, bytes]:
+    """{"a/b.js": bytes} of a zip or a folder, within the limits."""
+    if path.startswith(("\\\\", "//")):
+        raise WidgetError("Виджет из сетевой папки не устанавливается: скопируйте его на этот компьютер.")
+    try:
+        return _read_folder(path) if os.path.isdir(path) else _read_zip(path)
+    except OSError as e:
+        raise WidgetError("Не удалось прочитать файл: " + (e.strerror or str(e))) from e
+
+
+def _put(files: dict, seen: set, parts: list[str], data: bytes) -> None:
+    name = "/".join(parts)
+    if name.lower() in seen:
+        raise WidgetError("В архиве два файла с одним именем, виджет не установлен.")
+    seen.add(name.lower())
+    files[name] = data
+
+
+def _read_zip(path: str) -> dict[str, bytes]:
+    files: dict[str, bytes] = {}
+    seen: set[str] = set()
+    total = 0
+    if os.path.getsize(path) > MAX_ZIP:
+        raise WidgetError(_TOO_BIG)
+    try:
+        with zipfile.ZipFile(path) as z:
+            infos = z.infolist()
+            if len(infos) > 4 * MAX_FILES or sum(not i.is_dir() for i in infos) > MAX_FILES:
+                raise WidgetError(_TOO_BIG)
+            for i in infos:
+                parts = _parts(i.filename)
+                if stat.S_IFMT(i.external_attr >> 16) not in (0, stat.S_IFREG, stat.S_IFDIR):
+                    raise WidgetError("В архиве есть ссылки на другие файлы, виджет не установлен.")
+                if i.is_dir() or not parts:
+                    continue
+                with z.open(i) as f:                     # counted as it unpacks: the header may lie
+                    data = f.read(MAX_UNPACKED - total + 1)
+                total += len(data)
+                if total > MAX_UNPACKED:
+                    raise WidgetError(_TOO_BIG)
+                _put(files, seen, parts, data)
+    except WidgetError:
+        raise
+    except Exception as e:                               # BadZipFile, zlib.error, a password, an unknown method…
+        raise WidgetError(_BAD_ZIP) from e
+    return files
+
+
+def _read_folder(path: str) -> dict[str, bytes]:
+    files: dict[str, bytes] = {}
+    seen: set[str] = set()
+    total = 0
+    todo = [(path, [])]
+    while todo:
+        folder, parts = todo.pop()
+        with os.scandir(folder) as it:
+            for e in it:
+                if e.name in (".git", "node_modules"):   # a checkout: not part of the module
+                    continue
+                if e.is_symlink() or (hasattr(e, "is_junction") and e.is_junction()):
+                    raise WidgetError("В папке есть ссылки на другие файлы, виджет не установлен.")
+                here = parts + _parts(e.name)
+                if e.is_dir():
+                    if len(here) > 12:
+                        raise WidgetError(_TOO_BIG)
+                    todo.append((e.path, here))
+                    continue
+                if len(files) >= MAX_FILES:
+                    raise WidgetError(_TOO_BIG)
+                with open(e.path, "rb") as f:
+                    data = f.read(MAX_UNPACKED - total + 1)
+                total += len(data)
+                if total > MAX_UNPACKED:
+                    raise WidgetError(_TOO_BIG)
+                _put(files, seen, here, data)
+    return files
+
+
+_REGISTER = re.compile(r"""\bModule\s*\.\s*register\s*\(\s*(["'`])([^"'`\\\r\n]{1,64})\1""")
+_COMMENT = re.compile(r"/\*.*?\*/|(?<![:\"'`\\])//[^\n]*", re.S)
+
+
+class Package:
+    """A module read from a zip or a folder, not installed yet."""
+
+    def __init__(self, files: dict[str, bytes]):
+        found = {}                                           # folder → the module's name
+        for path, data in files.items():
+            folder, _, base = path.rpartition("/")
+            if not base.endswith(".js") or folder.count("/") > 1 or len(data) > 4 << 20:
+                continue
+            for m in _REGISTER.finditer(_COMMENT.sub(" ", data.decode("utf-8", "replace"))):
+                if m.group(2) == base[:-3] and good_name(m.group(2)):
+                    found[folder] = m.group(2)
+        if not found:
+            raise WidgetError("Здесь нет модуля MagicMirror²: нужен файл «Имя.js» с вызовом Module.register(\"Имя\").")
+        depth = min(f.count("/") + bool(f) for f in found)
+        tops = [f for f in found if f.count("/") + bool(f) == depth]
+        if len(tops) > 1:
+            raise WidgetError("В архиве несколько модулей. Добавляйте их по одному.")
+        top = tops[0]
+        self.name = found[top]
+        cut = len(top) + 1 if top else 0
+        self.files = {p[cut:]: d for p, d in files.items() if not top or p.startswith(top + "/")}
+        self.helper = "node_helper.js" in self.files         # its server part: never run
+        try:
+            pj = json.loads(self.files.get("package.json", b"{}").decode("utf-8-sig"))
+        except (ValueError, RecursionError):
+            pj = {}
+        pj = pj if isinstance(pj, dict) else {}
+        own = pj.get("flingport") if isinstance(pj.get("flingport"), dict) else {}
+        self.version = pj["version"][:40] if isinstance(pj.get("version"), str) else ""
+        self.permissions = clean_permissions(own.get("permissions"))
+        # suggestions; nothing is allowed by itself
+        self.hosts = clean_hosts([*clean_hosts(own.get("hosts")), *find_hosts(self.files)])
+
+
+def clean_permissions(v) -> list[str]:
+    return [p for p in PERMISSIONS if isinstance(v, list) and p in v]
+
+
+def good_host(h) -> bool:
+    """A public-looking DNS name: no addresses, no single labels, no local names."""
+    if not isinstance(h, str) or len(h) > 253 or not re.fullmatch(
+            r"(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]{0,61}[a-z0-9]", h):
+        return False
+    return not h.endswith((".local", ".localhost", ".invalid", ".internal", ".lan", ".home.arpa", ".onion"))
+
+
+def clean_hosts(v) -> list[str]:
+    out = [h.strip().lower().rstrip(".") for h in v if isinstance(h, str)] if isinstance(v, list) else []
+    return [h for h in dict.fromkeys(out) if good_host(h)][:MAX_HOSTS]
+
+
+def find_hosts(files: dict[str, bytes], config=None) -> list[str]:
+    """https hosts named in the module's code, templates and config: suggested to the user."""
+    texts = []
+    for p, d in files.items():
+        if p.endswith((".js", ".mjs", ".njk", ".html", ".css")) and not p.endswith("node_helper.js") and len(d) < 2 << 20:
+            t = d.decode("utf-8", "replace")
+            texts.append(_COMMENT.sub(" ", t) if p.endswith(("js", "css")) else t)
+    if config:
+        texts.append(json.dumps(config))
+    got = [h for t in texts for h in re.findall(r"https://([A-Za-z0-9.-]+)(?=[/:?#\"'`\s\\)]|$)", t)]
+    return [h for h in clean_hosts(got) if h not in ("www.w3.org", "github.com")]
+
+
+# ---- the module's `defaults`, read without running it
+
+class _Skip(Exception):
+    pass
+
+
+class _Literal:
+    """A JavaScript object literal → Python, as far as it is plain data. Values that are code
+    (functions, variables) are left out: the module fills them in itself."""
+
+    TOKEN = re.compile(r"""\s*(?:(?P<n>0[xX][0-9a-fA-F]+|(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?)"""
+                       r"""|(?P<w>[A-Za-z_$][\w$]*)|(?P<s>"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'|`(?:[^`\\$]|\\.)*`)"""
+                       r"""|(?P<p>\S))""", re.S)
+
+    def __init__(self, text: str, at: int):
+        self.t, self.i = text, at
+
+    def peek(self):
+        m = self.TOKEN.match(self.t, self.i)
+        if not m:
+            raise _Skip
+        return m.lastgroup, m.group(m.lastgroup), m.end()
+
+    def take(self, want=None):
+        k, v, end = self.peek()
+        if want is not None and v != want:
+            raise _Skip
+        self.i = end
+        return k, v
+
+    def skip_value(self):
+        depth = 0
+        while True:
+            k, v, end = self.peek()
+            if k == "p" and v in "([{":
+                depth += 1
+            elif k == "p" and v in ")]}":
+                if not depth:
+                    return
+                depth -= 1
+            elif k == "p" and v == "," and not depth:
+                return
+            self.i = end
+
+    def value(self, depth):
+        """(True, value), or (False, None) after skipping something that is not plain data."""
+        start = self.i
+        try:
+            if depth > 12:
+                raise _Skip
+            v = self._sum(depth)
+            if self.peek()[1] not in (",", "}", "]"):
+                raise _Skip
+            return True, v
+        except (_Skip, ArithmeticError, ValueError):
+            self.i = start
+            self.skip_value()
+            return False, None
+
+    @staticmethod
+    def _numbers(*v):
+        if not all(type(x) in (int, float) and abs(x) < 1e15 for x in v):
+            raise _Skip
+
+    def _sum(self, depth):
+        v = self._product(depth)
+        while self.peek()[1] in ("+", "-"):
+            op, w = self.take()[1], self._product(depth)
+            if not (op == "+" and isinstance(v, str) and isinstance(w, str)):
+                self._numbers(v, w)
+            v = v + w if op == "+" else v - w
+        return v
+
+    def _product(self, depth):
+        v = self._one(depth)
+        while self.peek()[1] in ("*", "/"):
+            op, w = self.take()[1], self._one(depth)
+            self._numbers(v, w)
+            v = v * w if op == "*" else v / w
+        return v
+
+    def _one(self, depth):
+        k, v = self.take()
+        if k == "n":
+            return int(v, 16) if v[:2] in ("0x", "0X") else float(v) if re.search(r"[.eE]", v) else int(v)
+        if k == "s":
+            return self.string(v)
+        if k == "w" and v in ("true", "false", "null"):
+            return {"true": True, "false": False, "null": None}[v]
+        if v == "-":
+            n = self._one(depth)
+            self._numbers(n)
+            return -n
+        if v == "(":
+            n = self._sum(depth)
+            self.take(")")
+            return n
+        if v == "[":
+            out = []
+            while self.peek()[1] != "]":
+                ok, x = self.value(depth + 1)
+                if not ok:
+                    raise _Skip                      # an array with code in it is left out as a whole
+                out.append(x)
+                if self.peek()[1] == ",":
+                    self.take()
+            self.take("]")
+            return out
+        if v == "{":
+            return self.object(depth)
+        raise _Skip
+
+    @staticmethod
+    def string(v: str) -> str:
+        table = {"n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f", "\n": ""}
+
+        def one(m):
+            e = m.group(1)
+            return chr(int(e[1:], 16)) if e[0] in "ux" and len(e) > 1 else table.get(e, e)
+        return re.sub(r"\\(u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|.)", one, v[1:-1], flags=re.S)
+
+    def object(self, depth=0) -> dict:
+        """After the opening brace."""
+        out = {}
+        while self.peek()[1] != "}":
+            k, name = self.take()
+            if k == "p":
+                raise _Skip
+            name = self.string(name) if k == "s" else name
+            if self.peek()[1] == ":":
+                self.take()
+                ok, v = self.value(depth + 1)
+                if ok:
+                    out[name] = v
+            else:
+                self.skip_value()                    # a method or a shorthand
+            if self.peek()[1] == ",":
+                self.take()
+        self.take("}")
+        return out
+
+
+def find_defaults(source: str) -> dict:
+    """The module's `defaults: {…}`, the starting point of its config."""
+    text = _COMMENT.sub(" ", source)
+    reg = _REGISTER.search(text)
+    m = re.compile(r"""(?<![\w$.])["']?defaults["']?\s*:\s*\{""").search(text, reg.end() if reg else 0)
+    if not m:
+        return {}
+    try:
+        s = json.dumps(_Literal(text, m.end()).object(), allow_nan=False)
+        return json.loads(s) if len(s) < MAX_CONFIG else {}
+    except (_Skip, ValueError, RecursionError, OverflowError):
+        return {}
+
+
+def parse_config(text: str) -> dict:
+    """The config field in Settings → an object, or a WidgetError that says where it is wrong."""
+    def no(_):
+        raise ValueError
+    if len(text.encode("utf-8", "replace")) > MAX_CONFIG:
+        raise WidgetError("Настройки виджета больше 64 КБ.")
+    try:
+        c = json.loads(text.strip() or "{}", parse_constant=no)
+    except json.JSONDecodeError as e:
+        raise WidgetError(f"Ошибка в JSON: строка {e.lineno}, символ {e.colno}.") from e
+    except (ValueError, RecursionError) as e:
+        raise WidgetError("Ошибка в JSON.") from e
+    if not isinstance(c, dict):
+        raise WidgetError("Настройки виджета должны быть объектом: { … }.")
+    return c
+
+
+# ---------------------------------------------------------------- records
+
+def clean_record(r) -> dict | None:
+    """Whatever widgets.json holds → a record with every field sane, or None."""
+    if not isinstance(r, dict) or not good_name(r.get("module")):
+        return None
+    h = r.get("height") if type(r.get("height")) is int else 0
+    return {"v": 1, "module": r["module"], "config": r["config"] if isinstance(r.get("config"), dict) else {},
+            "height": 0 if h <= 0 else max(MIN_H, min(MAX_H, h)), "hosts": clean_hosts(r.get("hosts")),
+            "permissions": clean_permissions(r.get("permissions")), "enabled": r.get("enabled") is True}
+
+
+def write_json(path: str, data) -> None:
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    tmp = f"{path}.{os.getpid()}.tmp"
+    with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8",
+              errors="surrogatepass") as f:
+        json.dump(data, f, ensure_ascii=False, indent=1)
+    for attempt in range(5):
+        try:
+            os.replace(tmp, path)
+            return
+        except PermissionError:                              # an antivirus has it open for a moment
+            if attempt == 4:
+                raise
+            time.sleep(0.05)
+
+
+class Library:
+    """The installed widgets. Used on the Qt thread."""
+
+    def __init__(self, root: str | None = None):
+        self.root = root or ROOT
+        self.listeners: list = []                            # fn(): the list or a record changed
+        self.records = self._load()
+
+    @property
+    def _file(self) -> str:
+        return os.path.join(self.root, "widgets.json")
+
+    def _load(self) -> list[dict]:
+        try:
+            with open(self._file, encoding="utf-8") as f:
+                rows = json.load(f)["widgets"]
+        except FileNotFoundError:
+            return []
+        except Exception as e:
+            print("widgets.json:", repr(e), flush=True)
+            try:                                             # keep what can't be read
+                os.replace(self._file, self._file + ".bad")
+            except OSError:
+                pass
+            return []
+        out, seen = [], set()
+        for r in map(clean_record, rows if isinstance(rows, list) else []):
+            if r and key_of(r["module"]) not in seen and os.path.isfile(
+                    os.path.join(self.folder(r["module"]), r["module"] + ".js")):
+                seen.add(key_of(r["module"]))
+                out.append(r)
+        return out
+
+    def save(self) -> None:
+        try:
+            write_json(self._file, {"v": 1, "widgets": self.records})
+        except OSError as e:
+            print("widgets.json:", repr(e), flush=True)
+        for fn in list(self.listeners):
+            fn()
+
+    def folder(self, name: str) -> str:
+        return os.path.join(self.root, "files", key_of(name))
+
+    def store_file(self, name: str) -> str:
+        return os.path.join(self.root, "store", key_of(name) + ".json")
+
+    def get(self, name: str) -> dict | None:
+        return next((r for r in self.records if key_of(r["module"]) == key_of(name)), None)
+
+    def source(self, name: str) -> str:
+        """The module's main file as text ("" when it can't be read)."""
+        try:
+            with open(os.path.join(self.folder(name), name + ".js"), encoding="utf-8", errors="replace") as f:
+                return f.read(4 << 20)
+        except OSError:
+            return ""
+
+    def suggested_hosts(self, name: str) -> list[str]:
+        """Hosts the module names in its code and config and may not reach yet."""
+        r = self.get(name)
+        if not r:
+            return []
+        try:
+            files = _read_folder(self.folder(name))
+        except (OSError, WidgetError):
+            files = {}
+        return [h for h in find_hosts(files, r["config"]) if h not in r["hosts"]]
+
+    def install(self, pkg: Package, permissions: list, hosts: list) -> dict:
+        """The user has seen `permissions` and `hosts` and said yes. A module that is already here
+        is replaced: its config, place and storage stay, the approvals are the new ones."""
+        old = self.get(pkg.name)
+        final = self.folder(pkg.name)
+        new, aside = final + ".new", final + ".old"
+        for d in (new, aside):
+            shutil.rmtree(d, ignore_errors=True)
+        try:
+            for path, data in pkg.files.items():
+                p = os.path.join(new, *_parts(path))
+                os.makedirs(os.path.dirname(p), exist_ok=True)
+                with open(p, "wb") as f:
+                    f.write(data)
+            if os.path.isdir(final):
+                os.replace(final, aside)
+            os.replace(new, final)
+        except OSError as e:
+            if os.path.isdir(aside) and not os.path.isdir(final):
+                os.replace(aside, final)
+            shutil.rmtree(new, ignore_errors=True)
+            raise WidgetError("Не удалось записать файлы виджета: " + (e.strerror or str(e))) from e
+        shutil.rmtree(aside, ignore_errors=True)
+        r = clean_record({"module": pkg.name, "config": (old or {}).get("config", {}),
+                          "height": (old or {}).get("height", 0), "enabled": True,
+                          "permissions": [p for p in pkg.permissions if p in permissions], "hosts": list(hosts)})
+        if old:
+            self.records[self.records.index(old)] = r
+        else:
+            self.records.append(r)
+        self.save()
+        return r
+
+    def update(self, name: str, **kw) -> None:
+        r = self.get(name)
+        if r:
+            self.records[self.records.index(r)] = clean_record({**r, **kw, "module": r["module"]})
+            self.save()
+
+    def move(self, name: str, step: int) -> None:
+        r = self.get(name)
+        if r:
+            i = self.records.index(r)
+            self.records.insert(max(0, min(len(self.records) - 1, i + step)), self.records.pop(i))
+            self.save()
+
+    def remove(self, name: str) -> None:
+        r = self.get(name)
+        if not r:
+            return
+        self.records.remove(r)
+        self.save()                                          # the card lets go of the files first
+        shutil.rmtree(self.folder(name), ignore_errors=True)
+        try:
+            os.remove(self.store_file(name))
+        except OSError:
+            pass
+
+
+def bundled() -> list[str]:
+    """Folders of the modules that come with Flingport."""
+    d = os.path.join(assets(), "modules")
+    try:
+        return [os.path.join(d, n) for n in sorted(os.listdir(d), key=str.lower)
+                if os.path.isfile(os.path.join(d, n, n + ".js"))]
+    except OSError:
+        return []
+
+
+# ---------------------------------------------------------------- the page's files
+
+_TYPES = {"html": "text/html", "njk": "text/plain", "js": "text/javascript", "mjs": "text/javascript",
+          "css": "text/css", "json": "application/json", "svg": "image/svg+xml", "png": "image/png",
+          "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp", "ico": "image/x-icon",
+          "woff": "font/woff", "woff2": "font/woff2", "ttf": "font/ttf", "otf": "font/otf", "mp3": "audio/mpeg",
+          "ogg": "audio/ogg", "wav": "audio/wav", "txt": "text/plain", "md": "text/plain", "xml": "text/xml",
+          "csv": "text/csv"}
+
+
+def policy(hosts: list[str], self_src: str = "'self'") -> str:
+    """The page's Content-Security-Policy (mm-runtime's, plus workers and WebRTC off). 'unsafe-eval'
+    is for nunjucks, which modules' templates need."""
+    own = " ".join([self_src, *("https://" + h for h in hosts if good_host(h))])
+    return (f"default-src 'none'; script-src {own} 'unsafe-inline' 'unsafe-eval'; style-src {own} 'unsafe-inline'; "
+            f"img-src {own} data: blob:; font-src {own} data:; media-src {own} data: blob:; connect-src {own}; "
+            "frame-src 'none'; worker-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; "
+            "upgrade-insecure-requests; webrtc 'block'")
+
+
+def page_file(lib_folder: str, name: str, path: str) -> tuple[str, bytes] | None:
+    """(type, bytes) of a path of the widget's origin, or None. Only the runtime page, its
+    runtime/ and vendor/, and this module's own files."""
+    try:
+        parts = [p for p in unquote(path, errors="strict").split("/") if p]      # modules write modules/x//y
+        if any(p in (".", "..") or "\\" in p or _parts(p) != [p] for p in parts):
+            return None
+    except (UnicodeDecodeError, WidgetError):
+        return None
+    if parts in ([], ["index.html"]):
+        base, rel = assets(), ["index.html"]
+    elif parts[0] in ("runtime", "vendor") and len(parts) > 1:
+        base, rel = assets(), parts
+    elif parts[0] == "modules" and len(parts) > 2 and parts[1] == name:
+        base, rel = lib_folder, parts[2:]
+    else:
+        return None
+    root = os.path.realpath(base)
+    full = os.path.realpath(os.path.join(root, *rel))
+    if os.path.commonpath([root, full]) != root or not os.path.isfile(full):
+        return None
+    with open(full, "rb") as f:
+        data = f.read(MAX_UNPACKED)
+    return _TYPES.get(full.rsplit(".", 1)[-1].lower(), "application/octet-stream"), data
+
+
+NO = (403, "Forbidden", {"Content-Type": "text/plain"}, b"")
+
+
+def file_answer(record: dict, lib_folder: str, path: str, method: str, self_src: str = "'self'"):
+    """(status, reason, headers, bytes) for a path of the widget's own origin."""
+    got = page_file(lib_folder, record["module"], path) if method in ("GET", "HEAD") else None
+    if got is None:
+        return 404, "Not Found", {"Content-Type": "text/plain"}, b""
+    kind, data = got
+    text = kind.startswith("text/") or kind in ("application/json", "image/svg+xml")
+    return 200, "OK", {
+        "Content-Type": kind + ("; charset=utf-8" if text else ""),
+        "Content-Security-Policy": policy(record["hosts"], self_src),
+        "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cache-Control": "no-store",
+        "Permissions-Policy": "camera=(), microphone=(), geolocation=(), display-capture=(), usb=(), serial=(), "
+                              "hid=(), bluetooth=(), midi=(), clipboard-read=()"}, data
+
+
+def may_go_out(record: dict, url: str) -> bool:
+    """A request that leaves for the proxy: https to an approved host, the usual port, no login in it."""
+    try:
+        u = urlsplit(url)
+        return u.scheme == "https" and u.port in (None, 443) and u.username is None and u.password is None \
+            and good_host(u.hostname) and u.hostname in record["hosts"]
+    except ValueError:
+        return False
+
+
+def respond(record: dict, lib_folder: str, url: str, method: str):
+    """What the web view does with one request of the widget's page: None lets it out (to the
+    proxy), otherwise the answer (status, reason, headers, bytes)."""
+    if url.startswith(("data:", "blob:")):
+        return None
+    home = origin(record["module"])
+    if url == home or url.startswith((home + "/", home + "?", home + "#")):
+        return file_answer(record, lib_folder, urlsplit(url).path, method)
+    return None if may_go_out(record, url) else NO
+
+
+# ---------------------------------------------------------------- storage
+
+class Store:
+    """flingport.store of one widget: {key: JSON value}, 64 KiB together."""
+
+    def __init__(self, path: str):
+        self.path = path
+        self._d: dict | None = None
+
+    def _data(self) -> dict:
+        if self._d is None:
+            self._d = {}
+            try:
+                with open(self.path, encoding="utf-8", errors="surrogatepass") as f:
+                    d = json.load(f)
+                self._d = d if isinstance(d, dict) else {}
+            except FileNotFoundError:
+                pass
+            except (OSError, ValueError) as e:
+                print("widget store:", repr(e), flush=True)
+        return self._d
+
+    def get(self, key):
+        if not isinstance(key, str):
+            raise ApiError("bad")
+        return self._data().get(key)
+
+    def set(self, key, value) -> None:
+        if not isinstance(key, str) or not 0 < len(key) <= 256:
+            raise ApiError("bad")
+        d = dict(self._data())
+        if value is None:
+            d.pop(key, None)
+        else:
+            d[key] = value
+        if len(json.dumps(d, ensure_ascii=False).encode("utf-8", "surrogatepass")) > MAX_STORE:
+            raise ApiError("full")
+        try:
+            write_json(self.path, d)
+        except OSError as e:
+            print("widget store:", repr(e), flush=True)
+            raise ApiError("failed") from e
+        self._d = d
+
+
+# ---------------------------------------------------------------- the API
+
+# flingport.key() names → fling_remote.K; below them Android's own names for the same keys
+KEYS = {**{k.upper(): k for k in (
+    "power home back up down left right ok vol_up vol_down mute play_pause stop next prev rewind ffwd info ch_up "
+    "ch_down guide captions settings input red green yellow blue audio sleep wakeup").split()},
+    **{str(d): str(d) for d in range(10)},
+    "ENTER": "ok", "SELECT": "ok", "VOLUME_UP": "vol_up", "VOLUME_DOWN": "vol_down", "VOLUME_MUTE": "mute",
+    "MEDIA_PLAY_PAUSE": "play_pause", "MEDIA_STOP": "stop", "MEDIA_NEXT": "next", "MEDIA_PREVIOUS": "prev",
+    "MEDIA_REWIND": "rewind", "MEDIA_FAST_FORWARD": "ffwd", "CHANNEL_UP": "ch_up", "CHANNEL_DOWN": "ch_down",
+    "DPAD_UP": "up", "DPAD_DOWN": "down", "DPAD_LEFT": "left", "DPAD_RIGHT": "right", "DPAD_CENTER": "ok"}
+
+
+class Rate:
+    """At most `n` in any second."""
+
+    def __init__(self, n: int, clock=time.monotonic):
+        self.n, self.clock, self.at = n, clock, []
+
+    def take(self) -> None:
+        now = self.clock()
+        self.at = [t for t in self.at if now - t < 1.0]
+        if len(self.at) >= self.n:
+            raise ApiError("rate")
+        self.at.append(now)
+
+
+_ADDRESS = re.compile(
+    r"(?<![\w.])(?:\d{1,3}\.){3}\d{1,3}(?![\w.])"                                              # IPv4
+    r"|(?<![0-9A-Fa-f:-])[0-9A-Fa-f]{2}(?:[:-][0-9A-Fa-f]{2}){5}(?![0-9A-Fa-f:-])"             # MAC
+    r"|(?<![0-9A-Za-z:])(?=[0-9A-Fa-f:]*::|(?:[0-9A-Fa-f]{1,4}:){7})[0-9A-Fa-f:]{4,39}(?![0-9A-Za-z:])")   # IPv6
+
+
+def no_address(text) -> str | None:
+    """A name or a title without IP and MAC addresses (a TV added by its address is named after it)."""
+    if not isinstance(text, str):
+        return None
+    if not _ADDRESS.search(text):
+        return text[:300]
+    return (re.sub(r"\s*[(\[]\s*[)\]]", "", _ADDRESS.sub("", text)).strip(" -·:") or "TV")[:300]
+
+
+def web_link(url) -> bool:
+    """A link a widget may open on the TV: https, a public-looking name, plain characters."""
+    if not isinstance(url, str) or len(url) > 2048 or not re.fullmatch(r"https://[A-Za-z0-9\-._~:/?#\[\]@!$&()*+,;=%]+", url):
+        return False
+    try:
+        u = urlsplit(url)
+        return u.port in (None, 443) and u.username is None and u.password is None and good_host(u.hostname)
+    except ValueError:
+        return False
+
+
+# API that another part of Flingport answers: method → the permission it needs
+CLIMATE = {"climate.get": "climate", "climate.set": "climate.set", "climate.setup": "climate"}
+_PROVIDERS: dict[str, object] = {}
+
+
+def register_provider(namespace: str, provider) -> None:
+    """Who answers flingport.<namespace>; "climate" is the one there is. The provider has:
+        get(allow_set: bool) -> dict        may block (called on a worker thread)
+        set(id: str, change: dict) -> dict  may block (worker thread). To refuse, raise: the
+                                            exception's `code` (a short str) goes to the page
+        snapshot(allow_set: bool) -> dict   returns at once, Qt thread: the data of the event
+        opened() / closed()                 the panel appeared / went, while a widget with the
+                                            permission is on it (Qt thread, return at once)
+        setup()                             opens Flingport's own settings for it (Qt thread)
+    After new data call fling_widgetui.provider_changed(namespace), from any thread. Permissions
+    and the shape of the arguments are checked here, before the provider sees a call; `allow_set`
+    says whether the asking widget has climate.set."""
+    if namespace != "climate":
+        raise ValueError(namespace)
+    _PROVIDERS[namespace] = provider
+
+
+def unregister_provider(namespace: str) -> None:
+    _PROVIDERS.pop(namespace, None)
+
+
+def provider(namespace: str):
+    return _PROVIDERS.get(namespace)
+
+
+def climate_data(record: dict) -> dict:
+    """The data of the "climate" event for a widget that has the permission."""
+    p = provider("climate")
+    return p.snapshot("climate.set" in record["permissions"]) if p else {"configured": False, "sources": []}
+
+
+class Api:
+    """The calls of one widget's page. `app` does them (fling_widgetui.AppLink; a fake in tests):
+         state() -> dict · look() -> {lang, theme, motion} · key(name) · volume(n) · launch(url)
+         resize(height) · blocked(host) · later(fn, done)  fn() on a worker, done(value, error) here"""
+
+    def __init__(self, record: dict, store: Store, app, clock=time.monotonic):
+        self.record, self.store, self.app = record, store, app
+        self.keys, self.writes, self.calls = Rate(20, clock), Rate(20, clock), Rate(200, clock)
+
+    def _need(self, permission: str) -> None:
+        if permission not in self.record["permissions"]:
+            raise ApiError("denied")
+
+    def call(self, method, args_json, reply) -> None:
+        """reply(value, code) once; code is None when it worked."""
+        try:
+            self.calls.take()
+            if not isinstance(method, str) or not isinstance(args_json, str) or len(args_json) > MAX_CALL:
+                raise ApiError("bad")
+            try:
+                args = json.loads(args_json or "{}", parse_constant=lambda s: None)
+            except (ValueError, RecursionError) as e:
+                raise ApiError("bad") from e
+            if not isinstance(args, dict):
+                raise ApiError("bad")
+            if method in CLIMATE:
+                self._climate(method, args, reply)
+                return
+            fn = self._METHODS.get(method)
+            if fn is None:
+                raise ApiError("bad")
+            value = fn(self, args)
+        except ApiError as e:
+            reply(None, e.code)
+        except Exception as e:
+            print("widget call:", method, repr(e), flush=True)
+            reply(None, "failed")
+        else:
+            reply(value, None)
+
+    def _boot(self, a):
+        return {"module": self.record["module"], "config": self.record["config"],
+                "height": self.record["height"], **self.app.look()}
+
+    def _state(self, a):
+        self._need("state")
+        return public_state(self.app.state())
+
+    def _key(self, a):
+        self._need("keys")
+        name = a.get("key")
+        name = KEYS.get(name.upper().removeprefix("KEYCODE_")) if isinstance(name, str) else None
+        if name is None:
+            raise ApiError("bad")
+        self.keys.take()
+        self.app.key(name)
+
+    def _volume(self, a):
+        self._need("volume")
+        v = a.get("level")
+        if type(v) not in (int, float) or not math.isfinite(v):
+            raise ApiError("bad")
+        self.writes.take()
+        self.app.volume(max(0, min(100, round(v))))
+
+    def _launch(self, a):
+        self._need("launch")
+        if not web_link(a.get("url")):
+            raise ApiError("bad")
+        self.writes.take()
+        self.app.launch(a["url"])
+
+    def _get(self, a):
+        return self.store.get(a.get("key"))
+
+    def _set(self, a):
+        self.writes.take()
+        self.store.set(a.get("key"), a.get("value"))
+
+    def _resize(self, a):
+        h = a.get("height")
+        if type(h) not in (int, float) or not math.isfinite(h):
+            raise ApiError("bad")
+        if not self.record["height"]:
+            self.app.resize(max(MIN_H, min(MAX_H, math.ceil(h))))
+
+    def _blocked(self, a):
+        h = a.get("host")
+        if good_host(h) and h not in self.record["hosts"]:
+            self.app.blocked(h)
+
+    _METHODS = {"boot": _boot, "state": _state, "key": _key, "volume": _volume, "launch": _launch,
+                "store.get": _get, "store.set": _set, "resize": _resize, "blocked": _blocked}
+
+    def _climate(self, method, a, reply):
+        self._need(CLIMATE[method])
+        p = provider("climate")
+        if p is None:
+            if method != "climate.get":
+                raise ApiError("unavailable")
+            reply(climate_data(self.record), None)
+            return
+        if method == "climate.setup":
+            self.writes.take()
+            p.setup()
+            reply(None, None)
+            return
+        if method == "climate.get":
+            may_set = "climate.set" in self.record["permissions"]
+
+            def work():
+                return p.get(may_set)
+        else:
+            change = {k: a[k] for k in ("target", "low", "high", "mode") if a.get(k) is not None}
+            if not isinstance(a.get("id"), str) or set(change) not in ({"target"}, {"low", "high"}, {"mode"}) or \
+                    not all(isinstance(v, str) if k == "mode" else type(v) in (int, float) and math.isfinite(v)
+                            for k, v in change.items()):
+                raise ApiError("bad")
+            self.writes.take()
+
+            def work():
+                return p.set(a["id"], change)
+
+        def done(value, error):
+            code = getattr(error, "code", None)
+            reply(value if error is None else None, None if error is None else
+                  code if isinstance(code, str) and re.fullmatch(r"[a-z_]{1,32}", code) else "failed")
+        self.app.later(work, done)
+
+
+def public_state(s: dict) -> dict:
+    """Only the fields of the API, whatever the app put in; no addresses."""
+    tv, th = s.get("tv") or {}, s.get("theme") or {}
+    v = s.get("volume")
+    return {"tv": {"name": no_address(tv.get("name")), "online": tv.get("online") is True},
+            "app": no_address(s.get("app")), "title": no_address(s.get("title")), "playing": s.get("playing") is True,
+            "volume": max(0, min(100, round(v))) if type(v) in (int, float) else None,
+            "lang": "ru" if s.get("lang") == "ru" else "en",
+            "theme": {"dark": th.get("dark") is True, "accent": str(th.get("accent") or "")},
+            "motion": s.get("motion") is True}

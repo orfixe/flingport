@@ -61,6 +61,23 @@ else:
     CACHE = f"{HOME}/.cache/fling"
     CONF = f"{HOME}/.config/fling.json"
 
+# FLING_PROFILE=<folder>: a second, separate Flingport (to try a build beside the installed one). Its
+# settings, pairings, tools and log live in that folder; it has its own single-instance socket and
+# taskbar identity, and touches nothing of the first one: no start at login, no system-wide key, no
+# browser bridge unless it is switched on there, no search for TVs until asked, no `adb kill-server`.
+PROFILE = os.path.abspath(os.environ["FLING_PROFILE"]) if os.environ.get("FLING_PROFILE") else ""
+if PROFILE:
+    DATA, CACHE, CONF = PROFILE, os.path.join(PROFILE, "logs"), os.path.join(PROFILE, "fling.json")
+
+
+def instance(name: str) -> str:
+    """`name` as this Flingport's own: the same for every start with one profile."""
+    if not PROFILE:
+        return name
+    import hashlib
+    return f"{name}-{hashlib.sha256(os.path.normcase(PROFILE).encode()).hexdigest()[:12]}"
+
+
 LOG = os.path.join(CACHE, "app.log")
 
 # Hide console windows of helper processes (catt, adb, tasklist) on Windows.
@@ -279,7 +296,7 @@ def prepare_qt_env() -> None:
     elif IS_WIN:
         try:   # own taskbar / notification identity instead of "Python"
             import ctypes
-            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Fling.Fling")
+            ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(instance("Fling.Fling"))
         except Exception:
             pass
 
@@ -549,7 +566,7 @@ def self_command(*args: str) -> list[str]:
 def restart_app() -> None:
     """Start a fresh Flingport that waits for this one to exit (theme / language switch)."""
     pid = str(os.getpid())
-    if IS_LINUX:
+    if IS_LINUX and not PROFILE:
         popen(["bash", "-c", f"for i in $(seq 75); do kill -0 {pid} 2>/dev/null || break; sleep 0.2; done; "
                              f"exec {HOME}/.local/bin/fling show"], start_new_session=True)
         return
@@ -985,6 +1002,8 @@ _RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 
 
 def login_enabled() -> bool:
+    if PROFILE:
+        return False
     if IS_WIN:
         import winreg
         try:
@@ -997,6 +1016,8 @@ def login_enabled() -> bool:
 
 
 def toggle_login() -> None:
+    if PROFILE:                                   # the entry belongs to the installed Flingport
+        return
     if IS_WIN:
         import winreg
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0, winreg.KEY_SET_VALUE) as k:
