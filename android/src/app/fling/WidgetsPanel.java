@@ -410,7 +410,12 @@ final class WidgetsPanel {
             });
         }
 
-        @Override public void blocked(String h) { main.post(() -> { if (!item.hosts.contains(h) && wants.size() < 8 && wants.add(h)) mention(); }); }
+        @Override public void blocked(String h) {
+            main.post(() -> {
+                if (item.hosts.contains(h) || item.bundled && WidgetsPanel.start(act, item.module).notNeeded.contains(h)) return;
+                if (wants.size() < 8 && wants.add(h)) mention();
+            });
+        }
     }
 
     /** How Flingport calls a module it brings along; any other by its own name. */

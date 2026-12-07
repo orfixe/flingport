@@ -286,9 +286,9 @@ public final class WidgetCheck {
         check("the page is the runtime's, the bridge first", page.startsWith("<!DOCTYPE html><script src=\"/.flingport/bridge.js\"></script>") && !page.contains("own"));
         check("the bridge", WidgetRules.site("/.flingport/bridge.js", p, rt) != null && WidgetRules.site("/runtime/bridge.js", p, rt) == null);
         check("runtime, vendor, own files", WidgetRules.site("/runtime/mm.js", p, rt) != null && WidgetRules.site("/vendor/v.js", p, rt) != null
-                && WidgetRules.site("/modules/MMM-Demo/MMM-Demo.js", p, rt) != null && WidgetRules.site("/modules/MMM-Demo/css/a b.css", p, rt) != null);
+                && WidgetRules.site("/modules/MMM-Demo/MMM-Demo.js", p, rt) != null && WidgetRules.site("/modules/MMM-Demo//MMM-Demo.js", p, rt) != null && WidgetRules.site("/modules/MMM-Demo/css/a b.css", p, rt) != null);
         for (String s : new String[]{null, "", "/", "/secret", "/runtime/../secret", "/modules/MMM-Demo/../../secret", "/modules/MMM-Other/secret.js", "/modules/MMM-Demo",
-                "/modules/MMM-Demo/", "/modules/mmm-demo/MMM-Demo.js", "/MMM-Demo.js", "//index.html", "/index.html/", "/runtime/..\\secret", "/list.json", "/runtime/"})
+                "/modules/MMM-Demo/", "/modules/mmm-demo/MMM-Demo.js", "/MMM-Demo.js", "/index.html/", "/runtime/..\\secret", "/runtime//../secret", "/list.json", "/runtime/"})
             check("nothing at " + s, WidgetRules.site(s, p, rt) == null);
         check("sites of their own", !WidgetRules.newSite().equals(WidgetRules.newSite()) && WidgetRules.site(WidgetRules.newSite())
                 && WidgetRules.origin(WidgetRules.newSite()).matches("https://w[0-9a-f]{32}\\.invalid"));
@@ -426,6 +426,7 @@ public final class WidgetCheck {
     }
 
     private static void bundled() throws Exception {
+        check("links in comments are not suggested", pkg("m.js", "/* https://a.example.com/\n */Module.register('m', { // https://b.example.com\n u: 'https://c.example.com/x', w: 'https://www.w3.org/2000/svg' })//https://d.example.com").hosts.equals(Set.of("c.example.com")));
         java.nio.file.Path at = java.nio.file.Paths.get("../desktop/mm/modules");
         String json = new String(Files.readAllBytes(at.resolve("catalog.json")), "UTF-8");
         Map<String, WidgetCatalog.Entry> en = WidgetCatalog.read(json, "en"), ru = WidgetCatalog.read(json, "ru");
@@ -440,6 +441,7 @@ public final class WidgetCheck {
             check("comes with Flingport and is fine: " + d.getName(), p.name.equals(d.getName()) && !p.needsServer);
             n++;
             WidgetCatalog.Entry e = en.get(p.name);
+            check("offers nothing it doesn't need: " + p.name, e == null || p.hosts.stream().allMatch(h -> e.hosts.contains(h) || e.notNeeded.contains(h)));
             check("in the catalogue, in both languages, or Flingport's own: " + p.name, e != null && e.title != null && ru.get(p.name).title != null || p.name.startsWith("MMM-Flingport"));
         }
         check("each one in the catalogue is there", n > 0 && en.keySet().stream().allMatch(m -> at.resolve(m).resolve(m + ".js").toFile().isFile()));

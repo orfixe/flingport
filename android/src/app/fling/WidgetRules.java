@@ -162,6 +162,7 @@ final class WidgetRules {
     /** What a widget's site has: its page, the runtime, its own module. The path as in the URL, decoded once. */
     static byte[] site(String path, WidgetPackage p, Runtime runtime) {
         if (path == null || path.indexOf('\\') >= 0 || path.indexOf(0) >= 0) return null;
+        path = path.replaceAll("/+", "/");                             // nunjucks asks for modules/weather//current.njk
         for (String part : path.substring(path.startsWith("/") ? 1 : 0).split("/", -1))
             if (part.isEmpty() || part.equals(".") || part.equals("..")) return null;
         if (path.equals("/index.html")) { byte[] b = runtime.file("index.html"); return b == null ? null : inject(b); }
