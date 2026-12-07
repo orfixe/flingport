@@ -54,7 +54,7 @@ class ApiError(Exception):
 def assets() -> str:
     """index.html, runtime/, vendor/ (the shared runtime) and modules/ that come with Flingport."""
     here = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
-    return os.path.join(here, "widgets")
+    return os.path.join(here, "mm")
 
 
 def good_name(name) -> bool:

@@ -25,7 +25,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-The font (weathericons-regular-webfont.woff) is under the SIL Open Font License 1.1:
+The font (weathericons-regular-webfont.woff and .woff2) is under the SIL Open Font License 1.1:
 
 Copyright (c) Erik Flowers and Lukas Bischoff
 
