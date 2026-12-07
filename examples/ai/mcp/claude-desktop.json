@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "flingport": {
+      "command": "C:\\Users\\YOUR-NAME\\AppData\\Local\\Programs\\Fling\\Fling.exe",
+      "args": [
+        "mcp"
+      ]
+    }
+  }
+}

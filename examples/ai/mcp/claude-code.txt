@@ -1,0 +1,1 @@
+claude mcp add --transport stdio --scope user flingport -- "C:\Users\YOUR-NAME\AppData\Local\Programs\Fling\Fling.exe" mcp
