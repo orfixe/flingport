@@ -67,7 +67,8 @@ else:
 # browser bridge unless it is switched on there, no search for TVs until asked, no `adb kill-server`.
 PROFILE = os.path.abspath(os.environ["FLING_PROFILE"]) if os.environ.get("FLING_PROFILE") else ""
 if PROFILE:
-    DATA, CACHE, CONF = PROFILE, os.path.join(PROFILE, "logs"), os.path.join(PROFILE, "fling.json")
+    DATA = os.path.join(PROFILE, "Fling")           # "Fling": where fling-guard looks (start_guard)
+    CACHE, CONF = os.path.join(DATA, "logs"), os.path.join(DATA, "fling.json")
 
 
 def instance(name: str) -> str:
@@ -788,6 +789,7 @@ def start_guard() -> str:
         return "tampered"
     try:
         _GUARD_PROC = subprocess.Popen([exe, "watch", str(os.getpid())], close_fds=True,
+                                       env={**os.environ, "LOCALAPPDATA": PROFILE} if PROFILE else None,
                                        creationflags=0x00000008 | 0x00000200 | 0x08000000)  # detached, no window
     except OSError as e:
         print("guard:", e, flush=True)
