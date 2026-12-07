@@ -75,6 +75,33 @@ scrcpy code. Downloaded rather than bundled: the server (~720 KB) is several tim
 size of the whole APK, and the repository stays free of binaries — the pinned hash makes
 the check exactly as strict as bundling would.
 
+## Widgets
+
+The page that runs widgets (`widgets/mm-runtime/`) contains the files below; the license texts are
+in its `licenses/` folder. Flingport is not connected with the MagicMirror² project.
+
+| Software | Used for | License |
+|---|---|---|
+| [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) 2.38.0 (commit f138f5b) and 2.33.0 (commit b0c5924), parts, changed | the module API | MIT |
+| [Moment.js](https://momentjs.com/) 2.31.0, [Moment Timezone](https://momentjs.com/timezone/) 0.6.4 | dates | MIT |
+| [Nunjucks](https://mozilla.github.io/nunjucks/) 3.2.4 | templates | BSD-2-Clause |
+| [Croner](https://github.com/hexagon/croner) 10.0.1 | schedules | MIT |
+| [SunCalc](https://github.com/mourner/suncalc) 1.9.0 | sun and moon times | BSD-2-Clause |
+| [Font Awesome Free](https://fontawesome.com/) 7.3.1 | icons | OFL-1.1 (fonts), MIT (CSS) |
+| [Weather Icons](https://github.com/erikflowers/weather-icons) 2.1.0 | icons | OFL-1.1 (font), MIT (CSS) |
+
+The example modules in `widgets/examples/` are unmodified; each folder has its license and a `SOURCE.md`.
+
+| Module | Commit | License |
+|---|---|---|
+| [clock, compliments](https://github.com/MagicMirrorOrg/MagicMirror) | f138f5b | MIT |
+| [weather](https://github.com/MagicMirrorOrg/MagicMirror) | b0c5924 | MIT |
+| [calendar_monthly](https://github.com/KirAsh4/calendar_monthly) | 8c98ec0 | MIT |
+| [MMM-CountDown](https://github.com/boazarad/MMM-CountDown) | eea1962 | MIT |
+| [MMM-WiFiPassword](https://github.com/TeraTech/MMM-WiFiPassword), with [QRCode.js](https://github.com/davidshimjs/qrcodejs) | 8a5b71d | MIT |
+| [MMM-WeeklySchedule](https://github.com/pinsdorf/MMM-WeeklySchedule) | 686e4bb | MIT |
+| [MMM-MCHF-Luna](https://github.com/FoggEyez/MMM-MCHF-Luna), with code from [MMM-NightSky](https://github.com/charleswest775/MMM-NightSky) and a Moon image from [NASA's CGI Moon Kit](https://svs.gsfc.nasa.gov/4720/) | 8f06da5 | MIT (code); NASA image: Ernie Wright / NASA / LRO / LROC, no endorsement implied |
+
 ## Used by other parts
 
 | Software | Used for | License |

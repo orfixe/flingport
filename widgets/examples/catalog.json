@@ -1,0 +1,494 @@
+{
+ "v": 1,
+ "modules": [
+  {
+   "module": "clock",
+   "title": {
+    "en": "Clock",
+    "ru": "Часы"
+   },
+   "repo": "https://github.com/MagicMirrorOrg/MagicMirror",
+   "commit": "f138f5b690ceab6450f55c852ac81d268363f563",
+   "path": "defaultmodules/clock",
+   "version": "2.38.0",
+   "license": "MIT",
+   "licenseFile": "",
+   "addedLicenses": [
+    "LICENSE-MagicMirror.txt"
+   ],
+   "hosts": [],
+   "hostsNotNeeded": [],
+   "permissions": [],
+   "height": 0,
+   "config": {
+    "en": {},
+    "ru": {}
+   },
+   "leftOut": [
+    "README.md"
+   ],
+   "files": {
+    "clock.js": "9731d3673ae36856e9c89efc5d4350d06704cc86",
+    "clock_styles.css": "8827b6ee2fe560a1946021e31d5dd5f119b16af6",
+    "faces/face-001.svg": "abd08ce7c506d44538e15d5ea6a204328e484326",
+    "faces/face-002.svg": "1ec3104959dbab1b9c83558cba68f07af8cfd706",
+    "faces/face-003.svg": "7cfeebace0a0a84ba78b69dfcc726dcbfc0346fd",
+    "faces/face-004.svg": "bc97588c430b08aadb08cc5e029308f9ab97b2bc",
+    "faces/face-005.svg": "0bc1b4301694aab395a348758e566035c5d46748",
+    "faces/face-006.svg": "63d1c935b322a64a5d5456a488d9d69cd19e2238",
+    "faces/face-007.svg": "e557f55fbf19419f0b03e22cb8c672b32793466e",
+    "faces/face-008.svg": "6fadb3966ce022b25f5b8ba7cf7d896779d6f306",
+    "faces/face-009.svg": "bd207e090025c402a799fddd0899ab68e31b0f73",
+    "faces/face-010.svg": "8c5e5848d633fd31774d18245bbb4b6b1d1174f2",
+    "faces/face-011.svg": "9886fed546b95a824cb714b264e7a6e4fd602b82",
+    "faces/face-012.svg": "cfd806982cad7914f5f74508a3ec4a5ff5c5357a"
+   }
+  },
+  {
+   "module": "compliments",
+   "title": {
+    "en": "Compliments",
+    "ru": "Комплименты"
+   },
+   "repo": "https://github.com/MagicMirrorOrg/MagicMirror",
+   "commit": "f138f5b690ceab6450f55c852ac81d268363f563",
+   "path": "defaultmodules/compliments",
+   "version": "2.38.0",
+   "license": "MIT",
+   "licenseFile": "",
+   "addedLicenses": [
+    "LICENSE-MagicMirror.txt"
+   ],
+   "hosts": [],
+   "hostsNotNeeded": [],
+   "permissions": [],
+   "height": 0,
+   "config": {
+    "en": {
+     "compliments": {
+      "anytime": [
+       "Hello!"
+      ],
+      "morning": [
+       "Good morning!",
+       "Enjoy your day!"
+      ],
+      "afternoon": [
+       "Good afternoon!",
+       "Time for a break?"
+      ],
+      "evening": [
+       "Good evening!",
+       "What shall we watch?"
+      ]
+     }
+    },
+    "ru": {
+     "compliments": {
+      "anytime": [
+       "Привет!"
+      ],
+      "morning": [
+       "Доброе утро!",
+       "Хорошего дня!"
+      ],
+      "afternoon": [
+       "Добрый день!",
+       "Пора сделать перерыв?"
+      ],
+      "evening": [
+       "Добрый вечер!",
+       "Что посмотрим?"
+      ]
+     }
+    }
+   },
+   "leftOut": [
+    "README.md"
+   ],
+   "files": {
+    "compliments.js": "9ce033c8b67732df69f91ddf1dbf35a4ec1e6aeb"
+   }
+  },
+  {
+   "module": "weather",
+   "title": {
+    "en": "Weather",
+    "ru": "Погода"
+   },
+   "repo": "https://github.com/MagicMirrorOrg/MagicMirror",
+   "commit": "b0c592401953662b74da6984fd5d87acd158376f",
+   "path": "modules/default/weather",
+   "version": "2.33.0",
+   "license": "MIT",
+   "licenseFile": "",
+   "addedLicenses": [
+    "LICENSE-MagicMirror.txt"
+   ],
+   "hosts": [
+    "api.open-meteo.com"
+   ],
+   "hostsNotNeeded": [
+    "api.bigdatacloud.net"
+   ],
+   "permissions": [],
+   "height": 0,
+   "config": {
+    "en": {
+     "weatherProvider": "openmeteo",
+     "type": "current",
+     "lat": 52.52,
+     "lon": 13.41,
+     "appendLocationNameToHeader": false
+    },
+    "ru": {
+     "weatherProvider": "openmeteo",
+     "type": "current",
+     "lat": 52.52,
+     "lon": 13.41,
+     "appendLocationNameToHeader": false
+    }
+   },
+   "leftOut": [
+    "README.md",
+    "providers/README.md",
+    "providers/envcanada.js",
+    "providers/openweathermap.js",
+    "providers/pirateweather.js",
+    "providers/smhi.js",
+    "providers/ukmetoffice.js",
+    "providers/ukmetofficedatahub.js",
+    "providers/weatherbit.js",
+    "providers/weatherflow.js",
+    "providers/weathergov.js",
+    "providers/yr.js"
+   ],
+   "files": {
+    "current.njk": "51687231eb1369e92233cbccbbaf030bfaf9563f",
+    "forecast.njk": "91fef6ab781231c1fe22d234395315702441ce0e",
+    "hourly.njk": "05416de7ddfa9663ab82cf09bf1f38eb74ffab94",
+    "providers/openmeteo.js": "38e694a9d977641ef4d3684d120efba7c86d86dc",
+    "providers/overrideWrapper.js": "a9002809a1047b01dfbf748e8f304974920e169b",
+    "weather.css": "d6e8ad80657b64e82022c53fc1715dcd82d1bea3",
+    "weather.js": "8a81b276e15223a35c312aece0830f685e8554a8",
+    "weatherobject.js": "5d6801ce137d1458be686c717297a58044daad2e",
+    "weatherprovider.js": "0fa24a69b0f6e9dda741dbfe392c3f7b8786c957",
+    "weatherutils.js": "43a273b560fdcc6fc078b744a8aa48ac2ba88e3e"
+   }
+  },
+  {
+   "module": "calendar_monthly",
+   "title": {
+    "en": "Month calendar",
+    "ru": "Календарь на месяц"
+   },
+   "repo": "https://github.com/KirAsh4/calendar_monthly",
+   "commit": "8c98ec06e5deef34e9b5290a2e694eac99df7cc2",
+   "path": "",
+   "version": "1.0",
+   "license": "MIT",
+   "licenseFile": "LICENSE.md",
+   "addedLicenses": [],
+   "hosts": [],
+   "hostsNotNeeded": [],
+   "permissions": [],
+   "height": 0,
+   "config": {
+    "en": {},
+    "ru": {}
+   },
+   "leftOut": [
+    "requested_features.md"
+   ],
+   "files": {
+    "LICENSE.md": "164b6099598e320f3380834aaca1ccd04608b4a3",
+    "README.md": "93b31f7922ee05f89f7eefe66b4306b850f089f9",
+    "calendar_monthly.js": "fbe0a4d7c2b5a31ca980b524e6c0fdc82ddfecf9",
+    "css/mcal.css": "850250de2981eaef793c111dd4e9c71052fc9ca5",
+    "css/themes/block.css": "c03339e06275b2776323c181f06a02ee6669d717",
+    "css/themes/custom.css": "b03794c2f4c1a8c587df12ab035237a4f14d746d",
+    "css/themes/slate.css": "a95edbea168a16287b24fd71f087052316545465"
+   }
+  },
+  {
+   "module": "MMM-CountDown",
+   "title": {
+    "en": "Countdown",
+    "ru": "Обратный отсчёт"
+   },
+   "repo": "https://github.com/boazarad/MMM-CountDown",
+   "commit": "eea1962ebf2ff6c18fcab44ff862d2b88b1de768",
+   "path": "",
+   "version": "",
+   "license": "MIT",
+   "licenseFile": "LICENSE.txt",
+   "addedLicenses": [],
+   "hosts": [],
+   "hostsNotNeeded": [],
+   "permissions": [],
+   "height": 0,
+   "config": {
+    "en": {
+     "event": "New Year",
+     "date": "2027-01-01T00:00",
+     "daysLabel": "d ",
+     "hoursLabel": "h ",
+     "minutesLabel": "m ",
+     "secondsLabel": "s"
+    },
+    "ru": {
+     "event": "Новый год",
+     "date": "2027-01-01T00:00",
+     "daysLabel": " д ",
+     "hoursLabel": " ч ",
+     "minutesLabel": " м ",
+     "secondsLabel": " с"
+    }
+   },
+   "leftOut": [
+    "screenshots/screenshot.png"
+   ],
+   "files": {
+    "LICENSE.txt": "0776bd363d58ee93d589f2ebe2f9dc7f0e8b30db",
+    "MMM-CountDown.css": "491fd77d327031afcd0597fe99561688c6848997",
+    "MMM-CountDown.js": "e34f5548d262156d2ea10f0d901b03c071185f71",
+    "README.md": "3af7e5d1148e00000b6f287ebabe60c3ddc91f15",
+    "package.json": "b881682fc40f41ddb53c06be559b4fb66abd4a23"
+   }
+  },
+  {
+   "module": "MMM-WiFiPassword",
+   "title": {
+    "en": "Wi-Fi for guests",
+    "ru": "Wi-Fi для гостей"
+   },
+   "repo": "https://github.com/TeraTech/MMM-WiFiPassword",
+   "commit": "8a5b71d9b5d1d8ee83e593b5c5e83b23cc7c4694",
+   "path": "",
+   "version": "",
+   "license": "MIT",
+   "licenseFile": "LICENSE",
+   "addedLicenses": [
+    "LICENSE-qrcodejs.txt"
+   ],
+   "hosts": [],
+   "hostsNotNeeded": [],
+   "permissions": [],
+   "height": 0,
+   "config": {
+    "en": {
+     "network": "Demo-WiFi",
+     "password": "demo-password",
+     "header": "Wi-Fi",
+     "showAuthType": false
+    },
+    "ru": {
+     "network": "Demo-WiFi",
+     "password": "demo-password",
+     "header": "Wi-Fi для гостей",
+     "showAuthType": false
+    }
+   },
+   "leftOut": [
+    ".github/ISSUE_TEMPLATE/bug_report.md",
+    ".github/ISSUE_TEMPLATE/feature_request.md",
+    ".gitignore",
+    "mm.png"
+   ],
+   "files": {
+    "LICENSE": "e9e0765beebf7a5cdbb097258cc5460181e2cb2c",
+    "MMM-WiFiPassword.css": "91998c57e396701512328a52a90813ce1b4dba81",
+    "MMM-WiFiPassword.js": "a2110f7e55456c4b15c98602d58267abae813bc5",
+    "README.md": "e83d75325241eb61e8527533265a3c3afebdc974",
+    "WifiPasswordModal.njk": "2cfc59590fa626c3c707bdd65ee85455f4afb072",
+    "qrcode.min.js": "993e88f396640f881b69f98db7a4d17401ef83ca"
+   }
+  },
+  {
+   "module": "MMM-WeeklySchedule",
+   "title": {
+    "en": "Weekly schedule",
+    "ru": "Расписание на неделю"
+   },
+   "repo": "https://github.com/pinsdorf/MMM-WeeklySchedule",
+   "commit": "686e4bb482190ad9d5c4060b98b63ac57ad93629",
+   "path": "",
+   "version": "",
+   "license": "MIT",
+   "licenseFile": "LICENSE",
+   "addedLicenses": [],
+   "hosts": [],
+   "hostsNotNeeded": [],
+   "permissions": [],
+   "height": 0,
+   "config": {
+    "en": {
+     "showWeekdayinHeader": false,
+     "showNextDayAfter": "23:59",
+     "schedule": {
+      "timeslots": [
+       "19:00",
+       "21:00"
+      ],
+      "lessons": {
+       "mon": [
+        "News",
+        "Film"
+       ],
+       "tue": [
+        "News",
+        "Film"
+       ],
+       "wed": [
+        "News",
+        "Film"
+       ],
+       "thu": [
+        "News",
+        "Film"
+       ],
+       "fri": [
+        "News",
+        "Film"
+       ],
+       "sat": [
+        "News",
+        "Film"
+       ],
+       "sun": [
+        "News",
+        "Film"
+       ]
+      }
+     }
+    },
+    "ru": {
+     "showWeekdayinHeader": false,
+     "showNextDayAfter": "23:59",
+     "schedule": {
+      "timeslots": [
+       "19:00",
+       "21:00"
+      ],
+      "lessons": {
+       "mon": [
+        "Новости",
+        "Фильм"
+       ],
+       "tue": [
+        "Новости",
+        "Фильм"
+       ],
+       "wed": [
+        "Новости",
+        "Фильм"
+       ],
+       "thu": [
+        "Новости",
+        "Фильм"
+       ],
+       "fri": [
+        "Новости",
+        "Фильм"
+       ],
+       "sat": [
+        "Новости",
+        "Фильм"
+       ],
+       "sun": [
+        "Новости",
+        "Фильм"
+       ]
+      }
+     }
+    }
+   },
+   "leftOut": [
+    ".gitignore",
+    "images/screenshot.png",
+    "images/screenshot2.png",
+    "images/screenshot3.png",
+    "images/screenshot4.png"
+   ],
+   "files": {
+    "LICENSE": "f6fadd0364c6c4e349882da1f746883b254375b2",
+    "MMM-WeeklySchedule.css": "5febf560e052f62497ce51742199f16a11c748fe",
+    "MMM-WeeklySchedule.js": "646a507f7a592ad265515dfe390cc456f19b113d",
+    "README.md": "292c8b7b7a9c3a886248b67d53660ae53769404a",
+    "package.json": "a20a3ece823aff6b66ce11c6dd70109b67560883",
+    "translations/da.json": "67e3cd2a8ee543f7dcb7e201e958c45d49b16b27",
+    "translations/de.json": "ac985b0c4d5916be37a008f0dd4a43ed7e97fa3c",
+    "translations/en.json": "b9bc6d913a8925985bdb766b321e1c7521fe93ef",
+    "translations/fr.json": "65bfb8be4062931505e69bca6d7afe2989adab84",
+    "translations/he.json": "ea1ae7c78a2736df52a0a76d5389aaecaed2e439",
+    "translations/hu.json": "7683248b8c3abb4375429c6364fccbe958ffd05d",
+    "translations/nb.json": "67e3cd2a8ee543f7dcb7e201e958c45d49b16b27",
+    "translations/nl.json": "2fd266a64703353bca90d302f7efc922cbf37f68",
+    "translations/nn.json": "fb23546759679eefcd31d9c4ca5157bf3b84b208",
+    "translations/pl.json": "1aa3f494cc39f0d90ab4faf019adb62abfb45892",
+    "translations/sv.json": "cfe647785ec8e9b9f2d7751edefc3367e4518237",
+    "translations/zh-cn.json": "d1f33a88612b4fc9a00a6e9527f395daa79b2e52"
+   }
+  },
+  {
+   "module": "MMM-MCHF-Luna",
+   "title": {
+    "en": "The Moon now",
+    "ru": "Луна сейчас"
+   },
+   "repo": "https://github.com/FoggEyez/MMM-MCHF-Luna",
+   "commit": "8f06da57df0cf456ae6892dad7cda746cd99f98d",
+   "path": "",
+   "version": "",
+   "license": "MIT",
+   "licenseFile": "LICENSE",
+   "addedLicenses": [],
+   "hosts": [],
+   "hostsNotNeeded": [],
+   "permissions": [],
+   "height": 0,
+   "config": {
+    "en": {
+     "diameter": 180
+    },
+    "ru": {
+     "diameter": 180
+    }
+   },
+   "leftOut": [
+    ".github/ISSUE_TEMPLATE/bug_report.md",
+    ".github/workflows/test.yml",
+    ".gitignore",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "MIRROR-MISCHIEF.md",
+    "RELEASE-NOTES.md",
+    "SECURITY.md",
+    "TROUBLESHOOTING.md",
+    "VALIDATION.md",
+    "companion.json",
+    "docs/collection.jpg",
+    "docs/preview.html",
+    "docs/screenshot.png",
+    "example.config.js",
+    "package-lock.json",
+    "test/moon.test.cjs",
+    "test/package.test.cjs"
+   ],
+   "files": {
+    "LICENSE": "6785a98d19f682d8d569a92a47e0c30c909853fe",
+    "MMM-MCHF-Luna.css": "c2cf9980402084f387209cbe095c1877ea59daff",
+    "MMM-MCHF-Luna.js": "0c4950873827941470a3898267a07f8b5e8f409e",
+    "README.md": "50d96e99b301a3e078b6c7db4a7bafd7e1fbd71c",
+    "THIRD_PARTY_NOTICES.md": "652edee876246357fddc6e5ab4786d83060700f3",
+    "assets/moon-color.jpg": "1c4789ec6c65cfaff4f841228f7eec30edb8cb28",
+    "mischief-surfaces.css": "ba9a43a0d1213f526b3867c9fc8b32e4fba83e8d",
+    "moon-renderer.js": "38a9161b60bfcc2cfddb7f63185f29134d6921e0",
+    "package.json": "97dc76a48c5e14a6b297fe649b5d7b2219258213",
+    "vendor/LICENSE-NightSky": "f1aeb7522be28f364a7f076e0a7a451082a13d95",
+    "vendor/ephemeris.js": "0cdbec22c50a3d0948117ea5d7f8c2d6d190a393",
+    "vendor/sky-math.js": "1dd670293e2ba692ee08e107c43d2e818619303c"
+   }
+  }
+ ]
+}
