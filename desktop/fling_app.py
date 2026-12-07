@@ -1496,6 +1496,41 @@ def adb_tv_info(ip: str) -> dict:
     return out
 
 
+class AppClocks:
+    """Where an app is in its video, from its last report: the position and when that was. YouTube on a box
+    that has slept dates its reports by a clock of its own, hours behind the TV's (44 h seen): the time since then
+    ran past the end of every video, and Android itself cuts it to the length. How far that clock is behind
+    shows when a new report comes while we are looking; until then the position isn't known (None).
+    Milliseconds of the TV's elapsedRealtime; `seen` in ours."""
+    LOOK = 15000                                 # a report is new if the look before it is no older
+    LONG = 12 * 3600000                          # the length isn't known: longer than that is no video
+
+    def __init__(self):
+        self.by = {}                             # (ip, package) → (report's time, when we last looked, how far behind or None)
+
+    def own(self, ip, package) -> bool:
+        """This app's clock isn't the TV's."""
+        was = self.by.get((ip, package))
+        return was is not None and was[2] != 0
+
+    def position(self, ip, package, pos, upd, speed, now, length=None, playing=True, seen=None) -> float | None:
+        seen = time.monotonic() * 1000 if seen is None else seen
+        was, gap = self.by.get((ip, package)), now - upd
+        behind = was[2] if was else 0
+        if was and upd != was[0]:
+            since = seen - was[1]
+            if not (behind is not None and -2000 <= gap - behind <= since + 2000):       # not what we knew
+                behind = 0 if -2000 <= gap <= since + 2000 else gap if since <= self.LOOK else None
+        at = pos if not playing else None if behind is None else pos + max(0, gap - behind) * speed
+        if playing and at is not None and at > (length + 2000 if length else self.LONG):
+            at = behind = None
+        self.by[(ip, package)] = (upd, seen, behind)
+        return at
+
+
+CLOCKS = AppClocks()
+
+
 def adb_now_playing(ip: str) -> dict | None:
     """Parse `dumpsys media_session` on the TV: the active app's real title,
     artist, play state and position. None when ADB isn't authorised."""
@@ -1513,7 +1548,18 @@ def adb_now_playing(ip: str) -> dict | None:
             d = None
         if d is not None:
             _adb_good(ip)
-            return d
+            end = d.get("duration")
+            if not (CLOCKS.own(ip, d.get("package")) or d["state"] == "PLAYING" and end and d["elapsed"] >= end - 1):
+                return d
+            raw = _dumpsys_now_playing(ip, serial, end)          # the app's own report, not cut to the length
+            if raw is None or raw.get("package") != d.get("package"):
+                return d
+            return {**d, "state": raw["state"], "elapsed": raw["elapsed"]}
+    return _dumpsys_now_playing(ip, serial)
+
+
+def _dumpsys_now_playing(ip: str, serial: str, length: float | None = None) -> dict | None:
+    """`length`: the video's, in seconds, when it is known."""
     def sh(cmd, t=6):
         return P.run([_ADB, "-s", serial, "shell", cmd], capture_output=True, text=True, timeout=t,
                      encoding="utf-8", errors="replace")
@@ -1575,9 +1621,8 @@ def adb_now_playing(ip: str) -> dict | None:
         return {"state": "IDLE"}
     live.sort(key=lambda x: (rank[x["st"]], x["package"] == "com.google.android.apps.mediashell"))
     x = live[0]
-    pos = x["pos"] / 1000
-    if x["st"] == 3:
-        pos += max(0, uptime_ms - x["upd"]) / 1000 * x["speed"]
+    pos = CLOCKS.position(ip, x["package"], x["pos"], x["upd"], x["speed"], uptime_ms, length * 1000 if length else None, x["st"] == 3)
+    pos = None if pos is None else pos / 1000
     return {"state": {3: "PLAYING", 6: "BUFFERING", 2: "PAUSED"}[x["st"]], "elapsed": pos,
             "title": x["title"], "artist": x.get("artist"), "package": x["package"]}
 
@@ -9163,7 +9208,8 @@ class Panel(QWidget):
                 self.c_art.set_url(art)
                 self.c_title.setText(st.get("title") or tr("Воспроизводится"))
                 self.c_host.setText(st.get("subtitle") or st.get("app") or "", lines=1)
-            self.c_prog_box.setVisible(not s.cast_stuck)     # no time is known then: no dead 0:00 bar
+            # no time is known then: no dead 0:00 bar
+            self.c_prog_box.setVisible(not s.cast_stuck and not (st.get("tvm") and st.get("elapsed") is None))
             self.c_art.dim = False
             self.c_prog.set_value(s.progress)
             self.c_el.setText(s.elapsed_label); self.c_rem.setText(s.remaining_label)
