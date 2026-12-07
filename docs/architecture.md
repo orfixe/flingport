@@ -40,6 +40,7 @@ Larger features live in their own modules; `fling_app.py` only calls into them t
 | `fling_remote.py` | Remote modes, favourite apps, scenes, sleep timer, system-wide keys |
 | `fling_actions.py` | What typed, spoken, AI and MCP commands may do to the TV: one checked list, with limits and questions |
 | `fling_phrases.py` | Typed and spoken commands in Russian and English by rules, without a model |
+| `fling_command.py` | The panel's command line: typed command, one line about what was done, Undo, questions |
 | `fling_media.py` | Formats, queues, playlists, slideshows, subtitles, resume and recent casts |
 | `fling_tools.py` | Registry of outside tools (adb, scrcpy): detection, choice in `tools.json`, verified install |
 

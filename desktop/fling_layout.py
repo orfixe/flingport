@@ -35,8 +35,9 @@ BLOCKS = {
     "keyboard": ("Клавиатура", "Keyboard"),
     "cast": ("Что играет и трансляция", "Now playing and casting"),
 }
-# shown or hidden, never moved (they live in the footer)
+# shown or hidden, never moved (the command line is at the top, the rest in the footer)
 FIXED = {
+    "command": ("Строка команд", "Command line"),
     "quick": ("Тема и язык", "Theme and language"),
 }
 MOVABLE = tuple(BLOCKS)

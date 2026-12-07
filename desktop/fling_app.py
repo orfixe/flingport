@@ -67,6 +67,7 @@ import fling_pin as PIN             # the pinned remote window
 import fling_live as LV              # LIVE picture: codec the TV encodes in hardware, scrcpy flags
 import fling_motion as MO            # does anything move: the setting and the system's switch
 import fling_actions as AC           # what typed, spoken and AI commands may do to the TV
+import fling_command as CMD          # the panel's command line
 import fling_climate_ui              # Home Assistant: temperature and thermostats
 import fling_widgetui as WG          # widgets: MagicMirror² modules in cards on the panel
 import fling_welcome                 # first run: language, then an animated tour (skippable)
@@ -3821,6 +3822,7 @@ LY.bind(sys.modules[__name__])    # the panel layout the person picks (fling_lay
 PIN.bind(sys.modules[__name__])
 WG.bind(sys.modules[__name__])
 AC.bind(sys.modules[__name__])    # what commands may do to the TV (fling_actions)
+CMD.bind(sys.modules[__name__])
 def lang() -> str:
     l = load_conf().get("lang", "auto")
     if l == "auto":
@@ -7976,6 +7978,9 @@ class Panel(QWidget):
                                   lambda: QApplication.clipboard().setText("uv tool install catt")))
         v.addWidget(self.setup)
 
+        self.command = CMD.CommandBar(self, state)          # "тише", "включи ютуб": typed commands
+        v.addWidget(self.command)
+
         # the blocks the person may reorder and hide (fling_layout.BLOCKS), in one column
         self.flow = QWidget()
         self.flow_l = QVBoxLayout(self.flow); self.flow_l.setContentsMargins(0, 0, 0, 0); self.flow_l.setSpacing(0)
@@ -8792,6 +8797,9 @@ class Panel(QWidget):
         if getattr(self, "type_edit", None) and self.type_edit.isVisible():
             self._hide_type()
             return
+        if self.command.is_open:
+            self.command.close_field()
+            return
         self.hide()
 
     def _yt_entry(self):
@@ -9340,6 +9348,8 @@ class Panel(QWidget):
         # compact mode: just what's playing / this tab, volume and the footer
         self.corner.sync(compact)
         self.house.setVisible(not compact)
+        self.command.setVisible(panel != "setup" and "command" not in self.layout_now["hidden"]
+                                and (not compact or bool(self.command.com.question)))
         self.i_clip.setVisible(not compact)
         # what plays: one row of round keys (⏮ ⏪ ⏯ ⏩ ⏭ ■ ▶TV) like the remote's, the words in the
         # tooltips — the five rows and "Cast this tab / Stop" took half the panel while YouTube plays
