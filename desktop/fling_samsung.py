@@ -1102,6 +1102,7 @@ class Hub(QObject):
             self.apps, self._apps_of = [], (d or {}).get("ip")
         self._pause_next = True
         self._off_when_ready = None
+        self.samsung._tls_retry = False  # the last TV's one retry doesn't cost this TV its own
         self.server.stop()               # the file shared with the previous TV stops being served
         for r in self.net.values():
             r.close()
@@ -1370,8 +1371,11 @@ class Hub(QObject):
     def _play_net(self, r, url, title, mime):
         """A file or a stream in the TV's own player (LG, Roku, Panasonic)."""
         self._say(_t("Отправляю на ТВ: {title}", title=title))
+        ip = (self.device or {}).get("ip")
 
         def done(res):
+            if (self.device or {}).get("ip") != ip:        # another TV chosen meanwhile
+                return
             if isinstance(res, Exception):
                 self._say(_t("ТВ не принял файл: {err}", err=F.tr(str(res))))
             else:
@@ -1394,6 +1398,8 @@ class Hub(QObject):
             play_url(control, url, title, mime)
 
         def done(res):
+            if (self.device or {}).get("ip") != d["ip"]:   # another TV chosen meanwhile
+                return
             if isinstance(res, Exception):
                 self._say(_t("ТВ не принял файл: {err}", err=res))
             else:
