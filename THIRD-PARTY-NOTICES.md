@@ -52,11 +52,23 @@ licenses apply.
 
 | Software | Used for | License |
 |---|---|---|
-| [AndroidX](https://developer.android.com/jetpack/androidx) Core, AppCompat, Activity | system UI compatibility | Apache-2.0 |
+| [AndroidX](https://developer.android.com/jetpack/androidx) Core, AppCompat, Activity, WebKit | system UI compatibility | Apache-2.0 |
 | [Material Components for Android](https://github.com/material-components/material-components-android) | themes and widgets | Apache-2.0 |
 | [Material Icons](https://github.com/google/material-design-icons) — "settings" (outlined) | the Settings gear | Apache-2.0 |
 | Cast Root CA and Eureka Root CA certificates, from [openscreen](https://chromium.googlesource.com/openscreen/) `cast/common/certificate/` | checking that a Cast device is genuine (`CastAuth.java`) | BSD-3-Clause, © The Chromium Authors (public certificates) |
 | TV infrared codes (protocol, address, command) from [Flipper-IRDB](https://github.com/Lucaslhm/Flipper-IRDB) `TVs/` | the IR remote's code sets after Haier 2 (`IrProto.java`) | CC0-1.0 |
+| Parts of [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) 2.38.0 and 2.33.0 (`legacy.js`), changed (`assets/mm/runtime/`) | runs MagicMirror² modules as widgets; no link to or endorsement by that project | MIT, © Michael Teeuw and contributors |
+| MagicMirror²'s default `clock` module 2.38.0, unchanged (`assets/mm-modules/clock/`) | the Clock widget | MIT, © Michael Teeuw and contributors |
+| MMM-FlingportClimate (`assets/mm-modules/`) | the Climate widget | BSL-1.0 |
+| moment 2.31.0 (`assets/mm/vendor/`) | libraries that widgets use | MIT |
+| moment-timezone 0.6.4 (`assets/mm/vendor/`) | libraries that widgets use | MIT |
+| nunjucks 3.2.4 (`assets/mm/vendor/`) | libraries that widgets use | BSD-2-Clause |
+| croner 10.0.1 (`assets/mm/vendor/`) | libraries that widgets use | MIT |
+| suncalc 1.9.0 (`assets/mm/vendor/`) | libraries that widgets use | BSD-2-Clause |
+| Font Awesome Free 7.3.1 (`assets/mm/vendor/`) | libraries that widgets use | fonts OFL-1.1, CSS MIT |
+| Weather Icons 2.1.0 (`assets/mm/vendor/`) | libraries that widgets use | font OFL-1.1, CSS MIT |
+
+The licence texts of the widget parts are in the app too: `android/assets/mm/licenses/`.
 
 The unit test data in `android/test/castauth/` (real Cast device certificate chains and a
 signature) also comes from openscreen's `test/data/cast/common/certificate/`, BSD-3-Clause;
