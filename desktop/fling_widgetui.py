@@ -188,8 +188,8 @@ class WebView2Engine(Engine):
 
     def __init__(self, library):
         super().__init__(library)
-        self.env = None
-        self._making = None
+        self.env = self._env_new = None
+        self._making = False
         self._wait: list = []
         self._tries = 0
         self.extra_args: list[str] = []               # tests
@@ -211,7 +211,7 @@ class WebView2Engine(Engine):
             fn(self.env, None)
             return
         self._wait.append(fn)
-        if self._making is None:
+        if not self._making:
             self._tries = 0
             self._make()
 
@@ -219,7 +219,8 @@ class WebView2Engine(Engine):
         args = [f'"{a}"' if " " in a else a for a in NET.browser_args(self.start_proxy()) + self.extra_args]
         self._making = True
         try:
-            self._making = WV2.Environment(os.path.join(self.library.root, "web"), " ".join(args), F.LANG, self._made)
+            # _made may come before the constructor returns: the flag is its business alone
+            self._env_new = WV2.Environment(os.path.join(self.library.root, "web"), " ".join(args), F.LANG, self._made)
         except (OSError, WV2.WebViewError) as e:
             self._made(None, e)
 
@@ -232,7 +233,7 @@ class WebView2Engine(Engine):
             return
         if error is None:
             self.env = env
-        self._making = None
+        self._making = False
         wait, self._wait = self._wait, []
         for fn in wait:
             fn(self.env, error)
@@ -242,6 +243,7 @@ class WebView2Engine(Engine):
 
     def idle(self):
         if self.env is not None:
+            self._env_new = None
             self.env.close()                          # without views and environment the browser exits
             self.env = None
 

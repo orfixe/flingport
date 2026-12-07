@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Not a test by itself: test_widget_engine runs it in a process of its own.
 
-    python widget_attack.py <webview2|qt> <all|filter|proxy|hang>
+    python widget_attack.py <webview2|qt> <all|filter|proxy|hang|again>
 
 A module that tries to get out is put into the real web view, and what it reached is printed as
 JSON. "all": every rule in place. "filter": without the Content-Security-Policy. "proxy": without
@@ -209,6 +209,12 @@ HANG = """
 Module.register("MMM-Evil", { getDom() { return document.createElement("div"); }, start() { setTimeout(() => { for (;;); }, 500); } });
 """
 
+AGAIN = """
+Module.register("MMM-Evil", { getDom() { return document.createElement("div"); }, async start() {
+  const n = JSON.parse(await __flingportCall("store.get", JSON.stringify({key: "n"}))) || 0;
+  await __flingportCall("store.set", JSON.stringify({key: n ? "result" : "n", value: n + 1})); } });
+"""
+
 
 def main():
     if ENGINE == "qt":
@@ -225,7 +231,7 @@ def main():
     if ENGINE == "qt":
         import fling_widgetqt
         vals["OTHER"] = fling_widgetqt.home("MMM-Other")
-    evil = HANG if MODE == "hang" else ATTACK % vals
+    evil = {"hang": HANG, "again": AGAIN}.get(MODE) or ATTACK % vals
     lib.install(W.Package({"MMM-Other.js": VICTIM.encode()}), [], ["other.example"])
     lib.install(W.Package({"MMM-Evil.js": evil.encode()}), [], ["good.example", "rebind.example"])
     engine = U.WebView2Engine(lib) if ENGINE == "webview2" else U.QtEngine(lib)
@@ -240,7 +246,12 @@ def main():
     cards.show()
     print("problem", engine.problem(), file=sys.stderr)
 
-    def look(n=0):
+    def look(n=0, left=False):
+        if MODE == "again" and not left and W.Store(lib.store_file("MMM-Evil")).get("n"):
+            cards.hide()                           # the panel closed for two minutes, then opened
+            cards.unload()
+            QTimer.singleShot(1500, cards.show)
+            left = True
         c = cards.cards["MMM-Evil"]
         done = c.problem if MODE == "hang" else W.Store(lib.store_file("MMM-Evil")).get("result") or c.problem
         if done or n > 130:
@@ -251,7 +262,7 @@ def main():
             cards.close_all()
             QTimer.singleShot(300, lambda: os._exit(0))
             return
-        QTimer.singleShot(500, lambda: look(n + 1))
+        QTimer.singleShot(500, lambda: look(n + 1, left))
     look()
     app.exec()
 
