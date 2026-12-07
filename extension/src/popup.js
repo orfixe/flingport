@@ -66,6 +66,8 @@ function render(s) {
   st = s;
   $("offline").hidden = true;
   $("main").hidden = false;
+  // the app's "Animations" setting (older apps don't say: the system's own, see popup.css)
+  if (s.motion !== undefined) document.documentElement.dataset.motion = s.motion ? "on" : "off";
 
   // now playing
   const m = s.media || {};
