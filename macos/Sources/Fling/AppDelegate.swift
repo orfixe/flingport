@@ -8,6 +8,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Port (macOS guard): self check, launch checks, watchdog — before anything runs
         GuardBootstrap.start()
+        KeysGlue.start()                    // port: the key vault, before a TV or adb is asked (KeysSettings.swift)
+        // Start watching app switches before the panel first takes the keyboard.
+        _ = FrontmostAppTracker.shared
         let catt = CattClient.resolveExecutable().map {
             CattClient(executable: $0, runner: SystemProcessRunner())
         }

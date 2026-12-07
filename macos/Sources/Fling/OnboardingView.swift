@@ -18,7 +18,7 @@ struct OnboardingView: View {
             ForEach(missing) { browser in
                 HStack(spacing: 6) {
                     Image(systemName: "exclamationmark.circle.fill").foregroundStyle(.orange)
-                    Text(tr(browser.displayName))
+                    Text(browser.displayName)
                 }
                 .font(.system(size: 12))
             }

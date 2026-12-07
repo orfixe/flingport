@@ -46,7 +46,7 @@ extension AppState {
               !isSamsungSelected, !isNetTVSelected else { return (nil, nil) }
         let all = BehindBox.candidates(samsung: samsung?.known ?? [], netTVs: netTV?.known ?? [],
                                        renderer: { [weak self] ip in self?.netTV?.media.renderer(ip) },
-                                       webosKeys: (UserDefaults.standard.dictionary(forKey: NetTVHub.keysKey) as? [String: String]) ?? [:])
+                                       webosKeys: NetTVHub.savedWebOSKeys(netTV?.known))
         let tv = cec.tv ? BehindBox.tv(maker: AudioChain.tvMaker(vendor: cec.tvVendor), cecName: cec.tvName, box: box, in: all) : nil
         let receiver = cec.audioSystem == nil ? nil
             : BehindBox.receiver(maker: AudioChain.receiverMaker(vendor: cec.audioSystemVendor), cecName: cec.audioSystem,
