@@ -202,7 +202,9 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
         let s = try makeStore(paired: ["tv"])
         let t = Transports { n, _ in n == 0 }
         // the retry wait is longer than a key waits for it
-        let atv = makeFacade(s, t, waits: [0.6], keyWait: 0.3)
+        let remote = ATVRemoteClient(store: s, transportFactory: { host, _ in t.make(host) })
+        let atv = AndroidTVRemote(store: s, remote: remote, retryWaits: [0.6], refusalMemory: 60,
+                                  keyWait: 0.3, distrustAfter: 0, now: { Date() })
         let first = Task { try await atv.pressKey(ATVKeyCode.dpadUp, host: "tv") }
         #expect(await waitUntil { await atv.waitingHost == "tv" })
         await #expect(throws: ATVError.reconnecting) { try await atv.pressKey(ATVKeyCode.dpadDown, host: "tv") }
@@ -216,7 +218,8 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
         #expect(!t.sent.contains(key(ATVKeyCode.dpadUp)))
         #expect(!t.sent.contains(key(ATVKeyCode.dpadDown)))
         // the key gave up at its deadline; the connect carried on and comes up
-        #expect(await waitUntil { await atv.waitingHost == nil && t.all.count == 2 })
+        #expect(await waitUntil { await remote.isConnected })
+        #expect(t.all.count == 2)
 
         // The session is up now: the next press goes through at once.
         try await atv.pressKey(ATVKeyCode.dpadLeft, host: "tv")
