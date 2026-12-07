@@ -785,7 +785,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             if (message != null && !message.isEmpty()) {
                 final String h = host;
                 Object[] again = fix(L.t("Спросить ещё раз"), () -> { if (h == null) return; samState = ""; link.ask(h); sync(); });
-                if (state.equals("waiting") || state.equals("info")) say(message);
+                if (message.equals(KeyVault.Unavailable.message())) showError(message);   // with its repair (fixFor)
+                else if (state.equals("waiting") || state.equals("info")) say(message);
                 else if (state.equals("denied")) showError(message, again);
                 else if (state.equals("error"))                          // the TV asked nothing or dropped the link
                     showBgError(message, message.equals(L.t("ТВ не ответил на запрос разрешения.")) ? again
@@ -1176,6 +1177,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         main.post(() -> {
             pairState = state;
             pairMsg = message == null ? "" : message;
+            if (pairMsg.equals(KeyVault.Unavailable.message())) showError(pairMsg);   // with its repair (fixFor)
             if (state.equals("idle") && paired()) { pinEdit.setText(""); hideNotice.run(); }
             if (state.equals("pin") && !pairMsg.isEmpty() && pinEdit != null) { pinEdit.requestFocus(); pinEdit.selectAll(); }   // a wrong code: typed over at once
             sync();
