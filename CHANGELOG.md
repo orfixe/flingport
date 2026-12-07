@@ -10,6 +10,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.10.11] - 2026-12-08
+
+### Fixed
+- PC: while something played, a panel higher than the screen changed its size many times a second and kept a processor core busy. It happened most easily with a widget on the panel. Android and macOS are the same as 0.10.10 but for the version number.
+
 ## [0.10.10] - 2026-12-07
 
 Nothing in it was tried on a real TV or a real thermostat: it was checked with tests, emulators, a simulated Home Assistant and, without a TV, on a Windows PC and a Mac.
