@@ -21,6 +21,7 @@ Code name: Supernova. Nothing in it was tried on a real TV or a real thermostat:
 - Settings → Keys: the pairings and keys of your TVs are kept in Flingport and found by the TV, not by its address, so a TV whose address changed or that you switch back to does not ask to confirm a new device. They can be moved to another device in a file protected by a password (`.flingkeys`).
 - Settings → Animations: as in the system, always, or off. It works at once, also when the system has animations off. With them off, the marks of something working are lit in turn instead of moving.
 - Android IR remote: 64 more TV code sets, 66 brands in all (Akai, Bush, Grundig, Hitachi, Insignia, JVC, Medion, Telefunken, Thomson, Vizio and others). Only codes recorded from at least two real remotes (Flipper-IRDB).
+- macOS: Apple TV among the apps of the remote (upstream #20).
 - PC: `FLING_PROFILE=<folder>` starts a second, separate Flingport beside the installed one, for trying a build.
 
 ### Changed
