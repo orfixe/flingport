@@ -350,10 +350,10 @@ class ApiTest(unittest.TestCase):
 
 class NetworkTest(unittest.TestCase):
     def test_public_addresses(self):
-        for ip in ("93.184.216.34", "2606:4700::1111"):
+        for ip in ("93.184.216.34", "2606:4700::1111", "198.18.0.1"):     # the last: "fake IP" DNS of a VPN
             self.assertTrue(N.public_address(ip), ip)
         for ip in ("127.0.0.1", "10.1.2.3", "172.16.0.1", "192.168.1.1", "169.254.169.254", "100.64.0.1", "0.0.0.0", "255.255.255.255",
-                   "224.0.0.1", "192.0.2.1", "198.18.0.1", "::1", "::", "fe80::1%3", "fc00::1", "::ffff:192.168.1.1", "::192.168.1.1",
+                   "224.0.0.1", "192.0.2.1", "::1", "::", "fe80::1%3", "fc00::1", "::ffff:192.168.1.1", "::192.168.1.1",
                    "64:ff9b::c0a8:101", "2002:c0a8:0101::1", "ff02::1", "2001:db8::1", "", "x"):
             self.assertFalse(N.public_address(ip), ip)
 
