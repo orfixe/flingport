@@ -324,6 +324,7 @@ final class PortServices: ObservableObject {
                       "elapsed": opt(st.elapsed), "duration": opt(st.duration),
                       "subtitle": opt(queue.isLive ? queue.positionLabel : nil)] as [String: Any],
             "volume": state.volume,
+            "motion": Motion.shared.on,   // the extension's popup follows
             "remote": ["paired": state.tvPaired, "on": opt(state.tvIsOn),
                        "app": opt(state.tvCurrentApp.map(TVApp.displayName(forPackage:)))] as [String: Any],
             "youtube_linked": false,
