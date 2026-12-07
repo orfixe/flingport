@@ -71,7 +71,7 @@ const addTag = (tag, props, parent) => new Promise((resolve) => {
 	el.onload = () => resolve(true);
 	el.onerror = () => {
 		Log.error(`Error on loading ${el.src || el.href}`);
-		el.remove();
+		if (tag === "script") el.remove();               // a style sheet whose @import was blocked still has its own rules
 		resolve(false);
 	};
 	parent.appendChild(el);
@@ -274,9 +274,18 @@ async function start () {
 	};
 	const data = {
 		index: 0, identifier: `module_0_${name}`, name, path: `modules/${name}/`, file: `${name}.js`, position: POSITION,
-		hiddenOnStartup: false, header: undefined, configDeepMerge: false, config: entry.config, classes: name, order: 0
+		hiddenOnStartup: false, header: "", configDeepMerge: false, config: entry.config, classes: name, order: 0
 	};
 	new ResizeObserver(measure).observe(container);
+	// Modules also change their own elements without updateDom()
+	let later = 0;
+	new MutationObserver(() => {
+		later ||= setTimeout(() => {
+			later = 0;
+			checkContrast(container);
+			measure();
+		}, 250);
+	}).observe(container, { childList: true, characterData: true, subtree: true });
 	addEventListener("resize", measure);
 	try {
 		await Translator.loadCoreTranslations(lang);

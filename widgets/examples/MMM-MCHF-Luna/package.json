@@ -1,0 +1,29 @@
+{
+  "name": "mmm-mchf-luna",
+  "version": "0.2.1",
+  "description": "A NASA-textured Moon with continuous local phase lighting.",
+  "license": "MIT",
+  "author": "FoggEyez",
+  "keywords": [
+    "magicmirror",
+    "magicmirror-module",
+    "mischief",
+    "moon",
+    "astronomy",
+    "offline"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/FoggEyez/MMM-MCHF-Luna.git"
+  },
+  "bugs": {
+    "url": "https://github.com/FoggEyez/MMM-MCHF-Luna/issues"
+  },
+  "homepage": "https://github.com/FoggEyez/MMM-MCHF-Luna#readme",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.cjs"
+  }
+}

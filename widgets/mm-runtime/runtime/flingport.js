@@ -84,7 +84,7 @@ function checkContrast (box) {
 		let own = false;
 		for (let p = el; p && p !== box; p = p.parentElement) {
 			const cs = getComputedStyle(p);
-			if (rgba(cs.backgroundColor)[3] > 0.3 || cs.backgroundImage !== "none") own = true;
+			if (rgba(cs.backgroundColor)[3] > 0.6 || cs.backgroundImage !== "none") own = true;
 		}
 		if (!own) {
 			view.needsDark = true;

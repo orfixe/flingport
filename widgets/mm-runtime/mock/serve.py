@@ -19,7 +19,7 @@ def policy(hosts):
     net = "".join(" https://" + h for h in hosts)
     return ("default-src 'none'; script-src 'self' 'unsafe-inline' 'unsafe-eval'%s; style-src 'self' 'unsafe-inline'%s; "
             "img-src 'self' data: blob:%s; font-src 'self' data:%s; media-src 'self' data: blob:%s; connect-src 'self'%s; "
-            "frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" % ((net,) * 6))
+            "frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; upgrade-insecure-requests" % ((net,) * 6))
 
 
 def main():
