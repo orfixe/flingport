@@ -724,7 +724,7 @@ struct AppChip: View {
                         .frame(width: 14, height: 14)
                         .clipShape(RoundedRectangle(cornerRadius: 3))
                 }
-                Text(tr(name))
+                Text(name)                   // data: an app called "Home" stays so
                     .font(.system(size: 10.5, weight: active ? .semibold : .regular))
                     .foregroundStyle(active ? Color.accentColor : Color.primary)
                     .lineLimit(1)
