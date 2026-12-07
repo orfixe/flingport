@@ -103,16 +103,35 @@ def build_info() -> dict:
 UPDATING = False      # set by fling_update right before the setup runs: start nothing new
 
 
+TOOL_ENV = None       # fn(program) → what adb / scrcpy get on top of the environment (fling_keys.adb_env), or None
+
+
+def tool_env(exe: str) -> dict | None:
+    """The whole environment for adb and scrcpy (Flingport's own adb server); None: the usual one."""
+    if TOOL_ENV is None or os.path.basename(str(exe)).lower().removesuffix(".exe") not in ("adb", "scrcpy"):
+        return None
+    extra = TOOL_ENV(exe)
+    return {**os.environ, **extra} if extra else None
+
+
+def _with_env(cmd, kw: dict) -> dict:
+    if "env" not in kw and isinstance(cmd, (list, tuple)) and cmd:
+        env = tool_env(cmd[0])
+        if env:
+            return {**kw, "env": env}
+    return kw
+
+
 def run(cmd, **kw) -> subprocess.CompletedProcess:
     """subprocess.run that never flashes a console window."""
     if UPDATING:          # Flingport is about to close for the setup: no new catt / adb that would be cut off
         text = kw.get("text") or kw.get("encoding") or kw.get("errors") or kw.get("universal_newlines")
         return subprocess.CompletedProcess(cmd, 1, "" if text else b"", "" if text else b"")
-    return subprocess.run(cmd, **NOWIN, **kw)
+    return subprocess.run(cmd, **NOWIN, **_with_env(cmd, kw))
 
 
 def popen(cmd, **kw) -> subprocess.Popen:
-    return subprocess.Popen(cmd, **NOWIN, **kw)
+    return subprocess.Popen(cmd, **NOWIN, **_with_env(cmd, kw))
 
 
 def _exe(name: str) -> str:
