@@ -53,16 +53,20 @@ class Result:
         return self.status in ("done", "sent", "nothing")
 
     def for_model(self) -> dict:
-        """What a model or an MCP program sees: no addresses in it, however they got into a text."""
-        out = {"status": self.status, "message": W.no_address(self.text) or ""}
+        """What a model or an MCP program sees: no addresses in it and no folders of this PC, however they got
+        into a text."""
+        out = {"status": self.status, "message": _scrub(self.text) or ""}
         if self.data is not None:
             out["data"] = _scrub(self.data)
         return out
 
 
+_FOLDER = re.compile(r"(?:[A-Za-z]:|file:|\\\\[\w.-]+)[\\/][^\"'«»\n]*|/(?:home|Users|root)/[^\"'«»\n]*")      # to its end: names have spaces
+
+
 def _scrub(v):
     if isinstance(v, str):
-        return W.no_address(v)
+        return W.no_address(_FOLDER.sub("…", v))
     if isinstance(v, dict):
         return {k: _scrub(x) for k, x in v.items()}
     return [_scrub(x) for x in v] if isinstance(v, (list, tuple)) else v
