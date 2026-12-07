@@ -162,6 +162,7 @@ final class WidgetRules {
     /** What a widget's site has: its page, the runtime, its own module. The path as in the URL, decoded once. */
     static byte[] site(String path, WidgetPackage p, Runtime runtime) {
         if (path == null || path.indexOf('\\') >= 0 || path.indexOf(0) >= 0) return null;
+        path = path.replaceAll("/+", "/");                             // nunjucks asks for modules/weather//current.njk
         for (String part : path.substring(path.startsWith("/") ? 1 : 0).split("/", -1))
             if (part.isEmpty() || part.equals(".") || part.equals("..")) return null;
         if (path.equals("/index.html")) { byte[] b = runtime.file("index.html"); return b == null ? null : inject(b); }
@@ -170,6 +171,9 @@ final class WidgetRules {
         String own = "/modules/" + p.name + "/";
         return path.startsWith(own) ? p.file(path.substring(own.length())) : null;
     }
+
+    /** The page's own background (assets/mm/runtime/flingport.js, DARK and LIGHT): its card has the same. */
+    static final int PAGE_DARK = 0xFF1D1C20, PAGE_LIGHT = 0xFFF7F5FA;
 
     static final String READY = "/.flingport/ready";
 

@@ -24,7 +24,8 @@ S=src/app/fling
     run AudioChainCheck $S/AudioChain.java test/AudioChainCheck.java
     run CastAuthCheck  $S/CastAuth.java $S/Proto.java test/jvm/L.java test/CastAuthCheck.java
     run ClimateCheck   $S/WebOsProto.java $S/ClimateProto.java $S/HomeAssistant.java $S/ClimateHub.java \
-                       $S/KeyFile.java $S/KeyBox.java $S/ClimateSecrets.java test/ClimateCheck.java
+                       $S/KeyFile.java $S/KeyBox.java $S/ClimateSecrets.java \
+                       $S/JsLiteral.java $S/WidgetPackage.java $S/WidgetRules.java $S/WidgetCatalog.java $S/WidgetStore.java $S/WidgetProvider.java $S/WidgetApi.java $S/WidgetClimate.java test/ClimateCheck.java
     run CustomKeysCheck $S/CustomKeys.java $S/SamsungProto.java $S/WebOsProto.java test/CustomKeysCheck.java
     run IrCheck        $S/IrProto.java test/IrCheck.java
     run KeysCheck      $S/WebOsProto.java $S/KeyFile.java $S/KeyBook.java $S/KeyBox.java test/KeysCheck.java
@@ -38,7 +39,8 @@ S=src/app/fling
                        $(find test/jvm/switch -name '*.java') test/SwitchCheck.java
     run TvAudioCheck   $S/WebOsProto.java $S/NetTvProto.java $S/TvAudioProto.java test/TvAudioCheck.java
     run WebOsCheck     $S/WebOsProto.java test/WebOsCheck.java
-    run WidgetCheck    $S/WebOsProto.java $S/JsLiteral.java $S/WidgetPackage.java $S/WidgetRules.java $S/WidgetNet.java $S/WidgetStore.java $S/WidgetProvider.java $S/WidgetApi.java test/WidgetCheck.java
+    run WidgetCheck    $S/WebOsProto.java $S/JsLiteral.java $S/WidgetPackage.java $S/WidgetRules.java $S/WidgetNet.java $S/WidgetStore.java $S/WidgetCatalog.java $S/WidgetProvider.java $S/WidgetApi.java \
+                       $S/ClimateProto.java $S/HomeAssistant.java $S/ClimateHub.java $S/WidgetClimate.java test/WidgetCheck.java
 } | tee "$out/result.txt"
 
 awk '/^CHECKS/ { n++; total += $3; if ($4 != "0") bad++ }
