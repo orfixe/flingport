@@ -2,3 +2,4 @@ androidtvremote2>=0.3
 pyytlounge>=3
 anthropic>=2.17,<3
 mcp>=2.3,<3
+sherpa-onnx>=2.0.3,<3

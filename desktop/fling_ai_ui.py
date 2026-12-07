@@ -173,10 +173,28 @@ class AiPage(QWidget):
         end.addWidget(self.forget); end.addStretch(1)
         b.addLayout(end)
         v.addWidget(box)
+        self._voice(v)
         self._other_programs(v)
         v.addStretch(1)
         self._came.connect(self._show)
         self.refresh()
+
+    def _voice(self, v) -> None:
+        box, b = S.card()
+        b.addWidget(S.section("Голосовые команды"))
+        b.addWidget(S.note("Микрофон в строке команд превращает речь в текст на этом компьютере. Запись не сохраняется и никуда не "
+                           "отправляется. Если ИИ включён, он получает текст команды, которую Flingport не понял сам.", 11.5))
+        self.voice_note = S.note("Распознавание речи скачается, когда вы впервые нажмёте на микрофон.", 11.5)
+        self.voice_del = S.button("", lambda *_: (F.VO.remove(), self._voice_state()))
+        row = QHBoxLayout(); row.addWidget(self.voice_del); row.addStretch(1)
+        b.addWidget(self.voice_note); b.addLayout(row)
+        v.addWidget(box)
+
+    def _voice_state(self) -> None:
+        mb = sum(round(m.size / 1e6) for lang, m in F.VO.MODELS.items() if F.VO.ready(lang))
+        self.voice_note.setVisible(not mb)
+        self.voice_del.setVisible(bool(mb))
+        self.voice_del.setText(F.tr("Удалить распознавание речи (%s МБ)") % mb)
 
     def _other_programs(self, v) -> None:
         M = F.MCP
@@ -217,6 +235,7 @@ class AiPage(QWidget):
     # --- what is saved, what is chosen
     def refresh(self) -> None:
         """The page is shown."""
+        self._voice_state()
         self._run += 1
         self._pick(self.set.data.get("place") or PLACES[0])
 

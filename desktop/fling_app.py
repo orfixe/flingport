@@ -69,6 +69,7 @@ import fling_motion as MO            # does anything move: the setting and the s
 import fling_actions as AC           # what typed, spoken and AI commands may do to the TV
 import fling_ai_ui as AIU            # Settings → Commands and AI
 import fling_mcp as MCP              # `fling mcp`: other programs with an AI drive the TV
+import fling_voice as VO             # spoken commands: the microphone button of the command line
 import fling_command as CMD          # the panel's command line
 import fling_climate_ui              # Home Assistant: temperature and thermostats
 import fling_widgetui as WG          # widgets: MagicMirror² modules in cards on the panel
@@ -3827,6 +3828,7 @@ AC.bind(sys.modules[__name__])    # what commands may do to the TV (fling_action
 CMD.bind(sys.modules[__name__])
 AIU.bind(sys.modules[__name__])
 MCP.bind(sys.modules[__name__])
+VO.bind(sys.modules[__name__])
 def lang() -> str:
     l = load_conf().get("lang", "auto")
     if l == "auto":
@@ -11492,6 +11494,8 @@ def main():
         return catt_main(sys.argv[2:])
     if len(sys.argv) > 1 and sys.argv[1] == "mcp":                # stdout is the protocol: before the log takes it
         return MCP.mcp_main()
+    if len(sys.argv) > 2 and sys.argv[1] == "hear" and sys.argv[2] in VO.MODELS:
+        return VO.hear_main(sys.argv[2])
     P.setup_logging()
     # PyQt6 aborts the whole process on an exception inside a slot unless an excepthook
     # is set. Log it and keep running: one failed click must not kill the tray icon.
