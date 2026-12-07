@@ -33,7 +33,7 @@ import java.util.Set;
 
 /** Climate: Home Assistant's address and token, a test, and what to show from it (as the PC's
  *  fling_climate_ui). Opened from Settings and by flingport.climate.setup():
- *  startActivity(new Intent(ctx, ClimateActivity.class)). The saved token is never put into the
+ *  ClimateActivity.open(ctx). The saved token is never put into the
  *  field, and it is only ever tried at the address it was saved for. */
 public class ClimateActivity extends Activity {
     private Ui ui;
@@ -46,6 +46,8 @@ public class ClimateActivity extends Activity {
     private final List<HomeAssistant.Choice> shown = new ArrayList<>();
     private final List<Ui.M3Switch> switches = new ArrayList<>();
     private String temperature = "", humidity = "";
+
+    static void open(Context c) { c.startActivity(new Intent(c, ClimateActivity.class)); }
 
     @Override protected void attachBaseContext(Context base) { super.attachBaseContext(base); Ui.applyNight(this, base); }
 
@@ -210,7 +212,8 @@ public class ClimateActivity extends Activity {
             case "auth": return L.t("Home Assistant не принял токен. Создайте новый в профиле и вставьте его целиком.");
             case "blocked": return L.t("Home Assistant заблокировал этот телефон после неудачных входов. Уберите его адрес из ip_bans.yaml и перезапустите Home Assistant.");
             case "busy": return L.t("Home Assistant просит подождать. Повторите через минуту.");
-            case "locked": return L.t("Сохранённый токен не читается. Вставьте его ещё раз.");
+            case "locked": return L.t("Сохранённый токен не открывается, например после переноса данных на другой телефон. Вставьте токен ещё раз.");
+            case "unsaved": return L.t("Токен не удалось сохранить или удалить: не хватает места или не отвечает хранилище ключей Android. Повторите ещё раз.");
             default: return L.t("По этому адресу отвечает не Home Assistant.");
         }
     }

@@ -110,6 +110,9 @@ final class KeyVault {
         try { edit(c, e); } catch (IOException x) { Diag.log("keys", "not kept: " + x); }
     }
 
+    /** The same protection for a file that is not the TVs' keys (ClimateSecrets). */
+    static KeyBox.Lock lock() { return new Keystore(); }
+
     static boolean broken(Context c) {
         synchronized (LOCK) {
             try { open(c); return false; } catch (Unavailable e) { return true; }

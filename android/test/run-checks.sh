@@ -23,7 +23,8 @@ S=src/app/fling
 {
     run AudioChainCheck $S/AudioChain.java test/AudioChainCheck.java
     run CastAuthCheck  $S/CastAuth.java $S/Proto.java test/jvm/L.java test/CastAuthCheck.java
-    run ClimateCheck   $S/WebOsProto.java $S/ClimateProto.java $S/HomeAssistant.java $S/ClimateHub.java test/ClimateCheck.java
+    run ClimateCheck   $S/WebOsProto.java $S/ClimateProto.java $S/HomeAssistant.java $S/ClimateHub.java \
+                       $S/KeyFile.java $S/KeyBox.java $S/ClimateSecrets.java test/ClimateCheck.java
     run CustomKeysCheck $S/CustomKeys.java $S/SamsungProto.java $S/WebOsProto.java test/CustomKeysCheck.java
     run IrCheck        $S/IrProto.java test/IrCheck.java
     run KeysCheck      $S/WebOsProto.java $S/KeyFile.java $S/KeyBook.java $S/KeyBox.java test/KeysCheck.java

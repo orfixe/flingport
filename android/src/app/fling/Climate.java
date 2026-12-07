@@ -6,11 +6,12 @@ package app.fling;
 import android.content.Context;
 import android.content.SharedPreferences;
 
+import java.io.File;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/** The app's one ClimateHub, with its settings in prefs "climate" (private to the app, never backed
- *  up: see data_extraction_rules.xml), as the Samsung tokens are kept in prefs "samsung". */
+/** The app's one ClimateHub: what to show is in prefs "climate", the address and the token are in
+ *  files/climate.vault, encrypted with a key in Android Keystore (ClimateSecrets). */
 final class Climate {
     private Climate() {}
 
@@ -19,8 +20,10 @@ final class Climate {
 
     static synchronized ClimateHub hub(Context ctx) {
         if (hub == null) {
-            Prefs p = new Prefs(ctx.getApplicationContext().getSharedPreferences("climate", Context.MODE_PRIVATE));
-            hub = new ClimateHub(new ClimateHub.Settings(p, p), () -> { for (Runnable r : LISTENERS) r.run(); });
+            Context app = ctx.getApplicationContext();
+            Prefs p = new Prefs(app.getSharedPreferences("climate", Context.MODE_PRIVATE));
+            ClimateSecrets s = new ClimateSecrets(new File(app.getFilesDir(), "climate.vault"), KeyVault.lock());
+            hub = new ClimateHub(new ClimateHub.Settings(p, s), () -> { for (Runnable r : LISTENERS) r.run(); });
         }
         return hub;
     }
@@ -29,13 +32,9 @@ final class Climate {
     static void listen(Runnable r) { LISTENERS.add(r); }
     static void unlisten(Runnable r) { LISTENERS.remove(r); }
 
-    /** Another ClimateHub.Secrets (the key vault) can take this one's place in hub(). */
-    private static final class Prefs implements ClimateHub.Secrets, ClimateHub.Store {
+    private static final class Prefs implements ClimateHub.Store {
         private final SharedPreferences p;
         Prefs(SharedPreferences p) { this.p = p; }
-        @Override public String get(String name) { return p.getString(name, null); }
-        @Override public void set(String name, String value) { p.edit().putString(name, value).apply(); }
-        @Override public void delete(String name) { p.edit().remove(name).apply(); }
         @Override public String load() { return p.getString("conf", ""); }
         @Override public void save(String json) { p.edit().putString("conf", json).apply(); }
     }

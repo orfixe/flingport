@@ -52,7 +52,8 @@ CODES = ("address",       # not an address
          "unavailable",   # Home Assistant lost the thermostat
          "refused",       # the change was not accepted
          "invalid",       # the change makes no sense for this thermostat
-         "locked")        # the stored token can't be read
+         "locked",        # the stored token can't be read
+         "unsaved")       # the token can't be written or deleted (only the form sees this one)
 
 _HALT = ("auth", "blocked")      # asking again only gets this computer banned
 _ENTITY = re.compile(r"(climate|sensor)\.[a-z0-9_]{1,200}")
@@ -447,27 +448,6 @@ class HomeAssistant:
 
 # ---------------------------------------------------------------- settings and the token
 
-class ConfSecrets:
-    """The secret store this build has: fling.json, as the TV pairing tokens. Anything with the
-    same three methods can take its place (the key vault). get() gives None when there is nothing
-    and raises when there is something it can't read."""
-
-    def __init__(self, conf: dict, save):
-        self._conf, self._save = conf, save
-
-    def get(self, name: str) -> str | None:
-        v = self._conf.get(name)
-        return v if isinstance(v, str) else None
-
-    def set(self, name: str, value: str) -> None:
-        self._conf[name] = value
-        self._save(self._conf)
-
-    def delete(self, name: str) -> None:
-        if self._conf.pop(name, None) is not None:
-            self._save(self._conf)
-
-
 def climate_conf(conf: dict) -> dict:
     """conf["climate"] with every field checked: {"thermostats": [{"entity", "name"}], "temperature",
     "humidity"}. The address is not here: it is kept with the token it belongs to."""
@@ -485,11 +465,12 @@ def climate_conf(conf: dict) -> dict:
 
 
 class ClimateSettings:
-    """What the form reads and writes."""
+    """What the form reads and writes. `secrets` has get(name) → text or None, set(name, text) and
+    delete(name), and raises when it can't: fling_keys.Secrets."""
 
-    def __init__(self, conf: dict, save, secrets=None):
+    def __init__(self, conf: dict, save, secrets):
         self._conf, self._save = conf, save
-        self.secrets = secrets or ConfSecrets(conf, save)
+        self.secrets = secrets
 
     def login(self) -> tuple[str, str] | None:
         """(address, token), None when not set up; ClimateError("locked") when it can't be read."""
@@ -509,13 +490,20 @@ class ClimateSettings:
         return climate_conf(self._conf)
 
     def store(self, url: str, token: str, thermostats, temperature: str = "", humidity: str = "") -> None:
-        self.secrets.set(SECRET, json.dumps({"url": clean_url(url), "token": clean_token(token)}))
+        login = json.dumps({"url": clean_url(url), "token": clean_token(token)})
+        try:
+            self.secrets.set(SECRET, login)
+        except Exception:
+            raise ClimateError("unsaved") from None
         self._conf["climate"] = climate_conf({"climate": {
             "thermostats": list(thermostats), "temperature": temperature, "humidity": humidity}})
         self._save(self._conf)
 
     def forget(self) -> None:
-        self.secrets.delete(SECRET)
+        try:
+            self.secrets.delete(SECRET)
+        except Exception:
+            raise ClimateError("unsaved") from None
         self._conf.pop("climate", None)
         self._save(self._conf)
 

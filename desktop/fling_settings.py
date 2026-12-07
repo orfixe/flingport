@@ -55,6 +55,9 @@ PHRASES = [
     ("Flingport — настройки", "Flingport — Settings"),
     ("Оформление", "Appearance"), ("Основные", "General"), ("Пульт", "Remote"),
     ("Трансляция", "Casting"), ("О программе", "About"),
+    ("Климат", "Climate"), ("Настроить климат…", "Set up climate…"),
+    ("Температура в комнате и термостат из Home Assistant для виджета.",
+     "The room temperature and the thermostat from Home Assistant, for the widget."),
     # Appearance
     ("Тема", "Theme"), ("Тёмные", "Dark"), ("Светлые", "Light"), ("Как в системе", "Match system"),
     ("Светлая или тёмная — как в Windows, и меняется вместе с ней.",
@@ -1443,6 +1446,15 @@ class SettingsWindow(QWidget):
                                  not self.state.conf.get("hide_tabs"), self._set_tabs))
         v.addWidget(box)
 
+        box, lay = card()
+        lay.addWidget(F.label("Климат", 12.5, weight=QFont.Weight.DemiBold))
+        lay.addWidget(note("Температура в комнате и термостат из Home Assistant для виджета."))
+        row = QHBoxLayout()
+        row.addWidget(button("Настроить климат…", self._open_climate))
+        row.addStretch(1)
+        lay.addLayout(row)
+        v.addWidget(box)
+
         row = QHBoxLayout(); row.setSpacing(8)
         row.addWidget(button("Как пользоваться…", lambda: F.open_help(self.holder or self)))
         row.addWidget(button("Журнал Flingport", lambda: F.P.open_path(F.P.LOG)))
@@ -1457,6 +1469,10 @@ class SettingsWindow(QWidget):
         line = QFrame(); line.setFixedHeight(1)
         line.setStyleSheet(f"background:{_css(F.T.fg_a(0.08))}")
         return line
+
+    def _open_climate(self):
+        import fling_climate_ui
+        fling_climate_ui.open_climate(F, self.holder or self, fling_climate_ui.app_hub(F, self.state))
 
     def _set_lang(self, code):
         self._save(lang=code)

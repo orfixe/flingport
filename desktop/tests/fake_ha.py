@@ -20,6 +20,14 @@ def ecobee(entity="climate.demo_hallway", name="Demo hallway", mode="heat", **at
     return {"entity_id": entity, "state": mode, "attributes": a}
 
 
+class MemorySecrets(dict):
+    """fling_keys.Secrets without files."""
+    set = dict.__setitem__
+
+    def delete(self, name):
+        self.pop(name, None)
+
+
 def sensor(entity, kind, value, unit, name="Demo shelf"):
     return {"entity_id": entity, "state": value,
             "attributes": {"device_class": kind, "unit_of_measurement": unit, "friendly_name": name}}

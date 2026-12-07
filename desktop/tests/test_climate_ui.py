@@ -4,9 +4,11 @@ Run: python -m unittest discover -s desktop/tests"""
 import os
 import re
 import sys
+import tempfile
 import time
 import types
 import unittest
+from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("FLING_NO_GUARD", "1")
@@ -17,7 +19,7 @@ from PyQt6.QtWidgets import QApplication  # noqa: E402
 import fling_app as F  # noqa: E402
 import fling_climate as C  # noqa: E402
 import fling_climate_ui as UI  # noqa: E402
-from fake_ha import TOKEN, FakeHA, ecobee, sensor  # noqa: E402
+from fake_ha import TOKEN, FakeHA, MemorySecrets, ecobee, sensor  # noqa: E402
 
 APP = QApplication.instance() or QApplication([])
 if getattr(F, "T", None) is None:
@@ -30,7 +32,7 @@ class ClimateWindowTest(unittest.TestCase):
                           sensor("sensor.demo_t", "temperature", "20", "°C")])
         self.addCleanup(self.ha.close)
         self.conf = {}
-        self.hub = C.ClimateHub(C.ClimateSettings(self.conf, lambda c: None))
+        self.hub = C.ClimateHub(C.ClimateSettings(self.conf, lambda c: None, MemorySecrets()))
         self.holder = types.SimpleNamespace()
         self.win = UI.open_climate(F, self.holder, self.hub)
         self.addCleanup(self.win.close)
@@ -85,6 +87,41 @@ class ClimateWindowTest(unittest.TestCase):
         self.test_and_wait()
         self.assertEqual(self.win.status.text(), F.tr(UI.NEED_TOKEN))
         self.assertEqual(other.auth, [])
+
+    def test_token_that_does_not_open(self):
+        self.win.close()
+        with mock.patch.object(self.hub.settings.secrets, "get", side_effect=OSError(13, "demo"), create=True):
+            win = UI.open_climate(F, self.holder, self.hub)
+            self.assertEqual(win.status.text(), F.tr(UI.ERRORS["locked"]))
+            self.assertTrue(win.forget.isVisibleTo(win))
+
+    def test_token_that_is_not_saved(self):
+        self.type(self.ha.url, TOKEN)
+        self.test_and_wait()
+        self.win.boxes[1][0].setChecked(True)
+        with mock.patch.object(self.hub.settings.secrets, "set", side_effect=OSError(28, "demo"), create=True):
+            self.win.run_save()
+        self.assertEqual(self.win.status.text(), F.tr(UI.ERRORS["unsaved"]))
+        self.assertEqual(self.conf, {})
+
+    def test_entry_in_settings(self):
+        """Settings → General opens the window with the app's one hub."""
+        import fling_settings as S
+        state, holder = types.SimpleNamespace(conf={}), types.SimpleNamespace()
+        with tempfile.TemporaryDirectory() as data, mock.patch.object(F, "DATA", data), \
+                mock.patch.object(F, "save_conf", lambda c: None), mock.patch.object(S, "F", F):
+            S.SettingsWindow._open_climate(types.SimpleNamespace(state=state, holder=holder))
+            self.addCleanup(holder._climate.close)
+            self.assertTrue(holder._climate.isVisible())
+            hub = UI.app_hub(F, state)
+            self.assertIs(holder._climate.hub, hub)
+            heard = []
+            hub.on_change = lambda: heard.append(1)
+            hub.settings.store(self.ha.url, TOKEN, [{"entity": "climate.demo_hallway", "name": "x"}])
+            hub.reload()
+            self.assertEqual(heard, [1])
+            self.assertEqual(os.listdir(os.path.join(data, "keys")), ["climate_token.json"])
+            self.assertNotIn(TOKEN, str(state.conf))
 
     def test_editing_after_a_test(self):
         self.type(self.ha.url, TOKEN)
