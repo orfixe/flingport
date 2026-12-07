@@ -45,6 +45,12 @@ public final class SwitchCheck {
         one("cast command", SwitchCheck::castCommand);
         one("cast load", SwitchCheck::castLoad);
         one("cast status", SwitchCheck::castStatus);
+        one("debugging answer", SwitchCheck::adbAnswer);
+        one("debugging question", SwitchCheck::adbQuestion);
+        one("levels", SwitchCheck::levels);
+        one("typing", SwitchCheck::typing);
+        one("saved lists", SwitchCheck::savedLists);
+        one("YouTube link", SwitchCheck::youtubeLink);
         System.out.println(failures == 0 ? "SwitchCheck: all " + checks + " checks passed" : "SwitchCheck: " + failures + " of " + checks + " FAILED");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -399,5 +405,103 @@ public final class SwitchCheck {
         c.leave();
         Cast.Status s = c.status();
         check("the last TV's film and volume stay: " + s.title + ", " + s.volume, s.title == null && s.volume == -1 && !s.hasMedia());
+    }
+
+    // ------------------------------------------------------------ debugging (ADB)
+
+    private static String denied(Adb adb, String host) {
+        try { adb.connect(host, 1); return "connected"; } catch (Exception e) { return Adb.lastState; }
+    }
+
+    private static void adbAnswer() {
+        Adb adb = new Adb(new android.content.Context());
+        String a = "2001:db8::a", b = "2001:db8::b";             // refused before anything is sent: ADB goes over IPv4 only
+        Adb.choose(a);
+        check("the chosen TV's answer counts", denied(adb, a).equals("closed"));
+        Adb.choose(b);
+        check("nothing is known about the next TV", Adb.lastState.equals("?"));
+        check("the last TV's late answer is taken for the next one's: " + denied(adb, a), Adb.lastState.equals("?"));
+        Adb.choose(null);
+    }
+
+    /** "Allow debugging?" waits for its answer on the last TV, for up to 90 s: the next one's poll must not. */
+    private static void adbQuestion() throws Exception {
+        java.io.File dir = java.nio.file.Files.createTempDirectory("switch-check").toFile();
+        try (java.net.ServerSocket tv = new java.net.ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1"))) {
+            android.content.Context c = new android.content.Context();
+            c.files = dir;
+            Adb adb = new Adb(c);
+            Adb.choose("127.0.0.1");
+            Thread srv = new Thread(() -> {
+                try (java.net.Socket s = tv.accept()) {
+                    java.io.DataInputStream in = new java.io.DataInputStream(s.getInputStream());
+                    for (int i = 0; i < 2; i++) {                // a token for the signature, again for the public key
+                        skipAdb(in);
+                        java.nio.ByteBuffer m = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+                        m.putInt(Adb.AUTH).putInt(1).putInt(0).putInt(20).putInt(0).putInt(~Adb.AUTH);
+                        s.getOutputStream().write(m.array());
+                    }
+                    Thread.sleep(20000);                         // nobody answers on the TV
+                } catch (Exception ignored) {}
+            });
+            srv.setDaemon(true);
+            srv.start();
+            adb.promptNow("127.0.0.1");
+            CountDownLatch over = new CountDownLatch(1);
+            Thread t = new Thread(() -> { try { adb.connect("127.0.0.1", tv.getLocalPort()); } catch (Exception ignored) {} over.countDown(); });
+            t.setDaemon(true);
+            t.start();
+            check("the TV is asked", within(5000, () -> Adb.lastState.equals("asking")));
+            Adb.choose(B);
+            adb.dropAsk();
+            check("the question on the last TV holds up the next one's", over.await(2, TimeUnit.SECONDS));
+            check("the next TV counts as having said no", Adb.lastState.equals("?"));
+        } finally {
+            Adb.choose(null);
+            java.io.File[] f = dir.listFiles();
+            if (f != null) for (java.io.File x : f) x.delete();
+            dir.delete();
+        }
+    }
+
+    private static void skipAdb(java.io.DataInputStream in) throws Exception {
+        byte[] h = new byte[24];
+        in.readFully(h);
+        in.readFully(new byte[java.nio.ByteBuffer.wrap(h).order(java.nio.ByteOrder.LITTLE_ENDIAN).getInt(12)]);
+    }
+
+    // ------------------------------------------------------------ what the screen keeps per TV
+
+    private static void levels() {
+        LevelWalk w = new LevelWalk();
+        check("the first level starts a worker", w.start(A, 30));
+        check("the next one is left to it", !w.start(A, 40) && w.want(A) == 40);
+        check("another TV's level waits for the last TV's worker", w.start(B, 10));
+        check("another TV's level goes to the last TV", w.want(A) == 40 && w.want(B) == 10);
+        w.done(A);
+        check("only the finished one is free", !w.busy(A) && w.busy(B) && w.start(A, 50));
+    }
+
+    private static void typing() {
+        TypedText t = new TypedText();
+        check("typed", t.change(A, "cat") && t.del == 0 && t.add.equals("cat"));
+        check("only the change goes", t.change(A, "car") && t.del == 1 && t.add.equals("r") && !t.change(A, "car"));
+        check("an emoji is one character", t.change(A, "ca\uD83D\uDE00") && t.change(A, "ca\uD83D\uDE01") && t.del == 1 && t.add.equals("\uD83D\uDE01"));
+        check("the next TV's own text is deleted", t.change(B, "dog") && t.del == 0 && t.add.equals("dog"));
+        t.clear();
+        check("a cleared field starts over", t.change(B, "do") && t.del == 0 && t.add.equals("do"));
+    }
+
+    private static void savedLists() {
+        List<JSONObject> l = Saved.list("[{\"name\":\"Hall\",\"host\":\"" + A + "\"},null,7,{\"name\":\"No address\"},{\"name\":\"Kitchen\",\"host\":\"" + B + "\"}]", "host");
+        check("one bad entry takes the ones after it along", l != null && l.size() == 2 && l.get(1).optString("host").equals(B));
+        check("no list at all", Saved.list("{oops") == null && Saved.list(null) == null);
+    }
+
+    private static void youtubeLink() {
+        check("the TV it was linked on", YtLounge.here(A, "Hall", A, "Hall"));
+        check("the same TV at a new address", YtLounge.here(A, "Hall", B, "Hall"));
+        check("a seek on another TV goes to the linked one", !YtLounge.here(A, "Hall", B, "Kitchen"));
+        check("linked by an older version", YtLounge.here(null, null, B, "Kitchen"));
     }
 }
