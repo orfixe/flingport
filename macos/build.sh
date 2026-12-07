@@ -68,6 +68,15 @@ python3 "$EXT_OUT/build.py" chrome firefox >/dev/null
   cp "$ROOT/android/assets/tv-agent.apk" "$ROOT/android/assets/tv-icons.dex" "$APP/Contents/Resources/"
   # Optimise TV's lists (TVTweaksWindow.swift), the same file as the PC and Android apps
   cp "$ROOT/android/assets/tv-cleanup.json" "$APP/Contents/Resources/"
+  # Widgets (WidgetsUI.swift): the page that shows a MagicMirror² module, the same files as the PC
+  # and Android apps, and the modules that come with Flingport. mock/ is for development only.
+  mkdir -p "$APP/Contents/Resources/widgets/modules"
+  for part in index.html runtime vendor licenses; do
+    cp -R "$ROOT/widgets/mm-runtime/$part" "$APP/Contents/Resources/widgets/"
+  done
+  if [ -d "$ROOT/widgets/modules" ]; then
+    cp -R "$ROOT/widgets/modules/." "$APP/Contents/Resources/widgets/modules/"
+  fi
   # Hardened runtime (macOS guard): no code injection through DYLD_* variables, no
   # unsigned libraries, no debugger attach. The entitlements re-allow the microphone
   # (voice search) and Apple Events (browser tab) under it.

@@ -168,10 +168,14 @@ else
   echo "==> OK: signed release ${VERSION:-?}, files match"
 fi
 
-if [ ! -f "$TMP/Fling" ]; then
+ZIP="$TMP/Flingport.app.zip"; [ -f "$ZIP" ] || ZIP="$TMP/Fling.app.zip"
+if [ -f "$ZIP" ]; then
   echo "==> Unpacking zip (still assembled + re-signed locally)"
-  ZIP="$TMP/Flingport.app.zip"; [ -f "$ZIP" ] || ZIP="$TMP/Fling.app.zip"
   ditto -x -k "$ZIP" "$TMP/unpacked"
+  # the app's own files: the widget page, the TV keyboard and helper, the browser extension
+  RES="$(find "$TMP/unpacked" -type d -path '*.app/Contents/Resources' | head -1)"
+fi
+if [ ! -f "$TMP/Fling" ]; then
   BIN="$(find "$TMP/unpacked" -type f -path '*/Contents/MacOS/Fling' | head -1)"
   PLIST="$(find "$TMP/unpacked" -type f -path '*/Contents/Info.plist' | head -1)"
   cp "$BIN" "$TMP/Fling"
@@ -190,6 +194,8 @@ mkdir -p "$(dirname "$APP")"
 pkill -f "$APP/Contents/MacOS/Fling" 2>/dev/null || true
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
+[ -z "${RES:-}" ] || cp -R "$RES/." "$APP/Contents/Resources/"
+rm -f "$APP/Contents/Resources/install-receipt.plist"     # only this script writes it, below
 mv "$TMP/Fling" "$APP/Contents/MacOS/Fling"
 mv "$TMP/Info.plist" "$APP/Contents/Info.plist"
 if [ "$VERIFIED" = true ]; then
