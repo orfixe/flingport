@@ -81,7 +81,7 @@ sup { font-size: 50%; line-height: 50% }
 .region .container { display: flex; flex-direction: column }
 .region table { width: 100%; border-spacing: 0; border-collapse: separate }
 .region .flex { justify-content: center }
-.module img { max-width: 100% }
+.module img, .module canvas, .module video { max-width: 100%; height: auto }
 
 /* The default clock draws its analog face with a white border in the element's own style */
 .clock .clock-circle { border-color: var(--color-text-bright) !important }
@@ -100,7 +100,8 @@ sup { font-size: 50%; line-height: 50% }
   width: 100%;
   padding: 6px 2px;
   border: 0;
-  background: transparent;
+  border-radius: 6px;
+  background: var(--color-background);
   color: var(--color-text-bright);
   font: inherit;
   line-height: 1.35;
