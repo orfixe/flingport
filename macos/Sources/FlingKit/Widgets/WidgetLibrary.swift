@@ -107,8 +107,8 @@ public final class WidgetLibrary {
 
     /// Call only after the person approved the package's permissions; `hosts` are the ones they
     /// ticked. The same module again replaces the files and the approval; its place, config,
-    /// height and `flingport.store` stay.
-    public func install(_ p: WidgetPackage, hosts: [String]) throws {
+    /// height and `flingport.store` stay. `start`: what a module new here begins with (a bundled one).
+    public func install(_ p: WidgetPackage, hosts: [String], start: BundledWidget? = nil) throws {
         let fm = FileManager.default
         let name = p.module.name
         let staging = root.appendingPathComponent(".new-" + UUID().uuidString)
@@ -129,7 +129,8 @@ public final class WidgetLibrary {
         let old = widgets.first { $0.id == name }
         let w = InstalledWidget(module: name, version: p.module.version, permissions: Set(p.module.permissions),
                                 needsServer: p.module.needsServer, hosts: InstalledWidget.cleanHosts(hosts),
-                                config: old?.config ?? "{}", height: old?.height ?? 0, enabled: true)
+                                config: old?.config ?? start?.config ?? "{}",
+                                height: InstalledWidget.cleanHeight(old?.height ?? start?.height ?? 0), enabled: true)
         var next = widgets
         if let i = next.firstIndex(where: { $0.id == name }) { next[i] = w } else { next.append(w) }
         try save(next)

@@ -25,7 +25,13 @@ enum WidgetGlue {
     static var samples: [URL] {
         guard let dir = resources?.appendingPathComponent("modules") else { return [] }
         let found = try? FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
-        return (found ?? []).sorted { $0.lastPathComponent < $1.lastPathComponent }
+        return (found ?? []).filter { $0.hasDirectoryPath }.sorted { $0.lastPathComponent < $1.lastPathComponent }
+    }
+
+    /// Titles, first settings and hosts of the modules in `samples`.
+    static var bundled: [String: BundledWidget] {
+        let file = resources?.appendingPathComponent("modules/catalog.json")
+        return BundledWidget.read(catalog: file.flatMap { try? Data(contentsOf: $0) }, language: Lang.isRussian ? "ru" : "en")
     }
 
     static func install(state: AppState) {
@@ -203,6 +209,7 @@ private struct WidgetCard: View {
 private struct PendingWidget: Identifiable {
     let id = UUID()
     let package: WidgetPackage
+    let start: BundledWidget?
 }
 
 struct WidgetSettings: View {
@@ -235,21 +242,22 @@ struct WidgetSettings: View {
                 }
                 note(ClimateText.intro)
             }
+            let bundled = WidgetGlue.bundled
             let offered = WidgetGlue.samples.filter { url in !center.widgets.contains { $0.id == url.lastPathComponent } }
             if !offered.isEmpty {
                 Section(tr("Included with Flingport")) {
                     ForEach(offered, id: \.self) { url in
                         HStack {
-                            Text(url.lastPathComponent)
+                            Text(bundled[url.lastPathComponent]?.title ?? url.lastPathComponent)
                             Spacer()
-                            Button(tr("Add…")) { read(url) }
+                            Button(tr("Add…")) { read(url, start: bundled[url.lastPathComponent]) }
                         }
                     }
                 }
             }
         }
         .formStyle(.grouped)
-        .sheet(item: $pending) { p in WidgetApproval(package: p.package) { pending = nil } }
+        .sheet(item: $pending) { p in WidgetApproval(package: p.package, start: p.start) { pending = nil } }
         .sheet(item: $editing) { w in WidgetEditor(widget: w) { editing = nil } }
         .confirmationDialog(String(format: tr("Remove %@ with its settings?"), removing?.module ?? ""),
                             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
@@ -304,10 +312,10 @@ struct WidgetSettings: View {
         read(url)
     }
 
-    private func read(_ url: URL) {
+    private func read(_ url: URL, start: BundledWidget? = nil) {
         center.error = nil
         do {
-            pending = PendingWidget(package: try WidgetPackage.read(url))
+            pending = PendingWidget(package: try WidgetPackage.read(url), start: start)
             readError = nil
         } catch {
             readError = error as? WidgetError ?? WidgetError(WidgetText.badZip)
@@ -332,6 +340,7 @@ private struct HostTicks: View {
 /// What the module may do, before it is added.
 private struct WidgetApproval: View {
     let package: WidgetPackage
+    let start: BundledWidget?
     let done: () -> Void
     @State private var allowed: Set<String>
 
@@ -339,14 +348,16 @@ private struct WidgetApproval: View {
     private let old: InstalledWidget?
     private let hosts: [String]
 
-    init(package: WidgetPackage, done: @escaping () -> Void) {
+    init(package: WidgetPackage, start: BundledWidget?, done: @escaping () -> Void) {
         self.package = package
+        self.start = start
         self.done = done
         let old = WidgetCenter.shared.widgets.first { $0.id == package.module.name }
         self.old = old
-        let before = old?.hosts ?? []
-        hosts = before + package.module.suggestedHosts.filter { !before.contains($0) }
-        _allowed = State(initialValue: Set(before))          // a new module starts with none
+        let before = old?.hosts ?? start?.hosts ?? []
+        let skip = start?.notNeeded ?? []
+        hosts = before + package.module.suggestedHosts.filter { !before.contains($0) && !skip.contains($0) }
+        _allowed = State(initialValue: Set(before))          // a new module starts with none, a bundled one with what it needs
     }
 
     var body: some View {
@@ -374,7 +385,7 @@ private struct WidgetApproval: View {
                 Spacer()
                 Button(tr("Cancel"), role: .cancel, action: done).keyboardShortcut(.cancelAction)
                 Button(tr(old == nil ? (module.needsServer ? "Add anyway" : "Add") : "Replace")) {
-                    WidgetCenter.shared.install(package, hosts: hosts.filter(allowed.contains))
+                    WidgetCenter.shared.install(package, hosts: hosts.filter(allowed.contains), start: start)
                     done()
                 }
                 .keyboardShortcut(.defaultAction)
