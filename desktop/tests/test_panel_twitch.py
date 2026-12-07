@@ -15,7 +15,7 @@ for _k in ("APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_C
     os.environ[_k] = _HOME                                   # never the user's fling.json / TVs
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from PyQt6.QtCore import QEvent, QObject  # noqa: E402
+from PyQt6.QtCore import QEvent, QObject, Qt  # noqa: E402
 from PyQt6.QtTest import QTest  # noqa: E402
 from PyQt6.QtWidgets import QApplication, QWidget  # noqa: E402
 
@@ -76,6 +76,23 @@ class Twitch(unittest.TestCase):
             with self.subTest(tv=device["name"], ready=ready, hide_tabs=tabs, compact=compact):
                 self.assertEqual(self.twice(device, ready, hide_tabs=tabs, compact=compact), [])
 
+
+    def test_a_click_on_the_time(self):
+        A.save_conf({"devices": [dict(GOOGLE)], "device": dict(GOOGLE)})
+        s = A.State()
+        self.addCleanup(s.atv.close)
+        self.addCleanup(s.tva._poll.stop)
+        s.tvm = {"state": "PAUSED", "elapsed": 1731.0, "duration": 2079.0, "title": "Demo", "package": "com.google.android.youtube.tv", "at": 0}
+        panel = A.Panel(s)
+        self.addCleanup(panel.deleteLater)
+        panel.sync()
+        seen = [(panel.c_el.text(), panel.c_rem.text())]
+        for x in (panel.c_rem, panel.c_el):
+            x.resize(40, 14)
+            QTest.mouseClick(x, Qt.MouseButton.LeftButton)
+            seen.append((panel.c_el.text(), panel.c_rem.text()))
+            self.assertEqual(A.load_conf().get("time_whole"), len(seen) == 2)
+        self.assertEqual(seen, [("28:51", "−5:48"), ("28:51", "34:39"), ("28:51", "−5:48")])
 
     def test_a_panel_higher_than_the_screen_comes_to_rest(self):
         """The low cover was put back to the high one at every fit, which asked for the next fit: the panel changed
