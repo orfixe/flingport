@@ -27,6 +27,7 @@ public class SettingsActivity extends Activity {
     private Ui ui;
     private SharedPreferences prefs;
     private LinearLayout root;
+    private TextView motionNote;
     private Updater updater;
 
     @Override protected void attachBaseContext(Context base) { super.attachBaseContext(base); Ui.applyNight(this, base); }
@@ -147,6 +148,32 @@ public class SettingsActivity extends Activity {
                 c.addView(off);
             }
         }
+        c.addView(ui.separator());
+        LinearLayout mv = ui.segmentedCompact(new String[]{L.t("Как в системе"), L.t("Всегда"), L.t("Выключены")},
+                MotionRule.index(Motion.mode(this)), idx -> {
+            prefs.edit().putString("motion", MotionRule.MODES[idx]).apply();          // works at once
+            motionText();
+        });
+        c.addView(ui.iconRow("play", L.t("Анимации"), mv));
+        motionNote = ui.text("", 13, ui.fgA(0.5f), false);
+        motionNote.setLineSpacing(0, 1.15f);
+        c.addView(motionNote, ui.margins(Ui.lp(-1, -2), 12, 0, 12, 12));
+        motionText();
+    }
+
+    private void motionText() {
+        if (motionNote == null) return;
+        String m = Motion.mode(this);
+        motionNote.setText(m.equals("on") ? L.t("Flingport анимирует, даже если в системе анимации выключены. Круги от касания, окна и переходы между экранами рисует система — они как в ней.")
+                : m.equals("off") ? L.t("Всё меняется сразу, без движения. Окна и переходы между экранами рисует система — они как в ней.")
+                : Motion.system(this) > 0 ? L.t("Сейчас в системе анимации включены.")
+                : L.t("Сейчас в системе анимации выключены, поэтому Flingport тоже не анимирует."));
+    }
+
+    /** Back from the notification shade or the system's settings: its switch may have changed. */
+    @Override public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        if (has) motionText();
     }
 
     /** A small "now playing" card in the chosen colours. */

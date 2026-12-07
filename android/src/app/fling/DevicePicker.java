@@ -214,7 +214,7 @@ final class DevicePicker {
             if (i == 2) {
                 android.widget.ImageView pic = new android.widget.ImageView(a);
                 pic.setAdjustViewBounds(true);
-                pic.setImageDrawable(MainActivity.howtoAnim(a));
+                Motion.picture(pic, MainActivity.howtoAnim(a));
                 pic.setClipToOutline(true);
                 pic.setBackground(ui.round(0xFF000000, 12));
                 empty.addView(pic, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 2));
@@ -604,7 +604,7 @@ final class DevicePicker {
 
     // ------------------------------------------------------------ radar
 
-    /** Three rings spreading from the middle while the search runs. */
+    /** Three rings spreading from the middle while the search runs (motion off: they stand, lit in turn). */
     private final class Radar extends View {
         private final Paint pt = new Paint(Paint.ANTI_ALIAS_FLAG);
         private long t0;
@@ -628,12 +628,13 @@ final class DevicePicker {
             pt.setStyle(Paint.Style.STROKE);
             pt.setStrokeWidth(ui.dp(1.6f));
             long t = SystemClock.uptimeMillis() - t0;
+            boolean moving = Motion.on(getContext());
             for (int k = 0; k < 3; k++) {
-                float f = ((t + k * 600L) % 1800L) / 1800f;           // 0..1, one ring every 0.6 s
-                pt.setColor(Ui.alpha(ui.accent, (1 - f) * 0.7f));
+                float f = moving ? ((t + k * 600L) % 1800L) / 1800f : (k + 1) / 3.2f;   // 0..1, one ring every 0.6 s
+                pt.setColor(Ui.alpha(ui.accent, moving ? (1 - f) * 0.7f : k == MotionRule.lit(t) ? 0.8f : 0.2f));
                 cv.drawCircle(m, m, w * (.2f + .3f * f), pt);
             }
-            postInvalidateOnAnimation();
+            Motion.next(this, moving);
         }
     }
 }

@@ -189,21 +189,18 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private boolean pinned, pinApplying, pinTouching;
     private final Runnable pinHold = () -> holdPin(false);
     private final Runnable pinSnap = () -> holdPin(true);
-    private android.animation.ValueAnimator pinAnim;
+    private Motion.Run pinAnim;
 
-    /** The page eases to `want` (Material standard curve; the system's animation scale applies). */
+    /** The page eases to `want` (Material standard curve). */
     private void pinScrollTo(int want) {
         if (pinAnim != null) pinAnim.cancel();
         int from = scroll.getScrollY();
-        pinAnim = android.animation.ValueAnimator.ofInt(from, want);
-        pinAnim.setDuration(Math.max(200, Math.min(380, 180 + Math.abs(want - from) / 3)));
-        pinAnim.setInterpolator(android.view.animation.AnimationUtils.loadInterpolator(this, android.R.interpolator.fast_out_slow_in));
-        pinAnim.addUpdateListener(a -> {
+        pinAnim = Motion.run(this, Math.max(200, Math.min(380, 180 + Math.abs(want - from) / 3)),
+                android.view.animation.AnimationUtils.loadInterpolator(this, android.R.interpolator.fast_out_slow_in), f -> {
             pinApplying = true;
-            scroll.scrollTo(0, (int) a.getAnimatedValue());
+            scroll.scrollTo(0, from + Math.round((want - from) * f));
             pinApplying = false;
         });
-        pinAnim.start();
     }
 
     private int remoteTop() {
@@ -1338,7 +1335,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         TvLink k = own();
         if (k != null) { samState = ""; k.ask(host); sync(); return; }
         atv.startPairing(host);
-        if (scroll != null && tvCard != null) scroll.post(() -> scroll.smoothScrollTo(0, Math.max(0, tvCard.getTop() - ui.dp(12))));
+        if (scroll != null && tvCard != null) scroll.post(() -> Motion.scrollTo(scroll, Math.max(0, tvCard.getTop() - ui.dp(12))));
     }
 
     /** The phone's Wi‑Fi: the quick panel (Android 10+), else the Wi‑Fi settings. */
@@ -1485,7 +1482,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             noticeBar.setAlpha(0f);
             noticeBar.setTranslationY(ui.dp(24));
         }
-        noticeBar.animate().alpha(1f).translationY(0).setDuration(180).start();
+        Motion.of(noticeBar).alpha(1f).translationY(0).ms(180).start();
         notice.announceForAccessibility(notice.getContentDescription());
         // long enough to read: errors longer than confirmations, longer still with a repair to press
         long ms = n > 0 ? 12000 : Math.min(12000, (err ? 5000 : 2500) + 45L * m.length());
@@ -1516,8 +1513,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private final Runnable hideNotice = () -> {
         noticeUser = false;
         if (noticeBar == null || noticeBar.getVisibility() != View.VISIBLE) return;
-        noticeBar.animate().alpha(0f).translationY(ui.dp(24)).setDuration(160)
-                .withEndAction(() -> noticeBar.setVisibility(View.GONE)).start();
+        Motion.of(noticeBar).alpha(0f).translationY(ui.dp(24)).ms(160)
+                .end(() -> noticeBar.setVisibility(View.GONE)).start();
     };
 
     // ================================================================ intents / links
@@ -2096,10 +2093,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             case android.view.DragEvent.ACTION_DRAG_STARTED:
                 return ev.getLocalState() instanceof Integer;
             case android.view.DragEvent.ACTION_DRAG_ENTERED:
-                if (!Integer.valueOf(idx).equals(ev.getLocalState())) v.animate().scaleX(1.08f).scaleY(1.08f).setDuration(120).start();
+                if (!Integer.valueOf(idx).equals(ev.getLocalState())) Motion.of(v).scale(1.08f).ms(120).start();
                 return true;
             case android.view.DragEvent.ACTION_DRAG_EXITED:
-                v.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+                Motion.of(v).scale(1f).ms(120).start();
                 return true;
             case android.view.DragEvent.ACTION_DROP: {
                 int from = (Integer) ev.getLocalState();
@@ -3499,7 +3496,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             Block x = blocks.get(lay.order.get(i));
             if (x == null || x == b) continue;
             float shift = i > dragFrom && i <= to ? -h : i < dragFrom && i >= to ? h : 0;
-            x.animate().translationY(shift).setDuration(120).start();
+            Motion.of(x).translationY(shift).ms(120).start();
         }
     }
 
@@ -3509,7 +3506,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         dragBlock = null;
         dragSettling = true;
         final int to = dragTo;
-        b.animate().translationY((to - dragFrom) * b.getHeight()).setDuration(120).withEndAction(() -> {
+        Motion.of(b).translationY((to - dragFrom) * b.getHeight()).ms(120).end(() -> {
             lay.place(b.id, to);
             settleDrag(b);
             applyLayout();
@@ -3519,7 +3516,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private void settleDrag(Block b) {
         for (Block x : blocks.values()) {
-            x.animate().cancel();
+            Motion.cancel(x);
             x.setTranslationY(0);
             x.body.setVisibility(View.VISIBLE);
         }
@@ -3858,10 +3855,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         nowCard.addView(ui.artFrame(nowArt, nowRefresh), Ui.lp(-1, -2));
         nowTitle = ui.text("", 17, ui.fg, true);
         nowTitle.setSingleLine(true);                                  // one running line, not two cut ones
-        nowTitle.setEllipsize(TextUtils.TruncateAt.MARQUEE);
-        nowTitle.setMarqueeRepeatLimit(-1);
-        nowTitle.setHorizontallyScrolling(true);
-        nowTitle.setSelected(true);
+        Motion.marquee(nowTitle);
         nowCard.addView(nowTitle, ui.margins(Ui.lp(-1, -2), 4, 12, 4, 0));
         nowSub = ui.text("", 14, ui.fgA(0.5f), false);
         nowCard.addView(nowSub, ui.margins(Ui.lp(-1, -2), 4, 4, 4, 0));
@@ -4028,8 +4022,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         // starting
         startingBox = ui.row();
         startingBox.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
-        android.widget.ProgressBar pb = new android.widget.ProgressBar(this);
-        startingBox.addView(pb, Ui.lp(ui.dp(20), ui.dp(20)));
+        startingBox.addView(new Motion.Spinner(this, ui.accent), Ui.lp(ui.dp(20), ui.dp(20)));
         TextView st1 = ui.text(L.t("Связываюсь с ТВ…"), 15, ui.fgA(0.55f), false);
         st1.setPadding(ui.dp(10), 0, 0, 0);
         startingBox.addView(st1);
@@ -4112,11 +4105,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         pin.setOnClickListener(v -> {
             setPinned(!pinned);
             v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
-            pin.animate().cancel();
-            pin.animate().scaleX(0.8f).scaleY(0.8f).setDuration(90).withEndAction(() -> {
+            Motion.of(pin).scale(Motion.on(this) ? 0.8f : 1f).ms(90).end(() -> {
                 ((ImageView) pin.getChildAt(0)).setImageDrawable(new Ui.Glyph(pinned ? "pin_fill" : "pin", ui.onTonal, 1.3f));
-                pin.animate().scaleX(1f).scaleY(1f).setDuration(240)
-                        .setInterpolator(new android.view.animation.OvershootInterpolator(2.2f)).start();
+                Motion.of(pin).scale(1f).ms(240)
+                        .ease(new android.view.animation.OvershootInterpolator(2.2f)).start();
             }).start();
             toast(pinned ? L.t("Пульт закреплён") : L.t("Пульт откреплён"));
         });
@@ -4384,11 +4376,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     static android.graphics.drawable.Drawable howtoAnim(Context c) {
         try {
             if (Build.VERSION.SDK_INT >= 28) {
-                android.graphics.drawable.Drawable dr = android.graphics.ImageDecoder.decodeDrawable(
+                return android.graphics.ImageDecoder.decodeDrawable(           // started by Motion.picture
                         android.graphics.ImageDecoder.createSource(c.getResources(), R.raw.tv_adb_howto));
-                if (dr instanceof android.graphics.drawable.AnimatedImageDrawable)
-                    ((android.graphics.drawable.AnimatedImageDrawable) dr).start();
-                return dr;
             }
             try (InputStream in = c.getResources().openRawResource(R.raw.tv_adb_howto)) {
                 Bitmap b = BitmapFactory.decodeStream(in);                   // older: the first picture
@@ -4541,8 +4530,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         box.addView(code, ui.margins(Ui.lp(-1, -2), 0, 18, 0, 0));
 
         LinearLayout status = ui.row();                             // what we wait for (spinner) or what went wrong
-        android.widget.ProgressBar spin = new android.widget.ProgressBar(this, null, android.R.attr.progressBarStyleSmall);
-        spin.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(ui.accent));
+        View spin = new Motion.Spinner(this, ui.accent);
         status.addView(spin, ui.margins(Ui.lp(ui.dp(18), ui.dp(18)), 0, 0, 10, 0));
         TextView statusText = ui.text("", 14, ui.fgA(0.75f), false);
         statusText.setLineSpacing(ui.dp(2), 1f);
@@ -4612,7 +4600,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                         : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
                 code.setFilters(s == ADB ? new InputFilter[]{new InputFilter.LengthFilter(6)}
                         : new InputFilter[]{PIN_CHARS, new InputFilter.LengthFilter(6)});
-                if (s == ADB && howto.getDrawable() == null) howto.setImageDrawable(howtoAnim(this));
+                if (s == ADB && howto.getDrawable() == null) Motion.picture(howto, howtoAnim(this));
                 scroll.scrollTo(0, 0);
             }
             for (int i = 0; i < 3; i++)
@@ -5108,6 +5096,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 title = L.f("%s на ТВ", app);
                 sub = L.t("ТВ не сообщает, что сейчас играет — показываю только приложение.");
             }
+            Motion.marquee(nowTitle);
             nowTitle.setText(title != null ? title : L.t("Воспроизводится"));
             nowSub.setText(sub == null ? "" : sub);
             nowSub.setVisibility(sub == null ? View.GONE : View.VISIBLE);

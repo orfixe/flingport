@@ -10,7 +10,6 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.RippleDrawable;
 import android.net.ConnectivityManager;
 import android.net.Network;
 import android.os.Build;
@@ -42,7 +41,6 @@ import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
-import android.widget.ProgressBar;
 import android.widget.TextView;
 
 import java.util.ArrayDeque;
@@ -93,7 +91,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     private AspectFrame frame;
     private SurfaceView video;
     private LinearLayout status, chipRow;
-    private ProgressBar spinner;
+    private Motion.Spinner spinner;
     private TextView statusText, retry, chip, badge, hint;
     private ImageView handle, mouseKey;
     private EditText kb;
@@ -575,8 +573,8 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         hint.setVisibility(View.VISIBLE);
         hint.setAlpha(1f);
         showOverlay();
-        h.postDelayed(() -> hint.animate().alpha(0f).setDuration(400)
-                .withEndAction(() -> hint.setVisibility(View.GONE)).start(), 5000);
+        h.postDelayed(() -> Motion.of(hint).alpha(0f).ms(400)
+                .end(() -> hint.setVisibility(View.GONE)).start(), 5000);
     }
 
     /** The first time the mouse goes on: how it works and where its settings are. */
@@ -587,8 +585,8 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         hint.setText(L.t("Мышь: касание — щелчок, два пальца — прокрутка. Удерживайте значок мыши — скорость."));
         hint.setVisibility(View.VISIBLE);
         hint.setAlpha(1f);
-        h.postDelayed(() -> hint.animate().alpha(0f).setDuration(400)
-                .withEndAction(() -> hint.setVisibility(View.GONE)).start(), 6000);
+        h.postDelayed(() -> Motion.of(hint).alpha(0f).ms(400)
+                .end(() -> hint.setVisibility(View.GONE)).start(), 6000);
     }
 
     // ------------------------------------------------------------ keys
@@ -789,7 +787,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
 
     /** The mouse key stays lit while mouse mode is on. */
     private void styleMouseKey() {
-        mouseKey.setBackground(mouseOn ? new RippleDrawable(ColorStateList.valueOf(ui.accA(0.55f)), circle(ui.accent), circle(WHITE))
+        mouseKey.setBackground(mouseOn ? Motion.ripple(this, ui.accA(0.55f), circle(ui.accent), circle(WHITE))
                 : keyBg(false));
         mouseKey.setImageTintList(ColorStateList.valueOf(mouseOn ? ui.onAccent : ui.onTonal));
         mouseKey.setSelected(mouseOn);
@@ -801,15 +799,15 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
 
     private final Runnable hideOverlay = () -> {
         if (overlay.getVisibility() != View.VISIBLE) return;
-        overlay.animate().alpha(0f).setDuration(200).withEndAction(() -> overlay.setVisibility(View.GONE)).start();
-        chipRow.animate().alpha(0.55f).setDuration(200).start();
+        Motion.of(overlay).alpha(0f).ms(200).end(() -> overlay.setVisibility(View.GONE)).start();
+        Motion.of(chipRow).alpha(0.55f).ms(200).start();
     };
 
     private void showOverlay() {
-        overlay.animate().cancel();
+        Motion.cancel(overlay);
         if (overlay.getVisibility() != View.VISIBLE) { overlay.setAlpha(0f); overlay.setVisibility(View.VISIBLE); }
-        overlay.animate().alpha(1f).setDuration(150).start();
-        chipRow.animate().alpha(1f).setDuration(150).start();
+        Motion.of(overlay).alpha(1f).ms(150).start();
+        Motion.of(chipRow).alpha(1f).ms(150).start();
         bumpOverlay();
     }
 
@@ -1037,8 +1035,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         LinearLayout line = new LinearLayout(this);
         line.setOrientation(LinearLayout.HORIZONTAL);
         line.setGravity(Gravity.CENTER_VERTICAL);
-        spinner = new ProgressBar(this, null, android.R.attr.progressBarStyleSmall);
-        spinner.setIndeterminateTintList(ColorStateList.valueOf(WHITE));
+        spinner = new Motion.Spinner(this, WHITE);
         line.addView(spinner, new LinearLayout.LayoutParams(ui.dp(20), ui.dp(20)));
         statusText = ui.text("", 14, WHITE, false);
         statusText.setMaxWidth(ui.dp(420));
@@ -1051,7 +1048,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         retry.setGravity(Gravity.CENTER);
         retry.setMinHeight(ui.dp(44));
         retry.setPadding(ui.dp(22), 0, ui.dp(22), 0);
-        retry.setBackground(new RippleDrawable(ColorStateList.valueOf(0x55FFFFFF), rounded(ui.accent, 22), rounded(WHITE, 22)));
+        retry.setBackground(Motion.ripple(this, 0x55FFFFFF, rounded(ui.accent, 22), rounded(WHITE, 22)));
         retry.setVisibility(View.GONE);
         retry.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -1151,7 +1148,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
 
     /** A key's disc in the remote's colours; the accent shows while it is held. */
     private Drawable keyBg(boolean accented) {
-        return new RippleDrawable(ColorStateList.valueOf(ui.accA(0.55f)), circle(accented ? ui.primC : ui.tonal), circle(WHITE));
+        return Motion.ripple(this, ui.accA(0.55f), circle(accented ? ui.primC : ui.tonal), circle(WHITE));
     }
 
     /** "OK" drawn in the accent's text colour (as on the remote). */
