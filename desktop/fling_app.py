@@ -67,6 +67,7 @@ import fling_pin as PIN             # the pinned remote window
 import fling_live as LV              # LIVE picture: codec the TV encodes in hardware, scrcpy flags
 import fling_motion as MO            # does anything move: the setting and the system's switch
 import fling_actions as AC           # what typed, spoken and AI commands may do to the TV
+import fling_ai_ui as AIU            # Settings → Commands and AI
 import fling_command as CMD          # the panel's command line
 import fling_climate_ui              # Home Assistant: temperature and thermostats
 import fling_widgetui as WG          # widgets: MagicMirror² modules in cards on the panel
@@ -3823,6 +3824,7 @@ PIN.bind(sys.modules[__name__])
 WG.bind(sys.modules[__name__])
 AC.bind(sys.modules[__name__])    # what commands may do to the TV (fling_actions)
 CMD.bind(sys.modules[__name__])
+AIU.bind(sys.modules[__name__])
 def lang() -> str:
     l = load_conf().get("lang", "auto")
     if l == "auto":

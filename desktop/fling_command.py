@@ -1,23 +1,29 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 """The panel's command line: what was typed → fling_phrases → fling_actions, and one line that says what
-was done, with Undo where there is one. Nothing is sent to the TV that the rules don't surely understand.
+was done, with Undo where there is one. What the rules don't surely understand goes to the model the person
+set up (fling_ai), or does nothing and says so.
 
 Commander holds what goes on (one per app); CommandBar shows it in the panel. A question that needs a yes
 is in the panel while it is open, otherwise in a small window that doesn't take the keyboard."""
 from __future__ import annotations
+
+import threading
 
 from PyQt6.QtCore import QEvent, QObject, QRect, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QGuiApplication
 from PyQt6.QtWidgets import QHBoxLayout, QMenu, QPushButton, QSizePolicy, QVBoxLayout, QWidget
 
 import fling_actions as AC
+import fling_ai as AI
+import fling_ai_ui as AIU
 import fling_phrases as PH
 
 F = None                         # the fling_app module (bind)
 
 NOT_UNDERSTOOD = "Не понял команду, поэтому ничего не сделано."
-WORKING = "Выполняю…"
+NO_AI = "Не понял команду, поэтому ничего не сделано. Сложные команды понимает ИИ, но он не настроен."
+WORKING, THINKING = "Выполняю…", "Думаю…"
 # what the examples menu offers: every one of them is understood without a model (tests/test_command.py)
 EXAMPLES = {"ru": ("тише", "громкость 20", "пауза", "перемотай вперёд на 2 минуты", "включи ютуб", "выключи через 30 минут",
                    "что играет?", "вниз 3 раза и ок"),
@@ -50,6 +56,8 @@ class Commander(QObject):
         self.cmd: AC.Command | None = None       # under way, or the last one (for its Undo)
         self.busy = False
         self.text, self.kind = "", ""            # the line under the field; kind: work · ok · error · hint
+        self.note = ""                           # what the model used
+        self.fix: tuple | None = None            # (button, page to open; "" is Settings → Commands and AI)
         self.undo_steps: list = []
         self.questions: list = []                # (command, question, reply)
         self._window = None
@@ -62,8 +70,73 @@ class Commander(QObject):
             return
         steps = PH.parse(text, names(self.runner.link) if self.s.device else PH.Names(tvs=[n for n, _ in self.runner.link.tv_names()]))
         if steps is None:
-            return self._say("hint", F.tr(NOT_UNDERSTOOD))
+            if AIU.settings_of(self.s).ready:
+                return self._think(text)
+            return self._say("hint", F.tr(NO_AI), fix=("Настроить ИИ…", ""))
         self.run(self.runner.command("person", text), steps)
+
+    # --- the model: it thinks on a thread of its own, every action runs here
+    def _think(self, text: str) -> None:
+        cmd = self.cmd = self.runner.command("model", text)
+        self.busy, self.undo_steps = True, []
+        ai, here = AIU.settings_of(self.s), self.s.bridge.call.emit
+        self._say("work", F.tr(THINKING))
+
+        def act(name, args):
+            done, out = threading.Event(), []
+
+            def got(res):
+                out.append(res)
+                if cmd is self.cmd and not cmd.cancelled:
+                    self._say("work", F.tr(THINKING))
+                done.set()
+
+            def start():
+                if cmd is self.cmd and not cmd.cancelled:
+                    self._say("work", F.tr(WORKING))
+                self.runner.run(cmd, name, args, got)
+            here(start)
+            done.wait(AC.ASK_TIME + 90)
+            return out[0] if out else AC.Result("error", "no answer")
+
+        def work():
+            try:
+                a = AI.Brain(ai).run(text, act, lambda: cmd.cancelled)
+                got = (a.text, a.usage, None)
+            except AI.AiError as e:
+                got = ("", e.usage, e.code)
+            except Exception as e:
+                print("ai:", type(e).__name__, flush=True)
+                got = ("", None, "odd")
+            here(lambda: self._thought(cmd, *got))
+        threading.Thread(target=work, name="ai", daemon=True).start()
+
+    def _thought(self, cmd, words, usage, code) -> None:
+        ai = AIU.settings_of(self.s)
+        ai.count(usage)                          # also what a cancelled command used
+        if cmd is not self.cmd or cmd.cancelled:
+            return
+        self.busy = False
+        out = [(AC.ACTIONS[n].risk, r) for n, _, r in cmd.log if n in AC.ACTIONS]
+        did = [r for risk, r in out if risk != "read" and r.status not in ("error", "declined")]
+        self.undo_steps = undo_of(did)
+        if self.s.last_error and any(F.tr(self.s.last_error) == r.text for _, r in out):
+            self.s._set(last_error=None)
+        # what was done is said by the actions themselves; the model's words only where they say more
+        told = " ".join(r.text for r in did if r.text)
+        if code or not did or len(did) < len(out):
+            told = " ".join(x for x in (told, F.tr(AIU.ERRORS[code]) if code else words) if x)
+        note = ""
+        if usage and usage.requests:
+            note = F.tr("ИИ: токенов — %s") % AIU.count(usage.tokens)
+            usd = usage.cost(ai.data.get("price"))
+            note += F.tr(", примерно %s") % AIU.money(usd) if usd else ""
+        place = ai.data.get("place", "")
+        fix = None
+        if code and code not in ("cancelled", "refused", "cut_off", "too_long", "busy", "down", "slow"):
+            fix = AIU.fix_of(code, place) if code in ("money", "limit") else None
+            fix = fix or ("Настройки ИИ…", "")
+        self._say("error" if code else "ok", told or F.tr(NOT_UNDERSTOOD), note, fix)
 
     def run(self, cmd: AC.Command, steps: list) -> None:
         self.cmd, self.busy, self.undo_steps = cmd, True, []
@@ -87,6 +160,10 @@ class Commander(QObject):
     def cancel(self) -> None:
         if self.busy and self.cmd:
             self.cmd.cancel()
+            if self.cmd.origin == "model":       # its answer may take a while to come: nobody waits for it
+                self.busy = False
+                self.undo_steps = undo_of([r for n, _, r in self.cmd.log if n in AC.ACTIONS and AC.ACTIONS[n].risk != "read"])
+                self._say("ok", " ".join([r.text for _, _, r in self.cmd.log if r.ok and r.data is None] + [F.tr("Отменено.")]))
 
     def clear(self) -> None:
         """The line goes; a command under way stays."""
@@ -94,8 +171,8 @@ class Commander(QObject):
             self.undo_steps = []
             self._say("", "")
 
-    def _say(self, kind, text) -> None:
-        self.kind, self.text = kind, text
+    def _say(self, kind, text, note="", fix=None) -> None:
+        self.kind, self.text, self.note, self.fix = kind, text, note, fix
         self.changed.emit()
 
     def _other_tv(self) -> None:
@@ -227,6 +304,8 @@ class CommandBar(QWidget):
         v.addLayout(row)
         self.line = _text_label(11, T.fg_a(0.7))
         v.addWidget(self.line)
+        self.note = _text_label(10, T.fg_a(0.5))
+        v.addWidget(self.note)
         self.keys = QWidget()
         kl = self.keys_l = QHBoxLayout(self.keys); kl.setContentsMargins(0, 0, 0, 0); kl.setSpacing(6)
         kl.addStretch(1)
@@ -234,7 +313,8 @@ class CommandBar(QWidget):
         self.b_cancel = _button("Отменить", self.com.cancel)
         self.b_undo = _button("Вернуть как было", self.com.undo)
         self.b_examples = _button("Примеры", self._examples)
-        for b in (self.b_examples, self.b_undo, self.b_cancel, self.b_no, self.b_yes):
+        self.b_fix = _button("", self._fix)
+        for b in (self.b_examples, self.b_fix, self.b_undo, self.b_cancel, self.b_no, self.b_yes):
             kl.addWidget(b)
         v.addWidget(self.keys)
         self._gone = QTimer(self, singleShot=True, interval=20000)         # what was done is no news any more
@@ -274,6 +354,12 @@ class CommandBar(QWidget):
         else:
             self.edit.clear()
 
+    def _fix(self) -> None:
+        if self.com.fix and self.com.fix[1]:
+            AIU.AiPage._open(self.com.fix[1])
+        elif self.com.fix:
+            F.open_settings(self.panel, "ai")
+
     def _examples(self) -> None:
         m = QMenu(self)
         for t in EXAMPLES["en" if F.LANG == "en" else "ru"]:
@@ -292,7 +378,11 @@ class CommandBar(QWidget):
         self.b_cancel.setVisible(com.busy and not q)
         self.b_undo.setVisible(bool(com.undo_steps) and not com.busy and not q)
         self.b_examples.setVisible(com.kind == "hint" and not q)
-        self.keys.setVisible(any(not b.isHidden() for b in (self.b_yes, self.b_cancel, self.b_undo, self.b_examples)))
+        self.b_fix.setText(com.fix[0] if com.fix else "")
+        self.b_fix.setVisible(bool(com.fix) and not q)
+        F.set_verbatim(self.note, com.note)
+        self.note.setVisible(bool(com.note) and not q)
+        self.keys.setVisible(any(not b.isHidden() for b in (self.b_yes, self.b_cancel, self.b_undo, self.b_examples, self.b_fix)))
         self._gone.stop()
         if com.text and not com.busy and not q:
             self._gone.start()
@@ -305,6 +395,9 @@ class CommandBar(QWidget):
 
 EN = [
     (NOT_UNDERSTOOD, "I didn't understand this command, so nothing was done."), (WORKING, "Working on it…"),
+    (NO_AI, "I didn't understand this command, so nothing was done. An AI understands complex commands, but it isn't set up."),
+    (THINKING, "Thinking…"), ("Настроить ИИ…", "Set up the AI…"), ("Настройки ИИ…", "AI settings…"),
+    ("ИИ: токенов — %s", "AI: tokens — %s"),
     ("Напишите команду: «тише», «включи ютуб»…", "Type a command: “quieter”, “open youtube”…"),
     ("Команда, затем Enter", "A command, then Enter"),
     ("Flingport: нужно ваше согласие", "Flingport needs your yes"), ("Примеры", "Examples"),

@@ -69,7 +69,7 @@ class Line(Base):
     def test_not_understood_does_nothing_and_says_so(self):
         s, tv = self.make()
         self.say("выключи свет")
-        self.assertEqual((tv.keys, self.com.kind, self.com.text), ([], "hint", C.NOT_UNDERSTOOD))
+        self.assertEqual((tv.keys, self.com.kind, self.com.text), ([], "hint", C.NO_AI))
         self.assertEqual((self.bar.edit.text(), self.shown()), ("выключи свет", {"examples"}))
 
     def test_an_error_is_said_once(self):

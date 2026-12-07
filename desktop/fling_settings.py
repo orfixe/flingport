@@ -48,6 +48,7 @@ PAGES = (   # key, sidebar title, icon, tile colour
     ("remote", "Пульт", "remote", "#0a84ff"),
     ("keys", "Ключи", "key", "#ff375f") ,                    # fling_keys_ui.settings_page
     ("cast", "Трансляция", "cast", "#30b158"),
+    ("ai", "Команды и ИИ", "spark", "#bf5af2"),              # fling_ai_ui.settings_page
     ("tailscale", "Удалённый доступ", "globe", "#5e5ce6"),   # fling_tailscale.settings_page
     ("about", "О программе", "info", None),          # None: the Flingport logo
 )
@@ -357,6 +358,12 @@ def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
     elif name == "key":                                    # TV keys
         p.drawEllipse(at(.3, .5), s * .18, s * .18)
         p.drawLine(at(.48, .5), at(.92, .5)); p.drawLine(at(.88, .5), at(.88, .68)); p.drawLine(at(.7, .5), at(.7, .64))
+    elif name == "spark":                                  # commands and AI: a big spark and a small one
+        for fx, fy, k in ((.42, .56, .4), (.8, .2, .17)):
+            star = QPainterPath(at(fx, fy - k))
+            for dx, dy in ((k, 0), (0, k), (-k, 0), (0, -k)):
+                star.quadTo(at(fx, fy), at(fx + dx, fy + dy))
+            p.drawPath(star)
     elif name == "xmark":
         p.drawLine(at(.3, .3), at(.7, .7)); p.drawLine(at(.7, .3), at(.3, .7))
     p.restore()
@@ -365,7 +372,7 @@ def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
 # every name paint_icon draws (fling_app falls back to its own glyph() for the others)
 ICONS = frozenset({"gear", "palette", "sliders", "remote", "cast", "globe", "moon", "info", "link", "refresh",
                    "copy", "check", "chevron", "search", "install", "terminal", "chain", "unlink", "sun",
-                   "apps", "app_x", "code", "wifi", "bolt", "exclaim", "xmark", "store", "key"})
+                   "apps", "app_x", "code", "wifi", "bolt", "exclaim", "xmark", "store", "key", "spark"})
 
 
 def tile_icon(name, tint, size=22) -> QIcon:
@@ -1044,6 +1051,8 @@ class SettingsWindow(QWidget):
             self.pages[key]._tailnet.refresh()
         elif key == "keys":
             self.pages[key]._keys.refresh()
+        elif key == "ai":
+            self.pages[key].refresh()
 
     def _save(self, **kw):
         conf = self.state.conf
@@ -1719,6 +1728,10 @@ class SettingsWindow(QWidget):
     def _page_keys(self):
         import fling_keys_ui
         return fling_keys_ui.settings_page(self)
+
+    # ----------------------------------------------------------- Commands and AI
+    def _page_ai(self):
+        return F.AIU.settings_page(self)
 
     # ----------------------------------------------------------- About
     def _page_about(self):

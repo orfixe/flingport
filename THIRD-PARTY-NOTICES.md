@@ -17,6 +17,10 @@ license; the full license texts come with each package (in the Windows setup: in
 | [androidtvremote2](https://github.com/tronikos/androidtvremote2) | the Android TV Remote protocol | Apache-2.0 |
 | [pyytlounge](https://github.com/FabioGNR/pyytlounge) | YouTube on the TV | MIT |
 | [python-sounddevice](https://github.com/spatialaudio/python-sounddevice) / [PortAudio](http://www.portaudio.com/) | the microphone | MIT |
+| [anthropic](https://github.com/anthropics/anthropic-sdk-python) | asking an AI model about commands, once it is set up | Apache-2.0 |
+| [httpx2](https://pypi.org/project/httpx2/), [httpcore2](https://pypi.org/project/httpcore2/) (for anthropic) | HTTP | BSD-3-Clause |
+| [pydantic, pydantic-core](https://github.com/pydantic/pydantic), [jiter](https://github.com/pydantic/jiter), [truststore](https://github.com/sethmlarson/truststore), [anyio](https://github.com/agronholm/anyio), [docstring-parser](https://github.com/rr-/docstring_parser), [annotated-types](https://github.com/annotated-types/annotated-types), [typing-inspection](https://github.com/pydantic/typing-inspection) (for anthropic) | data and connections | MIT |
+| [opentelemetry-api](https://github.com/open-telemetry/opentelemetry-python) (for anthropic; switched off) | required by the package | Apache-2.0 |
 | [python-lz4](https://github.com/python-lz4/python-lz4) | reading Firefox's session file | BSD-3-Clause |
 | [Android platform-tools](https://developer.android.com/tools/releases/platform-tools) (adb) | ADB | [Android SDK License](https://developer.android.com/studio/terms) (the binaries; adb's source is Apache-2.0) |
 | [scrcpy](https://github.com/Genymobile/scrcpy) | LIVE: the TV screen and the mouse | Apache-2.0 |
