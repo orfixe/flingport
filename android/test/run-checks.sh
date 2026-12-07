@@ -29,9 +29,11 @@ S=src/app/fling
     run NetTvCheck     $S/WebOsProto.java $S/NetTvProto.java test/NetTvCheck.java
     run SamsungCheck   $S/WebOsProto.java $S/SamsungProto.java test/SamsungCheck.java
     run ScrcpyCheck    $S/ScrcpyProto.java test/ScrcpyCheck.java
+    run SwitchCheck    $S/Atv.java $S/Cast.java $S/Dial.java $S/Proto.java $S/WebOsProto.java \
+                       $(find test/jvm/switch -name '*.java') test/SwitchCheck.java
     run TvAudioCheck   $S/WebOsProto.java $S/NetTvProto.java $S/TvAudioProto.java test/TvAudioCheck.java
     run WebOsCheck     $S/WebOsProto.java test/WebOsCheck.java
 } | tee "$out/result.txt"
 
 awk '/^CHECKS/ { n++; total += $3; if ($4 != "0") bad++ }
-     END { printf "android checks: %d programs, %d checks, %d with failures\n", n, total, bad; exit (n == 10 && bad == 0) ? 0 : 1 }' "$out/result.txt"
+     END { printf "android checks: %d programs, %d checks, %d with failures\n", n, total, bad; exit (n == 11 && bad == 0) ? 0 : 1 }' "$out/result.txt"
