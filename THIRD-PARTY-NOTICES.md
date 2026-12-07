@@ -23,6 +23,7 @@ license; the full license texts come with each package (in the Windows setup: in
 | [SDL 3](https://www.libsdl.org/) (inside scrcpy) | scrcpy's window | Zlib |
 | [FFmpeg](https://ffmpeg.org/) (inside scrcpy) | video decoding | LGPL-2.1-or-later |
 | [libusb](https://libusb.info/) (inside scrcpy) | USB devices | LGPL-2.1-or-later |
+| [WebView2 loader](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26) (`WebView2Loader.dll`, from the pinned NuGet package) | opening the system's web view for widgets; the WebView2 runtime is part of Windows and not bundled | BSD-3-Clause, © Microsoft Corporation |
 | [PyInstaller](https://pyinstaller.org/) bootloader | Fling.exe | GPL-2.0 with the bootloader exception |
 | [Inno Setup](https://jrsoftware.org/isinfo.php) | the installer | Inno Setup License |
 
@@ -106,6 +107,8 @@ The example modules in `widgets/examples/` are unmodified; each folder has its l
 
 | Software | Used for | License |
 |---|---|---|
+| [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) | widgets on Windows: the system's copy; if it is missing Flingport offers Microsoft's own installer (go.microsoft.com, its Microsoft signature is checked) | Microsoft's licence terms |
+| [PyQt6-WebEngine](https://www.riverbankcomputing.com/software/pyqtwebengine/) / [Qt WebEngine](https://doc.qt.io/qt-6/qtwebengine-index.html) | widgets on Linux: optional, installed on request | GPL-3.0 (PyQt6-WebEngine), LGPL-3.0 (Qt WebEngine, with Chromium's licences) |
 | [uv](https://github.com/astral-sh/uv) | Python and catt install (install.ps1, Linux) | Apache-2.0 / MIT |
 | [BlueZ](http://www.bluez.org/) | Bluetooth LE remote (Linux) | GPL-2.0 |
 | Android SDK build tools | building the Android app | Apache-2.0 |

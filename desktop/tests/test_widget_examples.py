@@ -32,6 +32,12 @@ class Examples(unittest.TestCase):
     def folder(self, e):
         return ROOT / "examples" / e["module"]
 
+    def test_the_app_has_the_same_files(self):
+        app = ROOT.parent / "desktop" / "mm" / "modules"
+        for e in (ROOT / "examples").rglob("*"):
+            if e.is_file() and "__pycache__" not in e.parts:
+                self.assertEqual(e.read_bytes(), (app / e.relative_to(ROOT / "examples")).read_bytes(), e.name)
+
     def test_records(self):
         names = [e["module"].lower() for e in self.modules]
         self.assertEqual(len(names), len(set(names)))

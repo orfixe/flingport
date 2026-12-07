@@ -371,6 +371,23 @@ def app_hub(app_module, state):
     return hub
 
 
+class WidgetClimate:
+    """flingport.climate for the widgets (fling_widgets.register_provider), on the app's one hub."""
+
+    def __init__(self, hub, setup):
+        self.setup = setup
+        self.get, self.set, self.snapshot = hub.get, hub.set, hub.snapshot
+        self.opened, self.closed = hub.opened, hub.closed
+
+
+def register(app_module, state, holder):
+    import fling_widgets
+    import fling_widgetui
+    hub = app_hub(app_module, state)
+    hub.on_change = lambda: fling_widgetui.provider_changed("climate")
+    fling_widgets.register_provider("climate", WidgetClimate(hub, lambda: open_climate(app_module, holder, hub)))
+
+
 def open_climate(app_module, holder, hub):
     """Open (or raise) the Climate window; `holder` (the panel) keeps it alive. UI thread only."""
     bind(app_module)

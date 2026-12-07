@@ -75,6 +75,8 @@ VSVersionInfo(
 
 Write-Host '==> PyInstaller' -ForegroundColor Cyan
 $D = Join-Path $Repo 'desktop'
+$Loader = Join-Path $Work 'WebView2Loader.dll'          # the widgets' web view
+& (Join-Path $PSScriptRoot 'webview2-loader.ps1') -OutFile $Loader
 # Settings → About shows which build this is
 $BuildInfo = Join-Path $Work 'build-info.json'
 $commit = (git -C $Repo log -1 --format=%h 2>$null)
@@ -100,6 +102,8 @@ Exec $Py -m PyInstaller --noconfirm --clean --windowed --name Fling `
   --add-data "$(Join-Path $Repo 'android\assets\tv-agent.apk');assets" `
   --hidden-import fling_tvagent --hidden-import fling_keepawake --hidden-import fling_gateway `
   --hidden-import fling_tvkeyboard --hidden-import fling_tvaudio --hidden-import fling_fastkeys `
+  --add-binary "$Loader;." --add-data "$(Join-Path $D 'mm');mm" `
+  --hidden-import fling_widgets --hidden-import fling_widgetui --hidden-import fling_widgetnet --hidden-import fling_webview2 `
   --hidden-import fling_tvicons --hidden-import fling_tvtweaks --hidden-import fling_nettv --hidden-import fling_live `
   (Join-Path $D 'fling_app.py')
 

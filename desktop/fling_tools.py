@@ -903,7 +903,7 @@ def _adb_kill_server(folder: str) -> None:
         return
     if P.tool_env(adb):                           # Flingport's own server (fling_keys.adb_env), never the shared one
         P.run([adb, "kill-server"], capture_output=True, timeout=8)
-    if P.IS_WIN:                                  # a server of an older Flingport, running from this very folder
+    if P.IS_WIN and not P.PROFILE:                # a server of an older Flingport, running from this very folder
         P.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
                "Get-Process adb -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:FLING_ADB } | "
                "Stop-Process -Force"], env={**os.environ, "FLING_ADB": os.path.abspath(adb)},

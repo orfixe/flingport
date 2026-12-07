@@ -66,6 +66,8 @@ import fling_layout as LY           # the panel layout: block order, hidden bloc
 import fling_pin as PIN             # the pinned remote window
 import fling_live as LV              # LIVE picture: codec the TV encodes in hardware, scrcpy flags
 import fling_motion as MO            # does anything move: the setting and the system's switch
+import fling_climate_ui              # Home Assistant: temperature and thermostats
+import fling_widgetui as WG          # widgets: MagicMirror² modules in cards on the panel
 import fling_welcome                 # first run: language, then an animated tour (skippable)
 SV.F = sys.modules[__name__]
 
@@ -73,7 +75,7 @@ HOME = P.HOME
 CATT = P.find_catt()
 DATA = P.DATA
 CONF = P.CONF
-SOCKET = "fling-panel"
+SOCKET = P.instance("fling-panel")
 SEEK = 30
 GLOBAL_SHORTCUT = P.GLOBAL_SHORTCUT
 SHORTCUT_LABEL = P.SHORTCUT_LABEL
@@ -1657,7 +1659,7 @@ class State(QObject):
         self.tv_app = None
         self.tv_voice = False
         self._refreshing = False
-        self._scanned = False
+        self._scanned = bool(P.PROFILE)    # a separate profile looks for TVs only when asked
         self._vol_busy = False
         self._vol_missed = None      # the TV whose level waits for the running walk
         self._vol_timer = QTimer(singleShot=True, interval=180)
@@ -3816,6 +3818,7 @@ EN_REGEX = [(re.compile(r"(\d+) с\b"), r"\1s")]
 R.bind(sys.modules[__name__])     # fling_remote reuses the helpers below and adds its phrases
 LY.bind(sys.modules[__name__])    # the panel layout the person picks (fling_layout)
 PIN.bind(sys.modules[__name__])
+WG.bind(sys.modules[__name__])
 def lang() -> str:
     l = load_conf().get("lang", "auto")
     if l == "auto":
@@ -7975,6 +7978,9 @@ class Panel(QWidget):
         self.flow = QWidget()
         self.flow_l = QVBoxLayout(self.flow); self.flow_l.setContentsMargins(0, 0, 0, 0); self.flow_l.setSpacing(0)
         v.addWidget(self.flow)
+        fling_climate_ui.register(sys.modules[__name__], state, self)     # flingport.climate for the widgets
+        self.widgets = WG.Cards(state, self)        # nothing until a widget is added in Settings
+        v.addWidget(self.widgets)
         v_main = v
 
         def block():
@@ -8984,6 +8990,7 @@ class Panel(QWidget):
             self._view_slot.removeWidget(old)
             old.hide()
         self._view = w
+        self.widgets.show_if(False)                 # their web views would draw over the window
         w.setParent(self._view_box)
         self._view_slot.addWidget(w)
         w.installEventFilter(self)
@@ -9023,6 +9030,7 @@ class Panel(QWidget):
         if w is None:
             return
         self._view = None
+        self.widgets.show_if(self.state.panel != "setup")
         w.removeEventFilter(self)
         box = self._view_box
         if self._view_anim is not None:              # still sliding in: it must not go on resizing the panel
@@ -9135,6 +9143,7 @@ class Panel(QWidget):
         s = self.state
         panel = s.panel
         self.setup.setVisible(panel == "setup")
+        self.widgets.show_if(panel != "setup" and self._view is None)
         self.casting.setVisible(panel == "casting" and "cast" not in self.layout_now["hidden"])
         self.idle.setVisible(panel.startswith("idle") and "cast" not in self.layout_now["hidden"])
         url = s.tab["url"] if s.tab else None
@@ -9494,7 +9503,8 @@ class Panel(QWidget):
         that a change of height is a whole number of device pixels at this scaling (1 at 100 and
         200 %, 2 at 150 %, 4 at 125 and 175 %) and the glide's picture is the panel to the pixel."""
         # Windows only: seen and measured there. KWin blurs behind a whole window; macOS has its own popup.
-        if not (P.IS_WIN and self.translucent and motion()):
+        # A widget's web view is a window of its own, which the glide's picture can't show.
+        if not (P.IS_WIN and self.translucent and motion()) or self.widgets.any():
             return 0
         return next((q for q in (1, 2, 4) if abs(q * dpr - round(q * dpr)) < 1e-6), 0)
 
@@ -11493,6 +11503,7 @@ def main():
         cmd = "\t".join([cmd, *M.cli_args(sys.argv[2:])])
     from PyQt6.QtCore import qInstallMessageHandler
     qInstallMessageHandler(P.qt_log_handler)
+    WG.before_app()                                # Linux: the widgets' web engine, if a widget is on
     app = QApplication(sys.argv)
     app.setApplicationName("Fling")
     app.setDesktopFileName("fling")
@@ -11530,7 +11541,8 @@ def main():
     app._fling_motion = MO.watch(app)
     signal.signal(signal.SIGINT, signal.SIG_DFL)
 
-    KV.open_vault(DATA, conf0)                     # before State: the remotes take their keys from it
+    # before State: the remotes take their keys from it. A separate profile doesn't copy this user's ADB key.
+    KV.open_vault(DATA, conf0, os.path.join(P.PROFILE, "adbkey") if P.PROFILE else None)
     P.TOOL_ENV = lambda exe: KV.adb_env(_ADB if "scrcpy" in os.path.basename(exe).lower() else exe)
     if P.adb_available() and KV.adb_env(_ADB):       # its start takes ~4 s: not inside the first command's timeout
         threading.Thread(target=lambda: P.run([_ADB, "start-server"], capture_output=True, timeout=30),
@@ -11622,6 +11634,7 @@ def main():
 
     app.aboutToQuit.connect(state.media.shutdown)        # stop serving files to the LAN
     app.aboutToQuit.connect(CAST.close)
+    app.aboutToQuit.connect(panel.widgets.close_all)
     app.aboutToQuit.connect(state.screen.stop)
     app.aboutToQuit.connect(state.atv.close)             # no half-open remote session left on the TV
     app.aboutToQuit.connect(lambda: state.fastkeys_stop(2.0))   # the TV's scrcpy session + forward
@@ -11654,7 +11667,7 @@ def main():
     # Windows: system-wide "Cast tab" key from Settings (Linux registers its shortcut with KDE in install.sh)
     hotkey = P.GlobalHotkey(lambda: ui.call.emit(lambda: handle("cast-tab")), state.conf.get("cast_hotkey"))
     state.hotkey, state.main_panel = hotkey, panel
-    if P.IS_WIN:
+    if P.IS_WIN and not P.PROFILE:
         show_cast_hotkey(panel, hotkey.start())
         app.aboutToQuit.connect(hotkey.stop)
 
@@ -11663,7 +11676,7 @@ def main():
     bridge = BrowserBridge(bridge_handler(state, panel), ui.call.emit,
                            int(state.conf.get("bridge_port") or DEFAULT_PORT),
                            fixed=bool(state.conf.get("bridge_port")))   # by hand: that port only
-    if state.conf.get("bridge", True):
+    if state.conf.get("bridge", not P.PROFILE):
         bridge.start()
         app.aboutToQuit.connect(bridge.stop)
 
@@ -11685,7 +11698,8 @@ def main():
         save_conf(state.conf)
     guard_watch(app)
     # LIVE windows a killed Flingport left streaming the TV: close them (off the UI thread)
-    threading.Thread(target=P.reap_orphan_live, daemon=True, name="fling-reap-live").start()
+    if not P.PROFILE:
+        threading.Thread(target=P.reap_orphan_live, daemon=True, name="fling-reap-live").start()
     rc = app.exec()
     # Quit means quit now. Worker threads (a `catt scan` still running, the YouTube loop)
     # would otherwise keep the process alive for seconds after the windows are gone; a
