@@ -34,6 +34,8 @@ enum WidgetGlue {
         return BundledWidget.read(catalog: file.flatMap { try? Data(contentsOf: $0) }, language: Lang.isRussian ? "ru" : "en")
     }
 
+    static let notNeeded = bundled.mapValues(\.notNeeded)
+
     static func install(state: AppState) {
         let center = WidgetCenter.shared
         center.runtime = resources
@@ -144,6 +146,8 @@ private struct WidgetCard: View {
     let widget: InstalledWidget
     @ObservedObject var runner: WidgetRunner
     @State private var hovering = false
+    /// Addresses to approve, without those a bundled module does well without.
+    private var asks: [String] { runner.blocked.filter { !(WidgetGlue.notNeeded[widget.module] ?? []).contains($0) } }
 
     var body: some View {
         content
@@ -151,7 +155,7 @@ private struct WidgetCard: View {
             .background(Color.primary.opacity(0.05))
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(alignment: .topTrailing) {
-                if hovering || !runner.blocked.isEmpty { menu.padding(5) }
+                if hovering || !asks.isEmpty { menu.padding(5) }
             }
             .onHover { hovering = $0 }
             .accessibilityElement(children: .contain)
@@ -183,23 +187,23 @@ private struct WidgetCard: View {
 
     private var menu: some View {
         Menu {
-            ForEach(runner.blocked, id: \.self) { host in
+            ForEach(asks, id: \.self) { host in
                 Button(String(format: tr("Wants to connect to %@: Allow"), host)) {
                     WidgetCenter.shared.allow(host, for: widget.id)
                 }
             }
-            if !runner.blocked.isEmpty { Divider() }
+            if !asks.isEmpty { Divider() }
             Button(tr("Reload")) { runner.reload() }
             Button(tr("Turn off")) { WidgetCenter.shared.setEnabled(widget.id, false) }
             Button(tr("Widget settings…")) { PortServices.shared.openSettings() }
         } label: {
-            Image(systemName: runner.blocked.isEmpty ? "ellipsis.circle.fill" : "exclamationmark.circle.fill")
-                .foregroundStyle(runner.blocked.isEmpty ? Color.secondary : Color.orange)
+            Image(systemName: asks.isEmpty ? "ellipsis.circle.fill" : "exclamationmark.circle.fill")
+                .foregroundStyle(asks.isEmpty ? Color.secondary : Color.orange)
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help(tr(runner.blocked.isEmpty ? "Widget menu" : "The widget wants to connect to the internet"))
+        .help(tr(asks.isEmpty ? "Widget menu" : "The widget wants to connect to the internet"))
     }
 }
 
