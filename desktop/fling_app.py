@@ -2283,7 +2283,10 @@ class State(QObject):
 
     @property
     def remaining_label(self):
+        """What is left, or the whole length: a click on the time changes it."""
         e, d = self.status.get("elapsed"), self.status.get("duration")
+        if self.conf.get("time_whole") is True:
+            return clock(d) if d else ""
         return "−" + clock(d - e) if e is not None and d and d > e else ""
 
     # refresh
@@ -3135,6 +3138,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Клавиатура: стрелки/WASD · Enter=OK · Backspace=Назад · Home · +/− громкость · Пробел пауза · колёсико",
      "Keyboard: arrows/WASD · Enter=OK · Backspace=Back · Home · +/− volume · Space pause · scroll"),
     ("Громкость −  (− / [)", "Volume −  (− / [)"),
+    ("Нажмите: сколько осталось или вся длина", "Click: time left or the whole length"),
     ("Громкость +  (+ / ])", "Volume +  (+ / ])"),
     ("Без звука  (M)", "Mute  (M)"),
     ("Звук ТВ: щёлкните, чтобы выключить / включить", "TV sound: click to mute / unmute"),
@@ -8082,6 +8086,11 @@ class Panel(QWidget):
         pl.addWidget(self.c_prog)
         tl = QHBoxLayout(); tl.addWidget(self.c_el); tl.addStretch(1); tl.addWidget(self.c_rem)
         pl.addLayout(tl)
+        for x in (self.c_el, self.c_rem):
+            x.setCursor(Qt.CursorShape.PointingHandCursor)
+            x.setToolTip("Нажмите: сколько осталось или вся длина")
+            x.mousePressEvent = lambda e: e.accept()
+            x.mouseReleaseEvent = lambda e, x=x: self._time_other() if e.button() == Qt.MouseButton.LeftButton and x.rect().contains(e.pos()) else None
         cl.addWidget(pw)
         cl.addWidget(M.QueueStrip(state, "casting"))     # queue / slideshow / subtitles / speed
         # compact view: one row of icon keys, the words live in the tooltips
@@ -9192,6 +9201,12 @@ class Panel(QWidget):
             # the "Helper on the TV" consent row stays reachable while the apps are hidden
             keep = b == "apps" and self.grid_box.ask.isVisibleTo(self.grid_box)
             w.setVisible(self._ctl_on and (b not in hidden or keep))
+
+    def _time_other(self):
+        s = self.state
+        s.conf["time_whole"] = s.conf.get("time_whole") is not True
+        save_conf(s.conf)
+        self.c_rem.setText(s.remaining_label)
 
     def toggle_compact(self):
         s = self.state
