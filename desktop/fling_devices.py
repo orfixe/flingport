@@ -14,7 +14,7 @@ from __future__ import annotations
 import math
 import time
 
-from PyQt6.QtCore import QRectF, QSize, Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 from PyQt6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton,
                              QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
@@ -55,19 +55,15 @@ def _css(c: QColor) -> str:
 # ---------------------------------------------------------------- radar animation
 
 class Radar(QWidget):
-    """Three rings spreading from a TV icon while the search runs."""
+    """Three rings spreading from a TV icon while the search runs (motion off: they stand, lit in turn)."""
 
     def __init__(self, size: int = 64):
         super().__init__()
         self.setFixedSize(size, size)
-        self._t0 = time.monotonic()
-        self._timer = QTimer(self)
-        self._timer.setInterval(16)
-        self._timer.timeout.connect(self.update)
+        self._timer = F.MO.Beat(self, self.update)
 
     def start(self):
-        self._t0 = time.monotonic()
-        self._timer.start()
+        self._timer.go()
         self.show()
 
     def stop(self):
@@ -79,12 +75,17 @@ class Radar(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         s = self.width()
         c = s / 2
-        t = time.monotonic() - self._t0
+        t = self._timer.t()
         for k in range(3):                        # three rings, a third of a period apart
-            ph = (t / 1.8 + k / 3) % 1.0
+            if self._timer.moving:
+                ph = (t / 1.8 + k / 3) % 1.0
+                a = 0.55 * (1 - ph)
+            else:
+                ph = (k + 1) / 3.2
+                a = 0.75 if k == self._timer.lit() else 0.2
             r = 10 + ph * (c - 11)
             col = QColor(T.accent)
-            col.setAlphaF(max(0.0, 0.55 * (1 - ph)))
+            col.setAlphaF(max(0.0, a))
             pen = QPen(col, 1.6)
             p.setPen(pen)
             p.setBrush(Qt.BrushStyle.NoBrush)
@@ -99,23 +100,16 @@ class Radar(QWidget):
 
 
 class Spinner(QWidget):
-    """A small arc turning inside the "Search again" button."""
+    """A small arc turning inside the "Search again" button (motion off: three dots, lit in turn)."""
 
     def __init__(self, size: int = 14):
         super().__init__()
         self.setFixedSize(size, size)
         self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-        self._a = 0
-        self._timer = QTimer(self)
-        self._timer.setInterval(16)
-        self._timer.timeout.connect(self._tick)
-
-    def _tick(self):
-        self._a = (self._a + 9) % 360
-        self.update()
+        self._timer = F.MO.Beat(self, self.update)
 
     def set_running(self, on: bool):
-        (self._timer.start if on else self._timer.stop)()
+        (self._timer.go if on else self._timer.stop)()
         self.update()
 
     def paintEvent(self, _):
@@ -123,12 +117,16 @@ class Spinner(QWidget):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         s = self.width()
+        if self._timer.isActive() and not self._timer.moving:
+            F.MO.paint_dots(p, QPointF(s / 2, s / 2), 4.5, 1.6, T.accent, self._timer.lit())
+            p.end()
+            return
         pen = QPen(T.accent, 1.8)
         pen.setCapStyle(Qt.PenCapStyle.RoundCap)
         p.setPen(pen)
         r = QRectF(1.5, 1.5, s - 3, s - 3)
         if self._timer.isActive():
-            p.drawArc(r, -self._a * 16, 270 * 16)
+            p.drawArc(r, int(-(self._timer.t() * 560 % 360) * 16), 270 * 16)
         else:                                      # still: a "refresh" arrow
             p.drawArc(r, 60 * 16, 280 * 16)
             a = math.radians(60)
