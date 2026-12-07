@@ -56,6 +56,8 @@ licenses apply.
 | [Material Icons](https://github.com/google/material-design-icons) — "settings" (outlined) | the Settings gear | Apache-2.0 |
 | Cast Root CA and Eureka Root CA certificates, from [openscreen](https://chromium.googlesource.com/openscreen/) `cast/common/certificate/` | checking that a Cast device is genuine (`CastAuth.java`) | BSD-3-Clause, © The Chromium Authors (public certificates) |
 | Parts of [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) 2.38.0 and 2.33.0 (`legacy.js`), changed (`assets/mm/runtime/`) | runs MagicMirror² modules as widgets; no link to or endorsement by that project | MIT, © Michael Teeuw and contributors |
+| MagicMirror²'s default `clock` module 2.38.0, unchanged (`assets/mm-modules/clock/`) | the Clock widget | MIT, © Michael Teeuw and contributors |
+| MMM-FlingportClimate (`assets/mm-modules/`) | the Climate widget | BSL-1.0 |
 | moment 2.31.0 (`assets/mm/vendor/`) | libraries that widgets use | MIT |
 | moment-timezone 0.6.4 (`assets/mm/vendor/`) | libraries that widgets use | MIT |
 | nunjucks 3.2.4 (`assets/mm/vendor/`) | libraries that widgets use | BSD-2-Clause |
