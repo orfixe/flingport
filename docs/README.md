@@ -9,6 +9,7 @@ live in the [root README](../README.md).
 | [Remote access over Tailscale](tailscale.md) · [RU](tailscale.ru.md) | Controlling the TV away from home: setup, ACLs, what works remotely |
 | [Smart View — Samsung and Miracast](smart-view.md) · [RU](smart-view.ru.md) | Screen mirroring (also over Wi‑Fi Direct), the Samsung remote, DLNA, resolution |
 | [Optimise TV](tv-cleanup.md) · [RU](tv-cleanup.ru.md) | Switching off the maker's ad / telemetry preinstalls on Android TV, reversibly; the sources |
+| [Commands by voice, text and AI](ai.md) · [RU](ai.ru.md) | Setting it up, what it costs, what is sent where; [examples](../examples/ai/README.md) |
 | [Architecture](architecture.md) | Desktop app, extension bridge, Android app, where now-playing comes from |
 | [Protocols](protocols.md) | Cast v2, Android TV Remote v2, ADB over TCP, YouTube Lounge, Bluetooth LE HID |
 | [Development](development.md) | Building, checking, testing on a real TV, translations, releases |
