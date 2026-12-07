@@ -84,6 +84,7 @@ private struct GeneralSettings: View {
 private struct CastingSettings: View {
     @ObservedObject private var s = PortSettings.shared
     @ObservedObject private var port = PortServices.shared
+    @State private var shortcutAllowed = ShortcutAccess.granted
 
     var body: some View {
         Form {
@@ -98,6 +99,13 @@ private struct CastingSettings: View {
                     }
                 }
                 Note("Works everywhere, even with the panel closed. Chrome and Safari are read directly; other browsers through the Flingport extension. ⌘⇧C works too once Flingport has Accessibility access.")
+                if !shortcutAllowed {
+                    Button(tr(ShortcutAccess.title)) { ShortcutAccess.request() }
+                }
+            }
+            // back from System Settings: allowed by now?
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+                shortcutAllowed = ShortcutAccess.granted
             }
             Section {
                 Toggle(tr("Link with the browser extension"), isOn: $s.bridge)

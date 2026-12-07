@@ -24,12 +24,12 @@ struct ContextMenuBuilder {
 
         if state.installedBrowsers.count > 1 {
             menu.addItem(submenu("Source", items: state.installedBrowsers.map { browser in
-                action(browser.displayName) { Task { await state.select(browser: browser) } }
+                verbatim(browser.displayName) { Task { await state.select(browser: browser) } }
             }))
         }
         if !state.devices.isEmpty {
             menu.addItem(submenu("Device", items: state.devicesByKind.map { device in
-                let item = action(state.chooserLabel(device, translate: { tr($0) })) {
+                let item = verbatim(state.chooserLabel(device, translate: { tr($0) })) {
                     Task { await state.select(device: device) }
                 }
                 item.state = device == state.selectedDevice ? .on : .off
@@ -72,6 +72,10 @@ struct ContextMenuBuilder {
         login.state = LoginItem.isEnabled ? .on : .off
         menu.addItem(login)
 
+        if !ShortcutAccess.granted {
+            menu.addItem(action(ShortcutAccess.title) { ShortcutAccess.request() })
+        }
+
         menu.addItem(LanguageMenu.item())   // port: As the system / English / Русский
         menu.addItem(action("Quit Flingport", key: "q", modifiers: [.command]) {
             NSApp.terminate(nil)
@@ -92,6 +96,13 @@ struct ContextMenuBuilder {
         let trampoline = Trampoline(handler)
         item.target = trampoline
         item.representedObject = trampoline   // keeps the trampoline alive
+        return item
+    }
+
+    /// A name (a TV's, a browser's): data, never translated.
+    private func verbatim(_ title: String, handler: @escaping () -> Void) -> NSMenuItem {
+        let item = action("", handler: handler)
+        item.title = title
         return item
     }
 

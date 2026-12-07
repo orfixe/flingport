@@ -58,6 +58,8 @@ Fling.app/Contents/MacOS/Fling --verify-release SHA256SUMS.txt Fling Info.plist
   manifest to install. Safari: `extension/safari/build-safari.sh` needs full Xcode
   (`safari-web-extension-converter`), which the Command Line Tools don't have.
 - **⌃⌥⌘C** casts the current tab from anywhere (Carbon hot key, no Accessibility permission);
+  upstream's ⌘⇧C works in Flingport's own windows, and in other apps once allowed
+  (*Settings → Casting → Allow ⌘⇧C in other apps…*);
 - files / folders / m3u / pls as a **queue**, **photo slideshows**, subtitles, resume
   (`MediaFiles.swift`, `MediaQueue.swift` — one lasting `catt cast` per item);
 - "Now on TV" **notifications** when the video / track changes; a **Settings** window.
