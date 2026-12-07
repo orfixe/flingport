@@ -232,6 +232,8 @@ class Download(Base):
         self.panel.hide()
         spin(lambda: False, 0.05)
         self.assertEqual((self.com.question, self.com.voice.state), (None, ""))
+        self.panel.show()                                      # its Yes stayed there and did nothing
+        self.assertEqual((self.bar.b_yes.isHidden(), self.bar.line.isHidden()), (True, True))
 
 
 class Sound(unittest.TestCase):
