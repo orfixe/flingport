@@ -151,6 +151,15 @@ PHRASES = [
     ("Репозиторий пока закрыт, автопроверка недоступна. Проверьте «Выпуски» на GitHub.",
      "The repository is private for now; automatic checks are unavailable. See “Releases” on GitHub."),
     ("Не удалось связаться с GitHub.", "Couldn't reach GitHub."),
+    ("Анимации", "Animations"), ("Всегда", "Always"), ("Выключены", "Off"),
+    ("Анимации выключены переменной окружения FLING_NO_MOTION.",
+     "Animations are switched off by the FLING_NO_MOTION environment variable."),
+    ("Всё меняется сразу, без движения.", "Everything changes at once, with no movement."),
+    ("Flingport анимирует всегда. Как открываются и сворачиваются сами окна, решает система.",
+     "Flingport always animates. How the windows themselves open and minimise is up to the system."),
+    ("Сейчас в системе анимации включены.", "Animations are on in the system now."),
+    ("Сейчас в системе анимации выключены, поэтому Flingport тоже не анимирует.",
+     "Animations are off in the system now, so Flingport does not animate either."),
     ("Скопировать сведения", "Copy details"), ("Скопировано", "Copied"),
     ("Версия Flingport, системы, Python и Qt — для сообщения о проблеме.",
      "The Flingport, system, Python and Qt versions, for a problem report."),
@@ -1128,6 +1137,9 @@ class SettingsWindow(QWidget):
         cb.addLayout(hr)
         self.custom_box.setVisible(TH.is_custom(self.pend["accent"]))
         left.addWidget(self.custom_box)
+
+        left.addWidget(section("Анимации"))
+        left.addWidget(self._motion_row())
         left.addStretch(1)
         body.addLayout(left, 1)
 
@@ -1158,6 +1170,46 @@ class SettingsWindow(QWidget):
         self.look_bar.setVisible(False)
         self._refresh_look()
         return w
+
+    def _motion_row(self):
+        """Works at once, unlike the theme above: no restart."""
+        w = QWidget()
+        v = QVBoxLayout(w); v.setContentsMargins(2, 0, 0, 0); v.setSpacing(6)
+        row = QHBoxLayout(); row.setContentsMargins(0, 0, 0, 0)
+        self.motion_seg = F.MiniSeg([F.tr("Как в системе"), F.tr("Всегда"), F.tr("Выключены")],
+                                    F.MO.MODES.index(F.MO.mode()), self._set_motion)
+        self.motion_seg.setEnabled(not F.MO.forced_off())
+        row.addWidget(self.motion_seg); row.addStretch(1)
+        v.addLayout(row)
+        self.motion_note = note("")
+        v.addWidget(self.motion_note)
+        self._motion_text()
+        t = QTimer(w, interval=1000)                       # the system's switch may change meanwhile
+        t.timeout.connect(lambda: self.motion_note.isVisible() and self._motion_text())
+        t.start()
+        return w
+
+    def _motion_text(self):
+        m = F.MO.mode()
+        if F.MO.forced_off():
+            s = "Анимации выключены переменной окружения FLING_NO_MOTION."
+        elif m == "off":
+            s = "Всё меняется сразу, без движения."
+        elif m == "on":
+            s = "Flingport анимирует всегда. Как открываются и сворачиваются сами окна, решает система."
+        elif F.MO.system():
+            s = "Сейчас в системе анимации включены."
+        else:
+            s = "Сейчас в системе анимации выключены, поэтому Flingport тоже не анимирует."
+        s = F.tr(s)
+        if self.motion_note.text() != s:
+            self.motion_note.setText(s)
+
+    def _set_motion(self, i):
+        m = F.MO.MODES[i]
+        self._save(motion=None if m == "system" else m)
+        F.MO.set_mode(m)
+        self._motion_text()
 
     def _card(self, pid):
         card_ = ThemeCard(pid, lambda pid=pid: self._card_palettes(pid))

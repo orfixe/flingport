@@ -63,6 +63,7 @@ import fling_fastkeys as FK          # ADB keys over one open scrcpy control ses
 import fling_layout as LY           # the panel layout: block order, hidden blocks, tiles, key size
 import fling_pin as PIN             # the pinned remote window
 import fling_live as LV              # LIVE picture: codec the TV encodes in hardware, scrcpy flags
+import fling_motion as MO            # does anything move: the setting and the system's switch
 import fling_welcome                 # first run: language, then an animated tour (skippable)
 SV.F = sys.modules[__name__]
 
@@ -166,6 +167,7 @@ def save_conf(c: dict) -> None:
             except OSError:
                 pass
 
+MO.bind(load_conf)
 _LIVE_CONF: dict | None = None  # State.conf once the app runs (see State.__init__)
 
 
@@ -3886,29 +3888,15 @@ BTN_H = 28
 BTN_R = 8
 CARD_R = 12
 
-# One motion for every widget: short, eased out, and none when Windows has animations off.
+# One motion for every widget: short, eased out, and none when it is off (fling_motion).
 ANIM_MS = 160
 EASE = QEasingCurve.Type.OutCubic
-_MOTION = None
-
-
-def motion() -> bool:
-    global _MOTION
-    if _MOTION is None:
-        _MOTION = not os.environ.get("FLING_NO_MOTION")
-        if _MOTION and sys.platform == "win32":
-            try:
-                import ctypes
-                v = ctypes.c_int(1)
-                if ctypes.windll.user32.SystemParametersInfoW(0x1042, 0, ctypes.byref(v), 0):   # SPI_GETCLIENTAREAANIMATION
-                    _MOTION = bool(v.value)
-            except Exception:
-                pass
-    return _MOTION
+motion = MO.on                         # () -> bool, asked at each movement: never keep the answer
 
 
 class Tween(QVariantAnimation):
-    """One eased float; `to()` heads from wherever it is now."""
+    """One eased float; `to()` heads from wherever it is now. With motion off it is there at once
+    and `finished` never comes: what must happen at the end has to check `running()`."""
     def __init__(self, owner, step, v=0.0, ms=ANIM_MS):
         super().__init__(owner)
         self.v, self.ms, self._step = float(v), ms, step
@@ -3929,6 +3917,9 @@ class Tween(QVariantAnimation):
         self.setDuration(ms or self.ms)
         self.setStartValue(self.v); self.setEndValue(b)
         self.start()
+
+    def running(self) -> bool:
+        return self.state() == QVariantAnimation.State.Running
 
 
 def fade_in(w, ms=ANIM_MS):
@@ -3959,6 +3950,8 @@ def fade_in(w, ms=ANIM_MS):
         t.deleteLater()
     w._fade_end = cancel
     t.to(1.0)
+    if not t.running():                          # switched off this very moment
+        cancel()
 
 
 def _has_fx(w) -> bool:
@@ -4077,20 +4070,17 @@ class TonalButton(QPushButton):
     """A tonal key with a word on it (pills, chips, the small buttons): the accent's soft tone,
     the accent itself while pressed — the look of `tonal_css`, but drawn here so that hover and
     press are eased like the round keys'. The style sheet only gives the geometry (padding).
-    With animations off, or once a caller sets a style sheet of its own, the style sheet draws."""
+    Once a caller sets a style sheet of its own, that draws."""
     def __init__(self, radius=6, pad="", accent=False):
         super().__init__()
         self._r, self._pad, self.accent = radius, pad, accent
-        self._tint = Tint(self) if motion() else None
+        self._tint = Tint(self)                    # with motion off it jumps: the switch works at once
         self._own = False
         self._css()
 
     def _css(self):
-        if self._tint is not None:
-            QPushButton.setStyleSheet(
-                self, f"QPushButton{{border:none;border-radius:{self._r}px;{self._pad}background:transparent}}")
-        else:
-            QPushButton.setStyleSheet(self, tonal_css(self._r, self._pad, accent=self.accent))
+        QPushButton.setStyleSheet(
+            self, f"QPushButton{{border:none;border-radius:{self._r}px;{self._pad}background:transparent}}")
         self._own = True
 
     def setStyleSheet(self, css):
@@ -4104,7 +4094,7 @@ class TonalButton(QPushButton):
             self.update()
 
     def paintEvent(self, e):
-        if self._tint is None or not self._own:
+        if not self._own:
             return super().paintEvent(e)
         if self.isDown():
             bg, fg = T.primary, T.on_primary
@@ -5025,8 +5015,7 @@ class Artwork(QWidget):
         self.pressed = False
         self.angle = 0.0
         self.spin_until = 0.0
-        self.spin = QTimer(self, interval=16)
-        self.spin.timeout.connect(self._tick)
+        self.spin = MO.Beat(self, self._tick)
         self.setMouseTracking(True)
         if Artwork.nam is None:
             Artwork.nam = QNetworkAccessManager()
@@ -5038,7 +5027,11 @@ class Artwork(QWidget):
 
     def _tick(self):
         busy = time.monotonic() < self.spin_until or getattr(self, "busy", lambda: False)()
-        if busy:
+        if not self.spin.moving:
+            self.angle = 0                           # the arrow stands; dots in its place while busy
+            if not busy:
+                self.spin.stop()
+        elif busy:
             self.angle = (self.angle + 9) % 360
         else:
             # ease to the next full turn, then stop
@@ -5051,8 +5044,7 @@ class Artwork(QWidget):
 
     def start_spin(self):
         self.spin_until = time.monotonic() + 0.7
-        if not self.spin.isActive():
-            self.spin.start()
+        self.spin.go()
 
     def mouseMoveEvent(self, e):
         h = self.on_refresh is not None and self._btn_rect().contains(e.position())
@@ -5094,6 +5086,9 @@ class Artwork(QWidget):
         p.setBrush(QColor(0, 0, 0, 150 if self.hover else 110))
         p.drawEllipse(r)
         c = r.center()
+        if self.spin.isActive() and not self.spin.moving:
+            MO.paint_dots(p, c, 6, 1.9, QColor("white"), self.spin.lit())
+            return
         p.save()
         p.translate(c)
         p.rotate(self.angle)
@@ -7753,6 +7748,8 @@ class Panel(QWidget):
         super().__init__(None, kind | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
         self._view = None                  # a Flingport window shown in place of the panel (present)
         self._view_box = None
+        self._view_anim = None             # sliding in or out
+        self._view_closing = None          # what ends the sliding out
         self._glide = None                 # the height change under way: (box, top) it heads for
         self._glider = None                # the window that shows it (PanelGlide), made on first use
         self._shown = None                 # (rows, body height, pad) of the layout the window was last fitted to
@@ -8840,6 +8837,10 @@ class Panel(QWidget):
         from PyQt6.QtCore import QPropertyAnimation, QEasingCurve, QParallelAnimationGroup, QRect, QPoint
         if self._view is w:
             return
+        if self._view_closing is not None:           # the last one is still sliding out: let it go now,
+            self._view_closing()                     # or its end would hide this one
+        if self._view_anim is not None:
+            self._view_anim.stop()
         self._glide_end(now=True)
         size = getattr(w, "_view_size", None)
         if w.isWindow():
@@ -8882,6 +8883,12 @@ class Panel(QWidget):
         self.setMinimumSize(0, 0); self.setMaximumSize(16777215, 16777215)
         box = self._view_box
         w.show(); box.show(); box.raise_()
+        if not motion():
+            self.setGeometry(end)
+            box.setGeometry(1, 1, W - 2, H - 2)
+            self.activateWindow()
+            w.setFocus()
+            return
         grp = QParallelAnimationGroup(self)
         ga = QPropertyAnimation(self, b"geometry"); ga.setDuration(220)
         ga.setEasingCurve(QEasingCurve.Type.OutCubic); ga.setStartValue(g0); ga.setEndValue(end)
@@ -8902,8 +8909,15 @@ class Panel(QWidget):
         self._view = None
         w.removeEventFilter(self)
         box = self._view_box
+        if self._view_anim is not None:              # still sliding in: it must not go on resizing the panel
+            self._view_anim.stop()
 
         def done():
+            if self._view_closing is not done:
+                return
+            self._view_closing = None
+            if self._view_anim is not None:
+                self._view_anim.stop()
             box.hide()
             self._view_slot.removeWidget(w)
             w.hide()
@@ -8913,7 +8927,8 @@ class Panel(QWidget):
             if self.isVisible():
                 self.place()
                 self._grab_keys()
-        if not animate or not self.isVisible():
+        self._view_closing = done
+        if not animate or not self.isVisible() or not motion():
             done()
             return
         a = QPropertyAnimation(box, b"pos", self); a.setDuration(180)
@@ -9424,6 +9439,8 @@ class Panel(QWidget):
         self.setWindowOpacity(0.004)
         self.setFixedSize(box.size())
         self.move(box.topLeft())
+        if not self._glider.tw.running():                # motion went off this very moment: no end will come
+            self._glide_end(now=True)
         return True
 
     def _glide_end(self, now=False):
@@ -9543,6 +9560,8 @@ class Panel(QWidget):
             self._glider.hide()
         if self._view is not None:
             self.close_view(animate=False)
+        elif self._view_closing is not None:
+            self._view_closing()
         if getattr(self, "_fade", None) is not None:
             self._fade.stop()
         QApplication.instance().removeEventFilter(self)
@@ -9740,6 +9759,8 @@ class AdbBadge(QWidget):
         self._fx = QGraphicsOpacityEffect(self.ok); self._fx.setOpacity(0.0)
         self.ok.setGraphicsEffect(self._fx)
         self._anim = None
+        self._ok_off = QTimer(self, singleShot=True, interval=1850)    # no fades: shown, then gone
+        self._ok_off.timeout.connect(self.ok.hide)
         self.set_state("off")
 
     def set_state(self, st: str, err: str = ""):
@@ -9782,7 +9803,16 @@ class AdbBadge(QWidget):
                 self.msg.setText("ADB неактивен"); self.msg.show()
 
     def _flash_connected(self):
+        if self._anim is not None:                   # the last one's end would hide this one early
+            self._anim.stop()
+            self._anim.deleteLater()
+            self._anim = None
+        self._ok_off.stop()
         self.ok.show()
+        if not motion():
+            self._fx.setOpacity(1.0)
+            self._ok_off.start()
+            return
         self._fx.setOpacity(0.0)
         fade_in = QPropertyAnimation(self._fx, b"opacity", self)
         fade_in.setDuration(280); fade_in.setStartValue(0.0); fade_in.setEndValue(1.0)
@@ -9823,22 +9853,15 @@ _STEP_WORD = {"ok": "Готово", "run": "Идёт…", "need": "Ждёт ва
 
 
 class StepIcon(QWidget):
-    """A step's round icon tinted by its state, with a small mark (✓ ! ✗) or a turning ring."""
+    """A step's round icon tinted by its state, with a small mark (✓ ! ✗) or a turning ring
+    (motion off: a still ring and a mark of three dots)."""
     D = 36
 
     def __init__(self, name: str):
         super().__init__()
-        from PyQt6.QtCore import QVariantAnimation
-        self.name, self.st, self._angle = name, "off", 0.0
+        self.name, self.st = name, "off"
         self.setFixedSize(self.D + 4, self.D + 4)
-        self._spin = QVariantAnimation(self)
-        self._spin.setStartValue(0.0); self._spin.setEndValue(360.0)
-        self._spin.setDuration(1100); self._spin.setLoopCount(-1)
-        self._spin.valueChanged.connect(self._turn)
-
-    def _turn(self, v):
-        self._angle = float(v)
-        self.update()
+        self._spin = MO.Beat(self, self.update)
 
     def set_state(self, st: str):
         if st != self.st:
@@ -9848,7 +9871,7 @@ class StepIcon(QWidget):
 
     def _animate(self):
         if self.st == "run" and self.isVisible():
-            self._spin.start()
+            self._spin.go()
         else:
             self._spin.stop()
 
@@ -9874,7 +9897,15 @@ class StepIcon(QWidget):
         if st == "run":
             pen = QPen(col, 2.2); pen.setCapStyle(Qt.PenCapStyle.RoundCap)
             p.setPen(pen); p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawArc(disc.adjusted(1.2, 1.2, -1.2, -1.2), int(-self._angle * 16), 110 * 16)
+            ring = disc.adjusted(1.2, 1.2, -1.2, -1.2)
+            if self._spin.moving:
+                p.drawArc(ring, int(-(self._spin.t() / 1.1 % 1) * 360 * 16), 110 * 16)
+            else:
+                p.drawEllipse(ring)
+                b = 15.0
+                dot = QRectF(d + 3 - b, d + 3 - b, b, b)
+                p.setPen(QPen(T.bg, 2)); p.setBrush(col); p.drawEllipse(dot)
+                MO.paint_dots(p, dot.center(), 3.6, 1.3, QColor("white"), self._spin.lit())
         elif st in ("ok", "need", "fail"):
             b = 15.0
             dot = QRectF(d + 3 - b, d + 3 - b, b, b)
@@ -11163,6 +11194,7 @@ def bridge_handler(state: "State", panel: "Panel"):
             "panel": state.panel, "casting": state.cast_in_flight,
             "media": {k: st.get(k) for k in ("state", "title", "subtitle", "image", "elapsed", "duration", "app")},
             "volume": state.volume,
+            "motion": motion(),
             "cast_volume": not state.tv_paired and not SV.is_sv(state.device),   # as the panel: TV keys instead
             "remote": {"paired": state.tv_paired, "on": state.tv_on, "app": app_name(state.tv_app),
                        "pkg": state.tv_app or "", "pairing": state.tv_pairing, "voice": state.tv_voice,
@@ -11380,6 +11412,7 @@ def main():
         save_conf(conf0)
         sys.modules[__name__].LANG = lang()        # tr() and install_translation read it
     install_translation()
+    app._fling_motion = MO.watch(app)
     signal.signal(signal.SIGINT, signal.SIG_DFL)
 
     state = State()

@@ -1040,7 +1040,7 @@ class Tile(QPushButton):
         self._moved = False
         self._hold = QTimer(self, singleShot=True, interval=self.HOLD_MS)
         self._hold.timeout.connect(self._held)
-        self._tint = F.Tint(self) if F.motion() else None   # painted hover / press, as on the keys
+        self._tint = F.Tint(self)                           # painted hover / press, as on the keys
         self.badge = QPushButton(self)                      # take the tile off: only while arranging
         self.badge.setIcon(F.glyph("close", 8, QColor("white"), 2.2))   # drawn: the ✕ character costs a font search
         self.badge.setIconSize(QSize(8, 8))
@@ -1076,13 +1076,7 @@ class Tile(QPushButton):
         on = self._active or self._target
         self.setFont(F.font(10.5, QFont.Weight.DemiBold if on else QFont.Weight.Normal))
         pad = "padding:0 4px;text-align:left;" if self.has_icon else ""
-        st = F.tonal_css(6, pad, accent=on)            # tonal tiles, like the phone's
-        if self._tint is not None:
-            st = f"QPushButton{{border:none;border-radius:6px;{pad}background:transparent}}"
-        elif self._target:
-            st += f"QPushButton{{background:{css(T.primary)};color:{css(T.on_primary)}}}"
-        elif self._lifted:
-            st += f"QPushButton{{color:{css(T.fg_a(0.35))}}}"
+        st = f"QPushButton{{border:none;border-radius:6px;{pad}background:transparent}}"   # the rest: paintEvent
         if st != getattr(self, "_st", None):         # a new style sheet re-styles the tile: only on a change
             self._st = st
             self.setStyleSheet(st)
@@ -1094,8 +1088,6 @@ class Tile(QPushButton):
         QPushButton.setText(self, fm.elidedText(self.name, Qt.TextElideMode.ElideRight, max(room, 20)))
 
     def paintEvent(self, e):
-        if self._tint is None:
-            return super().paintEvent(e)
         T = F.T
         if self._target or self.isDown():
             bg, fg, hv = T.primary, T.on_primary, T.primary
