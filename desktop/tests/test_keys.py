@@ -70,7 +70,7 @@ class Temp(unittest.TestCase):
 
 class KeyFile(unittest.TestCase):
     """The format every platform reads."""
-    CONTENT = {"adb": [], "tvs": [{"ids": {"mac": MAC1}, "name": "Спальня", "samsung": {"token": "t1"}}]}
+    CONTENT = {"adb": [], "tvs": [{"ids": {"mac": MAC1}, "name": "Спальня", "samsung": {"token": "demo-token-1"}}]}
 
     def test_shared_vector(self):
         data = os.path.join(_HERE, "data")
@@ -81,7 +81,7 @@ class KeyFile(unittest.TestCase):
         word = "пароль й é"
         blob = KF.seal(self.CONTENT, unicodedata.normalize("NFD", word), LOW)
         self.assertEqual(KF.unseal(blob, unicodedata.normalize("NFC", word)), self.CONTENT)
-        self.assertNotIn(b"t1", blob)
+        self.assertNotIn(b"demo-token-1", blob)
 
     def fails(self, blob, code, word="long enough"):
         with self.assertRaises(KF.KeyFileError) as c:
