@@ -224,7 +224,7 @@ struct ToolCard: View {
             }
             Text(tr(spec.purpose)).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if row.scanning && row.copies.isEmpty {
-                HStack(spacing: 6) { ProgressView().controlSize(.small); Text(tr("Searching this Mac…")).font(.caption) }
+                HStack(spacing: 6) { BusyMark(); Text(tr("Searching this Mac…")).font(.caption) }
             } else if row.copies.isEmpty {
                 Text(tr("Not found on this Mac.")).font(.callout)
             } else {
@@ -294,7 +294,7 @@ struct ToolCard: View {
         let cmd = model.command(spec)
         let outdated = use.map { !$0.compatible || ToolVersion.isNewer(row.latest, than: $0.version) } ?? false
         if row.running != nil {
-            HStack { ProgressView().controlSize(.small); Button(tr("Cancel")) { model.cancel(spec.key) } }
+            HStack { BusyMark(); Button(tr("Cancel")) { model.cancel(spec.key) } }
         } else if use == nil || outdated {
             if let cmd {
                 HStack {
@@ -454,7 +454,7 @@ struct CatalogPage: View {
         if tv.ip.isEmpty {
             Text(tr("No TV chosen — TV apps can be installed once Flingport finds a TV.")).font(.callout)
         } else if model.probing {
-            HStack(spacing: 6) { ProgressView().controlSize(.small); Text(trf("{name}: checking ADB…", ["name": tv.name])) }
+            HStack(spacing: 6) { BusyMark(); Text(trf("{name}: checking ADB…", ["name": tv.name])) }
         } else if !tv.adb {
             VStack(alignment: .leading, spacing: 4) {
                 HStack {
@@ -494,7 +494,7 @@ struct AppCard: View {
             Text(tr(app.purpose)).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             infoLine(onTV, rel)
             if let job, let step = job.step {
-                HStack(spacing: 6) { ProgressView().controlSize(.small); Text(stepText(step)).font(.caption) }
+                HStack(spacing: 6) { BusyMark(); Text(stepText(step)).font(.caption) }
                 if case .download(let d, let t) = step, t > 0 { ProgressView(value: Double(d), total: Double(t)) }
                 if case .index(let d, let t) = step, t > 0 { ProgressView(value: Double(d), total: Double(t)) }
             } else if let job, let m = job.message {

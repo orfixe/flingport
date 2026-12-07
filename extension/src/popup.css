@@ -122,3 +122,9 @@ footer { display: flex; align-items: center; gap: 7px; padding: 6px 14px 2px; }
 /* the one-line offer to turn on the YouTube card */
 .offer { display: flex; align-items: center; gap: 8px; padding: 4px 14px 6px; color: var(--muted); }
 .offer span { flex: 1; }
+
+/* no movement: as the app says, or as the system does until the app has answered */
+:root[data-motion="off"] * { transition: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  :root:not([data-motion="on"]) * { transition: none !important; }
+}

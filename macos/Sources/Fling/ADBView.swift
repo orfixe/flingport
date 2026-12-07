@@ -121,7 +121,7 @@ struct ADBSection: View {
                     .lineLimit(1)
                 Spacer(minLength: 4)
                 if adb.link == .working || adb.busy {
-                    ProgressView().controlSize(.small)
+                    BusyMark()
                 } else if !adb.isConnected {
                     Button(tr(adb.link == .unknown ? "Connect" : "Try again")) { connect() }
                         .font(.system(size: 11))

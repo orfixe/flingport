@@ -39,6 +39,13 @@ final class StatusItemController: NSObject {
             .sink { [weak self] in self?.updateTitle() }
             .store(in: &cancellables)
 
+        // Port: Settings → Animations and the system's "Reduce motion", also while the panel is open
+        Motion.shared.objectWillChange
+            .receive(on: RunLoop.main)
+            .sink { [weak self] in self?.popover.animates = Motion.shared.on }
+            .store(in: &cancellables)
+        popover.animates = Motion.shared.on
+
         updateTitle()
         startPolling()
         scrollRemote = ScrollRemote(state: state) { [weak popover] event in

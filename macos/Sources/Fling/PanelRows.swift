@@ -81,7 +81,7 @@ struct Artwork: View {
                     } else if phase.error != nil {
                         placeholderGlyph
                     } else {
-                        ProgressView().controlSize(.small)
+                        BusyMark()
                     }
                 }
             } else {
@@ -204,7 +204,7 @@ struct TVPinEntry: View {
                     .onSubmit { submit() }
                     .onChange(of: pin) { _, v in let c = TVPairingCode.clean(v); if c != v { pin = c } }   // port: 0–9 A–F, O → 0
                 if verifying {
-                    ProgressView().controlSize(.small)
+                    BusyMark()
                 } else {
                     Button(tr("Pair")) { submit() }
                         .font(.system(size: 11.5))
@@ -252,7 +252,7 @@ struct DeviceFooter: View {
                     .onSubmit { addTV() }
                     .onExitCommand { addingIP = false }
                 if checking {
-                    ProgressView().controlSize(.small)
+                    BusyMark()
                 } else {
                     Button(tr("Add")) { addTV() }.controlSize(.small)
                         .disabled(ipText.trimmingCharacters(in: .whitespaces).isEmpty)

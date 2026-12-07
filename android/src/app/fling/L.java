@@ -477,6 +477,15 @@ final class L {
         e("отключено Flingport", "disabled by Flingport");
         e("уже отключено", "already off");
         e("изменено Flingport", "changed by Flingport");
+        e("Анимации", "Animations");
+        e("Как в системе", "As in the system");
+        e("Всегда", "Always");
+        e("Выключены", "Off");
+        e("Показать анимацию", "Play the animation");
+        e("Flingport анимирует, даже если в системе анимации выключены. Круги от касания, окна и переходы между экранами рисует система — они как в ней.", "Flingport animates even when the system's animations are off. Touch ripples, windows and screen transitions are drawn by the system and follow it.");
+        e("Всё меняется сразу, без движения. Окна и переходы между экранами рисует система — они как в ней.", "Everything changes at once, with no movement. Windows and screen transitions are drawn by the system and follow it.");
+        e("Сейчас в системе анимации включены.", "Animations are on in the system now.");
+        e("Сейчас в системе анимации выключены, поэтому Flingport тоже не анимирует.", "Animations are off in the system now, so Flingport does not animate either.");
         e("Анимации быстрее (×0,5)", "Faster animations (×0.5)");
         e("Окна, переходы и анимации интерфейса в два раза короче. Сейчас: ", "Window, transition and UI animations take half as long. Now: ");
         e(". Прежние значения Flingport запомнит и вернёт кнопкой «Вернуть всё».", ". Flingport keeps the old values and puts them back with “Restore all”.");
