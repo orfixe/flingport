@@ -12,7 +12,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [0.10.10] - 2026-12-07
 
-Code name: Supernova. Nothing in it was tried on a real TV or a real thermostat: it was checked with tests, emulators, a simulated Home Assistant and, without a TV, on a Windows PC and a Mac.
+Nothing in it was tried on a real TV or a real thermostat: it was checked with tests, emulators, a simulated Home Assistant and, without a TV, on a Windows PC and a Mac.
 
 ### Added
 - Widgets on the panel, on every platform: [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) modules in cards. Settings → Widgets adds one from a zip (PC and Mac: also from a folder), sets it up, orders, switches off and removes it. A widget reaches the TV and the internet only as far as you allow. Modules that need MagicMirror's server part (about three in four of the official list) may not work; the guide is in [widgets/](widgets/README.md). Flingport is not connected with the MagicMirror² project.
