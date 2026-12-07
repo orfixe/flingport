@@ -388,7 +388,7 @@ class Remotes(_QtCase):
         r.connect_to(tv)                                 # wss on 3001 first, then the open port
         self.assertTrue(self.pump(lambda: r.state == "ready", 12), self.states)
         self.assertIn(("webos", "waiting"), self.states)          # the TV asked on its screen
-        self.assertEqual(self.conf["webos_keys"], {"127.0.0.1": "KEY1"})
+        self.assertEqual(self.conf["webos_keys"]["127.0.0.1"], "KEY1")      # by the MAC too, as soon as the TV told it
         self.assertTrue(self.pump(lambda: tv.get("mac") == "aa:bb:cc:00:11:22" and r.apps == [("Netflix", "netflix")]))
         self.assertTrue(self.pump(lambda: "sw" in log))
         self.assertTrue(log["sw"])                                # the signed manifest got READ_UPDATE_INFO
