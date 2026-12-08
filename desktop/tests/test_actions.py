@@ -61,9 +61,10 @@ class Base(SW.Base):
             r.add_volume_info_updated_callback(lambda v: atv._tell("volume", host, v))
             self.made.append(r)
             return r
-        p = mock.patch.object(A.ATV, "_make", make)
-        p.start()
-        self.addCleanup(p.stop)
+        # the texts expected here are the Russian ones, whatever language this computer has
+        for p in (mock.patch.object(A.ATV, "_make", make), mock.patch.object(A, "LANG", "ru")):
+            p.start()
+            self.addCleanup(p.stop)
 
     def ready(self, **conf):
         """A paired TV with its session up, and the runner."""
