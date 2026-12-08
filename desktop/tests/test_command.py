@@ -23,6 +23,7 @@ class Base(TA.Base):
                      mock.patch.object(P, "force_foreground", lambda *a: None),
                      mock.patch.object(P, "outside_click", lambda: False, create=True),
                      mock.patch.object(P, "foreground_foreign", lambda *a: False, create=True),
+                     mock.patch.object(C, "READ_TIME", 0),
                      mock.patch.object(A.State, "refresh", lambda s, *a, **k: None)):
             what.start()
             self.addCleanup(what.stop)
@@ -137,6 +138,18 @@ class Keyboard(Base):
         self.assertFalse(self.bar.isVisible())
 
 
+class Reopened(Base):
+    def test_the_field_is_closed_and_keeps_its_text(self):
+        s, tv = self.make()
+        self.bar.open()
+        self.bar.edit.setText("громк")
+        self.panel.hide()
+        self.panel.show_panel(fade=False)
+        self.assertFalse(self.bar.is_open)
+        self.bar.open()
+        self.assertEqual(self.bar.edit.text(), "громк")
+
+
 class Questions(Base):
     def ask(self, cmd=None):
         got = []
@@ -180,6 +193,18 @@ class Questions(Base):
         self.assertEqual((len(first), len(second), "yes" in self.shown()), (1, 0, True))
         self.bar.b_no.click()
         self.assertEqual(len(second), 1)
+
+    def test_a_double_click_answers_one_question(self):
+        s, tv = self.make()
+        with mock.patch.object(C, "READ_TIME", 0.3):
+            first, second = self.ask(), self.ask()
+            self.bar.b_yes.click()                             # it has only just come
+            self.assertEqual(len(self.com.questions), 2)
+            spin(lambda: False, 0.35)
+            self.bar.b_yes.click(); self.bar.b_yes.click()
+            self.assertEqual(len(self.com.questions), 1)
+            self.bar.b_no.click()                              # no is always taken
+        self.assertEqual((len(self.com.questions), second[0].ok), (0, False))
 
 
 if __name__ == "__main__":

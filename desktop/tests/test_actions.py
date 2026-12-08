@@ -255,6 +255,40 @@ class Asking(Base):
         self.assertEqual((self.catt, s.ip, tv.keys), ([], TV_A["ip"], []))
         self.assertIn("Выключить ТВ", self.asked[2])           # the scene's steps are in the question
 
+    def test_the_site_of_a_long_link_is_shown(self):
+        s, tv = self.ready()
+        self.asker(False)
+        host = "www.youtube.com." + ".".join(["a" * 60] * 3) + ".evil.example.com"
+        self.do("open_link", {"url": f"https://{host}/" + "x" * 900}, "model")
+        self.assertIn(f"https://{host}/x", self.asked[0])
+        self.assertIn("…", self.asked[0])
+        self.assertLess(len(self.asked[0]), 400)
+
+    def test_a_scene_for_another_tv_says_so(self):
+        s, tv = self.ready(scenes=[{"name": "Movie", "tv": TV_B["name"], "steps": [{"do": "off"}] * 10}])
+        self.asker(False)
+        self.do("run_scene", {"name": "Movie"}, "mcp")
+        self.assertIn("Переключиться на ТВ «Bedroom»; Выключить ТВ", self.asked[0])
+        self.assertEqual(self.asked[0].count("Выключить ТВ"), 10)
+
+    def test_after_a_no_it_may_not_ask_again(self):
+        s, tv = self.ready()
+        self.asker(False)
+        cmd = self.runner.command("model")
+        for name, args in (("open_link", {"url": "https://example.com/"}),) * 2 + (("select_tv", {"name": "Bedroom"}),):
+            self.assertEqual(self.do(name, args, cmd=cmd).status, "declined")
+        self.assertEqual(len(self.asked), 1)
+        self.assertEqual(self.do("set_volume", {"level": 33}, cmd=cmd).status, "done")
+
+    def test_a_tv_named_after_its_address(self):
+        s, tv = self.ready()
+        s.devices[1]["name"] = "192.0.2.20"
+        tvs = self.do("list_tvs", origin="model").for_model()
+        self.assertNotIn("192.0.2", json.dumps(tvs))
+        self.asker(True)
+        self.do("select_tv", {"name": tvs["data"]["tvs"][1]["name"]}, "model")
+        self.assertEqual(s.ip, TV_B["ip"])
+
     def test_yes(self):
         s, tv = self.ready()
         self.asker(True)

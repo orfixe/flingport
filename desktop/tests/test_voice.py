@@ -12,6 +12,7 @@ import os
 import random
 import shutil
 import sys
+import threading
 import unittest
 import wave
 from unittest import mock
@@ -86,7 +87,7 @@ class Base(TC.Base):
         self.have.start(); self.addCleanup(self.have.stop)
         s, tv = self.make(**conf)
         self.bar.b_mic.pressed.emit(); self.bar.b_mic.released.emit()            # a click
-        self.assertTrue(spin(lambda: FakeRec.made and FakeRec.made[-1].on and self.com.voice.ear))
+        self.assertTrue(spin(lambda: FakeRec.made and FakeRec.made[-1].on and self.com.voice.ear and self.com.text in ("Слушаю… Скажите команду.", "Listening… Say a command.")))
         return s, tv, FakeRec.made[-1]
 
     def speak(self, rec, pcm=None):
@@ -157,6 +158,24 @@ class Button(Base):
         self.bar.open_btn.click()
         self.assertEqual(self.bar.edit.text(), "сделай тишу")
 
+    def test_a_wrong_command_is_there_to_correct_too(self):
+        s, tv, rec = self.listen()
+        self.speak(rec)
+        self.assertTrue(spin(lambda: tv.volume_info["level"] == 25 and not self.com.busy))
+        self.bar.open_btn.click()
+        self.assertEqual((self.bar.edit.text(), self.bar.edit.selectedText()), ("сделай тише",) * 2)
+
+    def test_a_microphone_that_goes_away(self):
+        with mock.patch.object(V, "STALL", 0.3), mock.patch.object(V, "OPENING", 0.3):
+            s, tv, rec = self.listen()
+            self.assertTrue(spin(lambda: self.com.kind == "error", 5))             # not one block came
+            self.assertTrue(spin(lambda: not rec.on and FakeEar.made[0].closed))
+            self.bar.b_mic.pressed.emit()
+            self.assertTrue(spin(lambda: FakeRec.made[-1] is not rec and FakeRec.made[-1].on and self.com.voice.ear))
+            self.speak(FakeRec.made[-1], sound(0.3, 0) + sound(0.6, 4000))         # unplugged in mid-sentence
+            self.assertTrue(spin(lambda: tv.volume_info["level"] == 25 and not self.com.busy, 5))
+            self.assertTrue(spin(lambda: not FakeRec.made[-1].on))
+
     def test_the_rest_of_a_word_doesnt_turn_the_tv_off(self):
         FakeEar.says = "выключи"
         s, tv, rec = self.listen()
@@ -210,6 +229,22 @@ class Download(Base):
         V.remove()
         self.assertFalse(V.ready("ru"))
 
+    def test_a_command_meanwhile(self):
+        go = threading.Event()
+        self.addCleanup(go.set)
+        real = T._open
+
+        def slow(*a, **k):
+            go.wait(10)
+            return real(*a, **k)
+        with mock.patch.object(T, "_open", slow):
+            self.press(True)
+            self.assertEqual(self.com.voice.state, "load")
+            self.say("тише")
+            self.assertEqual((self.com.voice.state, self.com.text), ("load", "Громкость 25%."))
+            go.set()
+            self.assertTrue(spin(lambda: V.ready("ru") and self.com.voice.state == ""))
+
     def test_no(self):
         self.press(False)
         self.assertEqual((self.asked, self.com.voice.state, V.ready("ru")), ([], "", False))
@@ -243,6 +278,13 @@ class Sound(unittest.TestCase):
             got = [e.feed(b) for b in blocks(sound(0.5, quiet) + sound(1.5, loud) + sound(0.6, quiet) + sound(0.5, loud) + sound(2, quiet))]
             self.assertIn("end", got, (quiet, loud))
             self.assertAlmostEqual(got.index("end") / 10, 0.5 + 1.5 + 0.6 + 0.5 + V.QUIET_END, delta=0.25, msg=str((quiet, loud)))
+
+    def test_who_speaks_at_once_is_heard(self):
+        for quiet in (0, 300):
+            e = V.Ending()
+            got = [e.feed(b) for b in blocks(sound(0.9, 5000) + sound(2, quiet))]
+            self.assertIn("end", got, quiet)
+            self.assertGreater(e.spoke, 0.7)
 
     def test_it_ends_in_any_case(self):
         e = V.Ending()

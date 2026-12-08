@@ -83,7 +83,15 @@ class Panel(Base):
         f, s, tv = self.with_ai([call("open_app", 1, name="Nope")], [text("Открыл!")])
         self.say("открой там это самое")
         self.assertEqual(f.requests[1]["messages"][2]["content"][0]["is_error"], True)
-        self.assertEqual(tv.links, [])
+        self.assertEqual((tv.links, self.com.kind), ([], "error"))
+        self.assertIn("Не знаю приложения «Nope»", self.com.text.replace("\xa0", " "))
+        self.assertNotIn("Открыл", self.com.text)
+
+    def test_a_second_try_that_worked(self):
+        f, s, tv = self.with_ai([call("open_app", 1, name="Nope")], [call("open_app", 2, name="YouTube")], [text("Открыл!")])
+        self.say("открой там это самое")
+        self.assertEqual((len(tv.links), self.com.kind), (1, "ok"))
+        self.assertNotIn("Nope", self.com.text)
 
     def test_a_title_that_gives_orders(self):
         """The model falls for it completely: still nothing that needs a yes happens without one."""
