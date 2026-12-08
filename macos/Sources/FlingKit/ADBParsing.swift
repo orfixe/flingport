@@ -23,8 +23,17 @@ public struct ADBNowPlaying: Equatable, Sendable {
     public var title: String?
     public var artist: String?
     public var package: String?
-    /// Position in seconds at `at`.
+    /// The app's own report as the TV gave it, in milliseconds (AppClocks).
+    public struct Report: Equatable, Sendable {
+        public var position, updated, speed, uptime: Double
+        public init(position: Double, updated: Double, speed: Double, uptime: Double) {
+            self.position = position; self.updated = updated; self.speed = speed; self.uptime = uptime
+        }
+    }
+
+    /// Position in seconds at `at`; nil when it isn't known.
     public var elapsed: TimeInterval?
+    public var report: Report?
     public var at: Date
     /// Best-effort artwork and duration (YouTube search), filled in later.
     public var artwork: URL?
@@ -168,8 +177,10 @@ public enum ADBParse {
         var pos = x.pos / 1000
         if x.st == 3 { pos += max(0, uptimeMs - x.upd) / 1000 * x.speed }
         let state: ADBNowPlaying.State = x.st == 3 ? .playing : x.st == 6 ? .buffering : .paused
-        return ADBNowPlaying(state: state, title: x.title, artist: x.artist, package: x.package,
-                             elapsed: max(0, pos), at: at)
+        var np = ADBNowPlaying(state: state, title: x.title, artist: x.artist, package: x.package,
+                               elapsed: max(0, pos), at: at)
+        np.report = .init(position: x.pos, updated: x.upd, speed: x.speed, uptime: uptimeMs)
+        return np
     }
 
     /// adb install failure codes → what to do about them (same as the Windows build).
