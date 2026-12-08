@@ -200,11 +200,16 @@ def _none(code):
     raise OSError(f"recogniser ended with {code}")
 
 
+STALL, OPENING = 3.0, 10.0       # s without sound from a microphone that worked / that is being opened
+HUSH = 6.0
+
+
 class Ending:
     """When the person has stopped speaking, by loudness. feed() → "" (go on) · "end" · "none" (nobody spoke)."""
 
     def __init__(self):
         self.floor, self.t, self.spoke, self.quiet, self.top = 0.0, 0.0, 0.0, 0.0, 0
+        self.all: list = []                      # (seconds, loudness) of every block
 
     def feed(self, pcm: bytes) -> str:
         a = array.array("h", pcm[:len(pcm) // 2 * 2])
@@ -215,11 +220,15 @@ class Ending:
         self.top = max(self.top, max(a), -min(a))
         self.t += dt
         self.floor = loud if self.t == dt else min(loud, self.floor * (1 + 0.15 * dt) + 1 * dt)
-        if loud > max(60.0, self.floor * 2.5):
-            self.spoke += dt
-            self.quiet = 0.0
-        else:
-            self.quiet += dt
+        # everything again by the floor known now: who speaks at once is the floor until the first pause
+        self.all.append((dt, loud))
+        self.spoke = self.quiet = 0.0
+        for d, x in self.all:
+            if x > max(60.0, self.floor * 2.5):
+                self.spoke += d
+                self.quiet = 0.0
+            else:
+                self.quiet += d
         if self.spoke >= 0.2 and self.quiet >= QUIET_END or self.t >= LONGEST:
             return "end"
         return "none" if self.spoke < 0.2 and self.t >= NO_SPEECH else ""
@@ -236,6 +245,7 @@ class Voice:
         self.job = self.rec = self.ear = None
         self.run = 0                             # what comes late from an earlier one is ignored
         self.held_from = 0.0
+        self.hush = 0.0                          # until then a download doesn't speak over a command's answer
 
     @property
     def active(self) -> bool:
@@ -316,13 +326,21 @@ class Voice:
         self._to("load", "work", F.tr(LOADING) % 0)
 
         def step(done, total):
-            here(lambda: run == self.run and self.state == "load" and self._to("load", "work", F.tr(LOADING) % (100 * done // total)))
+            here(lambda: run == self.run and self.state == "load" and told(F.tr(LOADING) % (100 * done // total)))
+
+        def told(text):
+            if self.com.busy:
+                self.hush = time.monotonic() + HUSH
+            elif time.monotonic() >= self.hush:
+                self._to("load", "work", text)
 
         def ended(why):
             if run != self.run:
                 return
             self.job = None
-            if why is None:
+            if self.com.busy:                    # a command typed meanwhile has the line
+                self.state = ""
+            elif why is None:
                 self._to("", "ok", F.tr("Готово. Нажмите на микрофон и скажите команду."))
             else:
                 self._to("", "error", F.tr("Не удалось скачать распознавание речи: %s. Нажмите на микрофон, чтобы продолжить.") % F.tr(why))
@@ -335,8 +353,8 @@ class Voice:
                 return
             except T.ToolError as e:
                 why = str(e)
-            except OSError as e:                 # the disk is full, the connection broke
-                print("voice: download:", type(e).__name__, e.errno, flush=True)
+            except Exception as e:               # the disk is full, the connection broke, half an answer
+                print("voice: download:", type(e).__name__, getattr(e, "errno", ""), flush=True)
                 why = "загрузка прервалась"
             here(lambda: ended(why))
         threading.Thread(target=work, name="voice-download", daemon=True).start()
@@ -347,7 +365,7 @@ class Voice:
         self.run += 1
         run, rec, end = self.run, P.MicRecorder(), Ending()
         self.rec, self.pcm, self.end = rec, bytearray(), end
-        self._to("listen", "work", F.tr("Слушаю… Скажите команду."))
+        self._to("listen", "work", F.tr("Включаю микрофон…"))
         hint = hints(F.CMD.names(self.com.runner.link)) if lang == "ru" and self.s.device else "/".join(HINTS)
         pcm = self.pcm
 
@@ -364,6 +382,7 @@ class Voice:
                 ear = Ear(lang, hint)
                 here(lambda: self._has_ear(run, ear))
                 rec.start(chunk, RATE)
+                here(lambda: run == self.run and self.state == "listen" and self._to("listen", "work", F.tr("Слушаю… Скажите команду.")))
             except Exception as e:
                 print("voice:", type(e).__name__, e, flush=True)
                 here(lambda: run == self.run and self._no_mic())
@@ -371,6 +390,18 @@ class Voice:
             if run != self.run or self.rec is not rec:           # cancelled while the microphone was opening
                 rec.stop()
         threading.Thread(target=work, name="voice", daemon=True).start()
+        self._watch(run, end, -1.0, time.monotonic())
+
+    def _watch(self, run, end, t, since) -> None:
+        """A microphone that was unplugged sends nothing more: the limits in Ending never come."""
+        if run != self.run or self.state != "listen":
+            return
+        now = time.monotonic()
+        if end.t != t:
+            t, since = end.t, now
+        elif now - since > (STALL if t > 0 else OPENING):
+            return self.finish() if end.spoke else self._no_mic()
+        F.QTimer.singleShot(250, lambda: self._watch(run, end, t, since))
 
     def _has_ear(self, run, ear) -> None:
         if run == self.run and self.state == "listen":
@@ -391,7 +422,7 @@ class Voice:
         ear, self.ear = self.ear, None
         end, pcm, run = self.end, bytes(self.pcm), self.run
         here = self.s.bridge.call.emit
-        if ear is None or not end.spoke:
+        if ear is None or not (end.spoke or end.top > 1000):     # loud all the time: the recogniser knows better
             if ear:
                 ear.close()
             self.run += 1
@@ -435,7 +466,7 @@ EN = [
     ("Готово. Нажмите на микрофон и скажите команду.", "Ready. Press the microphone and say a command."),
     ("Не удалось скачать распознавание речи: %s. Нажмите на микрофон, чтобы продолжить.",
      "The speech recognition couldn't be downloaded: %s. Press the microphone to go on."),
-    ("Слушаю… Скажите команду.", "Listening… Say a command."), ("Распознаю…", "Recognising…"),
+    ("Включаю микрофон…", "Turning the microphone on…"), ("Слушаю… Скажите команду.", "Listening… Say a command."), ("Распознаю…", "Recognising…"),
     ("Микрофон не даёт звука. Проверьте, что он подключён и что программам разрешён доступ к нему.",
      "The microphone gives no sound. Check that it is connected and that programs are allowed to use it."),
     ("Настройки микрофона…", "Microphone settings…"),

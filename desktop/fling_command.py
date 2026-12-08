@@ -8,7 +8,9 @@ Commander holds what goes on (one per app); CommandBar shows it in the panel. A 
 is in the panel while it is open, otherwise in a small window that doesn't take the keyboard."""
 from __future__ import annotations
 
+import re
 import threading
+import time
 
 from PyQt6.QtCore import QEvent, QObject, QRect, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QGuiApplication
@@ -24,6 +26,7 @@ F = None                         # the fling_app module (bind)
 NOT_UNDERSTOOD = "Не понял команду, поэтому ничего не сделано."
 NO_AI = "Не понял команду, поэтому ничего не сделано. Сложные команды понимает ИИ, но он не настроен."
 OFF_HEARD = "Услышал только «выключи». Выключить ТВ?"
+READ_TIME = 0.7                  # s: a yes sooner after the question came was a click meant for something else
 WORKING, THINKING = "Выполняю…", "Думаю…"
 # what the examples menu offers: every one of them is understood without a model (tests/test_command.py)
 EXAMPLES = {"ru": ("тише", "громкость 20", "пауза", "перемотай вперёд на 2 минуты", "включи ютуб", "выключи через 30 минут",
@@ -62,6 +65,7 @@ class Commander(QObject):
         self.fix: tuple | None = None            # (button, page to open; "" is Settings → Commands and AI)
         self.undo_steps: list = []
         self.questions: list = []                # (command, question, reply)
+        self._asked, self._asked_at = None, 0.0  # the question on the screen, since when
         self._window = None
         self.voice = F.VO.Voice(self)
         state.changed.connect(self._other_tv)
@@ -71,8 +75,9 @@ class Commander(QObject):
         text = " ".join((text or "").split())
         if not text or self.busy:
             return
-        if self.voice.active:
+        if self.voice.state in ("listen", "hear"):
             self.voice.cancel()
+        self.voice.hush = time.monotonic() + F.VO.HUSH           # a download goes on
         self.heard = text if heard else ""
         steps = PH.parse(text, names(self.runner.link) if self.s.device else PH.Names(tvs=[n for n, _ in self.runner.link.tv_names()]))
         if steps is None:
@@ -133,9 +138,12 @@ class Commander(QObject):
         self.undo_steps = undo_of(did)
         if self.s.last_error and any(F.tr(self.s.last_error) == r.text for _, r in out):
             self.s._set(last_error=None)
-        # what was done is said by the actions themselves; the model's words only where they say more
-        told = " ".join(r.text for r in did if r.text)
-        if code or not did or len(did) < len(out):
+        # what failed and wasn't done by a later try
+        acts = [(n, r) for n, _, r in cmd.log if n not in AC.ACTIONS or AC.ACTIONS[n].risk != "read"]
+        bad = [r for i, (n, r) in enumerate(acts) if not r.ok and not any(m == n and x.ok for m, x in acts[i + 1:])]
+        # what was done and what wasn't is said by the actions themselves; the model's words only where they say more
+        told = " ".join(dict.fromkeys(r.text for r in did + bad if r.text))
+        if code or not bad and (not did or len(did) < len(out)):
             told = " ".join(x for x in (told, F.tr(AIU.ERRORS[code]) if code else words) if x)
         note = ""
         if usage and usage.requests:
@@ -147,7 +155,8 @@ class Commander(QObject):
         if code and code not in ("cancelled", "refused", "cut_off", "too_long", "busy", "down", "slow"):
             fix = AIU.fix_of(code, place) if code in ("money", "limit") else None
             fix = fix or ("Настройки ИИ…", "")
-        self._say("error" if code else "ok", told or F.tr(NOT_UNDERSTOOD), note, fix)
+        failed = not did and any(r.status == "error" for r in bad)
+        self._say("error" if code or failed else "ok", told or F.tr(NOT_UNDERSTOOD), note, fix)
 
     def run(self, cmd: AC.Command, steps: list) -> None:
         self.cmd, self.busy, self.undo_steps = cmd, True, []
@@ -170,7 +179,7 @@ class Commander(QObject):
             self.run(self.runner.command("person"), self.undo_steps)
 
     def cancel(self) -> None:
-        if self.voice.active:
+        if self.voice.active and not self.busy:
             return self.voice.cancel()
         if self.busy and self.cmd:
             self.cmd.cancel()
@@ -213,13 +222,16 @@ class Commander(QObject):
         return self.questions[0][1] if self.questions else None
 
     def answer(self, yes: bool) -> None:
-        if self.questions:
+        if self.questions and not (yes and time.monotonic() - self._asked_at < READ_TIME):
             _, _, reply = self.questions.pop(0)
             self.show_question()
             reply(yes)
 
     def show_question(self) -> None:
         """In the panel while it shows its command line, else in a window of its own."""
+        now = self.questions[0] if self.questions else None
+        if now is not self._asked:
+            self._asked, self._asked_at = now, time.monotonic()
         bar = getattr(self, "bar", None)
         alone = self.question is not None and not (bar is not None and bar.isVisible())
         if alone and self._window is None:
@@ -247,6 +259,11 @@ def _text_label(px, color):
     lbl = F.plain(F.label("", px, color, wrap=True))
     lbl.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Minimum)
     return lbl
+
+
+def breakable(text: str) -> str:
+    """A long link wraps instead of going on past the edge, where its site couldn't be read."""
+    return re.sub(r"\S{24}(?=\S)", lambda m: m[0] + "\u200b", F.typo_ru(text))
 
 
 def _yes_no(com, yes: bool):
@@ -286,7 +303,7 @@ class AskWindow(QWidget):
     def sync(self, on: bool) -> None:
         if not on:
             return self.hide()
-        F.set_verbatim(self.q, self.com.question)
+        F.set_verbatim(self.q, breakable(self.com.question))
         self.setFixedHeight(self.layout().totalHeightForWidth(340))
         scr = QGuiApplication.primaryScreen()
         a = scr.availableGeometry() if scr else QRect(0, 0, 800, 600)
@@ -351,12 +368,14 @@ class CommandBar(QWidget):
 
     # --- the field
     def open(self, text: str = "") -> None:
-        if not text and self.com.kind == "hint":
-            text = self.com.heard                # heard wrong: it is there to correct
+        heard = not text and not self.edit.text() and self.com.heard
+        text = text or heard                     # heard wrong: it is there to correct
         self.open_btn.hide()
         self.edit.show()
         if text:
             self.edit.setText(text)
+        if heard:
+            self.edit.selectAll()
         self.edit.setFocus(Qt.FocusReason.ShortcutFocusReason)
         self.panel._ungrab_keys()
         self.panel._update_keyhook()
@@ -401,14 +420,14 @@ class CommandBar(QWidget):
         com, T = self.com, F.T
         q = com.question
         said = f"«{com.heard}»" if F.LANG != "en" else f"“{com.heard}”"
-        F.set_verbatim(self.line, F.typo_ru(q or (said + "\n" if com.heard and com.text else "") + com.text))
+        F.set_verbatim(self.line, breakable(q) if q else F.typo_ru((said + "\n" if com.heard and com.text else "") + com.text))
         on = com.voice.state == "listen"
         self.b_mic.setIcon(F.glyph("mic", 14, T.red if on else T.on_tonal))
         self.line.setStyleSheet(f"color:{F.Theme.css(T.red if com.kind == 'error' and not q else T.fg_a(0.8))};background:transparent")
         self.line.setVisible(bool(q or com.text))
         self.b_yes.setVisible(bool(q)); self.b_no.setVisible(bool(q))
         self.b_cancel.setVisible((com.busy or com.voice.active) and not q)
-        self.b_undo.setVisible(bool(com.undo_steps) and not com.busy and not q)
+        self.b_undo.setVisible(bool(com.undo_steps) and not com.busy and com.voice.state not in ("listen", "hear") and not q)
         self.b_examples.setVisible(com.kind == "hint" and not q)
         self.b_fix.setText(com.fix[0] if com.fix else "")
         self.b_fix.setVisible(bool(com.fix) and not q)
@@ -422,6 +441,9 @@ class CommandBar(QWidget):
     def event(self, e):
         if e.type() == QEvent.Type.Hide:
             self.com.voice.panel_hidden()
+            if self.is_open:                     # an open field would take the keyboard when the panel comes back
+                self.edit.hide()                 # what was typed stays in it
+                self.open_btn.show()
         if e.type() in (QEvent.Type.Show, QEvent.Type.Hide) and self.com.questions:
             QTimer.singleShot(0, self.com.show_question)         # the question follows: here or in its window
         return super().event(e)

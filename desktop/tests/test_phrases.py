@@ -89,7 +89,14 @@ DOES = [
     # questions
     ("что играет?", [("tv_status", {})]), ("что сейчас идет", [("tv_status", {})]), ("what's playing?", [("tv_status", {})]),
     ("какая громкость?", [("tv_status", {})]), ("какие есть приложения", [("list_apps", {})]), ("show my tvs", [("list_tvs", {})]),
+    ("приглуши экран", dim(40)), ("приглуши звук", by(-5)), ("громкость - 20", vol(20)), ("громкость — 20", vol(20)), ("громкость – 20", vol(20)),
+    # said by habit before the command
+    ("ок, выключи телевизор", power(False)), ("ok, pause", play("pause")), ("okay, open youtube", app("YouTube")),
+    ("right, turn it down", by(-5)), ("right, down, ok", key("right") + key("down") + key("ok")),
     # the person's own text stays as it is
+    ("type in hello", text("hello")), ("type In Bruges", text("In Bruges")), ("type \"in hello\"", text("in hello")),
+    ("введи в поиск котики", text("котики")), ("напиши в поиске: котики", text("котики")), ("введи в поисках Немо", text("в поисках Немо")),
+    ("type cats and press ok", None), ("напиши котики и нажми ок", None), ("приглуши телевизор", None), ("приглуши свет", None),
     ("напиши Кот, и пёс!", text("Кот, и пёс!")), ("напиши «не выключай свет»", text("не выключай свет")), ("type Hello World", text("Hello World")),
     ("введи текст: 25 ёлок", text("25 ёлок")),
     ("https://example.com/Film.mp4", link("https://example.com/Film.mp4")),

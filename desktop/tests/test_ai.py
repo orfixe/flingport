@@ -4,6 +4,7 @@ each failure is called. No real model was asked anything.  Run: python -m unitte
 import json
 import os
 import sys
+import time
 import unittest
 from unittest import mock
 
@@ -110,6 +111,31 @@ class Loop(Base):
         f = self.fake([text("a " * 1000)])
         self.assertLessEqual(len(self.run_it(f, "x" * 5000).text), AI.MAX_ANSWER)
         self.assertEqual(len(f.requests[0]["messages"][0]["content"]), AI.MAX_TEXT)
+
+    def test_a_server_that_never_ends_its_answer(self):
+        def slow(*a, **kw):
+            time.sleep(1.5)
+        with mock.patch.object(AI, "REQUEST_TIME", 0.2):
+            t = time.monotonic()
+            with self.assertRaises(AI.AiError) as e:
+                AI._within(0.2, slow)
+        self.assertEqual(e.exception.code, "slow")
+        self.assertLess(time.monotonic() - t, 1.0)
+
+    def test_nothing_is_logged(self):
+        import logging
+        f = self.fake([text("Ок")])
+        got = []
+        h = logging.Handler()
+        h.emit = got.append
+        root, log = logging.getLogger(), logging.getLogger("anthropic._base_client")
+        for x, n in ((root, root.level), (log, log.level)):
+            self.addCleanup(x.setLevel, n)
+            x.setLevel(logging.DEBUG)
+        root.addHandler(h)
+        self.addCleanup(root.removeHandler, h)
+        self.run_it(f)
+        self.assertEqual([r.name for r in got if r.name.split(".")[0] in ("anthropic", "httpx2", "httpcore2")], [])
 
     def test_cancel(self):
         f = self.fake([call("tv_power", on=False)])

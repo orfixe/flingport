@@ -85,7 +85,7 @@ _URL = re.compile(r"https?://\S+", re.I)
 def tidy(text: str) -> str:
     s = text.casefold().replace("ё", "е").replace("%", " процентов ")
     s = re.sub(r"(?<![\w])\+\s?(?=\d)", " plus ", s)
-    s = re.sub(r"(?<![\w])[-−–]\s?(?=\d)", " minus ", s)
+    s = re.sub(r"(?<![\w])[-−–](?=\d)", " minus ", s)         # "громкость - 20" has a dash, not a minus
     s = re.sub(r"(\d)[.,:](?=\d)", r"\1_", s)             # 1.5 and 22:30 are no whole numbers: no rule takes them
     s = re.sub(r"\d{5,}", "_", s)
     s = re.sub(r"(\d)(?=[^\W\d_])", r"\1 ", s)            # 30мин
@@ -273,7 +273,8 @@ RULES: list[tuple[re.Pattern, object]] = [(re.compile(p), f) for p, f in (
     (rf"{OFF}(?: {TV})?|{TV} {OFF}|выключись|turn {TV} off|{TV} off", _does("tv_power", on=False)),
     (rf"{ON} {TV}|{TV} {ON}|включись|turn {TV} on|wake up {TV}|{TV} on", _does("tv_power", on=True)),
     # a darker picture
-    (rf"(?:затемни(?:те|ть)?|приглуши|dim)(?: экран| картинку| {TV}| the (?:screen|picture))?(?: (?:на|to|by) (?P<n>\d+){PCT})?", _dim),
+    (r"приглуши(?:те|ть)? (?:звук|громкость)(?: на (?P<n>\d+)" + PCT + ")?", _by(-1)),
+    (rf"(?:затемни(?:те|ть)?|приглуши(?:те|ть)?(?= экран| картинку)|dim)(?: экран| картинку| {TV}| the (?:screen|picture))?(?: (?:на|to|by) (?P<n>\d+){PCT})?", _dim),
     (rf"(?:(?:{SET}|{ON}) )?(?:затемнение|dimming)(?: на| to)? (?P<n>\d+){PCT}", _dim),
     (rf"(?:убери|{OFF}) затемнение|{OFF} dimming|stop dimming", _does("dim", percent=0)),
     # the remote's keys
@@ -347,10 +348,12 @@ def parse(text: str, names: Names | None = None) -> list[Step] | None:
     """The actions the text asks for, in order; None: not (surely) understood."""
     names = names or Names()
     raw = re.sub(r"\s+", " ", text or "").strip()
-    m = re.fullmatch(r"(?:напиши|напечатай|введи|type)(?:(?: текст| the text)?\s*:\s*| (?:текст |the text )?)(.+)", raw, re.I)
+    m = re.fullmatch(r"(?:напиши|напечатай|введи|type)(?: (?-i:in)(?=[ :]))?(?: в (?:поиске?|строк[уе] поиска)(?=[ :]))?(?:(?: текст| the text)?\s*:\s*| (?:текст |the text )?)(.+)", raw, re.I)
     if m:                                                    # the person's own text, as it is
         t = m[1].strip()
         q = re.fullmatch(r"[«\"“'](.+)[»\"”']", t)
+        if not q and re.search(r"[ ,](?:и|and|потом|затем|then) (?:нажми|press|hit)(?!\w)", t, re.I):
+            return None                                      # where the text ends isn't sure
         t = q[1] if q else t
         return [("type_text", {"text": t})] if len(t) <= 500 else None
     links = _URL.findall(raw)
@@ -362,5 +365,9 @@ def parse(text: str, names: Names | None = None) -> list[Step] | None:
     if not s or len(s.split()) > MAX_WORDS or _NO.search(s):
         return None
     asks = raw.endswith("?") and not re.search(r"(?<!\w)(?:можешь|можете|мог(?:ла)? бы)(?!\w)", raw.casefold())
+    lead = re.match(r"(ок|ok|okay|right) , (?=\w)", s)        # "ok, pause": said by habit, not a key
+    rest = _split(s[lead.end():], names, asks) if lead else None
+    if rest and (lead[1] != "right" or rest[0][0] != "press_key"):
+        return rest if len(rest) <= MAX_STEPS else None
     out = _split(s, names, asks)
     return out if out and len(out) <= MAX_STEPS else None

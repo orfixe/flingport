@@ -81,6 +81,7 @@ class Command:
     actions: int = 0
     presses: int = 0
     cancelled: bool = False
+    refused: bool = False        # the person said no to something in it: it may not ask again
     log: list = field(default_factory=list)      # (action, arguments, Result)
 
     def cancel(self) -> None:
@@ -154,6 +155,12 @@ def public_link(url: str) -> str | None:
         return out if len(out) <= MAX_LINK else None
     except (ValueError, UnicodeError):
         return None
+
+
+def _shown(url: str) -> str:
+    """A link in a question: the whole name of the site always, a long rest cut."""
+    end = len(urlunsplit((*urlsplit(url)[:2], "", "", "")))
+    return url if len(url) <= max(200, end + 40) else url[:max(200, end + 40)] + "…"
 
 
 def links_in(text: str) -> set[str]:
@@ -263,6 +270,10 @@ class TvLink:
     def tv_names(self) -> list[tuple[str, dict]]:
         return [(self.app.TA.clean_name(d["name"]), d) for d in self.s.devices]
 
+    def tv_aliases(self) -> list[tuple[str, dict]]:
+        """As a model sees them: a TV that is named after its address has a number instead."""
+        return [(n if W.no_address(n) == n else f"{W.no_address(n)} {i}", d) for i, (n, d) in enumerate(self.tv_names(), 1)]
+
     def later(self, ms: int, fn) -> None:
         self.app.QTimer.singleShot(ms, fn)
 
@@ -276,6 +287,7 @@ NO_TV = "Телевизор не выбран — нажмите «Выбрат�
 NO_REMOTE = "Пульт не связан с телевизором: «Подключение ТВ…» в панели."
 OTHER_TV = "Выбран другой ТВ, поэтому команда остановлена."
 BAD_LINK = "Открыть можно только обычную ссылку http:// или https:// из интернета."
+NO = "Вы ответили «нет», ничего не сделано."
 FAILED = "Не получилось. Подробности — в журнале Flingport."
 
 
@@ -385,8 +397,8 @@ def _status(r: Run, a) -> None:
 
 
 def _tvs(r: Run, a) -> None:
-    rows = [{"name": n, "chosen": d["ip"] == r.s.ip, "answers": r.s.tv_status(d)} for n, d in r.link.tv_names()]
-    r.end("done", "Телевизоры: %s", ", ".join(x["name"] for x in rows) or "—", data={"tvs": rows})
+    rows = [{"name": n, "chosen": d["ip"] == r.s.ip, "answers": r.s.tv_status(d)} for n, d in r.link.tv_aliases()]
+    r.end("done", "Телевизоры: %s", ", ".join(n for n, _ in r.link.tv_names()) or "—", data={"tvs": rows})
 
 
 def _apps(r: Run, a) -> None:
@@ -597,7 +609,8 @@ def _scene(r: Run, a) -> None:
 
 
 def _tv_named(r: Run, name: str) -> dict:
-    got = [d for n, d in r.link.tv_names() if plain(n) == plain(name)]
+    got = [d for n, d in r.link.tv_names() if plain(n) == plain(name)] \
+        or [d for n, d in r.link.tv_aliases() if plain(n) == plain(name)]
     if not got:
         r.fail("Телевизора «%s» нет в списке. Найти его: «Выбрать» внизу панели.", name[:60])
     if len(got) > 1:
@@ -689,14 +702,16 @@ class Runner:
             url = public_link(args["url"])
             if url is None:
                 r.fail(BAD_LINK)
-            return None if url in links_in(r.cmd.words) else r.say("Открыть на ТВ ссылку %s ?", url[:200])
+            return None if url in links_in(r.cmd.words) else r.say("Открыть на ТВ ссылку %s ?", _shown(url))
         if a.name == "select_tv":
             return r.say("Переключиться на ТВ «%s»?", r.link.app.TA.clean_name(_tv_named(r, args["name"])["name"]))
         # a scene may turn the TV off, choose another one, send the open browser tab or the clipboard: the
         # person sees the steps first
         sc = _scene_named(r, args["name"])
-        steps = "; ".join(r.link.rx.step_text(st) for st in sc["steps"][:8]) + ("…" if len(sc["steps"]) > 8 else "")
-        return r.say("Запустить сцену «%s»? Шаги: %s", sc["name"], steps)
+        steps = [r.link.rx.step_text(st) for st in sc["steps"]]
+        if sc.get("tv") and sc["tv"] != (r.s.device or {}).get("name"):
+            steps.insert(0, r.say("Переключиться на ТВ «%s»", r.link.app.TA.clean_name(str(sc["tv"]))))
+        return r.say("Запустить сцену «%s»? Шаги: %s", sc["name"], "; ".join(steps))
 
     def run(self, cmd: Command, name: str, args, done) -> None:
         """done(Result) exactly once, now or later, on this thread."""
@@ -737,6 +752,8 @@ class Runner:
         q = self._question(r, a, args)
         if q is None:
             self._go(r, a, args)
+        elif cmd.refused:
+            r.end("declined", NO)
         elif self.ask is None:
             r.end("declined", "Нужно ваше согласие, а окна Flingport нет.")
         else:
@@ -758,7 +775,8 @@ class Runner:
             if r.stopped():
                 return
             if yes is not True:
-                return r.end("declined", "Вы ответили «нет», ничего не сделано.")
+                r.cmd.refused = True
+                return r.end("declined", NO)
             self._safely(r, a.name, lambda: self._go(r, a, args))
 
         def wait():
@@ -767,6 +785,7 @@ class Runner:
             if not r.stopped():
                 if self.clock() < stop:
                     return self.link.later(TICK, wait)
+                r.cmd.refused = True
                 r.end("declined", "Ответа не было, ничего не сделано.")
             answered.append(False)
             self.ask(r.cmd, None, None)
@@ -860,8 +879,9 @@ EN = [
     ("Неверные данные команды: %s", "The command has wrong data: %s"),
     (FAILED, "It didn't work. The details are in Flingport's log."),
     ("Открыть на ТВ ссылку %s ?", "Open this link on the TV: %s ?"), ("Переключиться на ТВ «%s»?", "Switch to the TV “%s”?"),
+    ("Переключиться на ТВ «%s»", "Switch to the TV “%s”"),
     ("Запустить сцену «%s»? Шаги: %s", "Run the scene “%s”? Steps: %s"),
     ("Нужно ваше согласие, а окна Flingport нет.", "This needs your yes, and Flingport has no window to ask in."),
-    ("Вы ответили «нет», ничего не сделано.", "You answered no; nothing was done."),
+    (NO, "You answered no; nothing was done."),
     ("Ответа не было, ничего не сделано.", "There was no answer; nothing was done."), ("Отменено.", "Cancelled."),
 ]

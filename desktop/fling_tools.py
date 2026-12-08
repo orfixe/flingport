@@ -637,6 +637,8 @@ def _download(rel: Release, j: Job) -> tuple[str, str]:
                 chunk = r.read(1 << 16)
                 if not chunk:
                     break
+                if j.cancel.is_set():             # while it waited: a new attempt may be writing this file already
+                    raise Cancelled()
                 f.write(chunk)
                 done += len(chunk)
                 if done > MAX_DOWNLOAD:

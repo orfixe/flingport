@@ -135,8 +135,12 @@ def address(text: str) -> str:
 def _at_home(host: str) -> bool:
     try:
         ip = ipaddress.ip_address(host)
+        if ip.version == 6 and ip in ipaddress.ip_network("2002::/16"):      # 6to4: a public IPv4 inside
+            return False
         return not ip.is_unspecified and (ip.is_private or ip.is_loopback or ip.is_link_local or ip in ipaddress.ip_network("100.64.0.0/10"))   # Tailscale
     except (ValueError, TypeError):
+        if re.fullmatch(r"\d+|0x[0-9a-f]*", host):              # an IPv4 address written as one number
+            return False
         return "." not in host and ":" not in host or host.endswith((".local", ".lan", ".home", ".internal", ".home.arpa", ".ts.net"))
 
 
@@ -242,13 +246,15 @@ def sdk():
     with _lock:
         # extra headers for another program's requests: not for these
         os.environ.pop("ANTHROPIC_CUSTOM_HEADERS", None)
+        os.environ.pop("ANTHROPIC_LOG", None)                    # "debug" would write the requests to the log
         try:
             import anthropic
         except ImportError:
             raise AiError("missing") from None
         import logging
-        for name in ("anthropic", "httpx2", "httpcore2"):        # ANTHROPIC_LOG=debug would write requests to the log
-            logging.getLogger(name).disabled = True
+        for name in ("anthropic", "httpx2", "httpcore2"):        # nor may anything else: their children end here
+            log = logging.getLogger(name)
+            log.propagate, log.handlers = False, [logging.NullHandler()]
         return anthropic
 
 
@@ -294,10 +300,32 @@ def _code(e: Exception, place: str) -> str:
     return "odd"
 
 
-def _ask(c, place: str, **kw):
+def _within(seconds: float, fn):
+    """fn() on a thread of its own, given up after `seconds` in all: the client's timeout is for each read, and
+    a server that sends a byte now and then would never end. Closing the client ends the thread later."""
+    got: list = []
+
+    def work():
+        try:
+            got.append((fn(), None))
+        except BaseException as e:
+            got.append((None, e))
+    t = threading.Thread(target=work, name="ai request", daemon=True)
+    t.start()
+    t.join(seconds)
+    if not got:
+        raise AiError("slow")
+    if got[0][1] is not None:
+        raise got[0][1]
+    return got[0][0]
+
+
+def _ask(c, place: str, seconds: float, **kw):
     a = sdk()
     try:
-        return c.messages.create(**kw)
+        return _within(seconds, lambda: c.messages.create(**kw))
+    except AiError:
+        raise
     except a.APIError as e:
         raise AiError(_code(e, place)) from None                 # "from None": the request isn't in a traceback
     except Exception as e:
@@ -331,8 +359,10 @@ def models(place: str, key: str | None, base: str = "") -> list[Model]:
     a = sdk()
     c = client(place, key, 20.0, base)
     try:
-        got = c.models.list(**({"limit": 1000} if place == "anthropic" else
-                               {"extra_query": {"supported_parameters": "tools"}} if place == "openrouter" else {})).data
+        got = _within(45.0, lambda: c.models.list(**({"limit": 1000} if place == "anthropic" else
+                               {"extra_query": {"supported_parameters": "tools"}} if place == "openrouter" else {})).data)
+    except AiError:
+        raise
     except a.APIError as e:
         raise AiError(_code(e, place)) from None
     except Exception:
@@ -382,9 +412,10 @@ def test(place: str, key: str | None, model: Model, base: str = "") -> Usage:
     tool = {"name": "ready", "description": "Tells Flingport that the connection works.",
             "input_schema": {"type": "object", "properties": {}, "required": [], "additionalProperties": False}}
     u = Usage()
-    c = client(place, key, SERVER_TIME if place == "server" else REQUEST_TIME, base)
+    limit = SERVER_TIME if place == "server" else REQUEST_TIME
+    c = client(place, key, limit, base)
     try:
-        r = _ask(c, place, **_request(place, model.id, model.effort, [{"role": "user", "content": "Call the tool `ready` once."}],
+        r = _ask(c, place, limit + 5, **_request(place, model.id, model.effort, [{"role": "user", "content": "Call the tool `ready` once."}],
                                       [tool], "You check a connection. Call the tool you are asked to call."))
         content = _blocks(r)
         u.add(getattr(r, "usage", None))
@@ -427,7 +458,8 @@ class Brain:
             if waited >= in_all or usage.tokens >= MAX_TOKENS:
                 break
             t = time.monotonic()
-            r = _ask(c.with_options(timeout=min(once, max(5.0, in_all - waited))), place,
+            left = max(5.0, in_all - waited)
+            r = _ask(c.with_options(timeout=min(once, left)), place, left,
                      **_request(place, model, effort, messages, tool_list, SYSTEM))
             waited += time.monotonic() - t
             content = _blocks(r)
