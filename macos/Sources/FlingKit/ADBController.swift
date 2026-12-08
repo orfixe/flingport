@@ -61,6 +61,7 @@ public final class ADBController: ObservableObject {
     private var cecReadAt: [String: Date] = [:]
     static let cecEvery: TimeInterval = 60
     private var artCache: [String: (URL, TimeInterval?)] = [:]
+    private var clocks = AppClocks()
 
     public init(locate: @escaping () -> String? = { ADBLocator.find() },
                 makeClient: @escaping (String) -> ADBClient = { ADBClient(executable: $0) }) {
@@ -281,6 +282,11 @@ public final class ADBController: ObservableObject {
                             }
                         }
                     }
+                }
+                if let r = np.report, let package = np.package {
+                    np.elapsed = self.clocks.position(ip: ip, package: package, report: r,
+                                                      length: np.duration.map { $0 * 1000 }, playing: np.state == .playing,
+                                                      seen: np.at.timeIntervalSince1970 * 1000).map { max(0, $0 / 1000) }
                 }
                 self.nowPlaying = np
             } else {

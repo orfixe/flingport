@@ -641,6 +641,7 @@ final class L {
         e("Скорость", "Speed");
         e("YouTube на телефоне не установлен.", "YouTube isn't installed on the phone.");
         e("Ссылка с текущим моментом скопирована.", "Link to this moment copied.");
+        e("Ссылка скопирована.", "Link copied.");
         e("Пульт и трансляция", "Remote and casting");
         e("Уведомление с кнопками", "Playback notification");
         e("Пульт ТВ", "TV remote");

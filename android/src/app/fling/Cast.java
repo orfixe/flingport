@@ -41,6 +41,7 @@ final class Cast {
         double elapsed;
         double duration;
         long updatedAt;
+        boolean noTime;                  // where it is isn't known (AppClocks): elapsed means nothing
         int volume = -1;
         double rate = 1;                 // playback speed the receiver reports
         boolean muted;
@@ -63,6 +64,7 @@ final class Cast {
             state = "IDLE";
             elapsed = duration = 0;
             updatedAt = 0;
+            noTime = false;
             volume = -1;
             rate = 1;
             muted = false;
@@ -71,7 +73,7 @@ final class Cast {
 
         Status copy() {
             Status s = new Status();
-            s.state = state; s.elapsed = elapsed; s.duration = duration; s.updatedAt = updatedAt;
+            s.state = state; s.elapsed = elapsed; s.duration = duration; s.updatedAt = updatedAt; s.noTime = noTime;
             s.volume = volume; s.muted = muted; s.title = title; s.subtitle = subtitle; s.rate = rate;
             s.imageUrl = imageUrl; s.contentId = contentId; s.appName = appName; s.appId = appId;
             return s;
