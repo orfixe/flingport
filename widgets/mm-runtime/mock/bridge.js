@@ -1,14 +1,14 @@
 "use strict";
 /*
  * A stand-in for Flingport's native side, for a browser. serve.py puts it into the runtime page.
- * URL parameters: module, config (JSON), dark=0|1, lang=ru|en, motion=0|1, height, perms (comma list).
+ * URL parameters: module, config (JSON), dark=0|1, lang=ru|en, motion=0|1, height, title, perms (comma list).
  * Not part of the app: the platforms inject their own __flingportCall.
  */
 (() => {
 	const q = new URLSearchParams(location.search), flag = (k, d) => (q.has(k) ? q.get(k) === "1" : d);
 	const perms = (q.get("perms") ?? "state,keys,volume,launch,climate,climate.set").split(",");
 	const theme = { dark: flag("dark", true), accent: "#4a7dd6" }, lang = q.get("lang") || "en", motion = flag("motion", true);
-	const tv = { tv: { name: "Living room TV", online: true }, app: "YouTube", title: "Demo video", playing: true, volume: 25, lang, theme, motion };
+	const tv = { tv: { name: "Living room TV", online: true }, app: "YouTube", title: q.get("title") ?? "Demo video", playing: true, volume: 25, lang, theme, motion };
 	const climate = { configured: true, sources: [{ id: "demo", name: "Hall", current: 21.5, target: 22, low: null, high: null, min: 7, max: 30,
 		step: 0.5, unit: "C", humidity: 40, mode: "heat", modes: ["off", "heat"], canSet: true, readAt: Date.now(), error: null }] };
 	const key = (k) => `mock:${q.get("module")}:${k}`;

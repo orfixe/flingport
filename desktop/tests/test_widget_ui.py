@@ -209,7 +209,14 @@ class CardsTest(unittest.TestCase):
             for path in W.bundled():
                 self.assertIsNotNone(page.add(path), path)
         self.assertEqual({r["module"] for r in self.lib.records}, {os.path.basename(p) for p in W.bundled()})
-        self.assertEqual(len(self.lib.records), 7)
+        self.assertEqual(len(self.lib.records), 9)
+        self.assertEqual(self.lib.get("MMM-FlingportFavorites")["hosts"], ["i.ytimg.com"])                          # own.json
+        self.assertEqual(self.lib.get("MMM-FlingportFavorites")["config"]["items"][0]["name"], "YouTube")
+        self.assertIn("en.wikipedia.org", self.lib.get("MMM-FlingportAbout")["hosts"])
+        self.assertEqual(self.lib.get("MMM-FlingportAbout")["permissions"], ["state"])
+        with open(os.path.join(W.assets(), "modules", "own.json"), encoding="utf-8") as f:
+            own = {m["module"]: (m["title"]["ru"], m["title"]["en"]) for m in json.load(f)["modules"]}
+        self.assertEqual(own, {k: v for k, v in U.NAMES.items() if k.startswith("MMM-Flingport")})
         self.assertEqual(self.lib.get("weather")["config"]["weatherProvider"], "openmeteo")     # catalog.json
         self.assertEqual(self.lib.get("weather")["hosts"], ["api.open-meteo.com"])              # without it there is no weather
         self.assertEqual(set(self.lib.get("MMM-FlingportClimate")["permissions"]), {"climate", "climate.set"})

@@ -30,8 +30,13 @@ enum WidgetGlue {
 
     /// Titles, first settings and hosts of the modules in `samples`.
     static var bundled: [String: BundledWidget] {
-        let file = resources?.appendingPathComponent("modules/catalog.json")
-        return BundledWidget.read(catalog: file.flatMap { try? Data(contentsOf: $0) }, language: Lang.isRussian ? "ru" : "en")
+        var out: [String: BundledWidget] = [:]
+        for name in ["catalog.json", "own.json"] {
+            let file = resources?.appendingPathComponent("modules/" + name)
+            let data = file.flatMap { try? Data(contentsOf: $0) }
+            out.merge(BundledWidget.read(catalog: data, language: Lang.isRussian ? "ru" : "en")) { a, _ in a }
+        }
+        return out
     }
 
     static let notNeeded = bundled.mapValues(\.notNeeded)

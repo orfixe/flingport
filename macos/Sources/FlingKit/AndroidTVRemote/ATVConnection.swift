@@ -43,11 +43,11 @@ final class ATVFramedConnection: @unchecked Sendable {
     /// The pairing secret is computed over its RSA public numbers.
     var serverCertificateDER: Data? { capture.der }
 
-    init(host: String, port: UInt16, identity: SecIdentity) {
+    init(host: String, port: UInt16, identity: SecIdentity?) {
         let tls = NWProtocolTLS.Options()
         let security = tls.securityProtocolOptions
         sec_protocol_options_set_min_tls_protocol_version(security, .TLSv12)
-        if let secIdentity = sec_identity_create(identity) {
+        if let identity, let secIdentity = sec_identity_create(identity) {
             sec_protocol_options_set_local_identity(security, secIdentity)
         }
 
@@ -111,6 +111,14 @@ final class ATVFramedConnection: @unchecked Sendable {
                     let stage = self.startPending ? "handshake" : "session"
                     ATVLog.shared.log("conn", "\(self.endpoint) \(stage) failed: \(error)")
                     self.resumeStart(.failure(Self.startFailure(error)))
+                    self.connection.cancel()
+                case .waiting(let error):
+                    // Port (upstream #27): right after it closed a session the TV refuses connections for a
+                    // moment. Network.framework waits then and doesn't try again by itself; failing now lets
+                    // the reconnect do it in 1, 2, 4 … s instead of after the 15 s below.
+                    ATVLog.shared.log("conn", "\(self.endpoint) waiting: \(error)")
+                    guard case .posix(.ECONNREFUSED) = error else { break }
+                    self.resumeStart(.failure(ATVError.connectionFailed(String(describing: error))))
                     self.connection.cancel()
                 case .cancelled:
                     self.lock.lock()

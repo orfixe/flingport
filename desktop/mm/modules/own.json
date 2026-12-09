@@ -1,0 +1,20 @@
+{
+ "v": 1,
+ "modules": [
+  {"module": "MMM-FlingportKeys", "title": {"en": "Quick keys", "ru": "Быстрые кнопки"}, "hosts": [], "hostsNotNeeded": ["www.youtube.com"], "height": 0, "config": {"en": {}}},
+  {"module": "MMM-FlingportClimate", "title": {"en": "Climate", "ru": "Климат"}, "hosts": [], "height": 0, "config": {"en": {}}},
+  {"module": "MMM-FlingportAbout", "title": {"en": "What's on", "ru": "Что это за фильм"}, "height": 0,
+   "hosts": ["en.wikipedia.org", "ru.wikipedia.org", "thumb.wikimedia.org", "upload.wikimedia.org"], "config": {"en": {"auto": false}}},
+  {"module": "MMM-FlingportFavorites", "title": {"en": "Favourites for the TV", "ru": "Избранное для ТВ"}, "height": 0,
+   "hosts": ["i.ytimg.com"],
+   "config": {
+    "en": {"items": [
+     {"name": "YouTube", "url": "https://www.youtube.com/", "color": "#c4302b"},
+     {"name": "Netflix", "url": "https://www.netflix.com/", "color": "#831010"},
+     {"name": "Big Buck Bunny", "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}]},
+    "ru": {"items": [
+     {"name": "YouTube", "url": "https://www.youtube.com/", "color": "#c4302b"},
+     {"name": "Netflix", "url": "https://www.netflix.com/", "color": "#831010"},
+     {"name": "Big Buck Bunny", "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}]}}}
+ ]
+}

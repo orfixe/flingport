@@ -430,6 +430,9 @@ public final class WidgetCheck {
         java.nio.file.Path at = java.nio.file.Paths.get("../desktop/mm/modules");
         String json = new String(Files.readAllBytes(at.resolve("catalog.json")), "UTF-8");
         Map<String, WidgetCatalog.Entry> en = WidgetCatalog.read(json, "en"), ru = WidgetCatalog.read(json, "ru");
+        String own = new String(Files.readAllBytes(at.resolve("own.json")), "UTF-8");
+        en.putAll(WidgetCatalog.read(own, "en"));
+        ru.putAll(WidgetCatalog.read(own, "ru"));
         int n = 0;
         for (File d : at.toFile().listFiles(File::isDirectory)) {
             Map<String, byte[]> files = new java.util.LinkedHashMap<>();
@@ -442,7 +445,7 @@ public final class WidgetCheck {
             n++;
             WidgetCatalog.Entry e = en.get(p.name);
             check("offers nothing it doesn't need: " + p.name, e == null || p.hosts.stream().allMatch(h -> e.hosts.contains(h) || e.notNeeded.contains(h)));
-            check("in the catalogue, in both languages, or Flingport's own: " + p.name, e != null && e.title != null && ru.get(p.name).title != null || p.name.startsWith("MMM-Flingport"));
+            check("in the catalogue, in both languages: " + p.name, e != null && e.title != null && ru.get(p.name).title != null);
         }
         check("each one in the catalogue is there", n > 0 && en.keySet().stream().allMatch(m -> at.resolve(m).resolve(m + ".js").toFile().isFile()));
 
