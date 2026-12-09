@@ -6,6 +6,7 @@
     fling-report-<date>.zip  (in Downloads)
       report.txt   version, build, system, Python/Qt, screens, settings, TVs
       app.log      the log (and app.log.old), the newest 3 MB
+      setup.log    Windows: what the last update's setup did
 
 Settings → About → "Report for the developer", the tray menu, or `fling report`.
 The user attaches the zip to a GitHub issue (or sends it to whoever asked for it).
@@ -167,6 +168,9 @@ def make(F=None, state=None) -> str:
         z.writestr("app.log", clean(log))
         if os.path.exists(bt):
             z.writestr("bt.log", clean(_tail(bt, 300_000)))
+        setup = os.path.join(os.path.dirname(P.LOG), "setup.log")          # fling_update.SETUP_LOG
+        if os.path.exists(setup):
+            z.writestr("setup.log", clean(_tail(setup, 1_000_000)))
     print("report:", path, flush=True)
     return path
 

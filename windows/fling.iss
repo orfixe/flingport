@@ -14,7 +14,13 @@
 #endif
 
 [Setup]
+#ifdef SetupCheck
+; windows\setup-check.ps1: an installer that touches nothing but its own folder
+AppId=FlingportSetupCheck
+CreateUninstallRegKey=no
+#else
 AppId={{6F1C2B9E-6A3D-4C1F-9E57-3B1F7C0D2A61}
+#endif
 AppName=Flingport
 AppVersion={#AppVersion}
 AppVerName=Flingport {#AppVersion}
@@ -28,7 +34,11 @@ DisableDirPage=auto
 PrivilegesRequired=lowest
 OutputDir={#OutDir}
 OutputBaseFilename=Fling-Setup-{#AppVersion}
+#ifndef SetupCheck
 SetupIconFile={#SourceDir}\..\..\fling.ico
+#endif
+; a log of every run in %TEMP% ("Setup Log …"); an update writes it to Flingport's own logs (fling_update)
+SetupLogging=yes
 UninstallDisplayIcon={app}\Fling.exe
 UninstallDisplayName=Flingport
 Compression=lzma2/max
@@ -53,6 +63,7 @@ ru.FlingCommand=Команда fling в терминале
 ru.InstallOnTv=Установить на ТВ (Flingport)
 ru.LaunchFling=Запустить Flingport
 ru.SendToTv=Flingport — на ТВ
+ru.InUse=Flingport не закрылся, или его файл занят другой программой (%1). Закройте Flingport в трее и запустите установку ещё раз. Установленная версия не изменена.
 en.DesktopIcon=Desktop icon
 en.Autostart=Start with Windows
 en.ApkMenu="Install on TV (Flingport)" in the menu of .apk files
@@ -60,6 +71,7 @@ en.FlingCommand=The fling command in the terminal
 en.InstallOnTv=Install on TV (Flingport)
 en.LaunchFling=Start Flingport
 en.SendToTv=Flingport - to the TV
+en.InUse=Flingport didn't close, or another program is using its file (%1). Close Flingport in the tray and run the setup again. The installed version is unchanged.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"; Flags: unchecked
@@ -73,15 +85,18 @@ Type: filesandordirs; Name: "{app}\_internal"
 ; older builds left the extension of every past version here; fling-guard counts a file that
 ; isn't in the signed list as tampering and closed Flingport 0.5.3 for it — start the folder afresh
 Type: filesandordirs; Name: "{app}\extension"
+#ifndef SetupCheck
 ; shortcuts under the old name (until 0.8.8 the app was called Fling)
 Type: files; Name: "{userprograms}\Fling.lnk"
 Type: files; Name: "{userdesktop}\Fling.lnk"
 Type: files; Name: "{usersendto}\Fling — на ТВ.lnk"
 Type: files; Name: "{usersendto}\Fling - to the TV.lnk"
+#endif
 
 [Files]
 Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
+#ifndef SetupCheck
 [Icons]
 Name: "{userprograms}\Flingport"; Filename: "{app}\Fling.exe"; Parameters: "show"; WorkingDir: "{app}"
 Name: "{userdesktop}\Flingport"; Filename: "{app}\Fling.exe"; Parameters: "show"; WorkingDir: "{app}"; Tasks: desktopicon
@@ -104,6 +119,7 @@ Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.apk\shell\FlingIns
 ; `fling` command: the install folder on the user's PATH
 Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; ValueData: "{olddata};{app}"; \
   Tasks: flingcmd; Check: NeedsAddPath(ExpandConstant('{app}'))
+#endif
 
 [Run]
 Filename: "{app}\Fling.exe"; Parameters: "show"; Description: "{cm:LaunchFling}"; \
@@ -112,13 +128,127 @@ Filename: "{app}\Fling.exe"; Parameters: "show"; Description: "{cm:LaunchFling}"
 ; itself for it, so start it again, quietly in the tray
 Filename: "{app}\Fling.exe"; Parameters: "tray"; Flags: nowait; Check: RelaunchAfterUpdate
 
+#ifndef SetupCheck
 [UninstallRun]
 ; ask a running Flingport to quit before its files go
 Filename: "{app}\Fling.exe"; Parameters: "quit"; Flags: runhidden waituntilterminated; RunOnceId: "QuitFling"
 Filename: "{sys}\reg.exe"; Parameters: "delete HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v Fling /f"; \
   Flags: runhidden; RunOnceId: "DropAutostart"
+#endif
 
 [Code]
+var
+  Moved, Installed, Quit: Boolean;
+
+{ The installed program waits beside its folder until the new one is complete, and comes back if that fails.
+  Beside it, because fling-guard takes a file in the folder that isn't in the signed list for tampering.
+  Only Flingport's own files: the folder can be one the user chose. }
+function Previous: String;
+begin
+  Result := RemoveBackslash(ExpandConstant('{app}')) + '.previous';
+end;
+
+function Own(I: Integer): String;
+begin
+  case I of
+    0: Result := '_internal';
+    1: Result := 'Fling.exe';
+    2: Result := 'fling-guard.exe';
+    3: Result := 'fling.manifest';
+    4: Result := 'fling.manifest.minisig';
+    5: Result := 'extension';
+    6: Result := 'platform-tools';
+    7: Result := 'scrcpy';
+    8: Result := 'fling.cmd';
+    9: Result := 'install-extension.ps1';
+    10: Result := 'CREDITS.md';
+    11: Result := 'LICENSE';
+    12: Result := 'NOTICE';
+    13: Result := 'THIRD-PARTY-NOTICES.md';
+  else
+    Result := '';
+  end;
+end;
+
+function Exists(Name: String): Boolean;
+begin
+  Result := FileExists(Name) or DirExists(Name);
+end;
+
+procedure PutBack;
+var
+  I: Integer;
+  App: String;
+begin
+  App := ExpandConstant('{app}');
+  I := 0;
+  while Own(I) <> '' do
+  begin
+    if Exists(Previous + '\' + Own(I)) then
+    begin
+      DelTree(App + '\' + Own(I), True, True, True);
+      if not RenameFile(Previous + '\' + Own(I), App + '\' + Own(I)) then
+        Log('Could not put back ' + Own(I));
+    end;
+    I := I + 1;
+  end;
+  RemoveDir(Previous);          { only if empty: what could not be put back stays there }
+  Moved := False;
+  Log('The installed version was put back.');
+end;
+
+{ '' or the name that could not be moved; then everything is where it was }
+function SetAside: String;
+var
+  I, Attempt: Integer;
+  App: String;
+begin
+  Result := '';
+  App := ExpandConstant('{app}');
+  DelTree(Previous, True, True, True);
+  ForceDirectories(Previous);
+  Moved := True;
+  I := 0;
+  while (Own(I) <> '') and (Result = '') do
+  begin
+    if Exists(App + '\' + Own(I)) then
+      for Attempt := 1 to 10 do     { an antivirus looks at a file for a moment }
+      begin
+        Result := '';
+        if RenameFile(App + '\' + Own(I), Previous + '\' + Own(I)) then
+          break;
+        Result := Own(I);
+        Sleep(500);
+      end;
+    I := I + 1;
+  end;
+  if Result <> '' then
+    PutBack;
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+begin
+  if CurStep = ssPostInstall then
+  begin
+    Installed := True;
+    if Moved then
+      DelTree(Previous, True, True, True);
+  end;
+end;
+
+procedure DeinitializeSetup;
+var
+  Code: Integer;
+begin
+  if Installed or not Quit then
+    exit;
+  if Moved then
+    PutBack;
+  { an update closed Flingport: the old one runs on }
+  if ExpandConstant('{param:relaunch|0}') = '1' then
+    Exec(ExpandConstant('{app}\Fling.exe'), 'tray', ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, Code);
+end;
+
 function RelaunchAfterUpdate: Boolean;
 begin
   Result := WizardSilent and (ExpandConstant('{param:relaunch|0}') = '1');
@@ -131,17 +261,26 @@ end;
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
   Code, I: Integer;
-  App, Ps: String;
+  App, Mine, Ps: String;
 begin
   Result := '';
   App := ExpandConstant('{app}');
+  { the computer was switched off in the middle of the last setup }
+  if FileExists(Previous + '\Fling.exe') and not FileExists(App + '\_internal\base_library.zip') then
+    PutBack;
   if not FileExists(App + '\Fling.exe') then
     exit;
-  Exec(App + '\Fling.exe', 'quit', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Quit := True;
+  Mine := App;
+  StringChangeEx(Mine, '''', '''''', True);      { C:\Users\O'Neil in PowerShell's quotes }
+  { 15 s at most: a damaged Flingport may never answer }
+  Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+       '-NoProfile -NonInteractive -Command "$p = Start-Process -FilePath ''' + Mine + '\Fling.exe'' -ArgumentList quit ' +
+       '-WindowStyle Hidden -PassThru; if (-not $p.WaitForExit(15000)) { $p.Kill() }"', '', SW_HIDE, ewWaitUntilTerminated, Code);
   { exit 1 while a Flingport from this folder is still closing; its adb goes either way }
-  Ps := 'Get-Process adb -ErrorAction SilentlyContinue | Where-Object { $_.Path -like ''' + App + '\*'' } | ' +
+  Ps := 'Get-Process adb -ErrorAction SilentlyContinue | Where-Object { $_.Path -like ''' + Mine + '\*'' } | ' +
         'Stop-Process -Force; if (Get-Process Fling -ErrorAction SilentlyContinue | ' +
-        'Where-Object { $_.Path -like ''' + App + '\*'' }) { exit 1 }';
+        'Where-Object { $_.Path -like ''' + Mine + '\*'' }) { exit 1 }';
   for I := 1 to 6 do
   begin
     Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
@@ -150,6 +289,13 @@ begin
       break;
     Sleep(500);
   end;
+  if Code <> 0 then             { it hangs: its files can't be replaced while it runs }
+    Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+         '-NoProfile -NonInteractive -Command "Get-Process Fling, fling-guard -ErrorAction SilentlyContinue | ' +
+         'Where-Object { $_.Path -like ''' + Mine + '\*'' } | Stop-Process -Force"', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  Result := SetAside;
+  if Result <> '' then
+    Result := FmtMessage(CustomMessage('InUse'), [Result]);
 end;
 
 function NeedsAddPath(Dir: string): Boolean;

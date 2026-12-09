@@ -36,6 +36,26 @@ jobs:
           rc=${PIPESTATUS[0]}
           echo "count=$(grep -oE '^Ran [0-9]+' ../pc.txt | grep -oE '[0-9]+')" >> "$GITHUB_OUTPUT"
           exit $rc
+      - name: The setup (install, update, updates that fail)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          powershell -NoProfile -ExecutionPolicy Bypass -File windows\setup-check.ps1
+          exit $LASTEXITCODE
+
+  linux-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install and update from the .run, in a new home folder
+        run: |
+          bash linux/make-run.sh "$PWD/dist"
+          export HOME="$RUNNER_TEMP/home"; mkdir -p "$HOME"
+          unset USER
+          for i in 1 2; do bash dist/Flingport-Setup-*-linux.run --no-system < /dev/null; done
+          test -x "$HOME/.local/bin/fling"
+          "$HOME/.local/share/fling/venv/bin/python" -c 'import catt, lz4.block, PyQt6.QtCore'
 
   android:
     runs-on: ubuntu-latest
@@ -63,6 +83,8 @@ jobs:
       count: ${{ steps.run.outputs.count }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: The installer (install, update, updates that fail)
+        run: bash macos/install-check.sh
       - name: Build
         run: ./macos/build.sh
       - name: Tests

@@ -32,6 +32,7 @@ done
 say()  { printf '\033[1;36m==>\033[0m %s\n' "$*"; }
 note() { printf '    %s\n' "$*"; }
 warn() { printf '\033[1;33m    ! %s\033[0m\n' "$*"; }
+trap 'echo; echo "The installation stopped at line $LINENO: $BASH_COMMAND"; echo "Please report it with the text above: https://github.com/orfixe/flingport/issues"' ERR
 
 if [[ " $* " == *" --uninstall "* ]]; then
     "$BIN/fling" quit 2>/dev/null || true
@@ -107,10 +108,22 @@ fi
 # ---------------------------------------------------------------- uv, catt, the venv
 say "uv + catt (the Cast engine)"
 if ! command -v uv >/dev/null && [[ ! -x $BIN/uv ]]; then
-    curl -LsSf https://astral.sh/uv/install.sh | env UV_INSTALL_DIR="$BIN" UV_NO_MODIFY_PATH=1 sh
+    # uv's script needs curl or wget itself; a fresh Ubuntu has only wget, a small system neither
+    if command -v curl >/dev/null; then get=(curl -LsSf --retry 3 --connect-timeout 20)
+    elif command -v wget >/dev/null; then get=(wget -qO- --tries=3 --timeout=20)
+    else echo "Flingport needs curl or wget to download its parts. Install one of them and run this again." >&2; exit 1
+    fi
+    uvsh="$(mktemp)"
+    if ! "${get[@]}" https://astral.sh/uv/install.sh > "$uvsh" || ! env UV_INSTALL_DIR="$BIN" UV_NO_MODIFY_PATH=1 sh "$uvsh"; then
+        rm -f "$uvsh"
+        echo "uv (it installs Flingport's Python parts) could not be downloaded. Check the connection and run this again." >&2
+        exit 1
+    fi
+    rm -f "$uvsh"
 fi
 UV="$(command -v uv || echo "$BIN/uv")"
-"$UV" tool install --upgrade catt
+# Flingport's own venv gets catt too (below), so this one may fail
+"$UV" tool install --upgrade catt || warn "catt was not installed as a command; Flingport uses its own copy"
 
 say "Python environment"
 mkdir -p "$DATA" "$BIN" "$APPS" "$ICONS" "$HOME/.cache/fling"
@@ -125,12 +138,15 @@ req=(-r "$HERE/requirements.txt")
 "$VPY" -c 'import PyQt6.QtWidgets' 2>/dev/null || { note "PyQt6 from PyPI"; req+=("PyQt6>=6.6"); }
 "$VPY" -c 'import lz4.block'       2>/dev/null || { note "lz4 from PyPI";   req+=("lz4>=4"); }
 req+=(catt)    # catt in Flingport's own venv too: found next to its Python even if the uv tool goes away
-"$UV" pip install -q --python "$VPY" "${req[@]}"
+if ! "$UV" pip install -q --python "$VPY" "${req[@]}"; then
+    echo "Flingport's Python parts could not be installed (the reason is above). Check the connection and run this again." >&2
+    exit 1
+fi
 
 # ---------------------------------------------------------------- files
 say "Files"
 running=0
-pgrep -u "$USER" -f "$DATA/fling_app.py" >/dev/null 2>&1 && running=1
+pgrep -u "$(id -u)" -f "$DATA/fling_app.py" >/dev/null 2>&1 && running=1
 install -m 644 "$SRC"/desktop/*.py "$HERE/bt_remote.py" "$DATA/"
 # widgets: the page they run in and the ones that come with Flingport (the web engine is optional:
 # Flingport offers to install PyQt6-WebEngine when a widget is added)
@@ -217,7 +233,7 @@ PY
 if [[ $running -eq 1 ]]; then
     say "Restarting Flingport"
     "$BIN/fling" quit 2>/dev/null || true
-    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -u "$USER" -f "$DATA/fling_app.py" >/dev/null || break; sleep 0.5; done
+    for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -u "$(id -u)" -f "$DATA/fling_app.py" >/dev/null || break; sleep 0.5; done
     "$BIN/fling" tray || true
 fi
 
