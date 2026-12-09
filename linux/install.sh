@@ -143,6 +143,19 @@ if ! "$UV" pip install -q --python "$VPY" "${req[@]}"; then
     exit 1
 fi
 
+# PyQt6 from PyPI uses the system's graphics libraries: without one of them Flingport can't start
+cant_start=""
+if ! why="$("$VPY" -c 'import PyQt6.QtWidgets' 2>&1)"; then
+    cant_start="$(tail -n 1 <<< "$why")"
+    case $pm in
+        apt)    fix="sudo apt-get install python3-pyqt6 libegl1 libgl1 libxkbcommon0 libxcb-cursor0" ;;
+        pacman) fix="sudo pacman -S python-pyqt6" ;;
+        dnf)    fix="sudo dnf install python3-pyqt6" ;;
+        zypper) fix="sudo zypper install python3-PyQt6" ;;
+        *)      fix="install PyQt6 (Qt 6 with its graphics libraries) with your system's package manager" ;;
+    esac
+fi
+
 # ---------------------------------------------------------------- files
 say "Files"
 running=0
@@ -230,6 +243,14 @@ sys.exit(bad)
 PY
 
 # ---------------------------------------------------------------- start
+if [[ -n $cant_start ]]; then
+    echo
+    warn "The files are in place, but Flingport can't start yet: the system lacks a library."
+    note "$cant_start"
+    note "Install it and run this installer again:"
+    note "    $fix"
+    exit 3
+fi
 if [[ $running -eq 1 ]]; then
     say "Restarting Flingport"
     "$BIN/fling" quit 2>/dev/null || true

@@ -53,9 +53,17 @@ jobs:
           bash linux/make-run.sh "$PWD/dist"
           export HOME="$RUNNER_TEMP/home"; mkdir -p "$HOME"
           unset USER
-          for i in 1 2; do bash dist/Flingport-Setup-*-linux.run --no-system < /dev/null; done
+          setup() { bash dist/Flingport-Setup-*-linux.run --no-system < /dev/null 2>&1 | tee out.txt; return "${PIPESTATUS[0]}"; }
+          if ! ldconfig -p | grep -q libEGL.so.1; then        # a system without graphics libraries: it must say so
+            if setup; then echo "it says installed, but can't start"; exit 1; fi
+            grep -q "can't start yet" out.txt
+          fi
+          sudo apt-get update -q && sudo apt-get install -yq libegl1 libgl1 libxkbcommon0 libxcb-cursor0 libdbus-1-3 libfontconfig1
+          setup; setup
+          if grep -q "can install them later" out.txt; then echo "adb or scrcpy is missing"; exit 1; fi
           test -x "$HOME/.local/bin/fling"
-          "$HOME/.local/share/fling/venv/bin/python" -c 'import catt, lz4.block, PyQt6.QtCore'
+          cd "$HOME/.local/share/fling"
+          QT_QPA_PLATFORM=offscreen venv/bin/python -c 'import catt, lz4.block, fling_app; print(fling_app.VERSION)'
 
   android:
     runs-on: ubuntu-latest
