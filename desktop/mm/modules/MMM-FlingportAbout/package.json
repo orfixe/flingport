@@ -1,0 +1,7 @@
+{
+  "name": "mmm-flingportabout",
+  "version": "1.0.0",
+  "description": "What is on the TV, from Wikipedia: picture, what it is, a few sentences. Needs Flingport.",
+  "license": "MIT",
+  "flingport": {"permissions": ["state"], "hosts": ["en.wikipedia.org", "ru.wikipedia.org", "thumb.wikimedia.org", "upload.wikimedia.org"]}
+}

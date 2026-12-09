@@ -30,6 +30,15 @@ All are in `examples/`, unmodified, with their licence and a `SOURCE.md` (reposi
 | [MMM-WiFiPassword](https://github.com/TeraTech/MMM-WiFiPassword) | a QR code for guests to join the Wi-Fi. The labels "Network" and "Password" are English only | MIT | nothing |
 | [MMM-MCHF-Luna](https://github.com/FoggEyez/MMM-MCHF-Luna) | the Moon as it is lit now. English only, dark in the light theme too | MIT, NASA image | nothing |
 
+**What's on** (`MMM-FlingportAbout`, Flingport's own) sends the title of what plays on the TV to `en.wikipedia.org` or
+`ru.wikipedia.org`, only when you press its button. `{"auto": true}` looks up every title by itself.
+
+**Favourites for the TV** (`MMM-FlingportFavorites`, Flingport's own) has up to 12 tiles in its settings. `color` may be left out;
+a YouTube video shows its picture from `i.ytimg.com`:
+
+    {"items": [{"name": "YouTube", "url": "https://www.youtube.com/", "color": "#c4302b"},
+               {"name": "Big Buck Bunny", "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}]}
+
 **weather** sends the latitude and longitude from its settings to `api.open-meteo.com` every 10 minutes, and that server also sees
 your IP address. It does not find out where you are and does not take a city name: type the coordinates, rounded if you like.
 

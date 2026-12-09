@@ -1,0 +1,14 @@
+.fpabout { font-size: 13px; line-height: 1.35; text-align: left; color: var(--color-text, currentColor) }
+.fpabout-top { display: flex; align-items: flex-start }
+.fpabout-img { width: 84px; max-height: 126px; object-fit: cover; border-radius: 8px; margin-right: 10px; flex: none }
+.fpabout-text { flex: 1 1 0; min-width: 0 }
+.fpabout-name { font-size: 15px; font-weight: 600; color: var(--color-text-bright, currentColor); overflow-wrap: anywhere;
+                display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden }
+.fpabout-dim { font-size: 12px; color: var(--color-text-dimmed, currentColor) }
+.fpabout-some, .fpabout-all { margin-top: 4px; cursor: pointer; overflow-wrap: anywhere }
+.fpabout-some { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden }
+.fpabout-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 8px; min-height: 30px }
+.fpabout-key { font: inherit; border: 0; margin: 0; padding: 6px 12px; border-radius: 8px; cursor: pointer;
+               color: var(--color-text-bright, currentColor); background: var(--fpa-key) }
+.fpabout-key:focus { outline: none }
+.fpabout-key:focus-visible { outline: 2px solid var(--fpa-accent) }

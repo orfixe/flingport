@@ -85,10 +85,13 @@ final class WidgetsPanel {
     static WidgetCatalog.Entry start(Context c, String module) {
         String lang = L.english() ? "en" : "ru";
         if (!lang.equals(catalogLang)) {
-            String s = null;
-            try (InputStream in = c.getAssets().open("mm-modules/catalog.json")) { s = new String(WidgetStore.read(in, 1 << 20), java.nio.charset.StandardCharsets.UTF_8); }
-            catch (IOException ignored) {}
-            catalog = WidgetCatalog.read(s, lang);
+            Map<String, WidgetCatalog.Entry> all = new LinkedHashMap<>();
+            for (String file : new String[]{"catalog.json", "own.json"}) {
+                try (InputStream in = c.getAssets().open("mm-modules/" + file)) {
+                    all.putAll(WidgetCatalog.read(new String(WidgetStore.read(in, 1 << 20), java.nio.charset.StandardCharsets.UTF_8), lang));
+                } catch (IOException ignored) {}
+            }
+            catalog = all;
             catalogLang = lang;
         }
         return catalog.getOrDefault(module, WidgetCatalog.NONE);
@@ -420,10 +423,7 @@ final class WidgetsPanel {
 
     /** How Flingport calls a module it brings along; any other by its own name. */
     static String title(Context c, String module) {
-        switch (module) {                                              // Flingport's own are not in the catalogue
-            case "MMM-FlingportKeys": return L.t("Быстрые сцены");
-            case "MMM-FlingportClimate": return L.t("Климат");
-            default: { String t = start(c, module).title; return t == null ? module : t; }
-        }
+        String t = start(c, module).title;
+        return t == null ? module : t;
     }
 }
