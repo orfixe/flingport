@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 orfixe and the Fling port contributors
+# Checks macos/install.sh in a temporary home folder: a first install, an update, and updates that break in the
+# middle - the Flingport that was there must stay. Nothing is downloaded, started or installed outside that folder.
+# On a Mac the system's own tools do the work; elsewhere (Git Bash, Linux) the Mac-only ones are stand-ins.
+set -euo pipefail
+HERE="$(cd "$(dirname "$0")" && pwd)"
+T="$(mktemp -d)"
+trap 'rm -rf "$T"' EXIT
+mkdir -p "$T/home/.local/bin" "$T/bin" "$T/bad" "$T/rel"
+tr -d '\r' < "$HERE/install.sh" > "$T/install.sh"
+
+stub() { printf '#!/bin/sh\n%s\n' "$3" > "$1/$2"; chmod +x "$1/$2"; }
+stub "$T/bin" pkill 'exit 0'                              # never the Flingport that runs on this computer
+stub "$T/bin" security 'exit 0'
+stub "$T/bin" curl 'exit 22'                              # no network: catt can't be installed
+stub "$T/bin" uv 'exit 1'
+real=true
+if [ "$(uname)" != Darwin ]; then
+  real=false
+  stub "$T/bin" uname 'echo Darwin'
+  for c in codesign xattr; do stub "$T/bin" $c 'exit 0'; done
+  stub "$T/bin" shasum 'shift 2; exec sha256sum "$@"'
+  stub "$T/bin" plutil 'exit 1'
+fi
+stub "$T/bad" codesign 'echo "codesign: broken" >&2; exit 1'
+if $real; then cp /usr/bin/true "$T/rel/Fling"; else printf '#!/bin/sh\nexit 0\n' > "$T/rel/Fling"; fi
+
+plist() {
+  cat > "$T/rel/Info.plist" <<P
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict><key>CFBundleExecutable</key><string>Fling</string>
+<key>CFBundleIdentifier</key><string>app.fling.installcheck</string>
+<key>CFBundlePackageType</key><string>APPL</string><key>CFBundleShortVersionString</key><string>$1</string></dict></plist>
+P
+}
+run() {   # run <folders before PATH> [VAR=value…]
+  local path="$1:$T/bin:/usr/bin:/bin:/usr/sbin:/sbin"; shift
+  env -i HOME="$T/home" TMPDIR="${TMPDIR:-/tmp}" PATH="$path" FLING_PORT_FROM_DIR="$T/rel" FLING_PORT_NO_LAUNCH=1 "$@" \
+    bash "$T/install.sh" > "$T/out.txt" 2>&1
+}
+APP="$T/home/Applications/Flingport.app"
+n=0
+ok() { n=$((n + 1)); if ! eval "$2"; then echo "FAIL: $1"; cat "$T/out.txt"; exit 1; fi; echo "ok: $1"; }
+clean() { [ -z "$(find "$T/home/Applications" -name '.flingport-new*' 2>/dev/null)" ]; }
+
+plist 1.0.0
+ok "a first install, without catt" 'run "$T/bin" FLING_PORT_UNVERIFIED=1'
+ok "the app is there" 'grep -q 1.0.0 "$APP/Contents/Info.plist" && [ -x "$APP/Contents/MacOS/Fling" ]'
+ok "it says that catt is missing" 'grep -q "couldn.t be installed now" "$T/out.txt"'
+plist 1.1.0
+ok "signing fails: an error" '! run "$T/bad" FLING_PORT_UNVERIFIED=1'
+ok "the old app stays" 'grep -q 1.0.0 "$APP/Contents/Info.plist" && grep -q "still there" "$T/out.txt" && clean'
+# the old one is already moved away when the new one can't be put in its place
+stub "$T/bad" codesign 'exit 0'
+cat > "$T/bad/mv" <<M
+#!/bin/sh
+case "\$1" in *.flingport-new.*/Flingport.app) echo "mv: no space" >&2; exit 1 ;; esac
+exec /bin/mv "\$@"
+M
+chmod +x "$T/bad/mv"
+ok "the last step fails: an error" '! run "$T/bad" FLING_PORT_UNVERIFIED=1'
+ok "the old app is back" 'grep -q 1.0.0 "$APP/Contents/Info.plist" && [ -x "$APP/Contents/MacOS/Fling" ] && clean'
+ok "an unsigned release is refused" '! run "$T/bin" && grep -q "no signed file list" "$T/out.txt" && grep -q 1.0.0 "$APP/Contents/Info.plist"'
+ok "an update" 'run "$T/bin" FLING_PORT_UNVERIFIED=1 && grep -q 1.1.0 "$APP/Contents/Info.plist" && clean'
+if $real; then ok "its signature holds" 'codesign --verify --strict "$APP"'; fi
+echo "install.sh: $n checks"
