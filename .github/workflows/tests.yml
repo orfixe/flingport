@@ -36,6 +36,34 @@ jobs:
           rc=${PIPESTATUS[0]}
           echo "count=$(grep -oE '^Ran [0-9]+' ../pc.txt | grep -oE '[0-9]+')" >> "$GITHUB_OUTPUT"
           exit $rc
+      - name: The setup (install, update, updates that fail)
+        shell: pwsh
+        run: |
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) { choco install innosetup -y --no-progress }
+          powershell -NoProfile -ExecutionPolicy Bypass -File windows\setup-check.ps1
+          exit $LASTEXITCODE
+
+  linux-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Install and update from the .run, in a new home folder
+        run: |
+          bash linux/make-run.sh "$PWD/dist"
+          export HOME="$RUNNER_TEMP/home"; mkdir -p "$HOME"
+          unset USER
+          setup() { bash dist/Flingport-Setup-*-linux.run --no-system < /dev/null 2>&1 | tee out.txt; return "${PIPESTATUS[0]}"; }
+          if ! ldconfig -p | grep -q libEGL.so.1; then        # a system without graphics libraries: it must say so
+            if setup; then echo "it says installed, but can't start"; exit 1; fi
+            grep -q "can't start yet" out.txt
+          fi
+          sudo apt-get update -q && sudo apt-get install -yq libegl1 libgl1 libxkbcommon0 libxcb-cursor0 libdbus-1-3 libfontconfig1
+          setup; setup
+          if grep -q "can install them later" out.txt; then echo "adb or scrcpy is missing"; exit 1; fi
+          test -x "$HOME/.local/bin/fling"
+          cd "$HOME/.local/share/fling"
+          QT_QPA_PLATFORM=offscreen venv/bin/python -c 'import catt, lz4.block, fling_app; print(fling_app.VERSION)'
 
   android:
     runs-on: ubuntu-latest
@@ -63,6 +91,8 @@ jobs:
       count: ${{ steps.run.outputs.count }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: The installer (install, update, updates that fail)
+        run: bash macos/install-check.sh
       - name: Build
         run: ./macos/build.sh
       - name: Tests

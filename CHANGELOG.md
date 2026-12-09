@@ -18,6 +18,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ### Fixed
 - macOS: when the TV refused a connection for a moment after closing one, the remote hung for 15 seconds. It now tries again after a second.
 - Android and macOS: YouTube on a TV box that had slept showed the end of the video as the time. The time is now counted by YouTube's own clock, as on the PC since 0.10.11; until it is known, no time is shown. Android: −30 s / +30 s work then too.
+- Installers: an update that breaks in the middle no longer leaves you without Flingport.
+  - Windows: the version you had is put back and started again, and Flingport says that the update was not installed instead of trying it every day. A Flingport that hangs no longer holds the setup up. The setup writes a log, and the report for the developer includes it.
+  - macOS: the new app is put together and signed first and replaces the old one only then. Homebrew and minisign are no longer needed to check the signature. If catt can't be installed, Flingport still is.
+  - Linux: the installer works without curl if there is wget, and says what is wrong when a download fails.
 
 ## [0.10.11] - 2026-12-08
 
