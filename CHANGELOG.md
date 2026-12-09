@@ -10,6 +10,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.10.12] - 2026-12-09
+
+Not tried on a real TV or a live Mac: it was checked with tests.
+
 ### Added
 - Two more included widgets, on every platform:
   - What's on: a picture and a few sentences from Wikipedia about what plays on the TV. The title is sent to Wikipedia only when you press the button, unless you set `"auto": true` in the widget's settings.
