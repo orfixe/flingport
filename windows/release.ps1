@@ -79,8 +79,9 @@ try {
   # else (or with -MacFrom <tag>) the previous release's zip, as before.
   $macDone = $false
   if (-not $MacFrom) {
-    $runs = gh run list --repo orfixe/flingport --workflow macos-fling.yml --status success --limit 20 `
-      --json databaseId,headSha | ConvertFrom-Json
+    # not --status success: GitHub's filtered list can miss a finished run for many minutes
+    $runs = (gh run list --repo orfixe/flingport --workflow macos-fling.yml --limit 30 `
+      --json databaseId,headSha,conclusion | ConvertFrom-Json) | Where-Object { $_.conclusion -eq 'success' }
     foreach ($r in $runs) {
       git -C $Repo merge-base --is-ancestor $r.headSha HEAD 2>$null
       if ($LASTEXITCODE -ne 0) { continue }                         # not in this release
