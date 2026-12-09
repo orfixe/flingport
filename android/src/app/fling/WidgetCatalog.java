@@ -10,7 +10,7 @@ import java.util.Map;
 import java.util.Set;
 
 /** desktop/mm/modules/catalog.json: what the modules that come with Flingport are called and start with
- *  (bundled_start on the PC). Flingport's own modules are not in it. Plain Java: test/WidgetCheck.java. */
+ *  (bundled_start on the PC). Flingport's own are in own.json beside it. Plain Java: test/WidgetCheck.java. */
 final class WidgetCatalog {
     static final class Entry {
         String title;

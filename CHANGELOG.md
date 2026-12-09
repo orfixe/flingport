@@ -10,6 +10,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added
+- Two more included widgets, on every platform:
+  - What's on: a picture and a few sentences from Wikipedia about what plays on the TV. The title is sent to Wikipedia only when you press the button, unless you set `"auto": true` in the widget's settings.
+  - Favourites for the TV: tiles that open your videos and apps on the TV. YouTube videos show their picture. The links are in the widget's settings.
+
 ### Fixed
 - Android and macOS: YouTube on a TV box that had slept showed the end of the video as the time. The time is now counted by YouTube's own clock, as on the PC since 0.10.11; until it is known, no time is shown. Android: −30 s / +30 s work then too.
 

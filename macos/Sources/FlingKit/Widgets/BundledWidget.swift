@@ -3,7 +3,8 @@
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import Foundation
 
-/// A module that comes with Flingport, as modules/catalog.json describes it (the same file as on the PC).
+/// A module that comes with Flingport, as modules/catalog.json describes it
+/// (Flingport's own: modules/own.json; the same files as on the PC).
 public struct BundledWidget: Equatable, Sendable {
     public let title: String
     /// What its `config` starts with, a JSON object as text.
@@ -22,10 +23,6 @@ public struct BundledWidget: Equatable, Sendable {
         self.notNeeded = notNeeded
     }
 
-    /// Flingport's own modules are not in the catalogue, which lists other people's.
-    private static let own = ["MMM-FlingportKeys": ["en": "Quick keys", "ru": "Быстрые кнопки"],
-                              "MMM-FlingportClimate": ["en": "Climate", "ru": "Климат"]]
-
     /// By module name; `language`: "ru" or "en".
     public static func read(catalog: Data?, language: String) -> [String: BundledWidget] {
         func pick(_ any: Any?) -> Any? {
@@ -33,10 +30,6 @@ public struct BundledWidget: Equatable, Sendable {
             return o?[language] ?? o?["en"]
         }
         var out: [String: BundledWidget] = [:]
-        for (name, titles) in own {
-            out[name] = BundledWidget(title: titles[language] ?? titles["en"] ?? name, config: "{}", height: 0,
-                                      hosts: [], notNeeded: [])
-        }
         let root = catalog.flatMap { try? JSONSerialization.jsonObject(with: $0) } as? [String: Any]
         for m in root?["modules"] as? [[String: Any]] ?? [] {
             guard let name = m["module"] as? String else { continue }

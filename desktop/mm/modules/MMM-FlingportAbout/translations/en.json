@@ -1,0 +1,5 @@
+{
+  "ASK": "What is it?", "LOOKING": "Looking in Wikipedia…", "NONE": "Wikipedia has nothing with this title.",
+  "FAILED": "Wikipedia didn't answer.", "AGAIN": "Try again", "NEXT": "Not this one", "IDLE": "When something plays on the TV, you can look it up here.",
+  "SOURCE": "Wikipedia, CC BY-SA 4.0", "ONLY": "This module works in Flingport."
+}

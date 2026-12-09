@@ -246,9 +246,13 @@ struct BehindBoxTests {
         v.set(c, 20)
         for _ in 0..<500 where keys.pressed.count < 2 { await Task.yield() }
         v.set(c, 9)
-        for _ in 0..<2000 { await Task.yield() }
-        let ups = keys.pressed.filter { $0 == "KEY_VOLUP" }.count, downs = keys.pressed.filter { $0 == "KEY_VOLDOWN" }.count
-        #expect(11 + ups - downs == 9, "ends at the newest level: \(keys.pressed)")
+        var level: Int {
+            11 + keys.pressed.filter { $0 == "KEY_VOLUP" }.count - keys.pressed.filter { $0 == "KEY_VOLDOWN" }.count
+        }
+        // by the clock: on a busy Mac a number of yields was over before the keys were
+        for _ in 0..<500 where level != 9 { try? await Task.sleep(nanoseconds: 10_000_000) }
+        try? await Task.sleep(nanoseconds: 50_000_000)
+        #expect(level == 9, "ends at the newest level and stays: \(keys.pressed)")
 
         // − 🔇 + are the Samsung's own keys
         keys.pressed.removeAll()

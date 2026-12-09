@@ -215,8 +215,7 @@ struct WidgetLibraryTests {
         let demo = try #require(ru["MMM-Demo"])
         #expect(demo == BundledWidget(title: "Демо", config: #"{"a":2}"#, height: 120, hosts: ["api.example.com"],
                                       notNeeded: ["b.example.com"]))
-        #expect(ru["MMM-FlingportClimate"]?.title == "Климат")
-        #expect(BundledWidget.read(catalog: nil, language: "en")["MMM-FlingportKeys"]?.title == "Quick keys")
+        #expect(BundledWidget.read(catalog: nil, language: "en").isEmpty)
 
         let root = FakeModule.tempFolder()
         defer { try? FileManager.default.removeItem(at: root) }

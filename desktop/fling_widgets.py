@@ -582,12 +582,13 @@ def bundled() -> list[str]:
 
 
 def bundled_start(path: str, lang: str) -> dict:
-    """The settings a bundled module starts with (modules/catalog.json), the hosts it needs and those it
+    """The settings a bundled module starts with (modules/catalog.json; Flingport's own: own.json), the hosts it needs and those it
     names but works without; {} for any other folder."""
     if path not in bundled():
         return {}
     try:
-        with open(os.path.join(assets(), "modules", "catalog.json"), encoding="utf-8") as f:
+        own = os.path.basename(path).startswith("MMM-Flingport")
+        with open(os.path.join(assets(), "modules", "own.json" if own else "catalog.json"), encoding="utf-8") as f:
             m = next(m for m in json.load(f)["modules"] if m["module"] == os.path.basename(path))
         return {"config": m["config"].get(lang) or m["config"].get("en") or {}, "height": m.get("height", 0),
                 "hosts": m.get("hosts", []), "skip": m.get("hostsNotNeeded", [])}
