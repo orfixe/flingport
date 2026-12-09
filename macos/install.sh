@@ -41,12 +41,35 @@ if [ -z "${FLING_PORT_APP:-}" ] && [ ! -e "$APP" ] && [ -d "$OLD_APP" ]; then
 fi
 # The release public key (minisign, Ed25519) — the same as SECURITY.md and security/fling-release.pub.
 RELEASE_KEY="RWRm6sdJduEyJc2SZt5ee5tDKKaWvAoJcDttUeHJh1wve7upw8c0p5AJ"
+MINISIGN_URL="https://github.com/jedisct1/minisign/releases/download/2.0.1/minisign-2.0.1-macos.zip"
+MINISIGN_SHA256="ee31659a00637be255009ebfe056a3cd99d7fce08bc4e48dfdabf7e89c95aea6"
 RECORD="$HOME/Library/Application Support/Fling Port/install.plist"
 
 uname | grep -q Darwin || { echo "Run this on a Mac."; exit 1; }
 
 TMP="$(mktemp -d)"
-trap 'rm -rf "$TMP"' EXIT
+NEW="" OLD_COPY="" DONE=false
+# Whatever goes wrong, the Flingport that was installed stays (or comes back), and it is said.
+finish() {
+  local rc=$?
+  trap - EXIT
+  if [ "$DONE" != true ]; then
+    if [ -n "$OLD_COPY" ] && [ -d "$OLD_COPY" ]; then
+      rm -rf "$APP"; mv "$OLD_COPY" "$APP"
+      [ ! -f "$TMP/install.plist.old" ] || cp -p "$TMP/install.plist.old" "$RECORD"
+    fi
+    if [ "$rc" -ne 0 ] && [ -d "$APP" ]; then echo "The Flingport you had is still there: $APP"; fi
+  fi
+  [ -z "$NEW" ] || rm -rf "$NEW"
+  rm -rf "$TMP"
+  exit "$rc"
+}
+trap finish EXIT
+trap 'exit 130' INT TERM HUP
+trap 'echo ""; echo "The installation stopped at line $LINENO: $BASH_COMMAND"; echo "Please report it with the text above: https://github.com/orfixe/flingport/issues"' ERR
+
+# connections break: a few tries each
+fetch() { curl -fsSL --retry 3 --connect-timeout 20 "$1" -o "$2"; }
 
 refuse() {
   echo ""
@@ -71,14 +94,14 @@ else
   if [ "$TAG" = latest ]; then BASE="https://github.com/$REPO/releases/latest/download"
   else BASE="https://github.com/$REPO/releases/download/$TAG"; fi
   # Public repository: plain HTTPS. Private: gh. Raw Mach-O + plist (older releases), else the zip.
-  if curl -fsSL "$BASE/Fling" -o "$TMP/Fling" && curl -fsSL "$BASE/Info.plist" -o "$TMP/Info.plist"; then
-    curl -fsSL "$BASE/SHA256SUMS.txt" -o "$TMP/SHA256SUMS.txt" || true
-    curl -fsSL "$BASE/SHA256SUMS.txt.minisig" -o "$TMP/SHA256SUMS.txt.minisig" || true
-  elif rm -f "$TMP/Fling" "$TMP/Info.plist" && { curl -fsSL "$BASE/Flingport.app.zip" -o "$TMP/Flingport.app.zip" \
-         || { rm -f "$TMP/Flingport.app.zip"; curl -fsSL "$BASE/Fling.app.zip" -o "$TMP/Fling.app.zip"; }; }; then
+  if fetch "$BASE/Fling" "$TMP/Fling" && fetch "$BASE/Info.plist" "$TMP/Info.plist"; then
+    fetch "$BASE/SHA256SUMS.txt" "$TMP/SHA256SUMS.txt" || true
+    fetch "$BASE/SHA256SUMS.txt.minisig" "$TMP/SHA256SUMS.txt.minisig" || true
+  elif rm -f "$TMP/Fling" "$TMP/Info.plist" && { fetch "$BASE/Flingport.app.zip" "$TMP/Flingport.app.zip" \
+         || { rm -f "$TMP/Flingport.app.zip"; fetch "$BASE/Fling.app.zip" "$TMP/Fling.app.zip"; }; }; then
     # newer releases ship the app only as a zip: Flingport.app.zip (until 0.8.9 Fling.app.zip)
-    curl -fsSL "$BASE/SHA256SUMS.txt" -o "$TMP/SHA256SUMS.txt" || true
-    curl -fsSL "$BASE/SHA256SUMS.txt.minisig" -o "$TMP/SHA256SUMS.txt.minisig" || true
+    fetch "$BASE/SHA256SUMS.txt" "$TMP/SHA256SUMS.txt" || true
+    fetch "$BASE/SHA256SUMS.txt.minisig" "$TMP/SHA256SUMS.txt.minisig" || true
   elif ! command -v gh >/dev/null; then
     echo "Could not download $BASE/Fling. If the repository is private, install GitHub CLI"
     echo "(https://cli.github.com/), run: gh auth login, and try again."
@@ -130,8 +153,20 @@ else
     echo "==> Installing minisign (the signature checker) with Homebrew"
     brew install minisign >/dev/null || true
   fi
-  if command -v minisign >/dev/null; then
-    OUT="$(minisign -V -m "$TMP/SHA256SUMS.txt" -x "$TMP/SHA256SUMS.txt.minisig" -P "$RELEASE_KEY" 2>&1)" \
+  MINISIGN="$(command -v minisign || true)"
+  if [ -z "$MINISIGN" ] && ! installed_verifier >/dev/null; then
+    # no Homebrew either: minisign's own build for macOS, this exact file only, not kept
+    echo "==> Getting minisign (the signature checker)"
+    if fetch "$MINISIGN_URL" "$TMP/minisign.zip" \
+       && [ "$(shasum -a 256 "$TMP/minisign.zip" | awk '{print $1}')" = "$MINISIGN_SHA256" ] \
+       && ditto -x -k "$TMP/minisign.zip" "$TMP/minisign"; then
+      MINISIGN="$(find "$TMP/minisign" -type f -name minisign -print -quit)"
+      [ -z "$MINISIGN" ] || chmod +x "$MINISIGN"
+      "$MINISIGN" -v >/dev/null 2>&1 || MINISIGN=""
+    fi
+  fi
+  if [ -n "$MINISIGN" ]; then
+    OUT="$("$MINISIGN" -V -m "$TMP/SHA256SUMS.txt" -x "$TMP/SHA256SUMS.txt.minisig" -P "$RELEASE_KEY" 2>&1)" \
       || refuse "SHA256SUMS.txt is not signed with the Fling release key (minisign: ${OUT##*$'\n'})."
     TC="$(printf '%s\n' "$OUT" | sed -n 's/^Trusted comment: //p')"
     case "$TC" in fling-release*) ;; *) refuse "the signed list is not a Flingport release list ($TC)." ;; esac
@@ -142,8 +177,8 @@ else
     VERSION="$(printf '%s\n' "$OUT" | sed -n 's/^OK version=//p')"
   else
     echo ""
-    echo "Can't check the release signature: minisign is not installed."
-    echo "Install it (brew install minisign — https://jedisct1.github.io/minisign/) and run this again."
+    echo "Can't check the release signature: minisign is not installed and couldn't be downloaded."
+    echo "Try again later, or install it (brew install minisign — https://jedisct1.github.io/minisign/) and run this again."
     exit 1
   fi
   # each downloaded file must be on the signed list with the same SHA-256
@@ -173,11 +208,11 @@ if [ -f "$ZIP" ]; then
   echo "==> Unpacking zip (still assembled + re-signed locally)"
   ditto -x -k "$ZIP" "$TMP/unpacked"
   # the app's own files: the widget page, the TV keyboard and helper, the browser extension
-  RES="$(find "$TMP/unpacked" -type d -path '*.app/Contents/Resources' | head -1)"
+  RES="$(find "$TMP/unpacked" -type d -path '*.app/Contents/Resources' -print -quit)"
 fi
 if [ ! -f "$TMP/Fling" ]; then
-  BIN="$(find "$TMP/unpacked" -type f -path '*/Contents/MacOS/Fling' | head -1)"
-  PLIST="$(find "$TMP/unpacked" -type f -path '*/Contents/Info.plist' | head -1)"
+  BIN="$(find "$TMP/unpacked" -type f -path '*/Contents/MacOS/Fling' -print -quit)"
+  PLIST="$(find "$TMP/unpacked" -type f -path '*/Contents/Info.plist' -print -quit)"
   cp "$BIN" "$TMP/Fling"
   cp "$PLIST" "$TMP/Info.plist"
 fi
@@ -190,17 +225,17 @@ xattr -cr "$TMP/Fling" "$TMP/Info.plist" 2>/dev/null || true
 # ---------------------------------------------------------------- install
 echo "==> Installing to $APP"
 mkdir -p "$(dirname "$APP")"
-# only the copy being replaced
-pkill -f "$APP/Contents/MacOS/Fling" 2>/dev/null || true
-rm -rf "$APP"
-mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-[ -z "${RES:-}" ] || cp -R "$RES/." "$APP/Contents/Resources/"
-rm -f "$APP/Contents/Resources/install-receipt.plist"     # only this script writes it, below
-mv "$TMP/Fling" "$APP/Contents/MacOS/Fling"
-mv "$TMP/Info.plist" "$APP/Contents/Info.plist"
+# The new one is put together and signed beside the old one, which is replaced only when all of that worked.
+NEW="$(mktemp -d "$(dirname "$APP")/.flingport-new.XXXXXX")"
+B="$NEW/$(basename "$APP")"
+mkdir -p "$B/Contents/MacOS" "$B/Contents/Resources"
+[ -z "${RES:-}" ] || cp -R "$RES/." "$B/Contents/Resources/"
+rm -f "$B/Contents/Resources/install-receipt.plist"       # only this script writes it, below
+mv "$TMP/Fling" "$B/Contents/MacOS/Fling"
+mv "$TMP/Info.plist" "$B/Contents/Info.plist"
 if [ "$VERIFIED" = true ]; then
   # sealed by the signature below; tells Flingport's guard to enforce (SECURITY.md)
-  cat > "$APP/Contents/Resources/install-receipt.plist" <<EOF
+  cat > "$B/Contents/Resources/install-receipt.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
@@ -230,9 +265,18 @@ EOF
 # changes with every build, so macOS asks for the TV key again each time).
 SIGN_ID="$(security find-identity -p codesigning 2>/dev/null | awk '/"Fling Local"/ {print $2; exit}')"
 SIGN_ID="${SIGN_ID:--}"
-codesign --force --deep --options runtime --entitlements "$TMP/Fling.entitlements" -s "$SIGN_ID" "$APP"
-xattr -cr "$APP" 2>/dev/null || true
-codesign --verify --strict "$APP"
+codesign --force --deep --options runtime --entitlements "$TMP/Fling.entitlements" -s "$SIGN_ID" "$B"
+xattr -cr "$B" 2>/dev/null || true
+codesign --verify --strict "$B"
+
+# only the copy being replaced
+pkill -f "$APP/Contents/MacOS/Fling" 2>/dev/null || true
+[ ! -f "$RECORD" ] || cp -p "$RECORD" "$TMP/install.plist.old"
+if [ -e "$APP" ]; then
+  mv "$APP" "$NEW/old.app"
+  OLD_COPY="$NEW/old.app"
+fi
+mv "$B" "$APP"
 
 # The hash of the signed program, outside the bundle (a sealed file can't hold the hash of
 # what seals it). Flingport compares it at every start.
@@ -252,16 +296,20 @@ EOF
 else
   rm -f "$RECORD"   # a record of an earlier verified install would not match this one
 fi
+DONE=true           # what comes now can be done later from Flingport itself
 
-if [ ! -x "$HOME/.local/bin/catt" ] && ! command -v catt >/dev/null 2>&1; then
-  if [ ! -x "$HOME/.local/bin/uv" ] && ! command -v uv >/dev/null 2>&1; then
+install_catt() {
+  local uv
+  uv="$(command -v uv || echo "$HOME/.local/bin/uv")"
+  if [ ! -x "$uv" ]; then
     echo "==> Installing uv"
-    curl -fsSL https://astral.sh/uv/install.sh -o "$TMP/uv-install.sh"
-    sh "$TMP/uv-install.sh"
+    fetch https://astral.sh/uv/install.sh "$TMP/uv-install.sh" && sh "$TMP/uv-install.sh" || return 1
   fi
   echo "==> Installing catt (Cast engine)"
-  UV_BIN="$(command -v uv || echo "$HOME/.local/bin/uv")"
-  "$UV_BIN" tool install catt
+  "$uv" tool install catt
+}
+if [ ! -x "$HOME/.local/bin/catt" ] && ! command -v catt >/dev/null 2>&1; then
+  install_catt || echo "catt couldn't be installed now. Flingport works as a remote; to cast, install it later in Flingport: Tools."
 fi
 
 if [ "${FLING_PORT_NO_LAUNCH:-}" != 1 ]; then

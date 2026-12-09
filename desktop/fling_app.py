@@ -3596,6 +3596,8 @@ EN_PHRASES += [   # updates (fling_update)
     ("Новая версия Flingport %s: Настройки → О программе.", "Flingport %s is available — Settings → About."),
     ("Обновление Flingport не скачалось: ", "The Flingport update didn't download: "),
     ("Обновление до %s, Flingport перезапустится.", "Updating to %s, Flingport will restart."),
+    ("Обновление до %s не установилось, работает прежняя версия. Повторить: Настройки → О программе.",
+     "The update to %s wasn't installed, the version you had is running. Try again: Settings → About."),
     ("Установить", "Install"), ("Установить сейчас", "Install now"), ("Скачать", "Download"),
     ("Пропустить эту версию", "Skip this version"), ("пропущена", "skipped"), ("Что нового", "What's new"),
     ("Проверять обновления автоматически", "Check for updates automatically"),
