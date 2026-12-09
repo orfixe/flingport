@@ -696,3 +696,20 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
     #expect(ATVLog.underTests)
     #expect(!ATVLog.defaultURL.path.contains("/Library/Logs/"))
 }
+
+@Suite struct RefusedConnectionTests {
+    /// Upstream #27: a TV that refuses connections for a moment cost 15 s.
+    @Test func aRefusedConnectionFailsAtOnce() async {
+        let c = ATVFramedConnection(host: "127.0.0.1", port: 1, identity: nil)      // nothing listens there
+        let began = Date()
+        do {
+            try await c.start(timeout: 15)
+            Issue.record("connected to nothing")
+        } catch ATVError.connectionFailed {
+        } catch {
+            Issue.record("\(error)")
+        }
+        #expect(Date().timeIntervalSince(began) < 10)
+        #expect(!ATVReconnector.givesUp(after: ATVError.connectionFailed("refused")))      // tried again soon
+    }
+}
