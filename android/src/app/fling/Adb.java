@@ -351,7 +351,9 @@ final class Adb {
     /** The shell command whose output nowPlayingFrom reads. */
     static final String NOW_PLAYING = "dumpsys media_session; echo __UP__; cat /proc/uptime";
 
-    Cast.Status nowPlayingFrom(String raw) throws Exception {
+    private static final AppClocks CLOCKS = new AppClocks();
+
+    Cast.Status nowPlayingFrom(String host, String raw) throws Exception {
         int cut = raw.indexOf("__UP__");
         if (cut < 0) throw new IOException("no output");
         double uptimeMs = Double.parseDouble(raw.substring(cut + 6).trim().split("\\s+")[0]) * 1000;
@@ -393,10 +395,7 @@ final class Adb {
         if (best == null || bestRank >= 99) { s.state = "IDLE"; return s; }
         int st = (int) best.get("st");
         s.state = st == 3 ? "PLAYING" : st == 6 ? "BUFFERING" : "PAUSED";
-        double pos = (long) best.get("pos") / 1000.0;
-        if (st == 3) pos += Math.max(0, uptimeMs - (long) best.get("upd")) / 1000.0 * (double) best.get("speed");
-        s.elapsed = pos;
-        s.updatedAt = SystemClock.elapsedRealtime();
+        long seen = SystemClock.elapsedRealtime();                     // before the lookup, which can take seconds
         s.title = (String) best.get("title");
         s.appId = (String) best.get("pkg");
         String artist = (String) best.get("artist");
@@ -407,6 +406,11 @@ final class Adb {
             s.imageUrl = "https://img.youtube.com/vi/" + look[0] + "/hqdefault.jpg";
             if (look[1] != null) s.duration = Double.parseDouble(look[1]);
         }
+        double pos = CLOCKS.position(host, s.appId, (long) best.get("pos"), (long) best.get("upd"), (double) best.get("speed"),
+                uptimeMs, s.duration * 1000, st == 3, seen);
+        s.noTime = Double.isNaN(pos);
+        s.elapsed = s.noTime ? 0 : pos / 1000;
+        s.updatedAt = seen;
         return s;
     }
 
