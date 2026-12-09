@@ -16,6 +16,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - PC: an AI for what the line doesn't understand, if you connect one: Claude, OpenRouter, or your own server (LM Studio, Ollama, llama.cpp, vLLM). Flingport has no AI inside. [Guide](docs/ai.md).
 - PC: other programs with an AI (Claude Desktop, Claude Code, Cursor, LM Studio) can control the TV over MCP, if you allow it.
 - PC: a click on the time shows what is left or the whole length.
+### Fixed
+- Android and macOS: YouTube on a TV box that had slept showed the end of the video as the time. The time is now counted by YouTube's own clock, as on the PC since 0.10.11; until it is known, no time is shown. Android: −30 s / +30 s work then too.
 
 ## [0.10.11] - 2026-12-08
 
