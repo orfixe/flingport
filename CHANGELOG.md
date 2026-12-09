@@ -16,6 +16,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
   - Favourites for the TV: tiles that open your videos and apps on the TV. YouTube videos show their picture. The links are in the widget's settings.
 
 ### Fixed
+- macOS: when the TV refused a connection for a moment after closing one, the remote hung for 15 seconds. It now tries again after a second.
 - Android and macOS: YouTube on a TV box that had slept showed the end of the video as the time. The time is now counted by YouTube's own clock, as on the PC since 0.10.11; until it is known, no time is shown. Android: −30 s / +30 s work then too.
 
 ## [0.10.11] - 2026-12-08
