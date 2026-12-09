@@ -30,6 +30,15 @@
 | [MMM-WiFiPassword](https://github.com/TeraTech/MMM-WiFiPassword) | QR-код, чтобы гости подключились к Wi-Fi. Подписи «Network» и «Password» только на английском | MIT | ничего |
 | [MMM-MCHF-Luna](https://github.com/FoggEyez/MMM-MCHF-Luna) | как сейчас освещена Луна. Только на английском, тёмный и в светлой теме | MIT, снимок NASA | ничего |
 
+**Что это за фильм** (`MMM-FlingportAbout`, виджет самого Flingport) отправляет название того, что играет на ТВ, на
+`ru.wikipedia.org` или `en.wikipedia.org`, только когда вы нажмёте кнопку. С `{"auto": true}` он ищет каждое название сам.
+
+**Избранное для ТВ** (`MMM-FlingportFavorites`, виджет самого Flingport): до 12 плиток в настройках. `color` можно не указывать;
+у видео с YouTube видна его картинка с `i.ytimg.com`:
+
+    {"items": [{"name": "YouTube", "url": "https://www.youtube.com/", "color": "#c4302b"},
+               {"name": "Big Buck Bunny", "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}]}
+
 **weather** каждые 10 минут отправляет широту и долготу из своих настроек на `api.open-meteo.com`; этот сервер видит и ваш
 IP-адрес. Сам модуль не определяет, где вы, и не принимает название города: впишите координаты, можно округлённые.
 

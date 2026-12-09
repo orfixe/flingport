@@ -31,7 +31,8 @@ import fling_widgets as W
 F = None          # the fling_app module (bind)
 
 NAMES = {"MMM-FlingportKeys": ("Быстрые кнопки", "Quick keys"),
-         "MMM-FlingportClimate": ("Климат", "Climate"), "weather": ("Погода", "Weather"),
+         "MMM-FlingportClimate": ("Климат", "Climate"), "MMM-FlingportAbout": ("Что это за фильм", "What's on"),
+         "MMM-FlingportFavorites": ("Избранное для ТВ", "Favourites for the TV"), "weather": ("Погода", "Weather"),
          "MMM-APOD": ("Астрофото дня", "Astronomy picture of the day"), "MMM-SolarPicture": ("Солнце сейчас", "The Sun now"),
          "MMM-WiFiPassword": ("Wi-Fi для гостей", "Wi-Fi for guests"), "MMM-MCHF-Luna": ("Луна сейчас", "The Moon now")}
 PERMISSION_TEXT = {

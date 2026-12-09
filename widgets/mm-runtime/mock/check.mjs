@@ -79,6 +79,7 @@ for (const c of JSON.parse(readFileSync(list, "utf8"))) {
 		await send("Page.enable");
 		await send("Emulation.setDeviceMetricsOverride", { width: 320, height: 300, deviceScaleFactor: 2, mobile: false });
 		const q = new URLSearchParams({ module: c.module, config: JSON.stringify(c.config || {}), lang: c.lang || "en", motion: String(c.motion ?? 1), dark: String(dark) });
+		if (c.title !== undefined) q.set("title", c.title);
 		await send("Page.navigate", { url: `${base}/index.html?${q}` });
 		await sleep(c.wait || 2500);
 		const read = async (expression) => (await send("Runtime.evaluate", { expression, returnByValue: true, awaitPromise: true })).result.value;
