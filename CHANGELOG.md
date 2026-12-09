@@ -21,7 +21,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Installers: an update that breaks in the middle no longer leaves you without Flingport.
   - Windows: the version you had is put back and started again, and Flingport says that the update was not installed instead of trying it every day. A Flingport that hangs no longer holds the setup up. The setup writes a log, and the report for the developer includes it.
   - macOS: the new app is put together and signed first and replaces the old one only then. Homebrew and minisign are no longer needed to check the signature. If catt can't be installed, Flingport still is.
-  - Linux: the installer works without curl if there is wget, and says what is wrong when a download fails.
+  - Linux: the installer works without curl if there is wget, and says what is wrong when a download fails or the system lacks a library Flingport needs.
 
 ## [0.10.11] - 2026-12-08
 
