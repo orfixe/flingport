@@ -39,6 +39,7 @@ API = f"https://api.github.com/repos/{REPO}/releases/latest"
 WEB = f"https://github.com/{REPO}"
 DIR = os.path.join(P.DATA, "updates")
 CHECK_EVERY = 20 * 3600
+SETUP_LOG = os.path.join(os.path.dirname(P.LOG), "setup.log")     # the last update's; goes into the report
 
 
 def ver(s: str) -> tuple:
@@ -246,8 +247,22 @@ class Updater(QObject):
         return P.IS_WIN and P.FROZEN and _guard() is not None
 
     def start(self):
+        self._last_install()
         QTimer.singleShot(90_000, self._maybe)
         self._tick.start(3 * 3600 * 1000)
+
+    def _last_install(self):
+        """The setup that closed the last Flingport: this is the new one, or the old one again."""
+        v = self.conf.pop("upd_installing", None)
+        if not v:
+            return
+        if ver(self.F.VERSION) >= ver(v):
+            self.conf.pop("upd_failed", None)
+        else:
+            print(f"update: {v} was not installed, see {SETUP_LOG}", flush=True)
+            self.conf["upd_failed"] = v          # not by itself again: it would close Flingport every day
+            self.notify(self.F.tr("Обновление до %s не установилось, работает прежняя версия. Повторить: Настройки → О программе.") % v)
+        self._save()
 
     def _maybe(self):
         if self.conf.get("upd_check", True) and time.time() - float(self.conf.get("upd_checked", 0)) > CHECK_EVERY:
@@ -288,6 +303,8 @@ class Updater(QObject):
         self.status.emit("found")
         if not manual and rel["version"] == self.conf.get("upd_skip"):
             return                              # skipped: Settings still shows it, nothing else
+        if not manual and rel["version"] == self.conf.get("upd_failed"):
+            return                              # it was said when it failed; Settings has the button
         if self.can_install() and self.conf.get("upd_auto", True) and not manual:
             self.download(rel)
         elif not manual:
@@ -385,12 +402,16 @@ class Updater(QObject):
         except Exception as e:
             print("update: remote close:", e, flush=True)
         print(f"update: stopped {P.kill_helpers()} helper(s)", flush=True)
+        self.conf["upd_installing"] = v
+        self._save()
         try:
             # per-user setup: no UAC; it closes this Flingport and, with /relaunch=1, starts the new one
-            setup = subprocess.Popen([path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/relaunch=1"],
+            setup = subprocess.Popen([path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/relaunch=1", f"/LOG={SETUP_LOG}"],
                                      close_fds=True, creationflags=0x00000008 | 0x00000200)   # detached
         except OSError as e:
             P.UPDATING = False
+            self.conf.pop("upd_installing", None)
+            self._save()
             if pause:
                 getattr(self.state, "resume_polling", lambda: None)()
             self.status.emit("error:" + str(e))
