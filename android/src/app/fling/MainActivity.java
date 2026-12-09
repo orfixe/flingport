@@ -741,7 +741,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 int ti = out.indexOf("__TOP__"), vi = out.indexOf("__VOL__");
                 if (ti < 0 || vi < ti) throw new java.io.IOException("no output");
                 if (wifiCheck) wifiDebugChecked.add(h);
-                r = adb.nowPlayingFrom(out.substring(0, ti));
+                r = adb.nowPlayingFrom(h, out.substring(0, ti));
                 java.util.regex.Matcher tm = TOP_APP.matcher(out.substring(ti, vi));
                 if (tm.find()) top = tm.group(1);
                 java.util.regex.Matcher vm = VOL.matcher(out.substring(vi));
@@ -2639,6 +2639,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void seek(int s) {
         Cast.Status v = view();
         if (v == null) return;
+        if (v.noTime) {                                              // from where isn't known: presses, not a second
+            if (!paired() && !adbOk()) { showError(L.t("Перемотка этого видео работает только после «Связать с ТВ» — кнопка ниже.")); return; }
+            seekKeys(Math.round(s / 10f), v.playing());
+            return;
+        }
         double target = Math.max(0, v.elapsedNow() + s);
         if (v.duration > 0) target = Math.min(target, v.duration);
         seekTo(target);
@@ -2703,10 +2708,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void copyLink() {
         Cast.Status v = view();
         if (v == null || v.contentId == null) return;
-        String url = "https://youtu.be/" + v.contentId + "?t=" + (int) v.elapsedNow();
+        String url = "https://youtu.be/" + v.contentId + (v.noTime ? "" : "?t=" + (int) v.elapsedNow());
         android.content.ClipboardManager cb = getSystemService(android.content.ClipboardManager.class);
         if (cb != null) cb.setPrimaryClip(android.content.ClipData.newPlainText("YouTube", url));
-        say(L.t("Ссылка с текущим моментом скопирована."));
+        say(L.t(v.noTime ? "Ссылка скопирована." : "Ссылка с текущим моментом скопирована."));
     }
 
     private static String speedLabel(double r) {
@@ -5080,6 +5085,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void updateTimes() {
         final Cast.Status st = view();
         if (st == null) return;
+        if (st.noTime) { nowEl.setText(""); nowRem.setText(""); nowProg.set(0); return; }      // no dead 0:00
         double el = st.elapsedNow(), d = st.duration;
         nowEl.setText(clock(el));
         nowRem.setText(d > 0 && d > el ? "−" + clock(d - el) : "");
@@ -5190,7 +5196,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             xLink.setVisibility(ytId ? View.VISIBLE : View.GONE);
             boolean ytLinked = ytOnTv(st) && ytExact();
             xSpeed.setVisibility((ours && !ytApp) || ytLinked ? View.VISIBLE : View.GONE);   // a media receiver, or YouTube over Lounge
-            nowProg.setEnabled(st.duration > 0 && (!ytOnTv(st) || ytLinked));   // YouTube without its code: ±30 s keys only
+            nowProg.setEnabled(st.duration > 0 && (ytLinked || !ytOnTv(st) && !st.noTime));   // YouTube without its code: ±30 s keys only
             xSpeed.setText(speedLabel(st.rate));
             xRestart.setVisibility(ours && st.duration > 0 ? View.VISIBLE : View.GONE);
 
