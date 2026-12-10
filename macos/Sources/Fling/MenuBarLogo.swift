@@ -12,7 +12,20 @@ import FlingKit
 enum MenuBarLogo {
     enum Look: Equatable { case normal, unchecked, casting, unreachable }
 
-    static func image(_ look: Look) -> NSImage {
+    /// Frames of the "signal" animation (as the PC tray, desktop/fling_app.py): 0…2 light one wave
+    /// dot each, far to near; 3 dims them and swells the dot in the TV. nil: the still logo.
+    static let frames = 4
+    private static var cache: [String: NSImage] = [:]
+
+    @MainActor static func image(_ look: Look, frame: Int? = nil) -> NSImage {
+        let key = "\(look)-\(frame ?? -1)"
+        if let img = cache[key] { return img }
+        let img = draw(look, frame: frame)
+        cache[key] = img
+        return img
+    }
+
+    private static func draw(_ look: Look, frame: Int?) -> NSImage {
         let size = NSSize(width: 18, height: 18)
         let img = NSImage(size: size, flipped: true) { _ in
             // the 64-unit grid of the PC logo; its drawing (x 11…53, y 10…53) centred in 18 pt
@@ -22,23 +35,26 @@ enum MenuBarLogo {
                 let c = p(x, y)
                 return NSBezierPath(ovalIn: NSRect(x: c.x - r * k, y: c.y - r * k, width: 2 * r * k, height: 2 * r * k))
             }
-            let ink = look == .unchecked ? NSColor.labelColor.withAlphaComponent(0.45) : NSColor.labelColor
+            // dimmed until the TV answers, and while it doesn't (the PC's grey body)
+            let ink = look == .unchecked || look == .unreachable ? NSColor.labelColor.withAlphaComponent(0.45) : NSColor.labelColor
             ink.setStroke()
             let o = p(13, 26)
             let tv = NSBezierPath(roundedRect: NSRect(x: o.x, y: o.y, width: 38 * k, height: 25 * k),
                                   xRadius: 6 * k, yRadius: 6 * k)
             tv.lineWidth = 4 * k
             tv.stroke()
-            for (x, y, r, a) in [(16.5, 12.5, 2.4, 0.55), (23.5, 16.0, 3.0, 0.75), (30.5, 21.5, 3.6, 1.0)] as [(CGFloat, CGFloat, CGFloat, CGFloat)] {
-                ink.withAlphaComponent(ink.alphaComponent * a).setFill()
-                oval(x, y, r).fill()
+            for (i, (x, y, r, a)) in ([(16.5, 12.5, 2.4, 0.55), (23.5, 16.0, 3.0, 0.75), (30.5, 21.5, 3.6, 0.9)] as [(CGFloat, CGFloat, CGFloat, CGFloat)]).enumerated() {
+                let lit = frame == i
+                let alpha = frame == nil ? a : lit ? 1 : 0.27
+                ink.withAlphaComponent(ink.alphaComponent * alpha).setFill()
+                oval(x, y, lit ? r + 1.25 : r).fill()
             }
             switch look {
             case .casting: NSColor.systemGreen.setFill()
             case .unreachable: NSColor.systemRed.setFill()
             default: ink.setFill()
             }
-            oval(37.5, 35, 6.5).fill()
+            oval(37.5, 35, frame == 3 ? 8 : 6.5).fill()
             return true
         }
         // one colour: macOS tints it for light / dark bars; the coloured dots need it off
