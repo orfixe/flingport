@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import base64
 import os
+import re
 import socket
 import sys
 import time
@@ -28,6 +29,7 @@ IME = "app.fling.keyboard/.FlingKeyboard"
 SOCKET = "fling-kb"
 BRIDGE = "com.google.android.tv.remote.service"   # the remote service's IME: never set by hand
 APK = "tv-keyboard.apk"
+VERSION_CODE = 4                    # android/tvkeyboard/AndroidManifest.xml versionCode
 
 
 def apk_path() -> str | None:
@@ -41,6 +43,28 @@ def apk_path() -> str | None:
     return None
 
 
+def ensure_installed(adb) -> None:
+    """Installs the TV keyboard or updates an older one. A newer one (another Flingport put it
+    there) stays; one signed with another key is replaced. Raises OSError."""
+    r = adb(["shell", f"dumpsys package {PKG} | grep -m1 versionCode="], 8)
+    m = re.search(r"versionCode=(\d+)", (r.stdout or "") + (r.stderr or ""))
+    if m and int(m[1]) >= VERSION_CODE:
+        return
+    apk = apk_path()
+    if not apk:
+        raise OSError("tv-keyboard.apk is missing from this Flingport")
+
+    def install(*flags) -> str:
+        r = adb(["install", *flags, apk], 90)
+        return (r.stdout or "") + (r.stderr or "")
+    out = install("-r")
+    if "INSTALL_FAILED_UPDATE_INCOMPATIBLE" in out or "signatures do not match" in out:
+        adb(["uninstall", PKG], 30)
+        out = install()
+    if "Success" not in out and "INSTALL_FAILED_VERSION_DOWNGRADE" not in out:
+        raise OSError((out.strip() or "install failed")[-200:])
+
+
 def type_text(adb, text: str, enter: bool = False) -> None:
     """Put `text` into the TV's focused field. `adb(args, timeout)` runs `adb -s <tv> …` and
     returns a CompletedProcess. Blocking (call it off the UI thread); raises OSError."""
@@ -48,13 +72,7 @@ def type_text(adb, text: str, enter: bool = False) -> None:
         r = adb(["shell", cmd], t)
         return (r.stdout or "") + (r.stderr or "")
 
-    if PKG not in sh(f"pm path {PKG}"):
-        apk = apk_path()
-        if not apk:
-            raise OSError("tv-keyboard.apk is missing from this Flingport")
-        r = adb(["install", "-r", apk], 90)
-        if "Success" not in (r.stdout or "") + (r.stderr or ""):
-            raise OSError(((r.stderr or r.stdout or "").strip() or "install failed")[:200])
+    ensure_installed(adb)
     prev = sh("settings get secure default_input_method").strip().splitlines()
     prev = prev[0].strip() if prev else ""
     if prev == IME or prev.startswith(BRIDGE):

@@ -67,6 +67,8 @@ interface TvLink {
     default long pingMs(String host, int timeoutMs) { return -1; }
     /** The TV's own apps as tiles {name, link, id}; null: this system has no such list. */
     default List<String[]> apps(String host) { return null; }
+    /** This system opens no apps: no tiles for it. */
+    default boolean noApps() { return false; }
     /** The TV's volume 0–100 as it last said, or -1. */
     default int volume(String host) { return -1; }
     default void setVolume(String host, int level) {}
