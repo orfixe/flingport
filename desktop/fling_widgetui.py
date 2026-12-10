@@ -57,7 +57,7 @@ PHRASES = [
     (PERMISSION_TEXT["climate.set"], "Change the temperature on the thermostat"),
     ("Карточки внизу панели. Подходят модули MagicMirror²: zip-файл или папка. Flingport не связан с проектом MagicMirror².",
      "Cards at the bottom of the panel. MagicMirror² modules work here: a zip file or a folder. "
-     "Flingport is not connected with the MagicMirror² project."),
+     "Flingport is not affiliated with the MagicMirror² project."),
     ("Виджетов пока нет.", "No widgets yet."), ("Найти модули…", "Find modules…"),
     ("Добавить zip…", "Add a zip…"), ("Добавить папку…", "Add a folder…"),
     ("Модуль в zip (*.zip)", "Module in a zip (*.zip)"), ("Папка модуля", "The module's folder"),
