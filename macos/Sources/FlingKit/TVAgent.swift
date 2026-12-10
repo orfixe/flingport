@@ -133,11 +133,8 @@ public enum TVAgent {
         }
         if installedCode(sh("dumpsys package \(package) | grep -m1 versionCode=")) < versionCode {
             guard let apk else { return "tv-agent.apk is missing from this Flingport" }
-            if let why = adb.install(ip: ip, apks: [apk]) {
-                guard why.contains("UPDATE_INCOMPATIBLE") else { return why }
-                _ = try? adb.adb(["-s", adb.serial(ip), "uninstall", package], timeout: 30)   // signed by someone else
-                if let again = adb.install(ip: ip, apks: [apk]) { return again }
-            }
+            // port: another build's copy is replaced, a newer one kept (TVHelperInstall)
+            if let why = TVHelperInstall.install(package, apk: apk, ip: ip, adb: adb) { return why }
         }
         let sdk = Int(sh("getprop ro.build.version.sdk", 8).trimmingCharacters(in: .whitespacesAndNewlines))
         for c in grantCommands(sdk: sdk) { _ = sh(c) }

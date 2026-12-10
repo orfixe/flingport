@@ -42,6 +42,25 @@ final class SamsungProto {
         return out;
     }
 
+    /** Store apps every Samsung region has under one id: {appId, words of a link that mean it,
+     *  names the TV may list it under (lower case, letters and digits only)}. */
+    static final String[][] KNOWN = {
+            {"111299001912", "youtube,youtu.be", "youtube"},
+            {"3201907018807", "netflix", "netflix"},
+            {"3201910019365", "primevideo,amazon", "primevideo,amazonprimevideo"},
+            {"3201901017640", "disney", "disney,disneyplus"},
+            {"3201606009684", "spotify", "spotify,spotifymusicandpodcasts"},
+            {"3201512006963", "plex", "plex"},
+    };
+
+    /** The Samsung app an Android app's link or a web address means, or null. */
+    static String knownId(String link) {
+        if (link == null) return null;
+        String s = link.toLowerCase(java.util.Locale.ROOT);
+        for (String[] k : KNOWN) for (String w : k[1].split(",")) if (s.contains(w)) return k[0];
+        return null;
+    }
+
     static String link(String appId, int type) { return TIZEN + appId + ":" + (type > 0 ? type : 2); }
 
     /** {appId, type} of a tile made from the TV's own list, else null. */

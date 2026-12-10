@@ -105,11 +105,31 @@ public final class RemoteExtrasController: ObservableObject {
 
     // MARK: - favourite apps
 
-    public var favorites: [FavoriteApp] { FavoriteApps.load(tv: tvID, from: store) }
+    /// Port: the apps the TV itself listed (ADB / Fling Agent), nil while unknown (FavoriteApps.shown).
+    public var installedApps: Set<String>? {
+        didSet { if installedApps != oldValue { favoritesRevision += 1 } }
+    }
 
-    /// nil restores the default set.
+    /// The tiles shown: the person's set or the defaults, without apps the TV says it hasn't.
+    public var favorites: [FavoriteApp] {
+        FavoriteApps.shown(saved: FavoriteApps.saved(tv: tvID, from: store), installed: installedApps,
+                           seen: FavoriteApps.seen(tv: tvID, from: store))
+    }
+
+    /// The TV said this app is open (remote only): a tile may follow (FavoriteApps.shown).
+    public func sawOpen(_ package: String?) {
+        guard let package, !tvID.isEmpty, FavoriteApps.sawOpen(package, tv: tvID, in: store) else { return }
+        favoritesRevision += 1
+    }
+
+    /// nil restores the default set. Tiles hidden because the TV hasn't the app are kept.
     public func setFavorites(_ apps: [FavoriteApp]?) {
-        FavoriteApps.save(apps, tv: tvID, to: store)
+        var next = apps
+        if let apps, let saved = FavoriteApps.saved(tv: tvID, from: store) {
+            let shownIDs = Set(favorites.map(\.id)), nextIDs = Set(apps.map(\.id))
+            next = apps + saved.filter { !shownIDs.contains($0.id) && !nextIDs.contains($0.id) }
+        }
+        FavoriteApps.save(next, tv: tvID, to: store)
         favoritesRevision += 1
     }
 

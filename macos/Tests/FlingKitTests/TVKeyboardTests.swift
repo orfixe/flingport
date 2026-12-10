@@ -59,4 +59,19 @@ import Testing
         #expect(msg.imeCounter == 1)
         #expect(!msg.imeFromKeyInject, "so the client only raises its counter with the echo, never lowers it")
     }
+
+    @Test func helperInstallOutcomes() {
+        #expect(TVHelperInstall.next(after: nil) == .done)
+        #expect(TVHelperInstall.next(after: "Failure [INSTALL_FAILED_VERSION_DOWNGRADE]") == .done)
+        #expect(TVHelperInstall.next(after: "Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Package app.fling.keyboard signatures do not match]") == .replace)
+        #expect(TVHelperInstall.next(after: "Existing package signatures do not match newer version") == .replace)
+        #expect(TVHelperInstall.next(after: "Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]") == .fail)
+    }
+
+    @Test func keyboardUpdatesOnlyOlderCopies() {
+        #expect(TVAgent.installedCode("") < TVKeyboard.versionCode)                       // missing
+        #expect(TVAgent.installedCode("    versionCode=3 minSdk=21") < TVKeyboard.versionCode)
+        #expect(!(TVAgent.installedCode("    versionCode=4 minSdk=21") < TVKeyboard.versionCode))
+        #expect(!(TVAgent.installedCode("    versionCode=9 minSdk=21") < TVKeyboard.versionCode))
+    }
 }

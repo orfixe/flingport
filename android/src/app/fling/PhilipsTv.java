@@ -107,4 +107,5 @@ final class PhilipsTv extends NetTv {
 
     /** No app list on these sets: an empty one, so the app doesn't ask for ADB. */
     @Override public List<String[]> apps(String h) { return new ArrayList<>(); }
+    @Override public boolean noApps() { return true; }
 }

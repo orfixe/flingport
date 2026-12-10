@@ -209,7 +209,7 @@ class CardsTest(unittest.TestCase):
             for path in W.bundled():
                 self.assertIsNotNone(page.add(path), path)
         self.assertEqual({r["module"] for r in self.lib.records}, {os.path.basename(p) for p in W.bundled()})
-        self.assertEqual(len(self.lib.records), 9)
+        self.assertEqual(len(self.lib.records), 6)
         self.assertEqual(self.lib.get("MMM-FlingportFavorites")["hosts"], ["i.ytimg.com"])                          # own.json
         self.assertEqual(self.lib.get("MMM-FlingportFavorites")["config"]["items"][0]["name"], "YouTube")
         self.assertIn("en.wikipedia.org", self.lib.get("MMM-FlingportAbout")["hosts"])
@@ -220,8 +220,7 @@ class CardsTest(unittest.TestCase):
         self.assertEqual(self.lib.get("weather")["config"]["weatherProvider"], "openmeteo")     # catalog.json
         self.assertEqual(self.lib.get("weather")["hosts"], ["api.open-meteo.com"])              # without it there is no weather
         self.assertEqual(set(self.lib.get("MMM-FlingportClimate")["permissions"]), {"climate", "climate.set"})
-        self.assertEqual(self.lib.get("MMM-APOD")["hosts"], ["science.nasa.gov", "assets.science.nasa.gov"])     # the pictures are on the second
-        self.assertEqual(self.lib.get("MMM-MCHF-Luna")["permissions"], [])
+        self.assertEqual(self.lib.get("MMM-WiFiPassword")["hosts"], [])
         self.assertFalse(page.more_box.isVisibleTo(page))
 
     def test_nothing_is_written_without_a_yes(self):

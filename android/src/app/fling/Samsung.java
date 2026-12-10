@@ -457,6 +457,7 @@ final class Samsung {
                 if (got == null || got.isEmpty() || h == null || ws != w) return;
                 appsOf.put(h, got);
                 Diag.log("samsung", "apps: " + got.size());
+                l.onSamsung("apps", "");
             }
         } catch (Exception ignored) {}
     }
@@ -599,13 +600,8 @@ final class Samsung {
         if (own != null) { send(h, SamsungProto.launch(own[0], Integer.parseInt(own[1]), "")); return; }   // a tile of the TV's own app
         String s = link.toLowerCase(Locale.ROOT);
         Matcher yt = Pattern.compile("(?:v=|youtu\\.be/|shorts/|embed/)([A-Za-z0-9_-]{6,})").matcher(link);
-        if (s.contains("youtube") || s.contains("youtu.be")) {
-            launchApp(h, "111299001912", false, yt.find() ? "v=" + yt.group(1) : "");
-        } else if (s.contains("netflix")) launchApp(h, "3201907018807", false, "");
-        else if (s.contains("primevideo") || s.contains("amazon")) launchApp(h, "3201910019365", false, "");
-        else if (s.contains("disney")) launchApp(h, "3201901017640", false, "");
-        else if (s.contains("spotify")) launchApp(h, "3201606009684", false, "");
-        else if (s.contains("plex")) launchApp(h, "3201512006963", false, "");
+        String known = SamsungProto.knownId(link);
+        if (known != null) launchApp(h, known, false, known.equals(SamsungProto.KNOWN[0][0]) && yt.find() ? "v=" + yt.group(1) : "");
         else if (s.startsWith("http://") || s.startsWith("https://")) launchApp(h, "org.tizen.browser", true, link);
         else l.onSamsung("info", L.t("Этого приложения нет на Samsung или Flingport не знает, как его открыть."));
     }

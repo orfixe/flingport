@@ -128,7 +128,7 @@ def ensure(adb, ip: str, sdk: int | None = None) -> str:
     if installed_code(adb, ip) < VERSION_CODE:
         r = adb(ip, ["install", "-r", apk], 120)
         out = (r.stdout or "") + (r.stderr or "")
-        if "INSTALL_FAILED_UPDATE_INCOMPATIBLE" in out:            # an agent signed by someone else
+        if "INSTALL_FAILED_UPDATE_INCOMPATIBLE" in out or "signatures do not match" in out:   # signed by someone else
             adb(ip, ["uninstall", PKG], 30)
             r = adb(ip, ["install", apk], 120)
             out = (r.stdout or "") + (r.stderr or "")
