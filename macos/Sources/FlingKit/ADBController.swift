@@ -56,6 +56,9 @@ public final class ADBController: ObservableObject {
     private var cecTask: Task<Void, Never>?
     /// Per-TV quiet period after a refusal, so polling never re-prompts the TV.
     private var backoff: [String: Date] = [:]
+    /// Port (as on the PC): polls missed in a row; ADB that worked survives two on weak Wi-Fi.
+    private var missed: [String: Int] = [:]
+    static let missesToDrop = 3
     /// What the box last said about its HDMI-CEC volume, and who wants to know (AppState).
     public var onCECVolume: ((String, CECVolume?) -> Void)?
     private var cecReadAt: [String: Date] = [:]
@@ -270,6 +273,7 @@ public final class ADBController: ObservableObject {
             guard self.ip == ip else { return }
             let (np, st) = result
             if var np {
+                self.missed[ip] = 0
                 if !self.isConnected { self.link = .connected(port: c.savedPort(ip) ?? 5555) }
                 self.readCECVolume(c, ip: ip)
                 if let title = np.title, np.isLive {
@@ -294,6 +298,11 @@ public final class ADBController: ObservableObject {
                 }
                 self.nowPlaying = np
             } else {
+                let misses = (self.missed[ip] ?? 0) + 1
+                self.missed[ip] = misses
+                // a box that worked keeps its link (and what it played) over two missed polls
+                if wasConnected, st != "unauthorized", misses < Self.missesToDrop { return }
+                self.missed[ip] = 0
                 self.nowPlaying = .idle
                 self.backoff[ip] = Date().addingTimeInterval(st == "unauthorized" ? 300 : 30)
                 if wasConnected || st == "unauthorized" {
