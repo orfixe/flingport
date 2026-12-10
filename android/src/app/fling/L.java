@@ -162,6 +162,8 @@ final class L {
         e("Заменить на…", "Replace with…");
         e("Убрать %s", "Remove %s");
         e("Перетащите плитку, чтобы переставить", "Drag a tile to move it");
+        e("Плитки сброшены", "Tiles reset");
+        e("Пульт работает через отладку. Связь с ТВ добавит отправку ссылок и текст не латиницей.", "The remote works over debugging. Pairing adds sending links and non‑Latin text.");
         e("По умолчанию", "Default");
         e("Загружаю приложения с ТВ…", "Loading the TV's apps…");
         e("Для списка приложений нужна отладка на ТВ.", "The app list needs debugging on the TV.");
@@ -592,6 +594,7 @@ final class L {
         e("ПКМ", "Right");
         e("Подключаю мышь…", "Connecting the mouse…");
         e("Мышь работает через отладку по Wi‑Fi.", "The mouse works over Wi‑Fi debugging.");
+        e("Мышь работает через отладку по Wi‑Fi — Настройки → «Первые шаги».", "The mouse works over Wi‑Fi debugging — Settings → \"First steps\".");
         e("Нужна отладка по Wi‑Fi", "Needs Wi‑Fi debugging");
         e("Ведите пальцем — курсор, касание — клик", "Slide to move, tap to click");
         e("Два пальца — прокрутка и «Назад»", "Two fingers: scroll and Back");
@@ -722,6 +725,7 @@ final class L {
         e("Файл scrcpy-server не совпал с контрольной суммой, поэтому он не запущен.", "The scrcpy-server file didn't match its checksum, so it wasn't started.");
         e("Подтвердите на ТВ «Разрешить отладку» и нажмите LIVE ещё раз.", "Accept “Allow debugging” on the TV, then tap LIVE again.");
         e("Для LIVE нужна отладка на ТВ.", "LIVE needs debugging on the TV.");
+        e("Для LIVE нужна отладка: Настройки → «Первые шаги».", "LIVE needs debugging: Settings → \"First steps\".");
         // an error's repair, on the bar beside it
         e("Выбрать ТВ", "Choose TV");
         e("ТВ не принимает пульт.", "The TV doesn't accept the remote.");

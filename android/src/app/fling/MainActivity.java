@@ -311,6 +311,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private Ui.Row linkCastRow;
     private LinearLayout recentBox;
     private LinearLayout setupBox, pinBox, ctlBox, startingBox;
+    private TextView setupWhy;
     private EditText pinEdit, typeEdit;
     private TextView pinOk, pinFail, tvNow, reconnKey;
     /** Since when the link has been "connecting" (elapsedRealtime), 0: it isn't. */
@@ -4208,7 +4209,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         setupBox = ui.col();
         TextView lbl = ui.label(L.t("Телевизор"));
         setupBox.addView(lbl, ui.margins(Ui.lp(-1, -2), 10, 0, 10, 8));
-        TextView sx = ui.text(L.t("Один раз свяжите телефон с ТВ, чтобы открыть приложения, стрелки, ввод текста, голосовой ввод и отправку YouTube-ссылок."), 14, ui.fgA(0.55f), false);
+        TextView sx = setupWhy = ui.text(L.t("Один раз свяжите телефон с ТВ, чтобы открыть приложения, стрелки, ввод текста, голосовой ввод и отправку YouTube-ссылок."), 14, ui.fgA(0.55f), false);
         sx.setLineSpacing(0, 1.2f);
         setupBox.addView(sx, ui.margins(Ui.lp(-1, -2), 10, 0, 10, 6));
         Ui.Row pairRow = ui.row(L.t("Связать с ТВ"), "tv_plus", null, true, v -> {
@@ -5314,6 +5315,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 String t = x[1].isEmpty() ? x[0] : x[1];
                 Ui.Row row = ui.row(t, "clock", hostOf(x[0]), false, v -> { setLink(x[0], x[1].isEmpty() ? null : x[1]); castLink(x[0], x[1].isEmpty() ? null : x[1]); });
                 row.title.setTextSize(15);
+                row.title.setMaxLines(1);                            // a page's title: one line
                 row.trailing.setTextSize(12);
                 recentBox.addView(row);
             }
@@ -5330,6 +5332,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         pinOk.setAlpha(pinEdit.getText().length() == 6 ? 1f : 0.4f);
         setupBox.setVisibility(idleLike && !paired && !noRemote() ? View.VISIBLE : View.GONE);
         ctlBox.setVisibility(idleLike && (paired || (adbDrives() && !isSamsung())) ? View.VISIBLE : View.GONE);
+        setIfNew(setupWhy, adbDrives() ? L.t("Пульт работает через отладку. Связь с ТВ добавит отправку ссылок и текст не латиницей.")
+                : L.t("Один раз свяжите телефон с ТВ, чтобы открыть приложения, стрелки, ввод текста, голосовой ввод и отправку YouTube-ссылок."));
         // one volume control: with the remote's − / + on screen the now-playing card shows no slider
         boolean remoteVol = ctlBox.getVisibility() == View.VISIBLE && (editLayout || !lay.hides("volume"));
         volSpk.setVisibility(remoteVol ? View.GONE : View.VISIBLE);
