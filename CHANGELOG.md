@@ -10,6 +10,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-10
+
+Checked with tests, on Android TV and phone emulators, and on a Mac with a Mi box. Not tried on a real phone, on a Samsung or an LG, and the new PC windows were not seen on other Windows PCs.
+
 ### Added
 - PC: with a widget on, the panel has a second column, “Casting and widgets”: the browser tab, what is cast and the widgets stand beside the remote, so the remote's page keeps its place and height whatever they show. The column folds into a strip (remembered); a widget folds to its title from its ⋯ menu. A screen too narrow for two columns keeps one. Without widgets nothing changes.
 - PC: with no app tiles, the panel offers “Add apps to the panel” in words, and the menu adds the usual set (YouTube, Netflix…) in one go as the user's own tiles.
