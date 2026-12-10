@@ -3472,7 +3472,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("По Bluetooth можно печатать только латиницу и цифры.", "Over Bluetooth only Latin letters and digits can be typed."),
 ]
 EN_PHRASES += [   # tray icon state, the start-at-login question
-    (" · нет связи", " · not reachable"), ("ТВ на связи", "TV reachable"), ("Не отвечает", "Not responding"),
+    (" · нет связи", " · not reachable"), ("ТВ на связи", "TV reachable"), ("Не отвечает", "Not responding"), ("Не проверено", "Not checked"),
     ("» на связи", "” is reachable"), ("» не отвечает", "” is not responding"),
     ("Flingport запустился при входе в систему.", "Flingport started at login."),
     ("Включить снова: Настройки → «Запускать при входе в систему».",
@@ -4995,12 +4995,12 @@ class CornerBar(QWidget):
 ICON_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
 
 
-def tray_icon(casting=False, link=True, wave=None):
+def tray_icon(casting=False, link=True, wave=None, tray=False):
     """Every size drawn from the vector, not one bitmap scaled: sharp in the tray, the taskbar
     and Alt+Tab at any display scale. `link`, `wave`: see logo_pixmap."""
     ic = QIcon()
     for n in ICON_SIZES:
-        ic.addPixmap(logo_pixmap(n, casting, link=link, wave=wave))
+        ic.addPixmap(logo_pixmap(n, casting, link=link, wave=wave, tray=tray))
     return ic
 
 
@@ -5025,9 +5025,10 @@ def write_ico(path):
 WAVE_FRAMES = 4                     # the tray logo's signal: dot 0, 1, 2 lit in turn, then the TV's own
 
 
-def logo_pixmap(size=64, casting=False, dpr=1.0, link=True, wave=None):
+def logo_pixmap(size=64, casting=False, dpr=1.0, link=True, wave=None, tray=False):
     """The logo at any size (drawn on a 64-unit grid, so it stays sharp when large).
     `link` is the tray's TV state: True blue, None (not checked yet) grey, False grey with a red dot.
+    `tray`: the icon by the clock, where a TV that answers has a green dot, as while casting.
     `wave`: a frame of the moving signal, 0..WAVE_FRAMES-1; None is the still logo."""
     pm = QPixmap(int(round(size * dpr)), int(round(size * dpr)))
     pm.setDevicePixelRatio(dpr)
@@ -5048,7 +5049,7 @@ def logo_pixmap(size=64, casting=False, dpr=1.0, link=True, wave=None):
         if wave is not None:
             r, a = (r + 1.25, 255) if wave == i else (r, 70)
         p.setBrush(QColor(255, 255, 255, a)); p.drawEllipse(QRectF(x - r, y - r, 2*r, 2*r))
-    p.setBrush(QColor("#30d158") if casting else QColor("#ff453a") if link is False else QColor("white"))
+    p.setBrush(QColor("#30d158") if casting or (tray and link is True) else QColor("#ff453a") if link is False else QColor("white"))
     r = 6.75 if wave == WAVE_FRAMES - 1 else 5.25
     p.drawEllipse(QRectF(37.5 - r, 35 - r, 2*r, 2*r))
     p.end()
@@ -11240,7 +11241,7 @@ class HelpTray(QWidget):
             p.drawPixmap(QPointF(x - 15, y - 7.5), glyph(name, 15, T.fg_a(0.55)).pixmap(QSize(15, 15), dpr))
             x -= 27
         icon = QRectF(x - 20, y - 10, 20, 20)
-        p.drawPixmap(icon, logo_pixmap(20, dpr=dpr), QRectF(0, 0, 20 * dpr, 20 * dpr))
+        p.drawPixmap(icon, logo_pixmap(20, dpr=dpr, tray=True), QRectF(0, 0, 20 * dpr, 20 * dpr))
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.setPen(QPen(T.accent, 1.6))
         p.drawRoundedRect(icon.adjusted(-5, -5, 5, 5), 7, 7)
@@ -11248,11 +11249,11 @@ class HelpTray(QWidget):
             cx = icon.left() - 24
             p.setPen(QPen(T.fg_a(0.75), 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
             p.drawPolyline([QPointF(cx - 4.5, y + 2), QPointF(cx, y - 2.5), QPointF(cx + 4.5, y + 2)])
-        states = ((True, False, "ТВ на связи"), (False, False, "Не отвечает"), (True, True, "Трансляция"))
+        states = ((True, "ТВ на связи"), (False, "Не отвечает"), (None, "Не проверено"))
         w = self.width() / len(states)
-        for i, (link, casting, text) in enumerate(states):
+        for i, (link, text) in enumerate(states):
             x0 = i * w
-            p.drawPixmap(QRectF(x0, 56, 22, 22), logo_pixmap(22, casting, dpr, link=link), QRectF(0, 0, 22 * dpr, 22 * dpr))
+            p.drawPixmap(QRectF(x0, 56, 22, 22), logo_pixmap(22, dpr=dpr, link=link, tray=True), QRectF(0, 0, 22 * dpr, 22 * dpr))
             p.setPen(T.fg_a(0.75))
             p.setFont(font(11))
             p.drawText(QRectF(x0 + 28, 56, w - 30, 22), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, tr(text))
@@ -11460,7 +11461,7 @@ class Tray(QObject):
         self._wave, self._wave_left = None, 0
         self._wave_timer = QTimer(interval=240)
         self._wave_timer.timeout.connect(self._wave_tick)
-        self.icon = QSystemTrayIcon(tray_icon(*self._casting))
+        self.icon = QSystemTrayIcon(tray_icon(*self._casting, tray=True))
         self.icon.setToolTip("Flingport")
         self.menu = QMenu()
         self.menu.aboutToShow.connect(self.build_menu)
@@ -11563,7 +11564,7 @@ class Tray(QObject):
     def _show_icon(self):
         key = (*self._casting, self._wave)
         if key not in self._icons:
-            self._icons[key] = tray_icon(*key)
+            self._icons[key] = tray_icon(*key, tray=True)
         self.icon.setIcon(self._icons[key])
 
     def _wave_wanted(self) -> bool:
