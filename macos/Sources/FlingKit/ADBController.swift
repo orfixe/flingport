@@ -149,9 +149,16 @@ public final class ADBController: ObservableObject {
         stopWatch()
         link = .connected(port: port)
         if let ip { backoff[ip] = nil }
-        // port: the TV's MAC for Wake-on-LAN, once (TVMACBook)
-        if let ip, TVMACBook.shared.mac(for: ip) == nil, let c = adb() {
-            Task.detached(priority: .utility) { TVMACBook.shared.learn(ip: ip, adb: c) }
+        // port (as the PC's ADB-up): the TV's MAC for Wake-on-LAN once; the box kept on the
+        // network asleep; a key adb made in this run copied into the vault
+        if let ip, let c = adb() {
+            let learn = TVMACBook.shared.mac(for: ip) == nil
+            let keep = PortSettings.shared.keepTVNet
+            Task.detached(priority: .utility) {
+                if learn { TVMACBook.shared.learn(ip: ip, adb: c) }
+                if keep { TVKeepAwake.keep(ip: ip, adb: c) }
+                KeyVault.standard?.copyADBKey()
+            }
         }
         pollSoon()
     }
