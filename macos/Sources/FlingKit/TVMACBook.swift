@@ -40,6 +40,27 @@ public final class TVMACBook: @unchecked Sendable {
         if let mac = Self.parseARP(text) { set(mac, for: ip) }
     }
 
+    /// An Android TV over ADB: its own cards (`/sys/class/net/<if>/address`). Used where macOS
+    /// keeps the ARP table from the app (it does on macOS 27 without a word).
+    public func learn(ip: String, adb client: ADBClient) {
+        let cmd = "cat /sys/class/net/wlan0/address /sys/class/net/eth0/address 2>/dev/null"
+        guard let out = try? client.shell(ip, cmd, timeout: 6).stdout,
+              let mac = Self.firstMAC(out) else { return }
+        set(mac, for: ip)
+        ATVLog.shared.log("app", "\(ip): MAC for Wake-on-LAN from ADB")
+    }
+
+    /// The first real MAC in `text`, one per line (not the all-zero / random placeholder ones).
+    public static func firstMAC(_ text: String) -> String? {
+        text.split(whereSeparator: \.isNewline).lazy
+            .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
+            .first { m in
+                let p = m.split(separator: ":")
+                return p.count == 6 && p.allSatisfy { $0.count == 2 && $0.allSatisfy(\.isHexDigit) }
+                    && m != "00:00:00:00:00:00" && m != "02:00:00:00:00:00" && m != "ff:ff:ff:ff:ff:ff"
+            }
+    }
+
     /// "? (192.168.1.5) at a4:83:e7:1:2:3 on en0 …" → "a4:83:e7:01:02:03"; nil for "(incomplete)".
     public static func parseARP(_ text: String) -> String? {
         guard let r = text.range(of: " at ") else { return nil }
