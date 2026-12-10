@@ -8,9 +8,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Flingport is a port of [Fling](https://github.com/tatianathevisionary/fling)
 by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
-## [Unreleased]
+### Changed
+- Android: small keys (back, settings, the keys beside the TV's name, mute, previous / next, a segmented switch) take touches from a 48 dp area; they look the same. App tiles are 48 dp high at the medium size. The "✕" on a tile while arranging has a 40 dp area instead of 18 dp. Menu rows and the buttons of the message bar are 48 dp high.
+- Android: "Default" under the tiles can be undone with "Restore".
+- Android: the arrows of the remote and the back key of the TV list and of the IR screens have names for a screen reader.
 
 ### Fixed
+- Android: three dialogs drew "Cancel" as the main button, and the mouse dialog in LIVE drew "Reset" as the main one. Confirmations that delete, forget, reset, turn off or restart draw that button in red, not as the main one.
+- Android: a long name in a menu row was cut with "…" at a large font; it takes a second line now. Two messages about debugging had no English text.
 - Android: one lost answer on a weak Wi‑Fi no longer changes the screen. The TV is shown as not answering after two failed checks in a row, and the first check after the start or after choosing another TV is silent. This holds for Android TV, Samsung, LG, Roku, Philips and Panasonic. An answer that comes after another TV was chosen is dropped.
 - Android: one timeout of ADB counted as "debugging is off" or "refused": the remote of a box driven over ADB went away for two minutes, and the TV was asked for the debugging permission it had already given. A timeout is now tried once more, and a slow answer is not a refusal.
 - Android: a box driven only over ADB keeps its remote while it is off or asleep, and is not offered "Pair with TV". A device without the Android TV remote (a Chromecast) is not offered it either.

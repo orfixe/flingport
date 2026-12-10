@@ -1559,7 +1559,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             TextView b = ui.text((String) acts[2 * i], 14, err ? fgc : (ui.dark ? 0xFF6750A4 : 0xFFD0BCFF), true);
             b.setAllCaps(false);
             b.setGravity(Gravity.CENTER);
-            b.setMinHeight(ui.dp(40));
+            b.setMinHeight(ui.dp(48));
             b.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
             b.setBackground(ui.rippleRound(Ui.alpha(fgc, 0.14f), 10));
             b.setOnClickListener(v -> { main.removeCallbacks(hideNotice); hideNotice.run(); r.run(); });
@@ -2077,7 +2077,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         }
         boolean icons = false;
         for (String[] a : list) if (TvIcons.icon(this, a[2]) != null) { icons = true; break; }
-        final int tileH = ui.dp(Math.max(40, 44 * RemoteLayout.SIZE[lay.size]));   // one height for every tile, "+" too
+        final int tileH = ui.dp(Math.max(40, 48 * RemoteLayout.SIZE[lay.size]));   // one height for every tile, "+" too
         // with icons: wider tiles, icon + name in a line; a big display size: one column less (at most 3)
         final int cols = lay.cols == 0 ? (icons ? 3 : 4) - (narrow() ? 1 : 0) : narrow() ? Math.min(3, lay.cols) : lay.cols;
         int n = list.size() + (list.size() < MAX_APPS ? 1 : 0);   // + the "+" tile
@@ -2120,13 +2120,16 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 TextView x = ui.text("✕", 10, 0xFFFFFFFF, true);   // remove: a small round badge in the corner
                 x.setGravity(Gravity.CENTER);
                 x.setBackground(ui.oval(ui.red));
-                x.setContentDescription(L.f("Убрать %s", app[0]));
-                x.setOnClickListener(v -> { List<String[]> l = apps(); if (idx < l.size()) { l.remove(idx); saveApps(l); } });
-                x.setVisibility(editTiles ? View.VISIBLE : View.GONE);
-                tileBadges.add(x);
                 FrameLayout.LayoutParams xp = new FrameLayout.LayoutParams(ui.dp(18), ui.dp(18), Gravity.TOP | Gravity.END);
                 xp.setMargins(0, ui.dp(3), ui.dp(3), 0);
-                cell.addView(x, xp);
+                FrameLayout hit = new FrameLayout(this);            // the place to tap: the tile's corner, 40 dp
+                hit.addView(x, xp);
+                hit.setContentDescription(L.f("Убрать %s", app[0]));
+                hit.setOnClickListener(v -> { List<String[]> l = apps(); if (idx < l.size()) { l.remove(idx); saveApps(l); } });
+                hit.setOnLongClickListener(v -> { startTileDrag(cell, idx); return true; });
+                hit.setVisibility(editTiles ? View.VISIBLE : View.GONE);
+                tileBadges.add(hit);
+                cell.addView(hit, new FrameLayout.LayoutParams(ui.dp(40), ui.dp(40), Gravity.TOP | Gravity.END));
                 cell.setOnDragListener((v, ev) -> onTileDrag(v, ev, idx));
                 cellView = cell;
             } else {
@@ -2165,9 +2168,18 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         bar.addView(hint, Ui.lpW(1));
         TextView reset = ui.text(L.t("По умолчанию"), 13, ui.fgA(0.7f), false);
         reset.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
-        reset.setOnClickListener(v -> { prefs.edit().remove(appsKey()).apply(); buildApps(); sync(); });
-        bar.addView(reset);
+        reset.setGravity(Gravity.CENTER);
+        reset.setMinHeight(ui.dp(48));
+        reset.setOnClickListener(v -> {
+            final String key = appsKey(), was = prefs.getString(key, null);
+            if (was == null) return;
+            prefs.edit().remove(key).apply(); buildApps(); sync();
+            say(L.t("Плитки сброшены"), L.t("Вернуть"), () -> { prefs.edit().putString(key, was).apply(); buildApps(); sync(); });
+        });
+        bar.addView(reset, ui.margins(Ui.lp(-2, -2), 0, 0, 8, 0));
         TextView done = ui.text(L.t("Готово"), 14, ui.accent, true);
+        done.setGravity(Gravity.CENTER);
+        done.setMinHeight(ui.dp(48));
         done.setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8));
         done.setBackground(ui.rippleRound(ui.accA(ui.dark ? 0.22f : 0.14f), 14));
         done.setOnClickListener(v -> setEditTiles(false));
@@ -3444,6 +3456,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         FrameLayout r = new FrameLayout(this);
         r.setBackground(ui.oval(ui.fgA(ui.dark ? 0.06f : 0.05f)));
         String[] names = {"up", "left", "right", "down"};
+        String[] says = {L.t("Вверх"), L.t("Влево"), L.t("Вправо"), L.t("Вниз")};
         int[] codes = {Atv.UP, Atv.LEFT, Atv.RIGHT, Atv.DOWN};
         int[] grav = {Gravity.TOP | Gravity.CENTER_HORIZONTAL, Gravity.START | Gravity.CENTER_VERTICAL,
                 Gravity.END | Gravity.CENTER_VERTICAL, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL};
@@ -3451,7 +3464,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             final int code = codes[i];
             FrameLayout.LayoutParams kp = new FrameLayout.LayoutParams(arrow, arrow, grav[i]);
             kp.setMargins(in, in, in, in);
-            r.addView(fast.hold(ui.key(names[i], null, 54 * kf, false, v -> tvKey(code)), code, () -> host), kp);
+            View arrowKey = ui.key(names[i], null, 54 * kf, false, v -> tvKey(code));
+            arrowKey.setContentDescription(says[i]);
+            r.addView(fast.hold(arrowKey, code, () -> host), kp);
         }
         r.addView(fast.hold(ui.key(null, "OK", 78 * kf, true, v -> tvKey(Atv.OK)), Atv.OK, () -> host),
                 new FrameLayout.LayoutParams(ok, ok, Gravity.CENTER));
