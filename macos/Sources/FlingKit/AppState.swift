@@ -886,7 +886,9 @@ public final class AppState: ObservableObject {
             failsInRow[host] = ok ? 0 : (failsInRow[host] ?? 0) + 1
             if ok { shown[host] = true } else if failsInRow[host, default: 0] >= 2 { shown[host] = false }
         }
+        let back = selectedDevice.map { tvOnline[$0.ip] == false && shown[$0.ip] == true } ?? false
         if shown != tvOnline { tvOnline = shown }
+        if back { remoteBack() }               // port (as on the PC): the remote follows the TV back
         // port (as on the PC): after the chosen TV's first miss, the second check comes in ~2 s
         if let ip = selectedDevice?.ip, results[ip] == false, failsInRow[ip] == 1 {
             Task { [weak self] in
