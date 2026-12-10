@@ -877,6 +877,14 @@ public final class AppState: ObservableObject {
             if ok { shown[host] = true } else if failsInRow[host, default: 0] >= 2 { shown[host] = false }
         }
         if shown != tvOnline { tvOnline = shown }
+        // port (as on the PC): after the chosen TV's first miss, the second check comes in ~2 s
+        if let ip = selectedDevice?.ip, results[ip] == false, failsInRow[ip] == 1 {
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(2))
+                guard let self, self.selectedDevice?.ip == ip else { return }
+                await self.checkOnline(force: true)
+            }
+        }
         // port: the MAC of a TV that answers, for Wake-on-LAN when it doesn't (TVMACBook)
         let answering = results.filter { $0.value && TVMACBook.shared.mac(for: $0.key) == nil }.map(\.key)
         if !answering.isEmpty {
