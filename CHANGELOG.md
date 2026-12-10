@@ -11,6 +11,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ## [Unreleased]
 
 ### Added
+- PC: with a widget on, the panel has a second column, “Casting and widgets”: the browser tab, what is cast and the widgets stand beside the remote, so the remote's page keeps its place and height whatever they show. The column folds into a strip (remembered); a widget folds to its title from its ⋯ menu. A screen too narrow for two columns keeps one. Without widgets nothing changes.
+- PC: with no app tiles, the panel offers “Add apps to the panel” in words, and the menu adds the usual set (YouTube, Netflix…) in one go as the user's own tiles.
 - PC: “How to use” is a window with topics on the left and, for each, a picture of the real panel or “Connect TV” with its parts numbered beside the lines that explain them; the first page draws the tray and what the icon's colours mean. The pictures follow the language and the light or dark theme (`docs/screenshots/make_help.py` makes them).
 - PC: the tray icon shows whether the chosen TV answers: grey after the start until the first check, blue with a green dot when it answers (as in the menu bar on the Mac), grey with a red dot when it doesn't. The tooltip says so too.
 - PC: the logo in the tray moves: a signal runs from the dots to the TV while the TV is being looked for after the start and while something is cast, and twice when the link changes. Still with animations off (Settings → Appearance) and on battery.
@@ -18,6 +20,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - PC: a notification when the chosen TV stops answering (two failed checks in a row) or answers again. Nothing is shown for the first check after the start. Switch: Settings → General → "Notify about the TV link", on by default.
 
 ### Changed
+- Widgets: the astronomy examples (NASA picture of the day, the Sun, the Moon) no longer come with Flingport; installed copies keep working. Bundled: Quick keys, Climate, What's on, Favourites for the TV, Weather, Wi-Fi for guests.
 - PC: a connect that Flingport starts itself (at the start, when another TV is chosen, when the TV is back) no longer shows "the remote doesn't answer" / "the TV doesn't answer" for a TV that is off: the dot and the status line show that. A key press, a tile or typed text that gets no answer still says so. Opening an app over the Android TV remote connects once more when the TV didn't answer.
 - PC: when the chosen TV answers on the network again, its remote connects by itself (Android TV remote, Samsung, LG, Roku and the others) instead of at the next key press. On a Samsung, LG or Roku the keys were hidden until then.
 - PC: the app tiles show only apps Flingport knows the TV has. Before, with nothing chosen and no ADB, seven usual apps were shown whether the TV had them or not. Now: with ADB, the TV's own launcher apps as before; with the Android TV remote only, the usual apps the TV has named as the app in front and whose link the remote opens (YouTube, Netflix, Spotify, Plex); on a Samsung, LG or Roku, the usual apps from the TV's own list ("+" offers the rest of that list, on LG and Roku too); on a Philips, Panasonic, Kodi or DLNA device, which open no apps for Flingport, the tiles are hidden. Tiles you chose yourself stay.

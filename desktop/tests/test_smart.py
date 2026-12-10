@@ -682,3 +682,21 @@ class Playing(Base):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class UsualSet(unittest.TestCase):
+    """The usual apps the user adds in one go: all with ADB, those the remote opens without it,
+    none on a TV that lists its own apps or opens none."""
+    def test_by_way(self):
+        import fling_remote as R
+        from unittest import mock
+        s = object()
+        with mock.patch.object(R, "launch_way", lambda _s: "adb"):
+            self.assertEqual([c["name"] for c in R.usual_set(s)], [n for n, _, _ in R.F.TV_APPS])
+        with mock.patch.object(R, "launch_way", lambda _s: "remote"):
+            got = R.usual_set(s)
+            self.assertTrue(got and all(R.own_link(c["link"]) for c in got))
+            self.assertLess(len(got), len(R.F.TV_APPS))
+        for way in ("own", "none"):
+            with mock.patch.object(R, "launch_way", lambda _s, w=way: w):
+                self.assertEqual(R.usual_set(s), [])

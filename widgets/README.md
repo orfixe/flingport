@@ -24,11 +24,8 @@ All are in `examples/`, unmodified, with their licence and a `SOURCE.md` (reposi
 
 | Module | Shows | Licence | Sends over the network |
 |---|---|---|---|
-| [MMM-APOD](https://github.com/grenagit/MMM-APOD) | NASA's Astronomy Picture of the Day, with its title (English) and its author | MIT | see below |
-| [MMM-SolarPicture](https://github.com/grenagit/MMM-SolarPicture) | the Sun as a NASA satellite saw it a short while ago | MIT | see below |
 | `weather` (MagicMirror² 2.33.0) | the weather now, or a forecast with `"type": "forecast"` | MIT | see below |
 | [MMM-WiFiPassword](https://github.com/TeraTech/MMM-WiFiPassword) | a QR code for guests to join the Wi-Fi. The labels "Network" and "Password" are English only | MIT | nothing |
-| [MMM-MCHF-Luna](https://github.com/FoggEyez/MMM-MCHF-Luna) | the Moon as it is lit now. English only, dark in the light theme too | MIT, NASA image | nothing |
 
 **What's on** (`MMM-FlingportAbout`, Flingport's own) sends the title of what plays on the TV to `en.wikipedia.org` or
 `ru.wikipedia.org`, only when you press its button. `{"auto": true}` looks up every title by itself.
@@ -47,15 +44,6 @@ your IP address. It does not find out where you are and does not take a city nam
 It also asks `api.bigdatacloud.net` for the name of the place, with the same coordinates. Leave that site off: the weather works
 without it. [Open-Meteo](https://open-meteo.com/) needs no key, is free for non-commercial use, and its data is CC BY 4.0. It is
 the version from MagicMirror² 2.33.0 because the newer one needs a server part; the other weather services are left out.
-
-**MMM-APOD** asks `science.nasa.gov` for the picture of the day when the card loads and every 6 hours, and gets the picture (up to
-about 2 MB) from `assets.science.nasa.gov`. No key. NASA's own pictures are free to use. Many others belong to the photographer named
-under the picture: looking at them is fine, but ask the author before you publish one. `"retryDelay": 600000` in `catalog.json`
-matters: without it the module asks again every 2.5 seconds while there is no connection.
-
-**MMM-SolarPicture** gets one picture (about 200 KB) from `sdo.gsfc.nasa.gov` each time the card loads. A panel that stays open
-keeps showing that one. Other colours: `"imageType": "AIA 171"`, see its README. Courtesy of NASA/SDO and the AIA, EVE, and HMI
-science teams. NASA sees your IP address with both modules, and does not endorse Flingport.
 
 **MMM-WiFiPassword** keeps the password as plain text in its settings and shows it on the card (`"showPassword": false` hides the
 text, the QR code still holds it). A name or password with `\ ; , : "` in it may give a QR code that does not work.
