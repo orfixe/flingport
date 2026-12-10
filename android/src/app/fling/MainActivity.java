@@ -572,24 +572,38 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 boolean tn = Tailnet.routedViaTailnet(h);
                 TvLink k = links.of(h);
                 long ms = k == null ? -1 : k.pingMs(h, 3000);        // the TV's own remote (LG)
+                boolean atvPort = false;
                 if (ms < 0 && (k == null || k == links.samsung)) {   // an LG has none of these ports: no 9 s more when it is off
                     ms = Tailnet.connectMs(h, 6466, 3000);
+                    atvPort = ms >= 0;
                     if (ms < 0) ms = Tailnet.connectMs(h, 8009, 3000);
                     if (ms < 0) ms = Tailnet.connectMs(h, 8001, 3000);   // a Samsung (Smart View)
                     if (ms < 0) ms = Tailnet.connectMs(h, 5555, 3000);   // only ADB (the remote service is off or down)
                 }
                 final long m = ms;
+                final boolean remote = atvPort, android = k == null;
+                final int n = tvNo;
                 main.post(() -> {
-                    if (!h.equals(host)) { main.post(probe); return; }
+                    if (n != tvNo || !h.equals(host)) { main.post(probe); return; }
                     boolean was = Boolean.TRUE.equals(reachable);
+                    if (m < 0 && !probeMiss.miss()) {                     // one check without an answer: again at once, nothing shown
+                        Diag.log("tv", "no answer once: checking again");
+                        main.postDelayed(probe, 500);
+                        return;
+                    }
                     if (reachable == null || reachable != (m >= 0))
                         Diag.log("tv", (m >= 0 ? "answers in " + m + " ms" : "doesn't answer") + (tn ? " (tailnet)" : ""));
                     reachable = m >= 0;
                     viaTailnet = tn;
                     pathMs = m;
                     if (m >= 0) {
+                        probeMiss.clear();
+                        if (remote) remoteSeen = true; else if (android && remoteMiss < Misses.ENOUGH) remoteMiss++;
                         probeDelay = PROBE_OK;
-                        if (!was) { connectDevice(); adbNext = 0; adbAutoAsked = false; atv.adopt(h); }   // back: reconnect now
+                        if (!was) {                                           // back: reconnect now
+                            if ("closed".equals(Adb.lastState)) Adb.lastState = "?";   // that was the TV being away
+                            connectDevice(); adbNext = 0; adbAutoAsked = false; atv.adopt(h);
+                        }
                     } else probeDelay = Math.min(PROBE_MAX, Math.max(PROBE_MIN, probeDelay == PROBE_OK ? PROBE_MIN : probeDelay * 2));
                     sync();
                     main.postDelayed(probe, probeDelay);
@@ -616,6 +630,22 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 netCb = null;
             }
         } catch (Exception ignored) { netCb = null; }
+    }
+
+    private final Misses probeMiss = new Misses(), ownMiss = new Misses();
+    /** The Android TV remote's port (6466) answered on this TV; checks that reached the TV without it. */
+    private boolean remoteSeen;
+    private int remoteMiss;
+
+    /** The TV answers, but not as an Android TV remote (a Chromecast, a box with only ADB): no pairing to offer. */
+    private boolean noRemote() { return !remoteSeen && remoteMiss >= Misses.ENOUGH; }
+
+    /** ADB drives this TV: it works now, or it did and the TV is only away or not asked yet in this run. */
+    private boolean adbDrives() {
+        if (adbOk()) return true;
+        String st = Adb.lastState;
+        return host != null && host.equals(prefs.getString("adb_ok", null))
+                && ("?".equals(st) || "closed".equals(st) && !Boolean.TRUE.equals(reachable));
     }
 
     private static final int LINK_UP = 0, LINK_CONNECTING = 1, LINK_OFFLINE = 2;
@@ -824,7 +854,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     @Override public void onLink(TvLink link, String state, String message) {
         Diag.log(link.id(), state + (message == null || message.isEmpty() ? "" : ": " + message));
+        final int n = tvNo;
         main.post(() -> {
+            if (n != tvNo) return;                                    // said before another TV was chosen
             if (link != own() && tva.drives(link)) {                  // the TV behind the box: only its volume matters here
                 if ("volume".equals(state)) sync();
                 else if ("waiting".equals(state) && message != null && !message.isEmpty()) say(message);
@@ -833,6 +865,13 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             if (link != own()) return;                                // the last TV's remote: nothing about this one
             if ("apps".equals(state)) { tilesFromTv(link); return; }
             if ("volume".equals(state)) { if (link == own()) sync(); return; }
+            if ("offline".equals(state) || "error".equals(state) && (message == null || message.isEmpty())) {   // no answer, a dropped link
+                if (!ownMiss.miss()) {                                // one failed try: once more before the TV counts as away
+                    final String h = host;
+                    main.postDelayed(() -> { if (n == tvNo && link == own()) link.connect(h); }, 3200);
+                    return;
+                }
+            } else if (!"info".equals(state)) ownMiss.clear();
             if (!"info".equals(state)) samState = state;
             if (message != null && !message.isEmpty()) {
                 final String h = host;
@@ -1089,10 +1128,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         }
         if (adbSame > 0) { adbSame = 0; adbNext = Math.min(adbNext, SystemClock.elapsedRealtime() + 1500); }   // it may change what's on
         if (fast.tap(h, code)) return;                              // the open debugging channel: fastest
-        if (atv.paired(h) || !"ok".equals(Adb.lastState)) { atv.key(h, code); return; }
+        if (atv.paired(h) || !adbDrives()) { atv.key(h, code); return; }
         bg(() -> {
             try { adb.shell(h, "input keyevent " + code); }
-            catch (Exception e) { main.post(() -> showError(L.t("Нет соединения с ТВ"))); }
+            catch (Exception e) { main.post(() -> { if (h.equals(host)) showError(L.t("Нет соединения с ТВ")); }); }
         });
     }
 
@@ -1114,11 +1153,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         final String h = host;
         if (h == null) return;
         if (fast.text(h, t)) return;
-        if (atv.paired(h) || own() != null || !adbOk() || !t.matches("[\\x20-\\x7E]+")) { atv.text(h, t); return; }
+        if (atv.paired(h) || own() != null || !adbDrives() || !t.matches("[\\x20-\\x7E]+")) { atv.text(h, t); return; }
         final String arg = "'" + t.replace(" ", "%s").replace("'", "'\\''") + "'";   // input text: %s is a space
         bg(() -> {
             try { sh(h, "input text " + arg); }
-            catch (Exception e) { main.post(() -> showError(L.t("Нет соединения с ТВ"))); }
+            catch (Exception e) { main.post(() -> { if (h.equals(host)) showError(L.t("Нет соединения с ТВ")); }); }
         });
     }
 
@@ -1133,7 +1172,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (demo) return;                                           // the demo TV has no network
         runOnUiThread(() -> {
             String m = human(message);
-            if (adbOk() && Boolean.TRUE.equals(reachable) && linkDown(m)) {   // ADB still drives the TV
+            if (adbOk() && !Boolean.FALSE.equals(reachable) && linkDown(m)) {   // ADB still drives the TV
                 Diag.log("tv", "remote link: " + m + " (ADB works)");
                 return;
             }
@@ -2396,7 +2435,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void selectDevice(Discovery.Device d) { selectHost(d.host, displayName(d)); }
 
     /** Counts the chosen TVs: an answer asked for before the last change is dropped. */
-    private int tvNo;
+    private volatile int tvNo;
 
     /** Before another TV is chosen: what is under way on this one ends here, so that none of it
      *  (a held key, a level still to be sent, letters, speech, a question) goes on to the next. */
@@ -2427,6 +2466,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         adbSt = null;                                                // now-playing came from this TV
         tvVol = -1; tvVolMax = -1;                                   // and the volume
         reachable = null; pathMs = -1;
+        probeMiss.clear(); ownMiss.clear(); remoteSeen = false; remoteMiss = 0;
     }
 
     private void selectHost(String h, String name) {
@@ -5288,8 +5328,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         pinEdit.setEnabled(!pairState.equals("verifying"));
         pinOk.setText(pairState.equals("verifying") ? "…" : L.t("Связать"));
         pinOk.setAlpha(pinEdit.getText().length() == 6 ? 1f : 0.4f);
-        setupBox.setVisibility(idleLike && !paired ? View.VISIBLE : View.GONE);
-        ctlBox.setVisibility(idleLike && (paired || (adbOk() && !isSamsung())) ? View.VISIBLE : View.GONE);
+        setupBox.setVisibility(idleLike && !paired && !noRemote() ? View.VISIBLE : View.GONE);
+        ctlBox.setVisibility(idleLike && (paired || (adbDrives() && !isSamsung())) ? View.VISIBLE : View.GONE);
         // one volume control: with the remote's − / + on screen the now-playing card shows no slider
         boolean remoteVol = ctlBox.getVisibility() == View.VISIBLE && (editLayout || !lay.hides("volume"));
         volSpk.setVisibility(remoteVol ? View.GONE : View.VISIBLE);
@@ -5300,7 +5340,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         for (View v : samOnly) v.setVisibility(isSamsung() ? View.VISIBLE : View.GONE);
         pinFail.setText(pairMsg);
         pinFail.setVisibility((pairState.equals("failed") || pin) && !pairMsg.isEmpty() ? View.VISIBLE : View.GONE);
-        if (paired || adbOk()) {                                  // ADB alone shows the remote too: same state
+        if (paired || adbDrives()) {                              // ADB alone shows the remote too: same state
             TvLink ownK = own();
             String now = ownK != null
                     ? (samState.equals("ready") ? ownK.label()
@@ -5372,6 +5412,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 && host != null && links.of(host) == null && !ir.handles(host), host);
 
         irSync();
+        boolean any = false;                                         // a Chromecast: nothing to pair, no remote, no empty card
+        for (View v : new View[]{startingBox, pinBox, setupBox, pinFail, ctlBox, samBox}) any |= v.getVisibility() == View.VISIBLE;
+        tvCard.setVisibility(any ? View.VISIBLE : View.GONE);
         syncWidgets();
     }
 
