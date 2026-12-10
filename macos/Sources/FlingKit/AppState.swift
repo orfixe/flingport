@@ -74,6 +74,10 @@ public final class AppState: ObservableObject {
     @Published public private(set) var tvOnline: [String: Bool] = [:]
     /// Port: counts finished reachability checks, one step per check (TVLinkWatch).
     @Published public private(set) var onlineChecks = 0
+    /// Port: the last check's own answer per TV, before the two-in-a-row rule (TVLinkWatch,
+    /// SwitchAdvisor count those themselves). `tvOnline` says false only after two failures.
+    public private(set) var lastCheck: [String: Bool] = [:]
+    private var failsInRow: [String: Int] = [:]
     /// Port: another known TV that answers while the chosen one is offline.
     @Published public private(set) var suggestedDevice: DeviceInfo?
     private var switchAdvisor = SwitchAdvisor()
@@ -865,7 +869,14 @@ public final class AppState: ObservableObject {
             for await (host, ok) in group { online[host] = ok }
             return online
         }
-        tvOnline.merge(results) { $1 }
+        // Port: weak Wi-Fi drops a check now and then: "not answering" after two in a row
+        lastCheck.merge(results) { $1 }
+        var shown = tvOnline
+        for (host, ok) in results {
+            failsInRow[host] = ok ? 0 : (failsInRow[host] ?? 0) + 1
+            if ok { shown[host] = true } else if failsInRow[host, default: 0] >= 2 { shown[host] = false }
+        }
+        if shown != tvOnline { tvOnline = shown }
         // port: the MAC of a TV that answers, for Wake-on-LAN when it doesn't (TVMACBook)
         let answering = results.filter { $0.value && TVMACBook.shared.mac(for: $0.key) == nil }.map(\.key)
         if !answering.isEmpty {
@@ -874,7 +885,7 @@ public final class AppState: ObservableObject {
         onlineChecks &+= 1
         let paired = Set(hosts.filter { atv?.hasPairing(host: $0) == true })
         let alt = switchAdvisor.suggestion(current: selectedDevice, devices: devices,
-                                           online: tvOnline, preferred: paired)
+                                           online: lastCheck, preferred: paired)
         if alt != suggestedDevice {
             if let alt, let cur = selectedDevice {
                 ATVLog.shared.log("app", "\(cur.name) is offline, \(alt.name) answers: offering it")
@@ -886,7 +897,7 @@ public final class AppState: ObservableObject {
     private func atvSessionConnected() {
         if !tvPaired { refreshTVPaired() }
         atvLinkUp()                                  // port: clears link errors (AppState+Link)
-        if let ip = selectedDevice?.ip { tvOnline[ip] = true }
+        if let ip = selectedDevice?.ip { tvOnline[ip] = true; failsInRow[ip] = 0 }
     }
 
     /// The TV pushes power flips over the open session; without this the row
