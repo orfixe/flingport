@@ -8,7 +8,7 @@ import FlingKit
 final class StatusItemController: NSObject {
 
     private let statusItem: NSStatusItem
-    private let popover = NSPopover()
+    private let popover = FlingPanel()   // port: its own window, fits the screen (FlingPanel.swift)
     private let state: AppState
     private var cancellables = Set<AnyCancellable>()
     private var pollTimer: Timer?
@@ -30,7 +30,6 @@ final class StatusItemController: NSObject {
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
 
-        popover.behavior = .transient
         // No fixed contentSize: panel height varies by state, and pinning it
         // clips the taller states.
         // Port: up to the screen's height, then it scrolls (PanelScroll.swift)

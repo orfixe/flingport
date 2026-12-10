@@ -107,27 +107,25 @@ private struct CardsHeight: PreferenceKey {
 /// The enabled widgets, in the order of Settings → Widgets. Nothing at all without one.
 struct WidgetCards: View {
     @ObservedObject private var center = WidgetCenter.shared
+    /// Port: a column beside the remote, as high as the remote's column (PanelView, FlingPanel.swift);
+    /// more widgets than fit scroll inside the column, the panel stays on the screen.
+    let height: CGFloat
     @State private var total: CGFloat = 100
-    /// More than this scrolls: the panel must fit on a laptop's screen.
-    private static let most: CGFloat = 420
 
     var body: some View {
-        if !center.shown.isEmpty {
-            ScrollView(.vertical, showsIndicators: total > Self.most) {
-                VStack(spacing: 8) {
-                    ForEach(center.shown) { w in WidgetCard(widget: w, runner: center.runner(w)) }
-                }
-                .padding(.horizontal, 12).padding(.vertical, 4)
-                .background(GeometryReader { g in Color.clear.preference(key: CardsHeight.self, value: g.size.height) })
+        ScrollView(.vertical, showsIndicators: total > height) {
+            VStack(spacing: 8) {
+                ForEach(center.shown) { w in WidgetCard(widget: w, runner: center.runner(w)) }
             }
-            .frame(height: min(total, Self.most))
-            .onPreferenceChange(CardsHeight.self) { h in
-                DispatchQueue.main.async {
-                    total = max(40, h)
-                    WidgetWebView.listScrolls = h > Self.most
-                }
+            .padding(.horizontal, 10).padding(.vertical, 10)
+            .background(GeometryReader { g in Color.clear.preference(key: CardsHeight.self, value: g.size.height) })
+        }
+        .frame(height: height)
+        .onPreferenceChange(CardsHeight.self) { h in
+            DispatchQueue.main.async {
+                total = max(40, h)
+                WidgetWebView.listScrolls = h > height
             }
-            Separator()
         }
     }
 }

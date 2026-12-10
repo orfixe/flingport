@@ -56,6 +56,13 @@ enum RUCasting {
             "Вкладка, кнопка «Отправить эту вкладку» и подсказка про расширение в панели.",
         "Browser extension hint": "Подсказка про расширение браузера",
         "Notify when the video changes": "Уведомлять о смене видео",
+        "Connect TV…": "Подключение ТВ…",
+        "Connect TV": "Подключение ТВ",
+        "Tools…": "Инструменты…",
+        "More": "Ещё",
+        "Clipboard": "Буфер",
+        "Files": "Файлы",
+        "Slideshow": "Слайд-шоу",
         "Notify about the TV link": "Уведомлять о связи с ТВ",
         "When the chosen TV stops answering or comes back.":
             "Когда выбранный ТВ перестал отвечать или вернулся.",
