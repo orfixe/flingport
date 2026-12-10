@@ -5,9 +5,10 @@
   The key lives outside the repository, in %LOCALAPPDATA%\Fling-release\android:
     fling-release.jks   PKCS12 keystore, alias "fling", RSA 4096, valid ~30 years
     password.xml        its random password, encrypted with Windows DPAPI (this user, this PC)
-    lineage.bin         key rotation proof: the old debug key -> the release key, so phones
-                        that have Flingport installed accept updates signed with the new key
-    debug.keystore      a copy of the old key: Android 8 phones keep checking v1/v2 with it
+    lineage.bin         key rotation proof: the old debug key -> the release key. Releases up to
+                        0.10.12 carried it; newer ones are signed with the release key only
+    debug.keystore      a copy of the old key (releases up to 0.10.12, for Android 8). Not used
+                        for new releases; kept so that an old release can be rebuilt
 
   Losing the keystore or its password means Flingport can never be updated on phones again.
   Run -Backup to a USB stick / safe place and -CopyPassword into a password manager.
@@ -95,8 +96,8 @@ if ($Backup) {
   @"
 Flingport Android signing keys - keep this folder and the password safe.
 fling-release.jks  release key (alias fling); password: in your password manager (android-key.ps1 -CopyPassword)
-lineage.bin        rotation proof debug key -> release key
-debug.keystore     the old key (alias androiddebugkey, password android); Android 8 phones still check it
+lineage.bin        rotation proof debug key -> release key (releases up to 0.10.12)
+debug.keystore     the old key (alias androiddebugkey, password android); releases up to 0.10.12 only
 Restore: copy these files to %LOCALAPPDATA%\Fling-release\android and recreate password.xml with
   ConvertTo-SecureString '<password>' -AsPlainText -Force | Export-Clixml password.xml
 "@ | Set-Content -Encoding ASCII (Join-Path $Backup 'README.txt')
@@ -124,8 +125,6 @@ if ($Build) {
   # Builds the APK (and the Play bundle) with the release key; the password stays in this process
   if (-not (Test-Path $Ks)) { throw "no release key yet: run with -Create" }
   $env:FLING_ANDROID_KS = $Ks
-  $env:FLING_ANDROID_LINEAGE = $Lin
-  $env:FLING_ANDROID_OLD_KS = $Old
   $env:FLING_ANDROID_KS_PASS = Get-Password
   try {
     $bash = Join-Path $env:ProgramFiles 'Git\bin\bash.exe'

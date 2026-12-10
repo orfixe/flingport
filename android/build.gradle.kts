@@ -31,12 +31,11 @@ val commit: String = git("rev-parse", "--short", "HEAD").ifEmpty { "?" } +
 // the files Flingport pushes to the TV: Guard.asset checks each against this before it is used
 val assetSums: String = (file("assets").listFiles() ?: emptyArray()).filter { it.isFile }.sortedBy { it.name }
     .joinToString(";") { f -> f.name + "=" + MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) } }
-// SHA-256 of the GitHub APK's signing certificates (apksigner verify --print-certs android/Fling.apk):
-// the release key "CN=Fling port, O=orfixe" (Android 9+) and the old key every APK up to 0.5.0
-// was signed with (Android 8 checks it). Guard refuses the TV in a release APK signed otherwise.
+// SHA-256 of the GitHub APK's signing certificate (apksigner verify --print-certs android/Fling.apk):
+// the release key "CN=Fling port, O=orfixe". Guard refuses the TV in a release APK signed otherwise.
 // A fork that signs with its own key puts its certificate here (or sets FLING_SIGNERS).
 val githubSigners: String = System.getenv("FLING_SIGNERS")?.takeIf { it.isNotBlank() }
-    ?: "11a4c50e060ce01cb963129d71e17df9d5e2b64f23f84a50f02ee1a6f8009a87,5402aeddf70e5a7eebaad1c5bceb1b87a05d34759d32159e94216c8ba2ba62c5"
+    ?: "11a4c50e060ce01cb963129d71e17df9d5e2b64f23f84a50f02ee1a6f8009a87"
 val debugKeystore = file("${System.getProperty("user.home")}/.android/debug.keystore")
 val releaseKs: String? = System.getenv("FLING_ANDROID_KS")?.takeIf { it.isNotBlank() }
 val releaseKsPass: String? = System.getenv("FLING_ANDROID_KS_PASS")?.takeIf { it.isNotBlank() }
@@ -49,8 +48,8 @@ android {
         applicationId = "app.fling"
         minSdk = 26
         targetSdk = 36
-        versionCode = 56
-        versionName = "0.10.12"
+        versionCode = 57
+        versionName = "0.11.0"
         buildConfigField("String", "GIT_COMMIT", "\"$commit\"")
         buildConfigField("String", "BUILD_DATE", "\"${LocalDate.now()}\"")
         buildConfigField("String", "ASSET_SHA256", "\"$assetSums\"")
@@ -61,14 +60,14 @@ android {
     }
 
     signingConfigs {
-        // the key every APK up to 0.5.0 was signed with (Android Studio's debug key parameters)
+        // this computer's debug key: debug builds only
         create("legacy") {
             storeFile = debugKeystore
             storePassword = "android"
             keyAlias = "androiddebugkey"
             keyPassword = "android"
         }
-        // the new release key: the Play upload key and the "next signer" of the GitHub APK
+        // the release key: the Play upload key and the signer of the GitHub APK
         create("upload") {
             if (releaseKs != null && releaseKsPass != null) {
                 storeFile = file(releaseKs)

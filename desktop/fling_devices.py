@@ -26,7 +26,7 @@ PHRASES = [
     ("Телевизоры", "TVs"),
     ("Искать снова", "Search again"),
     ("Ищу телевизоры в этой сети…", "Looking for TVs on this network…"),
-    ("Обычно это занимает до 10 секунд.", "This usually takes up to 10 seconds."),
+    ("До 10 секунд.", "Up to 10 seconds."),
     ("Телевизоры не найдены", "No TVs found"),
     ("Проверьте, что телевизор включён и подключён к той же сети Wi‑Fi, что и компьютер. "
      "Если ТВ в другой подсети, добавьте его по IP-адресу.",
@@ -316,7 +316,7 @@ class DevicePicker(QWidget):
         st.setSpacing(2)
         st.addStretch(1)
         st.addWidget(F.label("Ищу телевизоры в этой сети…", 13, T.fg, QFont.Weight.DemiBold))
-        st.addWidget(F.label("Обычно это занимает до 10 секунд.", 11, T.fg_a(0.55)))
+        st.addWidget(F.label("До 10 секунд.", 11, T.fg_a(0.55)))
         st.addStretch(1)
         sh.addLayout(st, 1)
         v.addWidget(self.searching)

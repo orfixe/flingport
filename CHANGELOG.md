@@ -14,6 +14,70 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - macOS: "Flingport Installer.app" (`Flingport-Installer-mac.zip` in the release): installs, updates and removes Flingport without Terminal. It checks the release against the signed `SHA256SUMS.txt` like `install.sh` does. Without a Developer ID, macOS asks once: Privacy & Security → Open Anyway.
 - macOS: `macos/uninstall.sh` removes the app and its data, logs, caches and Keychain items. Your screenshots, adb's key, catt and uv stay.
 
+## [0.11.0] - 2026-12-10
+
+Checked with tests, on Android TV and phone emulators, and on a Mac with a Mi box. Not tried on a real phone, on a Samsung or an LG, and the new PC windows were not seen on other Windows PCs.
+
+### Added
+- PC: with a widget on, the panel has a second column, “Casting and widgets”: the browser tab, what is cast and the widgets stand beside the remote, so the remote's page keeps its place and height whatever they show. The column folds into a strip (remembered); a widget folds to its title from its ⋯ menu. A screen too narrow for two columns keeps one. Without widgets nothing changes.
+- PC: with no app tiles, the panel offers “Add apps to the panel” in words, and the menu adds the usual set (YouTube, Netflix…) in one go as the user's own tiles.
+- PC: “How to use” is a window with topics on the left and, for each, a picture of the real panel or “Connect TV” with its parts numbered beside the lines that explain them; the first page draws the tray and what the icon's colours mean. The pictures follow the language and the light or dark theme (`docs/screenshots/make_help.py` makes them).
+- PC: the tray icon shows whether the chosen TV answers: grey after the start until the first check, blue with a green dot when it answers (as in the menu bar on the Mac), grey with a red dot when it doesn't. The tooltip says so too.
+- PC: the logo in the tray moves: a signal runs from the dots to the TV while the TV is being looked for after the start and while something is cast, and twice when the link changes. Still with animations off (Settings → Appearance) and on battery.
+- PC: once, after the first start at login, Flingport asks whether to keep starting at login.
+- PC: a notification when the chosen TV stops answering (two failed checks in a row) or answers again. Nothing is shown for the first check after the start. Switch: Settings → General → "Notify about the TV link", on by default.
+- macOS: notifications when the chosen TV stops answering and when it answers again. They can be turned off in Settings → General.
+- macOS: for a TV that doesn't answer, the panel offers Wake, Check again and Other TV. Wake needs the TV's network address (MAC); Flingport reads it from the TV over ADB.
+- macOS: "Keep the link with a sleeping TV" (Settings → General, on), as on the PC: over ADB the box is told not to turn its network off in standby, so the remote and Wake keep working.
+
+### Changed
+- Android: the APK from GitHub is signed with the release key only. Until 0.10.12 it also carried the old key, whose certificate is named "Android Debug", for Android 8. On Android 9 and newer this version installs over the one you have. On Android 8 it does not: uninstall Flingport and install it again (the TVs have to be paired again).
+- Widgets: the astronomy examples (NASA picture of the day, the Sun, the Moon) no longer come with Flingport; installed copies keep working. Bundled: Quick keys, Climate, What's on, Favourites for the TV, Weather, Wi-Fi for guests.
+- PC: a connect that Flingport starts itself (at the start, when another TV is chosen, when the TV is back) no longer shows "the remote doesn't answer" / "the TV doesn't answer" for a TV that is off: the dot and the status line show that. A key press, a tile or typed text that gets no answer still says so. Opening an app over the Android TV remote connects once more when the TV didn't answer.
+- PC: when the chosen TV answers on the network again, its remote connects by itself (Android TV remote, Samsung, LG, Roku and the others) instead of at the next key press. On a Samsung, LG or Roku the keys were hidden until then.
+- PC: the app tiles show only apps Flingport knows the TV has. Before, with nothing chosen and no ADB, seven usual apps were shown whether the TV had them or not. Now: with ADB, the TV's own launcher apps as before; with the Android TV remote only, the usual apps the TV has named as the app in front and whose link the remote opens (YouTube, Netflix, Spotify, Plex); on a Samsung, LG or Roku, the usual apps from the TV's own list ("+" offers the rest of that list, on LG and Roku too); on a Philips, Panasonic, Kodi or DLNA device, which open no apps for Flingport, the tiles are hidden. Tiles you chose yourself stay.
+- PC: one lost packet no longer shows the TV as not answering. The footer dot, the tray icon, its tooltip and the offer to switch to another TV change after two failed checks in a row, like the notification. Within a check a TV that said nothing is asked once more, and the second check comes 2 s after the first failed one: a TV that is really off shows within about 15 s with the panel open.
+- PC: at login Flingport starts after the other startup programs: it waits until the processor is calm (under 25 % for 4 s), at least 15 s and at most 2 minutes. Started by hand, it opens at once.
+- Linux: `fling <command>` passes all its arguments on, not only the first.
+- PC: in Flingport's own dialogs (scene, widget, key file password, theme bar) the confirming button and Cancel stand in the system's order: confirming first on Windows and KDE, Cancel first on GNOME.
+- PC: questions before a risky action (a risky ADB command, TV reboot, deleting a scene or a widget, forgetting keys) name the action on the button instead of Yes / No, and Cancel is the default.
+- PC: the row under the app tiles is called "Fling Agent on the TV" with "Install" and "Not needed"; Settings and the help named it differently.
+- PC: the panel's corner buttons, "Select", "Install the extension…" and the links under the tiles are larger targets (24–26 px).
+- PC: wording: "Тише" / "Громче" on the volume keys, "Отмена" and "Далее" on every dialog, texts that named a window or a list by another name, a few English phrases.
+- PC: the help lists the Settings pages by their real names and says "щелчок" as the rest of the interface does; the English help quotes buttons as they are labelled.
+- Android: small keys (back, settings, the keys beside the TV's name, mute, previous / next, a segmented switch) take touches from a 48 dp area; they look the same. App tiles are 48 dp high at the medium size. The "✕" on a tile while arranging has a 40 dp area instead of 18 dp. Menu rows and the buttons of the message bar are 48 dp high.
+- Android: "Default" under the tiles can be undone with "Restore".
+- Android: the arrows of the remote and the back key of the TV list and of the IR screens have names for a screen reader.
+- macOS: the panel is its own window under the menu-bar icon and never taller than the screen. Widgets sit beside the remote. Rare actions (connecting a TV, files, slideshow, tools) are in the "⋯" menu.
+- macOS: the menu-bar icon is the Flingport logo, as in the Windows tray. A green dot means the chosen TV answers or a video is playing; a red dot means it doesn't answer. While the TV is checked or a video plays, the logo shows a "signal" animation (not on battery or with Reduce motion).
+- macOS: "The TV doesn't answer" is shown only after two failed checks in a row, as on the PC and Android.
+- macOS: app tiles are made only for apps the TV itself named, as on the PC and Android. A tile you added is hidden only when the TV's whole app list doesn't have it.
+- macOS: the keyboard on the TV is updated when an older version is there. A copy from another Flingport signed with another key is replaced.
+
+### Fixed
+- PC: the TV screen (LIVE, "TV screen in its own window") asked for just before another TV was chosen opened the last TV's picture. It is not started; a LIVE window that follows the TV gets the new TV's picture.
+- PC: one ADB check without an answer hid everything that needs ADB for 5 to 60 s (app tiles, the Mouse tab; with no paired remote the whole remote, replaced by "Pair with TV"). A link that worked stays counted on through two missed checks. A check asked for by hand that gets no answer from such a TV is no longer taken for "ADB switched off".
+- PC, Roku, Philips, Panasonic, Kodi, DLNA: one request without an answer showed "The TV doesn't answer" and hid the remote. Flingport now asks the TV once whether it is there and keeps the remote if it is. Opening an app is sent once more; a key press is not repeated.
+- PC: one Cast status read without an answer closed the "playing" card for a moment. It closes after two in a row.
+- PC: a Chromecast or a speaker (no Android TV remote, no ADB port) was offered "Pair with TV". The offer is not shown for it; "Turn on the TV" stays.
+- PC: an answer that came after another TV was chosen could change the new TV's panel: the error line of a screenshot, a file, an APK, typed text or "Turn on", and "ADB disconnected" cleared what plays. Such an answer is now dropped, or said as a notification when it is about a file, an APK or a screenshot.
+- PC: while the TV's app list could not be read (TV asleep, weak Wi-Fi), the read was started again on every change of the panel. It is tried again 20 s later.
+- PC: opening an app over ADB said "not installed on the TV" when the TV only failed to answer. It says so now only when the TV answered that it has no such app; then the tile is removed. No answer: one more try after reconnecting ADB, and the tile stays. On a Samsung, LG or Roku a tile whose app is missing from the TV's own list is removed the same way.
+- PC, Android and macOS: a device that is not an LG TV (a phone or a server with a web page on port 3000 or 3001) was listed under LG webOS when it repeated the search's target in its answer. An LG TV is now recognised by the SERVER line of its answer, by LG as the maker in its description, or (PC) by answering in LG's protocol; on the PC a device with ADB or the Android TV remote port is never taken for an LG. Checked with tests, not with a real LG TV.
+- Android: three dialogs drew "Cancel" as the main button, and the mouse dialog in LIVE drew "Reset" as the main one. Confirmations that delete, forget, reset, turn off or restart draw that button in red, not as the main one.
+- Android: a long name in a menu row was cut with "…" at a large font; it takes a second line now. Two messages about debugging had no English text.
+- Android: one lost answer on a weak Wi‑Fi no longer changes the screen. The TV is shown as not answering after two failed checks in a row, and the first check after the start or after choosing another TV is silent. This holds for Android TV, Samsung, LG, Roku, Philips and Panasonic. An answer that comes after another TV was chosen is dropped.
+- Android: one timeout of ADB counted as "debugging is off" or "refused": the remote of a box driven over ADB went away for two minutes, and the TV was asked for the debugging permission it had already given. A timeout is now tried once more, and a slow answer is not a refusal.
+- Android: a box driven only over ADB keeps its remote while it is off or asleep, and is not offered "Pair with TV". A device without the Android TV remote (a Chromecast) is not offered it either.
+- Android: a Philips or Panasonic TV showed a "+" tile that could only fail; the question about app icons appeared when the TV's answer was only lost.
+- Android: a Samsung TV got tiles for YouTube, Netflix, Prime Video, Disney+, Spotify, Plex, Tubi and Kinopoisk whether it had them or not. Its tiles are now only the well-known apps the TV itself lists; until it answers there are none. On a Samsung, LG or Roku a tile goes when the TV's own list no longer has its app.
+- Android: a tile that did not open said "isn't installed" even when the answer was only lost. Now the TV is asked: a missing app's tile is removed, anything else says "The TV didn't open …" with "Retry".
+- Android: the phone took Fling Agent 0.9.0 on the TV for the current one and did not update it to 0.10.0.
+- PC: the TV keyboard on the TV is updated when it is older than the one Flingport carries. One signed with another key (a build of your own, a release before 0.8.10) is replaced instead of failing with adb's error.
+- Android: a newer TV keyboard put on the TV by another Flingport stays, and typing works; the phone used to stop with "version downgrade".
+- macOS: after the panel closed because you clicked elsewhere, the first click on the icon didn't open it.
+- macOS: when the TV answers again, its remote connects at once instead of after up to 30 s. "Pair with TV" is no longer offered for a Chromecast or a speaker. An ADB link that worked survives two missed checks.
+
 ## [0.10.12] - 2026-12-09
 
 Not tried on a real TV or a live Mac: it was checked with tests.

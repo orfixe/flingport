@@ -72,6 +72,16 @@ public final class AppState: ObservableObject {
     @Published public private(set) var tvVoiceActive = false
     /// Port: which known TVs answer right now (ip → online); absent = not checked yet.
     @Published public private(set) var tvOnline: [String: Bool] = [:]
+    /// Port: counts finished reachability checks, one step per check (TVLinkWatch).
+    @Published public private(set) var onlineChecks = 0
+    /// Port: does the device have the Android TV remote (port 6466)? Asked once per address when
+    /// it is chosen; a Chromecast or a speaker isn't offered pairing (PairOffer).
+    @Published public private(set) var hasRemotePort: [String: Bool] = [:]
+    private var remoteKnocks: Set<String> = []
+    /// Port: the last check's own answer per TV, before the two-in-a-row rule (TVLinkWatch,
+    /// SwitchAdvisor count those themselves). `tvOnline` says false only after two failures.
+    public private(set) var lastCheck: [String: Bool] = [:]
+    private var failsInRow: [String: Int] = [:]
     /// Port: another known TV that answers while the chosen one is offline.
     @Published public private(set) var suggestedDevice: DeviceInfo?
     private var switchAdvisor = SwitchAdvisor()
@@ -205,6 +215,15 @@ public final class AppState: ObservableObject {
     /// lands, and the ~10s first-run device scan lands separately — the panel
     /// must never wait on discovery to show the current tab.
     public func refresh() async {
+        if let ip = selectedDevice?.ip, hasRemotePort[ip] == nil, remoteKnocks.insert(ip).inserted {
+            Task { [weak self] in
+                let open = await TVReachability.knock(host: ip, port: 6466, timeout: 1.5)
+                guard let self else { return }
+                self.remoteKnocks.remove(ip)
+                // a TV that is off says nothing about what it has: asked again next time
+                if open || self.lastCheck[ip] == true { self.hasRemotePort[ip] = open }
+            }
+        }
         guard let catt, !refreshing else { return }
         refreshing = true
         defer { refreshing = false }
@@ -502,6 +521,13 @@ public final class AppState: ObservableObject {
     public func wakeTV() async {
         if isSamsungSelected { samsung?.powerOn(); return }    // Wake-on-LAN
         if isNetTVSelected { netTV?.powerOn(); return }
+        // port: Wake-on-LAN to the MAC learnt while it answered (TVMACBook), then Cast's own wake
+        if let ip = selectedDevice?.ip, let mac = TVMACBook.shared.mac(for: ip) {
+            _ = SamsungDiscovery.wake(mac: mac, ip: ip)
+        }
+        // Cast's wake needs the TV to answer: not sent to one known to be away (its error would
+        // hide the offline line's buttons)
+        if let ip = selectedDevice?.ip, tvOnline[ip] == false { return }
         await send { catt, device in try catt.wake(device: device) }
     }
 
@@ -856,10 +882,33 @@ public final class AppState: ObservableObject {
             for await (host, ok) in group { online[host] = ok }
             return online
         }
-        tvOnline.merge(results) { $1 }
+        // Port: weak Wi-Fi drops a check now and then: "not answering" after two in a row
+        lastCheck.merge(results) { $1 }
+        var shown = tvOnline
+        for (host, ok) in results {
+            failsInRow[host] = ok ? 0 : (failsInRow[host] ?? 0) + 1
+            if ok { shown[host] = true } else if failsInRow[host, default: 0] >= 2 { shown[host] = false }
+        }
+        let back = selectedDevice.map { tvOnline[$0.ip] == false && shown[$0.ip] == true } ?? false
+        if shown != tvOnline { tvOnline = shown }
+        if back { remoteBack() }               // port (as on the PC): the remote follows the TV back
+        // port (as on the PC): after the chosen TV's first miss, the second check comes in ~2 s
+        if let ip = selectedDevice?.ip, results[ip] == false, failsInRow[ip] == 1 {
+            Task { [weak self] in
+                try? await Task.sleep(for: .seconds(2))
+                guard let self, self.selectedDevice?.ip == ip else { return }
+                await self.checkOnline(force: true)
+            }
+        }
+        // port: the MAC of a TV that answers, for Wake-on-LAN when it doesn't (TVMACBook)
+        let answering = results.filter { $0.value && TVMACBook.shared.mac(for: $0.key) == nil }.map(\.key)
+        if !answering.isEmpty {
+            Task.detached(priority: .utility) { for ip in answering { TVMACBook.shared.learn(ip: ip) } }
+        }
+        onlineChecks &+= 1
         let paired = Set(hosts.filter { atv?.hasPairing(host: $0) == true })
         let alt = switchAdvisor.suggestion(current: selectedDevice, devices: devices,
-                                           online: tvOnline, preferred: paired)
+                                           online: lastCheck, preferred: paired)
         if alt != suggestedDevice {
             if let alt, let cur = selectedDevice {
                 ATVLog.shared.log("app", "\(cur.name) is offline, \(alt.name) answers: offering it")
@@ -871,7 +920,7 @@ public final class AppState: ObservableObject {
     private func atvSessionConnected() {
         if !tvPaired { refreshTVPaired() }
         atvLinkUp()                                  // port: clears link errors (AppState+Link)
-        if let ip = selectedDevice?.ip { tvOnline[ip] = true }
+        if let ip = selectedDevice?.ip { tvOnline[ip] = true; failsInRow[ip] = 0 }
     }
 
     /// The TV pushes power flips over the open session; without this the row

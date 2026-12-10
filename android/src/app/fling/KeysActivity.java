@@ -220,7 +220,7 @@ public class KeysActivity extends Activity {
     }
 
     private void forget(KeyBook.Tv t) {
-        ui.ask(this, L.f("Забыть ключи «%s»?", nameOf(t)),
+        ui.askRisky(this, L.f("Забыть ключи «%s»?", nameOf(t)),
                 L.t("Чтобы снова управлять этим телевизором, его нужно будет связать заново. Остальные ТВ не изменятся."),
                 null, new String[]{L.t("Забыть"), L.t("Отмена")}, new Runnable[]{() -> {
                     try { KeyVault.forget(this, t); changed(); } catch (IOException e) { failed(e); }

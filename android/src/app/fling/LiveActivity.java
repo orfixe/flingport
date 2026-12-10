@@ -751,10 +751,10 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         rl.topMargin = ui.dp(14);
         col.addView(row, rl);
         ui.ask(this, L.t("Мышь"), L.t("При медленном движении пальца курсор идёт точно за ним."), col,
-                new String[]{L.t("Сбросить"), L.t("Готово")}, new Runnable[]{() -> {
+                new String[]{L.t("Готово"), L.t("Сбросить")}, new Runnable[]{null, () -> {
                     mouse.speed = 1.3f; mouse.accel = true;
                     p.edit().remove("live_mouse_speed").remove("live_mouse_accel").apply();
-                }, null});
+                }});
     }
 
     private void toggleMouse() {

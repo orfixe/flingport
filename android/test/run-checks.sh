@@ -31,6 +31,7 @@ S=src/app/fling
     run IrCheck        $S/IrProto.java test/IrCheck.java
     run KeysCheck      $S/WebOsProto.java $S/KeyFile.java $S/KeyBook.java $S/KeyBox.java test/KeysCheck.java
     run LayoutCheck    $S/RemoteLayout.java test/LayoutCheck.java
+    run MissesCheck    $S/Misses.java test/MissesCheck.java
     run MotionCheck    $S/MotionRule.java test/MotionCheck.java
     run NetTvCheck     $S/WebOsProto.java $S/NetTvProto.java test/NetTvCheck.java
     run SamsungCheck   $S/WebOsProto.java $S/SamsungProto.java test/SamsungCheck.java
@@ -38,6 +39,7 @@ S=src/app/fling
     run SwitchCheck    $S/Atv.java $S/Cast.java $S/Dial.java $S/Adb.java $S/AppClocks.java $S/LevelWalk.java $S/TypedText.java \
                        $S/Saved.java $S/YtLounge.java $S/Proto.java $S/WebOsProto.java $S/KeyBook.java $S/KeyFile.java \
                        $(find test/jvm/switch -name '*.java') test/SwitchCheck.java
+    run TilesCheck     $S/WebOsProto.java $S/SamsungProto.java $S/Tiles.java test/TilesCheck.java
     run TvAudioCheck   $S/WebOsProto.java $S/NetTvProto.java $S/TvAudioProto.java test/TvAudioCheck.java
     run WebOsCheck     $S/WebOsProto.java test/WebOsCheck.java
     run WidgetCheck    $S/WebOsProto.java $S/JsLiteral.java $S/WidgetPackage.java $S/WidgetRules.java $S/WidgetNet.java $S/WidgetStore.java $S/WidgetCatalog.java $S/WidgetProvider.java $S/WidgetApi.java \
@@ -45,4 +47,4 @@ S=src/app/fling
 } | tee "$out/result.txt"
 
 awk '/^CHECKS/ { n++; total += $3; if ($4 != "0") bad++ }
-     END { printf "android checks: %d programs, %d checks, %d with failures\n", n, total, bad; exit (n == 16 && bad == 0) ? 0 : 1 }' "$out/result.txt"
+     END { printf "android checks: %d programs, %d checks, %d with failures\n", n, total, bad; exit (n == 18 && bad == 0) ? 0 : 1 }' "$out/result.txt"

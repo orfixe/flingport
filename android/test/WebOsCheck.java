@@ -210,6 +210,10 @@ public final class WebOsCheck {
         String other = "HTTP/1.1 200 OK\r\nLOCATION: http://192.168.1.30:9197/dmr\r\nSERVER: SHP, UPnP/1.0, Samsung UPnP SDK/1.0\r\n"
                 + "ST: urn:schemas-upnp-org:device:MediaRenderer:1\r\n\r\n";
         check("another maker's renderer doesn't", !WebOsProto.saysWebOs(other) && !WebOsProto.saysWebOs(null));
+        check("a repeated search target is not proof", !WebOsProto.saysWebOs("HTTP/1.1 200 OK\r\nLOCATION: http://192.168.1.40:49152/d.xml\r\n"
+                + "SERVER: Linux/5.4 UPnP/1.0 Cling/2.0\r\nST: urn:lge-com:service:webos-second-screen:1\r\n"
+                + "USN: uuid:77aa::urn:lge-com:service:webos-second-screen:1\r\n\r\n"));
+        check("LG's DLNA server line", WebOsProto.saysWebOs("HTTP/1.1 200 OK\r\nServer: Linux/i686 UPnP/1,0 DLNADOC/1.50 LGE WebOS TV/Version 0.9\r\n\r\n"));
         String xml = "<?xml version=\"1.0\"?><root xmlns=\"urn:schemas-upnp-org:device-1-0\"><device>"
                 + "<deviceType>urn:schemas-upnp-org:device:Basic:1</deviceType><friendlyName>[LG] webOS TV OLED55C1 &amp; Co</friendlyName>"
                 + "<manufacturer>LG Electronics</manufacturer><modelName>LG Smart TV</modelName><modelNumber>OLED55C14LB</modelNumber>"

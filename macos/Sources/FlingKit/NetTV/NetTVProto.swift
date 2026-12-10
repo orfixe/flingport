@@ -416,9 +416,13 @@ public enum NetTVProto {
         return (name.isEmpty ? "LG webOS TV" : name, model, uuid)
     }
 
+    /// The SERVER header names webOS / LG. ST and USN don't count: some devices answer any search
+    /// and repeat its target.
     public static func saysWebOS(_ ssdp: String) -> Bool {
-        let s = ssdp.lowercased()
-        return s.contains("webos") || s.contains("urn:lge-com:")
+        ssdp.components(separatedBy: "\n").contains { line in
+            let l = line.lowercased()
+            return l.hasPrefix("server:") && (l.contains("webos") || l.contains("lge"))
+        }
     }
 
     // MARK: - Roku (External Control Protocol, HTTP :8060)

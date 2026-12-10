@@ -1,4 +1,5 @@
 import AppKit
+import IOKit.ps
 import SwiftUI
 import Combine
 import FlingKit
@@ -7,19 +8,28 @@ import FlingKit
 final class StatusItemController: NSObject {
 
     private let statusItem: NSStatusItem
-    private let popover = NSPopover()
+    private let popover = FlingPanel()   // port: its own window, fits the screen (FlingPanel.swift)
     private let state: AppState
     private var cancellables = Set<AnyCancellable>()
     private var pollTimer: Timer?
     private var scrollRemote: ScrollRemote?
     private var keyRemote: KeyRemote?
+    /// Port: the chosen TV's link for the icon and the notifications (TVLinkWatch).
+    private var linkWatch = TVLinkWatch()
+    private var seenChecks = 0
+    private var shownLook: MenuBarLogo.Look?
+    private var ticks = 0
+    /// Port: the "signal" animation of the logo (as the PC tray): on while the TV is looked
+    /// for and while casting, two runs on every change; ends only after a whole run.
+    private var animTimer: Timer?
+    private var frame = 0
+    private var runsLeft = 0
 
     init(state: AppState) {
         self.state = state
         self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         super.init()
 
-        popover.behavior = .transient
         // No fixed contentSize: panel height varies by state, and pinning it
         // clips the taller states.
         // Port: up to the screen's height, then it scrolls (PanelScroll.swift)
@@ -28,7 +38,7 @@ final class StatusItemController: NSObject {
         popover.contentViewController = host
 
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "tv", accessibilityDescription: "Flingport")
+            button.image = MenuBarLogo.image(.unchecked)   // port: the PC logo (MenuBarLogo.swift)
             button.imagePosition = .imageLeading
             button.target = self
             button.action = #selector(handleClick(_:))
@@ -37,13 +47,13 @@ final class StatusItemController: NSObject {
 
         state.objectWillChange
             .receive(on: RunLoop.main)
-            .sink { [weak self] in self?.updateTitle() }
+            .sink { [weak self] in self?.updateTitle(); self?.updateLink() }
             .store(in: &cancellables)
 
         // Port: Settings → Animations and the system's "Reduce motion", also while the panel is open
         Motion.shared.objectWillChange
             .receive(on: RunLoop.main)
-            .sink { [weak self] in self?.popover.animates = Motion.shared.on }
+            .sink { [weak self] in self?.popover.animates = Motion.shared.on; self?.animate() }
             .store(in: &cancellables)
         popover.animates = Motion.shared.on
 
@@ -82,6 +92,10 @@ final class StatusItemController: NSObject {
         pollTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
+                self.ticks &+= 1
+                // Port: with the panel closed the TV is still checked every 26 s (as on the PC),
+                // for the icon and the notifications
+                if !self.popover.isShown, self.ticks % 13 == 0 { await self.state.checkOnline() }
                 guard self.popover.isShown || self.state.panel == .casting else { return }
                 // Closed-popover ticks only feed the menu-bar clock; a full
                 // refresh would spawn browser reads nothing displays.
@@ -97,6 +111,82 @@ final class StatusItemController: NSObject {
     private func updateTitle() {
         guard let button = statusItem.button else { return }
         button.title = state.panel == .casting ? " \(state.elapsedLabel)" : ""
+    }
+
+    /// Port: one step of TVLinkWatch per finished check; the icon and its tooltip follow.
+    private func updateLink() {
+        if state.onlineChecks != seenChecks {
+            seenChecks = state.onlineChecks
+            let tv = state.selectedDevice
+            let event = linkWatch.observe(host: tv?.ip, online: tv.flatMap { state.lastCheck[$0.ip] })
+            if let event, let tv, PortSettings.shared.notifyTVLink {
+                Notifier.shared.post(trf(event == .reachable ? "TV “{name}” is reachable" : "TV “{name}” is not responding",
+                                         ["name": tv.name]))
+            }
+        }
+        let look = MenuBarLogo.look(state, link: linkWatch.link)
+        if look != shownLook {
+            let first = shownLook == nil
+            shownLook = look
+            if look == .unchecked { uncheckedSince = Date() }
+            if !first { runsLeft = 2 }
+            animate()
+        }
+        let name = state.selectedDevice?.name
+        statusItem.button?.toolTip = name.map {
+            trf("Flingport — {name}", ["name": linkWatch.link == .down ? trf("{name} · not reachable", ["name": $0]) : $0])
+        } ?? "Flingport"
+    }
+
+    /// Not with Settings → Animations off / "Reduce motion", nor on battery.
+    private var mayAnimate: Bool {
+        guard Motion.shared.on else { return false }
+        // the power source asked once a minute, not on every run
+        if Date().timeIntervalSince(powerAskedAt) > 60 {
+            powerAskedAt = Date()
+            let source = IOPSGetProvidingPowerSourceType(IOPSCopyPowerSourcesInfo()?.takeRetainedValue())?.takeUnretainedValue() as String?
+            onBattery = source == kIOPSBatteryPowerValue
+        }
+        return !onBattery
+    }
+    private var powerAskedAt = Date.distantPast
+    private var onBattery = false
+    /// "Not checked yet" animates at most this long: a TV that is never checked (not found on
+    /// the network) doesn't keep the icon moving.
+    private var uncheckedSince = Date()
+
+    private var keepsAnimating: Bool {
+        shownLook == .casting || (shownLook == .unchecked && Date().timeIntervalSince(uncheckedSince) < 30)
+    }
+
+    private func animate() {
+        guard let look = shownLook else { return }
+        guard mayAnimate, keepsAnimating || runsLeft > 0 else {
+            animTimer?.invalidate(); animTimer = nil; frame = 0; runsLeft = 0
+            statusItem.button?.image = MenuBarLogo.image(look)
+            return
+        }
+        guard animTimer == nil else { return }       // running: picks up the new look on its next frame
+        frame = 0
+        statusItem.button?.image = MenuBarLogo.image(look, frame: 0)
+        animTimer = Timer.scheduledTimer(withTimeInterval: 0.24, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.nextFrame() }
+        }
+    }
+
+    private func nextFrame() {
+        guard let look = shownLook else { return }
+        frame += 1
+        if frame == MenuBarLogo.frames {             // a whole run is over
+            frame = 0
+            if runsLeft > 0 { runsLeft -= 1 }
+            if !mayAnimate || (!keepsAnimating && runsLeft == 0) {
+                animTimer?.invalidate(); animTimer = nil
+                statusItem.button?.image = MenuBarLogo.image(look)
+                return
+            }
+        }
+        statusItem.button?.image = MenuBarLogo.image(look, frame: frame)
     }
 
     @objc private func handleClick(_ sender: NSStatusBarButton) {
