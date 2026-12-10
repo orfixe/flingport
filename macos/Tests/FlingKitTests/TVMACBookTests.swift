@@ -12,6 +12,12 @@ import Foundation
         #expect(TVMACBook.parseARP("? (192.168.8.255) at ff:ff:ff:ff:ff:ff on en0") == nil)
     }
 
+    @Test func firstRealMAC() {
+        #expect(TVMACBook.firstMAC("4C:24:CE:FD:37:D0\n") == "4c:24:ce:fd:37:d0")
+        #expect(TVMACBook.firstMAC("02:00:00:00:00:00\n00:11:22:33:44:55") == "00:11:22:33:44:55")
+        #expect(TVMACBook.firstMAC("cat: no such file") == nil)
+    }
+
     @Test func remembersPerAddress() {
         let d = UserDefaults(suiteName: "tvmac-\(UUID().uuidString)")!
         let book = TVMACBook(defaults: d)

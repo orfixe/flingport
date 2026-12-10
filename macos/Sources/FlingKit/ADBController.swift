@@ -146,6 +146,10 @@ public final class ADBController: ObservableObject {
         stopWatch()
         link = .connected(port: port)
         if let ip { backoff[ip] = nil }
+        // port: the TV's MAC for Wake-on-LAN, once (TVMACBook)
+        if let ip, TVMACBook.shared.mac(for: ip) == nil, let c = adb() {
+            Task.detached(priority: .utility) { TVMACBook.shared.learn(ip: ip, adb: c) }
+        }
         pollSoon()
     }
 
