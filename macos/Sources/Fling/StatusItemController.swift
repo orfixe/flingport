@@ -118,7 +118,7 @@ final class StatusItemController: NSObject {
         if state.onlineChecks != seenChecks {
             seenChecks = state.onlineChecks
             let tv = state.selectedDevice
-            let event = linkWatch.observe(host: tv?.ip, online: tv.flatMap { state.tvOnline[$0.ip] })
+            let event = linkWatch.observe(host: tv?.ip, online: tv.flatMap { state.lastCheck[$0.ip] })
             if let event, let tv, PortSettings.shared.notifyTVLink {
                 Notifier.shared.post(trf(event == .reachable ? "TV “{name}” is reachable" : "TV “{name}” is not responding",
                                          ["name": tv.name]))
