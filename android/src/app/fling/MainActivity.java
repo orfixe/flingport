@@ -569,6 +569,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             if (!resumed) return;
             final String h = host;
             if (h == null || ir.handles(h)) { reachable = null; main.postDelayed(this, PROBE_OK); return; }   // IR: no path to measure
+            final int n = tvNo;
             bg(() -> {
                 boolean tn = Tailnet.routedViaTailnet(h);
                 TvLink k = links.of(h);
@@ -577,13 +578,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 if (ms < 0 && (k == null || k == links.samsung)) {   // an LG has none of these ports: no 9 s more when it is off
                     ms = Tailnet.connectMs(h, 6466, 3000);
                     atvPort = ms >= 0;
-                    if (ms < 0) ms = Tailnet.connectMs(h, 8009, 3000);
-                    if (ms < 0) ms = Tailnet.connectMs(h, 8001, 3000);   // a Samsung (Smart View)
-                    if (ms < 0) ms = Tailnet.connectMs(h, 5555, 3000);   // only ADB (the remote service is off or down)
+                    // Cast; a Samsung (Smart View); only ADB (the remote service is off or down)
+                    if (ms < 0) ms = anyPort(h, 8009, 8001, 5555);
                 }
                 final long m = ms;
                 final boolean remote = atvPort, android = k == null;
-                final int n = tvNo;
                 main.post(() -> {
                     if (n != tvNo || !h.equals(host)) { main.post(probe); return; }
                     boolean was = Boolean.TRUE.equals(reachable);
@@ -631,6 +630,23 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 netCb = null;
             }
         } catch (Exception ignored) { netCb = null; }
+    }
+
+    /** How fast the first of these ports answers (ms), or -1; all asked at once, so a TV that is
+     *  off costs one wait, and two checks of it take no longer than one did. */
+    private static long anyPort(String h, int... ports) {
+        final long[] got = new long[ports.length];
+        Thread[] ask = new Thread[ports.length];
+        for (int i = 0; i < ports.length; i++) {
+            final int j = i;
+            got[j] = -1;
+            ask[j] = new Thread(() -> got[j] = Tailnet.connectMs(h, ports[j], 3000), "probe-" + ports[j]);
+            ask[j].setDaemon(true);
+            ask[j].start();
+        }
+        for (Thread t : ask) try { t.join(3500); } catch (InterruptedException e) { break; }
+        for (long g : got) if (g >= 0) return g;
+        return -1;
     }
 
     private final Misses probeMiss = new Misses(), ownMiss = new Misses();
