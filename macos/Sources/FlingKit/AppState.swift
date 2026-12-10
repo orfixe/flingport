@@ -594,6 +594,24 @@ public final class AppState: ObservableObject {
         await sendATV { atv, host in try await atv.launchApp(link: app.link, host: host) }
     }
 
+    /// Port: a tile's app on an Android TV. False when the launch didn't reach the TV. A launch
+    /// lost with the link is sent once more (it connects again first); never a third time.
+    /// Other TVs report their own failures: true.
+    public func openTVApp(_ app: TVApp) async -> Bool {
+        guard usesATVSession else { await launchTVApp(app); return true }
+        let host = selectedDevice?.ip
+        guard let error = await sendATV({ atv, host in try await atv.launchApp(link: app.link, host: host) })
+        else { return true }
+        guard selectedDevice?.ip == host, TVConnectionText.remoteIsDown(error) || Self.atvTimedOut(error)
+        else { return false }
+        return await sendATV { atv, host in try await atv.launchApp(link: app.link, host: host) } == nil
+    }
+
+    static func atvTimedOut(_ error: Error) -> Bool {
+        if case ATVError.connectionTimeout = error { return true }
+        return false
+    }
+
     /// Opens the remote session without sending anything, so the TV reports
     /// its state (power, foreground app, volume). Android TV remote only.
     public func connectTV() async {
