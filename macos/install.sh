@@ -26,6 +26,8 @@
 #                                 Flingport then runs its guard in report-only mode.
 #   FLING_PORT_ALLOW_DOWNGRADE=1  allow installing a release older than the installed one
 #   FLING_PORT_NO_LAUNCH=1        don't start Flingport at the end
+#   FLING_PORT_NO_BREW=1          don't install minisign with Homebrew: use its own pinned build
+#                                 (Flingport Installer.app sets it, no change to the Mac's Homebrew)
 set -euo pipefail
 
 REPO="${FLING_PORT_REPO:-orfixe/flingport}"     # was orfixe/flingport (GitHub redirects it)
@@ -149,7 +151,8 @@ else
   echo "==> Checking the release signature (Flingport release key ${RELEASE_KEY:0:12}…)"
   [ -s "$TMP/SHA256SUMS.txt" ] && [ -s "$TMP/SHA256SUMS.txt.minisig" ] \
     || refuse "the release has no signed file list (SHA256SUMS.txt + .minisig)."
-  if ! command -v minisign >/dev/null && ! installed_verifier >/dev/null && command -v brew >/dev/null; then
+  if ! command -v minisign >/dev/null && ! installed_verifier >/dev/null && command -v brew >/dev/null \
+     && [ "${FLING_PORT_NO_BREW:-}" != 1 ]; then
     echo "==> Installing minisign (the signature checker) with Homebrew"
     brew install minisign >/dev/null || true
   fi
