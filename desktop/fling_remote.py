@@ -1499,13 +1499,14 @@ class AppGrid(QWidget):
             return
         need = TI.missing(a.get("pkg") for a in apps)
         mark = (ip, tuple(need))
-        if not need or mark in self._icons_asked:
+        if not need or mark in self._icons_asked or time.monotonic() < self._list_wait.get(mark, 0):
             return
         self._icons_asked.add(mark)
 
         def done(got, e):
             if e:
                 self._icons_asked.discard(mark)              # the TV was asleep: try again later
+                self._list_wait[mark] = time.monotonic() + LIST_RETRY_S
                 print("tv icons:", repr(e), flush=True)
             elif got:
                 s.changed.emit()
