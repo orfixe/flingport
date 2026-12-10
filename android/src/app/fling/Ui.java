@@ -321,8 +321,8 @@ final class Ui {
             this.iconName = iconName;
             setOrientation(HORIZONTAL);
             setGravity(Gravity.CENTER_VERTICAL);
-            setPadding(dp(12), 0, dp(12), 0);
-            setMinimumHeight(dp(46));
+            setPadding(dp(12), dp(6), dp(12), dp(6));
+            setMinimumHeight(dp(48));
             setBackground(rippleRound(0x00000000, 12));
             ic = new ImageView(ctx);
             LinearLayout.LayoutParams ip = lp(dp(20), dp(20));
@@ -330,9 +330,10 @@ final class Ui {
             ic.setLayoutParams(ip);
             ic.setVisibility(iconName == null ? GONE : VISIBLE);
             title = text(t, 16, fg, false);
-            title.setSingleLine(true);
+            title.setMaxLines(2);                            // a long name at a large font: a second line, not "…"
             title.setEllipsize(TextUtils.TruncateAt.END);
             trailing = text(trail == null ? "" : trail, 14, fgA(0.35f), false);
+            trailing.setPadding(dp(8), 0, 0, 0);
             addView(ic);
             addView(title, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
             addView(trailing);
