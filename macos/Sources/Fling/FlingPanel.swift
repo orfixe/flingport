@@ -14,11 +14,17 @@ final class FlingPanel: NSObject, NSWindowDelegate {
         didSet { install() }
     }
     var animates = true
-    private(set) var isShown = false
+    /// Shown and on screen: a panel macOS hid by itself doesn't count, so the next click opens it.
+    var isShown: Bool { shown && window.isVisible }
+    private var shown = false
+    private var appSwitch: Any?
     private let window: PanelWindow
     private weak var anchor: NSView?
     private var sizeWatch: NSKeyValueObservation?
     private var outsideClicks: Any?
+    /// While macOS brings Flingport forward the new window loses the keys for a moment: not a
+    /// click elsewhere. Losing them this soon after opening doesn't close the panel.
+    private var shownAt = Date.distantPast
 
     override init() {
         window = PanelWindow(contentRect: NSRect(x: 0, y: 0, width: 340, height: 400),
@@ -31,6 +37,7 @@ final class FlingPanel: NSObject, NSWindowDelegate {
         window.hasShadow = true
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .transient]
         window.delegate = self
+        window.hidesOnDeactivate = false        // it closes itself (performClose), keeping its state right
         let glass = NSVisualEffectView()
         glass.material = .popover
         glass.state = .active
@@ -66,7 +73,13 @@ final class FlingPanel: NSObject, NSWindowDelegate {
         if animates {
             NSAnimationContext.runAnimationGroup { $0.duration = 0.12; window.animator().alphaValue = 1 }
         }
-        isShown = true
+        shown = true
+        shownAt = Date()
+        // another app came forward (the desktop, the Dock, ⌘Tab): closes, as a transient popover
+        appSwitch = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification,
+                                                           object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.performClose(nil) }
+        }
         // a click in another app: the panel closes, as a transient popover
         outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
             MainActor.assumeIsolated { self?.performClose(nil) }
@@ -75,9 +88,10 @@ final class FlingPanel: NSObject, NSWindowDelegate {
     }
 
     func performClose(_ sender: Any?) {
-        guard isShown else { return }
-        isShown = false
+        guard shown else { return }
+        shown = false
         if let m = outsideClicks { NSEvent.removeMonitor(m); outsideClicks = nil }
+        if let o = appSwitch { NotificationCenter.default.removeObserver(o); appSwitch = nil }
         window.orderOut(nil)
         NotificationCenter.default.post(name: NSPopover.didCloseNotification, object: self)
     }
@@ -96,7 +110,7 @@ final class FlingPanel: NSObject, NSWindowDelegate {
         x = min(max(x, area.minX + 8), area.maxX - size.width - 8)
         let top = min(icon.minY - 4, area.maxY)
         window.setFrame(NSRect(x: x, y: top - size.height, width: size.width, height: size.height),
-                        display: isShown)
+                        display: shown)
     }
 
     /// Another Flingport window took the keys (Settings, a dialog): the panel goes, as a popover.
@@ -105,6 +119,10 @@ final class FlingPanel: NSObject, NSWindowDelegate {
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isShown, !self.window.isKeyWindow,
                   !(NSApp.keyWindow is PanelChildWindow) else { return }
+            if Date().timeIntervalSince(self.shownAt) < 0.6, NSApp.keyWindow == nil {
+                self.window.makeKeyAndOrderFront(nil)          // still coming forward: take the keys back
+                return
+            }
             self.performClose(nil)
         }
     }
