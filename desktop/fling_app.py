@@ -1758,8 +1758,7 @@ class State(QObject):
         self._online_busy = False  # a TV on the tailnet: ping, reconnect, footer latency
         self.caps: dict = {}           # ip -> ports that answered (6466 remote, 5555 ADB, 8009 Cast…)
         self.suggest = None            # another TV to switch to while this one is away (_think)
-        self._away = 0
-        self._link = (None, None, 0)       # the chosen TV's (ip, link last told, failed checks in a row)
+        self._links: dict = {}             # ip → (link as shown, failed checks in a row), see link_step
 
     # --- YouTube lounge
     def _on_yt(self, d):
@@ -2464,7 +2463,13 @@ class State(QObject):
 
     @staticmethod
     def _probe(d, mira_seen):
-        """(online, open ports): True / False / None, and which of the TV's ports answered."""
+        """(online, open ports): True / False / None, and which of the TV's ports answered.
+        A TV that said nothing is asked once more: one lost packet is not "off"."""
+        r = State._probe_once(d, mira_seen)
+        return State._probe_once(d, mira_seen) if r[0] is False else r
+
+    @staticmethod
+    def _probe_once(d, mira_seen):
         if SV.is_miracast(d):                       # Wi-Fi Direct: only a search can see it
             seen = mira_seen.get(d["name"])
             return (True if seen and time.monotonic() - seen < 300 else None), ()
@@ -2504,13 +2509,12 @@ class State(QObject):
 
     def _think(self):
         """Small decisions so nobody has to make them: the TV in use stopped answering (two
-        checks in a row) while another known TV answers — offer that one in the panel, one click.
-        Android TV first (it can do the most), Miracast never (it can't be probed)."""
+        checks in a row, as its dot shows) while another known TV answers — offer that one in the
+        panel, one click. Android TV first (it can do the most), Miracast never (it can't be probed)."""
         d = self.device
         alt = None
         if d and not SV.is_miracast(d):
-            self._away = self._away + 1 if self.online.get(d["ip"]) is False else 0
-            if self._away >= 2:
+            if self.online.get(d["ip"]) is False:
                 alts = [x for x in self.devices if x["ip"] != d["ip"] and not SV.is_miracast(x)
                         and self.online.get(x["ip"]) is True]
                 if alts:
@@ -2544,28 +2548,28 @@ class State(QObject):
             self._online_busy = False
             if not r:
                 return
-            on = {k: v[0] for k, v in r.items()}
+            on, said = {}, {}
+            for k, v in r.items():                              # one failed check changes nothing shown
+                known, fails, said[k] = link_step(*self._links.get(k, (None, 0)), v[0])
+                self._links[k] = (known, fails)
+                on[k] = None if v[0] is None else known
             caps = {k: v[1] for k, v in r.items() if v[1]}      # keep what we knew while it's away
             if on != {k: self.online.get(k) for k in on} or any(self.caps.get(k) != v for k, v in caps.items()):
                 self.online.update(on)
                 self.caps.update(caps)
                 self.changed.emit()
             self._think()
-            self._link_note()
+            d = self.device
+            if d and said.get(d["ip"]) is not None and self.conf.get("notify_tv", True):
+                notify_send(f"ТВ «{d['name']}» на связи" if said[d["ip"]] else f"ТВ «{d['name']}» не отвечает")
+            if d and link_unsure(*self._links.get(d["ip"], (None, 0))):
+                QTimer.singleShot(RECHECK_MS, lambda: self.check_online(force=True))
         self.bg(work, done)
 
-    def _link_note(self):
-        """A toast when the chosen TV stops answering or answers again ("notify_tv")."""
-        d = self.device
-        if not d:
-            return
-        ip, known, fails = self._link
-        if ip != d["ip"]:
-            known, fails = None, 0
-        known, fails, say = link_step(known, fails, self.online.get(d["ip"]))
-        self._link = (d["ip"], known, fails)
-        if say is not None and self.conf.get("notify_tv", True):
-            notify_send(f"ТВ «{d['name']}» на связи" if say else f"ТВ «{d['name']}» не отвечает")
+    def mark_online(self, ip):
+        """The TV has just answered another way (woken over the network): its dot is green now."""
+        self._links[ip] = (True, 0)
+        self.online[ip] = True
 
     def select_device(self, d):
         if self.device and d["ip"] == self.device["ip"]:   # already on this TV: nothing to do
@@ -11086,11 +11090,19 @@ def ask_login(state):
     box.show()
 
 
+RECHECK_MS = 2000        # after the chosen TV's first failed check the next one comes this soon
+
+
+def link_unsure(known, fails) -> bool:
+    """One failed check, nothing shown yet: the next check decides, so it comes sooner."""
+    return fails == 1 and known is not False
+
+
 def link_step(known, fails, on):
-    """One check of the chosen TV → (known, fails, say). `on`: True / False / None as State.online
-    has it. say: True "answers again", False "stopped answering", None nothing. Not answering
-    counts after two failed checks in a row; the first state after the start or after choosing
-    another TV is only remembered."""
+    """One check of a TV → (known, fails, say). `on`: what the check found, True / False / None.
+    `known` is what the dot, the tray icon and the toasts go by. say: True "answers again", False
+    "stopped answering", None nothing. Not answering counts after two failed checks in a row; the
+    first state after the start is only remembered."""
     if on is None:
         return known, fails, None
     if on:
