@@ -504,6 +504,13 @@ public final class AppState: ObservableObject {
     public func wakeTV() async {
         if isSamsungSelected { samsung?.powerOn(); return }    // Wake-on-LAN
         if isNetTVSelected { netTV?.powerOn(); return }
+        // port: Wake-on-LAN to the MAC learnt while it answered (TVMACBook), then Cast's own wake
+        if let ip = selectedDevice?.ip, let mac = TVMACBook.shared.mac(for: ip) {
+            _ = SamsungDiscovery.wake(mac: mac, ip: ip)
+        }
+        // Cast's wake needs the TV to answer: not sent to one known to be away (its error would
+        // hide the offline line's buttons)
+        if let ip = selectedDevice?.ip, tvOnline[ip] == false { return }
         await send { catt, device in try catt.wake(device: device) }
     }
 
@@ -859,6 +866,11 @@ public final class AppState: ObservableObject {
             return online
         }
         tvOnline.merge(results) { $1 }
+        // port: the MAC of a TV that answers, for Wake-on-LAN when it doesn't (TVMACBook)
+        let answering = results.filter { $0.value && TVMACBook.shared.mac(for: $0.key) == nil }.map(\.key)
+        if !answering.isEmpty {
+            Task.detached(priority: .utility) { for ip in answering { TVMACBook.shared.learn(ip: ip) } }
+        }
         onlineChecks &+= 1
         let paired = Set(hosts.filter { atv?.hasPairing(host: $0) == true })
         let alt = switchAdvisor.suggestion(current: selectedDevice, devices: devices,
