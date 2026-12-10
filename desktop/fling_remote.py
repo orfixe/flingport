@@ -116,6 +116,7 @@ EN = [
     ("Показывает названия и иконки приложений ТВ.", "Shows the names and icons of the TV's apps."),
     ("Fling Agent на ТВ", "Fling Agent on the TV"),
     ("Добавить приложение с ТВ", "Add an app from the TV"),
+    ("Добавить приложения на панель", "Add apps to the panel"), ("Добавить обычный набор", "Add the usual set"),
     ("Все приложения с ТВ уже на плитках", "Every app on the TV has a tile already"),
     # more menu, power, sleep timer
     ("Ещё: сцены, таймер сна, затемнение, включение", "More: scenes, sleep timer, dimming, power"),
@@ -296,6 +297,15 @@ def auto_tiles(way: str, own=(), seen=()) -> list[dict]:
         if len(hit) == 1:
             out.append({"name": hit[0][0], "link": hit[0][1]})
     return out
+
+
+def usual_set(s) -> list[dict]:
+    """The usual apps as tiles the user asks for in one go (the "+" menu). They are then the user's
+    own tiles: shown before the TV names any app, and gone one by one when the TV says it has none."""
+    way = launch_way(s)
+    if way in ("none", "own"):                         # a TV with a list of its own offers that list
+        return []
+    return [c for c in catalog() if way != "remote" or own_link(c["link"])]
 
 
 def seen_apps(s) -> list[str]:
@@ -1379,7 +1389,7 @@ class AppGrid(QWidget):
             ch = Tile(self, i, a)
             self.chips.append(ch)
             self.grid.addWidget(ch, i // cols, i % cols)
-        plus = F.Chip("", lambda: None)
+        plus = F.Chip("" if apps else " " + tr("Добавить приложения на панель"), lambda: None)
         plus.setIcon(icon("plus", 12, F.T.on_tonal))
         plus.setIconSize(QSize(12, 12))
         plus.setFixedHeight(self.tile_h)
@@ -1388,7 +1398,9 @@ class AppGrid(QWidget):
         plus.clicked.connect(lambda: self._add_menu(plus.mapToGlobal(plus.rect().bottomLeft())))
         self.plus = plus
         n = len(apps)
-        if n < MAX_APPS:
+        if not n:                                     # no tile yet: the offer in words, the row wide
+            self.grid.addWidget(plus, 0, 0, 1, cols)
+        elif n < MAX_APPS:
             self.grid.addWidget(plus, n // cols, n % cols)
         else:
             plus.setParent(self)
@@ -1674,6 +1686,11 @@ class AppGrid(QWidget):
             if not F.SV.is_sv(s.device):
                 m.addSeparator()
                 m.addAction(tr("Нужен ADB — «Подключение ТВ…»")).setEnabled(False)
+        usual = [c for c in usual_set(s) if c["pkg"] not in have]
+        if usual and not full:
+            m.addSeparator()
+            m.addAction(tr("Добавить обычный набор") + " (" + ", ".join(c["name"] for c in usual[:2]) + "…)",
+                        lambda: set_fav_apps(s, (apps + usual)[:MAX_APPS]))
         if not self.edit and apps:
             m.addSeparator()
             m.addAction(tr("Изменить плитки"), lambda: self.set_edit(True))

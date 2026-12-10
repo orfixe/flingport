@@ -3472,7 +3472,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("По Bluetooth можно печатать только латиницу и цифры.", "Over Bluetooth only Latin letters and digits can be typed."),
 ]
 EN_PHRASES += [   # tray icon state, the start-at-login question
-    (" · нет связи", " · not reachable"), ("ТВ на связи", "TV reachable"), ("Не отвечает", "Not responding"), ("Не проверено", "Not checked"),
+    (" · нет связи", " · not reachable"), ("Трансляция и виджеты", "Casting and widgets"), ("Показать виджеты", "Show the widgets"), ("Свернуть", "Fold"), ("ТВ на связи", "TV reachable"), ("Не отвечает", "Not responding"), ("Не проверено", "Not checked"),
     ("» на связи", "” is reachable"), ("» не отвечает", "” is not responding"),
     ("Flingport запустился при входе в систему.", "Flingport started at login."),
     ("Включить снова: Настройки → «Запускать при входе в систему».",
@@ -8060,8 +8060,10 @@ class Panel(QWidget):
         self.hidden_at = 0.0
         install_file_drop(self, state)        # files dragged onto the panel go to the TV
         self._wheel = [0.0, 0.0, 0.0]  # accX, accY, last emit
-        root = QVBoxLayout(self)
+        root = self._root = QHBoxLayout(self)
         root.setContentsMargins(1, 1, 1, 1)
+        root.setSpacing(0)
+        self._build_side(root)
         self.body = QWidget()
         self.body.setFixedWidth(340)
         # the body in a scroll area: a panel taller than the screen (a laptop at 150 %, every block
@@ -8080,7 +8082,7 @@ class Panel(QWidget):
             "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0}"
             "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:transparent}")
         self.scroll.viewport().installEventFilter(self)   # the wheel: the TV's menus when paired
-        root.addWidget(self.scroll)
+        root.addWidget(self.scroll, 0, Qt.AlignmentFlag.AlignTop)
         v = QVBoxLayout(self.body)
         v.setContentsMargins(0, 0, 0, 0)
         v.setSpacing(0)
@@ -8160,6 +8162,8 @@ class Panel(QWidget):
         fling_climate_ui.register(sys.modules[__name__], state, self)     # flingport.climate for the widgets
         self.widgets = WG.Cards(state, self)        # nothing until a widget is added in Settings
         v.addWidget(self.widgets)
+        self._body_l, self._w_at = v, v.indexOf(self.widgets)
+        self.widgets.library.listeners.append(lambda: self._widgets_show(self._w_want))
         v_main = v
 
         def block():
@@ -9171,7 +9175,7 @@ class Panel(QWidget):
             self._view_slot.removeWidget(old)
             old.hide()
         self._view = w
-        self.widgets.show_if(False)                 # their web views would draw over the window
+        self._widgets_show(False)                   # their web views would draw over the window
         w.setParent(self._view_box)
         self._view_slot.addWidget(w)
         w.installEventFilter(self)
@@ -9211,7 +9215,7 @@ class Panel(QWidget):
         if w is None:
             return
         self._view = None
-        self.widgets.show_if(self.state.panel != "setup")
+        self._widgets_show(self.state.panel != "setup")
         w.removeEventFilter(self)
         box = self._view_box
         if self._view_anim is not None:              # still sliding in: it must not go on resizing the panel
@@ -9284,7 +9288,8 @@ class Panel(QWidget):
             at = order.index("cast")
             items = [self.blocks[b] for b in order if b != "cast"]
             items.insert(0, self.b_status)
-            items.insert(0 if at == 0 else at + 1, self.b_cast)
+            if self._side != "open":                    # else it stands beside the widgets (_widgets_show)
+                items.insert(0 if at == 0 else at + 1, self.b_cast)
             for i, w in enumerate(items):
                 self.flow_l.insertWidget(i, w)
             st, cl = self.b_status.layout(), self.b_cast.layout()
@@ -9324,7 +9329,7 @@ class Panel(QWidget):
         s = self.state
         panel = s.panel
         self.setup.setVisible(panel == "setup")
-        self.widgets.show_if(panel != "setup" and self._view is None)
+        self._widgets_show(panel != "setup" and self._view is None)
         self.casting.setVisible(panel == "casting" and "cast" not in self.layout_now["hidden"])
         self.idle.setVisible(panel.startswith("idle") and "cast" not in self.layout_now["hidden"])
         url = s.tab["url"] if s.tab else None
@@ -9442,7 +9447,7 @@ class Panel(QWidget):
         self._show_blocks()
         # Samsung not connected yet: no remote section to set apart (it left a double separator
         # above "Mirror screen")
-        self.sep_remote.setVisible(rows_on and not (sv and not ready))
+        self.sep_remote.setVisible(rows_on and not (sv and not ready) and self._side != "open")
         # one volume control: with the remote's own (slider or − / +) on screen, the casting card
         # and the idle card show no second one for the same TV (YouTube started, ADB-only remote…)
         one_vol = show_remote and idle_like and ready
@@ -9643,7 +9648,11 @@ class Panel(QWidget):
         art = getattr(self, "c_art", None)
         m = lay.contentsMargins()
         bh = measure()
-        if art is not None and not self.casting.isHidden():
+        side = self._side
+        if side == "open":                               # the cover is not in the body: always whole
+            if art is not None and art.minimumHeight() != self.ART_H:
+                art.setFixedHeight(self.ART_H)
+        elif art is not None and not self.casting.isHidden():
             whole = bh - art.minimumHeight() + self.ART_H
             want = self.ART_LOW if whole > cap else self.ART_H
             if art.minimumHeight() != want:
@@ -9658,7 +9667,95 @@ class Panel(QWidget):
         h = min(bh, cap)
         sb = self.scroll.verticalScrollBar().sizeHint().width() if bh > cap else 0
         self.scroll.setFixedSize(340 + sb, h)
-        return QSize(340 + sb + 2, h + 2)
+        self.side.setFixedHeight(h)
+        self.side_tab.setFixedHeight(h)
+        extra = self.side.width() if side == "open" else self.side_tab.width() if side == "folded" else 0
+        return QSize(340 + sb + 2 + extra, h + 2)
+
+    # --- the second column: what is cast and the widgets, beside the remote
+    SIDE_W, SIDE_TAB = 340, 26
+    _side, _w_want = "off", True
+
+    def _build_side(self, root):
+        css = Theme.css
+
+        def key(name, tip, on):
+            b = QToolButton()
+            b.setIcon(glyph(name, 14, T.fg_a(0.6))); b.setIconSize(QSize(14, 14))
+            b.setFixedSize(26, 26)
+            b.setToolTip(tip)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            b.setStyleSheet("QToolButton{border:none;border-radius:4px;padding:2px}")
+            Wash(b, T.acc_a(0.2), 4)
+            b.clicked.connect(on)
+            return b
+        line = f"border-right:1px solid {css(T.fg_a(0.1))}"
+        self.side = QFrame(); self.side.setObjectName("pside")
+        self.side.setFixedWidth(self.SIDE_W + 1)
+        self.side.setStyleSheet(f"QFrame#pside{{{line}}}")
+        sl = QVBoxLayout(self.side); sl.setContentsMargins(0, 0, 1, 0); sl.setSpacing(0)
+        head = QHBoxLayout(); head.setContentsMargins(14, 7, 10, 0); head.setSpacing(4)
+        head.addWidget(label("Трансляция и виджеты", 11, T.fg_a(0.55), QFont.Weight.DemiBold), 1)
+        head.addWidget(key("right", "Свернуть", lambda: self._fold_side(True)))
+        sl.addLayout(head)
+        self.side_body = QWidget()
+        self.side_body.setFixedWidth(self.SIDE_W)
+        self.side_l = QVBoxLayout(self.side_body); self.side_l.setContentsMargins(0, 0, 0, 0); self.side_l.setSpacing(0)
+        self.side_l.addStretch(1)                          # the cards keep their own height
+        self.side_scroll = QScrollArea()
+        self.side_scroll.setWidget(self.side_body)
+        self.side_scroll.setWidgetResizable(True)
+        self.side_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.side_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.side_scroll.viewport().setAutoFillBackground(False)
+        self.side_scroll.setStyleSheet(
+            "QScrollArea{background:transparent;border:none}"
+            "QScrollBar:vertical{width:6px;background:transparent;margin:6px 0}"
+            f"QScrollBar::handle:vertical{{background:{css(T.fg_a(0.25))};border-radius:3px;min-height:40px}}"
+            "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0}"
+            "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:transparent}")
+        sl.addWidget(self.side_scroll, 1)
+        self.side_tab = QFrame(); self.side_tab.setObjectName("ptab")
+        self.side_tab.setFixedWidth(self.SIDE_TAB + 1)
+        self.side_tab.setStyleSheet(f"QFrame#ptab{{{line}}}")
+        tl = QVBoxLayout(self.side_tab); tl.setContentsMargins(0, 7, 1, 0); tl.setSpacing(0)
+        tl.addWidget(key("left", "Показать виджеты", lambda: self._fold_side(False)))
+        tl.addStretch(1)
+        self.side.hide(); self.side_tab.hide()
+        root.addWidget(self.side, 0, Qt.AlignmentFlag.AlignTop)
+        root.addWidget(self.side_tab, 0, Qt.AlignmentFlag.AlignTop)
+
+    def _fold_side(self, fold: bool):
+        self.state.conf["widgets_folded"] = bool(fold)
+        save_conf(self.state.conf)
+        self._widgets_show(self._w_want)
+
+    def _widgets_show(self, want: bool):
+        """The widgets on the panel: in a column of their own with what is cast, so that the
+        remote stands where it is whatever they show; that column folded into a strip; or, on
+        a screen too narrow for two columns, under the remote."""
+        self._w_want = want
+        scr = self.screen() or QGuiApplication.primaryScreen()
+        wide = scr is None or scr.availableGeometry().width() >= 340 + self.SIDE_W + 60
+        mode = "off"
+        if want and self.widgets.any() and wide:
+            mode = "folded" if self.state.conf.get("widgets_folded") else "open"
+        self.widgets.show_if(want and mode != "folded")
+        if mode == self._side:
+            return
+        self._side = mode
+        if mode == "open":
+            self.side_l.insertWidget(0, self.b_cast)
+            self.side_l.insertWidget(1, self.widgets)
+        else:
+            self._body_l.insertWidget(self._w_at, self.widgets)
+            self._order = None
+            self.apply_layout(self.layout_now, sync=False)
+        self.side.setVisible(mode == "open")
+        self.side_tab.setVisible(mode == "folded")
+        if self.isVisible() and self._view is None:
+            self.place()
 
     def place(self):
         scr = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
@@ -9675,6 +9772,9 @@ class Panel(QWidget):
         if av.left() > full.left():
             x = av.left() + m
         box = QRect(QPoint(max(av.left(), x), max(av.top(), y)), size)
+        # the remote stays by the taskbar's corner; the second column opens away from it
+        self._root.setDirection(QHBoxLayout.Direction.RightToLeft if av.left() > full.left()
+                                else QHBoxLayout.Direction.LeftToRight)
         now = (self._rows(), self.body.height(), self._pad)
         if not (q and self._glide_to(box, top, now, q)):
             self._glide_end(now=True)
