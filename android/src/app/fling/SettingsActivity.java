@@ -468,7 +468,7 @@ public class SettingsActivity extends Activity {
     private interface Reset { void run() throws java.io.IOException; }
 
     private void confirmReset(String title, String message, String action, Reset reset) {
-        ui.ask(this, title, message, null, new String[]{action, L.t("Отмена")}, new Runnable[]{() -> {
+        ui.askRisky(this, title, message, null, new String[]{action, L.t("Отмена")}, new Runnable[]{() -> {
             try { reset.run(); }
             catch (java.io.IOException e) {              // nothing was changed: the repairs are on the keys' own screen
                 ui.ask(this, L.t("Не получилось"), e.getMessage(), null,

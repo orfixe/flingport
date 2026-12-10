@@ -58,6 +58,17 @@ extension AppState {
 
     // MARK: - reconnecting by itself
 
+    /// The chosen TV answers again after "not answering": its remote connects now, not after
+    /// the reconnect waits (up to 30 s). A session that is up is left alone.
+    func remoteBack() {
+        // only a link that broke: never one waiting for "Allow" or refused (no new prompt on the TV)
+        if isSamsungSelected { if samsung?.remote.state == .error { samsung?.connect() }; return }
+        if isNetTVSelected { if netTV?.state == .error { netTV?.connect() }; return }
+        guard usesATVSession, atvLink.phase != .up, let atv, let ip = selectedDevice?.ip else { return }
+        ATVLog.shared.log("app", "\(selectedDevice?.name ?? ip) answers again: connecting the remote")
+        atvLink.reconnectNow(host: ip, connect: atvConnect(atv, ip))
+    }
+
     /// The remote session is up (AppState's event watcher).
     func atvLinkUp() {
         if let ip = selectedDevice?.ip { atvLink.connected(host: ip) }

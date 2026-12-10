@@ -275,10 +275,12 @@ final class WebOsProto {
         return null;
     }
 
-    /** The SSDP answer itself says it is a webOS TV (then its description needn't say "LG"). */
+    /** The SSDP answer's SERVER header says it is a webOS TV (then its description needn't say "LG").
+     *  ST and USN don't count: some devices answer any search and repeat its target. */
     static boolean saysWebOs(String response) {
-        String s = response == null ? "" : response.toLowerCase(Locale.ROOT);
-        return s.contains("webos") || s.contains("urn:lge-com:");
+        String s = header(response, "SERVER");
+        s = s == null ? "" : s.toLowerCase(Locale.ROOT);
+        return s.contains("webos") || s.contains("lge");
     }
 
     /** The text of the first <tag> in a UPnP device description, or "". */

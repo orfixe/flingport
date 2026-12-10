@@ -67,6 +67,8 @@
   browser, the keyboard or the phone.
 - **Knows what really plays** on the TV (title, artwork, time) over ADB and YouTube's TV link.
 - **LIVE** shows the TV's screen on the PC and the phone, with mouse and keyboard (scrcpy).
+- **Shows the TV's link** on the icon in the tray and the menu bar: a green dot — the TV is reachable,
+  a red one — it isn't responding. “Not responding” only comes after two failed checks in a row.
 - **Works away from home** over Tailscale — through your home computer, so the TV needs nothing
   installed — and with **Samsung**, **LG**, **Roku**, **Philips** and **Panasonic** TVs and Miracast screens.
 
@@ -117,6 +119,9 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
   <tr>
     <td align="center" colspan="2"><img src="docs/screenshots/settings-access-en.png" width="560" alt="Settings: Remote access with the step-by-step check"><br><sub>Settings → Remote access: three modes and a checklist that ticks itself</sub></td>
     <td align="center"><img src="docs/screenshots/tray-menu-en.png" width="260" alt="The tray icon's menu with the quick keys on top"><br><sub>The tray icon's menu: power, pause and mute on top</sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="3"><img src="docs/screenshots/guide-en.png" width="760" alt="The “How to use” window: topics on the left, a picture of the panel with numbers, and the lines that explain them"><br><sub>“How to use”: pictures of the real windows, numbered</sub></td>
   </tr>
 </table>
 
@@ -176,6 +181,14 @@ The computer / phone and the TV must be on the same network (or on one tailnet �
   See [docs/tailscale.md](docs/tailscale.md).
 
 ### Everywhere
+- **The icon by the clock shows the link:** a green dot — the chosen TV is reachable or something is
+  cast, a red one — it isn't responding, no dot — not checked yet; a notification when the TV goes away
+  or comes back (Settings → General). Start at login waits until the system has finished starting.
+- **“How to use”** (the “?” in the panel): a guide by task, with pictures of the real windows and
+  numbers on them.
+- **Widgets** beside the remote (Settings → Widgets): quick keys, climate, “What's on”, favourites for
+  the TV, weather, Wi-Fi for guests and [MagicMirror²](widgets/README.md) modules. With widgets the panel gets a
+  second column — the browser tab and what plays live there too — and the remote keeps its place.
 - English / Russian UI, themes (11 on the PC with Material You tones, Material You on Android),
   first-run welcome tour. Windows fit the screen at any display scaling.
 - Signed releases; on Windows `fling-guard` checks Flingport's files against the signed list.

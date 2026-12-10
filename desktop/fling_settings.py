@@ -96,6 +96,8 @@ PHRASES = [
      "Flingport runs in the notification area and opens with a click or Win+Shift+C."),
     ("Flingport работает в трее, открывается по клику.", "Flingport runs in the tray and opens with a click."),
     ("Компактная панель", "Compact panel"),
+    ("Уведомлять о связи с ТВ", "Notify about the TV link"),
+    ("Когда выбранный ТВ перестал отвечать или вернулся.", "When the chosen TV stops answering or comes back."),
     ("Отправка вкладок браузера", "Casting browser tabs"),
     ("Кнопка «Отправить эту вкладку» и подсказка про расширение для Chrome и Edge.",
      "The “Cast this tab” button and the hint about the Chrome and Edge extension."),
@@ -108,7 +110,8 @@ PHRASES = [
     ("пульт связан", "remote paired"), ("пульт не связан", "remote not paired"),
     ("ADB подключён", "ADB connected"),
     ("Клавиатура управляет ТВ", "The keyboard controls the TV"),
-    ("Fling Agent не установлен — разрешите «Помощник на ТВ»", "Fling Agent isn't installed: allow “Helper on the TV”"),
+    ("Fling Agent не установлен: «Установить» в панели, под приложениями",
+     "Fling Agent isn't installed: “Install” in the panel, under the apps"),
     ("Fling Agent: проверяю…", "Fling Agent: checking…"),
     ("проверка по ADB", "ADB check"),
     (" (вернул настройки сна)", " (put the sleep settings back)"),
@@ -575,7 +578,7 @@ def agent_line(state, ip: str) -> str:
         if not state.adb_ok():
             return ""
         import fling_tvicons as TI
-        return F.tr("Fling Agent не установлен — разрешите «Помощник на ТВ»") if not TI.allowed(state.conf)             else F.tr("Fling Agent: проверяю…")
+        return F.tr("Fling Agent не установлен: «Установить» в панели, под приложениями") if not TI.allowed(state.conf)             else F.tr("Fling Agent: проверяю…")
     probs = [(c, d) for c, d in res["problems"] if c not in AG.FIXABLE]
     name = "Fling Agent" if res.get("source") == "app" else F.tr("проверка по ADB")
     if not probs:
@@ -1178,9 +1181,9 @@ class SettingsWindow(QWidget):
         m = F.PAGE_MARGINS
         bar.setContentsMargins(m[0], 10, m[2], 10)
         bar.addWidget(note("Чтобы применить тему, Flingport перезапустится.", 11), 1)
-        self.b_cancel = button("Отменить", self._cancel)
+        self.b_cancel = button("Отмена", self._cancel)
         self.b_apply = button("Применить", self._apply, primary=True)
-        bar.addWidget(self.b_cancel); bar.addWidget(self.b_apply)
+        F.add_confirm(bar, self.b_apply, self.b_cancel)
         self.look_bar.setVisible(False)
         self._refresh_look()
         return w
@@ -1443,6 +1446,9 @@ class SettingsWindow(QWidget):
             F.login_enabled(), lambda on: on != F.login_enabled() and F.toggle_login())
         lay.addWidget(self.t_login)
         lay.addWidget(self._hr())
+        lay.addWidget(toggle_row("Уведомлять о связи с ТВ", "Когда выбранный ТВ перестал отвечать или вернулся.",
+                                 bool(self.state.conf.get("notify_tv", True)), self._set_notify_tv))
+        lay.addWidget(self._hr())
         lay.addWidget(toggle_row("Компактная панель", "Только то, что играет, громкость и выбор ТВ.",
                                  bool(self.state.conf.get("compact")), self._set_compact))
         lay.addWidget(self._hr())
@@ -1482,6 +1488,9 @@ class SettingsWindow(QWidget):
     def _set_lang(self, code):
         self._save(lang=code)
         self._restart_into("general")
+
+    def _set_notify_tv(self, on):
+        self._save(notify_tv=bool(on))
 
     def _set_compact(self, on):
         self._save(compact=bool(on))

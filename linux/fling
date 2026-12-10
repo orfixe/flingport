@@ -17,4 +17,4 @@ case "${1:-}" in
   -h|--help) sed -n "s/^#   fling/fling/p" "$0"; exit ;;
 esac
 # first instance stays in background; later calls just pass the command on
-exec setsid -f "$PY" "$APP" "${1:-show}" >>"$HOME/.cache/fling/app.log" 2>&1
+exec setsid -f "$PY" "$APP" "${1:-show}" "${@:2}" >>"$HOME/.cache/fling/app.log" 2>&1

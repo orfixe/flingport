@@ -370,7 +370,7 @@ public class CleanupActivity extends Activity {
         int total = pkgs.size() + (anim ? 1 : 0);
         if (total == 0) return;
         if (total > 12) lines.append("\n").append(L.f("…и ещё %d", total - 12));
-        ui.ask(this, L.f("Отключить на «%s»: %d?", d.title(), total),
+        ui.askRisky(this, L.f("Отключить на «%s»: %d?", d.title(), total),
                 L.t("Flingport не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».") + "\n" + lines,
                 ui.text(L.t("Все изменения вы вносите на свой риск. Flingport и его авторы не несут ответственности за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций."), 13, ui.red, false),
                 new String[]{L.t("Да, отключить"), L.t("Отмена")}, new Runnable[]{() -> {

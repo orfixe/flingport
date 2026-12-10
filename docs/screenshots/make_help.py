@@ -1,0 +1,206 @@
+# SPDX-License-Identifier: MIT
+"""Pictures for the built-in "How to use" guide, from the real windows on demo data.
+
+    python docs/screenshots/make_help.py        # writes desktop/fling_help_shots.py
+
+Run it again after the panel or "Connect TV" changes. One process per language and theme
+(Flingport reads both once, at import). The conf lives in a temporary APPDATA / LOCALAPPDATA,
+the real fling.json is never read. The demo TV is on a documentation address (192.0.2.10)
+and nothing is contacted. Besides each picture the module keeps where its parts are (the
+panel's tabs, the remote, the tiles…), so the guide can outline and number them itself."""
+from __future__ import annotations
+
+import base64
+import json
+import os
+import subprocess
+import sys
+import tempfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.dirname(os.path.dirname(HERE))
+DESKTOP = os.path.join(ROOT, "desktop")
+OUT = os.path.join(DESKTOP, "fling_help_shots.py")
+SCALE = 2
+LANGS, THEMES = ("ru", "en"), ("dark", "light")
+TV = {"ip": "192.0.2.10", "kind": "androidtv"}
+NAMES = {"ru": "Гостиная", "en": "Living room"}
+APPS = [{"name": "YouTube", "pkg": "com.google.android.youtube.tv"}, {"name": "Netflix", "pkg": "com.netflix.ninja"},
+        {"name": "Spotify", "pkg": "com.spotify.tv.android"}, {"name": "Plex", "pkg": "com.plexapp.android"}]
+PAGE = {"ru": "Демо-ролик", "en": "Demo clip"}
+
+
+def child(lang: str, theme: str, out: str):
+    os.environ["QT_ENABLE_HIGHDPI_SCALING"] = "0"
+    os.environ["QT_SCALE_FACTOR"] = str(SCALE)
+    os.environ["FLING_NO_GUARD"] = "1"
+    os.environ["FLING_PANEL_NO_CAP"] = "1"
+    sys.path.insert(0, DESKTOP)
+    import time
+    from PyQt6.QtCore import QBuffer, QIODevice, QPoint, QRect
+    from PyQt6.QtGui import QFont
+    from PyQt6.QtWidgets import QApplication, QLabel
+    import fling_tailscale as TS
+    TS.find_cli = lambda *a, **k: None
+    import fling_app as F
+    import fling_remote as R
+
+    app = QApplication(sys.argv[:1])
+    app.setFont(QFont("Segoe UI", 9))
+    app.setQuitOnLastWindowClosed(False)
+    conf = F.load_conf()
+    F.apply_color_scheme(app, conf)
+    F.T = F.Theme(app, conf)
+    app.setStyleSheet(F.app_css())
+    F.install_translation()
+    F.cast_scan = lambda *a, **k: []
+
+    class NoHook:
+        KEYS = ()
+
+        def __init__(self, *a, **k):
+            self.active = False
+
+        def __getattr__(self, n):
+            return lambda *a, **k: None
+    F.P.RemoteKeyHook = NoHook
+    F.CAST._connect = lambda *a, **k: None
+    F.adb_state = lambda *a, **k: "device"
+    state = F.State()
+    state.catt_ok = True
+    state.refresh = lambda *a, **k: None
+    state.check_online = lambda *a, **k: None
+    F.State.tv_paired = property(lambda s: True)
+    state.adb_ok = lambda *a, **k: True
+    state.online[TV["ip"]] = True
+    state.tv_on = True
+    state.tv_app = "com.google.android.youtube.tv"
+    state.tv_volume = {"level": 12, "max": 30, "muted": False}
+    state.tab = {"url": "https://example.org/demo.mp4", "title": PAGE[lang]}
+    R.set_fav_apps(state, APPS)
+    F.GW.attach(state)
+    panel = F.Panel(state)
+    state._panel_ref = panel
+    F.PANEL.append(panel)
+    state.panel_visible = panel.isVisible
+
+    def pump(s):
+        t = time.time() + s
+        while time.time() < t:
+            app.processEvents()
+            time.sleep(0.02)
+
+    def png(w) -> str:
+        buf = QBuffer()
+        buf.open(QIODevice.OpenModeFlag.WriteOnly)
+        w.grab().toImage().save(buf, "PNG", 0)
+        return base64.b64encode(bytes(buf.data())).decode()
+
+    def rect(top, *ws) -> list[int]:
+        r = QRect()
+        for w in ws:
+            if w is not None and w.isVisibleTo(top):
+                r = r.united(QRect(w.mapTo(top, QPoint(0, 0)), w.size()))
+        return [r.x(), r.y(), r.width(), r.height()]
+
+    def by_text(top, kind, text):
+        for w in top.findChildren(kind):
+            t = w.t.text() if hasattr(w, "t") else w.text()
+            if t == F.tr(text) and w.isVisibleTo(top):
+                return w
+        return None
+
+    panel.sync()
+    panel.show()
+    pump(1.2)
+    panel.sync()
+    pump(0.4)
+    agent = by_text(panel, QLabel, "Fling Agent на ТВ")
+    files = by_text(panel, F.MenuRow, "Файлы с компьютера на ТВ…")
+    tabs = next((w for w in panel.corner.children() if type(w).__name__ == "SectionSwitch"), None)
+    shots = {"panel": {
+        "size": [panel.width(), panel.height()], "png": png(panel),
+        "rects": {
+            "tabs": rect(panel, tabs), "help": rect(panel, panel.corner.help), "gear": rect(panel, panel.corner.gear),
+            "keys": rect(panel, panel.kb_row), "now": rect(panel, panel.b_tv), "power": rect(panel, panel.r_power),
+            "pad": rect(panel, panel.b_modes), "vol": rect(panel, panel.b_vol), "apps": rect(panel, panel.grid_box),
+            "agent": rect(panel, agent.parentWidget() if agent else None), "kb": rect(panel, panel.b_kb),
+            "remote": rect(panel, panel.b_tv, panel.b_modes, panel.b_vol),
+            "cast": rect(panel, panel.i_cast), "clip": rect(panel, panel.i_clip), "files": rect(panel, files),
+            "send": rect(panel, panel.i_tabbox, panel.i_cast, panel.i_clip, files),
+            "setup": rect(panel, panel.setup_row), "tv": rect(panel, panel.dot, panel.dev_name, panel.switch),
+        }}}
+    panel.hide()
+    pump(0.1)
+    w = F.SetupWindow(state)
+    w.show()
+    pump(1.2)
+    body = w.body                       # the content itself: no scroll bar, nothing cut by the window
+    top = rect(body, w.find_card, w.remote_card, w.adb_card)
+    size = [body.width(), min(body.height(), top[1] + top[3] + 16)]
+    buf = QBuffer()
+    buf.open(QIODevice.OpenModeFlag.WriteOnly)
+    body.grab(QRect(0, 0, *size)).toImage().save(buf, "PNG", 0)
+    shots["setup"] = {"size": size, "png": base64.b64encode(bytes(buf.data())).decode(),
+                      "rects": {"step1": rect(body, w.find_card), "step2": rect(body, w.remote_card),
+                                "step3": rect(body, w.adb_card)}}
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump(shots, f)
+    os._exit(0)
+
+
+def main():
+    got = {}
+    for lang in LANGS:
+        for theme in THEMES:
+            with tempfile.TemporaryDirectory(prefix="fling-help-") as tmp:
+                roam, local = os.path.join(tmp, "roam"), os.path.join(tmp, "local")
+                os.makedirs(os.path.join(roam, "Fling"))
+                os.makedirs(local)
+                tv = dict(TV, name=NAMES[lang])
+                conf = {"lang": lang, "theme": theme, "accent": "blue", "welcome_done": "9.9.9", "check_updates": False,
+                        "device": tv, "devices": [tv], "ext_seen": True, "login_asked": True}
+                with open(os.path.join(roam, "Fling", "fling.json"), "w", encoding="utf-8") as f:
+                    json.dump(conf, f)
+                out, screen = os.path.join(tmp, "shots.json"), os.path.join(tmp, "screen.json")
+                with open(screen, "w", encoding="utf-8") as f:       # room for a whole window at SCALE
+                    json.dump({"screens": [{"name": "S", "x": 0, "y": 0, "width": 1920 * SCALE, "height": 1200 * SCALE,
+                                            "logicalDpi": 96, "logicalBaseDpi": 96, "dpr": 1}]}, f)
+                env = dict(os.environ, APPDATA=roam, LOCALAPPDATA=local, HOME=tmp, XDG_CONFIG_HOME=tmp,
+                           QT_QPA_PLATFORM="offscreen:configfile=screen.json",     # read from the cwd
+                           PYTHONIOENCODING="utf-8")
+                if sys.platform == "win32":
+                    env["QT_QPA_FONTDIR"] = "C:/Windows/Fonts"
+                subprocess.run([sys.executable, os.path.abspath(__file__), "--child", lang, theme, out],
+                               env=env, cwd=tmp, timeout=300, check=True, stdout=subprocess.DEVNULL)
+                with open(out, encoding="utf-8") as f:
+                    got[f"{lang}-{theme}"] = json.load(f)
+    lines = ["# SPDX-License-Identifier: MIT",
+             "# Copyright (c) 2026 orfixe and the Fling port contributors",
+             "# Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE",
+             '"""Pictures for the "How to use" guide (PNG, base64) and where their parts are.',
+             'Written by docs/screenshots/make_help.py from the real windows on demo data: run it again',
+             'after the panel or "Connect TV" changes, never edit by hand."""', "",
+             f"SCALE = {SCALE}", "", "SHOTS = {"]
+    for key, shots in got.items():
+        lines.append(f' "{key}": {{')
+        for name, s in shots.items():
+            lines.append(f'  "{name}": {{')
+            lines.append(f'   "size": {tuple(s["size"])},')
+            lines.append('   "rects": {' + ", ".join(f'"{k}": {tuple(v)}' for k, v in s["rects"].items()) + "},")
+            lines.append('   "png": (')
+            b = s["png"]
+            lines += [f'    "{b[i:i + 112]}"' for i in range(0, len(b), 112)]
+            lines.append("   )},")
+        lines.append(" },")
+    lines.append("}")
+    with open(OUT, "w", encoding="utf-8", newline="\n") as f:
+        f.write("\n".join(lines) + "\n")
+    print(OUT, os.path.getsize(OUT) // 1024, "KB")
+
+
+if __name__ == "__main__":
+    if "--child" in sys.argv:
+        child(*sys.argv[2:5])
+    else:
+        main()

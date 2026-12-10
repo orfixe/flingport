@@ -169,7 +169,9 @@ final class DevicePicker {
         // header: back, title, search again
         LinearLayout head = ui.row();
         head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(ui.key("back", null, 40, false, v -> dlg.dismiss()));
+        View back = ui.key("back", null, 40, false, v -> dlg.dismiss());
+        back.setContentDescription(L.t("Назад"));
+        head.addView(back);
         TextView title = ui.text(L.t("Телевизоры"), 26, ui.fg, true);
         title.setPadding(ui.dp(12), 0, 0, 0);
         head.addView(title, Ui.lpW(1));
