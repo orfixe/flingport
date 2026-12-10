@@ -831,7 +831,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 return;
             }
             if (link != own()) return;                                // the last TV's remote: nothing about this one
-            if ("apps".equals(state)) { if (link == own()) buildApps(); return; }
+            if ("apps".equals(state)) { tilesFromTv(link); return; }
             if ("volume".equals(state)) { if (link == own()) sync(); return; }
             if (!"info".equals(state)) samState = state;
             if (message != null && !message.isEmpty()) {
@@ -1816,7 +1816,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 return out;
             }
         }
-        if (isSamsung()) { for (String[] a : TV_APPS) out.add(a.clone()); return out; }   // Samsung: its own app ids
+        if (isSamsung()) return Tiles.samsungAuto(sam.tvApps(host));   // only what the TV listed; nothing until it answers
         TvLink ownK = own();
         List<String[]> mine = ownK == null ? null : ownK.apps(host);
         if (mine != null) {                                          // a TV that lists its own apps (LG)
@@ -1867,14 +1867,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
      *  with icons when the helper may run, names only when not. Blocking: off the main thread. */
     private void checkTiles(String h) {
         if (h == null || links.of(h) != null || ir.handles(h) || !tilesChecked.add(h)) return;
-        final java.util.Set<String> installed = new java.util.HashSet<>();
-        try {
-            for (String l : sh(h, "pm list packages").split("\n")) {
-                l = l.trim();
-                if (l.startsWith("package:")) installed.add(l.substring(8));
-            }
-        } catch (Exception e) { tilesChecked.remove(h); return; }
-        if (installed.size() < 10) { tilesChecked.remove(h); return; }   // a partial answer: touch nothing
+        java.util.Set<String> all = null;
+        try { all = Tiles.packages(sh(h, "pm list packages")); } catch (Exception ignored) {}
+        if (all == null) { tilesChecked.remove(h); return; }       // no whole list: touch nothing
+        final java.util.Set<String> installed = all;
         List<String> pkgs = new ArrayList<>();                     // launcher apps: candidates for new tiles
         if (helperAllowed()) {
             try { pkgs = TvIcons.allApps(this, adb, h); }          // the helper: names and icons too
@@ -1896,7 +1892,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             List<String[]> out = new ArrayList<>();
             if (chosen) {
                 List<String[]> cur = apps();
-                for (String[] a : cur) if (a[2].isEmpty() || installed.contains(a[2])) out.add(a);
+                out = Tiles.kept(cur, installed, true);
                 if (out.size() != cur.size()) saveApps(out);           // only tiles of apps the TV no longer has go
                 return;
             }
@@ -1915,6 +1911,37 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             }
             saveApps(out);                                          // from now on: the user's to change
         });
+    }
+
+    /** A TV with its own list (Samsung, LG, Roku) sent it: saved tiles of apps it no longer lists
+     *  go; a Samsung with nothing chosen gets its well-known apps. */
+    private void tilesFromTv(TvLink link) {
+        final String h = host;
+        boolean chosen = prefs.getString(appsKey(), null) != null;
+        List<String[]> cur = apps(), out = cur;
+        if (link == links.samsung) {
+            List<String[]> tv = sam.tvApps(h);
+            if (!chosen && !cur.isEmpty()) { saveApps(cur); return; }   // shown at once the next time
+            if (chosen && !tv.isEmpty()) out = Tiles.keptSamsung(cur, tv);
+        } else if (chosen) {
+            List<String[]> tv = link.apps(h);
+            java.util.Set<String> ids = new java.util.HashSet<>();
+            if (tv != null) for (String[] a : tv) ids.add(a[2]);
+            if (!ids.isEmpty()) out = Tiles.kept(cur, ids, false);
+        }
+        if (out.size() != cur.size()) saveApps(out); else buildApps();
+    }
+
+    /** The TV said it has no such package: its tile goes. */
+    private void dropTile(String pkg) {
+        if (prefs.getString(appsKey(), null) != null) {
+            List<String[]> l = apps();
+            if (l.removeIf(a -> a[2].equals(pkg))) saveApps(l);
+            return;
+        }
+        List<String> seen = seenApps();
+        if (seen.remove(pkg)) prefs.edit().putString(seenKey(), String.join(",", seen)).apply();
+        buildApps();
     }
 
     /** The helper on the TV (names and icons of its apps): "yes" / "no" from First steps; an
@@ -2206,17 +2233,19 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         // always try ADB first: a stale "unauthorized" / "closed" may be over (the TV allowed it since)
         if (pkg.matches("[A-Za-z][\\w]*(\\.[\\w]+)+")) {
             bg(() -> {
-                boolean opened = fast.startApp(h, pkg);            // the open channel: no shell at all
+                boolean opened = fast.startApp(h, pkg), none = false;   // the open channel: no shell at all
                 if (!opened) try {                                 // its launcher activity, then am start: ~0.2 s (monkey took 1–2 s)
                     String out = sh(h, launchCommand(pkg));
                     opened = out != null && out.contains("Starting:") && !out.contains("Error");
+                    if (!opened) none = Tiles.missing(sh(h, Tiles.missingCommand(pkg)));   // a lost answer is not "no such app"
                 } catch (Exception ignored) {}
-                final boolean ok = opened;
+                final boolean ok = opened, gone = none;
                 main.post(() -> {
                     if (!h.equals(host)) return;                           // another TV is chosen meanwhile
                     if (ok) { adbNext = 0; main.postDelayed(this::pollAdb, 1500); return; }   // the tile lights up when it's in front
-                    if (paired() && ownLink) atv.launch(h, link);          // ADB couldn't: the remote may still
-                    else if ("ok".equals(Adb.lastState)) showError(L.f("%s не установлено на ТВ.", name));
+                    if (gone) { dropTile(pkg); showError(L.f("%s не установлено на ТВ. Плитка убрана.", name)); }
+                    else if (paired() && ownLink) atv.launch(h, link);     // ADB couldn't: the remote may still
+                    else if ("ok".equals(Adb.lastState)) showError(L.f("ТВ не открыл %s.", name), fix(L.t("Повторить"), () -> launchTile(app)));
                     else needAdb(L.f("Чтобы открыть %s, нужна отладка на ТВ.", name));
                 });
             });
@@ -2282,7 +2311,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         for (String[] a : apps()) names.add(a[0].toLowerCase(Locale.ROOT));
         List<String[]> own = sam.tvApps(h), choices = new ArrayList<>();
         for (String[] a : own) if (names.add(a[0].toLowerCase(Locale.ROOT))) choices.add(new String[]{a[0], a[1], ""});
-        if (own.isEmpty()) for (String[] a : TV_APPS) if (!names.contains(a[0].toLowerCase(Locale.ROOT))) choices.add(a.clone());
+        if (own.isEmpty()) for (String[] a : TV_APPS)             // only those a Samsung opens as an app
+            if (SamsungProto.knownId(a[1]) != null && !names.contains(a[0].toLowerCase(Locale.ROOT))) choices.add(a.clone());
         showChoices(idx, choices, own.isEmpty() ? L.t("ТВ ещё не прислал свои приложения") : null);
     }
 

@@ -168,7 +168,8 @@ final class L {
         e("Не удалось получить список приложений с ТВ.", "Couldn't get the TV's app list.");
         e("Все приложения с ТВ уже на плитках.", "All the TV's apps are already on tiles.");
         e("ТВ ещё не прислал свои приложения", "The TV hasn't sent its apps yet");
-        e("%s не установлено на ТВ.", "%s isn't installed on the TV.");
+        e("%s не установлено на ТВ. Плитка убрана.", "%s isn't installed on the TV. Tile removed.");
+        e("ТВ не открыл %s.", "The TV didn't open %s.");
         e("Чтобы открыть %s, нужна отладка на ТВ.", "Opening %s needs debugging on the TV.");
         e("Снимок сохранён в «Скриншоты»", "Saved to Screenshots");
         e("Не удалось сохранить снимок", "Couldn't save the screenshot");

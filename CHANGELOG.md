@@ -11,6 +11,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ## [Unreleased]
 
 ### Fixed
+- Android: a Samsung TV got tiles for YouTube, Netflix, Prime Video, Disney+, Spotify, Plex, Tubi and Kinopoisk whether it had them or not. Its tiles are now only the well-known apps the TV itself lists; until it answers there are none. On a Samsung, LG or Roku a tile goes when the TV's own list no longer has its app.
+- Android: a tile that did not open said "isn't installed" even when the answer was only lost. Now the TV is asked: a missing app's tile is removed, anything else says "The TV didn't open …" with "Retry".
 - Android: the phone took Fling Agent 0.9.0 on the TV for the current one and did not update it to 0.10.0.
 - PC: the TV keyboard on the TV is updated when it is older than the one Flingport carries. One signed with another key (a build of your own, a release before 0.8.10) is replaced instead of failing with adb's error.
 - Android: a newer TV keyboard put on the TV by another Flingport stays, and typing works; the phone used to stop with "version downgrade".
