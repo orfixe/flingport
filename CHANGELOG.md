@@ -8,6 +8,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 Flingport is a port of [Fling](https://github.com/tatianathevisionary/fling)
 by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
+## [Unreleased]
+
 ### Changed
 - Android: small keys (back, settings, the keys beside the TV's name, mute, previous / next, a segmented switch) take touches from a 48 dp area; they look the same. App tiles are 48 dp high at the medium size. The "✕" on a tile while arranging has a 40 dp area instead of 18 dp. Menu rows and the buttons of the message bar are 48 dp high.
 - Android: "Default" under the tiles can be undone with "Restore".
