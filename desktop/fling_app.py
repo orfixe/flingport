@@ -6215,8 +6215,9 @@ class TvScreen(QObject):
             s._set(last_error="Телевизор не выбран — нажмите «Выбрать» внизу панели.")
             return
         if self.busy:
+            self._asked = (mode, on_started)         # for another TV meanwhile: done() opens that one
             return
-        self.busy = True
+        self.busy, self._asked = True, None
         what = "Экран ТВ"
 
         def work():
@@ -6238,6 +6239,11 @@ class TvScreen(QObject):
 
         def done(r, e):
             self.busy = False
+            if ip != s.ip:                           # another TV chosen meanwhile: not its picture
+                asked, self._asked = self._asked, None
+                if asked:
+                    self.open(*asked)
+                return
             if e or not r:
                 s._set(last_error=f"{what}: {e}")
                 return

@@ -524,6 +524,31 @@ class LastTv(Base):
         jobs[0]({"ok": True, "msg": "ADB отключён", "state": "off"}, None)
         self.assertEqual((s.tvm.get("title"), shown, s.last_error), ("x", [], None))
 
+    def test_tv_screen_asked_for_the_last_tv_is_not_started(self):
+        s = self.state()
+        jobs, started = [], []
+        s.bg = lambda fn, done=None: jobs.append(done)
+        s.screen._start = lambda exe, ip, *a, **k: started.append(ip)
+        s.screen.open("screen")
+        s.device = dict(TV_B)
+        jobs[0]({"exe": "scrcpy"}, None)
+        self.assertEqual((started, len(jobs), s.last_error), ([], 1, None))
+
+    def test_tv_screen_asked_again_for_this_tv_opens_it(self):
+        s = self.state()
+        jobs, started = [], []
+        s.bg = lambda fn, done=None: jobs.append(done)
+        s.screen._start = lambda exe, ip, *a, **k: started.append(ip)
+        s.conf["live_enc"] = {A_IP: {}, B_IP: {}}
+        s.screen.open("live")
+        s.device = dict(TV_B)
+        s.screen.open("live")                                         # the live window follows the TV
+        self.assertEqual(len(jobs), 1)
+        jobs[0]({"exe": "scrcpy"}, None)
+        self.assertEqual((started, len(jobs)), ([], 2))
+        jobs[1]({"exe": "scrcpy"}, None)
+        self.assertEqual(started, [B_IP])
+
 
 class HttpRemote(unittest.TestCase):
     """A Roku, Philips or Panasonic: one request without an answer is not "the TV is off"."""
