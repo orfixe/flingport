@@ -26,6 +26,14 @@ jobs:
         # Needs full Xcode (XCTest + Swift Testing); the Command Line Tools have neither.
         working-directory: macos/.work/fling
         run: swift test --parallel
+      - name: Build Flingport Installer.app (macos/dist/Flingport-Installer-mac.zip)
+        run: ./macos/build-installer.sh
+      - name: Check uninstall.sh in an empty home folder
+        run: |
+          H="$(mktemp -d)"
+          mkdir -p "$H/Applications/Flingport.app" "$H/Library/Application Support/Fling Port" "$H/Pictures/Fling"
+          FLING_PORT_HOME="$H" bash macos/uninstall.sh
+          test ! -e "$H/Applications/Flingport.app" && test ! -e "$H/Library/Application Support/Fling Port" && test -d "$H/Pictures/Fling"
       - name: Upload artifact
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -34,4 +42,5 @@ jobs:
             macos/dist/Fling.app.zip
             macos/dist/Fling
             macos/dist/Info.plist
+            macos/dist/Flingport-Installer-mac.zip
           if-no-files-found: error
