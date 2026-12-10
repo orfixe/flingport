@@ -1927,6 +1927,7 @@ def make_remotes(conf: dict, save) -> dict:
                 self._open_pointer(p.get("socketPath"))
             elif typ == "response" and id_ == "apps":
                 self.apps = webos_launch_points(p)
+                self.state_changed.emit(self.state)     # the tiles made from this list
             elif typ == "response" and id_ in ("net", "sw") and tv:
                 macs = webos_macs(p)
                 if macs and (id_ == "net" or not tv.get("mac")) and tv.get("mac") != macs[0]:
