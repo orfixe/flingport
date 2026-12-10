@@ -15,14 +15,14 @@ public final class PortSettings: ObservableObject {
     public init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         defaults.register(defaults: [
-            Key.notifyTrack: true, Key.notifyTVLink: true, Key.showTabs: true, Key.bridge: true, Key.hotkey: true,
+            Key.notifyTrack: true, Key.notifyTVLink: true, Key.keepTVNet: true, Key.showTabs: true, Key.bridge: true, Key.hotkey: true,
             Key.resume: true, Key.slideSeconds: 7, Key.repeatMode: RepeatMode.off.rawValue,
             Key.shuffle: false, Key.extensionSeen: false, Key.extensionHint: true,
         ])
     }
 
     enum Key {
-        static let notifyTrack = "notify_track", notifyTVLink = "notify_tv", showTabs = "show_tabs", bridge = "bridge"
+        static let notifyTrack = "notify_track", notifyTVLink = "notify_tv", keepTVNet = "tv_keep_net", showTabs = "show_tabs", bridge = "bridge"
         static let hotkey = "global_hotkey", resume = "resume", slideSeconds = "slideshow_sec"
         static let repeatMode = "repeat", shuffle = "shuffle", extensionSeen = "ext_seen"
         static let extensionHint = "ext_hint", mediaDir = "media_dir", positions = "resume_positions"
@@ -37,6 +37,8 @@ public final class PortSettings: ObservableObject {
     public var notifyTrack: Bool { get { flag(Key.notifyTrack) } set { set(newValue, Key.notifyTrack) } }
     /// Notification when the chosen TV stops answering or answers again (TVLinkWatch).
     public var notifyTVLink: Bool { get { flag(Key.notifyTVLink) } set { set(newValue, Key.notifyTVLink) } }
+    /// Port (PC "tv_keep_net"): a box stays on the network asleep (TVKeepAwake).
+    public var keepTVNet: Bool { get { flag(Key.keepTVNet) } set { set(newValue, Key.keepTVNet) } }
     /// "Casting browser tabs": the tab block and "Cast this tab" in the panel.
     public var showTabs: Bool { get { flag(Key.showTabs) } set { set(newValue, Key.showTabs) } }
     /// Local bridge for the browser extension (127.0.0.1:47613). Takes effect on restart.

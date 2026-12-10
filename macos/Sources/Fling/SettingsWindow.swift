@@ -79,6 +79,8 @@ private struct GeneralSettings: View {
                 Toggle(tr("TV helper"), isOn: Binding(get: { helper.consent == .yes },
                                                       set: { helper.setConsent($0) }))
                 Note("Shows the names and icons of the TV's apps. Flingport installs Fling Agent on the TV over ADB; it also opens apps and dims the picture.")
+                Toggle(tr("Keep the link with a sleeping TV"), isOn: $s.keepTVNet)   // port: TVKeepAwake
+                Note("The box can be switched on from the computer or a phone. Asleep it uses a little more power.")
             }
             Section {
                 Toggle(tr("Notify when the video changes"), isOn: $s.notifyTrack)

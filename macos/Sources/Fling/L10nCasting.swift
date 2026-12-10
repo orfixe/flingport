@@ -64,6 +64,9 @@ enum RUCasting {
         "Files": "Файлы",
         "Slideshow": "Слайд-шоу",
         "Notify about the TV link": "Уведомлять о связи с ТВ",
+        "Keep the link with a sleeping TV": "Не терять связь со спящим ТВ",
+        "The box can be switched on from the computer or a phone. Asleep it uses a little more power.":
+            "Приставку можно включить с компьютера или телефона. Во сне она потребляет чуть больше.",
         "When the chosen TV stops answering or comes back.":
             "Когда выбранный ТВ перестал отвечать или вернулся.",
         "TV “{name}” is reachable": "ТВ «{name}» на связи",
