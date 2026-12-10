@@ -106,7 +106,9 @@ final class FlingPanel: NSObject, NSWindowDelegate {
         let size = NSSize(width: min(max(want.width, 200), area.width - 16),
                           height: min(max(want.height, 120), area.height - 12))
         let icon = bar.convertToScreen(anchor.convert(anchor.bounds, to: nil))
-        var x = icon.midX - size.width / 2
+        // open already: the left edge stays (the remote's page doesn't move when the widget
+        // column comes or goes); else centred on the icon
+        var x = shown ? window.frame.minX : icon.midX - size.width / 2
         x = min(max(x, area.minX + 8), area.maxX - size.width - 8)
         let top = min(icon.minY - 4, area.maxY)
         window.setFrame(NSRect(x: x, y: top - size.height, width: size.width, height: size.height),
