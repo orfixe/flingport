@@ -17,11 +17,14 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - PC: a notification when the chosen TV stops answering (two failed checks in a row) or answers again. Nothing is shown for the first check after the start. Switch: Settings → General → "Notify about the TV link", on by default.
 
 ### Changed
+- PC: the app tiles show only apps Flingport knows the TV has. Before, with nothing chosen and no ADB, seven usual apps were shown whether the TV had them or not. Now: with ADB, the TV's own launcher apps as before; with the Android TV remote only, the usual apps the TV has named as the app in front and whose link the remote opens (YouTube, Netflix, Spotify, Plex); on a Samsung, LG or Roku, the usual apps from the TV's own list ("+" offers the rest of that list, on LG and Roku too); on a Philips, Panasonic, Kodi or DLNA device, which open no apps for Flingport, the tiles are hidden. Tiles you chose yourself stay.
 - PC: one lost packet no longer shows the TV as not answering. The footer dot, the tray icon, its tooltip and the offer to switch to another TV change after two failed checks in a row, like the notification. Within a check a TV that said nothing is asked once more, and the second check comes 2 s after the first failed one: a TV that is really off shows within about 15 s with the panel open.
 - PC: at login Flingport starts after the other startup programs: it waits until the processor is calm (under 25 % for 4 s), at least 15 s and at most 2 minutes. Started by hand, it opens at once.
 - Linux: `fling <command>` passes all its arguments on, not only the first.
 
 ### Fixed
+- PC: while the TV's app list could not be read (TV asleep, weak Wi-Fi), the read was started again on every change of the panel. It is tried again 20 s later.
+- PC: opening an app over ADB said "not installed on the TV" when the TV only failed to answer. It says so now only when the TV answered that it has no such app; then the tile is removed. No answer: one more try after reconnecting ADB, and the tile stays. On a Samsung, LG or Roku a tile whose app is missing from the TV's own list is removed the same way.
 - PC, Android and macOS: a device that is not an LG TV (a phone or a server with a web page on port 3000 or 3001) was listed under LG webOS when it repeated the search's target in its answer. An LG TV is now recognised by the SERVER line of its answer, by LG as the maker in its description, or (PC) by answering in LG's protocol; on the PC a device with ADB or the Android TV remote port is never taken for an LG. Checked with tests, not with a real LG TV.
 
 ## [0.10.12] - 2026-12-09

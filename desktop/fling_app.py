@@ -1718,7 +1718,7 @@ class State(QObject):
         self.atv = ATV()
         self._atv_err = None         # the last error the remote session showed (cleared once it's back)
         self.atv.power.connect(lambda v: (self._atv_back(), self._set(tv_on=v)))
-        self.atv.app.connect(lambda v: (self._atv_back(), self._set(tv_app=v)))
+        self.atv.app.connect(lambda v: (self._atv_back(), R.note_seen(self, v), self._set(tv_app=v)))
         self.atv.error.connect(self._on_atv_error)
         self.atv.voice.connect(lambda v: self._set(tv_voice=v))
         self.tv_volume = None        # {"level", "max", "muted"} pushed by the TV over the remote session
@@ -9357,7 +9357,7 @@ class Panel(QWidget):
             self.i_vol.hide()
             self.i_vol_sep.hide()
         bt_only = ready and not s.tv_paired and not s.adb_ok() and not sv
-        self.grid_box.setVisible(not bt_only)      # apps open over the network remote or ADB
+        self.grid_box.setVisible(not bt_only and R.apps_shown(s))   # apps open over the network remote or ADB
         self.grid_box.sync()
         self.modes.sync(bt_only)
         self.r_more.setVisible(not bt_only)
