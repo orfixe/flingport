@@ -17,6 +17,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - PC: a notification when the chosen TV stops answering (two failed checks in a row) or answers again. Nothing is shown for the first check after the start. Switch: Settings → General → "Notify about the TV link", on by default.
 
 ### Changed
+- PC: one lost packet no longer shows the TV as not answering. The footer dot, the tray icon, its tooltip and the offer to switch to another TV change after two failed checks in a row, like the notification. Within a check a TV that said nothing is asked once more, and the second check comes 2 s after the first failed one: a TV that is really off shows within about 15 s with the panel open.
 - PC: at login Flingport starts after the other startup programs: it waits until the processor is calm (under 25 % for 4 s), at least 15 s and at most 2 minutes. Started by hand, it opens at once.
 - Linux: `fling <command>` passes all its arguments on, not only the first.
 

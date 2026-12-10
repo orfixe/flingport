@@ -451,7 +451,7 @@ class Remote(QObject):
                 return
             if ok:
                 F.P.notify(tr("ТВ включён"))
-                s.online[ip] = True                     # the green dot at once
+                s.mark_online(ip)                       # the green dot at once
                 s.bg(lambda: F.adb_cmd(ip, ["shell", "input", "keyevent", "KEYCODE_WAKEUP"], timeout=8))
                 s.changed.emit()
             else:
