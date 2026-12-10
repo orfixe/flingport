@@ -27,12 +27,7 @@ struct PortPanelRows: View {
                     }
                 }
             }
-            if !casting {
-                MenuRow(title: "Files from this Mac to the TV…", icon: "folder") { port.pickFiles() }
-                MenuRow(title: "Photo slideshow…", icon: "photo.on.rectangle") { port.pickFiles(slideshow: true) }
-            }
-            if !casting, settings.showTabs, settings.extensionHint, !settings.extensionSeen,
-               Self.otherBrowserInstalled { extensionHint }
+            // port: the extension hint is in Settings → Casting, not in the panel (it fits the screen)
         }
     }
 

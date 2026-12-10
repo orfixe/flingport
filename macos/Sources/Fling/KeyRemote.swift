@@ -28,7 +28,7 @@ final class KeyRemote {
     private var monitor: Any?
     private var observers: [NSObjectProtocol] = []
     private var activatedByUs = false
-    private weak var popover: NSPopover?
+    private weak var popover: FlingPanel?
     private var enabledSink: AnyCancellable?
     private var stateSink: AnyCancellable?
 
@@ -81,7 +81,7 @@ final class KeyRemote {
     private static let digits: [UInt16: Int] = [29: 0, 18: 1, 19: 2, 20: 3, 21: 4, 23: 5, 22: 6, 26: 7, 28: 8, 25: 9,
                                                 82: 0, 83: 1, 84: 2, 85: 3, 86: 4, 87: 5, 88: 6, 89: 7, 91: 8, 92: 9]
 
-    init(state: AppState, popover: NSPopover, isTarget: @escaping (NSEvent) -> Bool) {
+    init(state: AppState, popover: FlingPanel, isTarget: @escaping (NSEvent) -> Bool) {
         self.state = state
         self.popover = popover
         self.isTarget = isTarget

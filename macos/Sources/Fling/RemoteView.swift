@@ -82,6 +82,12 @@ struct RemoteView: View {
         .transition(.opacity)
     }
 
+    private var legendHelp: String {
+        (capture.scheme == .wasd ? ["WASD move · E ⏎ OK · Q ⌫ back · ± vol", "space pause · ⇧A D seek · ⌘V paste · esc exit"]
+                                 : ["↑↓←→ move · ⏎ OK · ⌫ back · ± vol", "space pause · ⇧← → seek · ⌘V paste · esc exit"])
+            .map { tr($0) }.joined(separator: "\n")
+    }
+
     /// Two-position switch under the d-pad: arrow keys ↔ W A S D.
     private var schemeSwitch: some View {
         HStack(spacing: 0) {
@@ -221,8 +227,8 @@ struct RemoteView: View {
                     .help(tr("Home"))
             }
             .padding(.top, 2)
-            schemeSwitch.padding(.top, 2)
-            keyLegend
+            // port: the key legend is the switch's tooltip, not two lines in the panel
+            schemeSwitch.padding(.top, 2).help(legendHelp)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 6).padding(.bottom, 8)
