@@ -33,6 +33,8 @@ class VersionCodes(unittest.TestCase):
 
     def test_keyboard(self):
         self.assertEqual(KB.VERSION_CODE, manifest_code("tvkeyboard"))
+        swift = read("macos", "Sources", "FlingKit", "TVKeyboard.swift")
+        self.assertEqual(int(re.search(r"public static let versionCode = (\d+)", swift)[1]), manifest_code("tvkeyboard"))
 
 
 class FakeAdb:
