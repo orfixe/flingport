@@ -3171,10 +3171,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         final EditText e = ui.field(L.t("Название"), false);
         e.setText(k.label);
         e.setSelection(e.length());
-        ui.ask(this, L.t("Название кнопки"), null, e, new String[]{L.t("Отмена"), L.t("Сохранить")}, new Runnable[]{null, () -> {
+        ui.ask(this, L.t("Название кнопки"), null, e, new String[]{L.t("Сохранить"), L.t("Отмена")}, new Runnable[]{() -> {
             String t = e.getText().toString().trim();
             if (!t.isEmpty()) { k.label = t.length() > 24 ? t.substring(0, 24) : t; saveCustom(); }
-        }});
+        }, null});
     }
 
     /** "+": the catalogue by group, then apps from the TV, text and a volume level. */
@@ -3243,25 +3243,25 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         col.addView(text);
         col.addView(name, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 0));
         ui.ask(this, L.t("Свой текст"), L.t("Кнопка напечатает этот текст в поле, открытом на ТВ (поиск, логин)."), col,
-                new String[]{L.t("Отмена"), L.t("Добавить")}, new Runnable[]{null, () -> {
+                new String[]{L.t("Добавить"), L.t("Отмена")}, new Runnable[]{() -> {
                     String t = text.getText().toString();
                     if (t.isEmpty()) return;
                     String n = name.getText().toString().trim();
                     custom.add(new CustomKeys.Key("t", t, n.isEmpty() ? (t.length() > 12 ? t.substring(0, 12) + "…" : t) : n, "send"));
                     saveCustom();
-                }});
+                }, null});
     }
 
     private void addCustomVolume() {
         final EditText lvl = ui.field("20", false);
         lvl.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
         ui.ask(this, L.t("Громкость на уровень"), L.t("Кнопка сразу поставит эту громкость (0–100)."), lvl,
-                new String[]{L.t("Отмена"), L.t("Добавить")}, new Runnable[]{null, () -> {
+                new String[]{L.t("Добавить"), L.t("Отмена")}, new Runnable[]{() -> {
                     String v = lvl.getText().toString().trim();
                     if (!CustomKeys.valid("v", v)) { say(L.t("Нужно число от 0 до 100.")); return; }
                     custom.add(new CustomKeys.Key("v", v, L.f("Громкость %s", v), "spk_wave"));
                     saveCustom();
-                }});
+                }, null});
     }
 
     /** The remote as the person arranged it (prefs "remote_layout"); RemoteLayout validates it. */
@@ -5037,7 +5037,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 labels.add(L.t("Настройки"));
                 acts.add(() -> tvShell(h, "am start -a android.settings.SETTINGS", null));
                 labels.add(L.t("Перезагрузить"));
-                acts.add(() -> ui.ask(this, L.t("Перезагрузить ТВ?"), L.t("Телевизор выключится и включится снова — около минуты."), null,
+                acts.add(() -> ui.askRisky(this, L.t("Перезагрузить ТВ?"), L.t("Телевизор выключится и включится снова — около минуты."), null,
                         new String[]{L.t("Перезагрузить"), L.t("Отмена")},
                         new Runnable[]{() -> tvShell(h, "reboot", L.t("ТВ перезагружается…")), null}));
                 if (agentCode < TvAgent.VERSION_CODE) {
