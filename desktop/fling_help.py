@@ -7,54 +7,52 @@ Written by task (connect, cast, remote, LIVE, the agent, away from home), each w
 works underneath. Button names are the ones on screen: if a label changes in fling_app.py, change it
 here too. Linux is the base text; WINDOWS replaces sections by title.
 """
+import re
 
-# Each language: list of [section title, body]. Body lines start with "• ".
+# Each language: list of [section title, body]. Body lines start with "• "; "• [name] " ties a line to
+# a part of the section's picture (fling_help_shots: the part is outlined and numbered, the line
+# gets the same number).
 HELP = {
  "ru": [
   [
    "С чего начать",
    "• Flingport работает в трее у часов. Наберите `fling` в терминале или откройте его из меню приложений.\n"
-   "• Щелчок по значку — панель. Правый щелчок — меню: сверху три быстрые кнопки (питание ТВ, пауза, "
-   "без звука), ниже отправка видео, файлы и настройки.\n"
-   "• В первый раз откройте «Подключение ТВ…»: три шага.\n"
-   "• «?» в панели — эта справка."
+   "• Значок показывает связь: синий — ТВ на связи, серый с красной точкой — ТВ не отвечает, зелёная точка — идёт трансляция.\n"
+   "• Щелчок по значку — панель. Правый щелчок — меню: сверху три быстрые кнопки (питание ТВ, пауза, без звука), ниже отправка видео, файлы и настройки.\n"
+   "• [tabs] «Пульт» и «● LIVE»: пульт или экран ТВ на компьютере.\n"
+   "• [remote] Пульт: стрелки, OK, громкость.\n"
+   "• [apps] Плитки открывают приложения ТВ.\n"
+   "• [send] Отправка на ТВ: вкладка браузера, ссылка, файлы.\n"
+   "• [setup] «Подключение ТВ…» — три шага. В первый раз начните отсюда.\n"
+   "• [tv] Выбранный ТВ и связь с ним. «Выбрать» — другой ТВ.\n"
+   "• «?» вверху панели — эта справка, шестерёнка — настройки."
   ],
   [
    "Подключить телевизор",
-   "• «Подключение ТВ…» — три шага. У каждого видно состояние: «Готово», «Идёт…», «Ждёт вас» "
-   "(написано, что нажать на ТВ) или «Не вышло» (кнопка повторит).\n"
-   "• 1. Телевизор в сети. Flingport сам ищет Android TV, Google TV, Chromecast, Samsung, LG, Roku и другие. "
-   "Не нашёлся — «Выбрать» внизу панели → «Добавить ТВ по IP…» (адрес — в настройках сети ТВ).\n"
-   "• 2. Пульт. ТВ покажет код из 6 знаков — наберите его. Samsung и LG вместо кода спрашивают "
-   "разрешение на своём экране.\n"
-   "• 3. Отладка (ADB) — для Android TV. Даёт настоящее «что играет», LIVE, снимки экрана, установку "
-   "приложений и Fling Agent. На ТВ: Настройки → Система → Об устройстве → 7 раз нажмите «Сборка», "
-   "затем в «Для разработчиков» включите «Отладка по USB». Когда ТВ спросит — «Разрешить», лучше с "
-   "галочкой «Всегда»."
+   "• «Подключение ТВ…» — три шага. У каждого видно состояние: «Готово», «Идёт…», «Ждёт вас» (написано, что нажать на ТВ) или «Не вышло» (кнопка повторит).\n"
+   "• [step1] Телевизор в сети. Flingport сам ищет Android TV, Google TV, Chromecast, Samsung, LG, Roku и другие. Не нашёлся — «Выбрать» внизу панели → «Добавить ТВ по IP…» (адрес — в настройках сети ТВ).\n"
+   "• [step2] Пульт. ТВ покажет код из 6 знаков — наберите его. Samsung и LG вместо кода спрашивают разрешение на своём экране.\n"
+   "• [step3] Отладка (ADB) — для Android TV. Даёт настоящее «что играет», LIVE, снимки экрана, установку приложений и Fling Agent. На ТВ: Настройки → Система → Об устройстве → 7 раз нажмите «Сборка», затем в «Для разработчиков» включите «Отладка по USB». Когда ТВ спросит — «Разрешить», лучше с галочкой «Всегда»."
   ],
   [
    "Отправить видео на ТВ",
-   "• «Отправить эту вкладку» — то, что открыто в браузере. Из любой программы — Meta+Shift+C.\n"
-   "• «Отправить скопированную ссылку» — YouTube, прямые файлы (mp4, mkv, mp3, m3u8) и большинство "
-   "видеосайтов.\n"
-   "• Файлы и папки с компьютера: перетащите их на панель или «Файлы с компьютера на ТВ» в меню значка. "
-   "Видео, музыка и фото играют по очереди, APK устанавливается.\n"
-   "• Netflix, Кинопоиск и похожие так не отправить — их видео защищено. Откройте приложение плиткой и "
-   "управляйте пультом."
+   "• [cast] «Отправить эту вкладку» — то, что открыто в браузере. Из любой программы — Meta+Shift+C.\n"
+   "• [clip] «Отправить скопированную ссылку» — YouTube, прямые файлы (mp4, mkv, mp3, m3u8) и большинство видеосайтов.\n"
+   "• [files] Файлы и папки с компьютера: перетащите их на панель или нажмите «Файлы с компьютера на ТВ…». Видео, музыка и фото играют по очереди, APK устанавливается.\n"
+   "• Netflix, Кинопоиск и похожие так не отправить — их видео защищено. Откройте приложение плиткой и управляйте пультом."
   ],
   [
    "Пульт",
-   "• Стрелки, OK, «Назад», «Домой», громкость. Пока панель открыта, работают и клавиши клавиатуры.\n"
-   "• Режимы: «Стрелки», «Мышь», «Цифры», «Медиа». Колёсико мыши над панелью тоже листает меню ТВ.\n"
-   "• «Мышь»: щелчок по полю отдаёт мышь компьютера телевизору — на ТВ появляется курсор, левая кнопка "
-   "щёлкает, правая — «Назад», колёсико прокручивает. Alt или Esc — вернуть мышь. Нужна отладка (шаг 3).\n"
-   "• Плитки открывают приложения ТВ, со значками самого ТВ.\n"
-   "• Клавиатура в панели печатает на ТВ на любом языке, микрофон — голосовой поиск.\n"
-   "• «Включить ТВ» работает и когда ТВ спит: Flingport будит его по сети."
+   "• [power] Питание ТВ. Спящий ТВ Flingport будит по сети.\n"
+   "• [pad] Стрелки, OK, «Назад», «Домой». Режимы: «Стрелки», «Мышь», «Цифры», «Медиа». Пока панель открыта, работают и клавиши клавиатуры; колёсико мыши над панелью листает меню ТВ.\n"
+   "• «Мышь»: щелчок по полю отдаёт мышь компьютера телевизору — на ТВ появляется курсор, левая кнопка щёлкает, правая — «Назад», колёсико прокручивает. Alt или Esc — вернуть мышь. Нужна отладка (шаг 3).\n"
+   "• [vol] Громкость ТВ.\n"
+   "• [apps] Плитки открывают приложения ТВ, со значками самого ТВ. «+» — добавить плитку.\n"
+   "• [kb] «Клавиатура» печатает на ТВ на любом языке, микрофон — голосовой поиск."
   ],
   [
    "LIVE — экран ТВ на компьютере",
-   "• Вкладка «● LIVE» вверху панели. Видео идёт с ТВ (через scrcpy, Flingport скачает его сам), мышь и "
+   "• [tabs] Вкладка «● LIVE» вверху панели. Видео идёт с ТВ (через scrcpy, Flingport скачает его сам), мышь и "
    "клавиатура управляют ТВ. Нужна отладка (шаг 3).\n"
    "• Качество — кнопка справа вверху: размер кадра, кадры/с и поток. «Авто» (1280 px · 60 к/с) само "
    "снижается до 960 px · 30 к/с, если сеть не успевает. Самый быстрый отклик — 960 px · 60 к/с.\n"
@@ -67,7 +65,7 @@ HELP = {
   ],
   [
    "Fling Agent на телевизоре",
-   "• Приложение Flingport на ТВ (app.fling.tv). Устанавливается из панели: строка «Fling Agent на ТВ» под приложениями → «Установить». "
+   "• [agent] Приложение Flingport на ТВ (app.fling.tv). Устанавливается из панели: строка «Fling Agent на ТВ» под приложениями → «Установить». "
    "Если Play Protect на ТВ попросит подтвердить — нажмите «Установить».\n"
    "• Держит ТВ на связи во сне и возвращает нужные настройки, если прошивка их сбросит.\n"
    "• Следит за местом, памятью, нагревом, Wi‑Fi и отладкой. Проблема — уведомление на ТВ; то же видно "
@@ -125,46 +123,42 @@ HELP = {
   [
    "Getting started",
    "• Flingport runs in the tray by the clock. Type `fling` in a terminal or open it from the app menu.\n"
-   "• Click the icon for the panel. Right-click for the menu: three quick keys on top (TV power, pause, "
-   "mute), then casting, files and settings.\n"
-   "• The first time, open “Connect TV…”: three steps.\n"
-   "• “?” in the panel opens this guide."
+   "• The icon shows the link: blue — the TV is reachable, grey with a red dot — it isn't responding, a green dot — casting.\n"
+   "• Click the icon for the panel. Right-click for the menu: three quick keys on top (TV power, pause, mute), then casting, files and settings.\n"
+   "• [tabs] “Remote” and “● LIVE”: the remote, or the TV's screen on the computer.\n"
+   "• [remote] The remote: arrows, OK, volume.\n"
+   "• [apps] Tiles open the TV's apps.\n"
+   "• [send] Casting: the browser tab, a link, files.\n"
+   "• [setup] “Connect TV…” — three steps. Start here the first time.\n"
+   "• [tv] The chosen TV and its link. “Select” picks another TV.\n"
+   "• “?” at the top of the panel opens this guide, the gear opens Settings."
   ],
   [
    "Connect your TV",
-   "• “Connect TV…” has three steps, each showing where it stands: “Done”, “Working…”, “Needs you” "
-   "(it says what to press on the TV) or “Failed” (its button tries again).\n"
-   "• 1. The TV on the network. Flingport finds Android TV, Google TV, Chromecast, Samsung, LG, Roku and "
-   "others. Not found? “Select” at the bottom of the panel → “Add TV by IP…” (the address is in the "
-   "TV's network settings).\n"
-   "• 2. The remote. The TV shows a 6-character code — type it. Samsung and LG ask for "
-   "permission on their own screen instead.\n"
-   "• 3. Debugging (ADB), for Android TV. It brings the real “now playing”, LIVE, screenshots, app "
-   "installs and Fling Agent. On the TV: Settings → System → About → press “Build” 7 times, then turn "
-   "on “USB debugging” in Developer options. When the TV asks, “Allow”, ideally with “Always”."
+   "• “Connect TV…” has three steps, each showing where it stands: “Done”, “Working…”, “Needs you” (it says what to press on the TV) or “Failed” (its button tries again).\n"
+   "• [step1] The TV on the network. Flingport finds Android TV, Google TV, Chromecast, Samsung, LG, Roku and others. Not found? “Select” at the bottom of the panel → “Add TV by IP…” (the address is in the TV's network settings).\n"
+   "• [step2] The remote. The TV shows a 6-character code — type it. Samsung and LG ask for permission on their own screen instead.\n"
+   "• [step3] Debugging (ADB), for Android TV. It brings the real “now playing”, LIVE, screenshots, app installs and Fling Agent. On the TV: Settings → System → About → press “Build” 7 times, then turn on “USB debugging” in Developer options. When the TV asks, “Allow”, ideally with “Always”."
   ],
   [
    "Cast video to TV",
-   "• “Cast this tab” sends what's open in the browser. From any app: Meta+Shift+C.\n"
-   "• “Cast copied link” — YouTube, direct files (mp4, mkv, mp3, m3u8) and most video sites.\n"
-   "• Files and folders from the computer: drag them onto the panel, or “Files from this computer to "
-   "the TV” in the icon menu. Videos, music and photos play one after another, an APK installs.\n"
-   "• Netflix and the like can't go this way — their video is protected. Open the app with its tile "
-   "and use the remote."
+   "• [cast] “Cast this tab” sends what's open in the browser. From any app: Meta+Shift+C.\n"
+   "• [clip] “Cast copied link” — YouTube, direct files (mp4, mkv, mp3, m3u8) and most video sites.\n"
+   "• [files] Files and folders from the computer: drag them onto the panel, or press “Files from this computer to the TV…”. Videos, music and photos play one after another, an APK installs.\n"
+   "• Netflix and the like can't go this way — their video is protected. Open the app with its tile and use the remote."
   ],
   [
    "Remote",
-   "• Arrows, OK, “Back”, “Home”, volume. While the panel is open, the keyboard's keys work too.\n"
-   "• Modes: “Arrows”, “Mouse”, “Numbers”, “Media”. The mouse wheel over the panel moves through the TV's menus too.\n"
-   "• “Mouse”: a click on the pad hands the computer's mouse to the TV — a pointer shows there, the left "
-   "button clicks, the right one is “Back”, the wheel scrolls. Alt or Esc gives the mouse back. Needs debugging (step 3).\n"
-   "• Tiles open the TV's apps, with the TV's own icons.\n"
-   "• The keyboard in the panel types on the TV in any language; the mic is voice search.\n"
-   "• “Turn on the TV” works while the TV sleeps too: Flingport wakes it over the network."
+   "• [power] TV power. Flingport wakes a sleeping TV over the network.\n"
+   "• [pad] Arrows, OK, “Back”, “Home”. Modes: “Arrows”, “Mouse”, “Numbers”, “Media”. While the panel is open, the keyboard's keys work too; the mouse wheel over the panel moves through the TV's menus.\n"
+   "• “Mouse”: a click on the pad hands the computer's mouse to the TV — a pointer shows there, the left button clicks, the right one is “Back”, the wheel scrolls. Alt or Esc gives the mouse back. Needs debugging (step 3).\n"
+   "• [vol] The TV's volume.\n"
+   "• [apps] Tiles open the TV's apps, with the TV's own icons. “+” adds a tile.\n"
+   "• [kb] “Keyboard” types on the TV in any language; the mic is voice search."
   ],
   [
    "LIVE — the TV's screen on the computer",
-   "• The “● LIVE” tab at the top of the panel. The video comes from the TV (via scrcpy; Flingport downloads "
+   "• [tabs] The “● LIVE” tab at the top of the panel. The video comes from the TV (via scrcpy; Flingport downloads "
    "it), the mouse and keyboard control the TV. Needs debugging (step 3).\n"
    "• Quality is the button at the top right: frame size, fps and bit rate. “Auto” (1280 px · 60 fps) "
    "steps down to 960 px · 30 fps when the network can't keep up. The quickest response is 960 px · 60 fps.\n"
@@ -177,7 +171,7 @@ HELP = {
   ],
   [
    "Fling Agent on the TV",
-   "• The Flingport app on the TV (app.fling.tv). Installed from the panel: the “Fling Agent on the TV” row under "
+   "• [agent] The Flingport app on the TV (app.fling.tv). Installed from the panel: the “Fling Agent on the TV” row under "
    "the apps → “Install”. Play Protect on the TV may ask to confirm — press “Install”.\n"
    "• Keeps the TV reachable while it sleeps and puts the needed settings back if the firmware resets them.\n"
    "• Watches storage, memory, heat, Wi‑Fi and debugging. A problem means a notification on the TV; "
@@ -240,21 +234,21 @@ WINDOWS = {
   "С чего начать":
    "• Flingport работает в трее у часов. Откройте его из меню Пуск или наберите `fling` в PowerShell.\n"
    "• Значка не видно — нажмите стрелку ^ у часов и перетащите его на панель задач.\n"
-   "• Щелчок по значку — панель. Правый щелчок — меню: сверху три быстрые кнопки (питание ТВ, пауза, "
-   "без звука), ниже отправка видео, файлы и настройки.\n"
-   "• В первый раз откройте «Подключение ТВ…»: три шага.\n"
-   "• «?» в панели — эта справка.",
+   "• Значок показывает связь: синий — ТВ на связи, серый с красной точкой — ТВ не отвечает, зелёная точка — идёт трансляция.\n"
+   "• Щелчок по значку — панель. Правый щелчок — меню: сверху три быстрые кнопки (питание ТВ, пауза, без звука), ниже отправка видео, файлы и настройки.\n"
+   "• [tabs] «Пульт» и «● LIVE»: пульт или экран ТВ на компьютере.\n"
+   "• [remote] Пульт: стрелки, OK, громкость.\n"
+   "• [apps] Плитки открывают приложения ТВ.\n"
+   "• [send] Отправка на ТВ: вкладка браузера, ссылка, файлы.\n"
+   "• [setup] «Подключение ТВ…» — три шага. В первый раз начните отсюда.\n"
+   "• [tv] Выбранный ТВ и связь с ним. «Выбрать» — другой ТВ.\n"
+   "• «?» вверху панели — эта справка, шестерёнка — настройки.",
   "Отправить видео на ТВ":
-   "• Поставьте расширение Flingport в браузер (Chrome, Edge, Firefox). Оно сообщает Flingport, какая вкладка "
-   "открыта, и продолжает видео на ТВ с того же места.\n"
-   "• «Отправить эту вкладку» в панели или кнопка Flingport в браузере. Из любой программы — Win+Shift+C "
-   "(если занято — Ctrl+Alt+Shift+C; в панели написано, какое работает). Сменить: Настройки → Трансляция.\n"
-   "• «Отправить скопированную ссылку» — YouTube, прямые файлы (mp4, mkv, mp3, m3u8) и большинство "
-   "видеосайтов.\n"
-   "• Файлы и папки: перетащите на панель или в Проводнике правый щелчок → «Отправить» → «Flingport — на ТВ». "
-   "Видео, музыка и фото играют по очереди, APK устанавливается.\n"
-   "• Netflix, Кинопоиск и похожие так не отправить — их видео защищено. Откройте приложение плиткой и "
-   "управляйте пультом.",
+   "• Поставьте расширение Flingport в браузер (Chrome, Edge, Firefox). Оно сообщает Flingport, какая вкладка открыта, и продолжает видео на ТВ с того же места.\n"
+   "• [cast] «Отправить эту вкладку» в панели или кнопка Flingport в браузере. Из любой программы — Win+Shift+C (если занято — Ctrl+Alt+Shift+C; в панели написано, какое работает). Сменить: Настройки → Трансляция.\n"
+   "• [clip] «Отправить скопированную ссылку» — YouTube, прямые файлы (mp4, mkv, mp3, m3u8) и большинство видеосайтов.\n"
+   "• [files] Файлы и папки: перетащите на панель, нажмите «Файлы с компьютера на ТВ…» или в Проводнике правый щелчок → «Отправить» → «Flingport — на ТВ». Видео, музыка и фото играют по очереди, APK устанавливается.\n"
+   "• Netflix, Кинопоиск и похожие так не отправить — их видео защищено. Откройте приложение плиткой и управляйте пультом.",
   "Bluetooth-пульт": None,
   "Если что-то не так":
    "• ТВ не находится — компьютер и ТВ в одной сети? При первом запуске Windows спросит про брандмауэр — "
@@ -272,20 +266,21 @@ WINDOWS = {
   "Getting started":
    "• Flingport runs in the tray by the clock. Open it from the Start menu or type `fling` in PowerShell.\n"
    "• Can't see the icon? Click the ^ arrow by the clock and drag it onto the taskbar.\n"
-   "• Click the icon for the panel. Right-click for the menu: three quick keys on top (TV power, pause, "
-   "mute), then casting, files and settings.\n"
-   "• The first time, open “Connect TV…”: three steps.\n"
-   "• “?” in the panel opens this guide.",
+   "• The icon shows the link: blue — the TV is reachable, grey with a red dot — it isn't responding, a green dot — casting.\n"
+   "• Click the icon for the panel. Right-click for the menu: three quick keys on top (TV power, pause, mute), then casting, files and settings.\n"
+   "• [tabs] “Remote” and “● LIVE”: the remote, or the TV's screen on the computer.\n"
+   "• [remote] The remote: arrows, OK, volume.\n"
+   "• [apps] Tiles open the TV's apps.\n"
+   "• [send] Casting: the browser tab, a link, files.\n"
+   "• [setup] “Connect TV…” — three steps. Start here the first time.\n"
+   "• [tv] The chosen TV and its link. “Select” picks another TV.\n"
+   "• “?” at the top of the panel opens this guide, the gear opens Settings.",
   "Cast video to TV":
-   "• Add the Flingport extension to the browser (Chrome, Edge, Firefox). It tells Flingport which tab is open "
-   "and continues the video on the TV from the same spot.\n"
-   "• “Cast this tab” in the panel or the Flingport button in the browser. From any app: Win+Shift+C "
-   "(if taken, Ctrl+Alt+Shift+C; the panel says which one works). To change it: Settings → Casting.\n"
-   "• “Cast copied link” — YouTube, direct files (mp4, mkv, mp3, m3u8) and most video sites.\n"
-   "• Files and folders: drag them onto the panel, or in Explorer right-click → “Send to” → “Flingport - to "
-   "the TV”. Videos, music and photos play one after another, an APK installs.\n"
-   "• Netflix and the like can't go this way — their video is protected. Open the app with its tile and "
-   "use the remote.",
+   "• Add the Flingport extension to the browser (Chrome, Edge, Firefox). It tells Flingport which tab is open and continues the video on the TV from the same spot.\n"
+   "• [cast] “Cast this tab” in the panel or the Flingport button in the browser. From any app: Win+Shift+C (if taken, Ctrl+Alt+Shift+C; the panel says which one works). To change it: Settings → Casting.\n"
+   "• [clip] “Cast copied link” — YouTube, direct files (mp4, mkv, mp3, m3u8) and most video sites.\n"
+   "• [files] Files and folders: drag them onto the panel, press “Files from this computer to the TV…”, or in Explorer right-click → “Send to” → “Flingport - to the TV”. Videos, music and photos play one after another, an APK installs.\n"
+   "• Netflix and the like can't go this way — their video is protected. Open the app with its tile and use the remote.",
   "Bluetooth remote": None,
   "If something's wrong":
    "• TV not found — are the computer and the TV on the same network? On first start Windows asks about "
@@ -301,6 +296,48 @@ WINDOWS = {
 }
 
 
+# The sections in HELP's order: key, the sidebar icon and its colour (fling_settings.tile_icon; None is
+# the logo), and the picture: (window in fling_help_shots, the parts the picture is cut to; () is
+# the whole window).
+TOPICS = (
+    ("start", "info", None, ("panel", ())),
+    ("connect", "link", "#30b158", ("setup", ())),
+    ("cast", "cast", "#ff9f0a", ("panel", ("send",))),
+    ("remote", "remote", "#0a84ff", ("panel", ("now", "pad", "vol", "apps", "kb"))),
+    ("live", "copy", "#ff375f", ("panel", ("tabs", "keys"))),
+    ("agent", "install", "#30b158", ("panel", ("apps",))),
+    ("box", "chain", "#5e5ce6", None),
+    ("away", "globe", "#5e5ce6", None),
+    ("bt", "wifi", "#0a84ff", None),
+    ("settings", "gear", "#8e8e93", None),
+    ("trouble", "exclaim", "#ff9f0a", None),
+)
+TAG = "[%s] "
+
+
+def topics(lang: str, windows: bool = False) -> list[dict]:
+    """The guide as the window shows it: key, title, icon, tint, picture, and the lines as
+    (part or None, text). A line that goes on from the one before ("  - …") keeps its indent."""
+    out = []
+    over = WINDOWS.get(lang, {}) if windows else {}
+    for (title, body), (key, icon, tint, picture) in zip(HELP[lang], TOPICS):
+        if title in over:
+            if over[title] is None:
+                continue
+            body = over[title]
+        lines = []
+        for line in body.split("\n"):
+            m = re.match(r"• \[(\w+)\] ", line)
+            if m:
+                lines.append((m.group(1), line[m.end():]))
+            elif line.startswith("• "):
+                lines.append((None, line[2:]))
+            elif lines:
+                lines[-1] = (lines[-1][0], lines[-1][1] + "\n" + line)
+        out.append({"key": key, "title": title, "icon": icon, "tint": tint, "picture": picture, "lines": lines})
+    return out
+
+
 def sections(lang: str, windows: bool = False):
     """The guide for one language, with the Windows variants applied."""
     out = []
@@ -310,5 +347,5 @@ def sections(lang: str, windows: bool = False):
             if over[title] is None:
                 continue
             body = over[title]
-        out.append((title, body))
+        out.append((title, re.sub(r"• \[\w+\] ", "• ", body)))
     return out
