@@ -30,6 +30,10 @@ struct FavoriteAppsGrid: View {
     var body: some View {
         let apps = extras.favorites
         VStack(spacing: 6) {
+            // port: no tiles yet — one clear button instead of a lone "+"
+            if apps.isEmpty {
+                addMenu(apps, empty: true)
+            } else {
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 4), count: layoutStore.layout.tilesPerRow), spacing: 4) {
                 ForEach(Array(apps.enumerated()), id: \.element.id) { i, app in
                     let name = shownName(app)
@@ -45,6 +49,7 @@ struct FavoriteAppsGrid: View {
                     .contextMenu { chipMenu(i, apps) }
                 }
                 addMenu(apps)
+            }
             }
             if let editing { editRow(editing) }
             if adb.isConnected, helper.consent == nil {
@@ -76,7 +81,7 @@ struct FavoriteAppsGrid: View {
         }
     }
 
-    private func addMenu(_ apps: [FavoriteApp]) -> some View {
+    private func addMenu(_ apps: [FavoriteApp], empty: Bool = false) -> some View {
         let have = Set(apps.map(\.id))
         let full = apps.count >= FavoriteApps.maxCount
         let current = state.tvCurrentApp.flatMap { pkg -> FavoriteApp? in
@@ -121,15 +126,24 @@ struct FavoriteAppsGrid: View {
             Button(tr("Enter a package…")) { startEdit(.package, text: "") }
                 .disabled(full)
             Divider()
-            Button(tr("Restore the default set")) { extras.setFavorites(nil) }
+            // port: the usual set, saved as the person's own tiles (shown even before the TV lists its apps)
+            Button(tr("Add the usual set (YouTube, Netflix…)")) {
+                extras.setFavorites(apps + FavoriteApps.defaults.filter { !have.contains($0.id) })
+            }
+            .disabled(full)
         } label: {
-            Image(systemName: "plus").font(.system(size: 10, weight: .semibold))
+            if empty {
+                Label(tr("Add apps to the panel"), systemImage: "plus")
+                    .font(.system(size: 11.5, weight: .medium))
+            } else {
+                Image(systemName: "plus").font(.system(size: 10, weight: .semibold))
+            }
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         // the borderless menu drops a label's background, so the chip sits behind it
         .frame(maxWidth: .infinity)
-        .padding(.vertical, 3)
+        .padding(.vertical, empty ? 7 : 3)
         .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 5))
         .contentShape(RoundedRectangle(cornerRadius: 5))
         .help(tr("Add an app"))

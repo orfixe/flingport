@@ -27,9 +27,7 @@ struct PanelView: View {
                 })
             if widgetColumn {
                 Rectangle().fill(Color.primary.opacity(0.08)).frame(width: 1, height: mainHeight)
-                WidgetCards(height: mainHeight,
-                            playing: adb.nowPlaying.isLive ? AnyView(ADBNowPlayingCard(np: adb.nowPlaying)) : nil)
-                    .frame(width: 320)
+                WidgetCards(height: mainHeight, playing: sideTop).frame(width: 320)
             }
         }
         // Probing spawns osascript per browser — never on the main actor.
@@ -39,9 +37,26 @@ struct PanelView: View {
     /// The column with widgets and what plays on the TV; "Hide the widget column" puts the latter
     /// back on the remote's page.
     private var widgetColumn: Bool {
-        missingGrants.isEmpty && !column.hidden && layoutStore.layout.shows("widgets")
-            && (!widgets.shown.isEmpty || adb.nowPlaying.isLive)
+        missingGrants.isEmpty && !column.hidden
+            && ((!widgets.shown.isEmpty && layoutStore.layout.shows("widgets")) || adb.nowPlaying.isLive || castInColumn)
             && { if case .setupNeeded = state.panel { return false }; return true }()
+    }
+
+    /// Port: browser tabs and casting go beside the remote, so its page is the remote only.
+    private var castInColumn: Bool {
+        guard layoutStore.layout.shows("cast") else { return false }
+        if case .casting = state.panel { return true }
+        return portSettings.showTabs
+    }
+
+    /// The column's top: what plays on the TV, then browser tabs / casting.
+    private var sideTop: AnyView? {
+        let playing = adb.nowPlaying.isLive
+        guard playing || castInColumn else { return nil }
+        return AnyView(VStack(alignment: .leading, spacing: 0) {
+            if playing { ADBNowPlayingCard(np: adb.nowPlaying) }
+            if castInColumn { castSection.padding(.vertical, 4) }
+        })
     }
 
     private var main: some View {
@@ -71,8 +86,10 @@ struct PanelView: View {
     @ViewBuilder private func part(_ id: String) -> some View {
         switch id {
         case "cast":
-            castSection
-            Separator()
+            if !widgetColumn {              // else in the column beside (sideTop)
+                castSection
+                Separator()
+            }
         case "widgets":
             EmptyView()                   // port: in their own column (body, WidgetsUI.swift)
         default:

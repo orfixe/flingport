@@ -269,7 +269,7 @@ private struct WidgetCard: View {
             Button(tr("Fold")) { WidgetColumn.shared.toggle(widget.id) }
             Button(tr("Turn off")) { WidgetCenter.shared.setEnabled(widget.id, false) }
             Divider()
-            Button(tr("Hide the widget column")) { WidgetColumn.shared.hidden = true }
+            Button(tr("Hide the side column")) { WidgetColumn.shared.hidden = true }
             Button(tr("Widget settings…")) { PortServices.shared.openSettings() }
         } label: {
             Image(systemName: asks.isEmpty ? "ellipsis.circle.fill" : "exclamationmark.circle.fill")

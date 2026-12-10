@@ -12,7 +12,6 @@ struct PanelHeader: View {
     @ObservedObject var state: AppState
     @ObservedObject private var screen: TVScreen = Live.screen
     @ObservedObject private var column = WidgetColumn.shared
-    @ObservedObject private var widgets = WidgetCenter.shared
 
     var body: some View {
         HStack(spacing: 6) {
@@ -43,10 +42,9 @@ struct PanelHeader: View {
             }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             .help(tr("More"))
-            if !widgets.shown.isEmpty {        // port: the widget column, shown or hidden (kept)
-                icon(column.hidden ? "sidebar.right" : "sidebar.squares.right",
-                     column.hidden ? "Show widgets" : "Hide widgets") { column.hidden.toggle() }
-            }
+            // port: the column beside the remote (tabs, what plays, widgets), shown or hidden (kept)
+            icon(column.hidden ? "sidebar.right" : "sidebar.squares.right",
+                 column.hidden ? "Show the side column" : "Hide the side column") { column.hidden.toggle() }
             icon("gearshape", "Settings…") { PortServices.shared.openSettings() }
         }
         .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 4)
