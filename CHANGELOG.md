@@ -10,6 +10,20 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed
+- macOS: the panel is its own window under the menu-bar icon and never taller than the screen. Widgets sit beside the remote. Rare actions (connecting a TV, files, slideshow, tools) are in the "⋯" menu.
+- macOS: the menu-bar icon is the Flingport logo, as in the Windows tray. A green dot means the chosen TV answers or a video is playing; a red dot means it doesn't answer. While the TV is checked or a video plays, the logo shows a "signal" animation (not on battery or with Reduce motion).
+- macOS: "The TV doesn't answer" is shown only after two failed checks in a row, as on the PC and Android.
+- macOS: app tiles are made only for apps the TV itself named, as on the PC and Android. A tile you added is hidden only when the TV's whole app list doesn't have it.
+- macOS: the keyboard on the TV is updated when an older version is there. A copy from another Flingport signed with another key is replaced.
+
+### Added
+- macOS: notifications when the chosen TV stops answering and when it answers again. They can be turned off in Settings → General.
+- macOS: for a TV that doesn't answer, the panel offers Wake, Check again and Other TV. Wake needs the TV's network address (MAC); Flingport reads it from the TV over ADB.
+
+### Fixed
+- macOS: after the panel closed because you clicked elsewhere, the first click on the icon didn't open it.
+
 ## [0.10.12] - 2026-12-09
 
 Not tried on a real TV or a live Mac: it was checked with tests.
