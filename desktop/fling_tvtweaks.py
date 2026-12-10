@@ -1396,7 +1396,7 @@ def _make_window_class():
             box.setWindowTitle("Flingport")
             box.setText(_tr("Отключить на «{tv}»: {n}?").format(tv=det.title, n=len(lines)))
             box.setInformativeText(_tr(WARNING) + "\n" + _tr(DISCLAIMER) + "\n\n" + "\n".join(shown))
-            go = box.addButton(_tr("Да, отключить"), QMessageBox.ButtonRole.DestructiveRole)
+            go = box.addButton(_tr("Отключить"), QMessageBox.ButtonRole.DestructiveRole)
             cancel = box.addButton(_tr("Отмена"), QMessageBox.ButtonRole.RejectRole)
             box.setDefaultButton(cancel)
             box.exec()
@@ -1483,9 +1483,8 @@ def _make_window_class():
                 self._say("Flingport ничего не менял на этом ТВ.")
                 return
             n = len(pkgs) + (1 if saved else 0)
-            ok = QMessageBox.question(self, "Flingport", _tr("Включить обратно всё, что Flingport изменил на «{tv}» ({n})?")
-                                      .format(tv=det.title, n=n))
-            if ok != QMessageBox.StandardButton.Yes:
+            if not _F.ask(self, _tr("Включить обратно всё, что Flingport изменил на «{tv}» ({n})?")
+                          .format(tv=det.title, n=n), "Вернуть всё", risky=False):
                 return
             for p in pkgs:
                 if p in self._rows:

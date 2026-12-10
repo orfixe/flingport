@@ -522,8 +522,8 @@ PHRASES = [
     ("Tailscale на этом компьютере не подключён. Шлюз включится, когда Tailscale подключится.",
      "Tailscale isn't connected on this computer; the gateway starts by itself once it is."),
     ("Отметьте телевизоры ниже.", "Tick the TVs below."),
-    ("Пока нет телевизоров. Добавьте ТВ в окне «Подключение ТВ».",
-     "No TVs yet. Add one in the Connect TV window."),
+    ("Телевизоров нет. Добавьте ТВ в окне «Телевизоры».",
+     "No TVs. Add one in the “TVs” window."),
     ("Разрешить в брандмауэре", "Allow in the firewall"),
     ("Брандмауэр Windows: правило есть", "Windows Firewall: the rule is in place"),
     ("Брандмауэр Windows может не пускать устройства к шлюзу. Правило разрешит только порты ТВ и только "
@@ -699,8 +699,8 @@ PHRASES += [
      "Tailscale runs on the TV itself, no computer needed."),
     ("Подключение по шагам", "Step by step"),
     ("Tailscale установлен на этом компьютере", "Tailscale is installed on this computer"),
-    ("Tailscale не найден. Установите его, войдите — и вернитесь сюда.",
-     "Tailscale isn't found. Install it, sign in and come back here."),
+    ("Tailscale не установлен. Установите его и войдите.",
+     "Tailscale isn't installed. Install it and sign in."),
     ("Вход в Tailscale выполнен", "Signed in to Tailscale"),
     ("Откройте Tailscale и войдите (Google, Microsoft, GitHub…). Тот же аккаунт понадобится на телефоне.",
      "Open Tailscale and sign in (Google, Microsoft, GitHub…). The phone will need the same account."),
@@ -718,7 +718,7 @@ PHRASES += [
     ("Установить на ТВ…", "Install on the TV…"),
     ("ТВ добавлен в Flingport", "The TV is added to Flingport"),
     ("Добавьте его в списке «Телевизоры в сети Tailscale» ниже.",
-     "Add it in the “TVs on the tailnet” list below."),
+     "Add it in the “TVs on your tailnet” list below."),
     ("Удалённый доступ выключен. Выберите режим выше и пройдите шаги.",
      "Remote access is off. Pick a mode above and follow the steps."),
     ("Не нужно на этой системе", "Not needed on this system"),
@@ -735,10 +735,10 @@ PHRASES += [
     ("Пускает только из сети ", "Lets in only from the network "),
     ("Этого адреса сейчас нет на компьютере. Шлюз ждёт подключения VPN.",
      "This address isn't on the computer right now; the gateway waits for the VPN to connect."),
-    ("Свои пробросы", "Own forwards"),
+    ("Свои пробросы", "Custom forwards"),
     ("порт → адрес ТВ:порт и Enter, например 15555 → 192.0.2.21:5555",
      "port → TV address:port and Enter, e.g. 15555 → 192.0.2.21:5555"),
-    ("Не понял. Нужно так: 15555 → 192.0.2.21:5555", "Didn't get that. Like this: 15555 → 192.0.2.21:5555"),
+    ("Формат: 15555 → 192.0.2.21:5555", "Format: 15555 → 192.0.2.21:5555"),
     ("Нет. Пригодится, например, для второго Android TV: 15555 → его адрес:5555.",
      "None. Handy for a second Android TV, for example: 15555 → its address:5555."),
     ("Журнал подключений", "Connection log"),
@@ -748,7 +748,7 @@ PHRASES += [
     ("не из сети VPN — отклонено", "not from the VPN's network, refused"),
     ("нет такого адреса", "no such address"),
     ("Убрать", "Remove"),
-    ("Свой", "Own"),
+    ("Свой", "Custom"),
     ("Порты или сеть шлюза поменялись — обновите правило.",
      "The gateway's ports or network changed; update the rule."),
 ]
@@ -925,7 +925,7 @@ class _Advanced:
     def add(self):
         e = parse_extra(self.edit.text())
         if not e:
-            self.edit_note.setText(_tr("Не понял. Нужно так: 15555 → 192.0.2.21:5555"))
+            self.edit_note.setText(_tr("Формат: 15555 → 192.0.2.21:5555"))
             self.edit_note.show()
             return
         self.edit_note.hide()
@@ -1116,7 +1116,7 @@ def mode_section(win, v):
         tv_rows.clear()
         devs = [d for d in state.devices if not _is_tailnet_dev(d) and d.get("kind") != "miracast"]
         if not devs:
-            tv_lay.addWidget(S.note("Пока нет телевизоров. Добавьте ТВ в окне «Подключение ТВ»."))
+            tv_lay.addWidget(S.note("Телевизоров нет. Добавьте ТВ в окне «Телевизоры»."))
         chosen = set(state.gateway.tvs())
         for d in devs:
             row = QWidget(); h = QHBoxLayout(row); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(8)
@@ -1154,7 +1154,7 @@ def mode_section(win, v):
         have_cli = bool(net and net.get("cli"))
         running = bool(net and net.get("running"))
         st_inst.set(have_cli if net else None,
-                    "Tailscale не найден. Установите его, войдите — и вернитесь сюда." if net and not have_cli else "",
+                    "Tailscale не установлен. Установите его и войдите." if net and not have_cli else "",
                     show_btn=bool(net) and not have_cli)
         login = (net or {}).get("login") or ""
         st_login.set(running if have_cli else False,
