@@ -96,6 +96,8 @@ PHRASES = [
      "Flingport runs in the notification area and opens with a click or Win+Shift+C."),
     ("Flingport работает в трее, открывается по клику.", "Flingport runs in the tray and opens with a click."),
     ("Компактная панель", "Compact panel"),
+    ("Уведомлять о связи с ТВ", "Notify about the TV link"),
+    ("Когда выбранный ТВ перестал отвечать или вернулся.", "When the chosen TV stops answering or comes back."),
     ("Отправка вкладок браузера", "Casting browser tabs"),
     ("Кнопка «Отправить эту вкладку» и подсказка про расширение для Chrome и Edge.",
      "The “Cast this tab” button and the hint about the Chrome and Edge extension."),
@@ -1443,6 +1445,9 @@ class SettingsWindow(QWidget):
             F.login_enabled(), lambda on: on != F.login_enabled() and F.toggle_login())
         lay.addWidget(self.t_login)
         lay.addWidget(self._hr())
+        lay.addWidget(toggle_row("Уведомлять о связи с ТВ", "Когда выбранный ТВ перестал отвечать или вернулся.",
+                                 bool(self.state.conf.get("notify_tv", True)), self._set_notify_tv))
+        lay.addWidget(self._hr())
         lay.addWidget(toggle_row("Компактная панель", "Только то, что играет, громкость и выбор ТВ.",
                                  bool(self.state.conf.get("compact")), self._set_compact))
         lay.addWidget(self._hr())
@@ -1482,6 +1487,9 @@ class SettingsWindow(QWidget):
     def _set_lang(self, code):
         self._save(lang=code)
         self._restart_into("general")
+
+    def _set_notify_tv(self, on):
+        self._save(notify_tv=bool(on))
 
     def _set_compact(self, on):
         self._save(compact=bool(on))

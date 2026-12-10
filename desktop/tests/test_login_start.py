@@ -81,5 +81,57 @@ class TrayIcon(unittest.TestCase):
         self.assertTrue(g > 180 and r < 100)
 
 
+class Wave(TrayIcon):
+    def test_frames_differ_and_still_logo_is_unchanged(self):
+        F = self.F
+        shots = [F.logo_pixmap(64, wave=w).toImage() for w in (None, *range(F.WAVE_FRAMES))]
+        for i in range(len(shots)):
+            for j in range(i + 1, len(shots)):
+                self.assertNotEqual(shots[i], shots[j], (i, j))
+        self.assertEqual(F.logo_pixmap(64).toImage(), F.logo_pixmap(64, wave=None).toImage())
+
+    def test_lit_dot_moves_to_the_tv(self):
+        for w, (x, y) in enumerate(((16, 12), (23, 16), (30, 21))):
+            c = self.F.logo_pixmap(64, wave=w).toImage().pixelColor(x, y)
+            self.assertEqual((c.red(), c.green(), c.blue()), (255, 255, 255), w)
+
+
+class LinkStep(unittest.TestCase):
+    def run_checks(self, checks, known=None):
+        import fling_app as F
+        fails, said = 0, []
+        for on in checks:
+            known, fails, say = F.link_step(known, fails, on)
+            said.append(say)
+        return said
+
+    def test_first_state_is_silent(self):
+        self.assertEqual(self.run_checks([True, True]), [None, None])
+        self.assertEqual(self.run_checks([False, False, False]), [None, None, None])
+
+    def test_down_after_two_failed_checks_then_up(self):
+        self.assertEqual(self.run_checks([True, False, False, False, True, True]),
+                         [None, None, False, None, True, None])
+
+    def test_one_failed_check_is_nothing(self):
+        self.assertEqual(self.run_checks([True, False, True, False, True]), [None] * 5)
+
+    def test_unknown_changes_nothing(self):
+        self.assertEqual(self.run_checks([True, None, False, None, False]), [None, None, None, None, False])
+
+    def test_up_after_a_start_with_the_tv_off(self):
+        self.assertEqual(self.run_checks([False, False, True]), [None, None, True])
+
+    def test_english(self):
+        import fling_app as F
+        old = F.LANG
+        F.LANG = "en"
+        try:
+            self.assertEqual(F.tr("ТВ «orfx.tv» не отвечает"), "TV “orfx.tv” is not responding")
+            self.assertEqual(F.tr("ТВ «orfx.tv» на связи"), "TV “orfx.tv” is reachable")
+        finally:
+            F.LANG = old
+
+
 if __name__ == "__main__":
     unittest.main()

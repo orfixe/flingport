@@ -1759,6 +1759,7 @@ class State(QObject):
         self.caps: dict = {}           # ip -> ports that answered (6466 remote, 5555 ADB, 8009 Cast…)
         self.suggest = None            # another TV to switch to while this one is away (_think)
         self._away = 0
+        self._link = (None, None, 0)       # the chosen TV's (ip, link last told, failed checks in a row)
 
     # --- YouTube lounge
     def _on_yt(self, d):
@@ -2550,7 +2551,21 @@ class State(QObject):
                 self.caps.update(caps)
                 self.changed.emit()
             self._think()
+            self._link_note()
         self.bg(work, done)
+
+    def _link_note(self):
+        """A toast when the chosen TV stops answering or answers again ("notify_tv")."""
+        d = self.device
+        if not d:
+            return
+        ip, known, fails = self._link
+        if ip != d["ip"]:
+            known, fails = None, 0
+        known, fails, say = link_step(known, fails, self.online.get(d["ip"]))
+        self._link = (d["ip"], known, fails)
+        if say is not None and self.conf.get("notify_tv", True):
+            notify_send(f"ТВ «{d['name']}» на связи" if say else f"ТВ «{d['name']}» не отвечает")
 
     def select_device(self, d):
         if self.device and d["ip"] == self.device["ip"]:   # already on this TV: nothing to do
@@ -3403,6 +3418,7 @@ EN_PHRASES = [  # longest first is applied automatically
 ]
 EN_PHRASES += [   # tray icon state, the start-at-login question
     (" · нет связи", " · not reachable"),
+    ("» на связи", "” is reachable"), ("» не отвечает", "” is not responding"),
     ("Flingport запустился при входе в систему.", "Flingport started at login."),
     ("Включить снова: Настройки → «Запускать при входе в систему».",
      "To turn it back on: Settings → “Start at login”."),
@@ -4889,12 +4905,12 @@ class CornerBar(QWidget):
 ICON_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
 
 
-def tray_icon(casting=False, link=True):
+def tray_icon(casting=False, link=True, wave=None):
     """Every size drawn from the vector, not one bitmap scaled: sharp in the tray, the taskbar
-    and Alt+Tab at any display scale. `link`: see logo_pixmap."""
+    and Alt+Tab at any display scale. `link`, `wave`: see logo_pixmap."""
     ic = QIcon()
     for n in ICON_SIZES:
-        ic.addPixmap(logo_pixmap(n, casting, link=link))
+        ic.addPixmap(logo_pixmap(n, casting, link=link, wave=wave))
     return ic
 
 
@@ -4916,9 +4932,13 @@ def write_ico(path):
         f.write(out + b"".join(d for _, d in images))
 
 
-def logo_pixmap(size=64, casting=False, dpr=1.0, link=True):
+WAVE_FRAMES = 4                     # the tray logo's signal: dot 0, 1, 2 lit in turn, then the TV's own
+
+
+def logo_pixmap(size=64, casting=False, dpr=1.0, link=True, wave=None):
     """The logo at any size (drawn on a 64-unit grid, so it stays sharp when large).
-    `link` is the tray's TV state: True blue, None (not checked yet) grey, False grey with a red dot."""
+    `link` is the tray's TV state: True blue, None (not checked yet) grey, False grey with a red dot.
+    `wave`: a frame of the moving signal, 0..WAVE_FRAMES-1; None is the still logo."""
     pm = QPixmap(int(round(size * dpr)), int(round(size * dpr)))
     pm.setDevicePixelRatio(dpr)
     pm.fill(Qt.GlobalColor.transparent)
@@ -4934,10 +4954,13 @@ def logo_pixmap(size=64, casting=False, dpr=1.0, link=True):
     p.setBrush(QColor(255, 255, 255, 36))
     p.drawRoundedRect(QRectF(13, 26, 38, 25), 6, 6)
     p.setPen(Qt.PenStyle.NoPen)
-    for x, y, r, a in ((16.5, 12.5, 2, 140), (23.5, 16, 2.75, 190), (30.5, 21.5, 3.5, 230)):
+    for i, (x, y, r, a) in enumerate(((16.5, 12.5, 2, 140), (23.5, 16, 2.75, 190), (30.5, 21.5, 3.5, 230))):
+        if wave is not None:
+            r, a = (r + 1.25, 255) if wave == i else (r, 70)
         p.setBrush(QColor(255, 255, 255, a)); p.drawEllipse(QRectF(x - r, y - r, 2*r, 2*r))
     p.setBrush(QColor("#30d158") if casting else QColor("#ff453a") if link is False else QColor("white"))
-    p.drawEllipse(QRectF(37.5 - 5.25, 35 - 5.25, 10.5, 10.5))
+    r = 6.75 if wave == WAVE_FRAMES - 1 else 5.25
+    p.drawEllipse(QRectF(37.5 - r, 35 - r, 2*r, 2*r))
     p.end()
     return pm
 
@@ -11063,11 +11086,30 @@ def ask_login(state):
     box.show()
 
 
+def link_step(known, fails, on):
+    """One check of the chosen TV → (known, fails, say). `on`: True / False / None as State.online
+    has it. say: True "answers again", False "stopped answering", None nothing. Not answering
+    counts after two failed checks in a row; the first state after the start or after choosing
+    another TV is only remembered."""
+    if on is None:
+        return known, fails, None
+    if on:
+        return True, 0, (True if known is False else None)
+    fails += 1
+    if fails < 2 or known is False:
+        return known, fails, None
+    return False, fails, (False if known is True else None)
+
+
 class Tray(QObject):
     def __init__(self, state: State, panel: Panel):
         super().__init__()
         self.state, self.panel = state, panel
         self._casting = (False, None if state.device else True)     # grey until the TV has answered
+        self._icons = {}                                # (casting, link, wave) → QIcon, drawn once
+        self._wave, self._wave_left = None, 0
+        self._wave_timer = QTimer(interval=240)
+        self._wave_timer.timeout.connect(self._wave_tick)
         self.icon = QSystemTrayIcon(tray_icon(*self._casting))
         self.icon.setToolTip("Flingport")
         self.menu = QMenu()
@@ -11155,8 +11197,10 @@ class Tray(QObject):
         casting = s.panel == "casting"
         link = True if casting or not s.device else s.tv_status(s.device)
         if (casting, link) != self._casting:
-            self.icon.setIcon(tray_icon(casting, link))
             self._casting = (casting, link)
+            self._wave_left = 2                 # the link changed: the signal runs twice
+            self._show_icon()
+        self._wave_sync()
         if casting:
             title = s.status.get("title") or "Воспроизводится"
             self.icon.setToolTip(f"Flingport — {s.elapsed_label}  {title}")
@@ -11165,6 +11209,36 @@ class Tray(QObject):
         else:
             self.icon.setToolTip("Flingport")
         self._track_changed()
+
+    def _show_icon(self):
+        key = (*self._casting, self._wave)
+        if key not in self._icons:
+            self._icons[key] = tray_icon(*key)
+        self.icon.setIcon(self._icons[key])
+
+    def _wave_wanted(self) -> bool:
+        """The signal in the logo runs while the TV is being looked for and while something is
+        cast, and twice after the link changed. Not with animations off, not on battery."""
+        casting, link = self._casting
+        return MO.on() and not on_battery() and (casting or link is None or self._wave_left > 0)
+
+    def _wave_sync(self):
+        if self._wave_wanted():
+            if not self._wave_timer.isActive():
+                self._wave_timer.start()
+        elif self._wave_timer.isActive() or self._wave is not None:
+            self._wave_timer.stop()
+            self._wave, self._wave_left = None, 0
+            self._show_icon()
+
+    def _wave_tick(self):
+        if self._wave == WAVE_FRAMES - 1:       # a whole run shown: stop here, never mid-signal
+            self._wave_left = max(0, self._wave_left - 1)
+            if not self._wave_wanted():
+                self._wave_sync()
+                return
+        self._wave = 0 if self._wave is None else (self._wave + 1) % WAVE_FRAMES
+        self._show_icon()
 
     def _track_changed(self):
         """Toast when the TV moves to another video / track (switchable: "Notify when the video changes")."""
