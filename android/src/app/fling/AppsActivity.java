@@ -678,7 +678,7 @@ public class AppsActivity extends Activity {
     }
 
     private void confirm(String title, String message, String yes, Runnable go) {
-        ui.ask(this, title, message, null, new String[]{yes, L.t("Отмена")}, new Runnable[]{go, null});
+        ui.askRisky(this, title, message, null, new String[]{yes, L.t("Отмена")}, new Runnable[]{go, null});
     }
 
     /** One shell command for one app; the result as a message, then the list again. */

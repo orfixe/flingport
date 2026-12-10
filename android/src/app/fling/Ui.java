@@ -522,6 +522,15 @@ final class Ui {
      *  this app's platform theme is Android 5's — square, ALL-CAPS buttons, system colours.
      *  labels[0] is the main answer; a null action just closes. `extra` (a field) goes under the text. */
     Dialog ask(Activity a, String title, String message, View extra, String[] labels, Runnable[] actions) {
+        return ask(a, title, message, extra, labels, actions, false);
+    }
+
+    /** The first button deletes, resets or turns something off: red, and not drawn as the main one. */
+    Dialog askRisky(Activity a, String title, String message, View extra, String[] labels, Runnable[] actions) {
+        return ask(a, title, message, extra, labels, actions, true);
+    }
+
+    private Dialog ask(Activity a, String title, String message, View extra, String[] labels, Runnable[] actions, boolean risky) {
         Dialog d = new Dialog(a);
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout box = col();
@@ -538,12 +547,12 @@ final class Ui {
         if (extra != null) box.addView(extra, margins(lp(-1, -2), 0, 16, 0, 0));
         for (int i = 0; i < labels.length; i++) {
             final Runnable act = actions[i];
-            boolean main = i == 0;
-            TextView b = text(labels[i], 15, main ? accent : fg, main);
+            boolean main = i == 0, warn = main && risky;
+            TextView b = text(labels[i], 15, warn ? red : main ? accent : fg, main);
             b.setGravity(Gravity.CENTER);
             b.setMinHeight(dp(48));
             b.setPadding(dp(16), dp(12), dp(16), dp(12));
-            b.setBackground(rippleRound(main ? accA(dark ? 0.22f : 0.14f) : tonal, 14));
+            b.setBackground(rippleRound(main && !warn ? accA(dark ? 0.22f : 0.14f) : tonal, 14));
             b.setOnClickListener(v -> { d.dismiss(); if (act != null) act.run(); });
             box.addView(b, margins(lp(-1, -2), 0, main ? 20 : 8, 0, 0));
         }
