@@ -18,6 +18,8 @@ import Darwin
 public enum TVKeyboard {
     public static let package = "app.fling.keyboard"
     public static let ime = "app.fling.keyboard/.FlingKeyboard"
+    /// android/tvkeyboard/AndroidManifest.xml versionCode (desktop/tests/test_tv_helpers.py checks it).
+    public static let versionCode = 4
     static let socketName = "fling-kb"
     /// The remote service's input method: never set by hand (it crashes).
     static let bridge = "com.google.android.tv.remote.service"
@@ -44,9 +46,10 @@ public enum TVKeyboard {
             guard let r = try? adb.shell(ip, cmd, timeout: t) else { return "" }
             return r.stdout + r.stderr
         }
-        if !sh("pm path \(package)").contains(package) {
+        // Port: missing or older than ours → install; the same or newer (another Flingport) stays
+        if TVAgent.installedCode(sh("dumpsys package \(package) | grep -m1 versionCode=")) < versionCode {
             guard let apk else { throw Failure.failed("tv-keyboard.apk is missing from this Flingport") }
-            if let why = adb.install(ip: ip, apks: [apk]) { throw Failure.failed(why) }
+            if let why = TVHelperInstall.install(package, apk: apk, ip: ip, adb: adb) { throw Failure.failed(why) }
         }
         var prev = sh("settings get secure default_input_method")
             .split(whereSeparator: \.isNewline).first.map { $0.trimmingCharacters(in: .whitespaces) } ?? ""
@@ -113,5 +116,33 @@ public enum TVKeyboard {
             usleep(150_000)
         }
         return nil
+    }
+}
+
+/// Port: putting a helper app (keyboard, agent) on a TV other Flingport builds may have been at.
+/// Another build's copy signed with another key is replaced (uninstall, install); a newer
+/// copy (INSTALL_FAILED_VERSION_DOWNGRADE) is kept and counts as done. As on the PC and Android.
+public enum TVHelperInstall {
+    public enum Next: Equatable { case done, replace, fail }
+
+    /// What to do after `adb install -r` said `error` (nil: it worked).
+    public static func next(after error: String?) -> Next {
+        guard let e = error else { return .done }
+        if e.contains("VERSION_DOWNGRADE") { return .done }
+        if e.contains("UPDATE_INCOMPATIBLE") || e.localizedCaseInsensitiveContains("signatures do not match") { return .replace }
+        return .fail
+    }
+
+    /// Blocking. nil when the helper is there, else why not.
+    public static func install(_ package: String, apk: String, ip: String, adb: ADBClient) -> String? {
+        let why = adb.install(ip: ip, apks: [apk])
+        switch next(after: why) {
+        case .done: return nil
+        case .fail: return why
+        case .replace:
+            _ = try? adb.adb(["-s", adb.serial(ip), "uninstall", package], timeout: 30)   // signed by someone else
+            let again = adb.install(ip: ip, apks: [apk])
+            return next(after: again) == .done ? nil : again
+        }
     }
 }

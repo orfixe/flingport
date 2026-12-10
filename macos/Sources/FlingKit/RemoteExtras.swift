@@ -129,6 +129,53 @@ public enum FavoriteApps {
 
     public static var defaults: [FavoriteApp] { TVApp.catalog.map(FavoriteApp.init) }
 
+    /// Port (the same rule as the PC and Android): no default tiles. Flingport makes a tile only
+    /// for an app the TV itself named — in its own list (`installed`: ADB, Fling Agent), or, with
+    /// the remote only, seen open on it (`seen`) and openable by the remote's link. Until then only
+    /// "+". A saved tile goes only on an exact "no": a whole package list (at least
+    /// `wholeList` packages) without it — and then it is hidden, not deleted.
+    public static let wholeList = 10
+    /// Catalog apps the remote opens by their own link scheme (not https / market).
+    public static var remoteOpens: Set<String> {
+        Set(TVApp.catalog.filter { !$0.link.hasPrefix("http") && !$0.link.hasPrefix("market:") }.map(\.package))
+    }
+
+    public static func shown(saved: [FavoriteApp]?, installed: Set<String>?, seen: Set<String> = []) -> [FavoriteApp] {
+        let whole = installed.flatMap { $0.count >= wholeList ? $0 : nil }
+        if let saved {
+            guard let whole else { return saved }
+            return saved.filter { $0.package.isEmpty || whole.contains($0.package) }
+        }
+        if let installed {
+            return defaults.filter { installed.contains($0.package) }
+        }
+        let open = remoteOpens
+        return defaults.filter { seen.contains($0.package) && open.contains($0.package) }
+    }
+
+    private static func seenKey(_ tv: String) -> String { "seenApps." + tv }
+
+    /// Catalog apps the TV reported open (the remote's "now on the TV"), per TV.
+    public static func seen(tv: String, from store: UserDefaults = .standard) -> Set<String> {
+        Set(store.stringArray(forKey: seenKey(tv)) ?? [])
+    }
+
+    /// true when it is new.
+    @discardableResult
+    public static func sawOpen(_ package: String, tv: String, in store: UserDefaults = .standard) -> Bool {
+        guard TVApp.catalog.contains(where: { $0.package == package }) else { return false }
+        var all = seen(tv: tv, from: store)
+        guard all.insert(package).inserted else { return false }
+        store.set(all.sorted(), forKey: seenKey(tv))
+        return true
+    }
+
+    /// The stored set, nil while the person hasn't changed anything.
+    public static func saved(tv: String, from store: UserDefaults = .standard) -> [FavoriteApp]? {
+        guard let data = store.data(forKey: key(tv)) else { return nil }
+        return try? JSONDecoder().decode([FavoriteApp].self, from: data)
+    }
+
     public static func launchLink(forPackage package: String) -> String {
         "market://launch?id=" + package
     }

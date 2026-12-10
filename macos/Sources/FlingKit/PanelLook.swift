@@ -117,8 +117,13 @@ public struct PairOffer: Equatable, Sendable {
     /// - `device`: the IP of the TV in use, nil when none is chosen: nothing to pair with or wake.
     /// - `declined`: the TVs whose offer "Not needed" hid. A TV that forgot this Mac shows the
     ///   offer anyway (the error line tells the person to pair) and without "Not needed".
-    public static func decide(device: String?, paired: Bool, declined: Set<String>, forgot: Bool) -> PairOffer {
-        guard let device, !paired else { return PairOffer(showsOffer: false, showsWake: false, showsNotNeeded: false) }
+    /// - `hasRemote`: the device has the Android TV remote (port 6466); false for a Chromecast or
+    ///   a speaker, which have nothing to pair with (as on the PC). nil while not known yet.
+    public static func decide(device: String?, paired: Bool, declined: Set<String>, forgot: Bool,
+                              hasRemote: Bool? = true) -> PairOffer {
+        guard let device, !paired, hasRemote == true || forgot else {
+            return PairOffer(showsOffer: false, showsWake: false, showsNotNeeded: false)
+        }
         if forgot { return PairOffer(showsOffer: true, showsWake: false, showsNotNeeded: false) }
         let shown = !declined.contains(device)
         return PairOffer(showsOffer: shown, showsWake: shown, showsNotNeeded: shown)
