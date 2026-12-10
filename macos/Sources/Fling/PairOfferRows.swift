@@ -16,7 +16,8 @@ struct PairOfferRows: View {
     var body: some View {
         let offer = PairOffer.decide(device: state.selectedDevice?.ip, paired: state.tvPaired,
                                      declined: store.declined,
-                                     forgot: state.lastError == TVConnectionText.forgotten)
+                                     forgot: state.lastError == TVConnectionText.forgotten,
+                                     hasRemote: state.selectedDevice.flatMap { state.hasRemotePort[$0.ip] })
         if offer.showsOffer {
             VStack(alignment: .leading, spacing: 0) {
                 if offer.showsWake {
