@@ -202,7 +202,11 @@ struct RemoteView: View {
 
     private var headerSubtitle: String? {
         if let link = state.tvLink.title { return link }   // port: the same words as the dot and the error line
-        if let package = state.tvCurrentApp { return "Now: \(TVApp.displayName(forPackage: package))" }
+        if let package = state.tvCurrentApp {
+            // port: the TV's own home screen by its name, not "Launcherx"
+            if FavoriteApps.launchers.contains(package) || package.hasSuffix(".tvlauncher") { return "Home screen" }
+            return "Now: \(TVApp.displayName(forPackage: package))"
+        }
         if state.tvIsOn == false { return "TV is off" }
         return nil
     }
