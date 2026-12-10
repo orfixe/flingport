@@ -53,6 +53,11 @@ struct FavoriteAppsGrid: View {
         }
         .padding(.horizontal, 12).padding(.bottom, 8)
         .onChange(of: extras.tvID) { _, _ in editing = nil }
+        // port: tiles only for apps the TV has, once it said which (FavoriteApps.shown)
+        .onChange(of: helper.tvApps, initial: true) { _, apps in
+            extras.installedApps = apps.isEmpty ? nil : Set(apps)
+        }
+        .onChange(of: state.tvCurrentApp, initial: true) { _, pkg in extras.sawOpen(pkg) }
     }
 
     // MARK: - menus
