@@ -230,7 +230,13 @@ final class Adb {
         try {
             try {
                 // Numeric IPv4 host → IPv4 socket; never open an IPv6 path here
-                s.connect(new InetSocketAddress(java.net.InetAddress.getByName(host), port), 2500);
+                try {
+                    s.connect(new InetSocketAddress(java.net.InetAddress.getByName(host), port), 2500);
+                } catch (java.net.SocketTimeoutException lost) {     // a weak Wi‑Fi loses a packet: once more before "closed"
+                    try { s.close(); } catch (IOException ignored) {}
+                    s = new Socket();
+                    s.connect(new InetSocketAddress(java.net.InetAddress.getByName(host), port), 2500);
+                }
             } catch (IOException e) {
                 // 5555 closed: Wireless debugging (Android 11+) listens on its own port, found over mDNS
                 int tlsPort = port == 5555 ? AdbPair.connectPort(ctx, host) : 0;
@@ -259,6 +265,7 @@ final class Adb {
             Msg m;
             while (true) {
                 try { m = read(in); } catch (java.net.SocketTimeoutException e) {
+                    if (!sentKey) throw new IOException("the TV didn't answer in time");   // slow, not a refusal: the state stays
                     state(host, "unauthorized");
                     noPubkeyUntil.put(host, SystemClock.elapsedRealtime() + 300_000L);
                     throw new IOException("Accept the debugging prompt on the TV");
