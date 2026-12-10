@@ -11,6 +11,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ## [Unreleased]
 
 ### Fixed
+- Android: one lost answer on a weak Wi‑Fi no longer changes the screen. The TV is shown as not answering after two failed checks in a row, and the first check after the start or after choosing another TV is silent. This holds for Android TV, Samsung, LG, Roku, Philips and Panasonic. An answer that comes after another TV was chosen is dropped.
+- Android: one timeout of ADB counted as "debugging is off" or "refused": the remote of a box driven over ADB went away for two minutes, and the TV was asked for the debugging permission it had already given. A timeout is now tried once more, and a slow answer is not a refusal.
+- Android: a box driven only over ADB keeps its remote while it is off or asleep, and is not offered "Pair with TV". A device without the Android TV remote (a Chromecast) is not offered it either.
+- Android: a Philips or Panasonic TV showed a "+" tile that could only fail; the question about app icons appeared when the TV's answer was only lost.
 - Android: a Samsung TV got tiles for YouTube, Netflix, Prime Video, Disney+, Spotify, Plex, Tubi and Kinopoisk whether it had them or not. Its tiles are now only the well-known apps the TV itself lists; until it answers there are none. On a Samsung, LG or Roku a tile goes when the TV's own list no longer has its app.
 - Android: a tile that did not open said "isn't installed" even when the answer was only lost. Now the TV is asked: a missing app's tile is removed, anything else says "The TV didn't open …" with "Retry".
 - Android: the phone took Fling Agent 0.9.0 on the TV for the current one and did not update it to 0.10.0.
