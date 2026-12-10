@@ -24,6 +24,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - PC: the row under the app tiles is called "Fling Agent on the TV" with "Install" and "Not needed"; Settings and the help named it differently.
 - PC: the panel's corner buttons, "Select", "Install the extension…" and the links under the tiles are larger targets (24–26 px).
 - PC: wording: "Тише" / "Громче" on the volume keys, "Отмена" and "Далее" on every dialog, texts that named a window or a list by another name, a few English phrases.
+- PC: the help lists the Settings pages by their real names and says "щелчок" as the rest of the interface does; the English help quotes buttons as they are labelled.
 
 ### Fixed
 - PC, Android and macOS: a device that is not an LG TV (a phone or a server with a web page on port 3000 or 3001) was listed under LG webOS when it repeated the search's target in its answer. An LG TV is now recognised by the SERVER line of its answer, by LG as the maker in its description, or (PC) by answering in LG's protocol; on the PC a device with ADB or the Android TV remote port is never taken for an LG. Checked with tests, not with a real LG TV.

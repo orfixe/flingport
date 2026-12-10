@@ -14,7 +14,7 @@ HELP = {
   [
    "С чего начать",
    "• Flingport работает в трее у часов. Наберите `fling` в терминале или откройте его из меню приложений.\n"
-   "• Клик по значку — панель. Правый клик — меню: сверху три быстрые кнопки (питание ТВ, пауза, "
+   "• Щелчок по значку — панель. Правый щелчок — меню: сверху три быстрые кнопки (питание ТВ, пауза, "
    "без звука), ниже отправка видео, файлы и настройки.\n"
    "• В первый раз откройте «Подключение ТВ…»: три шага.\n"
    "• «?» в панели — эта справка."
@@ -98,7 +98,7 @@ HELP = {
   ],
   [
    "Настройки и команды",
-   "• Шестерёнка в панели: оформление, язык, пульт, трансляция, удалённый доступ, «О программе».\n"
+   "• Шестерёнка в панели: «Оформление», «Вид панели», «Виджеты», «Основные», «Пульт», «Ключи», «Трансляция», «Удалённый доступ», «О программе».\n"
    "• «Инструменты…» в меню значка: adb и scrcpy, а во вкладке «Каталог» — VLC, Kodi, Tailscale и "
    "другие приложения для ТВ из официальных источников.\n"
    "• Команды:\n"
@@ -160,7 +160,7 @@ HELP = {
    "button clicks, the right one is “Back”, the wheel scrolls. Alt or Esc gives the mouse back. Needs debugging (step 3).\n"
    "• Tiles open the TV's apps, with the TV's own icons.\n"
    "• The keyboard in the panel types on the TV in any language; the mic is voice search.\n"
-   "• “Turn on TV” works while the TV sleeps too: Flingport wakes it over the network."
+   "• “Turn on the TV” works while the TV sleeps too: Flingport wakes it over the network."
   ],
   [
    "LIVE — the TV's screen on the computer",
@@ -170,7 +170,7 @@ HELP = {
    "steps down to 960 px · 30 fps when the network can't keep up. The quickest response is 960 px · 60 fps.\n"
    "• Mouse: “Mouse” clicks exactly where it points. “TV cursor” shows the cursor on the TV itself; with "
    "Fling Agent it sits right under the mouse. “Just watch” — no control.\n"
-   "• In the line at the top: response — how many ms the video in the window is behind the TV (Flingport "
+   "• In the line at the top: response — how many ms the video in the window is behind the TV (Fling "
    "Agent measures it), ping — the network alone.\n"
    "• “LIVE diagnostics…” in the quality menu: response, ping, fps, codec and a tip.\n"
    "• YouTube and Netflix video may be black in LIVE — copy protection; menus show."
@@ -202,13 +202,13 @@ HELP = {
   ],
   [
    "Bluetooth remote",
-   "• “Connect as a Bluetooth remote…” — when the remote can't be paired. On the TV: Settings → "
+   "• “Connect as Bluetooth remote…” — when the remote can't be paired. On the TV: Settings → "
    "Remotes & accessories → Add accessory → “Flingport Remote”.\n"
    "• Pairing stays open 3 minutes. Over Bluetooth only Latin letters and digits type."
   ],
   [
    "Settings and commands",
-   "• The gear in the panel: appearance, language, remote, casting, remote access, “About”.\n"
+   "• The gear in the panel: “Appearance”, “Panel layout”, “Widgets”, “General”, “Remote”, “Keys”, “Casting”, “Remote access”, “About”.\n"
    "• “Tools…” in the icon menu: adb and scrcpy, and on the “Catalog” tab VLC, Kodi, Tailscale and other "
    "TV apps from official sources.\n"
    "• Commands:\n"
@@ -240,7 +240,7 @@ WINDOWS = {
   "С чего начать":
    "• Flingport работает в трее у часов. Откройте его из меню Пуск или наберите `fling` в PowerShell.\n"
    "• Значка не видно — нажмите стрелку ^ у часов и перетащите его на панель задач.\n"
-   "• Клик по значку — панель. Правый клик — меню: сверху три быстрые кнопки (питание ТВ, пауза, "
+   "• Щелчок по значку — панель. Правый щелчок — меню: сверху три быстрые кнопки (питание ТВ, пауза, "
    "без звука), ниже отправка видео, файлы и настройки.\n"
    "• В первый раз откройте «Подключение ТВ…»: три шага.\n"
    "• «?» в панели — эта справка.",
@@ -251,7 +251,7 @@ WINDOWS = {
    "(если занято — Ctrl+Alt+Shift+C; в панели написано, какое работает). Сменить: Настройки → Трансляция.\n"
    "• «Отправить скопированную ссылку» — YouTube, прямые файлы (mp4, mkv, mp3, m3u8) и большинство "
    "видеосайтов.\n"
-   "• Файлы и папки: перетащите на панель или в Проводнике правый клик → «Отправить» → «Flingport — на ТВ». "
+   "• Файлы и папки: перетащите на панель или в Проводнике правый щелчок → «Отправить» → «Flingport — на ТВ». "
    "Видео, музыка и фото играют по очереди, APK устанавливается.\n"
    "• Netflix, Кинопоиск и похожие так не отправить — их видео защищено. Откройте приложение плиткой и "
    "управляйте пультом.",

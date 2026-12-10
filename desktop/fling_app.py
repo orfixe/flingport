@@ -3829,8 +3829,8 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("Flingport не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».",
      "Flingport hasn't been tested on this TV; things may break. “Restore all” undoes any change."),
     ("Flingport только отключает приложения (pm disable-user): ничего не удаляет и не стирает данные. Отключается только то, что вы выберете.",
-     "Flingport only disables apps (pm disable-user) — it uninstalls nothing and wipes no data. It changes "
-     "nothing by itself: only what you choose."),
+     "Flingport only disables apps (pm disable-user) — it uninstalls nothing and wipes no data. Only what you choose "
+     "is disabled."),
     ("Проверить ТВ", "Check TV"), ("Вернуть всё", "Restore all"), ("Отключить выбранное", "Disable selected"),
     ("Показать", "Show"),
     ("Безопасно", "Safe"), ("Осторожно", "Caution"), ("Для опытных", "Expert"),
