@@ -80,6 +80,13 @@ class TrayIcon(unittest.TestCase):
         r, g, b = self.px(37, 35, casting=True)
         self.assertTrue(g > 180 and r < 100)
 
+    def test_tray_dot_is_green_while_the_tv_answers(self):
+        r, g, b = self.px(37, 35, link=True, tray=True)
+        self.assertTrue(g > 180 and r < 100)
+        self.assertEqual(self.px(37, 35, link=None, tray=True), (255, 255, 255))
+        r, g, b = self.px(37, 35, link=False, tray=True)
+        self.assertTrue(r > 200 and g < 120)
+
 
 class Wave(TrayIcon):
     def test_frames_differ_and_still_logo_is_unchanged(self):

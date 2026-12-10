@@ -17,7 +17,7 @@ HELP = {
   [
    "С чего начать",
    "• Flingport работает в трее у часов. Наберите `fling` в терминале или откройте его из меню приложений.\n"
-   "• Значок показывает связь: синий — ТВ на связи, серый с красной точкой — ТВ не отвечает, зелёная точка — идёт трансляция.\n"
+   "• Точка на значке показывает связь: зелёная — ТВ на связи, красная — ТВ не отвечает, без точки — ещё не проверено. Пока идёт трансляция, значок движется.\n"
    "• Щелчок по значку — панель. Правый щелчок — меню: сверху три быстрые кнопки (питание ТВ, пауза, без звука), ниже отправка видео, файлы и настройки.\n"
    "• [tabs] «Пульт» и «● LIVE»: пульт или экран ТВ на компьютере.\n"
    "• [remote] Пульт: стрелки, OK, громкость.\n"
@@ -123,7 +123,7 @@ HELP = {
   [
    "Getting started",
    "• Flingport runs in the tray by the clock. Type `fling` in a terminal or open it from the app menu.\n"
-   "• The icon shows the link: blue — the TV is reachable, grey with a red dot — it isn't responding, a green dot — casting.\n"
+   "• The dot on the icon shows the link: green — the TV is reachable, red — it isn't responding, no dot — not checked yet. While something is cast, the icon moves.\n"
    "• Click the icon for the panel. Right-click for the menu: three quick keys on top (TV power, pause, mute), then casting, files and settings.\n"
    "• [tabs] “Remote” and “● LIVE”: the remote, or the TV's screen on the computer.\n"
    "• [remote] The remote: arrows, OK, volume.\n"
@@ -234,7 +234,7 @@ WINDOWS = {
   "С чего начать":
    "• Flingport работает в трее у часов. Откройте его из меню Пуск или наберите `fling` в PowerShell.\n"
    "• Значка не видно — нажмите стрелку ^ у часов и перетащите его на панель задач.\n"
-   "• Значок показывает связь: синий — ТВ на связи, серый с красной точкой — ТВ не отвечает, зелёная точка — идёт трансляция.\n"
+   "• Точка на значке показывает связь: зелёная — ТВ на связи, красная — ТВ не отвечает, без точки — ещё не проверено. Пока идёт трансляция, значок движется.\n"
    "• Щелчок по значку — панель. Правый щелчок — меню: сверху три быстрые кнопки (питание ТВ, пауза, без звука), ниже отправка видео, файлы и настройки.\n"
    "• [tabs] «Пульт» и «● LIVE»: пульт или экран ТВ на компьютере.\n"
    "• [remote] Пульт: стрелки, OK, громкость.\n"
@@ -266,7 +266,7 @@ WINDOWS = {
   "Getting started":
    "• Flingport runs in the tray by the clock. Open it from the Start menu or type `fling` in PowerShell.\n"
    "• Can't see the icon? Click the ^ arrow by the clock and drag it onto the taskbar.\n"
-   "• The icon shows the link: blue — the TV is reachable, grey with a red dot — it isn't responding, a green dot — casting.\n"
+   "• The dot on the icon shows the link: green — the TV is reachable, red — it isn't responding, no dot — not checked yet. While something is cast, the icon moves.\n"
    "• Click the icon for the panel. Right-click for the menu: three quick keys on top (TV power, pause, mute), then casting, files and settings.\n"
    "• [tabs] “Remote” and “● LIVE”: the remote, or the TV's screen on the computer.\n"
    "• [remote] The remote: arrows, OK, volume.\n"
