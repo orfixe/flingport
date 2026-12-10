@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import base64
 import json
 import logging
 import math
@@ -3471,7 +3472,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("По Bluetooth можно печатать только латиницу и цифры.", "Over Bluetooth only Latin letters and digits can be typed."),
 ]
 EN_PHRASES += [   # tray icon state, the start-at-login question
-    (" · нет связи", " · not reachable"),
+    (" · нет связи", " · not reachable"), ("ТВ на связи", "TV reachable"), ("Не отвечает", "Not responding"),
     ("» на связи", "” is reachable"), ("» не отвечает", "” is not responding"),
     ("Flingport запустился при входе в систему.", "Flingport started at login."),
     ("Включить снова: Настройки → «Запускать при входе в систему».",
@@ -11118,35 +11119,255 @@ class SetupWindow(QWidget):
 
 # ---------------------------------------------------------------- "How to use" window
 
+HELP_BADGE = 18
+
+
+def help_badge(p: QPainter, c: QPointF, n: int) -> None:
+    """The number that ties a line of the guide to a part of its picture."""
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(T.accent)
+    p.drawEllipse(c, HELP_BADGE / 2, HELP_BADGE / 2)
+    p.setPen(T.bg)
+    p.setFont(font(11, QFont.Weight.Bold))
+    p.drawText(QRectF(c.x() - HELP_BADGE / 2, c.y() - HELP_BADGE / 2, HELP_BADGE, HELP_BADGE),
+               Qt.AlignmentFlag.AlignCenter, str(n))
+
+
+class HelpMark(QWidget):
+    """What a line of the guide starts with: its part's number, or a dot."""
+    def __init__(self, n=None):
+        super().__init__()
+        self.n = n
+        self.setFixedSize(HELP_BADGE + 2, HELP_BADGE + 2)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        c = QPointF(self.width() / 2, self.height() / 2)
+        if self.n:
+            help_badge(p, c, self.n)
+        else:
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(T.fg_a(0.4))
+            p.drawEllipse(c, 2.5, 2.5)
+
+
+_HELP_PM: dict = {}
+
+
+class HelpShot(QWidget):
+    """A picture of a Flingport window from fling_help_shots, cut to some of its parts, with the
+    parts the text names outlined and numbered in the margin."""
+    GUTTER = HELP_BADGE + 8
+
+    def __init__(self, variant: str, window: str, cut: tuple, marks: list, max_w: int, max_h: int):
+        super().__init__()
+        import fling_help_shots as HS
+        shot = HS.SHOTS[variant][window]
+        self._scale = HS.SCALE
+        k = (variant, window)
+        if k not in _HELP_PM:
+            pm = QPixmap()
+            pm.loadFromData(base64.b64decode("".join(shot["png"])), "PNG")
+            _HELP_PM[k] = pm
+        self._pm = _HELP_PM[k]
+        W, H = shot["size"]
+        crop = QRect(0, 0, W, H)
+        if cut:
+            crop = QRect()
+            for name in cut:
+                crop = crop.united(QRect(*shot["rects"][name]))
+            crop = QRect(0, max(0, crop.y() - 8), W, min(H, crop.bottom() + 9) - max(0, crop.y() - 8))
+        self._crop = crop
+        self._marks = [(n, QRect(*shot["rects"][name]).intersected(crop)) for n, name in marks]
+        self._right = any(r.center().x() > W * 0.6 and r.width() < W / 2 for _, r in self._marks)
+        side = self.GUTTER * (2 if self._right else 1) if self._marks else 0
+        self._k = min(1.0, (max_w - side) / crop.width(), max_h / crop.height())
+        self._left = self.GUTTER if self._marks else 0
+        self.setFixedSize(int(round(crop.width() * self._k)) + side, int(round(crop.height() * self._k)))
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        k, c, s = self._k, self._crop, self._scale
+        box = QRectF(self._left + 0.5, 0.5, c.width() * k - 1, self.height() - 1)
+        path = QPainterPath()
+        path.addRoundedRect(box, 10, 10)
+        p.fillPath(path, T.bg)
+        p.setClipPath(path)
+        p.drawPixmap(box, self._pm, QRectF(c.x() * s, c.y() * s, c.width() * s, c.height() * s))
+        p.setClipping(False)
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(T.fg_a(0.16), 1))
+        p.drawPath(path)
+        for n, r in self._marks:
+            rr = QRectF(self._left + (r.x() - c.x()) * k, (r.y() - c.y()) * k, r.width() * k, r.height() * k)
+            rr = rr.adjusted(1, 1, -1, -1).intersected(box.adjusted(1, 1, -1, -1))
+            p.setBrush(Qt.BrushStyle.NoBrush)
+            p.setPen(QPen(T.accent, 1.6))
+            p.drawRoundedRect(rr, 6, 6)
+            y = min(max(rr.center().y(), HELP_BADGE / 2 + 1), self.height() - HELP_BADGE / 2 - 1)
+            right = self._right and r.center().x() > c.width() * 0.6 and r.width() < c.width() / 2
+            x = box.right() + self.GUTTER - HELP_BADGE / 2 if right else HELP_BADGE / 2
+            p.drawLine(QPointF(x + (-HELP_BADGE / 2 if right else HELP_BADGE / 2), y),
+                       QPointF(rr.right() if right else rr.left(), y))
+            help_badge(p, QPointF(x, y), n)
+
+
+class HelpTray(QWidget):
+    """The tray by the clock, drawn: where the icon is and what its colours say."""
+    def __init__(self):
+        super().__init__()
+        self.setFixedSize(296, 86)
+
+    def paintEvent(self, _):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        dpr = self.devicePixelRatioF()
+        bar = QRectF(0.5, 0.5, self.width() - 1, 38)
+        p.setPen(QPen(T.fg_a(0.16), 1))
+        p.setBrush(T.fg_a(0.06))
+        p.drawRoundedRect(bar, 10, 10)
+        y = bar.center().y()
+        x = bar.right() - 14
+        p.setFont(font(11.5))
+        p.setPen(T.fg_a(0.75))
+        clock = QRectF(x - 44, bar.top(), 44, bar.height())
+        p.drawText(clock, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, "12:30")
+        x = clock.left() - 12
+        for name in ("spk", "waves"):
+            p.drawPixmap(QPointF(x - 15, y - 7.5), glyph(name, 15, T.fg_a(0.55)).pixmap(QSize(15, 15), dpr))
+            x -= 27
+        icon = QRectF(x - 20, y - 10, 20, 20)
+        p.drawPixmap(icon, logo_pixmap(20, dpr=dpr), QRectF(0, 0, 20 * dpr, 20 * dpr))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.setPen(QPen(T.accent, 1.6))
+        p.drawRoundedRect(icon.adjusted(-5, -5, 5, 5), 7, 7)
+        if P.IS_WIN:                                           # the arrow that holds hidden icons
+            cx = icon.left() - 24
+            p.setPen(QPen(T.fg_a(0.75), 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+            p.drawPolyline([QPointF(cx - 4.5, y + 2), QPointF(cx, y - 2.5), QPointF(cx + 4.5, y + 2)])
+        states = ((True, False, "ТВ на связи"), (False, False, "Не отвечает"), (True, True, "Трансляция"))
+        w = self.width() / len(states)
+        for i, (link, casting, text) in enumerate(states):
+            x0 = i * w
+            p.drawPixmap(QRectF(x0, 56, 22, 22), logo_pixmap(22, casting, dpr, link=link), QRectF(0, 0, 22 * dpr, 22 * dpr))
+            p.setPen(T.fg_a(0.75))
+            p.setFont(font(11))
+            p.drawText(QRectF(x0 + 28, 56, w - 30, 22), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, tr(text))
+
+
 class HelpWindow(QWidget):
-    """Scrollable guide built from fling_help.HELP, in the app's current language."""
+    """The guide from fling_help, in the app's language: topics on the left, and for each a picture
+    of the real window with its parts numbered, beside the lines that explain them."""
+    SIDE = 228
+
     def __init__(self):
         super().__init__(None, Qt.WindowType.Window)
-        from PyQt6.QtWidgets import QScrollArea
-        import fling_help                                    # texts live in their own file
+        from PyQt6.QtWidgets import QButtonGroup, QScrollArea, QStackedWidget
+        import fling_help
+        import fling_settings
+        if fling_settings.F is None:                           # its icons ask the theme through it
+            fling_settings.F = sys.modules[__name__]
         window_base(self, tr("Flingport — как пользоваться"))
-        fit_window(self, 540, 660)
-        outer = QVBoxLayout(self); outer.setContentsMargins(0, 0, 0, 0)
-        area = QScrollArea(); area.setWidgetResizable(True)  # long text: scroll inside the window
-        area.setFrameShape(QFrame.Shape.NoFrame)
-        area.setStyleSheet("QScrollArea{background:transparent}")
-        body = QWidget(); v = QVBoxLayout(body); v.setContentsMargins(*PAGE_MARGINS); v.setSpacing(4)
-        v.addWidget(h1(tr("Как пользоваться")))
-        for title, text in fling_help.sections("en" if LANG == "en" else "ru", P.IS_WIN):   # follow the language switch
-            t = label(title, 14, weight=QFont.Weight.DemiBold)
-            t.setContentsMargins(0, 16, 0, 4)                # space above each section
-            v.addWidget(t)
-            # bullet steps, already translated; `commands` in the monospace font instead of raw backticks
-            import html
-            body_html = re.sub(r"`([^`\n]+)`", lambda m: f'<span style="font-family:{P.MONO_FONT}">{m.group(1)}</span>',
-                               html.escape(typo_ru(text), quote=False))
-            b = label(f'<div style="white-space:pre-wrap">{body_html}</div>', 12.5, T.fg_a(0.78), wrap=True)
-            b.setTextFormat(Qt.TextFormat.RichText)
-            b.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)   # commands can be copied
-            v.addWidget(b)
-        v.addStretch(1)
-        area.setWidget(body)
-        outer.addWidget(area)
+        fit_window(self, 864, 640, 740, 460)
+        self._lang = "en" if LANG == "en" else "ru"
+        self._variant = f"{self._lang}-{'dark' if T.dark else 'light'}"
+        self.topics = fling_help.topics(self._lang, P.IS_WIN)
+        root = QHBoxLayout(self); root.setContentsMargins(0, 0, 0, 0); root.setSpacing(0)
+        side = QFrame(); side.setObjectName("side"); side.setFixedWidth(self.SIDE)
+        side.setStyleSheet(f"QFrame#side{{background:{Theme.css(T.fg_a(0.035))};"
+                           f"border-right:1px solid {Theme.css(T.fg_a(0.08))}}}")
+        sl = QVBoxLayout(side); sl.setContentsMargins(10, 14, 10, 12); sl.setSpacing(2)
+        head = h1(tr("Как пользоваться")); head.setContentsMargins(6, 0, 0, 10)
+        sl.addWidget(head)
+        self.nav, self._pages = {}, {}
+        group = QButtonGroup(self); group.setExclusive(True)
+        self.stack = QStackedWidget()
+        for t in self.topics:
+            b = QPushButton(t["title"].split(" — ")[0])
+            b.setIcon(fling_settings.tile_icon(t["icon"], t["tint"], 20)); b.setIconSize(QSize(20, 20))
+            b.setCheckable(True)
+            b.setFont(font(12.5))
+            b.setFixedHeight(32)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+            b.setToolTip(t["title"])
+            b.setStyleSheet(
+                f"QPushButton{{border:none;border-radius:7px;padding:0 8px;text-align:left;"
+                f"background:transparent;color:{Theme.css(T.fg)}}}"
+                f"QPushButton:hover{{background:{Theme.css(T.fg_a(0.06))}}}"
+                f"QPushButton:checked{{background:{Theme.css(T.acc_a(0.2))};color:{Theme.css(T.fg)}}}")
+            b.clicked.connect(lambda _=False, k=t["key"]: self.show_topic(k))
+            group.addButton(b)
+            sl.addWidget(b)
+            self.nav[t["key"]] = b
+            area = QScrollArea(); area.setWidgetResizable(True)
+            area.setFrameShape(QFrame.Shape.NoFrame)
+            area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            area.setStyleSheet("QScrollArea{background:transparent}")
+            self._pages[t["key"]] = area
+            self.stack.addWidget(area)
+        sl.addStretch(1)
+        root.addWidget(side)
+        root.addWidget(self.stack, 1)
+        self.show_topic(self.topics[0]["key"])
+
+    def show_topic(self, key):
+        area = self._pages.get(key)
+        if area is None:
+            return
+        if area.widget() is None:                              # a page is built when first opened
+            area.setWidget(self._page(next(t for t in self.topics if t["key"] == key)))
+        self.nav[key].setChecked(True)
+        self.stack.setCurrentWidget(area)
+
+    def _line(self, n, text) -> QWidget:
+        import html
+        row = QWidget()
+        h = QHBoxLayout(row); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(8)
+        h.addWidget(HelpMark(n), 0, Qt.AlignmentFlag.AlignTop)
+        # `commands` in the monospace font instead of raw backticks
+        body = re.sub(r"`([^`\n]+)`", lambda m: f'<span style="font-family:{P.MONO_FONT}">{m.group(1)}</span>',
+                      html.escape(typo_ru(text), quote=False))
+        b = label(f'<div style="white-space:pre-wrap">{body}</div>', 12.5, T.fg_a(0.82), wrap=True)
+        b.setTextFormat(Qt.TextFormat.RichText)
+        b.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)   # commands can be copied
+        b.setContentsMargins(0, 1, 0, 0)
+        h.addWidget(b, 1)
+        return row
+
+    def _page(self, t) -> QWidget:
+        page = QWidget()
+        v = QVBoxLayout(page); v.setContentsMargins(*PAGE_MARGINS); v.setSpacing(12)
+        v.addWidget(label(t["title"], H1_PX, weight=QFont.Weight.Bold))
+        numbers, marks = {}, []
+        for name, _ in t["lines"]:
+            if name and name not in numbers:
+                numbers[name] = len(numbers) + 1
+                marks.append((numbers[name], name))
+        text = QVBoxLayout(); text.setContentsMargins(0, 0, 0, 0); text.setSpacing(9)
+        if t["key"] == "start":
+            text.addWidget(HelpTray())
+        for name, line in t["lines"]:
+            text.addWidget(self._line(numbers.get(name), line))
+        text.addStretch(1)
+        shot = None
+        if t["picture"]:
+            window, cut = t["picture"]
+            room = self.width() - self.SIDE - PAGE_MARGINS[0] - PAGE_MARGINS[2] - 14
+            shot = HelpShot(self._variant, window, cut, marks, room, 10000)
+            if shot.height() > shot.width():                   # a tall picture: beside the text
+                shot = HelpShot(self._variant, window, cut, marks, min(300, int(room * 0.48)), 470)
+                row = QHBoxLayout(); row.setContentsMargins(0, 0, 0, 0); row.setSpacing(18)
+                row.addWidget(shot, 0, Qt.AlignmentFlag.AlignTop)
+                row.addLayout(text, 1)
+                v.addLayout(row, 1)
+                return page
+            v.addWidget(shot, 0, Qt.AlignmentFlag.AlignLeft)
+        v.addLayout(text, 1)
+        return page
 
 
 def present(w):
