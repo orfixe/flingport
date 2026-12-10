@@ -10,6 +10,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed
+- macOS: Samsung, LG and Roku TVs get tiles for the usual apps from their own app list; the rest of the list is in "+".
+- macOS: when an app tile doesn't open, Flingport asks the TV once (over ADB) whether the app is there. Only when the TV says it isn't, it says "isn't installed on the TV" and hides the tile (it comes back when the app is there again); otherwise "The TV didn't open …" and the tile stays.
+
 ## [0.11.0] - 2026-12-10
 
 Checked with tests, on Android TV and phone emulators, and on a Mac with a Mi box. Not tried on a real phone, on a Samsung or an LG, and the new PC windows were not seen on other Windows PCs.
