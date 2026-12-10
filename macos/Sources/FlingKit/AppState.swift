@@ -72,6 +72,8 @@ public final class AppState: ObservableObject {
     @Published public private(set) var tvVoiceActive = false
     /// Port: which known TVs answer right now (ip → online); absent = not checked yet.
     @Published public private(set) var tvOnline: [String: Bool] = [:]
+    /// Port: counts finished reachability checks, one step per check (TVLinkWatch).
+    @Published public private(set) var onlineChecks = 0
     /// Port: another known TV that answers while the chosen one is offline.
     @Published public private(set) var suggestedDevice: DeviceInfo?
     private var switchAdvisor = SwitchAdvisor()
@@ -857,6 +859,7 @@ public final class AppState: ObservableObject {
             return online
         }
         tvOnline.merge(results) { $1 }
+        onlineChecks &+= 1
         let paired = Set(hosts.filter { atv?.hasPairing(host: $0) == true })
         let alt = switchAdvisor.suggestion(current: selectedDevice, devices: devices,
                                            online: tvOnline, preferred: paired)

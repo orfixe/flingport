@@ -56,6 +56,13 @@ enum RUCasting {
             "Вкладка, кнопка «Отправить эту вкладку» и подсказка про расширение в панели.",
         "Browser extension hint": "Подсказка про расширение браузера",
         "Notify when the video changes": "Уведомлять о смене видео",
+        "Notify when the TV connects or disconnects": "Уведомлять о подключении и отключении ТВ",
+        "When the chosen TV stops answering, and when it answers again.":
+            "Когда выбранный ТВ перестаёт отвечать и когда снова отвечает.",
+        "TV “{name}” is reachable": "ТВ «{name}» на связи",
+        "TV “{name}” is not responding": "ТВ «{name}» не отвечает",
+        "Flingport — {name}": "Flingport — {name}",
+        "{name} · not reachable": "{name} · нет связи",
         "When the TV starts another video or track and the panel is closed.":
             "Когда на ТВ начинается другое видео или трек, а панель закрыта.",
         "Cast the current tab": "Отправить вкладку",
