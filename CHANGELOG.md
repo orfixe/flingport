@@ -10,6 +10,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added
+- macOS: "Flingport Installer.app" (`Flingport-Installer-mac.zip` in the release): installs, updates and removes Flingport without Terminal. It checks the release against the signed `SHA256SUMS.txt` like `install.sh` does. Without a Developer ID, macOS asks once: Privacy & Security → Open Anyway.
+- macOS: `macos/uninstall.sh` removes the app and its data, logs, caches and Keychain items. Your screenshots, adb's key, catt and uv stay.
+
 ## [0.11.0] - 2026-12-10
 
 Checked with tests, on Android TV and phone emulators, and on a Mac with a Mi box. Not tried on a real phone, on a Samsung or an LG, and the new PC windows were not seen on other Windows PCs.
