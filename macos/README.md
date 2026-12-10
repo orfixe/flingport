@@ -11,7 +11,33 @@ Browser downloads get a **quarantine** flag. Ad-hoc-signed apps (same as upstrea
 Fling without Developer ID) are often blocked or removed as “malware”. Upstream
 avoids this by installing via `curl` / Terminal — we do the same.
 
-## Install on a Mac (recommended)
+## Install on a Mac without Terminal / Установка без Терминала
+
+`Flingport-Installer-mac.zip` from the release: "Flingport Installer.app". It downloads the
+latest release, installs it only if it matches the signed `SHA256SUMS.txt` (the same
+`install.sh` as below) and starts Flingport. Run it again to update or to remove Flingport.
+
+There is no Apple Developer ID, so macOS asks once before the installer runs:
+
+1. Download `Flingport-Installer-mac.zip` (Safari unpacks it; in Chrome / Firefox open the zip).
+2. Open "Flingport Installer" → "Not opened" → **Done**.
+3. System Settings → Privacy & Security → at the bottom: "Flingport Installer" was blocked →
+   **Open Anyway** → **Open Anyway** → Touch ID or password.
+4. **Install**. Flingport appears in the menu bar.
+
+Remove: open the installer again → **Uninstall…** → **Uninstall**. Removed: the app,
+`~/Library/Application Support/Fling Port` and `…/Fling` (settings, TV keys), logs, caches,
+Flingport's Keychain items. Kept: `~/Pictures/Fling`, `~/.android/adbkey`, catt and uv.
+By hand: `bash macos/uninstall.sh`.
+
+RU: `Flingport-Installer-mac.zip` из релиза. Без Developer ID macOS один раз спрашивает:
+открыть установщик → «Готово»; Системные настройки → Конфиденциальность и безопасность →
+внизу «Все равно открыть» → «Все равно открыть» → Touch ID или пароль; затем **Установить**.
+Удаление: снова открыть установщик → **Удалить…** → **Удалить**.
+
+Build: `./macos/build-installer.sh` → `macos/dist/Flingport-Installer-mac.zip` (CI does it too).
+
+## Install on a Mac with Terminal
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/orfixe/flingport/main/macos/install.sh \

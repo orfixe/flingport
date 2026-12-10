@@ -107,12 +107,20 @@ public final class TVHelper: ObservableObject {
         dimLevel = 0
     }
 
-    /// Opens an app through the agent. False when there is no agent link (the caller uses the
-    /// remote instead); true when it opened or the agent said why not (shown).
-    public func launch(_ package: String, name: String) async -> Bool {
-        guard consent == .yes, TVIcons.isPackage(package), let cc = adb.connectedClient else { return false }
+    public enum Launch: Equatable, Sendable {
+        /// Opened, or the agent said why not (shown).
+        case done
+        /// The agent found no such app: the caller asks the TV exactly (`pm path`) and says it.
+        case missing
+        /// No agent link: the caller uses the remote instead.
+        case noAgent
+    }
+
+    /// Opens an app through the agent.
+    public func launch(_ package: String, name: String) async -> Launch {
+        guard consent == .yes, TVIcons.isPackage(package), let cc = adb.connectedClient else { return .noAgent }
         let c = cc.client, ip = cc.ip
-        if let at = silentAt[ip], Date().timeIntervalSince(at) < Self.silentRetry { return false }
+        if let at = silentAt[ip], Date().timeIntervalSince(at) < Self.silentRetry { return .noAgent }
         let link = linkFor(ip, c)
         let why = await Task.detached(priority: .userInitiated) { () -> String? in
             if !link.alive && !link.open() { return "silent" }
@@ -121,10 +129,10 @@ public final class TVHelper: ObservableObject {
             return link.launch(package: package)
         }.value
         switch why {
-        case nil: silentAt[ip] = nil; return true
-        case "missing"?: onMessage?(TVHelperText.notInstalled(name)); return true
-        case "silent"?: silentAt[ip] = Date(); return false
-        default: return false
+        case nil: silentAt[ip] = nil; return .done
+        case "missing"?: return .missing
+        case "silent"?: silentAt[ip] = Date(); return .noAgent
+        default: return .noAgent
         }
     }
 

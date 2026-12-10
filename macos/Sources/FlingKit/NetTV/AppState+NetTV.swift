@@ -36,6 +36,24 @@ public extension AppState {
 
     func launchNetTVApp(_ app: NetTVApp) { netTV?.launch(appID: app.id) }
 
+    /// Port: a Samsung, LG or Roku names its apps itself — its list as tiles ([] until it
+    /// answers); nil for other TVs (FavoriteApps.catalogTiles).
+    var tvOwnApps: [FavoriteApp]? {
+        if isSamsungSelected { return samsungApps }
+        guard let kind = selectedNetTV?.kind, kind == .webos || kind == .roku else { return nil }
+        return netTVApps.map { FavoriteApp(name: $0.name, link: $0.id, package: "") }
+    }
+
+    /// The usual ids of the catalog apps on the selected TV's own list (catalog name → id).
+    var tvOwnKnownIDs: [String: String] {
+        if isSamsungSelected { return SamsungProtocol.knownApps }
+        switch selectedNetTV?.kind {
+        case .webos?: return NetTVProto.webosKnownIDs
+        case .roku?: return NetTVProto.rokuKnownIDs
+        default: return [:]
+        }
+    }
+
     /// A TV added by address: is an LG / Roku / Philips / Panasonic answering there?
     func addNetTV(ip: String) async -> Bool {
         guard let tv = await netTV?.add(ip: ip) else { return false }
