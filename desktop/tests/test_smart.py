@@ -17,6 +17,7 @@ import fling_remote as R  # noqa: E402
 import fling_samsung as SV  # noqa: E402
 
 CHECK_ONLINE = A.State.check_online
+REFRESH = A.State.refresh
 A_IP, B_IP = TV_A["ip"], TV_B["ip"]
 
 
@@ -312,6 +313,346 @@ class AppList(Base):
             clock[0] += R.LIST_RETRY_S + 1
             grid._read_tv()
             self.assertEqual(len(jobs), 2)
+
+
+class Adb(Base):
+    def setUp(self):
+        super().setUp()
+        for d in (A._ADB_HOST, A._ADB_FAILS, A._ADB_SAID):
+            p = mock.patch.dict(d, clear=True)
+            p.start()
+            self.addCleanup(p.stop)
+        def no_adb(*a, **k):
+            raise AssertionError("a test never runs adb")
+        for target, name, value in ((A, "_ADB_HELD", set()), (A, "_ADB_UP", []), (A, "_adb_say", lambda *a: None),
+                                    (A, "adb_cmd", no_adb), (A.P, "run", no_adb),
+                                    (A.P, "adb_available", lambda *a: True), (A, "adb_mdns", lambda *a: {})):
+            p = mock.patch.object(target, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_adb_usable(self):
+        self.assertTrue(A.adb_usable("device", False, 0))
+        self.assertTrue(A.adb_usable("offline", True, 1))
+        self.assertTrue(A.adb_usable("offline", True, 2))
+        self.assertFalse(A.adb_usable("offline", True, 3))
+        self.assertFalse(A.adb_usable("offline", False, 1))          # it never worked in this run
+        for st in ("closed", "unauthorized", "missing"):
+            self.assertFalse(A.adb_usable(st, True, 0), st)
+
+    def test_two_missed_checks_keep_adb_the_third_drops_it(self):
+        s = self.state()
+        self.assertFalse(s.adb_ok())
+        A._adb_good(A_IP)
+        seen = []
+        for _ in range(3):
+            A._adb_remember(A_IP, "offline")
+            seen.append(s.adb_ok())
+        self.assertEqual(seen, [True, True, False])
+        A._adb_good(A_IP)
+        self.assertTrue(s.adb_ok())
+
+    def test_a_refusal_or_a_closed_port_drops_it_at_once(self):
+        s = self.state()
+        for st in ("unauthorized", "closed"):
+            A._adb_good(A_IP)
+            A._adb_remember(A_IP, st)
+            self.assertFalse(s.adb_ok(), st)
+            A._adb_remember(A_IP, "offline")                         # and a missed check later is not a link
+            self.assertFalse(s.adb_ok(), st)
+
+    def test_never_connected_is_not_held(self):
+        s = self.state()
+        A._adb_remember(A_IP, "offline")
+        self.assertFalse(s.adb_ok())
+
+    def state_of(self, answers):
+        asked = []
+
+        def port(ip, p, tries=1):
+            asked.append(tries)
+            return answers
+        with mock.patch.object(A, "_port_answers", port), mock.patch.object(A, "live_conf", lambda: {}):
+            return A.adb_state(A_IP, force=True), asked
+
+    def test_silence_after_a_working_link_is_not_adb_switched_off(self):
+        A._adb_good(A_IP)
+        self.assertEqual(self.state_of(None), ("offline", [2]))      # asked twice, and no 60 s of "closed"
+        self.assertIn(A_IP, A._ADB_HELD)
+
+    def test_a_refused_port_is_closed(self):
+        A._adb_good(A_IP)
+        self.assertEqual(self.state_of(False), ("closed", [2]))
+        self.assertNotIn(A_IP, A._ADB_HELD)
+
+    def test_silence_without_a_link_before_stays_closed(self):
+        self.assertEqual(self.state_of(None), ("closed", [1]))
+
+
+class CannotConnect(Exception):
+    """By name, as fling_app tells androidtvremote2's apart."""
+
+
+class Session(Base):
+    def setUp(self):
+        super().setUp()
+        self.fails, self.links = 0, []
+        test = self
+
+        async def connect(remote):
+            if test.fails:
+                test.fails -= 1
+                raise CannotConnect("no answer")
+        make = A.ATV._make
+
+        def made(atv, host, key):
+            r = make(atv, host, key)
+            r.async_connect = lambda: connect(r)
+            r.send_launch_app_command = test.links.append
+            return r
+        p = mock.patch.object(A.ATV, "_make", made)
+        p.start()
+        self.addCleanup(p.stop)
+        self.pair(A_IP)
+        self.s = self.state()
+        self.s.atv.switch(A_IP)
+
+    def test_unreachable(self):
+        self.assertTrue(A.ATV.unreachable(CannotConnect()))
+        self.assertTrue(A.ATV.unreachable(TimeoutError()))
+        self.assertTrue(A.ATV.unreachable(OSError()))
+        self.assertFalse(A.ATV.unreachable(ValueError("InvalidAuth")))
+
+    def test_a_connect_nobody_asked_for_fails_quietly_a_key_says_so(self):
+        self.fails = 99
+        self.s.atv.connect(A_IP)
+        spin(lambda: False, 0.3)
+        self.assertIsNone(self.s.last_error)
+        self.s.tv_key(19)
+        self.assertTrue(spin(lambda: self.s.last_error))
+
+    def test_opening_an_app_connects_once_more(self):
+        self.fails = 1
+        self.s.atv.launch(A_IP, "netflix://")
+        self.assertTrue(spin(lambda: self.links == ["netflix://"], 5))
+        self.assertIsNone(self.s.last_error)
+
+    def test_a_key_is_not_sent_again(self):
+        self.fails = 1
+        self.s.tv_key(19)
+        self.assertTrue(spin(lambda: self.s.last_error))
+        spin(lambda: False, 1.3)
+        self.assertEqual(self.made[-1].keys, [])
+
+
+class Back(Link):
+    """The chosen TV answers again: its remote session is started for it."""
+    def test_android_tv(self):
+        asked = []
+        self.s.atv.connect = asked.append
+        for x in (True, False, False, False):
+            self.check(x)
+        self.assertEqual(asked, [A_IP])                               # the first answer after the start
+        self.check(True)
+        self.check(True)
+        self.assertEqual(asked, [A_IP, A_IP])
+
+    def test_one_failed_check_between_is_not_back(self):
+        asked = []
+        self.s.atv.connect = asked.append
+        for x in (True, False, True):
+            self.check(x)
+        self.assertEqual(asked, [A_IP])
+
+    def test_samsung_reconnects_quietly(self):
+        s = self.s
+        s.device = {"ip": A_IP, "name": "Living room", "kind": "samsung"}
+        asked = []
+        s.sv.samsung.connect_to = lambda d: asked.append(d["ip"])
+        s.sv.samsung.state = "error"
+        self.check(True)
+        self.assertEqual(asked, [A_IP])
+        s.sv._on_remote("error")
+        self.assertIsNone(s.last_error)                               # Flingport's own try: no error line
+        s.sv._reconnect()                                             # a key press found the link down
+        s.sv._on_remote("error")
+        self.assertTrue(s.last_error)
+
+    def test_a_key_press_says_when_the_tv_is_gone(self):
+        s = self.s
+        s.device = {"ip": A_IP, "name": "Living room", "kind": "roku"}
+        r = s.sv.net["roku"]
+        r.key = lambda code: True
+        s.sv._quiet = True
+        s.sv._on_net(r, "error")
+        self.assertIsNone(s.last_error)
+        s.sv.key(19)
+        s.sv._on_net(r, "error")
+        self.assertTrue(s.last_error)
+
+    def test_samsung_waiting_for_allow_is_left_alone(self):
+        s = self.s
+        s.device = {"ip": A_IP, "name": "Living room", "kind": "samsung"}
+        asked = []
+        s.sv.samsung.connect_to = lambda d: asked.append(d["ip"])
+        for st in ("denied", "waiting", "connecting", "ready"):
+            s.sv.samsung.state = st
+            s.sv.link_up()
+        self.assertEqual(asked, [])
+
+
+class LastTv(Base):
+    def test_error_line_of_a_job_for_the_last_tv(self):
+        s = self.state()
+        s._say_for(B_IP, "late")
+        self.assertIsNone(s.last_error)
+        self.assertEqual(self.told, [])
+        s._say_for(B_IP, "late", toast=True)
+        self.assertEqual(self.told, ["late"])
+        s._say_for(A_IP, "now")
+        self.assertEqual(s.last_error, "now")
+
+    def test_adb_switched_off_on_the_last_tv_leaves_this_ones_state(self):
+        s = self.state()
+        jobs = []
+        s.bg = lambda fn, done=None: jobs.append(done)
+        s.adb_action("disconnect")
+        s.device = dict(TV_B)
+        s.tvm = {"state": "PLAYING", "title": "x"}
+        shown = []
+        s._set_adb_ui = lambda *a: shown.append(a)
+        jobs[0]({"ok": True, "msg": "ADB отключён", "state": "off"}, None)
+        self.assertEqual((s.tvm.get("title"), shown, s.last_error), ("x", [], None))
+
+
+class HttpRemote(unittest.TestCase):
+    """A Roku, Philips or Panasonic: one request without an answer is not "the TV is off"."""
+    def setUp(self):
+        import fling_nettv as NT
+        self.r = r = NT.make_remotes({}, lambda: None)["roku"]
+        self.addCleanup(r.close)
+        r.tv = {"ip": A_IP, "kind": "roku"}
+        r.state = "ready"
+        self.hello = []
+        r._hello = lambda tv: self.hello.append(1) if self.alive else (_ for _ in ()).throw(OSError("gone"))
+        self.alive = True
+        self.calls = []
+
+    def lost(self, times):
+        def fn():
+            self.calls.append(1)
+            if len(self.calls) <= times:
+                raise OSError("timed out")
+        return fn
+
+    def test_a_lost_key_press_keeps_the_remote_and_is_not_sent_again(self):
+        self.r._do(self.lost(1))
+        self.assertTrue(spin(lambda: self.hello == [1]))
+        spin(lambda: False, 0.1)
+        self.assertEqual((self.r.state, len(self.calls)), ("ready", 1))
+
+    def test_a_tv_that_is_gone_is_an_error(self):
+        self.alive = False
+        self.r._do(self.lost(1))
+        self.assertTrue(spin(lambda: self.r.state == "error"))
+        self.assertEqual(len(self.calls), 1)
+
+    def test_opening_an_app_is_sent_once_more(self):
+        self.r._do(self.lost(1), again=True)
+        self.assertTrue(spin(lambda: len(self.calls) == 2))
+        spin(lambda: False, 0.1)
+        self.assertEqual((self.r.state, self.hello), ("ready", []))
+
+
+class PanelRows(Base):
+    def setUp(self):
+        super().setUp()
+        import fling_platform as P
+        for target, name, value in ((P.RemoteKeyHook, "start", lambda self, *a, **k: None),
+                                    (P.GlobalHotkey, "start", lambda self, *a, **k: None)):
+            p = mock.patch.object(target, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+        if A.T is None:
+            A.T = A.Theme(APP, {})
+        self.s = self.state()
+        self.panel = A.Panel(self.s)
+        self.addCleanup(self.panel.deleteLater)
+
+    def offered(self):
+        self.panel.sync()
+        return self.panel.r_setup_pair.isVisibleTo(self.panel.r_setup)
+
+    def test_no_pairing_offer_for_a_device_without_the_tv_remote(self):
+        self.assertTrue(self.offered())                               # not probed yet: may be a TV
+        self.s.caps[A_IP] = (8008, 8009)
+        self.assertFalse(self.offered())
+        self.assertTrue(self.panel.r_setup_wake.isVisibleTo(self.panel.r_setup))
+        self.s.caps[A_IP] = (6466, 8009)
+        self.assertTrue(self.offered())
+
+    def test_tiles_hidden_on_a_tv_that_opens_no_apps(self):
+        box = self.panel.grid_box
+        self.s.device = {"ip": A_IP, "name": "Living room", "kind": "philips"}
+        self.panel.sync()
+        self.assertFalse(box.isVisibleTo(self.panel.b_apps))
+        self.s.device = {"ip": A_IP, "name": "Living room", "kind": "roku"}
+        self.panel.sync()
+        self.assertTrue(box.isVisibleTo(self.panel.b_apps))
+
+
+class Playing(Base):
+    """The "playing" card over a Cast status read that got no answer."""
+    NOW = {"state": "PLAYING", "title": "Film", "elapsed": 10.0, "volume": 30}
+
+    def setUp(self):
+        super().setUp()
+        for name in ("youtube_lookup", "youtube_meta"):                # never the network
+            p = mock.patch.object(A, name, lambda *a, **k: {})
+            p.start()
+            self.addCleanup(p.stop)
+
+    def test_step(self):
+        self.assertEqual(A.cast_status_step(self.NOW, {}, 1), self.NOW)
+        self.assertEqual(A.cast_status_step(self.NOW, {"volume": 40}, 1), {**self.NOW, "volume": 40})
+        self.assertEqual(A.cast_status_step(self.NOW, {}, 2), {})
+        self.assertEqual(A.cast_status_step({}, {"volume": 40}, 1), {"volume": 40})
+        new = {"state": "PAUSED", "title": "Film"}
+        self.assertEqual(A.cast_status_step(self.NOW, new, 0), new)
+
+    def test_one_missed_read_keeps_the_card_the_second_clears_it(self):
+        s = self.state()
+        s.bg = lambda fn, done=None: done(fn(), None)
+        s._scanned = True
+        s.media.observe = lambda st: None
+        reads = [dict(self.NOW), OSError("no answer"), dict(self.NOW), OSError(), OSError(), dict(self.NOW)]
+
+        def info(ip):
+            r = reads.pop(0)
+            if isinstance(r, Exception):
+                raise r
+            return r
+        seen = []
+        with mock.patch.object(A.CAST, "available", True), mock.patch.object(A.CAST, "info", info):
+            while reads:
+                REFRESH(s, with_tab=False)
+                seen.append(s.panel == "casting")
+        self.assertEqual(seen, [True, True, True, True, False, True])
+
+    def test_a_missed_read_for_the_last_tv_is_not_counted(self):
+        s = self.state()
+        s._cast_missed = 0
+        jobs = []
+        s.bg = lambda fn, done=None: jobs.append((fn, done))
+        s._scanned = True
+        with mock.patch.object(A.CAST, "available", True), \
+                mock.patch.object(A.CAST, "info", mock.Mock(side_effect=OSError())):
+            REFRESH(s, with_tab=False)
+            fn, done = jobs[0]
+            r = fn()
+        s.device = dict(TV_B)
+        done(r, None)
+        self.assertEqual((s._cast_missed, s.status), (0, {}))
 
 
 if __name__ == "__main__":
