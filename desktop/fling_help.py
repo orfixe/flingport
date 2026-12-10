@@ -67,7 +67,7 @@ HELP = {
   ],
   [
    "Fling Agent на телевизоре",
-   "• Приложение Flingport на ТВ (app.fling.tv). Ставится само, когда разрешён «Помощник на ТВ». "
+   "• Приложение Flingport на ТВ (app.fling.tv). Устанавливается из панели: строка «Fling Agent на ТВ» под приложениями → «Установить». "
    "Если Play Protect на ТВ попросит подтвердить — нажмите «Установить».\n"
    "• Держит ТВ на связи во сне и возвращает нужные настройки, если прошивка их сбросит.\n"
    "• Следит за местом, памятью, нагревом, Wi‑Fi и отладкой. Проблема — уведомление на ТВ; то же видно "
@@ -177,8 +177,8 @@ HELP = {
   ],
   [
    "Fling Agent on the TV",
-   "• The Flingport app on the TV (app.fling.tv). It installs itself once “Helper on the TV” is "
-   "allowed. Play Protect on the TV may ask to confirm — press “Install”.\n"
+   "• The Flingport app on the TV (app.fling.tv). Installed from the panel: the “Fling Agent on the TV” row under "
+   "the apps → “Install”. Play Protect on the TV may ask to confirm — press “Install”.\n"
    "• Keeps the TV reachable while it sleeps and puts the needed settings back if the firmware resets them.\n"
    "• Watches storage, memory, heat, Wi‑Fi and debugging. A problem means a notification on the TV; "
    "Flingport shows the same in “Settings → Remote”.\n"

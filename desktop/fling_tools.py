@@ -1055,7 +1055,6 @@ EN_PHRASES = [
     ("Программы для ADB и экрана ТВ. Flingport использует уже установленные копии, а если их нет — скачает и установит.",
      "Programs for ADB and the TV screen. Flingport uses copies already installed; "
      "if there are none, it downloads and installs them."),
-    ("Найти заново", "Search again"),
     ("Ищу на компьютере…", "Searching this computer…"),
     ("ADB: что играет на ТВ, снимки экрана, установка APK и ADB-консоль.",
      "ADB: what's playing on the TV, screenshots, installing APKs and the ADB console."),
@@ -1112,7 +1111,7 @@ EN_PHRASES = [
     ("Удалено: {name}.", "Removed: {name}."),
     ("Отменено.", "Cancelled."),
     ("Не вышло: ", "Failed: "),
-    ("Точно удалить?", "Really remove?"),
+    ("Удалить?", "Remove?"),
     ("Удалить {name} из папки Flingport? Копии в других папках останутся.",
      "Remove {name} from Flingport's folder? Copies in other folders are kept."),
     ("Выберите программу {name}", "Choose the {name} program"),
@@ -1122,7 +1121,7 @@ EN_PHRASES = [
     ("ADB не найден на этом компьютере.", "ADB was not found on this computer."),
     ("Flingport скачает Android platform-tools с сайта Google (~10 МБ) и проверит контрольную сумму.",
      "Flingport downloads Android platform-tools from Google (~10 MB) and verifies the checksum."),
-    ("Вручную:", "By hand:"),
+    ("Вручную:", "Manually:"),
     ("zip для этой ОС", "zip for this OS"),
     ("страница Google", "Google's page"),
     ("Скачиваю scrcpy — ход загрузки в окне «Инструменты»…", "Downloading scrcpy — progress is in the “Tools” window…"),
@@ -1607,7 +1606,7 @@ class ToolCard(QFrame):
         if not getattr(self, "_armed", False):
             self._armed = True
             T = _F.T
-            b.setText(_tr("Точно удалить?"))
+            b.setText(_tr("Удалить?"))
             b.setStyleSheet(b.styleSheet() + f"QPushButton{{color:{_css(T.red)};border-color:{_css(T.red)}}}")
             b.setToolTip(_tr("Удалить {name} из папки Flingport? Копии в других папках останутся.")
                          .format(name=self.tool.title))
@@ -1669,7 +1668,7 @@ class ToolsPage(QWidget):
         self._seen: set = set()                     # finished jobs already reacted to
         v = QVBoxLayout(self); v.setSpacing(10)
         v.setContentsMargins(*((0, 0, 0, 0) if embedded else (18, 6 if not header else 16, 18, 16)))
-        self.again = _F.small_button("Найти заново", self.rescan)
+        self.again = _F.small_button("Искать снова", self.rescan)
         if header and not embedded:
             head = QHBoxLayout(); head.setSpacing(8)
             head.addWidget(_F.label("Инструменты", 17, weight=QFont.Weight.Bold), 1, Qt.AlignmentFlag.AlignVCenter)
