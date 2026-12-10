@@ -7,10 +7,10 @@ import FlingKit
 /// Port: the Flingport logo in the menu bar, the same drawing as the PC tray icon
 /// (desktop/fling_app.py `logo_pixmap`: a TV, three dots of the cast wave, a dot in the TV),
 /// in one colour as menu-bar icons are. The dot in the TV tells the state:
-/// green while casting, red when the chosen TV doesn't answer. The whole logo is dimmed
+/// green while the chosen TV answers (and while casting, then with the animation), red when it doesn't. The whole logo is dimmed
 /// until the TV has answered once.
 enum MenuBarLogo {
-    enum Look: Equatable { case normal, unchecked, casting, unreachable }
+    enum Look: Equatable { case normal, unchecked, connected, casting, unreachable }
 
     /// Frames of the "signal" animation (as the PC tray, desktop/fling_app.py): 0…2 light one wave
     /// dot each, far to near; 3 dims them and swells the dot in the TV. nil: the still logo.
@@ -50,7 +50,7 @@ enum MenuBarLogo {
                 oval(x, y, lit ? r + 1.25 : r).fill()
             }
             switch look {
-            case .casting: NSColor.systemGreen.setFill()
+            case .casting, .connected: NSColor.systemGreen.setFill()
             case .unreachable: NSColor.systemRed.setFill()
             default: ink.setFill()
             }
@@ -68,7 +68,7 @@ enum MenuBarLogo {
         if state.panel == .casting { return .casting }
         guard state.selectedDevice != nil else { return .normal }
         switch link {
-        case .up: return .normal
+        case .up: return .connected
         case .down: return .unreachable
         case .unknown: return .unchecked
         }
