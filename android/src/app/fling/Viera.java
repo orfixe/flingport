@@ -70,4 +70,5 @@ final class Viera extends NetTv {
 
     /** No app list over this remote: an empty one, so the app doesn't ask for ADB. */
     @Override public List<String[]> apps(String h) { return new ArrayList<>(); }
+    @Override public boolean noApps() { return true; }
 }

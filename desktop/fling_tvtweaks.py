@@ -483,7 +483,7 @@ TWEAKS: list[Tweak] = [
        "cyt-sony2"),
     _t(_S, CAUTION, "com.sony.dtv.seeds.iot", "BRAVIA Connect / smart speakers",
        "Управление ТВ с умных колонок и из приложения Sony (включение по сети).",
-       "TV control from smart speakers and Sony's phone app (remote start).", "uad", "cyt-sony2"),
+       "TV control from smart speakers and Sony's phone app (power-on over the network).", "uad", "cyt-sony2"),
     _t(_S, CAUTION, "com.sony.dtv.osat.music", "Sony Music player",
        "Музыкальный плеер для файлов.", "Music player for files.", "uad"),
     _t(_S, CAUTION, "com.sony.dtv.timers", "Sony timers",
@@ -496,7 +496,7 @@ TWEAKS: list[Tweak] = [
     _t(_S, CAUTION, "com.sony.dtv.b2b.noderuntime.privilege", "Hotel apps runtime (privileged)",
        "Node.js для гостиничных приложений.", "Node.js runtime for hotel apps.", "cyt-sony"),
     _t(_S, CAUTION, "com.sony.dtv.gestureapp", "BRAVIA CAM gestures",
-       "Жесты BRAVIA CAM. Без камеры не нужен.", "BRAVIA CAM gestures. Useless without the camera.",
+       "Жесты BRAVIA CAM. Без камеры не нужны.", "BRAVIA CAM gestures. Useless without the camera.",
        "cyt-sony", "cyt-sony2"),
     _t(_S, CAUTION, "com.sony.dtv.distancealert", "BRAVIA CAM distance alert",
        "Предупреждение «слишком близко» от BRAVIA CAM.", "BRAVIA CAM's “too close” alert.", "cyt-sony2"),
@@ -1396,7 +1396,7 @@ def _make_window_class():
             box.setWindowTitle("Flingport")
             box.setText(_tr("Отключить на «{tv}»: {n}?").format(tv=det.title, n=len(lines)))
             box.setInformativeText(_tr(WARNING) + "\n" + _tr(DISCLAIMER) + "\n\n" + "\n".join(shown))
-            go = box.addButton(_tr("Да, отключить"), QMessageBox.ButtonRole.DestructiveRole)
+            go = box.addButton(_tr("Отключить"), QMessageBox.ButtonRole.DestructiveRole)
             cancel = box.addButton(_tr("Отмена"), QMessageBox.ButtonRole.RejectRole)
             box.setDefaultButton(cancel)
             box.exec()
@@ -1483,9 +1483,8 @@ def _make_window_class():
                 self._say("Flingport ничего не менял на этом ТВ.")
                 return
             n = len(pkgs) + (1 if saved else 0)
-            ok = QMessageBox.question(self, "Flingport", _tr("Включить обратно всё, что Flingport изменил на «{tv}» ({n})?")
-                                      .format(tv=det.title, n=n))
-            if ok != QMessageBox.StandardButton.Yes:
+            if not _F.ask(self, _tr("Включить обратно всё, что Flingport изменил на «{tv}» ({n})?")
+                          .format(tv=det.title, n=n), "Вернуть всё", risky=False):
                 return
             for p in pkgs:
                 if p in self._rows:

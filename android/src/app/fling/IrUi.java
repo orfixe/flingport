@@ -90,7 +90,9 @@ final class IrUi {
             root.removeAllViews();
             LinearLayout h = ui.row();
             h.setGravity(Gravity.CENTER_VERTICAL);
-            h.addView(ui.key("back", null, 40, false, v -> back()));
+            View bk = ui.key("back", null, 40, false, v -> back());
+            bk.setContentDescription(L.t("Назад"));
+            h.addView(bk);
             TextView t = ui.text(title, 22, ui.fg, true);
             t.setPadding(ui.dp(12), 0, 0, 0);
             h.addView(t, Ui.lpW(1));

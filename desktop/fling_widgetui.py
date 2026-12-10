@@ -57,7 +57,7 @@ PHRASES = [
     (PERMISSION_TEXT["climate.set"], "Change the temperature on the thermostat"),
     ("Карточки внизу панели. Подходят модули MagicMirror²: zip-файл или папка. Flingport не связан с проектом MagicMirror².",
      "Cards at the bottom of the panel. MagicMirror² modules work here: a zip file or a folder. "
-     "Flingport is not connected with the MagicMirror² project."),
+     "Flingport is not affiliated with the MagicMirror² project."),
     ("Виджетов пока нет.", "No widgets yet."), ("Найти модули…", "Find modules…"),
     ("Добавить zip…", "Add a zip…"), ("Добавить папку…", "Add a folder…"),
     ("Модуль в zip (*.zip)", "Module in a zip (*.zip)"), ("Папка модуля", "The module's folder"),
@@ -72,7 +72,7 @@ PHRASES = [
     ("Без отмеченных сайтов у виджета нет доступа в интернет.", "With no site ticked the widget has no internet access."),
     ("Настройки виджета (JSON)", "Widget settings (JSON)"), ("Вставить настройки модуля", "Insert the module's defaults"),
     ("Высота карточки", "Card height"), ("по содержимому", "fits the content"),
-    ("Настроить…", "Set up…"), ("Выключить виджет", "Turn the widget off"), ("Загрузить виджет заново", "Reload the widget"),
+    ("Настроить…", "Set up…"), ("Выключить виджет", "Turn the widget off"), ("Свернуть виджет", "Fold the widget"), ("Развернуть виджет", "Unfold the widget"), ("Загрузить виджет заново", "Reload the widget"),
     ("Хочет подключиться к {h}: разрешить", "Wants to connect to {h}: Allow"),
     ("Удалить виджет «{n}» вместе с его данными?", "Remove the widget “{n}” and its data?"),
     ("Виджет загружается…", "The widget is loading…"), ("Запустить снова", "Start again"),
@@ -628,6 +628,7 @@ class Card(QFrame):
         self.view = self.cards.engine.make_view(Page(self, self.record, lib.folder(self.record["module"])))
         self.view.setFixedHeight(self.record["height"] or 80)
         self.box.addWidget(self.view)
+        self.view.setVisible(not self.folded())
         self.view.start()
 
     def stop(self):
@@ -757,6 +758,7 @@ class Card(QFrame):
                         lambda h=h: lib.update(name, hosts=[*self.record["hosts"], h]))
         if self.blocked:
             m.addSeparator()
+        m.addAction("Развернуть виджет" if self.folded() else "Свернуть виджет", self.fold)
         m.addAction("Загрузить виджет заново", self.restart)
         m.addAction("Настроить…", lambda: self.cards.open_setup(name))
         m.addAction("Выключить виджет", lambda: lib.update(name, enabled=False))
@@ -764,6 +766,21 @@ class Card(QFrame):
 
     def _menu(self):
         self.menu().exec(self.more.mapToGlobal(self.more.rect().bottomLeft()))
+
+    # --- folded to its title
+    def _conf(self) -> dict:
+        return getattr(self.cards.state, "conf", None) or {}
+
+    def folded(self) -> bool:
+        return self.record["module"] in self._conf().get("widgets_min", ())
+
+    def fold(self):
+        conf, name = self._conf(), self.record["module"]
+        was = [n for n in conf.get("widgets_min", ()) if n != name]
+        conf["widgets_min"] = was if self.folded() else [*was, name]
+        F.save_conf(conf)
+        if self.view is not None:
+            self.view.setVisible(not self.folded())
 
 
 class Cards(QWidget):
@@ -804,7 +821,7 @@ class Cards(QWidget):
         j = F.fling_tools.job(key)
         if j is not None and j.state == "run":
             self._job.start()
-            return ("Устанавливаю WebView2…" if P.IS_WIN else "Устанавливаю PyQt6-WebEngine…"), "Отменить", j.cancel.set
+            return ("Устанавливаю WebView2…" if P.IS_WIN else "Устанавливаю PyQt6-WebEngine…"), "Отмена", j.cancel.set
         text, button, fn = wrong
         if j is not None and j.state == "error" and j.message:
             text = F.tr(text) + " " + F.tr(j.message[:1].upper() + j.message[1:]) + "."
@@ -960,10 +977,9 @@ class _Dialog(QDialog):
         self.body = QVBoxLayout(); self.body.setSpacing(6)
         v.addLayout(self.body, 1)
         row = QHBoxLayout(); row.addStretch(1)
-        row.addWidget(S.button("Отмена", self.reject))
         self.ok = S.button(button, self.accept, primary=True)
         self.ok.setDefault(True)
-        row.addWidget(self.ok)
+        F.add_confirm(row, self.ok, S.button("Отмена", self.reject))
         v.addLayout(row)
 
     def ticks(self, items, names=None) -> dict:
@@ -1192,5 +1208,5 @@ class WidgetsPage(QWidget):
 
     def _remove(self, name: str):
         q = F.tr("Удалить виджет «{n}» вместе с его данными?").replace("{n}", title_of(name))
-        if QMessageBox.question(self.window(), "Flingport", q) == QMessageBox.StandardButton.Yes:
+        if F.ask(self.window(), q, "Удалить"):
             self.library.remove(name)

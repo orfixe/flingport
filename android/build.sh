@@ -5,15 +5,17 @@
 #
 # Builds Flingport for Android with Gradle (AndroidX + Material, R8):
 #   android/Fling.apk       the GitHub APK (flavor github): self-update, signed here with
-#                           apksigner key rotation — the old key for Android 8 (v1/v2), the
-#                           release key + lineage for Android 9+ (v3.1) — so phones that have
-#                           Flingport installed keep updating it
+#                           the release key only. Until 0.10.12 the APK also carried the old
+#                           key ("CN=Android Debug") for Android 8 and a rotation lineage; a
+#                           phone on Android 9+ that has any of those releases takes this one
+#                           as an update, a phone on Android 8 has to reinstall
 #   android/Fling-play.aab  the Google Play bundle (flavor play): no self-update, signed by
 #                           Gradle with the release key as the upload key
 # The release key comes only from the environment, set by windows/android-key.ps1 -Build:
-#   FLING_ANDROID_KS, FLING_ANDROID_KS_PASS, FLING_ANDROID_LINEAGE, FLING_ANDROID_OLD_KS
-# Without it, the APK is signed with the old key only (~/.android/debug.keystore) and no
-# Play bundle is made. Works on Linux and on Windows (Git Bash).
+#   FLING_ANDROID_KS, FLING_ANDROID_KS_PASS
+# Without it, the APK is signed with this computer's debug key (~/.android/debug.keystore): a
+# build for yourself, not a release, and no Play bundle is made. Works on Linux and on Windows
+# (Git Bash).
 set -euo pipefail
 cd "$(dirname "$0")"
 SDK="${ANDROID_HOME:-$HOME/Android/Sdk}"
@@ -28,12 +30,12 @@ tool() {   # build-tools binary: name, name.exe or name.bat
     echo "missing build tool: $1" >&2; exit 1
 }
 ZIPALIGN=$(tool zipalign); APKSIGNER=$(tool apksigner)
-OLD_KS="${FLING_ANDROID_OLD_KS:-$HOME/.android/debug.keystore}"
-[ -f "$OLD_KS" ] || { echo "the old signing key is missing: $OLD_KS" >&2; exit 1; }
+DEBUG_KS="$HOME/.android/debug.keystore"
 RELEASE=0
-if [ -n "${FLING_ANDROID_KS:-}" ] && [ -n "${FLING_ANDROID_KS_PASS:-}" ] && [ -n "${FLING_ANDROID_LINEAGE:-}" ]; then
+if [ -n "${FLING_ANDROID_KS:-}" ] && [ -n "${FLING_ANDROID_KS_PASS:-}" ]; then
     RELEASE=1
 fi
+[ "$RELEASE" = 1 ] || [ -f "$DEBUG_KS" ] || { echo "no release key in the environment and no debug key: $DEBUG_KS" >&2; exit 1; }
 
 echo "==> gradle"
 TASKS=(assembleGithubRelease)
@@ -45,15 +47,16 @@ UNSIGNED=build/outputs/apk/github/release/fling-android-github-release-unsigned.
 "$ZIPALIGN" -f -p 4 "$UNSIGNED" build/aligned.apk
 if [ "$RELEASE" = 1 ]; then
     "$APKSIGNER" sign \
-        --ks "$OLD_KS" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android \
-        --next-signer \
         --ks "$FLING_ANDROID_KS" --ks-key-alias fling --ks-pass env:FLING_ANDROID_KS_PASS --key-pass env:FLING_ANDROID_KS_PASS \
-        --lineage "$FLING_ANDROID_LINEAGE" --rotation-min-sdk-version 28 \
         --out Fling.apk build/aligned.apk
+    if "$APKSIGNER" verify --print-certs --min-sdk-version 26 --max-sdk-version 27 Fling.apk | grep -q "Android Debug" \
+       || "$APKSIGNER" lineage --in Fling.apk --print-certs >/dev/null 2>&1; then
+        echo "Fling.apk still carries the old key or a lineage" >&2; exit 1
+    fi
     cp build/outputs/bundle/playRelease/*.aab Fling-play.aab
 else
-    echo "    (no release key in the environment: the old key only — use windows/android-key.ps1 -Build)"
-    "$APKSIGNER" sign --ks "$OLD_KS" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android \
+    echo "    (no release key in the environment: this computer's debug key — use windows/android-key.ps1 -Build)"
+    "$APKSIGNER" sign --ks "$DEBUG_KS" --ks-key-alias androiddebugkey --ks-pass pass:android --key-pass pass:android \
         --out Fling.apk build/aligned.apk
 fi
 "$APKSIGNER" verify Fling.apk

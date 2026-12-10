@@ -13,6 +13,8 @@ struct TVStatusLine: View {
     var body: some View {
         if let error = state.lastError, !pinEntryShowsIt(error) {
             line(error, progress: TVConnectionText.isProgressNote(error), fix: state.errorFix)
+        } else if state.tvLink == .offline, let tv = state.selectedDevice {
+            OfflineLine(state: state, tv: tv)   // port: what to do about it, not only that it is so
         } else if state.tvLink == .connecting {
             // re-checked every second: the button joins after 5 s
             TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -66,5 +68,47 @@ private struct FixButton: View {
         .controlSize(.small)
         .font(.system(size: 10.5, weight: .medium))
         .accessibilityHint(tr("Fixes the problem above"))
+    }
+}
+
+/// Port: the chosen TV doesn't answer — why that usually is, and what can be done from here:
+/// wake it over the network, check again, or take another known TV.
+private struct OfflineLine: View {
+    @ObservedObject var state: AppState
+    let tv: DeviceInfo
+    @State private var busy = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(trf("“{name}” doesn't answer: it is off or asleep, or on another network.", ["name": tv.name]))
+                .font(.system(size: 10.5)).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 6) {
+                Button(tr("Wake")) { run { await state.wakeTV() } }
+                    .help(tr("Wake-on-LAN and Cast wake: works when the TV sleeps on this network"))
+                Button(tr("Check again")) { run {} }
+                if state.devices.count > 1 {
+                    Menu(tr("Other TV")) {
+                        ForEach(state.devicesByKind.filter { $0.ip != tv.ip }) { d in
+                            Button(state.chooserLabel(d, translate: { tr($0) })) { Task { await state.select(device: d) } }
+                        }
+                    }
+                    .menuStyle(.borderlessButton).fixedSize()
+                }
+                if busy { ProgressView().controlSize(.mini) }
+            }
+            .controlSize(.small).font(.system(size: 10.5, weight: .medium)).disabled(busy)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 5)
+    }
+
+    private func run(_ action: @escaping () async -> Void) {
+        busy = true
+        Task {
+            await action()
+            try? await Task.sleep(for: .seconds(2))
+            await state.checkOnline(force: true)
+            busy = false
+        }
     }
 }

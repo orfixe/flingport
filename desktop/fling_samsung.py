@@ -899,6 +899,11 @@ def _safe(work):
         return e
 
 
+def not_listed(apps, own) -> bool:
+    """A tile of the TV's own app (`own`: parse_tizen) whose id the TV's list, once read, doesn't have."""
+    return bool(own and apps and all(a[1] != own[0] for a in apps))
+
+
 def is_sv(d) -> bool:
     """A TV the Hub drives instead of the Android TV remote: a Samsung, an LG / Roku / Philips /
     Panasonic (fling_nettv), or a Miracast display (mirroring only)."""
@@ -1096,6 +1101,9 @@ class Hub(QObject):
     # ---- selection and the remote
     def select(self, d):
         self._clear()
+        # nobody pressed a key: a TV that doesn't answer is the dot's and the status line's to
+        # show, not an error line (_on_remote, _on_net)
+        self._quiet = True
         if (d or {}).get("ip") != self._apps_of:        # another TV: its apps are not the last one's
             self.apps, self._apps_of = [], (d or {}).get("ip")
         self._pause_next = True
@@ -1112,6 +1120,14 @@ class Hub(QObject):
                 self.net[d["kind"]].connect_to(d)
         self.state.changed.emit()
 
+    def link_up(self):
+        """The TV answers on the network again: a remote that is not connected connects now,
+        not at the next key press (its keys are hidden until then)."""
+        d = self.device
+        if d and not is_miracast(d) and self.remote.state in ("off", "error"):
+            self._reconnect()
+            self._quiet = True
+
     def _on_net(self, r, st):
         if r is not self._net():
             return
@@ -1121,7 +1137,7 @@ class Hub(QObject):
             self._say("Подтвердите на экране ТВ")
         elif st == "denied":
             self._say("ТВ не разрешил подключение")
-        elif st == "error":
+        elif st == "error" and not getattr(self, "_quiet", False):
             self._say("ТВ не отвечает — он выключен или в другой сети.")
         self.state.changed.emit()
 
@@ -1141,14 +1157,16 @@ class Hub(QObject):
         elif st == "denied":
             self._say("ТВ не разрешил подключение. В настройках ТВ: Общие → Диспетчер внешних устройств → "
                       "Диспетчер подключения устройств — разрешите Fling.")
-        elif st == "error":
+        elif st == "error" and not getattr(self, "_quiet", False):
             self._say("ТВ не отвечает — он выключен или в другой сети.")
         self.state.changed.emit()
 
     def _on_apps(self, apps):
         self.apps = apps
+        self.state.changed.emit()                   # the tiles made from this list
 
     def _reconnect(self):
+        self._quiet = False                             # asked for by a key, a tile, a link
         d = self.device
         r = self._net()
         if r is not None:
@@ -1162,6 +1180,7 @@ class Hub(QObject):
         d = self.device
         if not d or is_miracast(d):
             return
+        self._quiet = False                             # a key was pressed: no answer is said
         r = self._net()
         if r is not None:
             if code == WAKEUP or (code == 26 and r.state in ("off", "error")):
@@ -1184,6 +1203,7 @@ class Hub(QObject):
             self._pause_next = not self._pause_next
 
     def text(self, s: str):
+        self._quiet = False
         r = self._net()
         if r is not None:
             if s and not r.text(s):
@@ -1195,11 +1215,23 @@ class Hub(QObject):
     def tv_apps(self) -> list[tuple[str, str]]:
         """(name, tile link) of the apps the Samsung says it has, by name; [] until it answers."""
         d = self.device
+        r = self._net()
+        if r is not None:                           # an LG or a Roku: (name, id), the id opens it
+            return sorted(r.apps, key=lambda x: x[0].lower())
         if not d or d.get("kind") != "samsung":
             return []
-        if not self.apps and self.samsung.state == "ready":
+        if not self.apps and self.samsung.state == "ready" and time.monotonic() - getattr(self, "_apps_asked", 0) > 10:
+            self._apps_asked = time.monotonic()
             self.samsung.request_apps()             # asked once at connect; some sets answer late
         return sorted(((n, tizen_link(aid, typ)) for n, aid, typ in self.apps), key=lambda x: x[0].lower())
+
+    def lacks(self, link) -> bool:
+        """True only when the TV's own app list is read and has nothing this tile could open."""
+        r = self._net()
+        if r is not None:
+            find = {"roku": NT.roku_launch, "webos": NT.webos_launch}.get(r.kind)
+            return bool(find and r.apps and find(link, r.apps) is None)
+        return not_listed(self.apps, parse_tizen(link))
 
     def _app_for(self, link: str):
         low = (link or "").lower()
@@ -1213,12 +1245,16 @@ class Hub(QObject):
         return None, None
 
     def launch(self, link: str):
+        self._quiet = False
         r = self._net()
         if r is not None:
             if not r.launch(link):
                 self._reconnect()
             return
         own = parse_tizen(link)
+        if not_listed(getattr(self, "apps", ()), own):
+            self._say("Этого приложения нет на ТВ.")
+            return
         aid, typ = (None, None) if own else self._app_for(link)
         if own:                                     # a tile of the TV's own app: its id, as the TV gave it
             sent = self.samsung.launch(*own)
@@ -1238,6 +1274,7 @@ class Hub(QObject):
         d = self.device
         if not d:
             return
+        self._quiet = True                              # the connects while it wakes are not errors
         r = self._net()
         if r is not None:
             if d["kind"] == "viera":

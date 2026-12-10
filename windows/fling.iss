@@ -106,7 +106,7 @@ Name: "{usersendto}\{cm:SendToTv}"; Filename: "{app}\Fling.exe"; Parameters: "se
 [Registry]
 ; Start with Windows (Flingport's own tray switch writes the same value)
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Fling"; \
-  ValueData: """{app}\Fling.exe"" tray"; Tasks: autostart; Flags: uninsdeletevalue
+  ValueData: """{app}\Fling.exe"" tray --login"; Tasks: autostart; Flags: uninsdeletevalue
 ; Explorer: right-click an .apk -> Install on TV
 Root: HKCU; Subkey: "Software\Classes\SystemFileAssociations\.apk\shell\FlingInstallApk"; Tasks: apkmenu; \
   Flags: uninsdeletekey

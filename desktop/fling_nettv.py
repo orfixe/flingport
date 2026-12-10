@@ -463,6 +463,17 @@ def _ws_hello(ip: str, timeout: float = 2.5) -> bool:
     return False
 
 
+def says_webos(ssdp: str) -> bool:
+    """An SSDP answer's SERVER header names webOS / LG. The ST and USN lines don't count: some
+    devices answer any search and repeat its target."""
+    return any("webos" in s or "lge" in s for s in re.findall(r"(?m)^server:(.*)$", (ssdp or "").lower()))
+
+
+def _lg_made(xml: str) -> bool:
+    maker = (_tag(xml, "manufacturer") or "").lower()
+    return maker.startswith("lg") or "lge" in maker
+
+
 def identify(ip: str, hints: str = "", location: str = "") -> dict | None:
     """What kind of TV answers at this address: {ip, name, model, kind, …} or None. `hints`:
     what its SSDP answers said (lower case); `location`: its UPnP description, when one came."""
@@ -483,17 +494,21 @@ def identify(ip: str, hints: str = "", location: str = "") -> dict | None:
             i = viera_info(http("GET", f"http://{ip}:55000/nrc/ddd.xml", timeout=2.5).decode("utf-8", "replace"))
             if i:
                 return dict(i, ip=ip, kind="viera")
-        if (_open(ip, 3001) or _open(ip, 3000)) and ("lge" in hints or "webos" in hints or _ws_hello(ip)):
-            name, model = "LG webOS TV", "LG"
+        if (_open(ip, 3001) or _open(ip, 3000)) and not android_tv() and not _open(ip, 5555):
+            xml = ""
             if location.startswith("http://"):
                 try:
                     u = urllib.parse.urlparse(location)
                     xml = http("GET", f"http://{ip}:{u.port or 80}{u.path or '/'}", timeout=2.5).decode("utf-8", "replace")
-                    name = _tag(xml, "friendlyName") or name
-                    model = ("LG " + (_tag(xml, "modelNumber") or _tag(xml, "modelName"))).strip()
                 except Exception:
                     pass
-            return {"ip": ip, "name": name, "model": model, "kind": "webos"}
+            lg = _lg_made(xml)
+            if lg or says_webos(hints) or _ws_hello(ip):
+                name, model = "LG webOS TV", "LG"
+                if lg:                                  # another maker's description: not this TV's name
+                    name = _tag(xml, "friendlyName") or name
+                    model = ("LG " + (_tag(xml, "modelNumber") or _tag(xml, "modelName"))).strip()
+                return {"ip": ip, "name": name, "model": model, "kind": "webos"}
         k = kodi_identify(ip)
         if k and not android_tv():
             return k
@@ -597,7 +612,7 @@ def discover(timeout: float = 3.0, skip=()) -> list[dict]:
         had = seen.setdefault(ip, ["", ""])
         if len(had[0]) < 65536:
             had[0] += text.lower()
-        if loc and ("lge" in text.lower() or not had[1]):
+        if loc and (says_webos(text) or not had[1]):
             had[1] = loc.group(1)
     ips = [ip for ip in sorted(seen) if ip not in skip]
     if not ips:
@@ -1639,13 +1654,22 @@ def make_remotes(conf: dict, save) -> dict:
 
         def _loop(self):
             while True:
-                gen, fn, ok, at = self._q.get()
+                gen, fn, ok, at, *more = self._q.get()
+                again = bool(more and more[0])
                 if gen != self._gen:
                     continue                            # another TV was chosen meanwhile
                 if at is not None and time.monotonic() - at > STALE_PRESS:
                     continue                            # it waited behind a TV that didn't answer
                 try:
-                    fn()
+                    try:
+                        fn()
+                    except Refused:
+                        raise
+                    except Exception as e:
+                        if not again:
+                            raise
+                        print(f"{self.kind}: no answer, once more: {e!r}", flush=True)
+                        fn()
                     if ok:
                         self._result.emit(gen, "ready")
                 except Refused as e:
@@ -1653,7 +1677,17 @@ def make_remotes(conf: dict, save) -> dict:
                     self._result.emit(gen, ("say", "ТВ отклонил команду"))
                 except Exception as e:
                     print(f"{self.kind}: no answer: {e!r}", flush=True)
-                    self._result.emit(gen, "error")
+                    tv = self.tv
+                    # one request without an answer is not "the TV is off": ask it who it is
+                    if at is None or tv is None or gen != self._gen or not self._alive(tv):
+                        self._result.emit(gen, "error")
+
+        def _alive(self, tv) -> bool:
+            try:
+                self._hello(tv)
+                return True
+            except Exception:
+                return False
 
         def _on_result(self, gen, res):
             if gen != self._gen:
@@ -1663,12 +1697,13 @@ def make_remotes(conf: dict, save) -> dict:
             else:
                 self._set(res)
 
-        def _do(self, fn, ok=True, keep=False) -> bool:
+        def _do(self, fn, ok=True, keep=False, again=False) -> bool:
             """`keep`: run it however long it waited (the hello); a key press or a launch that
-            waited longer than STALE_PRESS is not what the person wants any more."""
+            waited longer than STALE_PRESS is not what the person wants any more. `again`: safe
+            to repeat (opening an app), so sent once more when the TV didn't answer."""
             if self.tv is None:
                 return False
-            self._q.put((self._gen, fn, ok, None if keep else time.monotonic()))
+            self._q.put((self._gen, fn, ok, None if keep else time.monotonic(), again or keep))
             return True
 
         def connect_to(self, tv: dict):
@@ -1700,9 +1735,9 @@ def make_remotes(conf: dict, save) -> dict:
             except Exception:
                 pass
 
-        def _post(self, path: str):
+        def _post(self, path: str, again=False):
             url = self._url(path)
-            return self._do(lambda: http("POST", url, ""))
+            return self._do(lambda: http("POST", url, ""), again=again)
 
         def key(self, code: int) -> bool:
             k = ROKU_KEYS.get(int(code))
@@ -1717,7 +1752,7 @@ def make_remotes(conf: dict, save) -> dict:
             if path is None:
                 self.said.emit("Этого приложения нет на ТВ.")
                 return True
-            return self._post(path)
+            return self._post(path, again=True)
 
         def play(self, url: str, title: str, mime: str):
             http("POST", self._url(roku_play(url, title, mime)), "")
@@ -1912,6 +1947,7 @@ def make_remotes(conf: dict, save) -> dict:
                 self._open_pointer(p.get("socketPath"))
             elif typ == "response" and id_ == "apps":
                 self.apps = webos_launch_points(p)
+                self.state_changed.emit(self.state)     # the tiles made from this list
             elif typ == "response" and id_ in ("net", "sw") and tv:
                 macs = webos_macs(p)
                 if macs and (id_ == "net" or not tv.get("mac")) and tv.get("mac") != macs[0]:
@@ -2109,6 +2145,9 @@ def _more_remotes(Remote, HttpRemote, conf: dict, save) -> list:
                 save()
                 self.connect_to(tv)
 
+        def _alive(self, tv) -> bool:
+            return kodi_probe(tv["ip"], int(tv.get("port") or KODI_PORTS[0]), self._auth(tv)) in ("pong", "auth")
+
         def _call(self, tv, method: str, params: dict | None = None):
             try:
                 return kodi_call(tv["ip"], int(tv.get("port") or KODI_PORTS[0]), method, params, self._auth(tv))
@@ -2137,7 +2176,7 @@ def _more_remotes(Remote, HttpRemote, conf: dict, save) -> list:
             if r is None:
                 self.said.emit("Этого приложения нет на ТВ.")
                 return True
-            return self._do(lambda: self._call(tv, *r)) if tv else False
+            return self._do(lambda: self._call(tv, *r), again=True) if tv else False
 
         def play(self, url: str, title: str, mime: str):
             tv = self.tv
