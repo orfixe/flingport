@@ -93,7 +93,7 @@ try {
       $zip = Join-Path $tmp 'Fling.app.zip'
       if ($LASTEXITCODE -eq 0 -and (Test-Path $zip)) {
         Copy-Item $zip $Rel -Force
-        # the Mac installer app (macos/build-installer.sh), from CI builds after 0.10.12
+        # the Mac installer app (macos/build-installer.sh), from CI builds since 0.11.1
         $inst = Join-Path $tmp 'Flingport-Installer-mac.zip'
         if (Test-Path $inst) { Copy-Item $inst $Rel -Force }
         Write-Host "    macOS: CI build of $($r.headSha.Substring(0,7)) (run $($r.databaseId))" -ForegroundColor Cyan
@@ -113,7 +113,7 @@ try {
       gh release download $MacFrom --repo orfixe/flingport --dir $Rel `
         --pattern Fling.app.zip --clobber
       if ($LASTEXITCODE -eq 0) {
-        # the Mac installer app, when that release has one (not before 0.10.13)
+        # the Mac installer app, when that release has one (not before 0.11.1)
         try { gh release download $MacFrom --repo orfixe/flingport --dir $Rel `
                 --pattern Flingport-Installer-mac.zip --clobber 2>$null } catch { }
         $global:LASTEXITCODE = 0
