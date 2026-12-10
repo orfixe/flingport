@@ -1982,14 +1982,16 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (h.equals(helperChecking)) return false;
         helperChecking = h;
         bg(() -> {
-            boolean there = false;
+            boolean there = false, said = false;
             try {
-                String out = sh(h, "pm path " + TvAgent.PKG + "; ls /data/local/tmp/fling-icons.dex 2>/dev/null");
-                there = out != null && (out.contains("package:") || out.contains("fling-icons.dex"));
+                String out = sh(h, "pm path " + TvAgent.PKG + "; ls /data/local/tmp/fling-icons.dex 2>/dev/null; echo " + Tiles.END);
+                said = out != null && out.contains(Tiles.END);
+                there = said && (out.contains("package:") || out.contains("fling-icons.dex"));
             } catch (Exception ignored) {}
-            final boolean found = there;
+            final boolean found = there, answered = said;
             main.post(() -> {
                 helperChecking = null;
+                if (!answered) return;                               // a lost answer is not "no helper": no question yet
                 if (found) {
                     prefs.edit().putString("tv_helper", "yes").apply();
                     fetchTileIcons(apps());
@@ -5382,6 +5384,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         linkCard.setAlpha(editLayout && linkHidden ? 0.5f : 1f);
         final boolean noAdb = on || own() != null;
         for (View v : adbOnly) v.setVisibility(noAdb ? View.GONE : View.VISIBLE);
+        if (own() != null && own().noApps()) appGrid.setVisibility(View.GONE);   // no apps to open on this TV: no "+" that can only fail
         irPad.setVisibility(on ? View.VISIBLE : View.GONE);
         if (!on) return;
         irPad.bind(host);
