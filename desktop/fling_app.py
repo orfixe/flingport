@@ -3188,7 +3188,7 @@ class State(QObject):
 
 EN_PHRASES = [  # longest first is applied automatically
     ("⏳  Связываюсь с ТВ…", "⏳  Contacting the TV…"),
-    (" Без звука", " Mute"), (" Громк +", " Vol +"), (" Громк −", " Vol −"),
+    (" Без звука", " Mute"), (" Громче", " Vol +"), (" Тише", " Vol −"),
     (" Клавиатура", " Keyboard"), (" Микрофон", " Mic"), ("Тема", "Theme"), ("Язык", "Language"),
     ("Нужно расширение Flingport в браузере", "Needs the Flingport browser extension"),
     ("Буфер обмена пуст", "Clipboard is empty"),
@@ -3310,7 +3310,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("1920 px · 30 к/с · 8 Мбит/с", "1920 px · 30 fps · 8 Mbit/s"),
     ("960 px · 60 к/с · 4 Мбит/с", "960 px · 60 fps · 4 Mbit/s"),
     ("960 px · 30 к/с · 2 Мбит/с", "960 px · 30 fps · 2 Mbit/s"),
-    ("авто", "auto"), ("1920 px · 30 к/с", "1920 px · 30 fps"), ("960 px · 60 к/с", "960 px · 60 fps"), ("960 px · 30 к/с", "960 px · 30 fps"),
+    ("1920 px · 30 к/с", "1920 px · 30 fps"), ("960 px · 60 к/с", "960 px · 60 fps"), ("960 px · 30 к/с", "960 px · 30 fps"),
     ("Если сеть не успевает, снижается до 960 px · 30 к/с", "If the network can't keep up, steps down to 960 px · 30 fps"),
     ("Чётче, но задержка больше", "More detail, slower response"),
     ("Самый быстрый отклик", "The quickest response"), ("Для медленной сети", "For a slow network"),
@@ -3386,8 +3386,8 @@ EN_PHRASES = [  # longest first is applied automatically
      "↑/↓ — история.",
      "Commands run in the TV's shell (adb shell). Type adb commands like logcat, install, pull as they are. "
      "↑/↓ — history."),
-    ("Эта команда может удалить данные, перезагрузить ТВ или разорвать связь ADB. Выполнить?",
-     "This command may delete data, restart the TV or cut the ADB link. Run it?"),
+    ("Эта команда может удалить данные, перезагрузить ТВ или разорвать связь ADB.",
+     "This command may delete data, restart the TV or cut the ADB link."),
     ("консоль всегда работает с выбранным ТВ: -s, connect, pair, kill-server и другие ключи adb здесь не нужны — "
      "подключение настраивается в «Подключение ТВ…».",
      "the console always works with the selected TV: -s, connect, pair, kill-server and other adb options "
@@ -3411,7 +3411,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("3. Вставьте путь (Ctrl+V — он уже скопирован) и нажмите «Выбор папки».",
      "3. Paste the path (Ctrl+V — it's already copied) and click “Select Folder”."),
     ("Или перетащите папку chrome из Проводника на страницу расширений.",
-     "Or just drag the chrome folder from Explorer onto the Extensions page."),
+     "Or drag the chrome folder from Explorer onto the Extensions page."),
     ("Нет модуля sounddevice для записи микрофона.", "The sounddevice module is missing for the microphone."),
     ("Микрофон недоступен: ", "Microphone unavailable: "),
     ("Снимок экрана ТВ: ", "TV screenshot: "),
@@ -3719,7 +3719,7 @@ EN_PHRASES += [   # the TV list by kind, and the switch suggestion
     ("Android TV и Google TV", "Android TV and Google TV"), ("Повтор экрана (Miracast)", "Screen mirroring (Miracast)"),
     ("«{a}» не в сети — переключиться на «{b}»", "“{a}” is offline — switch to “{b}”"),
     # ADB, the simple way
-    ("код из 6 цифр с экрана ТВ", "6-digit code from the TV screen"), ("Вручную: IP и порт…", "By hand: IP and port…"),
+    ("код из 6 цифр с экрана ТВ", "6-digit code from the TV screen"), ("Вручную: IP и порт…", "Manually: IP and port…"),
     ("Скрыть ручные поля", "Hide the manual fields"), ("сопряжения:", "pairing:"), ("порт", "port"),
     ("Обычно не нужно: Flingport находит порты сам. С ТВ: Беспроводная отладка → «IP-адрес и порт».",
      "Usually not needed: Flingport finds the ports itself. On the TV: Wireless debugging → “IP address & port”."),
@@ -3760,7 +3760,7 @@ EN_PHRASES += [   # keyboard captured strip
     ("Оформление", "Appearance"), ("Как в системе", "Match system"), ("Тёмное", "Dark"),
     ("Светлое", "Light"), ("Цвет акцента", "Accent colour"), ("Системный", "System"),
     ("Синий", "Blue"), ("Фиолетовый", "Purple"), ("Зелёный", "Green"), ("Оранжевый", "Orange"),
-    ("Отключить", "Release"), ("Захватить", "Capture"),
+    ("Отключить", "Disable"), ("Захватить", "Capture"),
     ("Настройки Flingport", "Flingport settings"), ("Настройки…", "Settings…"),
     ("О программе Flingport", "About Flingport"),
     ("Пока панель открыта, стрелки, Enter, Пробел, Backspace, Home и +/− управляют ТВ.\nEsc закрывает панель.\nЧтобы печатать в другой программе, нажмите «Отключить»: ТВ останется на кнопках панели. Flingport запомнит выбор.",
@@ -3867,8 +3867,9 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("Сведения о ТВ", "TV details"), ("Переподключить", "Reconnect"),
     ("Для разработчиков", "Developer options"), ("Перезагрузить ТВ…", "Reboot TV…"),
     ("Открыл «Для разработчиков» на ТВ", "Opened “Developer options” on the TV"),
-    ("Перезагрузить телевизор? Он выключится примерно на минуту, а то, что сейчас играет, остановится.",
-     "Reboot the TV? It goes dark for about a minute, and whatever is playing stops."),
+    ("Перезагрузить телевизор?", "Reboot the TV?"),
+    ("Он выключится примерно на минуту, а то, что сейчас играет, остановится.",
+     "It goes dark for about a minute, and whatever is playing stops."),
     ("Узнаю у ТВ…", "Asking the TV…"), ("ТВ не ответил на запрос сведений.", "The TV didn't answer the details request."),
     ("Модель", "Model"), ("Экран", "Screen"), ("Хранилище", "Storage"), ("Адрес", "Address"),
     ("свободно {free} из {total}", "{free} free of {total}"),
@@ -3882,10 +3883,10 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("Flingport не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».",
      "Flingport hasn't been tested on this TV; things may break. “Restore all” undoes any change."),
     ("Flingport только отключает приложения (pm disable-user): ничего не удаляет и не стирает данные. Отключается только то, что вы выберете.",
-     "Flingport only disables apps (pm disable-user) — it uninstalls nothing and wipes no data. It changes "
-     "nothing by itself: only what you choose."),
+     "Flingport only disables apps (pm disable-user) — it uninstalls nothing and wipes no data. Only what you choose "
+     "is disabled."),
     ("Проверить ТВ", "Check TV"), ("Вернуть всё", "Restore all"), ("Отключить выбранное", "Disable selected"),
-    ("Да, отключить", "Yes, disable"), ("Показать", "Show"),
+    ("Показать", "Show"),
     ("Безопасно", "Safe"), ("Осторожно", "Caution"), ("Для опытных", "Expert"),
     ("Реклама, промо, телеметрия и демо-режимы: то, чем вы пользуетесь, продолжит работать.",
      "Ads, promos, telemetry and demo modes: what you use keeps working."),
@@ -4409,6 +4410,39 @@ def primary_css(radius=BTN_R, pad="padding:0 16px;") -> str:
 
 def secondary_css(radius=BTN_R, pad="padding:0 14px;") -> str:
     return tonal_css(radius, pad)
+
+
+def confirm_first() -> bool:
+    """The confirming button before Cancel (Windows, KDE) or after it (GNOME, macOS): the order
+    QDialogButtonBox and QMessageBox use on this system."""
+    from PyQt6.QtWidgets import QDialogButtonBox
+    L = QDialogButtonBox.ButtonLayout
+    return QApplication.style().styleHint(QStyle.StyleHint.SH_DialogButtonLayout) in (
+        L.WinLayout.value, L.KdeLayout.value)
+
+
+def add_confirm(row, ok, cancel):
+    """A hand-made row's confirming button and Cancel, in the system's order."""
+    for b in (ok, cancel) if confirm_first() else (cancel, ok):
+        row.addWidget(b)
+
+
+def ask(parent, text, action, info="", risky=True, title="Flingport") -> bool:
+    """A question whose button names the action; Cancel is the default."""
+    from PyQt6.QtWidgets import QMessageBox
+    box = QMessageBox(parent)
+    box.setIcon(QMessageBox.Icon.Question)
+    box.setWindowTitle(title)
+    box.setText(text)
+    if info:
+        box.setInformativeText(info)
+    R_ = QMessageBox.ButtonRole
+    go = box.addButton(tr(action), R_.DestructiveRole if risky else R_.AcceptRole)
+    cancel = box.addButton(tr("Отмена"), R_.RejectRole)
+    box.setDefaultButton(cancel)
+    box.setEscapeButton(cancel)
+    box.exec()
+    return box.clickedButton() is go
 
 
 def field_css(radius=BTN_R) -> str:
@@ -4948,6 +4982,7 @@ class CornerBar(QWidget):
         self.gear.setStyleSheet(self.compact.styleSheet())
         self.gear.clicked.connect(lambda: open_settings(panel))
         for b in (self.help, self.gear, self.compact):
+            b.setFixedSize(26, 26)
             Wash(b, T.acc_a(0.2), 4)                    # hover fades in, as on the keys below
             lay.addWidget(b)
 
@@ -6874,7 +6909,7 @@ class LiveWindow(QWidget):
                      ("smooth", "960 px · 60 к/с · 4 Мбит/с", "Самый быстрый отклик"),
                      ("saver", "960 px · 30 к/с · 2 Мбит/с", "Для медленной сети"))
     # the short form in the line at the top
-    QUALITY_SHORT = {"auto": "авто", "clear": "1920 px · 30 к/с", "smooth": "960 px · 60 к/с", "saver": "960 px · 30 к/с"}
+    QUALITY_SHORT = {"auto": "Авто", "clear": "1920 px · 30 к/с", "smooth": "960 px · 60 к/с", "saver": "960 px · 30 к/с"}
 
     def _quality(self) -> str:
         q = self.state.conf.get("live_quality", "auto")
@@ -7595,9 +7630,8 @@ class AdbConsole(QWidget):
                 self._print("✗ " + tr(why) + "\n")
             return
         if args[0] in _ADB_RISKY_SUB or (args[0] in ("shell", "exec-out") and _ADB_RISKY.search(args[1])):
-            ok = QMessageBox.question(self, "Flingport", tr("Эта команда может удалить данные, перезагрузить ТВ "
-                                                        "или разорвать связь ADB. Выполнить?") + "\n\n" + text)
-            if ok != QMessageBox.StandardButton.Yes:
+            if not ask(self, tr("Эта команда может удалить данные, перезагрузить ТВ или разорвать связь ADB."),
+                       "Выполнить", text):
                 return
         if not self.hist or self.hist[-1] != text:
             self.hist = (self.hist + [text])[-self.MAX_HISTORY:]
@@ -7681,10 +7715,8 @@ def adb_tool(state: "State", action: str, parent=None):
     elif action == "console":
         open_adb_console(getattr(state, "_panel_ref", None) or parent or state, state)   # one console
     elif action == "reboot":
-        from PyQt6.QtWidgets import QMessageBox
-        ok = QMessageBox.question(parent, "Flingport", tr("Перезагрузить телевизор? Он выключится примерно на "
-                                                      "минуту, а то, что сейчас играет, остановится."))
-        if ok == QMessageBox.StandardButton.Yes:
+        if ask(parent, tr("Перезагрузить телевизор?"), "Перезагрузить",
+               tr("Он выключится примерно на минуту, а то, что сейчас играет, остановится.")):
             state.adb_action("reboot")
     else:
         state.adb_action(action)
@@ -8254,10 +8286,11 @@ class Panel(QWidget):
         il.addWidget(self.i_why_box)
         # no browser extension has ever talked to Flingport: one line with a link
         self.i_ext = QWidget()
-        eh = QHBoxLayout(self.i_ext); eh.setContentsMargins(14, 0, 14, 6); eh.setSpacing(6)
+        eh = QHBoxLayout(self.i_ext); eh.setContentsMargins(14, 0, 14, 0); eh.setSpacing(6)
         ext = QToolButton()                             # the title above already says what is missing
         ext.setText("Установить расширение…")
         ext.setFont(font(11))
+        ext.setFixedHeight(24)
         ext.setCursor(Qt.CursorShape.PointingHandCursor)
         ext.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         ext.setStyleSheet(f"QToolButton{{border:none;padding:0;color:{Theme.css(T.accent)};background:transparent}}")
@@ -8382,11 +8415,11 @@ class Panel(QWidget):
         rl.addWidget(self.r_vol_box)
         self.vol_keys = QWidget()
         vk = QHBoxLayout(self.vol_keys); vk.setContentsMargins(12, 8, 12, 4); vk.setSpacing(5)
-        vd = Pill("spk_minus", " Громк −", k("vol_down"), repeat=True)
+        vd = Pill("spk_minus", " Тише", k("vol_down"), repeat=True)
         vd.setToolTip("Громкость −  (− / [)")
         vm = Pill("spk_slash", " Без звука", k("mute"))
         vm.setToolTip("Без звука  (M)")
-        vu = Pill("spk_plus", " Громк +", k("vol_up"), repeat=True)
+        vu = Pill("spk_plus", " Громче", k("vol_up"), repeat=True)
         vu.setToolTip("Громкость +  (+ / ])")
         vk.addWidget(vd); vk.addWidget(vm); vk.addWidget(vu)
         rl.addWidget(self.vol_keys)
@@ -8465,6 +8498,7 @@ class Panel(QWidget):
         self.switch = QToolButton()
         self.switch.setText("Выбрать")
         self.switch.setFont(font(11))
+        self.switch.setFixedHeight(24)
         self.switch.setCursor(Qt.CursorShape.PointingHandCursor)
         self.switch.setStyleSheet(f"QToolButton{{border:none;color:{Theme.css(T.accent)};background:transparent}}"
                                   "QToolButton::menu-indicator{image:none}")

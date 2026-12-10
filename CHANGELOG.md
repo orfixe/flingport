@@ -23,6 +23,12 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - PC: one lost packet no longer shows the TV as not answering. The footer dot, the tray icon, its tooltip and the offer to switch to another TV change after two failed checks in a row, like the notification. Within a check a TV that said nothing is asked once more, and the second check comes 2 s after the first failed one: a TV that is really off shows within about 15 s with the panel open.
 - PC: at login Flingport starts after the other startup programs: it waits until the processor is calm (under 25 % for 4 s), at least 15 s and at most 2 minutes. Started by hand, it opens at once.
 - Linux: `fling <command>` passes all its arguments on, not only the first.
+- PC: in Flingport's own dialogs (scene, widget, key file password, theme bar) the confirming button and Cancel stand in the system's order: confirming first on Windows and KDE, Cancel first on GNOME.
+- PC: questions before a risky action (a risky ADB command, TV reboot, deleting a scene or a widget, forgetting keys) name the action on the button instead of Yes / No, and Cancel is the default.
+- PC: the row under the app tiles is called "Fling Agent on the TV" with "Install" and "Not needed"; Settings and the help named it differently.
+- PC: the panel's corner buttons, "Select", "Install the extension…" and the links under the tiles are larger targets (24–26 px).
+- PC: wording: "Тише" / "Громче" on the volume keys, "Отмена" and "Далее" on every dialog, texts that named a window or a list by another name, a few English phrases.
+- PC: the help lists the Settings pages by their real names and says "щелчок" as the rest of the interface does; the English help quotes buttons as they are labelled.
 
 ### Fixed
 - PC: the TV screen (LIVE, "TV screen in its own window") asked for just before another TV was chosen opened the last TV's picture. It is not started; a LIVE window that follows the TV gets the new TV's picture.

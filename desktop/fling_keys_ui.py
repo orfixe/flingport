@@ -44,13 +44,13 @@ PHRASES = [
     ("Файл с ключами ТВ повреждён. Он не тронут.", "The file with the TV keys is damaged. It is untouched."),
     ("Ключи ТВ сохранила более новая версия Flingport. Обновите Flingport — файл не тронут.",
      "A newer version of Flingport saved the TV keys. Update Flingport; the file is untouched."),
-    ("Пароль не подходит, или файл изменён.", "The passphrase doesn't fit, or the file was changed."),
+    ("Пароль не подходит, или файл изменён.", "Wrong passphrase, or the file was changed."),
     ("Это не файл ключей Flingport, или он повреждён.", "This isn't a Flingport key file, or it is damaged."),
     ("Файл сделан более новой версией Flingport. Обновите Flingport.",
      "A newer version of Flingport made this file. Update Flingport."),
     ("Файл слишком большой для файла ключей.", "The file is too big for a key file."),
     ("Нужно не меньше 8 символов.", "At least 8 characters are needed."),
-    ("Пароли не совпадают.", "The passphrases differ."),
+    ("Пароли не совпадают.", "The passphrases don't match."),
     ("пульт Android TV", "Android TV remote"), ("разрешение Samsung", "Samsung permission"),
     ("разрешение LG", "LG permission"), ("ТВ больше не принимает этот ключ", "the TV no longer accepts this key"),
     ("Телевизоры", "TVs"),
@@ -92,7 +92,7 @@ PHRASES = [
     ("Пароль для файла", "Passphrase for the file"), ("Пароль файла", "The file's passphrase"),
     ("Пароль, не меньше 8 символов", "Passphrase, at least 8 characters"), ("Ещё раз", "Once more"),
     ("Восстановить забытый пароль нельзя.", "A forgotten passphrase can't be recovered."),
-    ("Дальше", "Next"), ("Ключи Flingport", "Flingport keys"),
+    ("Далее", "Next"), ("Забыть", "Forget"), ("Начать заново", "Start over"), ("Ключи Flingport", "Flingport keys"),
     ("Ключи сохранены в файл.", "The keys are saved to the file."),
     ("Не удалось сохранить: ", "Couldn't save: "), ("Не удалось прочитать файл: ", "Couldn't read the file: "),
     ("Добавлено ключей: ", "Keys added: "), ("Все ключи из файла уже есть.", "All keys from the file are here already."),
@@ -152,10 +152,9 @@ class PassDialog(QDialog):
         v.addWidget(self.err)
         row = QHBoxLayout()
         row.addStretch(1)
-        row.addWidget(S.button("Отменить", self.reject))
-        ok = S.button("Дальше", self._check, primary=True)
+        ok = S.button("Далее", self._check, primary=True)
         ok.setDefault(True)
-        row.addWidget(ok)
+        F.add_confirm(row, ok, S.button("Отмена", self.reject))
         v.addLayout(row)
 
     def _check(self):
@@ -299,15 +298,14 @@ class KeysPage:
         self.said.setStyleSheet(f"color:{self.F.Theme.css(T.red if bad else T.fg_a(0.6))};background:transparent")
         self.said.show()
 
-    def _ask(self, title: str, text: str) -> bool:
-        tr, B = self.F.tr, QMessageBox.StandardButton
-        return QMessageBox.question(self.win, "Flingport", tr(title) + "\n\n" + tr(text), B.Yes | B.Cancel,
-                                    B.Cancel) == B.Yes
+    def _ask(self, title: str, text: str, action: str) -> bool:
+        tr = self.F.tr
+        return self.F.ask(self.win, tr(title), action, tr(text))
 
     # ---- forget
     def _forget(self, rec):
         if not self._ask("Забыть этот телевизор?",
-                         "Чтобы снова управлять им, нужно будет связать Flingport с ТВ заново."):
+                         "Чтобы снова управлять им, нужно будет связать Flingport с ТВ заново.", "Забыть"):
             return
         KV.forget_old(self.F.DATA, self.state.conf, rec)          # before the record is emptied
         KV.VAULT.forget(rec)
@@ -318,7 +316,7 @@ class KeysPage:
         if self._ask("Забыть ключи ADB, которые хранит Flingport?",
                      "Телевизоры, которые разрешили только их, снова спросят «Разрешить отладку?». Общий ключ этого "
                      "компьютера остаётся. Чтобы его отозвать, на ТВ: Для разработчиков → «Отозвать доступ для "
-                     "отладки»."):
+                     "отладки».", "Забыть"):
             KV.ADB.forget()
             _restart_sessions(self.F, self.state, adb=True)
             self.refresh()
@@ -333,7 +331,7 @@ class KeysPage:
     def _start_over(self) -> bool:
         if not self._ask("Начать с пустого списка ключей?",
                          "Старый файл останется рядом под другим именем. Телевизоры нужно будет связать заново или "
-                         "взять ключи из файла экспорта."):
+                         "взять ключи из файла экспорта.", "Начать заново"):
             return False
         try:
             KV.VAULT.start_over()
@@ -421,7 +419,7 @@ class KeysPage:
                              + tr("Если телевизор сейчас работает с Flingport, оставьте свои."))
         keep = m.addButton(tr("Оставить мои"), QMessageBox.ButtonRole.AcceptRole)
         swap = m.addButton(tr("Заменить"), QMessageBox.ButtonRole.DestructiveRole)
-        m.addButton(tr("Отменить"), QMessageBox.ButtonRole.RejectRole)
+        m.addButton(tr("Отмена"), QMessageBox.ButtonRole.RejectRole)
         m.setDefaultButton(keep)
         m.exec()
         return {id(keep): False, id(swap): True}.get(id(m.clickedButton()))
