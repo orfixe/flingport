@@ -1,4 +1,5 @@
 import AppKit
+import IOKit.ps
 import SwiftUI
 import Combine
 import FlingKit
@@ -18,6 +19,11 @@ final class StatusItemController: NSObject {
     private var seenChecks = 0
     private var shownLook: MenuBarLogo.Look?
     private var ticks = 0
+    /// Port: the "signal" animation of the logo (as the PC tray): on while the TV is looked
+    /// for and while casting, two runs on every change; ends only after a whole run.
+    private var animTimer: Timer?
+    private var frame = 0
+    private var runsLeft = 0
 
     init(state: AppState) {
         self.state = state
@@ -48,7 +54,7 @@ final class StatusItemController: NSObject {
         // Port: Settings → Animations and the system's "Reduce motion", also while the panel is open
         Motion.shared.objectWillChange
             .receive(on: RunLoop.main)
-            .sink { [weak self] in self?.popover.animates = Motion.shared.on }
+            .sink { [weak self] in self?.popover.animates = Motion.shared.on; self?.animate() }
             .store(in: &cancellables)
         popover.animates = Motion.shared.on
 
@@ -120,14 +126,55 @@ final class StatusItemController: NSObject {
             }
         }
         let look = MenuBarLogo.look(state, link: linkWatch.link)
-        if look != shownLook, let button = statusItem.button {
+        if look != shownLook {
+            let first = shownLook == nil
             shownLook = look
-            button.image = MenuBarLogo.image(look)
+            if !first { runsLeft = 2 }
+            animate()
         }
         let name = state.selectedDevice?.name
         statusItem.button?.toolTip = name.map {
             trf("Flingport — {name}", ["name": linkWatch.link == .down ? trf("{name} · not reachable", ["name": $0]) : $0])
         } ?? "Flingport"
+    }
+
+    /// Not with Settings → Animations off / "Reduce motion", nor on battery.
+    private var mayAnimate: Bool {
+        guard Motion.shared.on else { return false }
+        let source = IOPSGetProvidingPowerSourceType(IOPSCopyPowerSourcesInfo()?.takeRetainedValue())?.takeUnretainedValue() as String?
+        return source != kIOPSBatteryPowerValue
+    }
+
+    private var keepsAnimating: Bool { shownLook == .unchecked || shownLook == .casting }
+
+    private func animate() {
+        guard let look = shownLook else { return }
+        guard mayAnimate, keepsAnimating || runsLeft > 0 else {
+            animTimer?.invalidate(); animTimer = nil; frame = 0; runsLeft = 0
+            statusItem.button?.image = MenuBarLogo.image(look)
+            return
+        }
+        guard animTimer == nil else { return }       // running: picks up the new look on its next frame
+        frame = 0
+        statusItem.button?.image = MenuBarLogo.image(look, frame: 0)
+        animTimer = Timer.scheduledTimer(withTimeInterval: 0.24, repeats: true) { [weak self] _ in
+            Task { @MainActor in self?.nextFrame() }
+        }
+    }
+
+    private func nextFrame() {
+        guard let look = shownLook else { return }
+        frame += 1
+        if frame == MenuBarLogo.frames {             // a whole run is over
+            frame = 0
+            if runsLeft > 0 { runsLeft -= 1 }
+            if !mayAnimate || (!keepsAnimating && runsLeft == 0) {
+                animTimer?.invalidate(); animTimer = nil
+                statusItem.button?.image = MenuBarLogo.image(look)
+                return
+            }
+        }
+        statusItem.button?.image = MenuBarLogo.image(look, frame: frame)
     }
 
     @objc private func handleClick(_ sender: NSStatusBarButton) {
