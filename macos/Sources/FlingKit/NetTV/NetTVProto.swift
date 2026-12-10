@@ -368,6 +368,17 @@ public enum NetTVProto {
         return (tls, port, rest)
     }
 
+    /// The usual ids of the catalog apps (by catalog name) on an LG and a Roku: the TV's list
+    /// entry with such an id is that app (FavoriteApps.catalogTiles).
+    public static let webosKnownIDs: [String: String] = [
+        "YouTube": webosYouTube, "Netflix": "netflix", "Prime Video": "amazon",
+        "Disney+": "com.disney.disneyplus-prod", "Spotify": "spotify-beehive", "Plex": "cdp-30",
+    ]
+    public static let rokuKnownIDs: [String: String] = [
+        "YouTube": "837", "Netflix": "12", "Prime Video": "13", "Disney+": "291097",
+        "Spotify": "22297", "Plex": "13535", "Tubi": "41468",
+    ]
+
     private static let webosApps: [(String, String, String)] = [
         ("netflix", "netflix", "netflix"), ("primevideo", "amazon", "amazon"), ("amazon", "amazon", "amazon"),
         ("disney", "disney", "com.disney.disneyplus-prod"), ("spotify", "spotify", "spotify-beehive"),

@@ -95,6 +95,7 @@ enum RemoteRU {
     static let patterns: [(NSRegularExpression, String)] = [
         (#"^(\d+) min$"#, "$1 мин"),
         (#"^(\d+) s$"#, "$1 с"),
+        (#"^The TV didn't open (.+)\.$"#, "ТВ не открыл $1."),         // a tile (FavoriteApps.didntOpen)
         (#"^Scene “(.+)”: the TV doesn't report its volume — step skipped\.$"#,
          "Сцена «$1»: ТВ не сообщает громкость — шаг пропущен."),
         (#"^Scene “(.+)” didn't run: TV “(.+)” wasn't found\.$"#,

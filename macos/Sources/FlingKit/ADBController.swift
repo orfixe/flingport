@@ -89,6 +89,18 @@ public final class ADBController: ObservableObject {
         return (c, ip)
     }
 
+    /// Port: is this app on the TV at `tv`? Asked once (`pm path`, 5 s); unknown without ADB to
+    /// that TV, on a timeout or an error (FavoriteApps.presence).
+    public func presence(of package: String, tv: String?) async -> FavoriteApps.Presence {
+        guard let cc = connectedClient, cc.ip == tv, let cmd = FavoriteApps.pmPathCommand(package) else { return .unknown }
+        let c = cc.client, ip = cc.ip
+        let out = await Task.detached(priority: .userInitiated) { () -> String? in
+            guard let r = try? c.shell(ip, cmd, timeout: 5), !r.timedOut else { return nil }
+            return r.stdout
+        }.value
+        return FavoriteApps.presence(pmPath: out)
+    }
+
     // MARK: - which TV
 
     /// The panel's TV changed: forget the other TV's link state.

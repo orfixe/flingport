@@ -21,6 +21,10 @@ enum ADBGlue {
         adb.artworkLookup = { title, artist in await youtubeLookup(title: title, artist: artist) }
         // typing without the paired remote: over ADB, any alphabet (Flingport's keyboard on the TV)
         state.adbTypeText = { text in await adb.typeText(text) }
+        // a tile that didn't open: the TV says exactly whether the app is there (`pm path`)
+        RemoteExtrasController.of(state).packagePresence = { [weak state] pkg in
+            await adb.presence(of: pkg, tv: state?.selectedDevice?.ip)
+        }
         // a box on HDMI-CEC: what it does with its volume keys, as the box itself says
         adb.onCECVolume = { [weak state] ip, cec in state?.gotCECVolume(host: ip, cec) }
         state.$selectedDevice

@@ -140,17 +140,106 @@ public enum FavoriteApps {
         Set(TVApp.catalog.filter { !$0.link.hasPrefix("http") && !$0.link.hasPrefix("market:") }.map(\.package))
     }
 
-    public static func shown(saved: [FavoriteApp]?, installed: Set<String>?, seen: Set<String> = []) -> [FavoriteApp] {
+    /// `fromTV`: on a Samsung, LG or Roku, the tiles made from the TV's own app list
+    /// (`catalogTiles`); nil on other TVs. `missing`: packages the TV said exactly it hasn't
+    /// (`presence(pmPath:)`), hidden until the TV lists them again.
+    public static func shown(saved: [FavoriteApp]?, installed: Set<String>?, seen: Set<String> = [],
+                             fromTV: [FavoriteApp]? = nil, missing: Set<String> = []) -> [FavoriteApp] {
+        let gone = missing.subtracting(installed ?? [])
+        func kept(_ apps: [FavoriteApp]) -> [FavoriteApp] {
+            gone.isEmpty ? apps : apps.filter { $0.package.isEmpty || !gone.contains($0.package) }
+        }
         let whole = installed.flatMap { $0.count >= wholeList ? $0 : nil }
         if let saved {
-            guard let whole else { return saved }
-            return saved.filter { $0.package.isEmpty || whole.contains($0.package) }
+            guard let whole else { return kept(saved) }
+            return kept(saved.filter { $0.package.isEmpty || whole.contains($0.package) })
         }
+        if let fromTV { return fromTV }
         if let installed {
-            return defaults.filter { installed.contains($0.package) }
+            return kept(defaults.filter { installed.contains($0.package) })
         }
         let open = remoteOpens
-        return defaults.filter { seen.contains($0.package) && open.contains($0.package) }
+        return kept(defaults.filter { seen.contains($0.package) && open.contains($0.package) })
+    }
+
+    // MARK: Samsung, LG, Roku: the TV's own app list
+
+    /// Other names TVs give the catalog apps, squeezed (`squeezed`). Whole names only:
+    /// "YouTube Kids" is not YouTube.
+    static let aliases: [String: Set<String>] = [
+        "Prime Video": ["amazonprimevideo", "amazonprime"],
+        "Disney+": ["disney"],
+        "Apple TV": ["appletvplus"],
+        "Tubi": ["tubitv"],
+        "Spotify": ["spotifymusic"],
+    ]
+
+    /// "Disney+" → "disneyplus", "Prime Video" → "primevideo".
+    static func squeezed(_ name: String) -> String {
+        String(name.lowercased().replacingOccurrences(of: "+", with: "plus").filter { $0.isLetter || $0.isNumber })
+    }
+
+    /// The TV's own id of an entry of its list: a Samsung's Tizen id, else the link (LG, Roku ids).
+    public static func ownID(_ app: FavoriteApp) -> String { TizenLink(app.link)?.id ?? app.link }
+
+    /// The catalog app an entry of the TV's own list is: by the TV's id for it (`knownIDs`,
+    /// catalog name → id), else by its whole name; nil for any other app.
+    public static func catalogApp(_ own: FavoriteApp, knownIDs: [String: String] = [:]) -> TVApp? {
+        let id = ownID(own), name = squeezed(own.name)
+        return TVApp.catalog.first { knownIDs[$0.name] == id }
+            ?? TVApp.catalog.first { (aliases[$0.name] ?? []).union([squeezed($0.name)]).contains(name) }
+    }
+
+    /// Port (Samsung, LG, Roku): the tiles while the person has no set of their own — the known
+    /// catalog apps the TV lists, as the TV's own entries, in the catalog's order. The rest of the
+    /// list is offered in "+".
+    public static func catalogTiles(fromTV own: [FavoriteApp], knownIDs: [String: String] = [:]) -> [FavoriteApp] {
+        var out: [FavoriteApp] = []
+        for app in TVApp.catalog {
+            guard let hit = own.first(where: { catalogApp($0, knownIDs: knownIDs) == app }),
+                  !out.contains(where: { $0.id == hit.id }) else { continue }
+            out.append(hit)
+        }
+        return Array(out.prefix(maxCount))
+    }
+
+    // MARK: Android TV: is the app on the TV? (ADB)
+
+    public enum Presence: Equatable, Sendable { case installed, missing, unknown }
+
+    static let pmEnd = "__END__"
+
+    /// What is asked over ADB; nil for anything that isn't a package name.
+    public static func pmPathCommand(_ package: String) -> String? {
+        isPackageName(package) ? "pm path \(package); echo \(pmEnd)" : nil
+    }
+
+    /// The answer to `pmPathCommand`. Missing only when the TV answered in full (the end marker)
+    /// with nothing before it; a `package:` line: installed; anything else (no answer, a cut one,
+    /// an error line) is unknown and changes nothing.
+    public static func presence(pmPath out: String?) -> Presence {
+        guard let out else { return .unknown }
+        let lines = out.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+        guard let end = lines.firstIndex(of: pmEnd) else { return .unknown }
+        let before = lines[..<end].filter { !$0.isEmpty }
+        if before.contains(where: { $0.hasPrefix("package:") }) { return .installed }
+        return before.isEmpty ? .missing : .unknown
+    }
+
+    /// The line when a tile's app didn't open and the TV didn't say it hasn't it.
+    public static func didntOpen(_ name: String) -> String { "The TV didn't open \(name)." }
+
+    private static func missingKey(_ tv: String) -> String { "missingApps." + tv }
+
+    /// Packages the TV said it hasn't, per TV: their tiles are hidden, not deleted.
+    public static func missing(tv: String, from store: UserDefaults = .standard) -> Set<String> {
+        Set(store.stringArray(forKey: missingKey(tv)) ?? [])
+    }
+
+    public static func setMissing(_ package: String, _ gone: Bool, tv: String, in store: UserDefaults = .standard) {
+        var all = missing(tv: tv, from: store)
+        guard gone ? all.insert(package).inserted : all.remove(package) != nil else { return }
+        if all.isEmpty { store.removeObject(forKey: missingKey(tv)) } else { store.set(all.sorted(), forKey: missingKey(tv)) }
     }
 
     private static func seenKey(_ tv: String) -> String { "seenApps." + tv }
