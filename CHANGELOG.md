@@ -12,7 +12,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Added
 - PC: the tray icon shows whether the chosen TV answers: grey after the start until the first check, blue when it answers, grey with a red dot when it doesn't. The tooltip says so too.
+- PC: the logo in the tray moves: a signal runs from the dots to the TV while the TV is being looked for after the start and while something is cast, and twice when the link changes. Still with animations off (Settings → Appearance) and on battery.
 - PC: once, after the first start at login, Flingport asks whether to keep starting at login.
+- PC: a notification when the chosen TV stops answering (two failed checks in a row) or answers again. Nothing is shown for the first check after the start. Switch: Settings → General → "Notify about the TV link", on by default.
 
 ### Changed
 - PC: at login Flingport starts after the other startup programs: it waits until the processor is calm (under 25 % for 4 s), at least 15 s and at most 2 minutes. Started by hand, it opens at once.
