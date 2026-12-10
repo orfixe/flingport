@@ -18,6 +18,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - PC: the logo in the tray moves: a signal runs from the dots to the TV while the TV is being looked for after the start and while something is cast, and twice when the link changes. Still with animations off (Settings → Appearance) and on battery.
 - PC: once, after the first start at login, Flingport asks whether to keep starting at login.
 - PC: a notification when the chosen TV stops answering (two failed checks in a row) or answers again. Nothing is shown for the first check after the start. Switch: Settings → General → "Notify about the TV link", on by default.
+- macOS: notifications when the chosen TV stops answering and when it answers again. They can be turned off in Settings → General.
+- macOS: for a TV that doesn't answer, the panel offers Wake, Check again and Other TV. Wake needs the TV's network address (MAC); Flingport reads it from the TV over ADB.
+- macOS: "Keep the link with a sleeping TV" (Settings → General, on), as on the PC: over ADB the box is told not to turn its network off in standby, so the remote and Wake keep working.
 
 ### Changed
 - Android: the APK from GitHub is signed with the release key only. Until 0.10.12 it also carried the old key, whose certificate is named "Android Debug", for Android 8. On Android 9 and newer this version installs over the one you have. On Android 8 it does not: uninstall Flingport and install it again (the TVs have to be paired again).
@@ -37,6 +40,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: small keys (back, settings, the keys beside the TV's name, mute, previous / next, a segmented switch) take touches from a 48 dp area; they look the same. App tiles are 48 dp high at the medium size. The "✕" on a tile while arranging has a 40 dp area instead of 18 dp. Menu rows and the buttons of the message bar are 48 dp high.
 - Android: "Default" under the tiles can be undone with "Restore".
 - Android: the arrows of the remote and the back key of the TV list and of the IR screens have names for a screen reader.
+- macOS: the panel is its own window under the menu-bar icon and never taller than the screen. Widgets sit beside the remote. Rare actions (connecting a TV, files, slideshow, tools) are in the "⋯" menu.
+- macOS: the menu-bar icon is the Flingport logo, as in the Windows tray. A green dot means the chosen TV answers or a video is playing; a red dot means it doesn't answer. While the TV is checked or a video plays, the logo shows a "signal" animation (not on battery or with Reduce motion).
+- macOS: "The TV doesn't answer" is shown only after two failed checks in a row, as on the PC and Android.
+- macOS: app tiles are made only for apps the TV itself named, as on the PC and Android. A tile you added is hidden only when the TV's whole app list doesn't have it.
+- macOS: the keyboard on the TV is updated when an older version is there. A copy from another Flingport signed with another key is replaced.
 
 ### Fixed
 - PC: the TV screen (LIVE, "TV screen in its own window") asked for just before another TV was chosen opened the last TV's picture. It is not started; a LIVE window that follows the TV gets the new TV's picture.
@@ -59,6 +67,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the phone took Fling Agent 0.9.0 on the TV for the current one and did not update it to 0.10.0.
 - PC: the TV keyboard on the TV is updated when it is older than the one Flingport carries. One signed with another key (a build of your own, a release before 0.8.10) is replaced instead of failing with adb's error.
 - Android: a newer TV keyboard put on the TV by another Flingport stays, and typing works; the phone used to stop with "version downgrade".
+- macOS: after the panel closed because you clicked elsewhere, the first click on the icon didn't open it.
+- macOS: when the TV answers again, its remote connects at once instead of after up to 30 s. "Pair with TV" is no longer offered for a Chromecast or a speaker. An ADB link that worked survives two missed checks.
 
 ## [0.10.12] - 2026-12-09
 

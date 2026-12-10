@@ -12,42 +12,86 @@ struct PanelView: View {
     @ObservedObject private var portSettings = PortSettings.shared
     /// Port: Settings → Panel (block order, hidden blocks; PanelLayoutUI.swift).
     @ObservedObject private var layoutStore = PanelLayoutStore.shared
+    /// Port: widgets go in a column beside the remote, as high as it (FlingPanel.swift).
+    @ObservedObject private var widgets = WidgetCenter.shared
+    @State private var mainHeight: CGFloat = 600
+    @ObservedObject private var column = WidgetColumn.shared
+    @ObservedObject private var adb = ADBGlue.shared
 
     var body: some View {
+        HStack(alignment: .top, spacing: 0) {
+            main
+                .frame(width: 340)
+                .background(GeometryReader { g in
+                    Color.clear.onChange(of: g.size.height, initial: true) { _, h in mainHeight = h }
+                })
+            if widgetColumn {
+                Rectangle().fill(Color.primary.opacity(0.08)).frame(width: 1, height: mainHeight)
+                WidgetCards(height: mainHeight, playing: sideTop).frame(width: 320)
+            }
+        }
+        // Probing spawns osascript per browser — never on the main actor.
+        .task { await recheckPermissions() }
+    }
+
+    /// The column with widgets and what plays on the TV; "Hide the widget column" puts the latter
+    /// back on the remote's page.
+    private var widgetColumn: Bool {
+        missingGrants.isEmpty && !column.hidden
+            && ((!widgets.shown.isEmpty && layoutStore.layout.shows("widgets")) || adb.nowPlaying.isLive || castInColumn)
+            && { if case .setupNeeded = state.panel { return false }; return true }()
+    }
+
+    /// Port: browser tabs and casting go beside the remote, so its page is the remote only.
+    private var castInColumn: Bool {
+        guard layoutStore.layout.shows("cast") else { return false }
+        if case .casting = state.panel { return true }
+        return portSettings.showTabs
+    }
+
+    /// The column's top: what plays on the TV, then browser tabs / casting.
+    private var sideTop: AnyView? {
+        let playing = adb.nowPlaying.isLive
+        guard playing || castInColumn else { return nil }
+        return AnyView(VStack(alignment: .leading, spacing: 0) {
+            if playing { ADBNowPlayingCard(np: adb.nowPlaying) }
+            if castInColumn { castSection.padding(.vertical, 4) }
+        })
+    }
+
+    private var main: some View {
         VStack(alignment: .leading, spacing: 0) {
             if missingGrants.isEmpty {
                 if case .setupNeeded = state.panel {
                     setup
                 } else {
+                    PanelHeader(state: state)     // port: LIVE, menu, Settings (PanelHeader.swift)
                     let lay = layoutStore.layout
                     ForEach(lay.parts.filter(lay.shows), id: \.self) { part($0) }
-                    ADBSection(adb: ADBGlue.shared, state: state)   // port: ADB (ADBView.swift)
+                    // port: what ADB sees playing; connecting is in "Connect TV…" (PanelHeader.swift)
+                    if !widgetColumn { ADBPlayingInPanel(adb: ADBGlue.shared) }   // else in the column
                     if state.isSamsungSelected { SamsungRows(state: state) }   // port: Smart View
                     if state.isNetTVSelected { NetTVRows(state: state) }       // port: LG / Roku / Philips / Panasonic
                     TVStatusLine(state: state)    // port: the error with its fix in place (TVStatusUI.swift)
                     Separator()
-                    LiveRows(state: state)        // port: TV screen (scrcpy), LiveUI.swift
-                    Separator()
-                    housekeeping
                     DeviceFooter(state: state)    // always the last row
                 }
             } else {
                 OnboardingView(missing: missingGrants) { await recheckPermissions() }
             }
         }
-        .frame(width: 340)
-        // Probing spawns osascript per browser — never on the main actor.
-        .task { await recheckPermissions() }
     }
 
     /// Port: the parts of the panel that Settings → Panel layout orders.
     @ViewBuilder private func part(_ id: String) -> some View {
         switch id {
         case "cast":
-            castSection
-            Separator()
+            if !widgetColumn {              // else in the column beside (sideTop)
+                castSection
+                Separator()
+            }
         case "widgets":
-            WidgetCards()                 // port: MagicMirror² modules (WidgetsUI.swift); nothing until one is added
+            EmptyView()                   // port: in their own column (body, WidgetsUI.swift)
         default:
             RemoteView(state: state)
             Separator()
@@ -141,9 +185,6 @@ struct PanelView: View {
             }
             }   // port: showTabs
 
-            MenuRow(title: "Cast clipboard URL", icon: "doc.on.clipboard") {
-                Task { await PortServices.shared.castClipboard() }   // port: files, ?t= start
-            }
             PortPanelRows(state: state)   // port: other browsers, files, slideshow, queue
 
             // Paired idle gets TV volume keys in the TV section instead; two
@@ -153,19 +194,6 @@ struct PanelView: View {
                 Separator()
                 VolumeRow(state: state)
             }
-        }
-    }
-
-    /// Sits above the device footer, which is always the last row.
-    private var housekeeping: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            MenuRow(title: LoginItem.isEnabled ? "✓ Open at Login" : "Open at Login") {
-                LoginItem.toggle()
-            }
-            LanguageRow()   // port: English | Русский
-            MenuRow(title: "Settings…", shortcut: "⌘,") { PortServices.shared.openSettings() }   // port
-            MenuRow(title: "Quit Flingport", shortcut: "⌘Q") { NSApp.terminate(nil) }
-            Separator()
         }
     }
 
@@ -242,5 +270,13 @@ struct PanelView: View {
     private var host: String {
         guard let raw = state.tab?.url, let h = URL(string: raw)?.host else { return "—" }
         return h.replacingOccurrences(of: "www.", with: "")
+    }
+}
+
+/// Port: the "On the TV" card ADB reads, without the connection rows.
+private struct ADBPlayingInPanel: View {
+    @ObservedObject var adb: ADBController
+    var body: some View {
+        if adb.nowPlaying.isLive { ADBNowPlayingCard(np: adb.nowPlaying) }
     }
 }
