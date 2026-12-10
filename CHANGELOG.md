@@ -10,6 +10,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Fixed
+- Android: the phone took Fling Agent 0.9.0 on the TV for the current one and did not update it to 0.10.0.
+- PC: the TV keyboard on the TV is updated when it is older than the one Flingport carries. One signed with another key (a build of your own, a release before 0.8.10) is replaced instead of failing with adb's error.
+- Android: a newer TV keyboard put on the TV by another Flingport stays, and typing works; the phone used to stop with "version downgrade".
+
 ## [0.10.12] - 2026-12-09
 
 Not tried on a real TV or a live Mac: it was checked with tests.

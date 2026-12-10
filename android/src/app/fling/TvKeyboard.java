@@ -164,8 +164,9 @@ final class TvKeyboard {
                 s.run("pm uninstall " + PKG, 20000);               // built with another key: fresh install
                 out = s.run("pm install " + APK, 60000);
             }
-            if (!out.contains("Success")) throw new java.io.IOException(out.trim());
-            s.run("echo " + sum + " > " + APK + ".sha", 5000);
+            boolean newer = out.contains("INSTALL_FAILED_VERSION_DOWNGRADE");   // another Flingport's newer build: it stays
+            if (!out.contains("Success") && !newer) throw new java.io.IOException(out.trim());
+            if (!newer) s.run("echo " + sum + " > " + APK + ".sha", 5000);
             for (int i = 0; i < 20; i++) {                          // the TV lists a new keyboard a moment later
                 if (s.run("ime list -a -s", 5000).contains(ID)) break;
                 Thread.sleep(500);
