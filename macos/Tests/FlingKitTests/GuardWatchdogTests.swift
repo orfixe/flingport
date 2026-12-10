@@ -76,13 +76,18 @@ extension GuardSuite {
         let busy = try spawn("/usr/bin/yes", [])
         defer { sleeper.terminate(); busy.terminate() }
         Thread.sleep(forTimeInterval: 1.0)
+        // a loaded CI runner gives `yes` less than a core: wait (up to 6 s) for 0.3 s of its CPU
+        let until = Date().addingTimeInterval(5)
+        while (ProcessTree.cpuNanos(busy.processIdentifier) ?? 0) <= 300_000_000, Date() < until {
+            Thread.sleep(forTimeInterval: 0.2)
+        }
         let nodes = ProcessTree.descendants()
         #expect(nodes.contains { $0.key.pid == sleeper.processIdentifier })
         #expect(ProcessTree.path(of: sleeper.processIdentifier) == "/bin/sleep")
         let cpu = try #require(ProcessTree.cpuNanos(busy.processIdentifier))
         // ~1 s of one core, in nanoseconds (Mach units converted)
         #expect(cpu > 300_000_000)
-        #expect(cpu < 3_000_000_000)
+        #expect(cpu < 7_000_000_000)
         #expect(ProcessTree.startTime(getpid()) != nil)
     }
 

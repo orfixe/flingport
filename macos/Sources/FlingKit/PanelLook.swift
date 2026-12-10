@@ -113,6 +113,13 @@ public struct PairOffer: Equatable, Sendable {
     public let showsOffer: Bool
     public let showsWake: Bool
     public let showsNotNeeded: Bool
+    /// The "Pair with TV" button itself; off while it isn't known that the device has the remote.
+    public var showsPair = true
+
+    init(showsOffer: Bool, showsWake: Bool, showsNotNeeded: Bool, showsPair: Bool = true) {
+        self.showsOffer = showsOffer; self.showsWake = showsWake
+        self.showsNotNeeded = showsNotNeeded; self.showsPair = showsPair
+    }
 
     /// - `device`: the IP of the TV in use, nil when none is chosen: nothing to pair with or wake.
     /// - `declined`: the TVs whose offer "Not needed" hid. A TV that forgot this Mac shows the
@@ -121,8 +128,13 @@ public struct PairOffer: Equatable, Sendable {
     ///   a speaker, which have nothing to pair with (as on the PC). nil while not known yet.
     public static func decide(device: String?, paired: Bool, declined: Set<String>, forgot: Bool,
                               hasRemote: Bool? = true) -> PairOffer {
-        guard let device, !paired, hasRemote == true || forgot else {
+        guard let device, !paired, hasRemote != false || forgot else {
             return PairOffer(showsOffer: false, showsWake: false, showsNotNeeded: false)
+        }
+        // not known yet (the TV is off, or the knock is under way): "Turn TV On" only
+        if hasRemote == nil, !forgot {
+            let shown = !declined.contains(device)
+            return PairOffer(showsOffer: shown, showsWake: shown, showsNotNeeded: false, showsPair: false)
         }
         if forgot { return PairOffer(showsOffer: true, showsWake: false, showsNotNeeded: false) }
         let shown = !declined.contains(device)
