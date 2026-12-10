@@ -20,6 +20,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - PC: a notification when the chosen TV stops answering (two failed checks in a row) or answers again. Nothing is shown for the first check after the start. Switch: Settings → General → "Notify about the TV link", on by default.
 
 ### Changed
+- Android: the APK from GitHub is signed with the release key only. Until 0.10.12 it also carried the old key, whose certificate is named "Android Debug", for Android 8. On Android 9 and newer this version installs over the one you have. On Android 8 it does not: uninstall Flingport and install it again (the TVs have to be paired again).
 - Widgets: the astronomy examples (NASA picture of the day, the Sun, the Moon) no longer come with Flingport; installed copies keep working. Bundled: Quick keys, Climate, What's on, Favourites for the TV, Weather, Wi-Fi for guests.
 - PC: a connect that Flingport starts itself (at the start, when another TV is chosen, when the TV is back) no longer shows "the remote doesn't answer" / "the TV doesn't answer" for a TV that is off: the dot and the status line show that. A key press, a tile or typed text that gets no answer still says so. Opening an app over the Android TV remote connects once more when the TV didn't answer.
 - PC: when the chosen TV answers on the network again, its remote connects by itself (Android TV remote, Samsung, LG, Roku and the others) instead of at the next key press. On a Samsung, LG or Roku the keys were hidden until then.

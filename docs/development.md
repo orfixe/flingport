@@ -92,7 +92,7 @@ Every new user-visible string needs English and Russian:
 2. Build what you are shipping and open it: `windows\build.ps1 -Official` for the setup and
    the zip (builds fling-guard and signs `fling.manifest`), `python extension/build.py` for the
    extension zips, `windows\android-key.ps1 -Build` for the APK (runs `android/build.sh` with the release
-   key and the rotation lineage from the old key — keep both, or phones can't update).
+   key — keep it, or phones can't update).
    Then sign `SHA256SUMS.txt` with `fling-sign` — see
    [SECURITY.md → For the maintainer](../SECURITY.md#for-the-maintainer-releasing).
 3. Make sure no personal data is in the code, screenshots or the APK
