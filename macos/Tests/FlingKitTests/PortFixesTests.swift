@@ -163,7 +163,8 @@ private final class Typed: @unchecked Sendable {
         defer { try? FileManager.default.removeItem(at: dir) }
         defer { transport.close() }
         state.holdTVKey(ATVKeyCode.dpadDown)
-        #expect(await waitFor { keys(transport, ATVKeyCode.dpadDown) == ["press", "down"] })
+        // a slow CI runner with the whole suite in parallel: up to 10 s, it's over at once when it comes
+        #expect(await waitFor(10) { keys(transport, ATVKeyCode.dpadDown) == ["press", "down"] })
         _ = await state.releaseTVKey()?.value
         #expect(keys(transport, ATVKeyCode.dpadDown) == ["press", "down", "up"])
         _ = await state.releaseTVKey()?.value

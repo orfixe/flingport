@@ -27,6 +27,7 @@ struct PairOfferRows: View {
                         .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 6)
                     MenuRow(title: "Turn TV On", icon: "power") { Task { await state.wakeTV() } }
                 }
+                if offer.showsPair {
                 HStack(spacing: 4) {
                     MenuRow(title: "Pair with TV", icon: "dot.radiowaves.left.and.right", accented: true) {
                         Task { await state.startTVPairing() }
@@ -39,6 +40,7 @@ struct PairOfferRows: View {
                             .help(tr("Don't offer pairing for this TV. You can pair later: “Pair with TV…” in the TVs menu below."))
                             .padding(.trailing, 14)
                     }
+                }
                 }
             }
             .padding(.bottom, 4)

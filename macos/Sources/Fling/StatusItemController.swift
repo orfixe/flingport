@@ -128,6 +128,7 @@ final class StatusItemController: NSObject {
         if look != shownLook {
             let first = shownLook == nil
             shownLook = look
+            if look == .unchecked { uncheckedSince = Date() }
             if !first { runsLeft = 2 }
             animate()
         }
@@ -140,11 +141,23 @@ final class StatusItemController: NSObject {
     /// Not with Settings → Animations off / "Reduce motion", nor on battery.
     private var mayAnimate: Bool {
         guard Motion.shared.on else { return false }
-        let source = IOPSGetProvidingPowerSourceType(IOPSCopyPowerSourcesInfo()?.takeRetainedValue())?.takeUnretainedValue() as String?
-        return source != kIOPSBatteryPowerValue
+        // the power source asked once a minute, not on every run
+        if Date().timeIntervalSince(powerAskedAt) > 60 {
+            powerAskedAt = Date()
+            let source = IOPSGetProvidingPowerSourceType(IOPSCopyPowerSourcesInfo()?.takeRetainedValue())?.takeUnretainedValue() as String?
+            onBattery = source == kIOPSBatteryPowerValue
+        }
+        return !onBattery
     }
+    private var powerAskedAt = Date.distantPast
+    private var onBattery = false
+    /// "Not checked yet" animates at most this long: a TV that is never checked (not found on
+    /// the network) doesn't keep the icon moving.
+    private var uncheckedSince = Date()
 
-    private var keepsAnimating: Bool { shownLook == .unchecked || shownLook == .casting }
+    private var keepsAnimating: Bool {
+        shownLook == .casting || (shownLook == .unchecked && Date().timeIntervalSince(uncheckedSince) < 30)
+    }
 
     private func animate() {
         guard let look = shownLook else { return }
