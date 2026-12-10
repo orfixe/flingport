@@ -127,7 +127,9 @@ public final class RemoteExtrasController: ObservableObject {
         var next = apps
         if let apps, let saved = FavoriteApps.saved(tv: tvID, from: store) {
             let shownIDs = Set(favorites.map(\.id)), nextIDs = Set(apps.map(\.id))
-            next = apps + saved.filter { !shownIDs.contains($0.id) && !nextIDs.contains($0.id) }
+            let hidden = saved.filter { !shownIDs.contains($0.id) && !nextIDs.contains($0.id) }
+            // the hidden ones are kept whole: what doesn't fit beside them is what was just added
+            next = Array(apps.prefix(max(0, FavoriteApps.maxCount - hidden.count))) + hidden
         }
         FavoriteApps.save(next, tv: tvID, to: store)
         favoritesRevision += 1
@@ -136,7 +138,8 @@ public final class RemoteExtrasController: ObservableObject {
     @discardableResult
     public func addFavorite(_ app: FavoriteApp) -> Bool {
         let apps = favorites
-        if apps.count >= FavoriteApps.maxCount {
+        // hidden tiles (the TV hasn't the app now) count too: they are kept
+        if max(apps.count, FavoriteApps.saved(tv: tvID, from: store)?.count ?? 0) >= FavoriteApps.maxCount {
             state.lastError = "No more room — remove an app first."
             return false
         }

@@ -65,6 +65,9 @@ final class FlingPanel: NSObject, NSWindowDelegate {
 
     /// The popover's call: under `view` (the status-bar button).
     func show(relativeTo rect: NSRect, of view: NSView, preferredEdge: NSRectEdge) {
+        // shown before but hidden by macOS: the old watchers go before new ones come
+        if let m = outsideClicks { NSEvent.removeMonitor(m); outsideClicks = nil }
+        if let o = appSwitch { NotificationCenter.default.removeObserver(o); appSwitch = nil }
         anchor = view
         place()
         window.alphaValue = animates ? 0 : 1

@@ -62,8 +62,19 @@ extension AppState {
     /// the reconnect waits (up to 30 s). A session that is up is left alone.
     func remoteBack() {
         // only a link that broke: never one waiting for "Allow" or refused (no new prompt on the TV)
-        if isSamsungSelected { if samsung?.remote.state == .error { samsung?.connect() }; return }
-        if isNetTVSelected { if netTV?.state == .error { netTV?.connect() }; return }
+        // Samsung: a session that dropped is .off; only a TV that accepted this Mac (its token is
+        // kept) is connected again, so no "Allow?" appears on it. .error is an "Allow?" that timed out.
+        if isSamsungSelected {
+            if let s = samsung, s.remote.state == .off, let tv = s.remote.tv,
+               SamsungTokens.standard.token(for: tv) != nil { s.connect() }
+            return
+        }
+        // Kodi / DLNA ask nothing; LG (webOS) and Fire TV may: left to the person
+        if isNetTVSelected {
+            if let hub = netTV, hub.state == .off || hub.state == .error,
+               let kind = selectedNetTV?.kind, kind == .kodi || kind == .dlna { hub.connect() }
+            return
+        }
         guard usesATVSession, atvLink.phase != .up, let atv, let ip = selectedDevice?.ip else { return }
         ATVLog.shared.log("app", "\(selectedDevice?.name ?? ip) answers again: connecting the remote")
         atvLink.reconnectNow(host: ip, connect: atvConnect(atv, ip))

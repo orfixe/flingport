@@ -122,7 +122,8 @@ struct PairOfferTests {
     @Test func forgottenTVOffersPairingAgain() {
         // a Chromecast / speaker (no remote port) or one not checked yet: nothing to pair
         #expect(!PairOffer.decide(device: tv, paired: false, declined: [], forgot: false, hasRemote: false).showsOffer)
-        #expect(!PairOffer.decide(device: tv, paired: false, declined: [], forgot: false, hasRemote: nil).showsOffer)
+        let unknown = PairOffer.decide(device: tv, paired: false, declined: [], forgot: false, hasRemote: nil)
+        #expect(unknown.showsWake && !unknown.showsPair)     // "Turn TV On" stays, pairing waits
         let o = PairOffer.decide(device: tv, paired: false, declined: [tv], forgot: true)
         #expect(o.showsOffer && !o.showsNotNeeded && !o.showsWake)
     }

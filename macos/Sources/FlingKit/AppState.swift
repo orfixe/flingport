@@ -77,6 +77,7 @@ public final class AppState: ObservableObject {
     /// Port: does the device have the Android TV remote (port 6466)? Asked once per address when
     /// it is chosen; a Chromecast or a speaker isn't offered pairing (PairOffer).
     @Published public private(set) var hasRemotePort: [String: Bool] = [:]
+    private var remoteKnocks: Set<String> = []
     /// Port: the last check's own answer per TV, before the two-in-a-row rule (TVLinkWatch,
     /// SwitchAdvisor count those themselves). `tvOnline` says false only after two failures.
     public private(set) var lastCheck: [String: Bool] = [:]
@@ -214,11 +215,13 @@ public final class AppState: ObservableObject {
     /// lands, and the ~10s first-run device scan lands separately — the panel
     /// must never wait on discovery to show the current tab.
     public func refresh() async {
-        if let ip = selectedDevice?.ip, hasRemotePort[ip] != true {
+        if let ip = selectedDevice?.ip, hasRemotePort[ip] == nil, remoteKnocks.insert(ip).inserted {
             Task { [weak self] in
                 let open = await TVReachability.knock(host: ip, port: 6466, timeout: 1.5)
+                guard let self else { return }
+                self.remoteKnocks.remove(ip)
                 // a TV that is off says nothing about what it has: asked again next time
-                if open || self?.lastCheck[ip] == true { self?.hasRemotePort[ip] = open }
+                if open || self.lastCheck[ip] == true { self.hasRemotePort[ip] = open }
             }
         }
         guard let catt, !refreshing else { return }
