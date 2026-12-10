@@ -16,7 +16,7 @@ final class TvAgent {
 
     static final String PKG = "app.fling.tv";
     /** android/tvagent/AndroidManifest.xml versionCode. */
-    static final int VERSION_CODE = 6;
+    static final int VERSION_CODE = 7;
     private static final String APK = "/data/local/tmp/fling-agent.apk";
     private static final Pattern CODE = Pattern.compile("versionCode=(\\d+)");
 
