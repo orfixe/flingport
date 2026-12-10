@@ -14,6 +14,13 @@ enum PlainWords {
         "Pair with TV": "Связать с ТВ",
         "Online": "В сети",
         "Offline": "Не в сети",
+        "“{name}” doesn't answer: it is off or asleep, or on another network.":
+            "«{name}» не отвечает: выключен, спит или в другой сети.",
+        "Wake": "Разбудить",
+        "Wake-on-LAN and Cast wake: works when the TV sleeps on this network":
+            "Wake-on-LAN и пробуждение Cast: сработает, если ТВ спит в этой сети",
+        "Check again": "Проверить снова",
+        "Other TV": "Другой ТВ",
         "Offline — Flingport can't reach this TV": "Не в сети — Flingport не достаёт до этого ТВ",
         "Checking…": "Проверяю связь…",
         "“{a}” is offline — switch to “{b}”": "«{a}» не в сети — переключиться на «{b}»",
