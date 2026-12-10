@@ -83,6 +83,8 @@ private struct GeneralSettings: View {
             Section {
                 Toggle(tr("Notify when the video changes"), isOn: $s.notifyTrack)
                 Note("When the TV starts another video or track and the panel is closed.")
+                Toggle(tr("Notify when the TV connects or disconnects"), isOn: $s.notifyTVLink)
+                Note("When the chosen TV stops answering, and when it answers again.")
             }
         }
         .formStyle(.grouped)

@@ -13,6 +13,11 @@ final class StatusItemController: NSObject {
     private var pollTimer: Timer?
     private var scrollRemote: ScrollRemote?
     private var keyRemote: KeyRemote?
+    /// Port: the chosen TV's link for the icon and the notifications (TVLinkWatch).
+    private var linkWatch = TVLinkWatch()
+    private var seenChecks = 0
+    private var shownLook: MenuBarLogo.Look?
+    private var ticks = 0
 
     init(state: AppState) {
         self.state = state
@@ -28,7 +33,7 @@ final class StatusItemController: NSObject {
         popover.contentViewController = host
 
         if let button = statusItem.button {
-            button.image = NSImage(systemSymbolName: "tv", accessibilityDescription: "Flingport")
+            button.image = MenuBarLogo.image(.unchecked)   // port: the PC logo (MenuBarLogo.swift)
             button.imagePosition = .imageLeading
             button.target = self
             button.action = #selector(handleClick(_:))
@@ -37,7 +42,7 @@ final class StatusItemController: NSObject {
 
         state.objectWillChange
             .receive(on: RunLoop.main)
-            .sink { [weak self] in self?.updateTitle() }
+            .sink { [weak self] in self?.updateTitle(); self?.updateLink() }
             .store(in: &cancellables)
 
         // Port: Settings → Animations and the system's "Reduce motion", also while the panel is open
@@ -82,6 +87,10 @@ final class StatusItemController: NSObject {
         pollTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
             Task { @MainActor in
                 guard let self else { return }
+                self.ticks &+= 1
+                // Port: with the panel closed the TV is still checked every 26 s (as on the PC),
+                // for the icon and the notifications
+                if !self.popover.isShown, self.ticks % 13 == 0 { await self.state.checkOnline() }
                 guard self.popover.isShown || self.state.panel == .casting else { return }
                 // Closed-popover ticks only feed the menu-bar clock; a full
                 // refresh would spawn browser reads nothing displays.
@@ -97,6 +106,28 @@ final class StatusItemController: NSObject {
     private func updateTitle() {
         guard let button = statusItem.button else { return }
         button.title = state.panel == .casting ? " \(state.elapsedLabel)" : ""
+    }
+
+    /// Port: one step of TVLinkWatch per finished check; the icon and its tooltip follow.
+    private func updateLink() {
+        if state.onlineChecks != seenChecks {
+            seenChecks = state.onlineChecks
+            let tv = state.selectedDevice
+            let event = linkWatch.observe(host: tv?.ip, online: tv.flatMap { state.tvOnline[$0.ip] })
+            if let event, let tv, PortSettings.shared.notifyTVLink {
+                Notifier.shared.post(trf(event == .reachable ? "TV “{name}” is reachable" : "TV “{name}” is not responding",
+                                         ["name": tv.name]))
+            }
+        }
+        let look = MenuBarLogo.look(state, link: linkWatch.link)
+        if look != shownLook, let button = statusItem.button {
+            shownLook = look
+            button.image = MenuBarLogo.image(look)
+        }
+        let name = state.selectedDevice?.name
+        statusItem.button?.toolTip = name.map {
+            trf("Flingport — {name}", ["name": linkWatch.link == .down ? trf("{name} · not reachable", ["name": $0]) : $0])
+        } ?? "Flingport"
     }
 
     @objc private func handleClick(_ sender: NSStatusBarButton) {
