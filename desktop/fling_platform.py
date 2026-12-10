@@ -1020,6 +1020,13 @@ def kill_helpers(keep: tuple[int, ...] = ()) -> int:
 
 AUTOSTART = f"{HOME}/.config/autostart/fling.desktop"
 _RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
+LOGIN_ARG = "--login"           # in the login entry's command: start after the other startup programs
+
+
+def _login_desktop() -> str:
+    return ("[Desktop Entry]\nType=Application\nName=Flingport\n"
+            f"Exec={HOME}/.local/bin/fling show {LOGIN_ARG}\nIcon=video-display\n"
+            "X-KDE-autostart-after=panel\nX-KDE-autostart-phase=2\n")
 
 
 def login_enabled() -> bool:
@@ -1045,16 +1052,85 @@ def toggle_login() -> None:
             if login_enabled():
                 winreg.DeleteValue(k, "Fling")
             else:
-                winreg.SetValueEx(k, "Fling", 0, winreg.REG_SZ, subprocess.list2cmdline(self_command("tray")))
+                winreg.SetValueEx(k, "Fling", 0, winreg.REG_SZ,
+                                  subprocess.list2cmdline(self_command("tray", LOGIN_ARG)))
         return
     if login_enabled():
         os.remove(AUTOSTART)
     else:
         os.makedirs(os.path.dirname(AUTOSTART), exist_ok=True)
         with open(AUTOSTART, "w") as f:
-            f.write("[Desktop Entry]\nType=Application\nName=Flingport\n"
-                    f"Exec={HOME}/.local/bin/fling\nIcon=video-display\n"
-                    "X-KDE-autostart-after=panel\n")
+            f.write(_login_desktop())
+
+
+def login_entry_upgrade() -> None:
+    """A login entry written before LOGIN_ARG existed gets it."""
+    if PROFILE:
+        return
+    try:
+        if IS_WIN:
+            import winreg
+            with winreg.OpenKey(winreg.HKEY_CURRENT_USER, _RUN_KEY, 0,
+                                winreg.KEY_QUERY_VALUE | winreg.KEY_SET_VALUE) as k:
+                val, kind = winreg.QueryValueEx(k, "Fling")
+                if isinstance(val, str) and val.strip() and LOGIN_ARG not in val.split():
+                    winreg.SetValueEx(k, "Fling", 0, kind, f"{val.rstrip()} {LOGIN_ARG}")
+        elif os.path.exists(AUTOSTART):
+            with open(AUTOSTART) as f:
+                old = f.read()
+            if LOGIN_ARG not in old:
+                with open(AUTOSTART, "w") as f:
+                    f.write(_login_desktop())
+    except OSError:
+        pass
+
+
+def _cpu_times() -> tuple[int, int] | None:
+    """(busy, total) processor time of the whole system since boot."""
+    try:
+        if IS_WIN:
+            import ctypes
+            idle, kern, user = ctypes.c_ulonglong(), ctypes.c_ulonglong(), ctypes.c_ulonglong()
+            if not ctypes.windll.kernel32.GetSystemTimes(ctypes.byref(idle), ctypes.byref(kern), ctypes.byref(user)):
+                return None
+            total = kern.value + user.value                # kernel time includes idle
+            return total - idle.value, total
+        with open("/proc/stat") as f:
+            v = [int(x) for x in f.readline().split()[1:]]
+        return sum(v) - v[3] - (v[4] if len(v) > 4 else 0), sum(v)
+    except Exception:
+        return None
+
+
+def cpu_load(interval: float = 1.0) -> float | None:
+    """Share of the processor in use over `interval` seconds, 0..1; None when it can't be read."""
+    import time
+    a = _cpu_times()
+    time.sleep(interval)
+    b = _cpu_times()
+    if not a or not b or b[1] <= a[1]:
+        return None
+    return max(0.0, min(1.0, (b[0] - a[0]) / (b[1] - a[1])))
+
+
+def wait_login_quiet(least: float = 15, most: float = 120, calm: float = 0.25, need: int = 4,
+                     load=cpu_load, clock=None) -> float:
+    """Started by the login entry: hold until the other startup programs are done — the processor
+    under `calm` for `need` seconds in a row, not before `least` s and not after `most` s.
+    Returns the seconds waited."""
+    import time
+    clock = clock or time.monotonic
+    t0, quiet = clock(), 0
+    while clock() - t0 < most:
+        v = load(1.0)
+        if v is None:                                # can't measure: the fixed delay only
+            if clock() - t0 >= least:
+                break
+            continue
+        quiet = quiet + 1 if v < calm else 0
+        if quiet >= need and clock() - t0 >= least:
+            break
+    return clock() - t0
 
 
 # ---------------------------------------------------------------- system-wide shortcut

@@ -463,6 +463,17 @@ def _ws_hello(ip: str, timeout: float = 2.5) -> bool:
     return False
 
 
+def says_webos(ssdp: str) -> bool:
+    """An SSDP answer's SERVER header names webOS / LG. The ST and USN lines don't count: some
+    devices answer any search and repeat its target."""
+    return any("webos" in s or "lge" in s for s in re.findall(r"(?m)^server:(.*)$", (ssdp or "").lower()))
+
+
+def _lg_made(xml: str) -> bool:
+    maker = (_tag(xml, "manufacturer") or "").lower()
+    return maker.startswith("lg") or "lge" in maker
+
+
 def identify(ip: str, hints: str = "", location: str = "") -> dict | None:
     """What kind of TV answers at this address: {ip, name, model, kind, …} or None. `hints`:
     what its SSDP answers said (lower case); `location`: its UPnP description, when one came."""
@@ -483,17 +494,21 @@ def identify(ip: str, hints: str = "", location: str = "") -> dict | None:
             i = viera_info(http("GET", f"http://{ip}:55000/nrc/ddd.xml", timeout=2.5).decode("utf-8", "replace"))
             if i:
                 return dict(i, ip=ip, kind="viera")
-        if (_open(ip, 3001) or _open(ip, 3000)) and ("lge" in hints or "webos" in hints or _ws_hello(ip)):
-            name, model = "LG webOS TV", "LG"
+        if (_open(ip, 3001) or _open(ip, 3000)) and not android_tv() and not _open(ip, 5555):
+            xml = ""
             if location.startswith("http://"):
                 try:
                     u = urllib.parse.urlparse(location)
                     xml = http("GET", f"http://{ip}:{u.port or 80}{u.path or '/'}", timeout=2.5).decode("utf-8", "replace")
-                    name = _tag(xml, "friendlyName") or name
-                    model = ("LG " + (_tag(xml, "modelNumber") or _tag(xml, "modelName"))).strip()
                 except Exception:
                     pass
-            return {"ip": ip, "name": name, "model": model, "kind": "webos"}
+            lg = _lg_made(xml)
+            if lg or says_webos(hints) or _ws_hello(ip):
+                name, model = "LG webOS TV", "LG"
+                if lg:                                  # another maker's description: not this TV's name
+                    name = _tag(xml, "friendlyName") or name
+                    model = ("LG " + (_tag(xml, "modelNumber") or _tag(xml, "modelName"))).strip()
+                return {"ip": ip, "name": name, "model": model, "kind": "webos"}
         k = kodi_identify(ip)
         if k and not android_tv():
             return k
@@ -597,7 +612,7 @@ def discover(timeout: float = 3.0, skip=()) -> list[dict]:
         had = seen.setdefault(ip, ["", ""])
         if len(had[0]) < 65536:
             had[0] += text.lower()
-        if loc and ("lge" in text.lower() or not had[1]):
+        if loc and (says_webos(text) or not had[1]):
             had[1] = loc.group(1)
     ips = [ip for ip in sorted(seen) if ip not in skip]
     if not ips:

@@ -10,6 +10,17 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added
+- PC: the tray icon shows whether the chosen TV answers: grey after the start until the first check, blue when it answers, grey with a red dot when it doesn't. The tooltip says so too.
+- PC: once, after the first start at login, Flingport asks whether to keep starting at login.
+
+### Changed
+- PC: at login Flingport starts after the other startup programs: it waits until the processor is calm (under 25 % for 4 s), at least 15 s and at most 2 minutes. Started by hand, it opens at once.
+- Linux: `fling <command>` passes all its arguments on, not only the first.
+
+### Fixed
+- PC, Android and macOS: a device that is not an LG TV (a phone or a server with a web page on port 3000 or 3001) was listed under LG webOS when it repeated the search's target in its answer. An LG TV is now recognised by the SERVER line of its answer, by LG as the maker in its description, or (PC) by answering in LG's protocol; on the PC a device with ADB or the Android TV remote port is never taken for an LG. Checked with tests, not with a real LG TV.
+
 ## [0.10.12] - 2026-12-09
 
 Not tried on a real TV or a live Mac: it was checked with tests.
