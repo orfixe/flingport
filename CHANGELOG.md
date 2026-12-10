@@ -21,8 +21,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - macOS: notifications when the chosen TV stops answering and when it answers again. They can be turned off in Settings → General.
 - macOS: for a TV that doesn't answer, the panel offers Wake, Check again and Other TV. Wake needs the TV's network address (MAC); Flingport reads it from the TV over ADB.
 
+- macOS: "Keep the link with a sleeping TV" (Settings → General, on), as on the PC: over ADB the box is told not to turn its network off in standby, so the remote and Wake keep working.
+
 ### Fixed
 - macOS: after the panel closed because you clicked elsewhere, the first click on the icon didn't open it.
+- macOS: when the TV answers again, its remote connects at once instead of after up to 30 s. "Pair with TV" is no longer offered for a Chromecast or a speaker. An ADB link that worked survives two missed checks.
 
 ## [0.10.12] - 2026-12-09
 
