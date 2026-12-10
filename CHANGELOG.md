@@ -25,6 +25,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Linux: `fling <command>` passes all its arguments on, not only the first.
 
 ### Fixed
+- PC: the TV screen (LIVE, "TV screen in its own window") asked for just before another TV was chosen opened the last TV's picture. It is not started; a LIVE window that follows the TV gets the new TV's picture.
 - PC: one ADB check without an answer hid everything that needs ADB for 5 to 60 s (app tiles, the Mouse tab; with no paired remote the whole remote, replaced by "Pair with TV"). A link that worked stays counted on through two missed checks. A check asked for by hand that gets no answer from such a TV is no longer taken for "ADB switched off".
 - PC, Roku, Philips, Panasonic, Kodi, DLNA: one request without an answer showed "The TV doesn't answer" and hid the remote. Flingport now asks the TV once whether it is there and keeps the remote if it is. Opening an app is sent once more; a key press is not repeated.
 - PC: one Cast status read without an answer closed the "playing" card for a moment. It closes after two in a row.
