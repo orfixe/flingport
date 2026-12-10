@@ -10,6 +10,7 @@ public final class TVMACBook: @unchecked Sendable {
     private let defaults: UserDefaults
     private let key = "tv_macs"
     private let lock = NSLock()
+    private var askedARP: Set<String> = []
 
     public init(defaults: UserDefaults = .standard) { self.defaults = defaults }
 
@@ -28,6 +29,9 @@ public final class TVMACBook: @unchecked Sendable {
 
     /// Reads `arp -n <ip>` (filled by the reachability check that just reached the TV).
     public func learn(ip: String) {
+        // once per address per run: on macOS 27 the app gets "no entry" every time
+        let first = lock.withLock { askedARP.insert(ip).inserted }
+        guard first else { return }
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/usr/sbin/arp")
         p.arguments = ["-n", ip]
