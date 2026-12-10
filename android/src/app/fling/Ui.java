@@ -395,7 +395,68 @@ final class Ui {
         f.setClickable(true);
         f.setOnClickListener(on);
         f.setHapticFeedbackEnabled(haptics);
+        if (sizeDp < 48) f.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { Reach.on(v, dp(48)); }
+            @Override public void onViewDetachedFromWindow(View v) {}
+        });
         return f;
+    }
+
+    /** A key drawn smaller than 48 dp takes touches from a 48 dp place around it, as far as its
+     *  row reaches and no other view is there; the look stays. One per row, for all its keys. */
+    static final class Reach extends android.view.TouchDelegate {
+        private final ViewGroup box;
+        private final int min;
+        private View to;
+        private float dx, dy;
+
+        private Reach(ViewGroup box, int min) {
+            super(new android.graphics.Rect(), box);
+            this.box = box;
+            this.min = min;
+        }
+
+        /** Rows of small things to tap that are not clickable themselves (a segmented control). */
+        private static final java.util.Set<View> rows = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+        static void row(View v, int min) {
+            rows.add(v);
+            v.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View w) { on(w, min); }
+                @Override public void onViewDetachedFromWindow(View w) {}
+            });
+        }
+
+        static void on(View key, int min) {
+            if (!(key.getParent() instanceof ViewGroup)) return;
+            ViewGroup p = (ViewGroup) key.getParent();
+            if (p.getTouchDelegate() == null) p.setTouchDelegate(new Reach(p, min));
+        }
+
+        @Override public boolean onTouchEvent(MotionEvent e) {
+            int act = e.getActionMasked();
+            if (act == MotionEvent.ACTION_DOWN) {
+                to = null;
+                float x = e.getX(), y = e.getY();
+                for (int i = 0; i < box.getChildCount() && to == null; i++) {
+                    View c = box.getChildAt(i);
+                    if (c.getVisibility() != View.VISIBLE || !c.isEnabled() || !(c.isClickable() || rows.contains(c))) continue;
+                    float gx = Math.max(0, (min - c.getWidth()) / 2f), gy = Math.max(0, (min - c.getHeight()) / 2f);
+                    if (gx == 0 && gy == 0) continue;
+                    if (x < c.getLeft() - gx || x >= c.getRight() + gx || y < c.getTop() - gy || y >= c.getBottom() + gy) continue;
+                    to = c;                                  // the touch, moved to the nearest point of the key
+                    dx = Math.max(0, Math.min(c.getWidth() - 1, x - c.getLeft())) - x;
+                    dy = Math.max(0, Math.min(c.getHeight() - 1, y - c.getTop())) - y;
+                }
+            }
+            if (to == null) return false;
+            MotionEvent m = MotionEvent.obtain(e);
+            m.offsetLocation(dx, dy);
+            boolean took = to.dispatchTouchEvent(m);
+            m.recycle();
+            if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) to = null;
+            return took;
+        }
     }
 
     TextView chip(String name, View.OnClickListener on) {
@@ -1420,6 +1481,7 @@ final class Ui {
             box.addView(t, lpW(1));
         }
         for (int j = 0; j < tv.length; j++) styleSeg(tv[j], j == selected);
+        Reach.row(box, dp(48));
         return box;
     }
 
