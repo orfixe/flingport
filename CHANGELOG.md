@@ -10,6 +10,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed
+- Android: the APK from GitHub is signed with the release key only. Until 0.10.12 it also carried the old key, whose certificate is named "Android Debug", for Android 8. On Android 9 and newer this version installs over the one you have. On Android 8 it does not: uninstall Flingport and install it again (the TVs have to be paired again).
+
 ## [0.10.12] - 2026-12-09
 
 Not tried on a real TV or a live Mac: it was checked with tests.
