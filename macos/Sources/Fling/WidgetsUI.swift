@@ -107,15 +107,25 @@ private struct CardsHeight: PreferenceKey {
 /// The enabled widgets, in the order of Settings → Widgets. Nothing at all without one.
 struct WidgetCards: View {
     @ObservedObject private var center = WidgetCenter.shared
+    @ObservedObject private var column = WidgetColumn.shared
     /// Port: a column beside the remote, as high as the remote's column (PanelView, FlingPanel.swift);
-    /// more widgets than fit scroll inside the column, the panel stays on the screen.
+    /// more widgets than fit scroll inside the column, the panel stays on the screen. Each card is
+    /// as high as its content, never stretched to the column.
     let height: CGFloat
+    /// What plays on the TV, on top: here the remote's page keeps its place when it comes and goes.
+    var playing: AnyView? = nil
     @State private var total: CGFloat = 100
 
     var body: some View {
         ScrollView(.vertical, showsIndicators: total > height) {
             VStack(spacing: 8) {
-                ForEach(center.shown) { w in WidgetCard(widget: w, runner: center.runner(w)) }
+                if let playing {
+                    playing.background(Color.primary.opacity(0.05))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                }
+                ForEach(center.shown) { w in
+                    WidgetCard(widget: w, runner: center.runner(w), collapsed: column.isCollapsed(w.id))
+                }
             }
             .padding(.horizontal, 10).padding(.vertical, 10)
             .background(GeometryReader { g in Color.clear.preference(key: CardsHeight.self, value: g.size.height) })
@@ -145,20 +155,79 @@ private struct WidgetSurface: NSViewRepresentable {
     }
 }
 
+/// Port: the widget column's own state, kept between runs: hidden as a whole, cards folded.
+@MainActor
+final class WidgetColumn: ObservableObject {
+    static let shared = WidgetColumn()
+    private let d = UserDefaults.standard
+    @Published var hidden: Bool { didSet { d.set(hidden, forKey: "widgets_column_hidden") } }
+    @Published private var collapsed: Set<String> { didSet { d.set(collapsed.sorted(), forKey: "widgets_collapsed") } }
+
+    private init() {
+        hidden = d.bool(forKey: "widgets_column_hidden")
+        collapsed = Set(d.stringArray(forKey: "widgets_collapsed") ?? [])
+    }
+
+    func isCollapsed(_ id: String) -> Bool { collapsed.contains(id) }
+    func toggle(_ id: String) { if !collapsed.insert(id).inserted { collapsed.remove(id) } }
+
+    /// "MMM-FlingportKeys" → "Flingport Keys", "weather" → "Weather".
+    static func title(_ module: String) -> String {
+        var m = module.hasPrefix("MMM-") ? String(module.dropFirst(4)) : module
+        m = m.replacingOccurrences(of: "-", with: " ").replacingOccurrences(of: "_", with: " ")
+        var out = ""
+        for (i, ch) in m.enumerated() {
+            if i > 0, ch.isUppercase, let prev = out.last, prev.isLowercase { out.append(" ") }
+            out.append(ch)
+        }
+        return out.prefix(1).uppercased() + out.dropFirst()
+    }
+}
+
 private struct WidgetCard: View {
     let widget: InstalledWidget
     @ObservedObject var runner: WidgetRunner
+    var collapsed = false
     @State private var hovering = false
     /// Addresses to approve, without those a bundled module does well without.
     private var asks: [String] { runner.blocked.filter { !(WidgetGlue.notNeeded[widget.module] ?? []).contains($0) } }
 
     var body: some View {
-        content
+        VStack(spacing: 0) {
+            // port: a folded card is its name only; the web view keeps running (no reload)
+            if collapsed {
+                Button { WidgetColumn.shared.toggle(widget.id) } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
+                        Text(WidgetColumn.title(widget.module)).font(.system(size: 11.5, weight: .medium)).lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 10).padding(.vertical, 7)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .help(tr("Unfold"))
+            }
+            content
+                .frame(height: collapsed ? 0 : nil).clipped()
+                .opacity(collapsed ? 0 : 1)
+        }
             .frame(maxWidth: .infinity)
             .background(Color.primary.opacity(0.05))
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(alignment: .topTrailing) {
-                if hovering || !asks.isEmpty { menu.padding(5) }
+                // always there, dim: the widget's web page takes the hover, so it can't call them up
+                if !collapsed {
+                    HStack(spacing: 2) {
+                        Button { WidgetColumn.shared.toggle(widget.id) } label: {
+                            Image(systemName: "chevron.up.circle.fill").foregroundStyle(Color.secondary)
+                        }
+                        .buttonStyle(.plain).help(tr("Fold"))
+                        menu
+                    }
+                    .opacity(hovering || !asks.isEmpty ? 1 : 0.45)
+                    .padding(5)
+                }
             }
             .onHover { hovering = $0 }
             .accessibilityElement(children: .contain)
@@ -197,7 +266,10 @@ private struct WidgetCard: View {
             }
             if !asks.isEmpty { Divider() }
             Button(tr("Reload")) { runner.reload() }
+            Button(tr("Fold")) { WidgetColumn.shared.toggle(widget.id) }
             Button(tr("Turn off")) { WidgetCenter.shared.setEnabled(widget.id, false) }
+            Divider()
+            Button(tr("Hide the widget column")) { WidgetColumn.shared.hidden = true }
             Button(tr("Widget settings…")) { PortServices.shared.openSettings() }
         } label: {
             Image(systemName: asks.isEmpty ? "ellipsis.circle.fill" : "exclamationmark.circle.fill")
