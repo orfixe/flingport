@@ -178,7 +178,7 @@ PHRASES = [(ru, en) for ru, en in (*BLOCKS.values(), *FIXED.values(), *PRESET_NA
     ("Вид панели", "Panel layout"), ("Шаблон", "Preset"), ("Блоки", "Blocks"),
     ("Плиток в ряд", "Tiles per row"), ("Размер кнопок", "Key size"), ("Авто", "Auto"),
     ("Пульт", "Remote"), ("Вкладки", "Tabs"),
-    ("Порядок плиток — правый клик по плитке в панели.", "Tile order: right-click a tile in the panel."),
+    ("Порядок плиток — правый щелчок по плитке в панели.", "Tile order: right-click a tile in the panel."),
     ("Шаг назад", "Undo"), ("Вернуть как было", "Revert"), ("По умолчанию", "Default"),
     ("Выше", "Up"), ("Ниже", "Down"), ("Показать", "Show"), ("Скрыть", "Hide"),
 ]
@@ -365,7 +365,7 @@ class LayoutPage(QWidget):
         g.addWidget(self.shape, 4, 1, Qt.AlignmentFlag.AlignLeft)
         g.setColumnStretch(2, 1)
         left.addLayout(g)
-        left.addWidget(note("Порядок плиток — правый клик по плитке в панели."))
+        left.addWidget(note("Порядок плиток — правый щелчок по плитке в панели."))
 
         acts = QHBoxLayout(); acts.setSpacing(8); acts.setContentsMargins(0, 8, 0, 0)
         self.b_undo = self._button("Шаг назад", self.undo)

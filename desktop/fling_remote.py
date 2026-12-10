@@ -114,8 +114,7 @@ EN = [
     ("Щелчок — открыть на ТВ, долгое нажатие — изменить", "Click: open on the TV · long press: arrange"),
     ("По умолчанию", "Default"), ("Изменить плитки", "Arrange tiles"),
     ("Показывает названия и иконки приложений ТВ.", "Shows the names and icons of the TV's apps."),
-    ("Помощник на ТВ", "TV helper"),
-    ("Поставить", "Install"), ("Без помощника", "Without it"),
+    ("Fling Agent на ТВ", "Fling Agent on the TV"),
     ("Добавить приложение с ТВ", "Add an app from the TV"),
     ("Все приложения с ТВ уже на плитках", "Every app on the TV has a tile already"),
     # more menu, power, sleep timer
@@ -1316,7 +1315,8 @@ class AppGrid(QWidget):
             b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setFont(F.font(10.5, QFont.Weight.DemiBold if accent else QFont.Weight.Normal))
-            b.setStyleSheet(f"QPushButton{{border:none;background:transparent;padding:2px 6px;"
+            b.setFixedHeight(24)
+            b.setStyleSheet(f"QPushButton{{border:none;background:transparent;padding:0 6px;"
                             f"color:{F.Theme.css(F.T.accent if accent else F.T.fg_a(0.7))}}}"
                             f"QPushButton:hover{{color:{F.Theme.css(F.T.accent)}}}")
             b.clicked.connect(on)
@@ -1341,13 +1341,13 @@ class AppGrid(QWidget):
         al = QHBoxLayout(self.ask)
         al.setContentsMargins(0, 0, 0, 0)
         al.setSpacing(2)
-        q = QLabel(tr("Помощник на ТВ"))
+        q = QLabel(tr("Fling Agent на ТВ"))
         q.setToolTip(tr("Показывает названия и иконки приложений ТВ."))
         q.setFont(F.font(10))
         q.setStyleSheet(f"color:{F.Theme.css(F.T.fg_a(0.6))};background:transparent")
         al.addWidget(q, 1)
-        al.addWidget(link(tr("Поставить"), lambda: self._helper("yes"), accent=True))
-        al.addWidget(link(tr("Без помощника"), lambda: self._helper("no")))
+        al.addWidget(link(tr("Установить"), lambda: self._helper("yes"), accent=True))
+        al.addWidget(link(tr("Не нужно"), lambda: self._helper("no")))
         self.ask.setVisible(False)
         v.addWidget(self.ask)
 
@@ -2184,10 +2184,9 @@ class SceneEditor(QWidget):
             bottom.addWidget(F.small_button("Удалить сцену", self._delete))
         bottom.addStretch(1)
         bottom.addWidget(F.small_button("Запустить", self._run))
-        bottom.addWidget(F.small_button("Отмена", self.close))
         save = F.small_button("Сохранить", self._save)
         save.setStyleSheet(F.primary_css(6, "padding:0 10px;"))
-        bottom.addWidget(save)
+        F.add_confirm(bottom, save, F.small_button("Отмена", self.close))
         v.addLayout(bottom)
         self.list.currentRowChanged.connect(lambda _: self._buttons())
         self._refresh()
@@ -2337,10 +2336,8 @@ class SceneEditor(QWidget):
             self.rx.run_scene(sc)
 
     def _delete(self):
-        from PyQt6.QtWidgets import QMessageBox
         name = self.name.text().strip() or "?"
-        if QMessageBox.question(self, tr("Flingport — сцена"), tr("Удалить сцену «") + name + tr("»?")) \
-                != QMessageBox.StandardButton.Yes:
+        if not F.ask(self, tr("Удалить сцену «") + name + tr("»?"), "Удалить сцену", title=tr("Flingport — сцена")):
             return
         scenes = self.rx.scenes()
         if self.index is not None and 0 <= self.index < len(scenes):

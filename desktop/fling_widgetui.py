@@ -57,7 +57,7 @@ PHRASES = [
     (PERMISSION_TEXT["climate.set"], "Change the temperature on the thermostat"),
     ("Карточки внизу панели. Подходят модули MagicMirror²: zip-файл или папка. Flingport не связан с проектом MagicMirror².",
      "Cards at the bottom of the panel. MagicMirror² modules work here: a zip file or a folder. "
-     "Flingport is not connected with the MagicMirror² project."),
+     "Flingport is not affiliated with the MagicMirror² project."),
     ("Виджетов пока нет.", "No widgets yet."), ("Найти модули…", "Find modules…"),
     ("Добавить zip…", "Add a zip…"), ("Добавить папку…", "Add a folder…"),
     ("Модуль в zip (*.zip)", "Module in a zip (*.zip)"), ("Папка модуля", "The module's folder"),
@@ -804,7 +804,7 @@ class Cards(QWidget):
         j = F.fling_tools.job(key)
         if j is not None and j.state == "run":
             self._job.start()
-            return ("Устанавливаю WebView2…" if P.IS_WIN else "Устанавливаю PyQt6-WebEngine…"), "Отменить", j.cancel.set
+            return ("Устанавливаю WebView2…" if P.IS_WIN else "Устанавливаю PyQt6-WebEngine…"), "Отмена", j.cancel.set
         text, button, fn = wrong
         if j is not None and j.state == "error" and j.message:
             text = F.tr(text) + " " + F.tr(j.message[:1].upper() + j.message[1:]) + "."
@@ -960,10 +960,9 @@ class _Dialog(QDialog):
         self.body = QVBoxLayout(); self.body.setSpacing(6)
         v.addLayout(self.body, 1)
         row = QHBoxLayout(); row.addStretch(1)
-        row.addWidget(S.button("Отмена", self.reject))
         self.ok = S.button(button, self.accept, primary=True)
         self.ok.setDefault(True)
-        row.addWidget(self.ok)
+        F.add_confirm(row, self.ok, S.button("Отмена", self.reject))
         v.addLayout(row)
 
     def ticks(self, items, names=None) -> dict:
@@ -1192,5 +1191,5 @@ class WidgetsPage(QWidget):
 
     def _remove(self, name: str):
         q = F.tr("Удалить виджет «{n}» вместе с его данными?").replace("{n}", title_of(name))
-        if QMessageBox.question(self.window(), "Flingport", q) == QMessageBox.StandardButton.Yes:
+        if F.ask(self.window(), q, "Удалить"):
             self.library.remove(name)
