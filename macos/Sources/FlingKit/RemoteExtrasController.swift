@@ -107,13 +107,24 @@ public final class RemoteExtrasController: ObservableObject {
 
     /// Port: the apps the TV itself listed (ADB / Fling Agent), nil while unknown (FavoriteApps.shown).
     public var installedApps: Set<String>? {
-        didSet { if installedApps != oldValue { favoritesRevision += 1 } }
+        didSet {
+            guard installedApps != oldValue else { return }
+            // the TV lists an app it once said it hadn't: its tile is back for good
+            for pkg in FavoriteApps.missing(tv: tvID, from: store).intersection(installedApps ?? []) {
+                FavoriteApps.setMissing(pkg, false, tv: tvID, in: store)
+            }
+            favoritesRevision += 1
+        }
     }
 
     /// The tiles shown: the person's set or the defaults, without apps the TV says it hasn't.
+    /// Samsung, LG, Roku: the known apps of the TV's own list; nothing until it sent it.
     public var favorites: [FavoriteApp] {
-        FavoriteApps.shown(saved: FavoriteApps.saved(tv: tvID, from: store), installed: installedApps,
-                           seen: FavoriteApps.seen(tv: tvID, from: store))
+        let own = state.tvOwnApps
+        return FavoriteApps.shown(saved: FavoriteApps.saved(tv: tvID, from: store), installed: installedApps,
+                                  seen: own == nil ? FavoriteApps.seen(tv: tvID, from: store) : [],
+                                  fromTV: own.map { FavoriteApps.catalogTiles(fromTV: $0, knownIDs: state.tvOwnKnownIDs) },
+                                  missing: FavoriteApps.missing(tv: tvID, from: store))
     }
 
     /// The TV said this app is open (remote only): a tile may follow (FavoriteApps.shown).
@@ -143,17 +154,41 @@ public final class RemoteExtrasController: ObservableObject {
             state.lastError = "No more room — remove an app first."
             return false
         }
-        guard let next = FavoriteApps.adding(app, to: apps) else { return false }
+        // added by hand: the person says it is there now
+        if !app.package.isEmpty { FavoriteApps.setMissing(app.package, false, tv: tvID, in: store) }
+        guard let next = FavoriteApps.adding(app, to: apps) else { favoritesRevision += 1; return false }
         setFavorites(next)
         return true
     }
 
-    public func launch(_ app: FavoriteApp) async {
+    /// Port: `pm path` over ADB while it is connected to the selected Android TV (set by the app),
+    /// nil without ADB.
+    public var packagePresence: (@MainActor (String) async -> FavoriteApps.Presence)?
+
+    /// `name`: the tile's label (the TV's own name for it, when known).
+    public func launch(_ app: FavoriteApp, name: String? = nil) async {
         guard state.tvPaired else {
             state.lastError = "Apps open once the remote is paired with the TV."
             return
         }
-        await state.launchTVApp(app.tvApp)
+        let tv = tvID
+        if await state.openTVApp(app.tvApp) { return }
+        guard tvID == tv else { return }
+        await notOpened(app, name: name ?? app.name)
+    }
+
+    /// The app didn't open (or Fling Agent says the TV hasn't it). Only the TV's exact "no"
+    /// (`FavoriteApps.presence(pmPath:)`) hides the tile; anything else keeps it.
+    public func notOpened(_ app: FavoriteApp, name: String) async {
+        let tv = tvID
+        if !app.package.isEmpty, let check = packagePresence, await check(app.package) == .missing, tvID == tv {
+            FavoriteApps.setMissing(app.package, true, tv: tv, in: store)
+            favoritesRevision += 1
+            state.lastError = TVHelperText.notInstalled(name)
+            return
+        }
+        guard tvID == tv else { return }
+        state.lastError = FavoriteApps.didntOpen(name)
     }
 
     // MARK: - sleep timer

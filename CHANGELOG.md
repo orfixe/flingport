@@ -10,6 +10,18 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-10
+
+The Mac parts were tried on a Mac with a Mi box: the installer as an update over 0.10.12, and tiles opening YouTube and Plex. A first install on a clean Mac, removal on a real profile, and Samsung, LG and Roku tiles on real TVs were not tried.
+
+### Added
+- macOS: "Flingport Installer.app" (`Flingport-Installer-mac.zip` in the release): installs, updates and removes Flingport without Terminal. It checks the release against the signed `SHA256SUMS.txt` like `install.sh` does. Without a Developer ID, macOS asks once: Privacy & Security → Open Anyway.
+- macOS: `macos/uninstall.sh` removes the app and its data, logs, caches and Keychain items. Your screenshots, adb's key, catt and uv stay.
+
+### Changed
+- macOS: Samsung, LG and Roku TVs get tiles for the usual apps from their own app list; the rest of the list is in "+".
+- macOS: when an app tile doesn't open, Flingport asks the TV once (over ADB) whether the app is there. Only when the TV says it isn't, it says "isn't installed on the TV" and hides the tile (it comes back when the app is there again); otherwise "The TV didn't open …" and the tile stays.
+
 ## [0.11.0] - 2026-12-10
 
 Checked with tests, on Android TV and phone emulators, and on a Mac with a Mi box. Not tried on a real phone, on a Samsung or an LG, and the new PC windows were not seen on other Windows PCs.

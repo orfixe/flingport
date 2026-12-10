@@ -6,8 +6,8 @@ import FlingKit
 
 /// Port (Windows `fling_remote.AppGrid`): the app chips are the TV's favourites, kept per
 /// TV in UserDefaults. Right-click a chip to move, rename or remove it; "+" adds the app
-/// that is open on the TV, a catalog app or any package; on a Samsung, the apps the TV says
-/// it has. Apps open over the remote protocol (app links; a bare package goes as
+/// that is open on the TV, a catalog app or any package; on a Samsung, LG or Roku, the apps
+/// the TV says it has (its known apps are the tiles until the person makes their own set). Apps open over the remote protocol (app links; a bare package goes as
 /// `market://launch?id=…`).
 struct FavoriteAppsGrid: View {
     @ObservedObject var state: AppState
@@ -40,9 +40,13 @@ struct FavoriteAppsGrid: View {
                     AppChip(name: name, icon: TVIconCache.image(helper.iconURL(app.package)),
                             active: !app.package.isEmpty && app.package == state.tvCurrentApp) {
                         Task {
-                            // Fling Agent opens the app by its TV launcher entry; else the remote
-                            if await helper.launch(app.package, name: name) { return }
-                            await extras.launch(app)
+                            // Fling Agent opens the app by its TV launcher entry; else the remote.
+                            // port: a tile goes only when the TV says exactly it hasn't the app
+                            switch await helper.launch(app.package, name: name) {
+                            case .done: return
+                            case .missing: await extras.notOpened(app, name: name)
+                            case .noAgent: await extras.launch(app, name: name)
+                            }
                         }
                     }
                     .help(name + "\n" + tr("Click to open on the TV, right-click to edit"))
@@ -88,8 +92,9 @@ struct FavoriteAppsGrid: View {
             guard !have.contains(pkg), !FavoriteApps.launchers.contains(pkg) else { return nil }
             return TVApp.catalog.first { $0.package == pkg }.map(FavoriteApp.init) ?? FavoriteApp(package: pkg)
         }
-        let samsung = state.isSamsungSelected
-        let own = state.samsungApps
+        // port: a Samsung, LG or Roku lists its own apps: the rest of the list is offered here
+        let ownList = state.tvOwnApps
+        let own = ownList ?? []
         let names = Set(apps.map { $0.name.lowercased() })
         let ownNew = own.filter { !have.contains($0.id) && !names.contains($0.name.lowercased()) }
         let catalog = own.isEmpty ? TVApp.catalog.map(FavoriteApp.init).filter { !have.contains($0.id) } : []
@@ -122,7 +127,7 @@ struct FavoriteAppsGrid: View {
             ForEach(ownNew + catalog) { app in
                 Button(app.name) { extras.addFavorite(app) }.disabled(full)
             }
-            if samsung, own.isEmpty { Text(tr("The TV hasn't sent its apps yet")) }
+            if ownList?.isEmpty == true { Text(tr("The TV hasn't sent its apps yet")) }
             Button(tr("Enter a package…")) { startEdit(.package, text: "") }
                 .disabled(full)
             Divider()
