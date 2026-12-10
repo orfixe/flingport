@@ -811,9 +811,16 @@ class ATV(QObject):
         """Not marked paired, but worth one attempt: we have a cert the TV may still trust."""
         return bool(host) and KV.VAULT.secret("atv", host) is not None and not self.recently_refused(host)
 
-    def _go(self, coro, host=None):
+    @staticmethod
+    def unreachable(e) -> bool:
+        """The TV didn't answer (off, asleep, a lost packet), as opposed to refusing this PC."""
+        return type(e).__name__ in ("CannotConnect", "ConnectionClosed") or isinstance(e, (asyncio.TimeoutError, OSError))
+
+    def _go(self, coro, host=None, quiet=False):
         """`host`: the TV the work is for. Not self.host: by the time it fails, the next TV's
-        connect may have begun, and that one lost its pairing mark for the last one's refusal."""
+        connect may have begun, and that one lost its pairing mark for the last one's refusal.
+        `quiet`: nobody pressed anything (start, another TV chosen, the TV is back): a TV that
+        doesn't answer is the dot's to show, not an error line."""
         fut = asyncio.run_coroutine_threadsafe(coro, self.loop)
         def done(f):
             e = None if f.cancelled() else f.exception()
@@ -822,6 +829,9 @@ class ATV(QObject):
             if e and P.UPDATING:
                 print(f"remote: {type(e).__name__} while updating — ignored", flush=True)
                 return                                # Flingport is closing for the setup: no verdict now
+            if e and quiet and self.unreachable(e):
+                print(f"remote: {host} doesn't answer ({type(e).__name__})", flush=True)
+                return
             if e:
                 if type(e).__name__ == "InvalidAuth" and host:
                     KV.VAULT.set_paired(host, False)
@@ -1010,7 +1020,7 @@ class ATV(QObject):
 
     def connect(self, host):
         if self.paired(host):
-            self._go(self._connect(host), host)
+            self._go(self._connect(host), host, quiet=True)
 
     def close(self, timeout: float = 2.0):
         """Close the remote session politely (quit, update), so the TV doesn't keep a
@@ -1029,13 +1039,20 @@ class ATV(QObject):
     def retrying(self, host) -> bool:
         return bool(host) and self._retrying == host
 
-    def _send(self, host, fn):
+    def _send(self, host, fn, again=False):
+        """`again`: safe to repeat (opening an app): one more connect when the TV didn't answer."""
         if self._retrying == host:
             # the connect is waiting to retry: a press queued now would run 12 s late
             print("remote: key dropped, still reconnecting", flush=True)
             return None
         async def run():
-            await self._connect(host)
+            try:
+                await self._connect(host)
+            except Exception as e:
+                if not again or not self.unreachable(e) or self._left(host):
+                    raise
+                await asyncio.sleep(1)
+                await self._connect(host)
             fn(self.remote)
         return self._go(run(), host)
 
@@ -1094,7 +1111,7 @@ class ATV(QObject):
         self._go(start())
 
     def launch(self, host, link):
-        self._send(host, lambda r: r.send_launch_app_command(link))
+        self._send(host, lambda r: r.send_launch_app_command(link), again=True)
 
     def text(self, host, s):
         self._send(host, lambda r: r.send_text(s))
@@ -1312,6 +1329,14 @@ _ADB_SAID: dict[str, str] = {}      # ip → the last state written to the log (
 
 
 _ADB_UP: list = []      # callbacks(ip) when a TV's ADB link comes up (State: keep it reachable asleep)
+_ADB_HELD: set = set()  # TVs whose ADB link worked in this run and was not closed or refused since
+ADB_HOLD_FAILS = 2
+
+
+def adb_usable(state, held: bool, fails: int) -> bool:
+    """ADB to the TV is to be counted on: it answers, or it did and has missed no more than two
+    checks in a row (weak Wi-Fi, a short sleep). The panel doesn't change for less."""
+    return state == "device" or (state == "offline" and held and fails <= ADB_HOLD_FAILS)
 
 
 def _adb_say(ip: str, state: str):
@@ -1332,12 +1357,14 @@ def _adb_remember(ip: str, state: str):
         wait = min(120.0, 5.0 * 2 ** (n - 1))
     else:
         wait = _ADB_BACKOFF.get(state, 15.0)   # unauthorized: 5 min — never re-prompt the TV
+        _ADB_HELD.discard(ip)
     _adb_say(ip, state)
     _ADB_HOST[ip] = (state, time.monotonic() + wait)
 
 
 def _adb_good(ip: str):
     _ADB_FAILS.pop(ip, None)
+    _ADB_HELD.add(ip)
     _adb_say(ip, "device")
     _ADB_HOST[ip] = ("device", 0.0)
 
@@ -1718,7 +1745,7 @@ class State(QObject):
         self.atv = ATV()
         self._atv_err = None         # the last error the remote session showed (cleared once it's back)
         self.atv.power.connect(lambda v: (self._atv_back(), self._set(tv_on=v)))
-        self.atv.app.connect(lambda v: (self._atv_back(), self._set(tv_app=v)))
+        self.atv.app.connect(lambda v: (self._atv_back(), R.note_seen(self, v), self._set(tv_app=v)))
         self.atv.error.connect(self._on_atv_error)
         self.atv.voice.connect(lambda v: self._set(tv_voice=v))
         self.tv_volume = None        # {"level", "max", "muted"} pushed by the TV over the remote session
@@ -1758,8 +1785,8 @@ class State(QObject):
         self._online_busy = False  # a TV on the tailnet: ping, reconnect, footer latency
         self.caps: dict = {}           # ip -> ports that answered (6466 remote, 5555 ADB, 8009 Cast…)
         self.suggest = None            # another TV to switch to while this one is away (_think)
-        self._away = 0
-        self._link = (None, None, 0)       # the chosen TV's (ip, link last told, failed checks in a row)
+        self._links: dict = {}             # ip → (link as shown, failed checks in a row), see link_step
+        self._cast_missed = 0              # Cast status reads without an answer, in a row
 
     # --- YouTube lounge
     def _on_yt(self, d):
@@ -1847,19 +1874,19 @@ class State(QObject):
             return {"path": path, "black": bright < 8}
         def done(r, e):
             if e or not r:
-                self._set(last_error=f"Снимок экрана: {e}")
+                self._say_for(ip, f"Снимок экрана: {e}", toast=True)
                 return
             if r.get("error"):
-                self._set(last_error=r["error"])
+                self._say_for(ip, r["error"], toast=True)
                 return
             if show:
                 P.open_path(r["path"])
             if r["black"]:
-                self._set(last_error="Снимок чёрный: видео защищено от снимков (DRM у YouTube/Netflix). "
-                                     "Меню и главный экран ТВ снимаются нормально.")
+                self._say_for(ip, "Снимок чёрный: видео защищено от снимков (DRM у YouTube/Netflix). "
+                                  "Меню и главный экран ТВ снимаются нормально.", toast=True)
             else:
                 notify_send(f"Снимок экрана ТВ: {r['path']}")
-                self._set(last_error=None)
+                self._say_for(ip, None)
         self.bg(work, done)
 
     # adb install failure codes → what to do about them
@@ -1918,9 +1945,9 @@ class State(QObject):
         def done(r):
             print("adb push:", name, r, flush=True)
             if r.get("error"):
-                self._set(last_error=r["error"])
+                self._say_for(ip, r["error"], toast=True)
             else:
-                self._set(last_error=None)
+                self._say_for(ip, None)
                 notify_send(f"Файл на ТВ: Download/{name}")
                 if then:
                     then()
@@ -1971,11 +1998,11 @@ class State(QObject):
         def done(r, e):
             print("apk:", name, e or r, flush=True)
             if e or not r:
-                self._set(last_error=f"Установка APK: {e}")
+                self._say_for(ip, f"Установка APK: {e}", toast=True)
             elif r.get("error"):
-                self._set(last_error=r["error"])
+                self._say_for(ip, r["error"], toast=True)
             else:
-                self._set(last_error=None)
+                self._say_for(ip, None)
                 notify_send(f"Установлено на ТВ: {name}")
 
         notify_send(f"Устанавливаю на ТВ: {name}…")
@@ -2061,7 +2088,7 @@ class State(QObject):
         if not ip or SV.is_sv(self.device) or not P.adb_available():
             return False
         hit = _ADB_HOST.get(ip)
-        return bool(hit and hit[0] == "device")
+        return bool(hit) and adb_usable(hit[0], ip in _ADB_HELD, _ADB_FAILS.get(ip, 0))
 
     def adb_action(self, action: str):
         """Everyday ADB actions once the TV is authorised."""
@@ -2075,6 +2102,7 @@ class State(QObject):
             if action == "disconnect":
                 P.run([_ADB, "disconnect", serial], capture_output=True, timeout=8)
                 _adb_remember(ip, "offline")
+                _ADB_HELD.discard(ip)                   # switched off by hand: not a missed check
                 return {"ok": True, "msg": "ADB отключён", "state": "off"}
             if action == "reboot":
                 r = adb_cmd(ip, ["reboot"], timeout=15)
@@ -2119,15 +2147,15 @@ class State(QObject):
 
         def done(r, e):
             if e or not r:
-                self._set(last_error=f"Команда ADB не сработала: {e or 'ТВ не ответил'}")
+                self._say_for(ip, f"Команда ADB не сработала: {e or 'ТВ не ответил'}")
                 return
             if not r.get("ok"):
-                self._set(last_error=f"ADB: {r.get('msg')}")
+                self._say_for(ip, f"ADB: {r.get('msg')}")
                 return
-            self._set(last_error=None)
+            self._say_for(ip, None)
             if r.get("msg"):
                 notify_send(r["msg"])
-            if r.get("state") == "off":
+            if r.get("state") == "off" and ip == self.ip:    # not the TV chosen since: its ADB is as it was
                 self.tvm = {}
                 self.changed.emit()
                 self._set_adb_ui("off")
@@ -2228,6 +2256,14 @@ class State(QObject):
             setattr(self, k, v)
         self.changed.emit()
 
+    def _say_for(self, ip, msg, toast=False):
+        """The error line of a job done for the TV `ip`. Another TV chosen meanwhile: not on its
+        panel; `toast`: said as a notification then (a file, an APK, a screenshot)."""
+        if ip == self.ip:
+            self._set(last_error=msg)
+        elif msg and toast:
+            notify_send(msg)
+
     def _on_pairing(self, st, msg):
         self.tv_pairing, self.tv_pairing_msg = st, msg
         # paired after all: a "Not needed" said earlier for this TV no longer applies
@@ -2297,12 +2333,12 @@ class State(QObject):
         by_adb = bool(ip) and self.adb_ok()
         def work():
             tab = current_tab(self.browser_tab) if with_tab else None
-            st = None
+            st, missed = None, False
             if ip:
                 try:
                     st = CAST.info(ip) if CAST.available else catt_info(ip)
                 except Exception:
-                    st = {}
+                    st, missed = {}, True
                 cid = st.get("content_id") or ""
                 if st.get("title") and not st.get("image") and not re.fullmatch(r"[\w-]{11}", cid):
                     # YouTube-app Cast sessions: title but no artwork/id — find it by title
@@ -2322,14 +2358,16 @@ class State(QObject):
                         lv = None
                     if lv:
                         st["volume"] = round(100 * lv[0] / lv[1])
-            return tab, st
+            return tab, st, missed
         def done(r, e):
             self._refreshing = False
             if r:
-                tab, st = r
+                tab, st, missed = r
                 if with_tab:
                     self.tab = tab
                 if st is not None and ip == self.ip:
+                    self._cast_missed = self._cast_missed + 1 if missed else 0
+                    st = cast_status_step(self._cast_status, st, self._cast_missed)
                     self.status = st
                     self._yt_learn(st.get("content_id"))
                     self.media.observe(st)
@@ -2464,7 +2502,13 @@ class State(QObject):
 
     @staticmethod
     def _probe(d, mira_seen):
-        """(online, open ports): True / False / None, and which of the TV's ports answered."""
+        """(online, open ports): True / False / None, and which of the TV's ports answered.
+        A TV that said nothing is asked once more: one lost packet is not "off"."""
+        r = State._probe_once(d, mira_seen)
+        return State._probe_once(d, mira_seen) if r[0] is False else r
+
+    @staticmethod
+    def _probe_once(d, mira_seen):
         if SV.is_miracast(d):                       # Wi-Fi Direct: only a search can see it
             seen = mira_seen.get(d["name"])
             return (True if seen and time.monotonic() - seen < 300 else None), ()
@@ -2504,13 +2548,12 @@ class State(QObject):
 
     def _think(self):
         """Small decisions so nobody has to make them: the TV in use stopped answering (two
-        checks in a row) while another known TV answers — offer that one in the panel, one click.
-        Android TV first (it can do the most), Miracast never (it can't be probed)."""
+        checks in a row, as its dot shows) while another known TV answers — offer that one in the
+        panel, one click. Android TV first (it can do the most), Miracast never (it can't be probed)."""
         d = self.device
         alt = None
         if d and not SV.is_miracast(d):
-            self._away = self._away + 1 if self.online.get(d["ip"]) is False else 0
-            if self._away >= 2:
+            if self.online.get(d["ip"]) is False:
                 alts = [x for x in self.devices if x["ip"] != d["ip"] and not SV.is_miracast(x)
                         and self.online.get(x["ip"]) is True]
                 if alts:
@@ -2544,28 +2587,39 @@ class State(QObject):
             self._online_busy = False
             if not r:
                 return
-            on = {k: v[0] for k, v in r.items()}
+            on, said = {}, {}
+            for k, v in r.items():                              # one failed check changes nothing shown
+                known, fails, said[k] = link_step(*self._links.get(k, (None, 0)), v[0])
+                self._links[k] = (known, fails)
+                on[k] = None if v[0] is None else known
             caps = {k: v[1] for k, v in r.items() if v[1]}      # keep what we knew while it's away
+            d = self.device
+            back = bool(d) and on.get(d["ip"]) is True and self.online.get(d["ip"]) is not True
             if on != {k: self.online.get(k) for k in on} or any(self.caps.get(k) != v for k, v in caps.items()):
                 self.online.update(on)
                 self.caps.update(caps)
                 self.changed.emit()
             self._think()
-            self._link_note()
+            if back:
+                self._link_up(d)
+            if d and said.get(d["ip"]) is not None and self.conf.get("notify_tv", True):
+                notify_send(f"ТВ «{d['name']}» на связи" if said[d["ip"]] else f"ТВ «{d['name']}» не отвечает")
+            if d and link_unsure(*self._links.get(d["ip"], (None, 0))):
+                QTimer.singleShot(RECHECK_MS, lambda: self.check_online(force=True))
         self.bg(work, done)
 
-    def _link_note(self):
-        """A toast when the chosen TV stops answering or answers again ("notify_tv")."""
-        d = self.device
-        if not d:
-            return
-        ip, known, fails = self._link
-        if ip != d["ip"]:
-            known, fails = None, 0
-        known, fails, say = link_step(known, fails, self.online.get(d["ip"]))
-        self._link = (d["ip"], known, fails)
-        if say is not None and self.conf.get("notify_tv", True):
-            notify_send(f"ТВ «{d['name']}» на связи" if say else f"ТВ «{d['name']}» не отвечает")
+    def _link_up(self, d):
+        """The chosen TV answers after it didn't (or for the first time): a remote session that
+        isn't up starts now, quietly, instead of at the next key press."""
+        if SV.is_sv(d):
+            self.sv.link_up()
+        elif not self.atv.connected:
+            self.atv.connect(d["ip"])
+
+    def mark_online(self, ip):
+        """The TV has just answered another way (woken over the network): its dot is green now."""
+        self._links[ip] = (True, 0)
+        self.online[ip] = True
 
     def select_device(self, d):
         if self.device and d["ip"] == self.device["ip"]:   # already on this TV: nothing to do
@@ -2935,7 +2989,7 @@ class State(QObject):
                         raise
                     time.sleep(0.5)
         if ip:
-            self.bg(work, lambda r, e: self._set(last_error=str(e) if e else None))
+            self.bg(work, lambda r, e: self._say_for(ip, str(e) if e else None))
 
     # TV remote: network remote when paired, else the Bluetooth remote
     @property
@@ -3108,7 +3162,7 @@ class State(QObject):
             r = adb_cmd(ip, ["shell", "input", "text", arg], timeout=15)
             if r.returncode != 0:
                 raise OSError((r.stderr or r.stdout or "").strip()[:200] or "adb input text")
-        self.bg(work, lambda r, e: e and self._set(last_error=tr("Текст не ушёл на ТВ: ") + str(e)))
+        self.bg(work, lambda r, e: e and self._say_for(ip, tr("Текст не ушёл на ТВ: ") + str(e)))
 
     def _kb_text(self, s):
         import fling_tvkeyboard as KB
@@ -3116,7 +3170,7 @@ class State(QObject):
 
         def kb():
             KB.type_text(lambda args, t: adb_cmd(ip, args, timeout=int(t)), s)
-        self.bg(kb, lambda r, e: e and self._set(last_error=tr("Текст не ушёл на ТВ: ") + str(e)))
+        self.bg(kb, lambda r, e: e and self._say_for(ip, tr("Текст не ушёл на ТВ: ") + str(e)))
 
     def tv_voice_toggle(self):
         if self.tv_voice:
@@ -6161,8 +6215,9 @@ class TvScreen(QObject):
             s._set(last_error="Телевизор не выбран — нажмите «Выбрать» внизу панели.")
             return
         if self.busy:
+            self._asked = (mode, on_started)         # for another TV meanwhile: done() opens that one
             return
-        self.busy = True
+        self.busy, self._asked = True, None
         what = "Экран ТВ"
 
         def work():
@@ -6184,6 +6239,11 @@ class TvScreen(QObject):
 
         def done(r, e):
             self.busy = False
+            if ip != s.ip:                           # another TV chosen meanwhile: not its picture
+                asked, self._asked = self._asked, None
+                if asked:
+                    self.open(*asked)
+                return
             if e or not r:
                 s._set(last_error=f"{what}: {e}")
                 return
@@ -8252,7 +8312,7 @@ class Panel(QWidget):
         sl.addWidget(self.r_setup_hint)
         self.r_setup_wake = MenuRow("Включить ТВ", icon="power", on=state.wake)
         sl.addWidget(self.r_setup_wake)
-        pair = MenuRow("Связать с ТВ", icon="tv_plus", accented=True, on=state.start_pairing)
+        pair = self.r_setup_pair = MenuRow("Связать с ТВ", icon="tv_plus", accented=True, on=state.start_pairing)
         pair.set_icon_color(T.green)
         prow = QHBoxLayout(); prow.setContentsMargins(0, 0, 14, 0); prow.setSpacing(4)
         prow.addWidget(pair, 1)
@@ -9328,8 +9388,10 @@ class Panel(QWidget):
         # no TV chosen: nothing to pair with or to turn on (the footer's "Select" is the way)
         self.r_setup.setVisible(rows_on and bool(s.device) and idle_like and (not ready or forgot)
                                 and not s.bt_setup and not sv and (forgot or not declined))
-        self.r_setup_no.setVisible(not forgot)
-        self.r_setup_hint.setVisible(not ready)
+        pairs = bool(s.device) and s.device_kind(s.device) != "chromecast"   # a Chromecast, a speaker: nothing to pair
+        self.r_setup_pair.setVisible(pairs)
+        self.r_setup_no.setVisible(not forgot and pairs)
+        self.r_setup_hint.setVisible(not ready and pairs)
         self.r_setup_wake.setVisible(not ready)
         self.r_bt.setVisible(rows_on and idle_like and not s.tv_paired and s.bt_setup)
         if s.bt.get("connected"):
@@ -9353,7 +9415,7 @@ class Panel(QWidget):
             self.i_vol.hide()
             self.i_vol_sep.hide()
         bt_only = ready and not s.tv_paired and not s.adb_ok() and not sv
-        self.grid_box.setVisible(not bt_only)      # apps open over the network remote or ADB
+        self.grid_box.setVisible(not bt_only and R.apps_shown(s))   # apps open over the network remote or ADB
         self.grid_box.sync()
         self.modes.sync(bt_only)
         self.r_more.setVisible(not bt_only)
@@ -9852,6 +9914,23 @@ def _adb_wifi_once(ip: str, serial: str, conf: dict):
         print("adb wifi:", e, flush=True)
 
 
+def _port_answers(ip: str, port: int, tries: int = 1) -> bool | None:
+    """True: open · False: refused · None: no answer, asked `tries` times."""
+    import socket as _s
+    for _ in range(tries):
+        c = _s.socket(_s.AF_INET, _s.SOCK_STREAM); c.settimeout(1.5)
+        try:
+            c.connect((ip, port))
+            return True
+        except ConnectionRefusedError:
+            return False
+        except OSError:
+            pass
+        finally:
+            c.close()
+    return None
+
+
 def adb_state(ip: str, force: bool = False, port: int | None = None) -> str:
     """device | unauthorized | closed | offline | missing
 
@@ -9891,17 +9970,14 @@ def adb_state(ip: str, force: bool = False, port: int | None = None) -> str:
     # unique, keep order
     seen = set(); ports = [p for p in ports if not (p in seen or seen.add(p))]
 
-    import socket as _s
     last = "closed"
+    held, silent = ip in _ADB_HELD, False
     for p in ports:
-        c = _s.socket(_s.AF_INET, _s.SOCK_STREAM); c.settimeout(1.5)
-        try:
-            c.connect((ip, p))
-        except OSError:
+        got = _port_answers(ip, p, 2 if held else 1)
+        if not got:
             last = "closed"
+            silent = silent or got is None
             continue
-        finally:
-            c.close()
         serial = f"{ip}:{p}"
         P.run([_ADB, "connect", serial], capture_output=True, timeout=8)
         out = P.run([_ADB, "devices"], capture_output=True, text=True, timeout=5).stdout
@@ -9927,6 +10003,8 @@ def adb_state(ip: str, force: bool = False, port: int | None = None) -> str:
             last = st if st in _ADB_BACKOFF else "offline"
             _adb_remember(ip, last)
             return last
+        last = "offline"
+    if last == "closed" and held and silent:      # it worked a moment ago and says nothing now: not "switched off"
         last = "offline"
     _adb_remember(ip, last)
     return last
@@ -11086,11 +11164,28 @@ def ask_login(state):
     box.show()
 
 
+RECHECK_MS = 2000        # after the chosen TV's first failed check the next one comes this soon
+
+
+def cast_status_step(old: dict, new: dict, missed: int) -> dict:
+    """What plays, after one more read of the Cast status. `missed`: reads in a row the TV didn't
+    answer. One of them keeps what was shown (with the volume just read another way); from the
+    second on it is `new`, the empty status."""
+    if missed == 1 and old.get("state"):
+        return {**old, **({"volume": new["volume"]} if new.get("volume") is not None else {})}
+    return new
+
+
+def link_unsure(known, fails) -> bool:
+    """One failed check, nothing shown yet: the next check decides, so it comes sooner."""
+    return fails == 1 and known is not False
+
+
 def link_step(known, fails, on):
-    """One check of the chosen TV → (known, fails, say). `on`: True / False / None as State.online
-    has it. say: True "answers again", False "stopped answering", None nothing. Not answering
-    counts after two failed checks in a row; the first state after the start or after choosing
-    another TV is only remembered."""
+    """One check of a TV → (known, fails, say). `on`: what the check found, True / False / None.
+    `known` is what the dot, the tray icon and the toasts go by. say: True "answers again", False
+    "stopped answering", None nothing. Not answering counts after two failed checks in a row; the
+    first state after the start is only remembered."""
     if on is None:
         return known, fails, None
     if on:
