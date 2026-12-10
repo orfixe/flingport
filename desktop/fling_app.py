@@ -26,7 +26,13 @@ from urllib.parse import urlparse, parse_qs
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import fling_platform as P
-import fling_remote as R          # remote modes, favourite apps, scenes, sleep timer
+
+LOGIN_START = P.LOGIN_ARG in sys.argv[1:]
+if LOGIN_START:                    # the login entry: the other startup programs first, Qt after them
+    sys.argv.remove(P.LOGIN_ARG)
+    P.wait_login_quiet()
+
+import fling_remote as R         # remote modes, favourite apps, scenes, sleep timer
 
 P.prepare_qt_env()
 
@@ -3395,6 +3401,13 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Bluetooth-пульт · ", "Bluetooth remote · "), ("Готово", "Done"),
     ("По Bluetooth можно печатать только латиницу и цифры.", "Over Bluetooth only Latin letters and digits can be typed."),
 ]
+EN_PHRASES += [   # tray icon state, the start-at-login question
+    (" · нет связи", " · not reachable"),
+    ("Flingport запустился при входе в систему.", "Flingport started at login."),
+    ("Включить снова: Настройки → «Запускать при входе в систему».",
+     "To turn it back on: Settings → “Start at login”."),
+    ("Отключить автозапуск", "Turn off start at login"), ("Оставить", "Keep"),
+]
 EN_PHRASES += [   # rows that had no English text yet
     ("Снимок экрана ТВ", "TV screenshot"), ("Сделать снимок", "Take screenshot"), ("Как пользоваться", "How to use"),
     ("Подключение ТВ…", "Connect TV…"), ("Flingport — подключение ТВ", "Flingport — Connect TV"),
@@ -4876,12 +4889,12 @@ class CornerBar(QWidget):
 ICON_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
 
 
-def tray_icon(casting=False):
+def tray_icon(casting=False, link=True):
     """Every size drawn from the vector, not one bitmap scaled: sharp in the tray, the taskbar
-    and Alt+Tab at any display scale."""
+    and Alt+Tab at any display scale. `link`: see logo_pixmap."""
     ic = QIcon()
     for n in ICON_SIZES:
-        ic.addPixmap(logo_pixmap(n, casting))
+        ic.addPixmap(logo_pixmap(n, casting, link=link))
     return ic
 
 
@@ -4903,8 +4916,9 @@ def write_ico(path):
         f.write(out + b"".join(d for _, d in images))
 
 
-def logo_pixmap(size=64, casting=False, dpr=1.0):
-    """The logo at any size (drawn on a 64-unit grid, so it stays sharp when large)."""
+def logo_pixmap(size=64, casting=False, dpr=1.0, link=True):
+    """The logo at any size (drawn on a 64-unit grid, so it stays sharp when large).
+    `link` is the tray's TV state: True blue, None (not checked yet) grey, False grey with a red dot."""
     pm = QPixmap(int(round(size * dpr)), int(round(size * dpr)))
     pm.setDevicePixelRatio(dpr)
     pm.fill(Qt.GlobalColor.transparent)
@@ -4912,7 +4926,8 @@ def logo_pixmap(size=64, casting=False, dpr=1.0):
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.scale(size / 64, size / 64)
     g = QLinearGradient(0, 0, 64, 64)
-    g.setColorAt(0, QColor("#3E8BFF")); g.setColorAt(1, QColor("#5B4DFF"))
+    top, bottom = ("#3E8BFF", "#5B4DFF") if link else ("#8A8F98", "#5C616B")
+    g.setColorAt(0, QColor(top)); g.setColorAt(1, QColor(bottom))
     p.setBrush(g); p.setPen(Qt.PenStyle.NoPen)
     p.drawRoundedRect(QRectF(0, 0, 64, 64), 14, 14)
     p.setPen(QPen(QColor("white"), 3.5))
@@ -4921,7 +4936,7 @@ def logo_pixmap(size=64, casting=False, dpr=1.0):
     p.setPen(Qt.PenStyle.NoPen)
     for x, y, r, a in ((16.5, 12.5, 2, 140), (23.5, 16, 2.75, 190), (30.5, 21.5, 3.5, 230)):
         p.setBrush(QColor(255, 255, 255, a)); p.drawEllipse(QRectF(x - r, y - r, 2*r, 2*r))
-    p.setBrush(QColor("#30d158") if casting else QColor("white"))
+    p.setBrush(QColor("#30d158") if casting else QColor("#ff453a") if link is False else QColor("white"))
     p.drawEllipse(QRectF(37.5 - 5.25, 35 - 5.25, 10.5, 10.5))
     p.end()
     return pm
@@ -11024,11 +11039,36 @@ def open_help(holder):
     present(holder._help)
 
 
+def ask_login(state):
+    """Once, after the first start from the login entry: keep it or turn it off."""
+    from PyQt6.QtWidgets import QMessageBox
+    state.conf["login_asked"] = True
+    save_conf(state.conf)
+    box = state._login_box = QMessageBox()
+    box.setWindowTitle("Flingport")
+    box.setWindowIcon(tray_icon())
+    box.setIcon(QMessageBox.Icon.Question)
+    box.setText(tr("Flingport запустился при входе в систему."))
+    box.setInformativeText(tr("Включить снова: Настройки → «Запускать при входе в систему»."))
+    off = box.addButton(tr("Отключить автозапуск"), QMessageBox.ButtonRole.DestructiveRole)
+    keep = box.addButton(tr("Оставить"), QMessageBox.ButtonRole.RejectRole)
+    box.setDefaultButton(keep); box.setEscapeButton(keep)
+    box.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint)
+
+    def done(_):
+        if box.clickedButton() is off and login_enabled():
+            toggle_login()
+        state._login_box = None
+    box.finished.connect(done)
+    box.show()
+
+
 class Tray(QObject):
     def __init__(self, state: State, panel: Panel):
         super().__init__()
         self.state, self.panel = state, panel
-        self.icon = QSystemTrayIcon(tray_icon())
+        self._casting = (False, None if state.device else True)     # grey until the TV has answered
+        self.icon = QSystemTrayIcon(tray_icon(*self._casting))
         self.icon.setToolTip("Flingport")
         self.menu = QMenu()
         self.menu.aboutToShow.connect(self.build_menu)
@@ -11048,7 +11088,6 @@ class Tray(QObject):
         self.updater = state.updater = fling_update.Updater(sys.modules[__name__], state, P.notify, QApplication.quit)
         self.icon.messageClicked.connect(lambda: self.updater.rel and open_settings(self.panel, "about"))
         self.updater.start()
-        self._casting = None
         state.changed.connect(self.sync)
         self.timer = QTimer(interval=2000)
         self.timer.timeout.connect(self.poll)
@@ -11114,14 +11153,17 @@ class Tray(QObject):
     def sync(self):
         s = self.state
         casting = s.panel == "casting"
-        if casting != self._casting:
-            self.icon.setIcon(tray_icon(casting))
-            self._casting = casting
+        link = True if casting or not s.device else s.tv_status(s.device)
+        if (casting, link) != self._casting:
+            self.icon.setIcon(tray_icon(casting, link))
+            self._casting = (casting, link)
         if casting:
             title = s.status.get("title") or "Воспроизводится"
             self.icon.setToolTip(f"Flingport — {s.elapsed_label}  {title}")
+        elif s.device:
+            self.icon.setToolTip(f"Flingport — {s.device['name']}" + (" · нет связи" if link is False else ""))
         else:
-            self.icon.setToolTip("Flingport" + (f" — {s.device['name']}" if s.device else ""))
+            self.icon.setToolTip("Flingport")
         self._track_changed()
 
     def _track_changed(self):
@@ -11742,6 +11784,9 @@ def main():
     state.refresh()
     if cmd not in ("tray", "background"):
         QTimer.singleShot(300, lambda: handle(cmd))
+    P.login_entry_upgrade()
+    if LOGIN_START and not state.conf.get("login_asked") and login_enabled():
+        QTimer.singleShot(1500, lambda: ask_login(state))
     # Do not auto-open the help window on first launch — one panel is enough;
     # the guide stays behind the ? button / tray “How to use”.
     if not state.conf.get("help_seen"):
