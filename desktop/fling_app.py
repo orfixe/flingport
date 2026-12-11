@@ -3472,7 +3472,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("По Bluetooth можно печатать только латиницу и цифры.", "Over Bluetooth only Latin letters and digits can be typed."),
 ]
 EN_PHRASES += [   # tray icon state, the start-at-login question
-    (" · нет связи", " · not reachable"), ("Трансляция и виджеты", "Casting and widgets"), ("Показать виджеты", "Show the widgets"), ("Свернуть", "Fold"), ("ТВ на связи", "TV reachable"), ("Не отвечает", "Not responding"), ("Не проверено", "Not checked"),
+    (" · нет связи", " · not reachable"), ("Трансляция и виджеты", "Casting and widgets"), ("Показать трансляцию и виджеты", "Show casting and widgets"), ("Показать, что играет на ТВ", "Show what plays on the TV"), ("Свернуть", "Fold"), ("ТВ на связи", "TV reachable"), ("Не отвечает", "Not responding"), ("Не проверено", "Not checked"),
     ("» на связи", "” is reachable"), ("» не отвечает", "” is not responding"),
     ("Flingport запустился при входе в систему.", "Flingport started at login."),
     ("Включить снова: Настройки → «Запускать при входе в систему».",
@@ -9288,7 +9288,7 @@ class Panel(QWidget):
             at = order.index("cast")
             items = [self.blocks[b] for b in order if b != "cast"]
             items.insert(0, self.b_status)
-            if self._side != "open":                    # else it stands beside the widgets (_widgets_show)
+            if self._side == "off":                     # else it stands beside the widgets (_widgets_show)
                 items.insert(0 if at == 0 else at + 1, self.b_cast)
             for i, w in enumerate(items):
                 self.flow_l.insertWidget(i, w)
@@ -9332,6 +9332,7 @@ class Panel(QWidget):
         self._widgets_show(panel != "setup" and self._view is None)
         self.casting.setVisible(panel == "casting" and "cast" not in self.layout_now["hidden"])
         self.idle.setVisible(panel.startswith("idle") and "cast" not in self.layout_now["hidden"])
+        self.side_playing.setVisible(panel == "casting" and "cast" not in self.layout_now["hidden"])
         url = s.tab["url"] if s.tab else None
 
         if panel == "casting":
@@ -9447,7 +9448,7 @@ class Panel(QWidget):
         self._show_blocks()
         # Samsung not connected yet: no remote section to set apart (it left a double separator
         # above "Mirror screen")
-        self.sep_remote.setVisible(rows_on and not (sv and not ready) and self._side != "open")
+        self.sep_remote.setVisible(rows_on and not (sv and not ready) and self._side == "off")
         # one volume control: with the remote's own (slider or − / +) on screen, the casting card
         # and the idle card show no second one for the same TV (YouTube started, ADB-only remote…)
         one_vol = show_remote and idle_like and ready
@@ -9720,7 +9721,12 @@ class Panel(QWidget):
         self.side_tab.setFixedWidth(self.SIDE_TAB + 1)
         self.side_tab.setStyleSheet(f"QFrame#ptab{{{line}}}")
         tl = QVBoxLayout(self.side_tab); tl.setContentsMargins(0, 7, 1, 0); tl.setSpacing(0)
-        tl.addWidget(key("left", "Показать виджеты", lambda: self._fold_side(False)))
+        tl.addWidget(key("left", "Показать трансляцию и виджеты", lambda: self._fold_side(False)))
+        # something plays while the column is folded: its card is in there, one click away
+        self.side_playing = key("play_on_tv", "Показать, что играет на ТВ", lambda: self._fold_side(False))
+        self.side_playing.setIcon(glyph("play_on_tv", 14, T.accent))
+        self.side_playing.hide()
+        tl.addWidget(self.side_playing)
         tl.addStretch(1)
         self.side.hide(); self.side_tab.hide()
         root.addWidget(self.side, 0, Qt.AlignmentFlag.AlignTop)
@@ -9733,8 +9739,8 @@ class Panel(QWidget):
 
     def _widgets_show(self, want: bool):
         """The widgets on the panel: in a column of their own with what is cast, so that the
-        remote stands where it is whatever they show; that column folded into a strip; or, on
-        a screen too narrow for two columns, under the remote."""
+        remote stands where it is whatever they show; that column folded into a strip, with
+        all that is in it; or, on a screen too narrow for two columns, under the remote."""
         self._w_want = want
         scr = self.screen() or QGuiApplication.primaryScreen()
         wide = scr is None or scr.availableGeometry().width() >= 340 + self.SIDE_W + 60
@@ -9745,7 +9751,7 @@ class Panel(QWidget):
         if mode == self._side:
             return
         self._side = mode
-        if mode == "open":
+        if mode != "off":
             self.side_l.insertWidget(0, self.b_cast)
             self.side_l.insertWidget(1, self.widgets)
         else:

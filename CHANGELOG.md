@@ -10,6 +10,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Fixed
+- PC: with the second column folded, what plays on the TV (YouTube…) went back under the remote. It now folds with the column, and the strip shows an icon while something plays; a click on it opens the column.
+
 ## [0.11.1] - 2026-12-10
 
 The Mac parts were tried on a Mac with a Mi box: the installer as an update over 0.10.12, and tiles opening YouTube and Plex. A first install on a clean Mac, removal on a real profile, and Samsung, LG and Roku tiles on real TVs were not tried.
