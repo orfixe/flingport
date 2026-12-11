@@ -53,14 +53,34 @@ class Side(M.PanelTest):
         p._fold_side(True)
         self.assertEqual(p._side, "folded")
         self.assertTrue(p.state.conf["widgets_folded"])
-        self.assertEqual(self.home(p.b_cast), "body")
-        self.assertTrue(p.widgets.isHidden())
+        self.assertEqual(self.home(p.b_cast), "side")       # it folds with the column, not back under the remote
+        self.assertTrue(p.widgets.isHidden() and p.side.isHidden())
         self.assertFalse(p.side_tab.isHidden())
         self.assertEqual(self.width(), 342 + p.SIDE_TAB + 1)
-        self.assertIn(p.b_cast, [p.flow_l.itemAt(i).widget() for i in range(p.flow_l.count())])
+        self.assertEqual([p.flow_l.itemAt(i).widget() for i in range(p.flow_l.count())], order)
         p._fold_side(False)
         self.assertEqual(p._side, "open")
         self.assertEqual([p.flow_l.itemAt(i).widget() for i in range(p.flow_l.count())], order)
+
+    def test_folded_column_keeps_what_plays(self):
+        p = self.panel
+        self.any = True
+        p.state.conf["widgets_folded"] = True
+        p.sync()
+        self.assertTrue(p.side_playing.isHidden())
+        with mock.patch.object(type(p.state), "panel", property(lambda s: "casting")):
+            p.sync()
+            self.assertEqual(self.home(p.casting), "side")
+            self.assertFalse(p.casting.isVisibleTo(p))
+            self.assertFalse(p.side_playing.isHidden())
+            p.apply_layout({**p.layout_now, "order": list(reversed(p.layout_now["order"]))})
+            self.assertEqual(self.home(p.casting), "side")  # a new order of blocks doesn't bring it back
+            p._fold_side(False)
+            self.assertTrue(p.casting.isVisibleTo(p))
+            self.any = False                                 # the last widget is gone: one column again
+            p.sync()
+            self.assertEqual(self.home(p.casting), "body")
+            self.assertTrue(p.casting.isVisibleTo(p))
 
     def test_setup_and_views_close_the_column(self):
         p = self.panel
