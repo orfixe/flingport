@@ -17,6 +17,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the same power fixes. The fast keys' server no longer presses POWER as it starts, a press within 3 s of the first is not sent, and the key turns an Android TV off or on by its own state (over the paired remote or ADB), in the app and in the notification.
 
 ### Changed
+- Android: arranging the remote has far fewer buttons. The blocks are a short list: drag one by its dots, tap it to open it, switch it off. The up / down arrows are gone (TalkBack has them as actions), key size and tiles per row are one row each, and “Reset”, the same as Classic, is gone.
 - PC: the panel holds only the remote. The browser tab, what is cast, files, the widgets, “Connect TV”, “Quit”, theme and language are in a second window beside it, with or without widgets; it opens and closes with the panel and replaces the second column. A button in the panel's corner hides it (remembered) and is in the accent colour while something plays. The compact view and a screen too narrow for two windows keep everything in one.
 
 ## [0.11.1] - 2026-12-10
