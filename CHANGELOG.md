@@ -11,6 +11,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ## [Unreleased]
 
 ### Fixed
+- PC: over ADB, one press of the power key could turn the TV off and on again. The first key also starts the fast key session, and its scrcpy server pressed POWER itself when it found the screen off. It is started with `power_on=false` now (checked on an Android TV box), and the power key over ADB sends SLEEP or WAKEUP by the box's own state. The session starts when the panel opens, so the first key is fast too.
 - PC: pressing the power key twice could turn the TV back on. POWER is a toggle: the second press woke the box that had just gone to sleep, and the box turned the TV on over HDMI-CEC. The key (panel, pinned remote, tray, keyboard) now turns an Android TV off or on by the state it reports, and presses within 3 s of the first are not sent. A TV that doesn't report its state still gets the toggle.
 - PC: the key size (S / M / L) changed only the keys, and the panel stayed 340 px wide. The panel's width now follows it: 280, 316 or 384.
 
