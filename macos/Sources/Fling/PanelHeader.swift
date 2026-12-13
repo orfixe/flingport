@@ -42,9 +42,9 @@ struct PanelHeader: View {
             }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             .help(tr("More"))
-            // port: the column beside the remote (tabs, what plays, widgets), shown or hidden (kept)
+            // port: the second window beside the remote (tabs, what plays, widgets), shown or hidden (kept)
             icon(column.hidden ? "sidebar.right" : "sidebar.squares.right",
-                 column.hidden ? "Show the side column" : "Hide the side column") { column.hidden.toggle() }
+                 column.hidden ? "Show the side window" : "Hide the side window") { column.hidden.toggle() }
             icon("gearshape", "Settings…") { PortServices.shared.openSettings() }
         }
         .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 4)

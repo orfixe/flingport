@@ -10,6 +10,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed
+- macOS: the panel is two windows, as on PC. The main one holds only the remote and is as wide as its keys (Settings → Panel layout → Key size: S 280, M 316, L 384 pt; it was always 340). The browser tab, what plays and the widgets are in a second window beside it, on its right or, with no room there, its left; the button in the panel's corner shows or hides it (remembered, on by default). With the second window hidden the panel is at least 316 pt wide. Corners 14 pt; no double line above the TV row.
+
 ### Fixed
 - macOS: the power key no longer turns the TV off and straight back on. A second power press to the same TV within 3 s is not sent (the box is still switching the TV over HDMI), whichever way it comes: the red key, "⋯" → Turn on / off, a scene, a widget or the browser extension. A press is never sent again on a reconnect.
 - macOS: "Mouse on the TV, no picture" no longer switches on a sleeping TV (scrcpy `--no-power-on`). LIVE with a picture still may.
