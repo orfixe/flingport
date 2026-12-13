@@ -115,14 +115,19 @@ final class FlingPanel: NSObject, NSWindowDelegate {
         anchor = view
         place()
         window.alphaValue = animates ? 0 : 1
+        side.alphaValue = window.alphaValue
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
-        if animates {
-            NSAnimationContext.runAnimationGroup { $0.duration = 0.12; window.animator().alphaValue = 1 }
-        }
         shown = true
         shownAt = Date()
-        placeSide()
+        placeSide()                                   // the second window fades in with the panel
+        if animates {
+            NSAnimationContext.runAnimationGroup {
+                $0.duration = 0.12
+                window.animator().alphaValue = 1
+                side.animator().alphaValue = 1
+            }
+        }
         // another app came forward (the desktop, the Dock, ⌘Tab): closes, as a transient popover
         appSwitch = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification,
                                                            object: nil, queue: .main) { [weak self] _ in
@@ -176,6 +181,7 @@ final class FlingPanel: NSObject, NSWindowDelegate {
         side.setFrame(PanelGeometry.sideFrame(panel: window.frame, screen: area,
                                               content: SideWindowWant.shared.contentHeight), display: true)
         if side.parent == nil {
+            if !side.isVisible { side.alphaValue = window.alphaValue }   // shown later: as the panel is
             window.addChildWindow(side, ordered: .above)       // moves and hides with the panel
         }
         side.orderFront(nil)
@@ -212,10 +218,17 @@ final class SideWindowWant: ObservableObject {
     @Published var contentHeight: CGFloat = 0
 }
 
-/// The second window: clicks only, the keys stay with the panel.
+/// The second window: clicks only, the keys stay with the panel. It gets mouse-moved events
+/// though it is never key (hover in its cards; checked only offscreen so far).
 private final class SideWindow: NSPanel {
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
+    override init(contentRect: NSRect, styleMask style: NSWindow.StyleMask,
+                  backing: NSWindow.BackingStoreType, defer flag: Bool) {
+        super.init(contentRect: contentRect, styleMask: style, backing: backing, defer: flag)
+        acceptsMouseMovedEvents = true
+        becomesKeyOnlyIfNeeded = true
+    }
 }
 
 private final class PanelWindow: NSPanel {
