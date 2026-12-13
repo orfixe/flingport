@@ -134,6 +134,7 @@ struct WidgetCards: View {
         .onPreferenceChange(CardsHeight.self) { h in
             DispatchQueue.main.async {
                 total = max(40, h)
+                SideWindowWant.shared.contentHeight = total    // port: the second window fits it
                 WidgetWebView.listScrolls = h > height
             }
         }
@@ -269,7 +270,7 @@ private struct WidgetCard: View {
             Button(tr("Fold")) { WidgetColumn.shared.toggle(widget.id) }
             Button(tr("Turn off")) { WidgetCenter.shared.setEnabled(widget.id, false) }
             Divider()
-            Button(tr("Hide the side column")) { WidgetColumn.shared.hidden = true }
+            Button(tr("Hide the side window")) { WidgetColumn.shared.hidden = true }
             Button(tr("Widget settings…")) { PortServices.shared.openSettings() }
         } label: {
             Image(systemName: asks.isEmpty ? "ellipsis.circle.fill" : "exclamationmark.circle.fill")

@@ -10,6 +10,24 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-13
+
+Tried on a Windows PC and an Android phone with an Android TV box, and on one MacBook's screen. Not tried: the Mac's power fixes on a real TV, clicks and hover in the Mac's second window, Linux, and Samsung, LG and Roku TVs. On that MacBook the weather widget stayed on “Loading…”; the cause is not known yet.
+
+### Changed
+- PC: the panel holds only the remote. The browser tab, what is cast, files, the widgets, “Connect TV”, “Quit”, theme and language are in a second window beside it, with or without widgets; it opens and closes with the panel and replaces the second column. A button in the panel's corner hides it (remembered) and is in the accent colour while something plays. The compact view and a screen too narrow for two windows keep everything in one.
+- Android: arranging the remote has far fewer buttons. The blocks are a short list: drag one by its dots, tap it to open it, switch it off. The up / down arrows are gone (TalkBack has them as actions), key size and tiles per row are one row each, and “Reset”, the same as Classic, is gone.
+- macOS: the panel is two windows, as on PC. The main one holds only the remote and is as wide as its keys (Settings → Panel layout → Key size: S 280, M 316, L 384 pt; it was always 340). The browser tab, what plays and the widgets are in a second window beside it, on its right or, with no room there, its left; the button in the panel's corner shows or hides it (remembered, on by default). With the second window hidden the panel is at least 316 pt wide. Corners 14 pt; no double line above the TV row.
+
+### Fixed
+- PC: over ADB, one press of the power key could turn the TV off and on again. The first key also starts the fast key session, and its scrcpy server pressed POWER itself when it found the screen off. It is started with `power_on=false` now (checked on an Android TV box), and the power key over ADB sends SLEEP or WAKEUP by the box's own state. The session starts when the panel opens, so the first key is fast too.
+- PC: pressing the power key twice could turn the TV back on. POWER is a toggle: the second press woke the box that had just gone to sleep, and the box turned the TV on over HDMI-CEC. The key (panel, pinned remote, tray, keyboard) now turns an Android TV off or on by the state it reports, and presses within 3 s of the first are not sent. A TV that doesn't report its state still gets the toggle.
+- PC: the key size (S / M / L) changed only the keys, and the panel stayed 340 px wide. The panel's width now follows it: 280, 316 or 384.
+- Android: the same power fixes. The fast keys' server no longer presses POWER as it starts, a press within 3 s of the first is not sent, and the key turns an Android TV off or on by its own state (over the paired remote or ADB), in the app and in the notification.
+- macOS: the power key no longer turns the TV off and straight back on. A second power press to the same TV within 3 s is not sent (the box is still switching the TV over HDMI), whichever way it comes: the red key, "⋯" → Turn on / off, a scene, a widget or the browser extension. A press is never sent again on a reconnect.
+- macOS: "Mouse on the TV, no picture" no longer switches on a sleeping TV (scrcpy `--no-power-on`). LIVE with a picture still may.
+- macOS: "Turn on / off the TV" asks the TV for its state first. When it doesn't say, the one-way Sleep / Wake key goes over ADB when ADB is connected (Google TV ignores those keys over the remote protocol), and an unpaired TV with ADB can be turned off too.
+
 ## [0.11.1] - 2026-12-10
 
 The Mac parts were tried on a Mac with a Mi box: the installer as an update over 0.10.12, and tiles opening YouTube and Plex. A first install on a clean Mac, removal on a real profile, and Samsung, LG and Roku tiles on real TVs were not tried.

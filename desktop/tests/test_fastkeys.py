@@ -81,7 +81,8 @@ class Msg(unittest.TestCase):
         self.assertIn("CLASSPATH=/data/local/tmp/fling-scrcpy-server-5.0.1.jar app_process /", c)
         self.assertIn("com.genymobile.scrcpy.Server 5.0.1 scid=00001abc", c)
         for opt in ("tunnel_forward=true", "video=false", "audio=false", "control=true",
-                    "send_device_meta=false", "send_dummy_byte=true"):
+                    "send_device_meta=false", "send_dummy_byte=true",
+                    "power_on=false"):
             self.assertIn(opt, c)
 
 

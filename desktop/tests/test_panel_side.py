@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
-"""The panel's second column: what is cast and the widgets stand beside the remote, fold into a
-strip, and go back under the remote when there is no widget or no room."""
+"""The second window (fling_side): casting, widgets and the menu beside the panel, which keeps the
+remote; the panel as wide as its keys."""
 import os
 import sys
 import unittest
@@ -8,78 +8,116 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
 import test_motion as M  # noqa: E402
+from PyQt6.QtCore import QRect  # noqa: E402
+from PyQt6.QtTest import QTest  # noqa: E402
+from PyQt6.QtWidgets import QWidget  # noqa: E402
+
+import fling_layout as LY  # noqa: E402
+import fling_side as SIDE  # noqa: E402
 
 F = M.F
+WIDE, NARROW = QRect(0, 0, 1707, 1019), QRect(0, 0, 600, 1019)
 
 
 class Side(M.PanelTest):
     def setUp(self):
         super().setUp()
-        p = mock.patch.object(F, "save_conf", lambda conf: None)
-        p.start()
-        self.addCleanup(p.stop)
-        self.any = False
-        self.panel.widgets.any = lambda: self.any
+        self.geo = WIDE
+        for p in (mock.patch.object(F, "save_conf", lambda conf: None),
+                  mock.patch.object(type(self.panel.screen()), "availableGeometry", lambda s: QRect(self.geo))):
+            p.start()
+            self.addCleanup(p.stop)
+        self.ws.append(self.panel.side)
+        self.panel.state.conf.pop("compact", None)
+        self.panel.sync()
 
     def home(self, w):
-        return "side" if self.panel.side_body.isAncestorOf(w) else "body" if self.panel.body.isAncestorOf(w) else None
+        return "side" if self.panel.side.isAncestorOf(w) else "body" if self.panel.body.isAncestorOf(w) else None
 
-    def width(self):
-        scr = self.panel.screen().availableGeometry()
-        return self.panel._fit(scr).width()
-
-    def test_no_widgets_one_column(self):
+    def homes(self):
         p = self.panel
-        p.sync()
-        self.assertEqual(p._side, "off")
-        self.assertEqual((self.home(p.b_cast), self.home(p.widgets)), ("body", "body"))
-        self.assertEqual(self.width(), 342)
+        return {self.home(w) for w in (p.b_cast, p.widgets, p.house, p.b_quick)}
 
-    def test_widgets_open_a_column_and_take_the_cast_card(self):
+    def test_the_panel_keeps_the_remote_only(self):
         p = self.panel
-        self.any = True
-        p.sync()
-        self.assertEqual(p._side, "open")
-        self.assertEqual((self.home(p.b_cast), self.home(p.widgets)), ("side", "side"))
-        self.assertFalse(p.side.isHidden())
-        self.assertEqual(self.width(), 342 + p.SIDE_W + 1)
+        self.assertEqual((p._side, self.homes()), ("open", {"side"}))
+        self.assertEqual({self.home(b) for b in p.r_blocks}, {"body"})
         self.assertFalse(p.sep_remote.isVisibleTo(p))
 
-    def test_fold_and_back(self):
+    def test_opens_and_closes_with_the_panel(self):
         p = self.panel
-        self.any = True
+        self.assertFalse(p.side.isVisible())
+        self._open()
+        self.assertTrue(p.side.isVisible())
+        QTest.qWait(200)
+        self.assertEqual(p.side.windowOpacity(), 1.0)
+        self.assertFalse(p.side.geometry().intersects(p.geometry()))
+        self.assertEqual(p.side.geometry().bottom(), p.geometry().bottom())
+        p.hide()
+        self.assertFalse(p.side.isVisible())
+
+    def test_hidden_by_its_button_and_back(self):
+        p = self.panel
+        self._open()
+        p.side.close_btn.click()
+        self.assertEqual((p._side, p.side.isVisible(), self.homes()), ("closed", False, {"side"}))
+        self.assertFalse(p.state.conf["side_window"])
+        p.corner.side.click()
+        self.assertEqual((p._side, p.side.isVisible()), ("open", True))
+
+    def test_compact_and_back_keeps_the_order(self):
+        p = self.panel
+        self._open()
+        p.state.conf["compact"] = True
         p.sync()
-        order = [p.flow_l.itemAt(i).widget() for i in range(p.flow_l.count())]
-        p._fold_side(True)
-        self.assertEqual(p._side, "folded")
-        self.assertTrue(p.state.conf["widgets_folded"])
-        self.assertEqual(self.home(p.b_cast), "body")
-        self.assertTrue(p.widgets.isHidden())
-        self.assertFalse(p.side_tab.isHidden())
-        self.assertEqual(self.width(), 342 + p.SIDE_TAB + 1)
+        self.assertEqual((p._side, p.side.isVisible(), self.homes()), ("off", False, {"body"}))
+        self.assertEqual([p._body_l.indexOf(w) for w, _ in p._body_at], [at for _, at in p._body_at])
         self.assertIn(p.b_cast, [p.flow_l.itemAt(i).widget() for i in range(p.flow_l.count())])
-        p._fold_side(False)
-        self.assertEqual(p._side, "open")
-        self.assertEqual([p.flow_l.itemAt(i).widget() for i in range(p.flow_l.count())], order)
-
-    def test_setup_and_views_close_the_column(self):
-        p = self.panel
-        self.any = True
+        p.state.conf["compact"] = False
         p.sync()
-        p._widgets_show(False)
-        self.assertEqual(p._side, "off")
-        self.assertEqual(self.home(p.b_cast), "body")
-        self.assertTrue(p.side.isHidden() and p.side_tab.isHidden())
+        self.assertEqual((p._side, self.homes()), ("open", {"side"}))
+        self.assertTrue(p.house.isVisible() and p.b_quick.isVisible())
 
-    def test_a_narrow_screen_keeps_one_column(self):
+    def test_a_narrow_screen_keeps_one_window(self):
+        self.geo = NARROW
+        self.panel.sync()
+        self.assertEqual((self.panel._side, self.homes()), ("off", {"body"}))
+
+    def test_away_under_a_view(self):
         p = self.panel
-        self.any = True
-        geo = p.screen().availableGeometry()
-        geo.setWidth(600)
-        with mock.patch.object(type(p.screen()), "availableGeometry", lambda s: geo):
-            p._widgets_show(True)
-        self.assertEqual(p._side, "off")
-        self.assertEqual(self.home(p.widgets), "body")
+        self._open()
+        w = QWidget(); w.resize(420, 380)
+        p.open_view(w)
+        self.assertEqual((p.side.isVisible(), self.homes()), (False, {"side"}))
+        p.close_view(animate=False)
+        self.assertTrue(p.side.isVisible())
+
+    def test_its_text_field_gets_the_keyboard(self):
+        p = self.panel
+        self._open()
+        self.assertIsNone(p._visible_field())
+        f = F.field("x")
+        p.side.cast_l.addWidget(f)
+        f.show()
+        self.assertIs(p._visible_field(), f)
+        self.assertTrue(p._owns(f) and not p._owns(QWidget()))
+
+    def test_the_panel_is_as_wide_as_its_keys(self):
+        p, seen = self.panel, []
+        for size in "sml":
+            p.apply_layout({**LY.preset("classic"), "keys": size})
+            p.place()
+            seen.append(p.width())
+            self.assertEqual(p.width(), LY.PANEL_W[size] + 2)
+        self.assertEqual(seen, sorted(set(seen)))
+
+    def test_where_it_stands(self):
+        av, panel = QRect(0, 0, 1707, 1019), QRect(1417, 500, 282, 511)
+        r = SIDE.beside(panel, av, 350, top=False, left=False)
+        self.assertEqual((r.right() + 1 + SIDE.GAP, r.bottom(), r.height()), (panel.left(), panel.bottom(), 350))
+        r = SIDE.beside(QRect(8, 8, 282, 511), av, 350, top=True, left=True)
+        self.assertEqual((r.left(), r.top()), (290 + SIDE.GAP, 8))
+        self.assertTrue(av.contains(SIDE.beside(panel, av, 5000, top=False, left=False)))
 
 
 if __name__ == "__main__":
