@@ -53,6 +53,7 @@ class PowerKey(unittest.TestCase):
         s = types.SimpleNamespace(
             device={"ip": "192.0.2.20"}, ip="192.0.2.20", tv_paired=paired, tv_on=tv_on, bt_connected=False,
             online={"192.0.2.20": online}, adb_ok=lambda: adb, _power_at=None, POWER_HOLD=A.State.POWER_HOLD,
+            atv=types.SimpleNamespace(retrying=lambda ip: False), _adb_power=lambda ip: self.sent.append("adb"),
             _tv_key=lambda code: self.sent.append(code))
         s.power_key = lambda: A.State.power_key(s)
         rx = types.SimpleNamespace(tv_on=lambda: self.sent.append("on"), tv_off=lambda: self.sent.append("off"))
@@ -65,7 +66,9 @@ class PowerKey(unittest.TestCase):
     def test_by_the_reported_state(self):
         for kw, want in (({"tv_on": True}, "off"), ({"tv_on": False}, "on"), ({"tv_on": None}, 26),
                          ({"tv_on": True, "online": False}, "off"), ({"tv_on": None, "online": False}, "on"),
-                         ({"tv_on": None, "online": False, "adb": True}, 26), ({"tv_on": True, "paired": False}, 26)):
+                         ({"tv_on": None, "online": False, "adb": True}, 26), ({"tv_on": True, "paired": False}, 26),
+                         ({"tv_on": None, "paired": False, "adb": True}, "adb"),
+                         ({"tv_on": None, "paired": False, "online": False, "adb": True}, "adb")):
             s = self.state(**kw)
             A.State.tv_key(s, 26)
             self.assertEqual(self.sent, [want], kw)
@@ -91,6 +94,25 @@ class PowerKey(unittest.TestCase):
         s.device, s.ip = {"ip": "192.0.2.21"}, "192.0.2.21"
         A.State.tv_key(s, 26)
         self.assertEqual(self.sent, ["off", 24, "off"])
+
+
+class AdbPower(unittest.TestCase):
+    def test_one_command_that_goes_one_way(self):
+        ran, said = [], []
+        rc = types.SimpleNamespace(returncode=0, stdout="off\n", stderr="")
+
+        def bg(work, done):
+            try:
+                done(work(), None)
+            except Exception as e:
+                done(None, e)
+        s = types.SimpleNamespace(bg=bg, _ADB_POWER=A.State._ADB_POWER, _say_for=lambda ip, m: said.append(m))
+        with mock.patch.object(A, "adb_cmd", lambda ip, args, timeout: ran.append(args) or rc):
+            A.State._adb_power(s, "192.0.2.20")
+            self.assertEqual((ran, said), ([["shell", A.State._ADB_POWER]], []))
+            rc.returncode = 1
+            A.State._adb_power(s, "192.0.2.20")
+        self.assertEqual(said, ["Нет соединения с ТВ"])
 
 
 class Refusals(unittest.TestCase):

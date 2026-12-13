@@ -3050,7 +3050,35 @@ class State(QObject):
                                                             and not self.bt_connected):
                 rx.tv_on()
                 return
+            if self.adb_ok() and (not self.tv_paired or self.atv.retrying(self.ip)):
+                self._adb_power(self.ip)
+                return
         self._tv_key(KEY["power"])              # the state is unknown: the TV's own key
+
+    # SLEEP / WAKEUP go one way only; POWER is for a TV that doesn't tell its state
+    _ADB_POWER = ('case "$(dumpsys power)" in '
+                  '*mWakefulness=Awake*|*mWakefulness=Dreaming*) input keyevent 223; echo off;; '
+                  '*mWakefulness=*) input keyevent 224; echo on;; '
+                  '*) input keyevent 26; echo toggle;; esac')
+
+    def _adb_power(self, ip):
+        def work():
+            r = adb_cmd(ip, ["shell", self._ADB_POWER], timeout=10)
+            if r.returncode != 0:
+                raise OSError((r.stderr or r.stdout or "adb").strip()[:160])
+            print("remote: power over ADB:", (r.stdout or "").strip(), flush=True)
+
+        def done(_, e):
+            if e:
+                print("remote: power over ADB:", e, flush=True)
+                self._say_for(ip, "Нет соединения с ТВ")
+        self.bg(work, done)
+
+    def warm_keys(self):
+        """The panel opened and the keys go over ADB: the fast session starts now, so that the
+        first press doesn't take the slow way."""
+        if self.ip and not SV.is_sv(self.device) and not self.tv_paired and not self.bt_connected and self.adb_ok():
+            self._fastkeys_for(self.ip).start()
 
     def tv_key(self, code):
         if code == KEY["power"]:
@@ -9933,6 +9961,7 @@ class Panel(QWidget):
         self.setWindowOpacity(0.0)
         self.show()
         self._widgets_show(self._view is None)           # the second window with it
+        self.state.warm_keys()
         if self._glide_step(self.devicePixelRatioF()):   # the glide's window: up and empty while the panel is open
             if self._glider is None:
                 self._glider = PanelGlide(self)
