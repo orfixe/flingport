@@ -10,6 +10,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Fixed
+- macOS: the power key no longer turns the TV off and straight back on. A second power press to the same TV within 3 s is not sent (the box is still switching the TV over HDMI), whichever way it comes: the red key, "⋯" → Turn on / off, a scene, a widget or the browser extension. A press is never sent again on a reconnect.
+- macOS: "Mouse on the TV, no picture" no longer switches on a sleeping TV (scrcpy `--no-power-on`). LIVE with a picture still may.
+- macOS: "Turn on / off the TV" asks the TV for its state first. When it doesn't say, the one-way Sleep / Wake key goes over ADB when ADB is connected (Google TV ignores those keys over the remote protocol), and an unpaired TV with ADB can be turned off too.
+
 ## [0.11.1] - 2026-12-10
 
 The Mac parts were tried on a Mac with a Mi box: the installer as an update over 0.10.12, and tiles opening YouTube and Plex. A first install on a clean Mac, removal on a real profile, and Samsung, LG and Roku tiles on real TVs were not tried.
