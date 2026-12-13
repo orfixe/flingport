@@ -70,21 +70,32 @@ public final class RemoteExtrasController: ObservableObject {
 
     // MARK: - power
 
-    /// POWER toggles, so it is sent only when the TV itself has just reported the opposite
-    /// state; otherwise the one-way WAKEUP / SLEEP keys. Unpaired: Cast wakes the TV.
+    /// POWER toggles, so it is sent only when the TV itself has reported the opposite state
+    /// (asked first when unknown: `knownTVPower`); otherwise the one-way WAKEUP / SLEEP keys,
+    /// over ADB when it is connected (Google TV ignores them over the remote protocol, ADB not).
+    /// Unpaired: Cast wakes the TV.
     @discardableResult
     public func turnOn() async -> Bool {
         // A Roku's "ready" only says the last request was answered — it may be off since; its
         // "on" is a one-way key, safe to send to a TV that is on.
         if state.isNetTVSelected, let hub = state.netTV, hub.selected?.kind == .roku { hub.powerOn(); return true }
         if state.tvPaired {
-            if state.tvIsOn != true {
-                await state.pressTVKey(state.tvIsOn == false ? ATVKeyCode.power : TVKey.wakeUp)
+            switch await state.knownTVPower() {
+            case true?: break
+            case false?: await state.pressPowerKey()
+            case nil: await oneWay(TVKey.wakeUp)
             }
             return true
         }
+        if await state.adbKey?(TVKey.wakeUp) == true { return true }
         await state.wakeTV()
         return state.selectedDevice != nil
+    }
+
+    /// SLEEP / WAKEUP: over ADB when it is connected, else over the remote.
+    private func oneWay(_ code: Int32) async {
+        if await state.adbKey?(code) == true { return }
+        await state.pressTVKey(code)
     }
 
     @discardableResult
@@ -94,11 +105,14 @@ public final class RemoteExtrasController: ObservableObject {
         // Samsung: its power key toggles — never turn on one that already sleeps
         if state.isSamsungSelected, let hub = state.samsung { await hub.powerOff(); return true }
         guard state.tvPaired else {
+            if await state.adbKey?(TVKey.sleep) == true { return true }     // port: ADB obeys SLEEP
             state.lastError = "Can't turn the TV off: the remote isn't paired with it."
             return false
         }
-        if state.tvIsOn != false {
-            await state.pressTVKey(state.tvIsOn == true ? ATVKeyCode.power : TVKey.sleep)
+        switch await state.knownTVPower() {
+        case false?: break
+        case true?: await state.pressPowerKey()
+        case nil: await oneWay(TVKey.sleep)
         }
         return true
     }

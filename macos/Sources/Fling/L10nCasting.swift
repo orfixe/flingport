@@ -66,8 +66,8 @@ enum RUCasting {
         "Notify about the TV link": "Уведомлять о связи с ТВ",
         "Fold": "Свернуть",
         "Unfold": "Развернуть",
-        "Show the side column": "Показать боковую колонку (вкладки, виджеты)",
-        "Hide the side column": "Скрыть боковую колонку",
+        "Show the side window": "Показать второе окно (вкладки, виджеты)",
+        "Hide the side window": "Скрыть второе окно",
         "Keep the link with a sleeping TV": "Не терять связь со спящим ТВ",
         "The box can be switched on from the computer or a phone. Asleep it uses a little more power.":
             "Приставку можно включить с компьютера или телефона. Во сне она потребляет чуть больше.",

@@ -37,6 +37,11 @@ public final class AppState: ObservableObject {
     public var adbTypeText: ((String) async -> Bool)?
     /// nil until a remote session has reported power state.
     @Published public internal(set) var tvIsOn: Bool?
+    /// Port: when a power press last went to each TV (PowerKey).
+    public let powerPresses = PowerPresses()
+    /// Set by the app (ADBGlue): a one-way key (SLEEP 223 / WAKEUP 224) over ADB, which the TV
+    /// obeys there; false when ADB isn't connected to the chosen TV.
+    public var adbKey: ((Int32) async -> Bool)?
     /// Foreground app package the TV last reported, nil when unknown.
     @Published public private(set) var tvCurrentApp: String?
     /// Port: the TV's own volume as it reports it; nil when it doesn't
@@ -583,9 +588,34 @@ public final class AppState: ObservableObject {
     public func toggleTVPower() async {
         // The .powerChanged event delivers the resulting state; reading isOn
         // eagerly here would race the TV's async RemoteStart push.
-        if isSamsungSelected { samsungKey(ATVKeyCode.power); return }
-        if isNetTVSelected { netTV?.key(ATVKeyCode.power); return }
-        await sendATV { atv, host in try await atv.togglePower(host: host) }
+        // Port: the same guarded press as the red key (pressPowerKey).
+        await pressPowerKey()
+    }
+
+    /// Port: every power press, from any button, menu, widget, scene or the browser extension.
+    /// A second one to the same TV within `PowerKey.settle` is not sent (PowerKey); the press is
+    /// counted before it goes, so a retry after it is a second press, never a replay.
+    @discardableResult
+    public func pressPowerKey() async -> Bool {
+        let tv = selectedDevice?.ip
+        guard powerPresses.allow(tv) else {
+            ATVLog.shared.log("app", "power: a second press within \(Int(PowerKey.settle)) s, not sent")
+            return true
+        }
+        let code = PowerKey.remoteCode(for: PowerKey.intent(isOn: tvIsOn))
+        if isSamsungSelected { samsungKey(code); return true }
+        if isNetTVSelected { netTV?.key(code); return true }
+        return await sendATV { atv, host in try await atv.pressKey(code, host: host) } == nil
+    }
+
+    /// Port: the power state the TV reported. Unknown on a paired Android TV, the remote connects
+    /// (sending no key) and the TV's own report is awaited at most `wait` seconds.
+    public func knownTVPower(wait: TimeInterval = 1.5) async -> Bool? {
+        guard tvIsOn == nil, usesATVSession else { return tvIsOn }
+        await connectTV()
+        let end = Date().addingTimeInterval(wait)
+        while tvIsOn == nil, Date() < end { try? await Task.sleep(nanoseconds: 50_000_000) }
+        return tvIsOn
     }
 
     public func launchTVApp(_ app: TVApp) async {
@@ -622,6 +652,7 @@ public final class AppState: ObservableObject {
     /// False when the key certainly didn't reach the TV (Android TV remote only).
     @discardableResult
     public func pressTVKey(_ code: Int32) async -> Bool {
+        if PowerKey.toggles(code) { return await pressPowerKey() }     // port: guarded, never twice
         if isSamsungSelected { samsungKey(code); return true }
         if isNetTVSelected { netTV?.key(code); return true }
         return await sendATV { atv, host in try await atv.pressKey(code, host: host) } == nil
