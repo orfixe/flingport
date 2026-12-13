@@ -36,6 +36,8 @@ final class StatusItemController: NSObject {
         let host = NSHostingController(rootView: PanelScroll { PanelView(state: state) })
         host.sizingOptions = [.preferredContentSize]
         popover.contentViewController = host
+        // Port: the second window beside it (tabs, what plays, widgets; FlingPanel.swift)
+        popover.sideContent = NSHostingView(rootView: PanelView(state: state, side: true))
 
         if let button = statusItem.button {
             button.image = MenuBarLogo.image(.unchecked)   // port: the PC logo (MenuBarLogo.swift)
