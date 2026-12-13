@@ -9,7 +9,9 @@ lives in a temporary APPDATA / LOCALAPPDATA, so the real fling.json is never rea
 TVs are on documentation addresses (192.0.2.x, 100.64.0.x) with demo names; nothing is
 contacted on purpose (they don't exist), and the gateway is shown on a demo tailnet address.
 Shots are taken at device pixel ratio 2. FLING_SHOT_THEME=light gives the light theme (the KDE shot:
-run it on Linux with QT_QPA_PLATFORMTHEME=kde). To check other Windows scalings (100–200 %):
+run it on Linux with QT_QPA_PLATFORMTHEME=kde). The README's panel, with its second window:
+    FLING_SHOT_STAGE=1 FLING_SHOT_BOTH=1 python docs/screenshots/shoot.py panel
+To check other Windows scalings (100–200 %):
     FLING_SHOT_SCALE=1.25 FLING_SHOT_DIR=/tmp/x python docs/screenshots/shoot.py en settings-access"""
 from __future__ import annotations
 
@@ -66,6 +68,9 @@ def child(lang: str, shots: list[str]):
     P.RemoteKeyHook.start = lambda self, *a, **k: None   # a picture never takes the real keyboard
 
     app = QApplication(sys.argv)
+    if sys.platform == "win32" and app.platformName() == "offscreen":   # no system font there
+        from PyQt6.QtGui import QFont
+        app.setFont(QFont("Segoe UI", 9))
     app.setQuitOnLastWindowClosed(False)
     conf = A.load_conf()
     A.apply_color_scheme(app, conf)
@@ -162,8 +167,26 @@ def child(lang: str, shots: list[str]):
     out = lambda name: os.path.join(outdir, f"{name}-{lang}.png")
     queue = list(shots)
 
+    def both():
+        """The panel and its second window in one picture, as they stand on the screen."""
+        from PyQt6.QtGui import QImage, QPainter
+        wins = [w for w in (panel, panel.side) if w.isVisible()]
+        box = wins[0].geometry()
+        for w in wins[1:]:
+            box = box.united(w.geometry())
+        k = panel.grab().width() / panel.width()
+        img = QImage(round(box.width() * k), round(box.height() * k), QImage.Format.Format_ARGB32_Premultiplied)
+        img.fill(0)
+        p = QPainter(img)
+        for w in wins:
+            shot = w.grab().toImage()
+            shot.setDevicePixelRatio(1)
+            p.drawImage(round((w.x() - box.x()) * k), round((w.y() - box.y()) * k), shot)
+        p.end()
+        return img
+
     def save(w, name):
-        w.grab().save(out(name))
+        (both() if w is panel and os.environ.get("FLING_SHOT_BOTH") == "1" else w.grab()).save(out(name))
         if name == "panel" and os.environ.get("FLING_SHOT_NOEXT") == "1":   # where "Install" is, for make_hero_gif
             r = panel.i_ext.geometry()
             r.moveTopLeft(panel.i_ext.mapTo(panel, r.topLeft() - r.topLeft()))

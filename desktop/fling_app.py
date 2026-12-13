@@ -11346,14 +11346,21 @@ class HelpShot(QWidget):
             crop = QRect()
             for name in cut:
                 crop = crop.united(QRect(*shot["rects"][name]))
-            crop = QRect(0, max(0, crop.y() - 8), W, min(H, crop.bottom() + 9) - max(0, crop.y() - 8))
+            # the whole width of the window the parts are in (the panel's picture has two)
+            wins = [QRect(*shot["rects"][n]) for n in ("win_remote", "win_side") if n in shot["rects"]]
+            win = next((w for w in wins if w.contains(crop)), QRect(0, 0, W, H))
+            crop = QRect(win.x(), max(0, crop.y() - 8), win.width(), min(H, crop.bottom() + 9) - max(0, crop.y() - 8))
         self._crop = crop
         self._marks = [(n, QRect(*shot["rects"][name]).intersected(crop)) for n, name in marks]
-        self._right = any(r.center().x() > W * 0.6 and r.width() < W / 2 for _, r in self._marks)
+        self._right = any(self._at_right(r) for _, r in self._marks)
         side = self.GUTTER * (2 if self._right else 1) if self._marks else 0
         self._k = min(1.0, (max_w - side) / crop.width(), max_h / crop.height())
         self._left = self.GUTTER if self._marks else 0
         self.setFixedSize(int(round(crop.width() * self._k)) + side, int(round(crop.height() * self._k)))
+
+    def _at_right(self, r: QRect) -> bool:
+        """A part numbered in the right margin."""
+        return r.center().x() - self._crop.x() > self._crop.width() * 0.6 and r.width() < self._crop.width() / 2
 
     def paintEvent(self, _):
         p = QPainter(self)
@@ -11377,7 +11384,7 @@ class HelpShot(QWidget):
             p.setPen(QPen(T.accent, 1.6))
             p.drawRoundedRect(rr, 6, 6)
             y = min(max(rr.center().y(), HELP_BADGE / 2 + 1), self.height() - HELP_BADGE / 2 - 1)
-            right = self._right and r.center().x() > c.width() * 0.6 and r.width() < c.width() / 2
+            right = self._at_right(r)
             x = box.right() + self.GUTTER - HELP_BADGE / 2 if right else HELP_BADGE / 2
             p.drawLine(QPointF(x + (-HELP_BADGE / 2 if right else HELP_BADGE / 2), y),
                        QPointF(rr.right() if right else rr.left(), y))
