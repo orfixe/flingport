@@ -798,13 +798,12 @@ final class L {
     static {
         // arranging the remote (MainActivity, RemoteLayout)
         e("Настроить пульт", "Arrange the remote");
-        e("Вид пульта", "Remote layout");
         e("Классический", "Classic");
         e("Компактный", "Compact");
         e("Крупные кнопки", "Large keys");
         e("Плиток в ряд", "Tiles per row");
         e("Размер кнопок", "Key size");
-        e("Порядок — тяните блок за точки. Переключатель — показать или скрыть.", "Order: drag a block by its dots. Switch: show or hide.");
+        e("Тяните за точки, чтобы переставить. Нажмите на блок, чтобы открыть его.", "Drag the dots to move a block. Tap a block to open it.");
         e("Перетащить", "Drag");
         e("Все изменения вы вносите на свой риск. Flingport и его авторы не несут ответственности за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций.",
                 "You make all changes at your own risk. Flingport and its authors accept no liability for the consequences of anything you do to your TV, including malfunctions and lost features.");

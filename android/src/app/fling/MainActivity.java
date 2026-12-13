@@ -3309,8 +3309,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** The remote as the person arranged it (prefs "remote_layout"); RemoteLayout validates it. */
     private RemoteLayout lay = new RemoteLayout();
-    /** Arranging now (the pencil): the blocks show their bars, hidden ones stay dimmed. */
+    /** Arranging now (the pencil): a list of the blocks' bars, hidden ones dimmed. */
     private boolean editLayout;
+    /** The block opened in that list (a tap on its bar), or null. */
+    private String openBlock;
     /** The layout before arranging began: Back puts it back. */
     private RemoteLayout layBefore;
     private LinearLayout editPanel, blocksBox, volKeysRow;
@@ -3322,13 +3324,15 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private int dragFrom, dragTo;
     private float dragY;
     private boolean dragSettling, dragReady;
-    private View editKey;
+    private View editKey, ctlHdr;
 
-    /** One block of the remote: its bar (only while arranging: name, up, down, shown) over its views. */
+    /** One block of the remote: its bar (only while arranging: dots to drag, name, shown) over its views. */
     private final class Block extends LinearLayout {
         final String id;
         final LinearLayout bar, body;
-        final View up, down;
+        final TextView name;
+        final ImageView arrow;
+        final FrameLayout flip;                                       // the link card only: above or below the remote
         final Ui.M3Switch shown;
 
         Block(String id, String title) {
@@ -3338,29 +3342,36 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             bar = ui.row();
             bar.setBackground(ui.round(ui.surfVar, 12));
             bar.setPadding(ui.dp(12), ui.dp(4), ui.dp(6), ui.dp(4));
-            if (!id.equals("link")) {
+            bar.setMinimumHeight(ui.dp(48));
+            final boolean link = id.equals("link");
+            if (!link) {
                 View grip = ui.key("grip", null, 34, false, null);
                 grip.setBackground(null);
                 grip.setContentDescription(L.t("Перетащить"));
                 grip.setOnTouchListener((v, e) -> gripTouch(this, e));
                 bar.addView(grip, ui.margins(Ui.lp(ui.dp(34), ui.dp(34)), -8, 0, 2, 0));
             }
-            TextView t = ui.text(title, 13, ui.onSurfVar, true);
-            t.setSingleLine(true);
-            t.setEllipsize(TextUtils.TruncateAt.END);
-            bar.addView(t, Ui.lpW(1));
-            up = ui.key("up", null, 34, false, v -> moveBlock(id, -1));
-            up.setContentDescription(L.t("Выше"));
-            bar.addView(up, ui.margins(Ui.lp(ui.dp(34), ui.dp(34)), 4, 0, 0, 0));
-            down = ui.key("down", null, 34, false, v -> moveBlock(id, 1));
-            down.setContentDescription(L.t("Ниже"));
-            bar.addView(down, ui.margins(Ui.lp(ui.dp(34), ui.dp(34)), 6, 0, 0, 0));
+            name = ui.text(title, 14, ui.onSurfVar, true);
+            name.setSingleLine(true);
+            name.setEllipsize(TextUtils.TruncateAt.END);
+            bar.addView(name, link ? Ui.lpW(1) : Ui.lp(-2, -2));
+            arrow = new ImageView(MainActivity.this);
+            flip = link ? (FrameLayout) ui.key("up", null, 34, false, v -> moveBlock(id, lay.linkAbove ? 1 : -1)) : null;
+            if (link) bar.addView(flip, ui.margins(Ui.lp(ui.dp(34), ui.dp(34)), 4, 0, 0, 0));
+            else {
+                bar.addView(arrow, ui.margins(Ui.lp(ui.dp(16), ui.dp(16)), 6, 0, 0, 0));
+                bar.addView(new View(MainActivity.this), new LinearLayout.LayoutParams(0, 1, 1f));
+                bar.setOnClickListener(v -> { openBlock = id.equals(openBlock) ? null : id; applyLayout(); });
+                // dragging needs sight and a steady finger: TalkBack gets the same as actions
+                androidx.core.view.ViewCompat.addAccessibilityAction(bar, L.t("Выше"), (v, a) -> moveBlock(id, -1));
+                androidx.core.view.ViewCompat.addAccessibilityAction(bar, L.t("Ниже"), (v, a) -> moveBlock(id, 1));
+            }
             shown = ui.new M3Switch(true);
             shown.setContentDescription(title);
             shown.onChange = () -> { lay.setHidden(id, !shown.on); applyLayout(); };
             bar.addView(shown, ui.margins(Ui.lp(-2, -2), 10, 0, 2, 0));
             bar.setVisibility(View.GONE);
-            bar.setLayoutParams(ui.margins(Ui.lp(-1, -2), 4, 6, 4, 6));
+            bar.setLayoutParams(ui.margins(Ui.lp(-1, -2), 4, 3, 4, 3));
             if (!id.equals("link")) addView(bar);                     // the link card puts the bar in itself
             body = new LinearLayout(MainActivity.this) {
                 // while arranging, the keys don't go to the TV; the tiles still drag
@@ -3617,14 +3628,15 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         p.addView(volKeysRow, i);
     }
 
-    private void moveBlock(String id, int dir) {
+    private boolean moveBlock(String id, int dir) {
         if (id.equals("link")) {
             lay.linkAbove = dir < 0;
             lay.preset = "custom";
-        } else if (!lay.move(id, dir)) return;
+        } else if (!lay.move(id, dir)) return false;
         applyLayout();
         View b = id.equals("link") ? linkCard : blocks.get(id);       // keep the moved block in sight
         if (b != null) main.post(() -> b.requestRectangleOnScreen(new android.graphics.Rect(0, 0, b.getWidth(), Math.min(b.getHeight(), ui.dp(120))), false));
+        return true;
     }
 
     private boolean gripTouch(Block b, MotionEvent e) {
@@ -3712,8 +3724,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         dragSettling = false;
     }
 
-    private static void enable(View v, boolean on) { v.setEnabled(on); v.setAlpha(on ? 1f : 0.3f); }
-
     /** Puts the blocks and the link card where the layout says; the hidden ones go (dimmed while arranging). */
     private void applyLayout() {
         if (blocksBox == null) return;
@@ -3727,29 +3737,33 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             blocksBox.addView(b);
             boolean none = hid || (b.id.equals("custom") && custom.keys.isEmpty());
             b.setVisibility(none && !editLayout ? View.GONE : View.VISIBLE);
+            boolean open = b.id.equals(openBlock);
             b.bar.setVisibility(editLayout ? View.VISIBLE : View.GONE);
+            b.body.setVisibility(!editLayout || open ? View.VISIBLE : View.GONE);
             b.body.setAlpha(editLayout && hid ? 0.35f : 1f);
+            b.name.setAlpha(hid ? 0.5f : 1f);
+            b.arrow.setImageDrawable(new Ui.Glyph(open ? "up" : "down", ui.fgA(0.45f), 1.6f));
             b.shown.set(!hid, false);
-            enable(b.up, i > 0);
-            enable(b.down, i < n - 1);
         }
         if (linkBlock != null) {
             linkBlock.bar.setVisibility(editLayout ? View.VISIBLE : View.GONE);
             linkBlock.shown.set(!lay.hides("link"), false);
-            enable(linkBlock.up, !lay.linkAbove);
-            enable(linkBlock.down, lay.linkAbove);
+            ((ImageView) linkBlock.flip.getChildAt(0)).setImageDrawable(new Ui.Glyph(lay.linkAbove ? "down" : "up", ui.onTonal, 2f));
+            linkBlock.flip.setContentDescription(L.t(lay.linkAbove ? "Ниже" : "Выше"));
         }
         if (root != null && linkCard != null && tvCard != null && nowCard != null && linkCard.getParent() == root) {
             root.removeView(linkCard);                                  // its margins stay with it
             root.addView(linkCard, lay.linkAbove ? root.indexOfChild(tvCard) : root.indexOfChild(nowCard) + 1);
         }
         editPanel.setVisibility(editLayout ? View.VISIBLE : View.GONE);
+        ctlHdr.setVisibility(editLayout ? View.GONE : View.VISIBLE);       // its keys (power…) wait until "Готово"
         for (TextView c : presetChips) ui.setChipActive(c, c.getTag().equals(lay.preset));
         sync();
     }
 
     private void setEditLayout(boolean on) {
         if (on == editLayout) return;
+        openBlock = null;
         if (on) { layBefore = lay.copy(); fillEditPanel(); }
         editLayout = on;
         setEditTiles(on);                                              // the tiles drag and lose ✕ as before
@@ -3790,7 +3804,15 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void fillEditPanel() {
         editPanel.removeAllViews();
         presetChips.clear();
-        editPanel.addView(ui.label(L.t("Вид пульта")), ui.margins(Ui.lp(-1, -2), 10, 0, 10, 8));
+        LinearLayout top = ui.row();
+        TextView title = ui.text(L.t("Настроить пульт"), 17, ui.fg, true);
+        top.addView(title, Ui.lpW(1));
+        TextView done = ui.text(L.t("Готово"), 14, ui.accent, true);
+        done.setPadding(ui.dp(16), ui.dp(9), ui.dp(16), ui.dp(9));
+        done.setBackground(ui.rippleRound(ui.accA(ui.dark ? 0.22f : 0.14f), 14));
+        done.setOnClickListener(v -> finishEdit(true));
+        top.addView(done);
+        editPanel.addView(top, ui.margins(Ui.lp(-1, -2), 10, 0, 6, 10));
         LinearLayout pr = ui.row();
         for (int i = 0; i < RemoteLayout.PRESETS.length; i++) {
             final String id = RemoteLayout.PRESETS[i];
@@ -3804,36 +3826,33 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             p.setMargins(i == 0 ? 0 : ui.dp(3), 0, i == RemoteLayout.PRESETS.length - 1 ? 0 : ui.dp(3), 0);
             pr.addView(c, p);
         }
-        editPanel.addView(pr, ui.margins(Ui.lp(-1, -2), 6, 0, 6, 6));
-        editPanel.addView(optionRow(L.t("Плиток в ряд"), ui.segmentedCompact(new String[]{L.t("Авто"), "3", "4"},
-                lay.cols == 0 ? 0 : lay.cols - 2, i -> { lay.cols = i == 0 ? 0 : i + 2; lay.preset = "custom"; buildApps(); buildCustom(); applyLayout(); })));
-        editPanel.addView(optionRow(L.t("Размер кнопок"), ui.segmentedCompact(new String[]{"S", "M", "L"},
-                lay.size, i -> { lay.size = i; lay.preset = "custom"; rebuildKeys(); buildApps(); buildCustom(); applyLayout(); })));
-        TextView hint = ui.text(L.t("Порядок — тяните блок за точки. Переключатель — показать или скрыть."), 12, ui.fgA(0.5f), false);
-        editPanel.addView(hint, ui.margins(Ui.lp(-1, -2), 10, 6, 10, 0));
-        LinearLayout btns = ui.row();
-        btns.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
-        TextView reset = ui.text(L.t("Сбросить"), 14, ui.onTonal, false);
-        reset.setPadding(ui.dp(14), ui.dp(9), ui.dp(14), ui.dp(9));
-        reset.setBackground(ui.rippleRound(ui.tonal, 14));
-        reset.setOnClickListener(v -> useLayout(new RemoteLayout()));
-        btns.addView(reset);
-        TextView done = ui.text(L.t("Готово"), 14, ui.accent, true);
-        done.setPadding(ui.dp(16), ui.dp(9), ui.dp(16), ui.dp(9));
-        done.setBackground(ui.rippleRound(ui.accA(ui.dark ? 0.22f : 0.14f), 14));
-        done.setOnClickListener(v -> finishEdit(true));
-        btns.addView(done, ui.margins(Ui.lp(-2, -2), 8, 0, 0, 0));
-        editPanel.addView(btns, ui.margins(Ui.lp(-1, -2), 6, 8, 6, 4));
+        editPanel.addView(pr, ui.margins(Ui.lp(-1, -2), 6, 0, 6, 4));
+        editPanel.addView(choiceRow(L.t("Размер кнопок"), new String[]{"S", "M", "L"}, lay.size,
+                i -> { lay.size = i; openBlock = "pad"; changed(); }));       // the arrows open: the size is seen at once
+        editPanel.addView(choiceRow(L.t("Плиток в ряд"), new String[]{L.t("Авто"), "3", "4"}, lay.cols == 0 ? 0 : lay.cols - 2,
+                i -> { lay.cols = i == 0 ? 0 : i + 2; openBlock = "apps"; changed(); }));
+        TextView hint = ui.text(L.t("Тяните за точки, чтобы переставить. Нажмите на блок, чтобы открыть его."), 12, ui.fgA(0.5f), false);
+        editPanel.addView(hint, ui.margins(Ui.lp(-1, -2), 10, 4, 10, 4));
     }
 
-    private LinearLayout optionRow(String title, View control) {
-        LinearLayout r = ui.row();
-        r.setPadding(ui.dp(10), ui.dp(4), ui.dp(6), ui.dp(4));
-        TextView t = ui.text(title, 14, ui.fg, false);
-        t.setPadding(0, 0, ui.dp(8), 0);
-        r.addView(t, Ui.lpW(1));
-        r.addView(control);
-        return r;
+    /** An option of the layout changed by hand. */
+    private void changed() {
+        lay.preset = "custom";
+        useLayout(lay);
+    }
+
+    /** A row with its value at the end; a tap offers the others. */
+    private View choiceRow(String title, String[] items, int at, java.util.function.IntConsumer on) {
+        Ui.Row[] r = new Ui.Row[1];
+        r[0] = ui.row(title, null, items[at], false, v -> {
+            PopupMenu pm = new PopupMenu(this, r[0].trailing);
+            for (int i = 0; i < items.length; i++) pm.getMenu().add(1, i, i, items[i]).setChecked(i == at);
+            pm.getMenu().setGroupCheckable(1, true, true);
+            pm.setOnMenuItemClickListener(it -> { on.accept(it.getItemId()); return true; });
+            pm.show();
+        });
+        r[0].trailing.setTextColor(ui.accent);
+        return r[0];
     }
 
     /** Back while arranging: the layout from before, not leaving the app. */
@@ -4314,6 +4333,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         hdr.addView(ir.hold(power, Atv.POWER, () -> host), ui.margins(Ui.lp(ui.dp(hk), ui.dp(hk)), narrow() ? 4 : 10, 0, 0, 0));
         irHide.add(more);
         adbOnly.add(more);
+        ctlHdr = hdr;
         ctlBox.addView(hdr);
         // arranging the remote (the pencil or a long press on the header): presets, tiles, key size
         editPanel = ui.col();
