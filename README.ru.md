@@ -103,9 +103,11 @@
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/screenshots/panel-ru.png" alt="Панель с пультом"><br><sub>Панель: трансляция, режимы пульта, избранные приложения</sub></td>
+    <td align="center" colspan="3"><img src="docs/screenshots/panel-ru.png" width="684" alt="Панель с пультом и второе окно"><br><sub>Пульт и второе окно рядом: трансляция, файлы, виджеты</sub></td>
+  </tr>
+  <tr>
     <td align="center" width="33%"><img src="docs/screenshots/tv-chooser-ru.png" alt="Выбор ТВ, в том числе через Tailscale"><br><sub>Выбор ТВ: поиск, карточки, ТВ через Tailscale</sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/catalog-ru.png" alt="Инструменты: каталог официальных приложений"><br><sub>Каталог: официальные приложения для ТВ с проверкой перед установкой</sub></td>
+    <td align="center" colspan="2"><img width="342" src="docs/screenshots/catalog-ru.png" alt="Инструменты: каталог официальных приложений"><br><sub>Каталог: официальные приложения для ТВ с проверкой перед установкой</sub></td>
   </tr>
   <tr>
     <td align="center" colspan="2"><img src="docs/screenshots/settings-ru.png" width="560" alt="Настройки: темы с предпросмотром"><br><sub>Настройки: 11 тем с живым предпросмотром</sub></td>

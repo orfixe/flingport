@@ -73,9 +73,9 @@ def mark(name, colour):
 
 def load():
     shots = []
-    # Windows panel (offscreen render at 2x, 342 logical px: remote modes, favourite apps)
+    # Windows panel and its second window (offscreen render at 2x, 684 logical px)
     w = QImage(os.path.join(HERE, "panel-en.png"))
-    shots.append(card(w, 342))
+    shots.append(card(w, 684))
     # browser extension popup (2x, 320 css px)
     e = QImage(os.path.join(HERE, "extension-popup-en.png"))
     shots.append(card(e, 320))

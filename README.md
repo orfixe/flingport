@@ -104,9 +104,11 @@ The computer / phone and the TV must be on the same network (or on one tailnet â
 
 <table>
   <tr>
-    <td align="center" width="33%"><img src="docs/screenshots/panel-en.png" alt="The panel with the remote"><br><sub>The panel: casting, remote modes, favourite apps</sub></td>
+    <td align="center" colspan="3"><img src="docs/screenshots/panel-en.png" width="684" alt="The panel with the remote and its second window"><br><sub>The remote, and a second window beside it: casting, files, widgets</sub></td>
+  </tr>
+  <tr>
     <td align="center" width="33%"><img src="docs/screenshots/tv-chooser-en.png" alt="The TV chooser with TVs on Tailscale"><br><sub>TV chooser: search, cards, TVs on Tailscale</sub></td>
-    <td align="center" width="33%"><img src="docs/screenshots/catalog-en.png" alt="Tools: the Catalog of official TV apps"><br><sub>Catalog: official TV apps, verified before install</sub></td>
+    <td align="center" colspan="2"><img width="342" src="docs/screenshots/catalog-en.png" alt="Tools: the Catalog of official TV apps"><br><sub>Catalog: official TV apps, verified before install</sub></td>
   </tr>
   <tr>
     <td align="center" colspan="2"><img src="docs/screenshots/settings-en.png" width="560" alt="Settings: themes with a live preview"><br><sub>Settings: 11 themes with a live preview</sub></td>
