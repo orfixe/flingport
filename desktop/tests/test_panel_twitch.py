@@ -104,7 +104,7 @@ class Twitch(unittest.TestCase):
                     with mock.patch.object(panel, "place", side_effect=lambda: (place(), sizes.add((panel.width(), panel.height())))) as again:
                         QTest.qWait(500)
                     self.assertEqual((again.call_count, sizes), (0, set()))
-                    self.assertEqual((panel.c_art.height(), panel.scroll.width() > 340), (art, bool(bar)))
+                    self.assertEqual((panel.c_art.height(), panel.scroll.width() > panel.body_w), (art, bool(bar)))
             panel.hide()
 
 
