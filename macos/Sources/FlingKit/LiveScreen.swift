@@ -111,7 +111,9 @@ public enum Scrcpy {
         var args = ["-s", serial, "--window-title=\(title)"]
         switch mode {
         case .mouseOnly:
-            args += ["--no-video", "--no-audio", "--mouse=\(mouse ?? "uhid")",
+            // port: --no-power-on: scrcpy's server presses POWER at its start when the screen is
+            // off, and the mouse alone must not switch a sleeping TV on (LIVE with a picture may)
+            args += ["--no-video", "--no-audio", "--no-power-on", "--mouse=\(mouse ?? "uhid")",
                      "--window-width=440", "--window-height=120"]
         case .screen:
             if options.mouse == .watch {

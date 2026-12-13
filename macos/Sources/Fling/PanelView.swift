@@ -12,26 +12,26 @@ struct PanelView: View {
     @ObservedObject private var portSettings = PortSettings.shared
     /// Port: Settings → Panel (block order, hidden blocks; PanelLayoutUI.swift).
     @ObservedObject private var layoutStore = PanelLayoutStore.shared
-    /// Port: widgets go in a column beside the remote, as high as it (FlingPanel.swift).
+    /// Port: widgets, the browser tab and what plays go in a second window beside the panel
+    /// (FlingPanel.swift); `side` is that window's content.
+    var side = false
     @ObservedObject private var widgets = WidgetCenter.shared
-    @State private var mainHeight: CGFloat = 600
     @ObservedObject private var column = WidgetColumn.shared
     @ObservedObject private var adb = ADBGlue.shared
 
     var body: some View {
-        HStack(alignment: .top, spacing: 0) {
+        if side {
+            // as high as the panel (FlingPanel sets the window's frame); more cards scroll
+            GeometryReader { g in WidgetCards(height: g.size.height, playing: sideTop) }
+                .frame(width: PanelGeometry.sideWidth)
+        } else {
             main
-                .frame(width: 340)
-                .background(GeometryReader { g in
-                    Color.clear.onChange(of: g.size.height, initial: true) { _, h in mainHeight = h }
-                })
-            if widgetColumn {
-                Rectangle().fill(Color.primary.opacity(0.08)).frame(width: 1, height: mainHeight)
-                WidgetCards(height: mainHeight, playing: sideTop).frame(width: 320)
-            }
+                // port: as wide as the keys (Settings → Panel layout → Key size), PanelGeometry
+                .frame(width: PanelGeometry.mainWidth(keys: layoutStore.layout.keys, side: widgetColumn))
+                .onChange(of: widgetColumn, initial: true) { _, on in SideWindowWant.shared.wanted = on }
+                // Probing spawns osascript per browser — never on the main actor.
+                .task { await recheckPermissions() }
         }
-        // Probing spawns osascript per browser — never on the main actor.
-        .task { await recheckPermissions() }
     }
 
     /// The column with widgets and what plays on the TV; "Hide the widget column" puts the latter
@@ -67,7 +67,9 @@ struct PanelView: View {
                 } else {
                     PanelHeader(state: state)     // port: LIVE, menu, Settings (PanelHeader.swift)
                     let lay = layoutStore.layout
-                    ForEach(lay.parts.filter(lay.shows), id: \.self) { part($0) }
+                    // port: the parts this page shows; no line under the last (the footer has one)
+                    let parts = lay.parts.filter { lay.shows($0) && $0 != "widgets" && !($0 == "cast" && widgetColumn) }
+                    ForEach(parts, id: \.self) { part($0, last: $0 == parts.last) }
                     // port: what ADB sees playing; connecting is in "Connect TV…" (PanelHeader.swift)
                     if !widgetColumn { ADBPlayingInPanel(adb: ADBGlue.shared) }   // else in the column
                     if state.isSamsungSelected { SamsungRows(state: state) }   // port: Smart View
@@ -83,18 +85,15 @@ struct PanelView: View {
     }
 
     /// Port: the parts of the panel that Settings → Panel layout orders.
-    @ViewBuilder private func part(_ id: String) -> some View {
+    /// "widgets", and "cast" while the second window shows it, are not among them (body).
+    @ViewBuilder private func part(_ id: String, last: Bool) -> some View {
         switch id {
         case "cast":
-            if !widgetColumn {              // else in the column beside (sideTop)
-                castSection
-                Separator()
-            }
-        case "widgets":
-            EmptyView()                   // port: in their own column (body, WidgetsUI.swift)
+            castSection
+            if !last { Separator() }
         default:
             RemoteView(state: state)
-            Separator()
+            if !last { Separator() }
         }
     }
 
