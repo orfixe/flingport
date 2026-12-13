@@ -403,6 +403,15 @@ public final class ADBController: ObservableObject {
         return true
     }
 
+    /// Port: a one-way power key (SLEEP 223 / WAKEUP 224) over ADB, which obeys them; false when
+    /// ADB isn't connected or the key isn't one of those (POWER toggles: never sent from here).
+    public func oneWayPowerKey(_ code: Int32) async -> Bool {
+        guard code == TVKey.sleep || code == TVKey.wakeUp, isConnected, let ip, let c = adb() else { return false }
+        return await Task.detached(priority: .userInitiated) {
+            (try? c.shell(ip, "input keyevent \(code)").exitCode) == 0
+        }.value
+    }
+
     /// The client and TV when ADB is connected, else a plain-words reason.
     private func ready(_ what: String) -> (ADBClient, String)? {
         guard let ip else { fail("No TV chosen — click Choose at the bottom of the panel."); return nil }

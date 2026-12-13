@@ -71,6 +71,7 @@ import fling_keys as KV             # the key vault: what lets Flingport into ea
 import fling_keys_ui as KUI         # Settings → Keys
 import fling_layout as LY           # the panel layout: block order, hidden blocks, tiles, key size
 import fling_pin as PIN             # the pinned remote window
+import fling_side as SIDE           # the second window: casting, widgets, the menu
 import fling_live as LV              # LIVE picture: codec the TV encodes in hardware, scrcpy flags
 import fling_motion as MO            # does anything move: the setting and the system's switch
 import fling_climate_ui              # Home Assistant: temperature and thermostats
@@ -86,7 +87,7 @@ SOCKET = P.instance("fling-panel")
 SEEK = 30
 GLOBAL_SHORTCUT = P.GLOBAL_SHORTCUT
 SHORTCUT_LABEL = P.SHORTCUT_LABEL
-VERSION = "0.11.1"
+VERSION = "0.12.0"
 P.UA = P.user_agent(VERSION)              # every request Flingport makes introduces itself this way
 
 # ---------------------------------------------------------------- config
@@ -3028,7 +3029,64 @@ class State(QObject):
                 self._set(last_error=f"Bluetooth: {err}")
         self.bg(lambda: bt_call(cmd), done)
 
+    POWER_HOLD = 3.0                 # seconds: a box takes that long to switch the TV over HDMI
+    _power_at = None
+
+    def power_key(self):
+        """The red key. POWER toggles, so a TV that says whether it is on gets "off" or "on", and
+        a press again while it is still switching is not sent: it used to wake the box that had
+        just gone to sleep, and the box turned the TV back on over HDMI."""
+        now, ip = time.monotonic(), (self.device or {}).get("ip")
+        if self._power_at and self._power_at[0] == ip and now - self._power_at[1] < self.POWER_HOLD:
+            print("remote: power pressed again, still switching", flush=True)
+            return
+        self._power_at = (ip, now)
+        if not SV.is_sv(self.device) and self.ip:
+            rx = R.controller(self)
+            if self.tv_paired and self.tv_on is True:
+                rx.tv_off()
+                return
+            if (self.tv_paired and self.tv_on is False) or (self.online.get(self.ip) is False and not self.adb_ok()
+                                                            and not self.bt_connected):
+                rx.tv_on()
+                return
+            if self.adb_ok() and (not self.tv_paired or self.atv.retrying(self.ip)):
+                self._adb_power(self.ip)
+                return
+        self._tv_key(KEY["power"])              # the state is unknown: the TV's own key
+
+    # SLEEP / WAKEUP go one way only; POWER is for a TV that doesn't tell its state
+    _ADB_POWER = ('case "$(dumpsys power)" in '
+                  '*mWakefulness=Awake*|*mWakefulness=Dreaming*) input keyevent 223; echo off;; '
+                  '*mWakefulness=*) input keyevent 224; echo on;; '
+                  '*) input keyevent 26; echo toggle;; esac')
+
+    def _adb_power(self, ip):
+        def work():
+            r = adb_cmd(ip, ["shell", self._ADB_POWER], timeout=10)
+            if r.returncode != 0:
+                raise OSError((r.stderr or r.stdout or "adb").strip()[:160])
+            print("remote: power over ADB:", (r.stdout or "").strip(), flush=True)
+
+        def done(_, e):
+            if e:
+                print("remote: power over ADB:", e, flush=True)
+                self._say_for(ip, "Нет соединения с ТВ")
+        self.bg(work, done)
+
+    def warm_keys(self):
+        """The panel opened and the keys go over ADB: the fast session starts now, so that the
+        first press doesn't take the slow way."""
+        if self.ip and not SV.is_sv(self.device) and not self.tv_paired and not self.bt_connected and self.adb_ok():
+            self._fastkeys_for(self.ip).start()
+
     def tv_key(self, code):
+        if code == KEY["power"]:
+            self.power_key()
+        else:
+            self._tv_key(code)
+
+    def _tv_key(self, code):
         if SV.is_sv(self.device):                 # Samsung: its own network remote
             self.sv.key(code)
             return
@@ -3472,7 +3530,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("По Bluetooth можно печатать только латиницу и цифры.", "Over Bluetooth only Latin letters and digits can be typed."),
 ]
 EN_PHRASES += [   # tray icon state, the start-at-login question
-    (" · нет связи", " · not reachable"), ("Трансляция и виджеты", "Casting and widgets"), ("Показать виджеты", "Show the widgets"), ("Свернуть", "Fold"), ("ТВ на связи", "TV reachable"), ("Не отвечает", "Not responding"), ("Не проверено", "Not checked"),
+    (" · нет связи", " · not reachable"), ("ТВ на связи", "TV reachable"), ("Не отвечает", "Not responding"), ("Не проверено", "Not checked"),
     ("» на связи", "” is reachable"), ("» не отвечает", "” is not responding"),
     ("Flingport запустился при входе в систему.", "Flingport started at login."),
     ("Включить снова: Настройки → «Запускать при входе в систему».",
@@ -3950,6 +4008,7 @@ EN_REGEX = [(re.compile(r"(\d+) с\b"), r"\1s")]
 R.bind(sys.modules[__name__])     # fling_remote reuses the helpers below and adds its phrases
 LY.bind(sys.modules[__name__])    # the panel layout the person picks (fling_layout)
 PIN.bind(sys.modules[__name__])
+SIDE.bind(sys.modules[__name__])
 WG.bind(sys.modules[__name__])
 def lang() -> str:
     l = load_conf().get("lang", "auto")
@@ -4127,6 +4186,7 @@ H1_PX = 18
 BTN_H = 28
 BTN_R = 8
 CARD_R = 12
+PANEL_R = 14                           # the panel and its second window
 
 # One motion for every widget: short, eased out, and none when it is off (fling_motion).
 ANIM_MS = 160
@@ -4572,6 +4632,17 @@ def plain(l):
     l.setTextFormat(Qt.TextFormat.PlainText)
     return l
 
+class NameLabel(OneLine):
+    """A device's name on one line: never translated, ends in "…" when the row is too narrow."""
+    def __init__(self, px):
+        super().__init__(px)
+        plain(self)
+
+    def setText(self, s):
+        self._full = s or ""
+        self._elide()
+
+
 class ClampLabel(QWidget):
     """Someone else's text (a video's title, its channel) in at most `lines` lines; what doesn't
     fit ends in "…" and the whole text is the tooltip. Drawn as plain text and never translated:
@@ -4871,6 +4942,9 @@ def _draw_glyph(name, size=14, color=None, weight=1.7):
         path((s*.18, s*.4), (s*.4, s*.4), (s*.4, s*.18))
         path((s*.82, s*.6), (s*.6, s*.6), (s*.6, s*.82))
         path((s*.12, s*.12), (s*.4, s*.4)); path((s*.88, s*.88), (s*.6, s*.6))
+    elif name == "windows2":                                 # two windows side by side
+        p.drawRoundedRect(QRectF(s*.08, s*.2, s*.48, s*.6), s*.12, s*.12)
+        p.drawRoundedRect(QRectF(s*.68, s*.2, s*.24, s*.6), s*.1, s*.1)
     elif name == "expand":                                   # arrows pointing outwards
         path((s*.14, s*.36), (s*.14, s*.14), (s*.36, s*.14))
         path((s*.86, s*.64), (s*.86, s*.86), (s*.64, s*.86))
@@ -4967,6 +5041,12 @@ class CornerBar(QWidget):
         self.compact.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.compact.setStyleSheet("QToolButton{border:none;border-radius:4px;padding:2px}")
         self.compact.clicked.connect(panel.toggle_compact)
+        self.side = QToolButton()                       # the second window: casting, widgets, the menu
+        self.side.setIconSize(QSize(15, 15))
+        self.side.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.side.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.side.setStyleSheet(self.compact.styleSheet())
+        self.side.clicked.connect(lambda: panel.show_side(panel._side != "open"))
         self.help = QToolButton()                       # "How to use" guide
         self.help.setIcon(glyph("help", 15, T.fg_a(0.6))); self.help.setIconSize(QSize(15, 15))
         self.help.setToolTip("Как пользоваться")
@@ -4982,12 +5062,16 @@ class CornerBar(QWidget):
         self.gear.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.gear.setStyleSheet(self.compact.styleSheet())
         self.gear.clicked.connect(lambda: open_settings(panel))
-        for b in (self.help, self.gear, self.compact):
+        for b in (self.side, self.help, self.gear, self.compact):
             b.setFixedSize(26, 26)
             Wash(b, T.acc_a(0.2), 4)                    # hover fades in, as on the keys below
             lay.addWidget(b)
 
-    def sync(self, compact):
+    def sync(self, compact, side="off", playing=False):
+        self.side.setVisible(side != "off")
+        self.side.setIcon(glyph("windows2", 15, T.accent if side == "open" or playing else T.fg_a(0.6)))
+        self.side.setToolTip("Скрыть трансляцию и виджеты" if side == "open" else
+                             "Показать, что играет на ТВ" if playing else "Показать трансляцию и виджеты")
         self.compact.setIcon(glyph("expand" if compact else "compact", 14, T.fg_a(0.6)))
         self.compact.setToolTip("Полный вид" if compact else "Компактный вид")
 
@@ -8060,12 +8144,13 @@ class Panel(QWidget):
         self.hidden_at = 0.0
         install_file_drop(self, state)        # files dragged onto the panel go to the TV
         self._wheel = [0.0, 0.0, 0.0]  # accX, accY, last emit
-        root = self._root = QHBoxLayout(self)
+        root = QHBoxLayout(self)
         root.setContentsMargins(1, 1, 1, 1)
         root.setSpacing(0)
-        self._build_side(root)
+        self.layout_now = LY.load(state.conf)
+        self.body_w = LY.panel_width(self.layout_now)
         self.body = QWidget()
-        self.body.setFixedWidth(340)
+        self.body.setFixedWidth(self.body_w)
         # the body in a scroll area: a panel taller than the screen (a laptop at 150 %, every block
         # shown) scrolls inside; it used to be pushed up and cut off at the bottom by Windows
         self.scroll = QScrollArea()
@@ -8162,7 +8247,7 @@ class Panel(QWidget):
         fling_climate_ui.register(sys.modules[__name__], state, self)     # flingport.climate for the widgets
         self.widgets = WG.Cards(state, self)        # nothing until a widget is added in Settings
         v.addWidget(self.widgets)
-        self._body_l, self._w_at = v, v.indexOf(self.widgets)
+        self._body_l = v
         self.widgets.library.listeners.append(lambda: self._widgets_show(self._w_want))
         v_main = v
 
@@ -8469,7 +8554,8 @@ class Panel(QWidget):
         hv = QVBoxLayout(self.house); hv.setContentsMargins(0, 0, 0, 0); hv.setSpacing(0)
         v.addWidget(self.house)
         v_main, v = v, hv
-        v.addWidget(Separator())
+        self.house_sep = Separator()
+        v.addWidget(self.house_sep)
         # Samsung / Miracast: mirroring and the screen layout, right in the panel
         self.sv_box = QWidget()
         sb = QVBoxLayout(self.sv_box); sb.setContentsMargins(0, 0, 0, 0); sb.setSpacing(0)
@@ -8493,7 +8579,7 @@ class Panel(QWidget):
         # footer: status dot · TV name · ADB android · switcher
         ft = QHBoxLayout(); ft.setContentsMargins(14, 5, 14, 9); ft.setSpacing(7)
         self.dot = QLabel(); self.dot.setFixedSize(6, 6)
-        self.dev_name = plain(label("", 11.5))
+        self.dev_name = NameLabel(11.5)
         # the TV's name is a quick switcher: every TV with its status, one click away
         self.dev_name.setCursor(Qt.CursorShape.PointingHandCursor)
         self.dev_name.mousePressEvent = lambda e: self._tv_menu()
@@ -8564,6 +8650,8 @@ class Panel(QWidget):
         qs.addWidget(self.lang_seg)
         self.b_quick = QWidget(); self.b_quick.setLayout(qs)     # may be hidden (layout), never moved
         v.addWidget(self.b_quick)
+        self._body_at = [(w, v.indexOf(w)) for w in (self.widgets, self.house, self.b_quick)]
+        self.side = SIDE.SideWindow(self)
 
         # App shortcuts that aren't TV-remote keys (remote keys go through eventFilter)
         for seq, fn in (("Shift+Left", lambda: self._casting_only(lambda: state.seek(-SEEK))),
@@ -8583,7 +8671,6 @@ class Panel(QWidget):
         self._keyhook = P.RemoteKeyHook(lambda vk, shift, rep: state.bridge.call.emit(
             lambda: self._hook_key(vk, shift, rep))) if P.IS_WIN else None
         self._was_editing = False
-        self.layout_now = LY.load(state.conf)
         self._order = None
         self._scale = None
         self.apply_layout(self.layout_now, sync=False)
@@ -8607,16 +8694,21 @@ class Panel(QWidget):
     _HELP_VK = {0x70, 0xBF}              # F1, the "/ ?" key: what the keys do
 
     def _visible_field(self):
-        return any(e.isVisible() for e in self.findChildren(QLineEdit))
+        """The text field on screen, in the panel or in its second window."""
+        return next((e for w in (self, self.side) for e in w.findChildren(QLineEdit) if e.isVisible()), None)
+
+    def _owns(self, w) -> bool:
+        return w is self or w is self.side or self.isAncestorOf(w) or self.side.isAncestorOf(w)
 
     def _update_keyhook(self):
         h = getattr(self, "_keyhook", None)
         if h is None:
             return
-        editing = self.isVisible() and self._visible_field()
+        field_ = self._visible_field() if self.isVisible() else None
+        editing = field_ is not None
         if editing and not self._was_editing:
             # a text field just appeared (type on TV, pairing code): give it the keyboard
-            QTimer.singleShot(0, lambda: P.force_foreground(int(self.winId())))
+            QTimer.singleShot(0, lambda: P.force_foreground(int(field_.window().winId())))
         self._was_editing = editing
         s = self.state
         mode = self._kb_mode()
@@ -8634,7 +8726,7 @@ class Panel(QWidget):
         # lands in the app behind it; a key the TV has no use for shows a hint instead
         h.swallow_all = capture and mode == "all" and tv
         aw = QApplication.activeWindow()
-        other = aw is not None and aw is not self and not isinstance(aw, QMenu)
+        other = aw is not None and aw not in (self, self.side) and not isinstance(aw, QMenu)
         active = self.isVisible() and not editing and not other and self._view is None
         if active != h.active:
             print(f"remote keys: {'on' if active else 'off'} (mode={mode}, remote={s.remote_ready}, "
@@ -8686,7 +8778,7 @@ class Panel(QWidget):
         m.addAction(tr("Какие клавиши что делают"), lambda: self._kb_help(True))
         m.exec(self.kb_toggle.mapToGlobal(self.kb_toggle.rect().bottomLeft()))
 
-    # short enough for one line of the 340 px panel beside the "Capture" button, in both languages
+    # short enough for one line of the panel beside the "Capture" button, in both languages
     _KB_TEXT = {"all": "⌨  Клавиатура у ТВ · Esc — выход · F1 — справка",
                 "remote": "⌨  Клавиши пульта — у ТВ, прочие — у ПК",
                 "off": "⌨  Клавиатура свободна"}
@@ -8837,14 +8929,14 @@ class Panel(QWidget):
             self.wheelEvent(e)                             # paired: the wheel moves the TV's menus
             return True                                    # (a panel taller than the screen: it scrolls)
         # Let QLineEdit own the keyboard while typing on the TV / PIN / YouTube code
-        if et == QEvent.Type.FocusIn and isinstance(obj, QLineEdit) and self.isAncestorOf(obj):
+        if et == QEvent.Type.FocusIn and isinstance(obj, QLineEdit) and self._owns(obj):
             self._ungrab_keys()
-        elif et == QEvent.Type.FocusOut and isinstance(obj, QLineEdit) and self.isAncestorOf(obj):
+        elif et == QEvent.Type.FocusOut and isinstance(obj, QLineEdit) and self._owns(obj):
             QTimer.singleShot(0, self._grab_keys)
         if et == QEvent.Type.KeyPress and self.isVisible():
             # Ignore keys meant for another Flingport window (Connect TV / help)
             fw = QApplication.focusWidget()
-            if fw is not None and not (fw is self or self.isAncestorOf(fw)):
+            if fw is not None and not self._owns(fw):
                 return super().eventFilter(obj, e)
             if self._handle_key(e):
                 # the panel had the focus (not the hook): light the button up all the same
@@ -9159,7 +9251,7 @@ class Panel(QWidget):
             box = self._view_box = QWidget(self)
             box.setObjectName("viewbox")
             box.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-            box.setStyleSheet(f"QWidget#viewbox{{background:{Theme.css(T.bg)};border-radius:10px}}")
+            box.setStyleSheet(f"QWidget#viewbox{{background:{Theme.css(T.bg)};border-radius:{PANEL_R}px}}")
             bl = QVBoxLayout(box); bl.setContentsMargins(0, 0, 0, 0); bl.setSpacing(0)
             hd = QHBoxLayout(); hd.setContentsMargins(10, 8, 10, 0); hd.setSpacing(8)
             back = KeyButton("left", size=30, on=self.close_view)
@@ -9288,7 +9380,7 @@ class Panel(QWidget):
             at = order.index("cast")
             items = [self.blocks[b] for b in order if b != "cast"]
             items.insert(0, self.b_status)
-            if self._side != "open":                    # else it stands beside the widgets (_widgets_show)
+            if self._side == "off":                     # else it is in the second window (_widgets_show)
                 items.insert(0 if at == 0 else at + 1, self.b_cast)
             for i, w in enumerate(items):
                 self.flow_l.insertWidget(i, w)
@@ -9296,6 +9388,7 @@ class Panel(QWidget):
             st.removeWidget(self.sep_remote); cl.removeWidget(self.sep_remote)
             (st if at == 0 else cl).insertWidget(0, self.sep_remote)
         k = LY.key_scale(lay)
+        self._set_width()
         if (k, lay["pad"]) != self._scale:
             self._scale = (k, lay["pad"])
             for b in self.modes.findChildren(KeyButton):
@@ -9308,6 +9401,16 @@ class Panel(QWidget):
         self.b_quick.setVisible("quick" not in lay["hidden"])
         if sync:
             self.sync()
+
+    def _set_width(self):
+        """The window goes with the size of its keys; with the menu in it, not narrower than that."""
+        w = LY.panel_width(self.layout_now)
+        if self._side == "off":
+            w = max(w, LY.PANEL_W["m"])
+        if w != self.body_w:
+            self.body_w = w
+            self.body.setFixedWidth(w)
+        self.modes.mouse_pad.setFixedSize(w - 24, 150)
 
     def _show_blocks(self):
         hidden = self.layout_now["hidden"]
@@ -9447,7 +9550,7 @@ class Panel(QWidget):
         self._show_blocks()
         # Samsung not connected yet: no remote section to set apart (it left a double separator
         # above "Mirror screen")
-        self.sep_remote.setVisible(rows_on and not (sv and not ready) and self._side != "open")
+        self.sep_remote.setVisible(rows_on and not (sv and not ready) and self._side == "off")
         # one volume control: with the remote's own (slider or − / +) on screen, the casting card
         # and the idle card show no second one for the same TV (YouTube started, ADB-only remote…)
         one_vol = show_remote and idle_like and ready
@@ -9525,7 +9628,8 @@ class Panel(QWidget):
         self._err_shown = s.last_error
 
         # compact mode: just what's playing / this tab, volume and the footer
-        self.corner.sync(compact)
+        self.corner.sync(compact, self._side, panel == "casting")
+        self.side.cast_card.setVisible("cast" not in self.layout_now["hidden"])
         self.house.setVisible(not compact)
         self.i_clip.setVisible(not compact)
         # what plays: one row of round keys (⏮ ⏪ ⏯ ⏩ ⏭ ■ ▶TV) like the remote's, the words in the
@@ -9598,7 +9702,7 @@ class Panel(QWidget):
         bg = QColor(T.bg)
         bg.setAlphaF(0.86 if P.IS_LINUX and self.translucent else 1.0)   # no blur behind on Windows: opaque
         p.setBrush(bg)
-        p.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), 10, 10)
+        p.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), PANEL_R, PANEL_R)
 
     def _reveal(self, fade=True):
         if self.isVisible():
@@ -9638,7 +9742,7 @@ class Panel(QWidget):
         def measure():
             lay.activate()
             m = lay.contentsMargins()
-            h = lay.heightForWidth(340) if lay.hasHeightForWidth() else lay.sizeHint().height()
+            h = lay.heightForWidth(self.body_w) if lay.hasHeightForWidth() else lay.sizeHint().height()
             return max(h, lay.minimumSize().height()) - m.top() - m.bottom()
         # The whole 16:9 cover while the panel fits the screen; on a low screen (1366×768, or
         # 1080p at 150 %) the card would end below the edge with its keys out of sight, so the
@@ -9648,8 +9752,7 @@ class Panel(QWidget):
         art = getattr(self, "c_art", None)
         m = lay.contentsMargins()
         bh = measure()
-        side = self._side
-        if side == "open":                               # the cover is not in the body: always whole
+        if self._side != "off":                          # the cover is not in the body: always whole
             if art is not None and art.minimumHeight() != self.ART_H:
                 art.setFixedHeight(self.ART_H)
         elif art is not None and not self.casting.isHidden():
@@ -9666,95 +9769,54 @@ class Panel(QWidget):
         self.body.setFixedHeight(bh)
         h = min(bh, cap)
         sb = self.scroll.verticalScrollBar().sizeHint().width() if bh > cap else 0
-        self.scroll.setFixedSize(340 + sb, h)
-        self.side.setFixedHeight(h)
-        self.side_tab.setFixedHeight(h)
-        extra = self.side.width() if side == "open" else self.side_tab.width() if side == "folded" else 0
-        return QSize(340 + sb + 2 + extra, h + 2)
+        self.scroll.setFixedSize(self.body_w + sb, h)
+        return QSize(self.body_w + sb + 2, h + 2)
 
-    # --- the second column: what is cast and the widgets, beside the remote
-    SIDE_W, SIDE_TAB = 340, 26
+    # --- the second window (fling_side): what is cast, the widgets and the menu, beside the remote
     _side, _w_want = "off", True
 
-    def _build_side(self, root):
-        css = Theme.css
-
-        def key(name, tip, on):
-            b = QToolButton()
-            b.setIcon(glyph(name, 14, T.fg_a(0.6))); b.setIconSize(QSize(14, 14))
-            b.setFixedSize(26, 26)
-            b.setToolTip(tip)
-            b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            b.setStyleSheet("QToolButton{border:none;border-radius:4px;padding:2px}")
-            Wash(b, T.acc_a(0.2), 4)
-            b.clicked.connect(on)
-            return b
-        line = f"border-right:1px solid {css(T.fg_a(0.1))}"
-        self.side = QFrame(); self.side.setObjectName("pside")
-        self.side.setFixedWidth(self.SIDE_W + 1)
-        self.side.setStyleSheet(f"QFrame#pside{{{line}}}")
-        sl = QVBoxLayout(self.side); sl.setContentsMargins(0, 0, 1, 0); sl.setSpacing(0)
-        head = QHBoxLayout(); head.setContentsMargins(14, 7, 10, 0); head.setSpacing(4)
-        head.addWidget(label("Трансляция и виджеты", 11, T.fg_a(0.55), QFont.Weight.DemiBold), 1)
-        head.addWidget(key("right", "Свернуть", lambda: self._fold_side(True)))
-        sl.addLayout(head)
-        self.side_body = QWidget()
-        self.side_body.setFixedWidth(self.SIDE_W)
-        self.side_l = QVBoxLayout(self.side_body); self.side_l.setContentsMargins(0, 0, 0, 0); self.side_l.setSpacing(0)
-        self.side_l.addStretch(1)                          # the cards keep their own height
-        self.side_scroll = QScrollArea()
-        self.side_scroll.setWidget(self.side_body)
-        self.side_scroll.setWidgetResizable(True)
-        self.side_scroll.setFrameShape(QFrame.Shape.NoFrame)
-        self.side_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.side_scroll.viewport().setAutoFillBackground(False)
-        self.side_scroll.setStyleSheet(
-            "QScrollArea{background:transparent;border:none}"
-            "QScrollBar:vertical{width:6px;background:transparent;margin:6px 0}"
-            f"QScrollBar::handle:vertical{{background:{css(T.fg_a(0.25))};border-radius:3px;min-height:40px}}"
-            "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0}"
-            "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:transparent}")
-        sl.addWidget(self.side_scroll, 1)
-        self.side_tab = QFrame(); self.side_tab.setObjectName("ptab")
-        self.side_tab.setFixedWidth(self.SIDE_TAB + 1)
-        self.side_tab.setStyleSheet(f"QFrame#ptab{{{line}}}")
-        tl = QVBoxLayout(self.side_tab); tl.setContentsMargins(0, 7, 1, 0); tl.setSpacing(0)
-        tl.addWidget(key("left", "Показать виджеты", lambda: self._fold_side(False)))
-        tl.addStretch(1)
-        self.side.hide(); self.side_tab.hide()
-        root.addWidget(self.side, 0, Qt.AlignmentFlag.AlignTop)
-        root.addWidget(self.side_tab, 0, Qt.AlignmentFlag.AlignTop)
-
-    def _fold_side(self, fold: bool):
-        self.state.conf["widgets_folded"] = bool(fold)
+    def show_side(self, on: bool):
+        self.state.conf["side_window"] = bool(on)
         save_conf(self.state.conf)
         self._widgets_show(self._w_want)
 
     def _widgets_show(self, want: bool):
-        """The widgets on the panel: in a column of their own with what is cast, so that the
-        remote stands where it is whatever they show; that column folded into a strip; or, on
-        a screen too narrow for two columns, under the remote."""
+        """Where the casting card, the widgets and the menu are: in the second window ("open"),
+        in there while it is hidden ("closed"), or under the remote ("off": the compact view, the
+        first setup, a screen too narrow for two windows). `want`: False under a window shown in
+        place of the panel."""
         self._w_want = want
         scr = self.screen() or QGuiApplication.primaryScreen()
-        wide = scr is None or scr.availableGeometry().width() >= 340 + self.SIDE_W + 60
+        wide = scr is None or SIDE.room(scr.availableGeometry(), self.body_w + 2)
         mode = "off"
-        if want and self.widgets.any() and wide:
-            mode = "folded" if self.state.conf.get("widgets_folded") else "open"
-        self.widgets.show_if(want and mode != "folded")
-        if mode == self._side:
-            return
-        self._side = mode
-        if mode == "open":
-            self.side_l.insertWidget(0, self.b_cast)
-            self.side_l.insertWidget(1, self.widgets)
-        else:
-            self._body_l.insertWidget(self._w_at, self.widgets)
-            self._order = None
-            self.apply_layout(self.layout_now, sync=False)
-        self.side.setVisible(mode == "open")
-        self.side_tab.setVisible(mode == "folded")
-        if self.isVisible() and self._view is None:
+        if wide and self.state.panel != "setup" and not self.state.conf.get("compact"):
+            mode = "open" if self.state.conf.get("side_window", True) else "closed"
+        was, self._side = self._side, mode
+        if (mode == "off") != (was == "off"):
+            if self.widgets.cards:
+                self.widgets.stop_views()            # a web view belongs to the window it was made in
+            if mode != "off":
+                self.side.cast_l.addWidget(self.b_cast)
+                self.side.widgets_l.addWidget(self.widgets)
+                self.widgets.lay.setContentsMargins(0, 0, 0, 0)     # in line with the cards around it
+                self.side.menu_l.addWidget(self.house)
+                self.side.menu_l.addWidget(self.b_quick)
+            else:
+                self.widgets.lay.setContentsMargins(10, 6, 10, 6)
+                for w, at in self._body_at:          # in their order: each index counts the ones before
+                    self._body_l.insertWidget(at, w)
+                self._order = None
+                self.apply_layout(self.layout_now, sync=False)
+            self._set_width()
+            self.house_sep.setVisible(mode == "off")
+            self.b_cast.show()
+            self.b_quick.setVisible("quick" not in self.layout_now["hidden"])
+        self.widgets.show_if(want or mode != "off")
+        shown = mode == "open" and want and self.isVisible()
+        if shown and not self.side.isVisible():
+            self.place()
+        self.side.set_shown(shown)
+        if (mode == "off") != (was == "off") and self.isVisible() and self._view is None:
             self.place()
 
     def place(self):
@@ -9772,9 +9834,8 @@ class Panel(QWidget):
         if av.left() > full.left():
             x = av.left() + m
         box = QRect(QPoint(max(av.left(), x), max(av.top(), y)), size)
-        # the remote stays by the taskbar's corner; the second column opens away from it
-        self._root.setDirection(QHBoxLayout.Direction.RightToLeft if av.left() > full.left()
-                                else QHBoxLayout.Direction.LeftToRight)
+        if self._side == "open":                        # away from the taskbar's corner, where the remote is
+            self.side.stand(box, av, top, av.left() > full.left())
         now = (self._rows(), self.body.height(), self._pad)
         if not (q and self._glide_to(box, top, now, q)):
             self._glide_end(now=True)
@@ -9791,7 +9852,7 @@ class Panel(QWidget):
         200 %, 2 at 150 %, 4 at 125 and 175 %) and the glide's picture is the panel to the pixel."""
         # Windows only: seen and measured there. KWin blurs behind a whole window; macOS has its own popup.
         # A widget's web view is a window of its own, which the glide's picture can't show.
-        if not (P.IS_WIN and self.translucent and motion()) or self.widgets.any():
+        if not (P.IS_WIN and self.translucent and motion()) or (self._side == "off" and self.widgets.any()):
             return 0
         return next((q for q in (1, 2, 4) if abs(q * dpr - round(q * dpr)) < 1e-6), 0)
 
@@ -9840,7 +9901,7 @@ class Panel(QWidget):
         # the cover: those rows with the frame's 1 px, cut where it meets the rest on a whole device pixel
         c = 1 + p1 + same
         c -= (c - box.height()) % q if top else c % q
-        if c < 12:                                       # the rounded corners themselves would change
+        if c < PANEL_R + 2:                                       # the rounded corners themselves would change
             return False
         if self._glider is None or not self._glider.isVisible():
             return False                                 # not opened by show_panel: no picture window
@@ -9899,6 +9960,8 @@ class Panel(QWidget):
             self._fade.stop()
         self.setWindowOpacity(0.0)
         self.show()
+        self._widgets_show(self._view is None)           # the second window with it
+        self.state.warm_keys()
         if self._glide_step(self.devicePixelRatioF()):   # the glide's window: up and empty while the panel is open
             if self._glider is None:
                 self._glider = PanelGlide(self)
@@ -9936,15 +9999,19 @@ class Panel(QWidget):
 
     def changeEvent(self, e):
         if e.type() == QEvent.Type.ActivationChange and self.isVisible():
-            other = QApplication.activeWindow()
-            if other is not None and other is not self and not isinstance(other, QMenu):
-                self._ungrab_keys()              # another Flingport window has the keyboard
-            elif P.IS_LINUX and other is None:
-                QTimer.singleShot(150, self._hide_if_away)   # another program is active
-            else:
-                self._grab_keys()
-            self._update_keyhook()
+            self.activation_changed()
         super().changeEvent(e)
+
+    def activation_changed(self):
+        """The panel or its second window became active, or stopped being."""
+        other = QApplication.activeWindow()
+        if other is not None and other not in (self, self.side) and not isinstance(other, QMenu):
+            self._ungrab_keys()              # another Flingport window has the keyboard
+        elif P.IS_LINUX and other is None:
+            QTimer.singleShot(150, self._hide_if_away)   # another program is active
+        else:
+            self._grab_keys()
+        self._update_keyhook()
 
     def _pair_not_needed(self):
         """"Not needed" beside "Pair with TV": this TV's pairing offer stays off the panel."""
@@ -9967,6 +10034,7 @@ class Panel(QWidget):
 
     def hideEvent(self, e):
         self._watch.stop()
+        self.side.set_shown(False)
         self._glide_end(now=True)
         if self._glider is not None:
             self._glider.hide()
@@ -11278,14 +11346,21 @@ class HelpShot(QWidget):
             crop = QRect()
             for name in cut:
                 crop = crop.united(QRect(*shot["rects"][name]))
-            crop = QRect(0, max(0, crop.y() - 8), W, min(H, crop.bottom() + 9) - max(0, crop.y() - 8))
+            # the whole width of the window the parts are in (the panel's picture has two)
+            wins = [QRect(*shot["rects"][n]) for n in ("win_remote", "win_side") if n in shot["rects"]]
+            win = next((w for w in wins if w.contains(crop)), QRect(0, 0, W, H))
+            crop = QRect(win.x(), max(0, crop.y() - 8), win.width(), min(H, crop.bottom() + 9) - max(0, crop.y() - 8))
         self._crop = crop
         self._marks = [(n, QRect(*shot["rects"][name]).intersected(crop)) for n, name in marks]
-        self._right = any(r.center().x() > W * 0.6 and r.width() < W / 2 for _, r in self._marks)
+        self._right = any(self._at_right(r) for _, r in self._marks)
         side = self.GUTTER * (2 if self._right else 1) if self._marks else 0
         self._k = min(1.0, (max_w - side) / crop.width(), max_h / crop.height())
         self._left = self.GUTTER if self._marks else 0
         self.setFixedSize(int(round(crop.width() * self._k)) + side, int(round(crop.height() * self._k)))
+
+    def _at_right(self, r: QRect) -> bool:
+        """A part numbered in the right margin."""
+        return r.center().x() - self._crop.x() > self._crop.width() * 0.6 and r.width() < self._crop.width() / 2
 
     def paintEvent(self, _):
         p = QPainter(self)
@@ -11309,7 +11384,7 @@ class HelpShot(QWidget):
             p.setPen(QPen(T.accent, 1.6))
             p.drawRoundedRect(rr, 6, 6)
             y = min(max(rr.center().y(), HELP_BADGE / 2 + 1), self.height() - HELP_BADGE / 2 - 1)
-            right = self._right and r.center().x() > c.width() * 0.6 and r.width() < c.width() / 2
+            right = self._at_right(r)
             x = box.right() + self.GUTTER - HELP_BADGE / 2 if right else HELP_BADGE / 2
             p.drawLine(QPointF(x + (-HELP_BADGE / 2 if right else HELP_BADGE / 2), y),
                        QPointF(rr.right() if right else rr.left(), y))
@@ -11711,20 +11786,9 @@ class Tray(QObject):
         the TV is in the panel."""
         from PyQt6.QtWidgets import QToolButton, QWidgetAction
         s = self.state
-        rx = R.controller(s)
         ink = m.palette().color(m.foregroundRole())
         row = QWidget()
         h = QHBoxLayout(row); h.setContentsMargins(6, 4, 6, 4); h.setSpacing(2)
-
-        def power():
-            if s.ip and s.online.get(s.ip) is False:
-                rx.tv_on()                         # asleep with its network off: Wake-on-LAN first
-            elif s.tv_on is False:
-                rx.tv_on()
-            elif s.tv_on is True:
-                rx.tv_off()
-            else:
-                s.tv_key(26)                       # state unknown: the TV's own power key
 
         casting = s.panel == "casting"
         playing = s.is_playing if casting else True
@@ -11736,7 +11800,7 @@ class Tray(QObject):
                 s.tv_key(85)                       # whatever plays on the TV: its play / pause key
 
         # only the keys you need at once: power, pause, mute. Volume, LIVE and the rest: the panel
-        keys = [("power", "Включить или выключить ТВ", power, True),
+        keys = [("power", "Включить или выключить ТВ", s.power_key, True),
                 ("pause" if playing else "play", "Пауза" if playing else "Продолжить", pause, True),
                 ("spk_slash", "Без звука", lambda: s.tv_key(164), True)]
         hover = QColor(ink); hover.setAlphaF(0.12)

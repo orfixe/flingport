@@ -665,6 +665,16 @@ final class Atv {
         command(host, down, () -> send(new Proto.W().msg(10, new Proto.W().varint(1, code).varint(2, down ? 1 : 2)).out()));
     }
 
+    /** Turns an Android TV on or off by what it says once the session is up. It takes only POWER over
+     *  this protocol, a toggle: not sent when the TV is already in that state. */
+    void setPower(String host, boolean on) {
+        command(host, true, () -> {
+            Boolean is = isOn;
+            if (is != null && is == on) return;
+            send(new Proto.W().msg(10, new Proto.W().varint(1, POWER).varint(2, 3)).out());
+        });
+    }
+
     /** Sleep timer: turns the TV off only if it is on (POWER toggles, so a sleeping TV must not get it).
      *  Runs done() in every case, on the remote's thread. */
     void powerOff(String host, Runnable done) {

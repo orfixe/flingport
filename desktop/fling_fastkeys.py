@@ -98,11 +98,13 @@ def device_path(version: str) -> str:
 
 def server_command(version: str, scid: int) -> str:
     """The TV's sh command line. cleanup=false: Flingport changes no TV setting that needs restoring,
-    and with cleanup the server deletes its own jar — the next session would upload it again."""
+    and with cleanup the server deletes its own jar — the next session would upload it again.
+    power_on=false: by default the server presses POWER as it starts when the screen is off, so the
+    press that turned the TV off also started the session that turned it on again."""
     return (f"CLASSPATH={device_path(version)} app_process / com.genymobile.scrcpy.Server {version}"
             f" scid={scid:08x} log_level=info tunnel_forward=true video=false audio=false control=true"
             f" send_device_meta=false send_dummy_byte=true"
-            f" cleanup=false power_off_on_close=false clipboard_autosync=false stay_awake=false")
+            f" cleanup=false power_on=false power_off_on_close=false clipboard_autosync=false stay_awake=false")
 
 
 # ---------------------------------------------------------------- the server file on this computer

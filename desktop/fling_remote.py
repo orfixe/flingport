@@ -1913,7 +1913,7 @@ class ModeStack(QWidget):
         v = QVBoxLayout(self); v.setContentsMargins(0, 0, 0, 0); v.setSpacing(0)
         # a segmented control, so it doesn't read as one more row of app chips
         self.tabs_box = QWidget()
-        ol = QHBoxLayout(self.tabs_box); ol.setContentsMargins(40, 4, 40, 0); ol.setSpacing(0)
+        ol = QHBoxLayout(self.tabs_box); ol.setContentsMargins(12, 4, 12, 0); ol.setSpacing(0)
         seg = QWidget()
         seg.setObjectName("modeseg")
         seg.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)

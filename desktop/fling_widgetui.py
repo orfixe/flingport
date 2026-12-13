@@ -55,8 +55,8 @@ PHRASES = [
     (PERMISSION_TEXT["keys"], "Press remote keys"), (PERMISSION_TEXT["volume"], "Change the volume"),
     (PERMISSION_TEXT["launch"], "Open links on the TV"), (PERMISSION_TEXT["climate"], "See the room temperature"),
     (PERMISSION_TEXT["climate.set"], "Change the temperature on the thermostat"),
-    ("Карточки внизу панели. Подходят модули MagicMirror²: zip-файл или папка. Flingport не связан с проектом MagicMirror².",
-     "Cards at the bottom of the panel. MagicMirror² modules work here: a zip file or a folder. "
+    ("Карточки во втором окне, рядом с пультом. Подходят модули MagicMirror²: zip-файл или папка. Flingport не связан с проектом MagicMirror².",
+     "Cards in the second window, beside the remote. MagicMirror² modules work here: a zip file or a folder. "
      "Flingport is not affiliated with the MagicMirror² project."),
     ("Виджетов пока нет.", "No widgets yet."), ("Найти модули…", "Find modules…"),
     ("Добавить zip…", "Add a zip…"), ("Добавить папку…", "Add a folder…"),
@@ -901,6 +901,13 @@ class Cards(QWidget):
             c.tell("visible", {"visible": False})
         self._providers()
 
+    def stop_views(self):
+        """Before the cards move to another window: they load again when shown there."""
+        self.open = False
+        self._ping.stop()
+        for c in self.cards.values():
+            c.stop()
+
     def unload(self):
         """The panel has been closed for a while: no browser processes stay behind."""
         if self.open:
@@ -1097,7 +1104,7 @@ class WidgetsPage(QWidget):
         self.library = cards.library if cards is not None else W.Library()
         v = QVBoxLayout(self); v.setContentsMargins(*F.PAGE_MARGINS); v.setSpacing(F.PAGE_SPACING)
         v.addWidget(S.heading("Виджеты"))
-        v.addWidget(S.note("Карточки внизу панели. Подходят модули MagicMirror²: zip-файл или папка. "
+        v.addWidget(S.note("Карточки во втором окне, рядом с пультом. Подходят модули MagicMirror²: zip-файл или папка. "
                            "Flingport не связан с проектом MagicMirror²."))
         v.addWidget(S.section("На панели"))
         box, self.mine = S.card(); v.addWidget(box)

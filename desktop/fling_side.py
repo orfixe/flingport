@@ -1,0 +1,163 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 orfixe and the Fling port contributors
+"""The second window: what is cast, the widgets and the menu, beside the panel. The panel itself
+keeps the remote. It opens and closes with the panel; the panel's corner button hides it
+(fling.json "side_window", on by default)."""
+from __future__ import annotations
+
+from PyQt6.QtCore import QEvent, QRect, QRectF, QSize, Qt, QTimer
+from PyQt6.QtGui import QColor, QFont, QKeySequence, QPainter, QPen, QShortcut
+from PyQt6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QToolButton, QVBoxLayout, QWidget
+
+F = None          # the fling_app module (bind)
+
+WIDTH = 356
+GAP = 10          # between the two windows
+EDGE = 10         # the cards' distance from the window's edge
+HEAD_H = 46
+
+EN = [
+    ("Трансляция и виджеты", "Casting and widgets"),
+    ("Показать трансляцию и виджеты", "Show casting and widgets"),
+    ("Скрыть трансляцию и виджеты", "Hide casting and widgets"),
+    ("Показать, что играет на ТВ", "Show what plays on the TV"),
+]
+
+
+def bind(mod) -> None:
+    global F
+    if F is not None:
+        return
+    F = mod
+    have = {ru for ru, _ in mod.EN_PHRASES}
+    mod.EN_PHRASES.extend(p for p in EN if p[0] not in have)
+    mod.EN_PHRASES.sort(key=lambda kv: -len(kv[0]))
+
+
+def beside(panel: QRect, av: QRect, want_h: int, top: bool, left: bool) -> QRect:
+    """Where the window stands: next to the panel on the side away from the screen's edge, the
+    edge by the taskbar level with the panel's. `top`, `left`: where the taskbar is."""
+    h = max(HEAD_H, min(want_h, av.height() - 16))
+    x = panel.right() + 1 + GAP if left else panel.left() - GAP - WIDTH
+    y = panel.top() if top else panel.bottom() + 1 - h
+    return QRect(x, max(av.top() + 8, y), WIDTH, h)
+
+
+def room(av: QRect, panel_w: int) -> bool:
+    return av.width() >= panel_w + GAP + WIDTH + 16
+
+
+class SideWindow(QWidget):
+    def __init__(self, panel):
+        T, css = F.T, F.Theme.css
+        super().__init__(None, panel.windowFlags())
+        self.panel = panel
+        self.translucent = panel.translucent
+        if self.translucent:
+            self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.setWindowTitle("Flingport")
+        self.setFixedWidth(WIDTH)
+        F.install_file_drop(self, panel.state)
+
+        root = QVBoxLayout(self); root.setContentsMargins(1, 1, 1, 1); root.setSpacing(0)
+        head = QWidget(); head.setFixedHeight(HEAD_H)
+        hl = QHBoxLayout(head); hl.setContentsMargins(18, 6, 12, 0); hl.setSpacing(6)
+        hl.addWidget(F.label("Трансляция и виджеты", 14, T.fg, QFont.Weight.DemiBold), 1)
+        self.close_btn = QToolButton()
+        self.close_btn.setIcon(F.glyph("close", 12, T.fg_a(0.7), 1.7)); self.close_btn.setIconSize(QSize(12, 12))
+        self.close_btn.setFixedSize(28, 28)
+        self.close_btn.setToolTip("Скрыть трансляцию и виджеты")
+        self.close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.close_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.close_btn.setStyleSheet("QToolButton{border:none;border-radius:14px;background:transparent}")
+        F.Wash(self.close_btn, T.fg_a(0.1), 14)
+        self.close_btn.clicked.connect(lambda: panel.show_side(False))
+        hl.addWidget(self.close_btn)
+        root.addWidget(head)
+
+        self.body = QWidget()
+        self.body.setFixedWidth(WIDTH - 2)
+        bl = QVBoxLayout(self.body); bl.setContentsMargins(EDGE, 0, EDGE, EDGE); bl.setSpacing(8)
+        self.cast_card, self.cast_l = self._card()
+        self.menu_card, self.menu_l = self._card()
+        self.widgets_l = QVBoxLayout(); self.widgets_l.setContentsMargins(0, 0, 0, 0)
+        bl.addWidget(self.cast_card)
+        bl.addLayout(self.widgets_l)
+        bl.addWidget(self.menu_card)
+        self.scroll = QScrollArea()
+        self.scroll.setWidget(self.body)
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.scroll.viewport().setAutoFillBackground(False)
+        self.scroll.setStyleSheet(
+            "QScrollArea{background:transparent;border:none}"
+            "QScrollBar:vertical{width:6px;background:transparent;margin:2px 0 14px 0}"
+            f"QScrollBar::handle:vertical{{background:{css(T.fg_a(0.25))};border-radius:3px;min-height:40px}}"
+            "QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical{height:0}"
+            "QScrollBar::add-page:vertical,QScrollBar::sub-page:vertical{background:transparent}")
+        root.addWidget(self.scroll, 1)
+        self.body.installEventFilter(self)
+        self._fade = F.Tween(self, self.setWindowOpacity, ms=120)
+        sc = QShortcut(QKeySequence("Escape"), self)
+        sc.activated.connect(panel._escape)
+
+    def _card(self):
+        f = QFrame(); f.setObjectName("scard")
+        f.setStyleSheet(f"QFrame#scard{{background:{F.Theme.css(F.T.surface1)};border-radius:{F.CARD_R}px}}")
+        lay = QVBoxLayout(f); lay.setContentsMargins(0, 2, 0, 6); lay.setSpacing(0)
+        return f, lay
+
+    # --- size and place
+    def want_height(self) -> int:
+        lay = self.body.layout()
+        lay.activate()
+        h = lay.heightForWidth(WIDTH - 2) if lay.hasHeightForWidth() else lay.sizeHint().height()
+        return HEAD_H + 2 + max(h, lay.minimumSize().height())
+
+    def stand(self, panel: QRect, av: QRect, top: bool, left: bool):
+        box = beside(panel, av, self.want_height(), top, left)
+        # a scroll bar takes its width from the cards, not from over them
+        tall = self.want_height() > box.height()
+        self.body.setFixedWidth(WIDTH - 2 - (self.scroll.verticalScrollBar().sizeHint().width() if tall else 0))
+        if self.geometry() != box:
+            self.setFixedSize(box.size())
+            self.move(box.topLeft())
+
+    def set_shown(self, on: bool):
+        if on == self.isVisible():
+            return
+        if not on:
+            self._fade.stop()
+            self.hide()
+            return
+        self._fade.v = 0.0
+        self.setWindowOpacity(0.0)
+        self.show()
+        self._fade.to(1.0)
+
+    # --- one with the panel: activation, keys, the layout
+    def changeEvent(self, e):
+        if e.type() == QEvent.Type.ActivationChange and self.isVisible():
+            self.panel.activation_changed()
+        super().changeEvent(e)
+
+    def eventFilter(self, obj, e):
+        if obj is self.body and e.type() == QEvent.Type.LayoutRequest and self.isVisible():
+            QTimer.singleShot(0, self.panel._refit)
+        return super().eventFilter(obj, e)
+
+    def closeEvent(self, e):                         # Alt+F4: both go, as they came
+        e.ignore()
+        self.panel.hide()
+
+    def paintEvent(self, e):
+        T = F.T
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        bg = QColor(T.bg); bg.setAlphaF(1.0)
+        if not self.translucent:
+            p.fillRect(self.rect(), bg)
+        p.setPen(QPen(T.fg_a(0.12), 1)); p.setBrush(bg)
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5), F.PANEL_R, F.PANEL_R)

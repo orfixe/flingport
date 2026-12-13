@@ -2,12 +2,19 @@
 // Copyright (c) 2026 orfixe and the Fling port contributors
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import AppKit
+import Combine
+import FlingKit
 
 /// Port: the panel's own window under the menu-bar icon, instead of an NSPopover. A popover keeps
 /// its arrow and grows past the screen with its content; this one is as big as its content, never
 /// bigger than the screen it opens on, and stays inside that screen. It closes when another
 /// window or app is clicked, or with Esc (KeyRemote). It posts NSPopover's did-show / did-close
 /// notifications with itself as the object, so what listened to the popover keeps working.
+///
+/// Port (as on PC): the browser tab, what plays and the widgets are in a second window beside the
+/// panel (`sideContent`), on its right or, with no room there, its left; the button in the panel's
+/// corner shows or hides it (WidgetColumn.hidden, remembered). It never takes the keys: they stay
+/// with the TV (KeyRemote), and clicking it doesn't close the panel.
 @MainActor
 final class FlingPanel: NSObject, NSWindowDelegate {
     var contentViewController: NSViewController? {
@@ -25,10 +32,28 @@ final class FlingPanel: NSObject, NSWindowDelegate {
     /// While macOS brings Flingport forward the new window loses the keys for a moment: not a
     /// click elsewhere. Losing them this soon after opening doesn't close the panel.
     private var shownAt = Date.distantPast
+    private let side: SideWindow
+    private var sideWatch: AnyCancellable?
+    /// The second window's content (PanelView with `side`).
+    var sideContent: NSView? {
+        didSet {
+            guard let glass = side.contentView else { return }
+            glass.subviews.forEach { $0.removeFromSuperview() }
+            if let v = sideContent {
+                v.translatesAutoresizingMaskIntoConstraints = true
+                v.autoresizingMask = [.width, .height]
+                v.frame = glass.bounds
+                glass.addSubview(v)
+            }
+            placeSide()
+        }
+    }
 
     override init() {
-        window = PanelWindow(contentRect: NSRect(x: 0, y: 0, width: 340, height: 400),
+        window = PanelWindow(contentRect: NSRect(x: 0, y: 0, width: PanelGeometry.aloneMinimum, height: 400),
                              styleMask: [.borderless, .fullSizeContentView], backing: .buffered, defer: true)
+        side = SideWindow(contentRect: NSRect(x: 0, y: 0, width: PanelGeometry.sideWidth, height: 400),
+                          styleMask: [.borderless, .fullSizeContentView], backing: .buffered, defer: true)
         super.init()
         window.isReleasedWhenClosed = false
         window.level = .statusBar
@@ -38,14 +63,33 @@ final class FlingPanel: NSObject, NSWindowDelegate {
         window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .transient]
         window.delegate = self
         window.hidesOnDeactivate = false        // it closes itself (performClose), keeping its state right
+        window.contentView = Self.glass()
+        side.isReleasedWhenClosed = false
+        side.level = .statusBar
+        side.isOpaque = false
+        side.backgroundColor = .clear
+        side.hasShadow = true
+        side.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .transient]
+        side.hidesOnDeactivate = false
+        side.contentView = Self.glass()
+        let want = SideWindowWant.shared
+        sideWatch = want.$wanted.removeDuplicates().map { _ in () }
+            .merge(with: want.$contentHeight.removeDuplicates().map { _ in () }).sink { [weak self] _ in
+            DispatchQueue.main.async { self?.placeSide() }      // after the panel's own new size
+        }
+    }
+
+    /// The windows' frosted background with the panel's rounded corners.
+    private static func glass() -> NSVisualEffectView {
         let glass = NSVisualEffectView()
         glass.material = .popover
         glass.state = .active
         glass.blendingMode = .behindWindow
         glass.wantsLayer = true
-        glass.layer?.cornerRadius = 12
+        glass.layer?.cornerRadius = PanelGeometry.cornerRadius
+        glass.layer?.cornerCurve = .continuous
         glass.layer?.masksToBounds = true
-        window.contentView = glass
+        return glass
     }
 
     /// The panel's content view, as a popover's.
@@ -71,13 +115,19 @@ final class FlingPanel: NSObject, NSWindowDelegate {
         anchor = view
         place()
         window.alphaValue = animates ? 0 : 1
+        side.alphaValue = window.alphaValue
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
-        if animates {
-            NSAnimationContext.runAnimationGroup { $0.duration = 0.12; window.animator().alphaValue = 1 }
-        }
         shown = true
         shownAt = Date()
+        placeSide()                                   // the second window fades in with the panel
+        if animates {
+            NSAnimationContext.runAnimationGroup {
+                $0.duration = 0.12
+                window.animator().alphaValue = 1
+                side.animator().alphaValue = 1
+            }
+        }
         // another app came forward (the desktop, the Dock, ⌘Tab): closes, as a transient popover
         appSwitch = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification,
                                                            object: nil, queue: .main) { [weak self] _ in
@@ -93,6 +143,7 @@ final class FlingPanel: NSObject, NSWindowDelegate {
     func performClose(_ sender: Any?) {
         guard shown else { return }
         shown = false
+        placeSide()
         if let m = outsideClicks { NSEvent.removeMonitor(m); outsideClicks = nil }
         if let o = appSwitch { NotificationCenter.default.removeObserver(o); appSwitch = nil }
         window.orderOut(nil)
@@ -116,6 +167,24 @@ final class FlingPanel: NSObject, NSWindowDelegate {
         let top = min(icon.minY - 4, area.maxY)
         window.setFrame(NSRect(x: x, y: top - size.height, width: size.width, height: size.height),
                         display: shown)
+        placeSide()
+    }
+
+    /// The second window beside the panel while both are wanted, else away.
+    private func placeSide() {
+        let want = shown && SideWindowWant.shared.wanted && sideContent != nil
+        guard want, let area = (window.screen ?? NSScreen.main)?.visibleFrame else {
+            if let parent = side.parent { parent.removeChildWindow(side) }
+            side.orderOut(nil)
+            return
+        }
+        side.setFrame(PanelGeometry.sideFrame(panel: window.frame, screen: area,
+                                              content: SideWindowWant.shared.contentHeight), display: true)
+        if side.parent == nil {
+            if !side.isVisible { side.alphaValue = window.alphaValue }   // shown later: as the panel is
+            window.addChildWindow(side, ordered: .above)       // moves and hides with the panel
+        }
+        side.orderFront(nil)
     }
 
     /// Another Flingport window took the keys (Settings, a dialog): the panel goes, as a popover.
@@ -138,6 +207,29 @@ final class FlingPanel: NSObject, NSWindowDelegate {
 
 /// Marker: windows that may take the keys without closing the panel (none yet).
 protocol PanelChildWindow {}
+
+/// Port: whether the panel wants its second window now (PanelView sets it: the button in its corner,
+/// and something to show there).
+@MainActor
+final class SideWindowWant: ObservableObject {
+    static let shared = SideWindowWant()
+    @Published var wanted = false
+    /// The second window's content as high as it would be (WidgetCards).
+    @Published var contentHeight: CGFloat = 0
+}
+
+/// The second window: clicks only, the keys stay with the panel. It gets mouse-moved events
+/// though it is never key (hover in its cards; checked only offscreen so far).
+private final class SideWindow: NSPanel {
+    override var canBecomeKey: Bool { false }
+    override var canBecomeMain: Bool { false }
+    override init(contentRect: NSRect, styleMask style: NSWindow.StyleMask,
+                  backing: NSWindow.BackingStoreType, defer flag: Bool) {
+        super.init(contentRect: contentRect, styleMask: style, backing: backing, defer: flag)
+        acceptsMouseMovedEvents = true
+        becomesKeyOnlyIfNeeded = true
+    }
+}
 
 private final class PanelWindow: NSPanel {
     override var canBecomeKey: Bool { true }

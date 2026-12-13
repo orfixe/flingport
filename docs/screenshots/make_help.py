@@ -38,7 +38,7 @@ def child(lang: str, theme: str, out: str):
     sys.path.insert(0, DESKTOP)
     import time
     from PyQt6.QtCore import QBuffer, QIODevice, QPoint, QRect
-    from PyQt6.QtGui import QFont
+    from PyQt6.QtGui import QFont, QImage, QPainter
     from PyQt6.QtWidgets import QApplication, QLabel
     import fling_tailscale as TS
     TS.find_cli = lambda *a, **k: None
@@ -90,17 +90,33 @@ def child(lang: str, theme: str, out: str):
             app.processEvents()
             time.sleep(0.02)
 
-    def png(w) -> str:
+    def both(panel) -> tuple[str, QRect]:
+        """The panel and its second window in one picture, as they stand on the screen."""
+        wins = [panel] + ([panel.side] if panel.side.isVisible() else [])
+        box = QRect()
+        for w in wins:
+            box = box.united(w.geometry())
+        img = QImage(box.width() * SCALE, box.height() * SCALE, QImage.Format.Format_ARGB32_Premultiplied)
+        img.fill(0)
+        p = QPainter(img)
+        for w in wins:
+            at = w.pos() - box.topLeft()
+            shot = w.grab().toImage()
+            shot.setDevicePixelRatio(1)
+            p.drawImage(at.x() * SCALE, at.y() * SCALE, shot)
+        p.end()
         buf = QBuffer()
         buf.open(QIODevice.OpenModeFlag.WriteOnly)
-        w.grab().toImage().save(buf, "PNG", 0)
-        return base64.b64encode(bytes(buf.data())).decode()
+        img.save(buf, "PNG", 0)
+        return base64.b64encode(bytes(buf.data())).decode(), box
 
     def rect(top, *ws) -> list[int]:
+        """Where the widgets are in `top`; in the picture of both windows when top is the panel."""
         r = QRect()
         for w in ws:
-            if w is not None and w.isVisibleTo(top):
-                r = r.united(QRect(w.mapTo(top, QPoint(0, 0)), w.size()))
+            if w is not None and w.isVisibleTo(w.window()):
+                at = w.mapToGlobal(QPoint(0, 0)) - box.topLeft() if top is panel else w.mapTo(top, QPoint(0, 0))
+                r = r.united(QRect(at, w.size()))
         return [r.x(), r.y(), r.width(), r.height()]
 
     def by_text(top, kind, text):
@@ -116,11 +132,13 @@ def child(lang: str, theme: str, out: str):
     panel.sync()
     pump(0.4)
     agent = by_text(panel, QLabel, "Fling Agent на ТВ")
-    files = by_text(panel, F.MenuRow, "Файлы с компьютера на ТВ…")
+    files = by_text(panel.side, F.MenuRow, "Файлы с компьютера на ТВ…")
     tabs = next((w for w in panel.corner.children() if type(w).__name__ == "SectionSwitch"), None)
+    picture, box = both(panel)
     shots = {"panel": {
-        "size": [panel.width(), panel.height()], "png": png(panel),
+        "size": [box.width(), box.height()], "png": picture,
         "rects": {
+            "win_remote": rect(panel, panel), "win_side": rect(panel, panel.side),
             "tabs": rect(panel, tabs), "help": rect(panel, panel.corner.help), "gear": rect(panel, panel.corner.gear),
             "keys": rect(panel, panel.kb_row), "now": rect(panel, panel.b_tv), "power": rect(panel, panel.r_power),
             "pad": rect(panel, panel.b_modes), "vol": rect(panel, panel.b_vol), "apps": rect(panel, panel.grid_box),
