@@ -10,6 +10,13 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Fixed
+- PC: pressing the power key twice could turn the TV back on. POWER is a toggle: the second press woke the box that had just gone to sleep, and the box turned the TV on over HDMI-CEC. The key (panel, pinned remote, tray, keyboard) now turns an Android TV off or on by the state it reports, and presses within 3 s of the first are not sent. A TV that doesn't report its state still gets the toggle.
+- PC: the key size (S / M / L) changed only the keys, and the panel stayed 340 px wide. The panel's width now follows it: 280, 316 or 384.
+
+### Changed
+- PC: the panel holds only the remote. The browser tab, what is cast, files, the widgets, “Connect TV”, “Quit”, theme and language are in a second window beside it, with or without widgets; it opens and closes with the panel and replaces the second column. A button in the panel's corner hides it (remembered) and is in the accent colour while something plays. The compact view and a screen too narrow for two windows keep everything in one.
+
 ## [0.11.1] - 2026-12-10
 
 The Mac parts were tried on a Mac with a Mi box: the installer as an update over 0.10.12, and tiles opening YouTube and Plex. A first install on a clean Mac, removal on a real profile, and Samsung, LG and Roku tiles on real TVs were not tried.
