@@ -1139,6 +1139,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         final String h = host;
         if (h == null) return;
         if (ir.handles(h)) { ir.key(h, code); return; }            // an IR TV: the phone's emitter
+        if (code == Atv.POWER) { power(h); return; }
         if (code == Atv.VOL_UP || code == Atv.VOL_DOWN || code == Atv.MUTE) {
             String to = volNet();                                   // the TV / receiver behind a box: its own volume
             if (to != null) { tva.key(to, code); behindNext = 0; main.postDelayed(this::pollBehind, 450); return; }
@@ -1150,6 +1151,19 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             try { adb.shell(h, "input keyevent " + code); }
             catch (Exception e) { main.post(() -> { if (h.equals(host)) showError(L.t("Нет соединения с ТВ")); }); }
         });
+    }
+
+    /** The power key: off or on by the TV's own state where it tells it (Power). */
+    private void power(String h) {
+        if (!Power.take(h, SystemClock.elapsedRealtime())) { Diag.log("remote", "power pressed again, still switching"); return; }
+        final Boolean on = tvOn;
+        if (own() != null) atv.key(h, Atv.POWER);                   // Samsung, LG, Roku…: its own remote
+        else if (atv.paired(h) && on != null) atv.setPower(h, !on);
+        else if (fast.ready(h) || !atv.paired(h) && adbDrives()) bg(() -> {
+            try { Diag.log("remote", "power over adb: " + sh(h, Power.ADB).trim()); }
+            catch (Exception e) { main.post(() -> { if (h.equals(host)) showError(L.t("Нет соединения с ТВ")); }); }
+        });
+        else atv.key(h, Atv.POWER);
     }
 
     /** Text to the TV's focused field: the open channel (plain ASCII), else the paired remote

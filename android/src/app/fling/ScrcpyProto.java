@@ -53,12 +53,13 @@ final class ScrcpyProto {
      *  that needs restoring, and the jar stays for the next start (its hash is checked).
      *  codec: "h264" | "h265" | "av1". */
     /** Control only (the gamepad): no video, no audio — the TV captures and encodes nothing;
-     *  the control socket is the first one and carries the dummy byte. */
+     *  the control socket is the first one and carries the dummy byte. power_on=false: by default the
+     *  server presses POWER as it starts when the screen is off, and woke a TV just turned off. */
     static String controlOnlyCommand(int scid) {
         return "CLASSPATH=" + DEVICE_PATH + " app_process / com.genymobile.scrcpy.Server " + VERSION
                 + String.format(Locale.ROOT, " scid=%08x", scid)
                 + " log_level=info tunnel_forward=true video=false audio=false control=true send_device_meta=false"
-                + " cleanup=false power_off_on_close=false clipboard_autosync=false stay_awake=false";
+                + " cleanup=false power_on=false power_off_on_close=false clipboard_autosync=false stay_awake=false";
     }
 
     static String serverCommand(int scid, String codec, int maxSize, int bitRate, int maxFps, int iFrameSeconds, boolean audio) {

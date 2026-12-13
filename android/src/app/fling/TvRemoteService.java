@@ -179,12 +179,13 @@ public class TvRemoteService extends Service {
     private void key(int code) {
         final String h = host;
         if (h == null || code == 0) return;
+        if (code == Atv.POWER && !Power.take(h, android.os.SystemClock.elapsedRealtime())) return;
         Atv fg = foregroundAtv;
         if (fg != null) { fg.key(h, code); return; }
         bg.execute(() -> {
             try {
                 if (!"ok".equals(Adb.lastState) && Adb.lastState != null) throw new IllegalStateException("adb " + Adb.lastState);
-                adb.shell(h, "input keyevent " + code);
+                adb.shell(h, code == Atv.POWER ? Power.ADB : "input keyevent " + code);
                 main.removeCallbacks(poll);
                 main.postDelayed(poll, 1500);                           // show what the key opened
             } catch (Exception e) {
