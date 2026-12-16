@@ -64,8 +64,8 @@ Update: run `install.cmd` again. Remove: `uninstall.cmd`.
    onto the taskbar).
 3. **Left-click** opens the panel, **right-click** the menu.
 4. After ~10 s the TV's name shows at the bottom of the panel with a green dot.
-5. **Pair the remote once:** "Pair with TV" → type the 6-character code shown on the TV.
-   For the real title and artwork of whatever plays on the TV, open **Connect TV… → Find and
+5. **Pair the remote once:** "Pair" → type the 6-character code shown on the TV.
+   For the real title and artwork of whatever plays on the TV, open **Connection… → Find and
    connect everything** and enable ADB as the window explains.
 6. If adb or scrcpy is missing (a source install, or you prefer your own copy), open **Tools…**
    in the tray menu (or `fling tools`): it lists the copies found on the PC, lets you pick one
@@ -120,11 +120,11 @@ Flingport in Safari → Settings → Extensions.
 | Cast the tab | the extension's button, **Alt+Shift+C** in the browser, or **Win+Shift+C** anywhere (**Ctrl+Alt+Shift+C** if another app owns it — the panel shows which; change it in Settings → Casting) |
 | Cast a link | copy it → "Cast copied link", or right-click the link → "Cast link to TV" |
 | Pause / seek | Space, ← / → in the panel or the extension popup |
-| Install an app on the TV | Android badge in the panel → *Install APK…*, or right-click an `.apk` in Explorer → *Install on TV (Flingport)*. Needs ADB (*Connect TV…* → ADB) |
+| Install an app on the TV | Android badge in the panel → *Install APK…*, or right-click an `.apk` in Explorer → *Install on TV (Flingport)*. Needs ADB (*Connection…* → ADB) |
 | TV arrows | the arrow keys on the keyboard while the panel is open, the arrows in the panel, or scroll over the panel |
 | Remote modes | under the app grid: Arrows, Mouse (click the pad: the mouse drives the TV's pointer; Alt or Esc gives it back), Numbers, Media |
 | Favourite apps, scenes, sleep timer | pin apps per TV; the **…** menu in the remote has scenes, the sleep timer and Turn on / Turn off |
-| Files, playlists, slideshows | drop files or folders on the panel, or *Files from this computer to the TV…*: they play as a queue with shuffle / repeat; subtitles next to a video are found automatically |
+| Files, playlists, slideshows | drop files or folders on the panel, or *Send files…*: they play as a queue with shuffle / repeat; subtitles next to a video are found automatically |
 | TV screen (LIVE) | **LIVE** at the top of the panel: the TV's screen in the panel, the mouse as the TV pointer (scrcpy, needs ADB) |
 | Apps for the TV | *Tools… → Catalog* (or `fling catalog`): install, update, open or remove VLC, Kodi, Jellyfin, Tailscale and more, from official sources |
 | Away from home | remote access over Tailscale: *Settings → Remote access* and the **Via Tailscale** group in the TV chooser — see [Remote access over Tailscale](tailscale.md) |
