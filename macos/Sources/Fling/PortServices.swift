@@ -84,7 +84,11 @@ final class PortServices: ObservableObject {
         queue.observe(st)
         guard let title = detector.feed(device: state.selectedDevice?.ip, status: st) else { return }
         guard settings.notifyTrack, !isPanelShown(), !queue.quietTrack else { return }
-        Notifier.shared.post(String(format: tr("Now on TV: %@"), title))
+        // port (as on the PC): title, channel / app, cover or the app's icon (TrackNotice.swift)
+        let np = ADBGlue.shared.nowPlaying
+        let package = state.tvCurrentApp ?? np.package ?? ""
+        Notifier.shared.post(TrackNotice.make(title: title, adb: np, appName: HelperGlue.shared.label(package),
+                                              appIcon: HelperGlue.shared.iconURL(package), tab: state.tab))
     }
 
     /// The panel's own poll runs only while it is open or something casts; this one covers

@@ -8,7 +8,7 @@
 enum RUCasting {
     static let exact: [String: String] = [
         // notifications, queue
-        "Now on TV: %@": "Сейчас на ТВ: %@",
+        "Now on TV": "Сейчас на ТВ",
         "Not a media file: %@": "Не отправлю %@: это не видео, музыка или фото",
         "Nothing to play": "Нечего воспроизвести",
         "No photos in this folder": "В папке нет фото",
@@ -27,7 +27,7 @@ enum RUCasting {
         "Play on TV": "Показать на ТВ",
         // panel, menu
         "Cast from %@: %@": "Отправить из %@: %@",
-        "Files from this Mac to the TV…": "Файлы с этого Mac на ТВ…",
+        "Send files…": "Отправить файлы…",
         "Photo slideshow…": "Слайд-шоу из фото…",
         "Previous": "Предыдущий",
         "Next": "Следующий",
@@ -56,7 +56,7 @@ enum RUCasting {
             "Вкладка, кнопка «Отправить эту вкладку» и подсказка про расширение в панели.",
         "Browser extension hint": "Подсказка про расширение браузера",
         "Notify when the video changes": "Уведомлять о смене видео",
-        "Connect TV…": "Подключение ТВ…",
+        "Connection…": "Подключение…",
         "Connect TV": "Подключение ТВ",
         "Tools…": "Инструменты…",
         "More": "Ещё",
