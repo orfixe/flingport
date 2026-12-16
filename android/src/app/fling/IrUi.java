@@ -101,7 +101,7 @@ final class IrUi {
 
         void brands() {
             step = 0;
-            head(L.t("Добавить ТВ по ИК"));
+            head(L.t("Добавить по ИК"));
             for (String b : IrProto.brands()) {
                 LinearLayout c = ui.card();
                 LinearLayout r = ui.row();

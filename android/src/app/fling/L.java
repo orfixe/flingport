@@ -106,7 +106,7 @@ final class L {
           "The connection to %s keeps dropping: the network or the provider may be blocking it. Try another network (Wi‑Fi ↔ mobile data) or a VPN, or download in the browser.");
         // Smart View for Samsung (Samsung.java)
         e("Зеркалировать экран", "Mirror screen");
-        e("Включить ТВ по сети", "Turn the TV on over the network");
+        e("Включить по сети", "Turn on over the network");
         e("Выберите телевизор в списке «Smart View»", "Choose the TV in the Smart View list");
         e("На этом телефоне нет экрана трансляции. Откройте Smart View в шторке быстрых настроек.", "This phone has no cast screen. Open Smart View from the quick settings panel.");
         e("Нажмите «Разрешить» на экране ТВ", "Press Allow on the TV screen");
@@ -147,18 +147,18 @@ final class L {
         e("Чтобы управлять телевизором вне дома, установите Tailscale на телефон и на ТВ. На ТВ его установит Flingport для ПК — из «Каталога».", "To control the TV away from home, install Tailscale on the phone and on the TV. Flingport for PC installs it on the TV from its Catalog.");
         e("Установить Tailscale", "Install Tailscale");
         e("Tailscale выключен. Включите его, чтобы управлять телевизором вне дома.", "Tailscale is off. Turn it on to control the TV away from home.");
-        e("Добавить ТВ…", "Add a TV…");
+        e("Добавить по адресу…", "Add by address…");
         e("Открыть Tailscale", "Open Tailscale");
         e("Связь с ТВ есть", "Connected to the TV");
         e("Связь с ТВ через Tailscale", "Connected to the TV via Tailscale");
         e("Связь с ТВ через Tailscale · %d мс", "Connected to the TV via Tailscale · %d ms");
-        e("Экран ТВ на телефоне", "TV screen on the phone");
+        e("Экран на телефоне", "Screen on the phone");
         e("Экран ТВ на телефоне: смотрите и управляйте — дома и через Tailscale.", "The TV screen on your phone: watch and control it, at home or over Tailscale.");
-        e("Снимок экрана ТВ", "TV screenshot");
+        e("Снимок экрана", "Screenshot");
         e("Сделать снимок", "Take screenshot");
-        e("Делаю снимок экрана ТВ…", "Taking a TV screenshot…");
+        e("Делаю снимок экрана…", "Taking a screenshot…");
         e("Сохранить", "Save");
-        e("Добавить приложение с ТВ", "Add an app from the TV");
+        e("Добавить приложение", "Add an app");
         e("Заменить на…", "Replace with…");
         e("Убрать %s", "Remove %s");
         e("Перетащите плитку, чтобы переставить", "Drag a tile to move it");
@@ -178,7 +178,6 @@ final class L {
         e("Снимок чёрный: видео защищено от снимков (DRM у YouTube/Netflix). Меню и главный экран ТВ снимаются нормально.", "The screenshot is black: the video is protected (DRM in YouTube/Netflix). Menus and the home screen capture fine.");
         e("Для снимка нужна отладка на ТВ.", "A screenshot needs debugging on the TV.");
         e("Снимок экрана не получился: ", "Screenshot failed: ");
-        e("%s на ТВ", "%s on the TV");
         e("ТВ не сообщает, что сейчас играет — показываю только приложение.", "The TV doesn't report what's playing — showing the app only.");
         // errors: Cast / Atv
         e("Устройство не выбрано", "No device selected");
@@ -190,7 +189,7 @@ final class L {
         e("Телевизор не запустил проигрыватель (%s).", "The TV didn't start the player (%s).");
         e("На ТВ сейчас ничего не играет.", "Nothing is playing on the TV.");
         e("Телевизор не запустил проигрыватель вовремя.", "The TV didn't start the player in time.");
-        e("Сначала нажмите «Связать с ТВ»", "Tap “Pair with TV” first");
+        e("Сначала нажмите «Связать»", "Tap “Pair” first");
         e("Код не совпадает — посмотрите на экран ТВ ещё раз.", "That code doesn't match — check the TV screen again.");
         e("Телевизор закрыл соединение.", "The TV closed the connection.");
         e("Телевизор отклонил код (статус %s). Начните заново.", "The TV rejected the code (status %s). Start over.");
@@ -200,19 +199,19 @@ final class L {
         // main screen
         e("В отправленном нет ссылки.", "There's no link in what was shared.");
         e("Ищу телевизор…", "Looking for the TV…");
-        e("Чтобы открыть YouTube на ТВ, один раз нажмите «Связать с ТВ» ниже.", "To open YouTube on the TV, tap “Pair with TV” below once.");
-        e("Эту страницу можно открыть на ТВ после того, как вы нажмёте «Связать с ТВ» ниже.", "This page opens on the TV once you tap “Pair with TV” below.");
+        e("Чтобы открыть YouTube на ТВ, один раз нажмите «Связать» ниже.", "To open YouTube on the TV, tap “Pair” below once.");
+        e("Эту страницу можно открыть на ТВ после того, как вы нажмёте «Связать» ниже.", "This page opens on the TV once you tap “Pair” below.");
         e("Отмена", "Cancel");
-        e("Телевизор игнорирует паузу по Chromecast (так ведёт себя YouTube на ТВ). Нажмите «Связать с ТВ» ниже — пауза будет работать как кнопка пульта.",
-          "The TV ignores pause over Chromecast (YouTube on the TV does that). Tap “Pair with TV” below — pause is sent as a remote button.");
-        e("Перемотка этого видео работает только после «Связать с ТВ» — кнопка ниже.", "To skip around in this video, tap “Pair with TV” below.");
+        e("Телевизор игнорирует паузу по Chromecast (так ведёт себя YouTube на ТВ). Нажмите «Связать» ниже — пауза будет работать как кнопка пульта.",
+          "The TV ignores pause over Chromecast (YouTube on the TV does that). Tap “Pair” below — pause is sent as a remote button.");
+        e("Перемотка этого видео работает только после «Связать» — кнопка ниже.", "To skip around in this video, tap “Pair” below.");
         e("Без доступа к микрофону голосовой ввод не работает.", "Voice typing needs microphone access.");
         e("Микрофон недоступен.", "The microphone is unavailable.");
         e("Остановить трансляцию", "Stop casting");
         e("Ссылка", "Link");
         e("Поделитесь ссылкой из YouTube или браузера → «На телевизор» — и видео сразу начнётся на ТВ. Или скопируйте ссылку и вставьте её здесь.",
           "Share a link from YouTube or a browser → “Cast to TV”, and it plays on the TV. Or copy a link and paste it here.");
-        e("Отправить на ТВ", "Cast to TV");
+        e("Отправить", "Cast");
         e("Вставить ссылку из буфера", "Paste copied link");
         e("В буфере обмена нет ссылки.", "There's no link on the clipboard.");
         e("Связываюсь с ТВ…", "Contacting the TV…");
@@ -221,7 +220,6 @@ final class L {
         e("Телевизор", "TV");
         e("Один раз свяжите телефон с ТВ, чтобы открыть приложения, стрелки, ввод текста, голосовой ввод и отправку YouTube-ссылок.",
           "Pair once with the TV to use apps, the d-pad, typing, voice typing and sending YouTube links.");
-        e("Связать с ТВ", "Pair with TV");
         // Settings → TV keys (KeysActivity, KeyVault)
         e("Ключи телевизоров", "TV keys");
         e("Ключи телевизоров не открываются", "The TV keys don't open");
@@ -286,19 +284,19 @@ final class L {
         e("Ключи и разрешения", "Keys and permissions");
         e("Сбросить связь пульта", "Reset the remote pairing");
         e("Сбросить связь пульта?", "Reset the remote pairing?");
-        e("Flingport сделает новый ключ пульта и забудет связанные ТВ. Чтобы снова управлять телевизором, нажмите «Связать с ТВ» и введите код с его экрана.",
-          "Flingport makes a new remote key and forgets the paired TVs. To control a TV again, tap “Pair with TV” and enter the code from its screen.");
+        e("Flingport сделает новый ключ пульта и забудет связанные ТВ. Чтобы снова управлять телевизором, нажмите «Связать» и введите код с его экрана.",
+          "Flingport makes a new remote key and forgets the paired TVs. To control a TV again, tap “Pair” and enter the code from its screen.");
         e("Сбросить", "Reset");
         e("Новый ключ ADB", "New ADB key");
         e("Сделать новый ключ ADB?", "Make a new ADB key?");
         e("Старый ключ будет удалён. При следующем подключении ТВ снова спросит «Разрешить отладку?», а для беспроводной отладки понадобится новый код.",
           "The old key is deleted. On the next connection the TV asks “Allow debugging?” again, and Wireless debugging needs a new code.");
         e("Сделать", "Make");
-        e("Забыть разрешения телевизоров", "Forget TV permissions");
+        e("Забыть разрешения", "Forget permissions");
         e("Забыть разрешения телевизоров?", "Forget TV permissions?");
         e("При следующем подключении телевизор снова спросит разрешение на своём экране.",
           "On the next connection the TV asks for permission on its screen again.");
-        e("Это другой ТВ? Настройки → «Забыть разрешения телевизоров».", "Is this another TV? Settings → “Forget TV permissions”.");
+        e("Это другой ТВ? Настройки → «Забыть разрешения».", "Is this another TV? Settings → “Forget permissions”.");
         e("Подтвердите на экране ТВ", "Confirm on the TV screen");
         e("Разрешите на ТВ", "Allow on the TV");
         e("Телевизор спросит разрешение на своём экране.", "The TV asks for permission on its screen.");
@@ -328,12 +326,13 @@ final class L {
         e("Обновление не установилось: ", "The update didn't install: ");
         e("Телевизор ещё не найден.", "No TV found yet.");
         e("На телевизоре", "On the TV");
+        e("Сейчас", "Now");
         e("Кнопки", "Buttons");
         e("Тачпад", "Touchpad");
         e("Без звука", "Mute");
-        e("Кнопки громкости телефона тоже управляют ТВ", "The phone's volume buttons control the TV too");
-        e("Напечатать на ТВ", "Type on TV");
-        e("Говорите — текст уйдёт на ТВ.", "Speak — the text goes to the TV.");
+        e("Кнопки громкости телефона тоже работают", "The phone's volume keys work too");
+        e("Введите текст", "Type text");
+        e("Говорите — текст напечатается.", "Speak — the text gets typed.");
         e("Голосовой ввод", "Voice typing");
         e("На телефоне нет распознавания речи.", "This phone has no speech recognition.");
         e("Речь не распознана.", "The speech wasn't recognised.");
@@ -345,11 +344,11 @@ final class L {
         e("Ищу телевизор в сети…", "Looking for a TV on the network…");
         e("Пульт и трансляция на телевизор", "Remote and casting for your TV");
         e("Воспроизводится", "Playing");
-        e("ТВ не принимает команды по Chromecast для этого видео. Нажмите «Связать с ТВ» ниже — пауза и перемотка будут работать как кнопки пульта.",
-          "The TV ignores Chromecast commands for this video. Tap “Pair with TV” below — pause and skip are sent as remote buttons.");
+        e("ТВ не принимает команды по Chromecast для этого видео. Нажмите «Связать» ниже — пауза и перемотка будут работать как кнопки пульта.",
+          "The TV ignores Chromecast commands for this video. Tap “Pair” below — pause and skip are sent as remote buttons.");
         e("видеофайл · Chromecast", "video file · Chromecast");
-        e("откроется в YouTube на ТВ", "opens in YouTube on the TV");
-        e("сначала «Связать с ТВ»", "pair with TV first");
+        e("откроется в YouTube", "opens in YouTube");
+        e("сначала «Связать»", "tap “Pair” first");
         e("откроется на ТВ", "opens on the TV");
         e("Отправить вместо текущего", "Cast this instead");
         e("Недавние", "Recent");
@@ -357,7 +356,6 @@ final class L {
         e("ТВ выключен", "TV is off");
         e("Подключаюсь…", "Connecting…");
         e("Главный экран", "Home screen");
-        e("Пауза на ТВ", "Pause on TV");
         e("ТВ", "TV");
         e("Откройте Flingport", "Open Flingport");
         e("Обновить", "Update");
@@ -418,7 +416,7 @@ final class L {
         e("Субтитры", "Subtitles");
         e("Первые шаги", "First steps");
         e("Тема", "Theme");
-        e("О телевизоре", "About the TV");
+        e("Сведения", "Info");
         e("Сведения о ТВ и действия с ним работают через отладку по Wi‑Fi.", "TV details and actions work over Wireless debugging.");
         e("Спрашиваю ТВ…", "Asking the TV…");
         e("ТВ не ответил: ", "The TV didn't answer: ");
@@ -523,6 +521,7 @@ final class L {
         e("Скорость стика, тачпада и мыши", "Stick, touchpad and mouse speed");
         e("Через отладку: кнопки без задержки.", "Over debugging: keys with no delay.");
         e("Оптимизация ТВ", "Optimise TV");
+        e("Оптимизация", "Optimise");
         e("Отключить выбранное", "Disable selected");
         e("Вернуть всё", "Restore all");
         e("Смотрю, что установлено на ТВ…", "Looking at what's installed on the TV…");
@@ -619,23 +618,24 @@ final class L {
         e("ТВ не ответил: отладка выключена.", "The TV didn't answer: debugging is off.");
         e("На ТВ: «Отладка по Wi‑Fi» → «Подключить устройство с помощью кода».", "On the TV: \"Wireless debugging\" → \"Pair device with pairing code\".");
         e("Остальное — потом: Настройки → «Первые шаги».", "The rest later: Settings → \"First steps\".");
-        e("Выбрать телевизор", "Choose the TV");
+        e("Выбрать", "Choose");
         e("Свяжите пульт", "Pair the remote");
         e("Введите код с экрана ТВ.", "Type the code from the TV screen.");
-        e("Показать код на ТВ", "Show the code on the TV");
+        e("Показать код", "Show the code");
         e("Всё готово", "All set");
         e("Помощник на ТВ", "The helper on the TV");
+        e("Помощник", "Helper");
         e("Начать", "Start");
         e("Проверить", "Check");
         e("Кнопками ±30 с", "Keys ±30 s");
-        e("Точно, по коду с ТВ", "Exact, with the TV's code");
+        e("Точно, по коду", "Exact, with a code");
         e("Подключить YouTube на ТВ", "Link YouTube on the TV");
         e("На телевизоре откройте YouTube → Настройки → «Подключить телевизор по коду» и введите код с экрана.", "On the TV open YouTube → Settings → \"Link with TV code\" and type the code from the screen.");
         e("Подключить", "Link");
         e("Не получилось: ", "Didn't work: ");
         e("Подключено: %s. Перемотка на секунду, скорость, следующее и предыдущее видео.", "Linked: %s. Seek to the second, speed, next and previous video.");
         e("Точно — перемотка до секунды и скорость.", "Exact: seek to the second, and speed.");
-        e("Отключить YouTube на ТВ", "Unlink YouTube on the TV");
+        e("Отключить YouTube", "Unlink YouTube");
         e("YouTube на ТВ не ответил: ", "YouTube on the TV didn't answer: ");
         e("YouTube на ТВ не подключён", "YouTube on the TV isn't linked");
         e("Код не подошёл — проверьте его на экране ТВ.", "The code didn't work — check it on the TV screen.");
@@ -654,7 +654,7 @@ final class L {
         e("Громче", "Volume up");
         e("Пауза / пуск", "Play / pause");
         e("Пауза, перемотка и громкость на экране блокировки.", "Pause, seek and volume on the lock screen.");
-        e("Кнопки громкости управляют ТВ", "Volume keys control the TV");
+        e("Кнопки громкости телефона", "Phone volume keys");
         e("Пока Flingport открыт.", "While Flingport is open.");
         e("Не отключать экран, пока открыт Flingport", "Keep the screen on while Flingport is open");
         e("Телефон не уйдёт в спящий режим, пока вы пользуетесь пультом.", "The phone won't go to sleep while you use the remote.");
@@ -682,7 +682,7 @@ final class L {
         e("Wi‑Fi", "Wi‑Fi");
         e("Искать снова", "Search again");
         e("Ищу телевизоры…", "Looking for TVs…");
-        e("Нажмите на ТВ, чтобы переключиться.", "Tap a TV to switch to it.");
+        e("Нажмите, чтобы переключиться.", "Tap to switch.");
         e("Найдено: %d", "Found: %d");
         e("Не в сети", "Offline");
         e("Нужен на телефоне и на ТВ, чтобы управлять телевизором вне дома.", "Needed on the phone and on the TV to control the TV away from home.");
@@ -700,13 +700,13 @@ final class L {
         e("Сейчас выбран", "Selected");
         e("Телевизоры", "TVs");
         e("Телевизоры не найдены", "No TVs found");
-        e("Убрать этот ТВ из списка", "Remove this TV from the list");
+        e("Убрать из списка", "Remove from the list");
         e("Установить", "Install");
         e("Устройство с ADB", "ADB device");
         // infrared remote (IrRemote, IrUi)
         e("ИК", "IR");
         e("ИК-пульт", "IR remote");
-        e("Добавить ТВ по ИК", "Add a TV by IR");
+        e("Добавить по ИК", "Add by IR");
         e("Наведите телефон на ТВ и нажмите «Питание»", "Point the phone at the TV and tap “Power”");
         e("Вариант %d из %d", "Option %d of %d");
         e("Сработало", "It worked");
@@ -727,11 +727,10 @@ final class L {
         e("Для LIVE нужна отладка на ТВ.", "LIVE needs debugging on the TV.");
         e("Для LIVE нужна отладка: Настройки → «Первые шаги».", "LIVE needs debugging: Settings → \"First steps\".");
         // an error's repair, on the bar beside it
-        e("Выбрать ТВ", "Choose TV");
         e("ТВ не принимает пульт.", "The TV doesn't accept the remote.");
         e("Связать заново", "Pair again");
         e("Переподключить", "Reconnect");
-        e("Спросить на ТВ", "Ask on the TV");
+        e("Спросить", "Ask");
         e("Включить отладку", "Turn on debugging");
         e("Разрешить", "Allow");
         e("Как включить", "How to turn it on");
@@ -815,7 +814,7 @@ final class L {
                 "Press near the edge or drag: an arrow that way, further means faster repeats. In the middle a tap is OK, a hold is Back. Settings bring the keys back.");
         e("Плитки приложений ТВ. Удерживайте плитку и тяните, чтобы переставить.", "Tiles of the TV's apps. Hold a tile and drag to move it.");
         e("Тачпад: свайп — стрелки, касание — OK. Мышь: курсор на ТВ, нужна отладка.", "Touchpad: swipe for the arrows, tap for OK. Mouse: a pointer on the TV, needs debugging.");
-        e("Кнопки громкости телефона тоже управляют ТВ.", "The phone's volume keys control the TV too.");
+        e("Кнопки громкости телефона тоже работают.", "The phone's volume keys work too.");
         e("Текст уходит в поле, открытое на ТВ. Микрофон: удерживайте и говорите.", "The text goes into the field open on the TV. Mic: hold and speak.");
         e("Клавиша пульта, приложение, текст или уровень громкости. Добавляются в настройке пульта — карандаш.", "A remote key, an app, text or a volume level. Added while arranging the remote (the pencil).");
         e("Порядок блоков, скрытые блоки, свои кнопки, плиток в ряд, размер кнопок.", "Block order, hidden blocks, own keys, tiles per row, key size.");
@@ -835,7 +834,7 @@ final class L {
         e("Поставить Fling Agent", "Install Fling Agent");
         e("Обновить Fling Agent", "Update Fling Agent");
         e("Ставлю Fling Agent. Если ТВ спросит — подтвердите на его экране.", "Installing Fling Agent. If the TV asks, confirm on its screen.");
-        e("Fling Agent работает на ТВ", "Fling Agent is running on the TV");
+        e("Fling Agent работает", "Fling Agent is running");
         e("Fling Agent не установился: ", "Fling Agent didn't install: ");
         e("мало места", "low storage");
         e("мало памяти", "low memory");
@@ -886,12 +885,11 @@ final class L {
         e("Вкл / выкл", "On / off");
         e("Включить", "Turn on");
         e("Сон", "Sleep");
-        e("Приложение с ТВ", "An app on the TV");
+        e("Приложение", "App");
         e("Свой текст", "Own text");
         e("Громкость на уровень", "Volume to a level");
         e("Сначала добавьте приложение на плитки — его можно будет поставить и сюда.",
                 "Add the app to the tiles first, then it can go here too.");
-        e("Что напечатать на ТВ", "What to type on the TV");
         e("Кнопка напечатает этот текст в поле, открытом на ТВ (поиск, логин).",
                 "The key types this text into the field open on the TV (search, sign-in).");
         e("Кнопка сразу поставит эту громкость (0–100).", "The key sets this volume at once (0–100).");

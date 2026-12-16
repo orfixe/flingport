@@ -135,7 +135,7 @@ public class TvRemoteService extends Service {
     private Notification build() {
         String tv = name != null && !name.isEmpty() ? name : host == null ? "Flingport" : host;
         String text = Boolean.FALSE.equals(on) ? L.t("ТВ выключен")
-                : app != null ? L.f("Сейчас: %s", appLabel(app)) : L.t("Пульт и трансляция на телевизор");
+                : app != null ? L.f("Сейчас: %s", appLabel(this, app)) : L.t("Пульт и трансляция на телевизор");
         Intent open = new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         Notification.Builder b = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_tile)
@@ -167,8 +167,8 @@ public class TvRemoteService extends Service {
         return PendingIntent.getService(this, req, i, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
-    private String appLabel(String pkg) {
-        String l = TvIcons.label(this, pkg);                       // the TV's own name ("Спящий режим" for Dreamx)
+    static String appLabel(Context c, String pkg) {
+        String l = TvIcons.label(c, pkg);                       // the TV's own name ("Спящий режим" for Dreamx)
         if (l != null) return l;
         for (String[] a : MainActivity.TV_APPS) if (a[2].equals(pkg)) return a[0];
         String tail = pkg.substring(pkg.lastIndexOf('.') + 1);

@@ -167,19 +167,19 @@ final class DevicePicker {
         sv.addView(root);
 
         // header: back, title, search again
-        LinearLayout head = ui.row();
-        head.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout name = ui.row();
         View back = ui.key("back", null, 40, false, v -> dlg.dismiss());
         back.setContentDescription(L.t("Назад"));
-        head.addView(back);
-        TextView title = ui.text(L.t("Телевизоры"), 26, ui.fg, true);
+        name.addView(back);
+        TextView title = ui.new Fit(L.t("Телевизоры"), 26, ui.fg, true, 1);
         title.setPadding(ui.dp(12), 0, 0, 0);
-        head.addView(title, Ui.lpW(1));
+        name.addView(title, Ui.lpW(1));
         againBtn = ui.text(L.t("Искать снова"), 14, ui.accent, true);
         againBtn.setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8));
         againBtn.setBackground(ui.rippleRound(ui.accA(0.12f), 18));
         againBtn.setOnClickListener(v -> search());
-        head.addView(againBtn);
+        // a narrow screen with a large font: "Искать снова" under the title, not "Телев-изоры" beside it
+        LinearLayout head = ui.new Beside(name, new TextView[]{title}, 40, againBtn, 0, false);
         root.addView(head, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 14));
 
         // searching: radar + text
@@ -238,7 +238,7 @@ final class DevicePicker {
             root.addView(ui.label(L.t("ИК-пульт")), ui.margins(Ui.lp(-1, -2), 12, 12, 12, 8));
             irList = ui.col();
             root.addView(irList, Ui.lp(-1, -2));
-            Ui.Row add = ui.row(L.t("Добавить ТВ по ИК"), "tv_plus", null, true,
+            Ui.Row add = ui.row(L.t("Добавить по ИК"), "tv_plus", null, true,
                     v -> IrUi.add(a, ui, host.ir(), d -> { dlg.dismiss(); host.irChanged(d); }));
             LinearLayout ac = ui.card();
             ac.addView(add);
@@ -435,7 +435,7 @@ final class DevicePicker {
         searchTitle.setText(s ? L.t("Ищу телевизоры…") : L.f("Найдено: %d", found + countAdb(listed)));
         searchHint.setText(s ? L.t("Wi‑Fi, ADB и Tailscale · обычно до 10 секунд.")
                              : found + countAdb(listed) == 0 ? L.t("Ниже — что проверить.")
-                             : L.t("Нажмите на ТВ, чтобы переключиться."));
+                             : L.t("Нажмите, чтобы переключиться."));
 
         homeList.removeAllViews();
         for (Discovery.Device d : home) homeList.addView(card(d), ui.margins(Ui.lp(-1, -2), 0, 0, 0, 8));
@@ -471,19 +471,20 @@ final class DevicePicker {
         dot.setBackground(ui.oval(on ? ui.green : inst ? ui.orange : ui.fgA(0.3f)));
         r.addView(dot, Ui.lp(ui.dp(8), ui.dp(8)));
         LinearLayout t = ui.col();
-        t.setPadding(ui.dp(12), 0, ui.dp(8), 0);
-        t.addView(ui.text(!inst ? L.t("Tailscale не установлен") : on ? L.t("Tailscale включён") : L.t("Tailscale выключен"), 15, ui.fg, false));
+        t.setPadding(0, 0, ui.dp(8), 0);
+        TextView name = ui.text(!inst ? L.t("Tailscale не установлен") : on ? L.t("Tailscale включён") : L.t("Tailscale выключен"), 15, ui.fg, false);
+        t.addView(name);
         TextView h = ui.text(!inst ? L.t("Нужен на телефоне и на ТВ, чтобы управлять телевизором вне дома.")
                 : on ? L.t("Добавьте ТВ по адресу из Tailscale — ниже.")
                 : L.t("Включите, чтобы управлять ТВ вне дома."), 12, ui.fgA(0.5f), false);
         h.setPadding(0, ui.dp(2), 0, 0);
         t.addView(h);
-        r.addView(t, Ui.lpW(1));
         TextView b = ui.text(!inst ? L.t("Установить") : L.t("Открыть"), 14, ui.accent, true);
         b.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
         b.setBackground(ui.rippleRound(0, 10));
         b.setOnClickListener(v -> host.tailscaleHelp());
-        r.addView(b);
+        // the button under the text when the text would be left a column a few letters wide
+        r.addView(ui.new Beside(t, new TextView[]{name, h}, 8, b, 0.6f, false), ui.margins(Ui.lpW(1), 12, 0, 0, 0));
         c.addView(r);
         return c;
     }
@@ -551,7 +552,7 @@ final class DevicePicker {
         if (host.manual(d)) {
             TextView x = ui.text("✕", 15, ui.fgA(0.55f), false);
             x.setGravity(Gravity.CENTER);
-            x.setContentDescription(L.t("Убрать этот ТВ из списка"));
+            x.setContentDescription(L.t("Убрать из списка"));
             x.setBackground(ui.rippleOval(0));
             x.setOnClickListener(v -> { host.forget(d); sync(); });
             r.addView(x, Ui.lp(ui.dp(36), ui.dp(36)));
@@ -593,7 +594,7 @@ final class DevicePicker {
         }
         TextView x = ui.text("✕", 15, ui.fgA(0.55f), false);
         x.setGravity(Gravity.CENTER);
-        x.setContentDescription(L.t("Убрать этот ТВ из списка"));
+        x.setContentDescription(L.t("Убрать из списка"));
         x.setBackground(ui.rippleOval(0));
         x.setOnClickListener(v -> { host.forget(d); sync(); });
         r.addView(x, Ui.lp(ui.dp(36), ui.dp(36)));

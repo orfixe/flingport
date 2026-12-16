@@ -299,7 +299,7 @@ public class SettingsActivity extends Activity {
         {
             final boolean on = TvIcons.allowed(this);
             prefs.edit().putBoolean("tv_helper_on", on).apply();
-            c.addView(toggle(L.t("Помощник на ТВ"), L.t("Названия и иконки приложений ТВ."), "tv_helper_on", on,
+            c.addView(toggle(L.t("Помощник"), L.t("Названия и иконки приложений ТВ."), "tv_helper_on", on,
                     () -> prefs.edit().putString("tv_helper", prefs.getBoolean("tv_helper_on", true) ? "yes" : "no").apply()));
             c.addView(ui.separator());
         }
@@ -332,7 +332,7 @@ public class SettingsActivity extends Activity {
         c.addView(ui.separator());
         c.addView(toggle(L.t("Вибрация"), L.t("Отклик кнопок пульта и геймпада."), "haptics", true));
         c.addView(ui.separator());
-        c.addView(toggle(L.t("Кнопки громкости управляют ТВ"), L.t("Пока Flingport открыт."), "volKeys", true));
+        c.addView(toggle(L.t("Кнопки громкости телефона"), L.t("Пока Flingport открыт."), "volKeys", true));
         c.addView(ui.separator());
         c.addView(toggle(L.t("Не отключать экран, пока открыт Flingport"), L.t("Телефон не уйдёт в спящий режим, пока вы пользуетесь пультом."), "keepOn", false));
     }
@@ -375,7 +375,7 @@ public class SettingsActivity extends Activity {
                 && yt.here(prefs.getString("host", null), prefs.getString("name", null));
         LinearLayout box = ui.col();
         box.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(6));
-        box.addView(ui.segmented(new String[]{L.t("Кнопками ±30 с"), L.t("Точно, по коду с ТВ")}, exact ? 1 : 0, idx -> {
+        box.addView(ui.segmented(new String[]{L.t("Кнопками ±30 с"), L.t("Точно, по коду")}, exact ? 1 : 0, idx -> {
             if (idx == 0) { prefs.edit().putString("yt_seek", "keys").apply(); restyle(); return; }
             final String tv = prefs.getString("host", null), tvName = prefs.getString("name", null);
             if (yt.paired() && yt.here(tv, tvName)) { prefs.edit().putString("yt_seek", "lounge").apply(); restyle(); return; }
@@ -403,7 +403,7 @@ public class SettingsActivity extends Activity {
         c.addView(hint);
         if (yt.paired()) {
             c.addView(ui.separator());
-            c.addView(ui.row(L.t("Отключить YouTube на ТВ"), "close", null, false, v -> {
+            c.addView(ui.row(L.t("Отключить YouTube"), "close", null, false, v -> {
                 yt.forget();
                 prefs.edit().putString("yt_seek", "keys").apply();
                 restyle();
@@ -445,7 +445,7 @@ public class SettingsActivity extends Activity {
         c.addView(ui.separator());
         c.addView(ui.row(L.t("Сбросить связь пульта"), "tv_plus", null, false, v -> confirmReset(
                 L.t("Сбросить связь пульта?"),
-                L.t("Flingport сделает новый ключ пульта и забудет связанные ТВ. Чтобы снова управлять телевизором, нажмите «Связать с ТВ» и введите код с его экрана."),
+                L.t("Flingport сделает новый ключ пульта и забудет связанные ТВ. Чтобы снова управлять телевизором, нажмите «Связать» и введите код с его экрана."),
                 L.t("Сбросить"), () -> Tls.resetIdentity(this))));
         c.addView(ui.separator());
         c.addView(ui.row(L.t("Новый ключ ADB"), "refresh", null, false, v -> confirmReset(
@@ -454,7 +454,7 @@ public class SettingsActivity extends Activity {
                 L.t("Сделать"), () -> Adb.resetKey(this))));
         if (Samsung.hasTokens(this) || WebOs.anyKnown(this)) {   // only once a TV has given its "Allow"
             c.addView(ui.separator());
-            c.addView(ui.row(L.t("Забыть разрешения телевизоров"), "tv_play", null, false, v -> confirmReset(
+            c.addView(ui.row(L.t("Забыть разрешения"), "tv_play", null, false, v -> confirmReset(
                     L.t("Забыть разрешения телевизоров?"),
                     L.t("При следующем подключении телевизор снова спросит разрешение на своём экране."),
                     L.t("Забыть"), () -> { Samsung.forgetTokens(this); WebOs.forgetKeys(this); })));

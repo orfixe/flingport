@@ -404,7 +404,7 @@ final class WebOs implements TvLink {
             closeNow();
             failedHost = h;
             failedAt = SystemClock.elapsedRealtime();
-            if (pinChanged(e)) l.onLink(this, "denied", L.t("Это другой ТВ? Настройки → «Забыть разрешения телевизоров»."));
+            if (pinChanged(e)) l.onLink(this, "denied", L.t("Это другой ТВ? Настройки → «Забыть разрешения»."));
             else l.onLink(this, "offline", L.t("ТВ не отвечает — он выключен или в другой сети."));
             return;
         }
