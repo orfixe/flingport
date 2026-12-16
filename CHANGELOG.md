@@ -10,6 +10,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added
+- PC: keys and a wheel of another program can drive Flingport. The keyboard's own software asks the local bridge for the list of actions (`GET /v1/actions`, names in Russian and English) and sends the chosen one; `volume_step` changes the volume by clicks and adds fast clicks up. The same from a command: `fling do mute`, `fling volume +1`. Flingport itself does not listen to the wheel or to extra keys. A wrong request is answered with what is wrong instead of an error 500. See [docs/bridge.md](docs/bridge.md). Checked by tests; not tried with a real keyboard program or a real TV.
+
 PC: checked on pictures drawn off screen and by the tests. Android: checked on an emulator at 320 dp and 360 dp wide with the font at 1.3, and at the usual size. Not tried: a real Windows shutdown, a real TV, a real phone, the notices with a real video.
 
 ### Changed

@@ -1,0 +1,255 @@
+# SPDX-License-Identifier: MIT
+"""Actions another program may bind to its own keys, a wheel or a macro pad.
+
+Flingport drives the TV; what drives Flingport is the keyboard's own software (or any launcher).
+Flingport does not listen to a wheel or to HID keys itself. Such a program asks the local bridge
+(fling_bridge, 127.0.0.1) for the list below, shows it to its user and sends back the chosen
+entry's body:
+
+    GET  /v1/actions                                   the list, with names in Russian and English
+    POST /v1/action {"action": "<id>", …}              one of them; header X-Fling: 1
+    POST /v1/action {"action": "volume_step", "delta": N}
+
+or starts `fling do <id> [value]` / `fling volume +2`, which end up in the same run().
+
+The ids are the bridge's action names and stay as they are. What is not here on purpose: installing
+an APK, the ADB console, files, typing, casting a link, choosing another TV.
+"""
+import time
+
+from PyQt6.QtCore import QObject, QTimer
+
+PROTOCOL = 2
+FEATURES = ["actions", "volume_step", "keys_as_actions", "scene", "dim", "sleep_timer", "tv_power",
+            "toggle_panel", "cast_tab"]
+
+MAX_DELTA = 10          # clicks in one request
+MAX_PENDING = 30        # clicks waiting to be sent as keys, each way
+KEY_GAP_MS = 70         # between two volume keys: as a held key of the panel
+CAST_STEP = 2           # points of the Cast volume for one click: the one place to change it
+MAX_PER_SECOND = 60     # volume_step requests
+
+# id, group, Russian, English. The id is the body's "action".
+SIMPLE = [
+    ("play_pause", "media", "Пауза / дальше", "Play / pause"),
+    ("stop", "media", "Стоп", "Stop"),
+    ("next", "media", "Следующее", "Next"),
+    ("prev", "media", "Предыдущее", "Previous"),
+    ("rewind", "media", "Назад на 10 с", "Rewind"),
+    ("ffwd", "media", "Вперёд на 10 с", "Fast forward"),
+    ("vol_up", "volume", "Громче", "Volume up"),
+    ("vol_down", "volume", "Тише", "Volume down"),
+    ("mute", "volume", "Без звука", "Mute"),
+    ("up", "keys", "Вверх", "Up"),
+    ("down", "keys", "Вниз", "Down"),
+    ("left", "keys", "Влево", "Left"),
+    ("right", "keys", "Вправо", "Right"),
+    ("ok", "keys", "OK", "OK"),
+    ("back", "keys", "Назад", "Back"),
+    ("home", "keys", "Домой", "Home"),
+    ("settings", "keys", "Настройки", "Settings"),
+    ("power", "power", "Питание", "Power"),
+    ("tv_on", "power", "Включить", "Turn on"),
+    ("tv_off", "power", "Выключить", "Turn off"),
+    ("open_panel", "app", "Открыть пульт", "Open the remote"),
+    ("toggle_panel", "app", "Открыть / скрыть пульт", "Show / hide the remote"),
+    ("cast_tab", "app", "Отправить вкладку браузера", "Cast the browser tab"),
+]
+# id, group, Russian, English, parameter name, lowest, highest
+NUMBERS = [
+    ("volume_step", "volume", "Громкость щелчками", "Volume by clicks", "delta", -MAX_DELTA, MAX_DELTA),
+    ("volume", "volume", "Громкость: уровень", "Volume: level", "level", 0, 100),
+    ("dim", "picture", "Затемнение", "Dim", "level", 0, 100),
+    ("sleep_timer", "power", "Таймер сна, минут", "Sleep timer, minutes", "minutes", 0, 600),
+]
+NOTABLE = {"power", "tv_on", "tv_off"}
+TV_KEYS = {"rewind", "ffwd", "mute", "up", "down", "left", "right", "ok", "back", "home", "settings", "power"}
+IDS = {a[0] for a in SIMPLE} | {a[0] for a in NUMBERS} | {"launch", "scene"}
+TITLE = {a[0]: (a[2], a[3]) for a in SIMPLE + NUMBERS}
+TITLE.update(launch=("Открыть приложение", "Open an app"), scene=("Сцена", "Scene"))
+
+
+class Bad(ValueError):
+    """A request Flingport does not carry out: the client gets `code` and the text, not a 500."""
+    def __init__(self, code: str, text: str, http: int = 400):
+        super().__init__(text)
+        self.code, self.http = code, http
+
+    def reply(self) -> dict:
+        return {"ok": False, "error": str(self), "code": self.code, "http": self.http}
+
+
+def unknown(a) -> Bad:
+    return Bad("unknown_action", f"unknown action {a!r}: GET /v1/actions lists them")
+
+
+def need_tv(state, keys=False):
+    """Say why nothing would happen, in a code the other program can tell apart."""
+    if not state.device:
+        raise Bad("no_device", "no TV is chosen in Flingport", 409)
+    if keys and not state.remote_ready:
+        raise Bad("unavailable", "the TV does not take keys now: it is off, away or not paired", 409)
+
+
+def number(body: dict, name: str, lo: int, hi: int) -> int:
+    v = body.get(name)
+    if isinstance(v, str) and v.strip().lstrip("+-").isdigit():
+        v = int(v)
+    if isinstance(v, bool) or not isinstance(v, int) or not lo <= v <= hi:
+        raise Bad("bad_param", f'"{name}" must be a whole number from {lo} to {hi}')
+    return v
+
+
+class Steps(QObject):
+    """Volume by clicks. Fast clicks add up: the keys go out one after another, none is lost
+    up to MAX_PENDING and none is sent twice."""
+    def __init__(self, state, keys: dict):
+        super().__init__(state)
+        self.s, self.keys, self.pending, self.seen = state, keys, 0, []
+        self.t = QTimer(self)
+        self.t.setInterval(KEY_GAP_MS)
+        self.t.timeout.connect(self._tick)
+
+    def add(self, n: int):
+        now = time.monotonic()
+        self.seen = [t for t in self.seen if now - t < 1.0]
+        if len(self.seen) >= MAX_PER_SECOND:
+            raise Bad("too_fast", "too many volume steps in a second", 429)
+        self.seen.append(now)
+        s = self.s
+        if not s.remote_ready:                      # no keys to this TV: the Cast volume (as the hotkeys)
+            s.set_volume(s.volume + CAST_STEP * n)
+            return
+        self.pending = max(-MAX_PENDING, min(MAX_PENDING, self.pending + n))
+        if not self.t.isActive():
+            self._tick()
+            self.t.start()
+
+    def _tick(self):
+        if not self.pending or not self.s.remote_ready:
+            self.pending = 0
+            self.t.stop()
+            return
+        up = self.pending > 0
+        self.pending -= 1 if up else -1
+        self.s.tv_key(self.keys["vol_up" if up else "vol_down"])
+
+
+def steps(F, state) -> Steps:
+    st = getattr(state, "_steps", None)
+    if st is None:
+        st = state._steps = Steps(state, F.KEY)
+    return st
+
+
+def level(state) -> tuple:
+    """(volume 0…100 or None, muted or None): what the TV itself reports, else the Cast volume."""
+    tv = state.tv_volume
+    if state.remote_ready:
+        if isinstance(tv, dict) and tv.get("max"):
+            return round(100 * tv.get("level", 0) / tv["max"]), bool(tv.get("muted"))
+        return None, None
+    muted = (state.status or {}).get("muted")
+    return state.volume, (bool(muted) if muted is not None else None)
+
+
+def scene_names(F, state) -> list:
+    return [sc["name"] for sc in F.R.controller(state).scenes()]
+
+
+def listing(F, state) -> dict:
+    """The list a keyboard program shows: body is sent as it is, plus `param.name` when there is one."""
+    out = []
+    for i, group, ru, en in SIMPLE:
+        e = {"id": i, "ru": ru, "en": en, "group": group, "body": {"action": i}}
+        if i in NOTABLE:
+            e["notable"] = True
+        out.append(e)
+    for i, group, ru, en, name, lo, hi in NUMBERS:
+        out.append({"id": i, "ru": ru, "en": en, "group": group, "body": {"action": i},
+                    "param": {"name": name, "type": "int", "min": lo, "max": hi}})
+    apps = [{"value": a.get("pkg") or "", "ru": n, "en": n}
+            for a in F.R.fav_apps(state) for n in [a.get("name") or F.R.label_for(a.get("pkg") or "")] if a.get("pkg")]
+    out.append({"id": "launch", "ru": TITLE["launch"][0], "en": TITLE["launch"][1], "group": "apps",
+                "body": {"action": "launch"}, "param": {"name": "pkg", "type": "choice", "values": apps}})
+    out.append({"id": "scene", "ru": TITLE["scene"][0], "en": TITLE["scene"][1], "group": "scenes",
+                "body": {"action": "scene"},
+                "param": {"name": "name", "type": "choice",
+                          "values": [{"value": n, "ru": n, "en": n} for n in scene_names(F, state)]}})
+    return {"ok": True, "protocol": PROTOCOL, "actions": out}
+
+
+def run(F, state, panel, body: dict) -> bool:
+    """Carry out one of this module's actions. False: not one of ours (the bridge has its own)."""
+    a = body.get("action")
+    ctl = lambda: F.R.controller(state)                       # noqa: E731
+    if a in IDS and a not in ("open_panel", "toggle_panel"):
+        need_tv(state, keys=a in TV_KEYS and a != "power")
+    if a == "volume_step":
+        n = number(body, "delta", -MAX_DELTA, MAX_DELTA)
+        if n == 0:
+            raise Bad("bad_param", '"delta" must not be 0')
+        steps(F, state).add(n)
+    elif a in ("vol_up", "vol_down"):
+        steps(F, state).add(1 if a == "vol_up" else -1)
+    elif a in TV_KEYS:
+        state.tv_key(F.KEY[a])
+    elif a in ("tv_on", "tv_off"):
+        (ctl().tv_on if a == "tv_on" else ctl().tv_off)()
+    elif a == "scene":
+        name = str(body.get("name") or "").strip()
+        if name.casefold() not in [n.casefold() for n in scene_names(F, state)]:
+            raise Bad("bad_param", f"no scene named {name!r}")
+        ctl().run_scene_named(name)
+    elif a == "dim":
+        ctl().set_dim(number(body, "level", 0, 100))
+    elif a == "sleep_timer":
+        ctl().set_sleep(number(body, "minutes", 0, 600) or None)
+    elif a == "toggle_panel":
+        panel.toggle()
+    elif a == "cast_tab":
+        state.cast_tab(notify=not panel.isVisible())
+    else:
+        return False
+    return True
+
+
+def message(F, state, body: dict) -> str:
+    """A short line for the other program's own hint: what was asked, in Flingport's language."""
+    a = body.get("action")
+    if a == "key":
+        a = body.get("key")
+    if a not in TITLE:
+        return ""
+    ru, en = TITLE[a]
+    text = en if F.LANG == "en" else ru
+    if a in ("volume", "volume_step", "vol_up", "vol_down"):
+        v = level(state)[0]
+        word = "Volume" if F.LANG == "en" else "Громкость"
+        return f"{word} {v}" if v is not None else word
+    if a == "scene":
+        return f"{text}: {str(body.get('name') or '').strip()}"
+    if a == "launch":
+        return text
+    if a in ("dim", "sleep_timer"):
+        return f"{text}: {body.get('level' if a == 'dim' else 'minutes')}"
+    return text
+
+
+def from_cli(F, state, panel, words: list) -> dict:
+    """`fling do <id> [value]` and `fling volume +2 | -1 | 30` → the same body the bridge takes."""
+    verb, rest = words[0], [w for w in words[1:] if w]
+    if verb == "volume":
+        arg = rest[0] if rest else ""
+        if not arg.lstrip("+-").isdigit():
+            raise Bad("bad_param", "fling volume +2 | -1 | 30")
+        return ({"action": "volume_step", "delta": int(arg)} if arg[0] in "+-"
+                else {"action": "volume", "level": int(arg)})
+    if not rest or rest[0] not in IDS:
+        raise unknown(rest[0] if rest else "")
+    body = {"action": rest[0]}
+    value = " ".join(rest[1:]).strip().strip('"')
+    name = next((n[4] for n in NUMBERS if n[0] == rest[0]), {"launch": "pkg", "scene": "name"}.get(rest[0]))
+    if name:
+        body[name] = value
+    return body

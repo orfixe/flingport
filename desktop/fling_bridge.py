@@ -123,7 +123,7 @@ class _Handler(BaseHTTPRequestHandler):
         if not ok:
             return
         path = self.path.split("?", 1)[0]
-        if path not in ("/v1/ping", "/v1/status"):
+        if path not in ("/v1/ping", "/v1/status", "/v1/actions"):
             self._send(404, {"ok": False, "error": "not found"}, origin)
             return
         self._dispatch(path, {}, origin)
@@ -163,7 +163,9 @@ class _Handler(BaseHTTPRequestHandler):
     def _dispatch(self, path, body, origin):
         try:
             result = self.server.call(path, body)
-            self._send(200, result, origin)
+            # a request Flingport does not carry out says why: {"ok": false, "error", "code", "http": 400}
+            status = result.pop("http", 200) if isinstance(result, dict) else 200
+            self._send(status if isinstance(status, int) and 200 <= status < 500 else 200, result, origin)
         except TimeoutError:
             self._send(503, {"ok": False, "error": "Flingport is busy"}, origin)
         except Exception as e:
