@@ -178,7 +178,7 @@ final class PortServices: ObservableObject {
         p.canChooseFiles = !slideshow
         p.allowsMultipleSelection = !slideshow
         p.message = tr(slideshow ? "Choose a folder with photos" : "Choose videos, music, photos, playlists or folders")
-        p.prompt = tr("Play on TV")
+        p.prompt = tr("Show")
         if let dir = settings.mediaDir { p.directoryURL = URL(fileURLWithPath: dir) }
         NSApp.activate(ignoringOtherApps: true)
         guard p.runModal() == .OK, !p.urls.isEmpty else { return }

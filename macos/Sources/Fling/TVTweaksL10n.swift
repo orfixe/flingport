@@ -7,7 +7,7 @@ import Foundation
 /// fling_tvtweaks.py (its English is fling_app.py's table).
 enum TVTweaksRU {
     static let exact: [String: String] = [
-        "Optimise TV…": "Оптимизация ТВ…",
+        "Clean-up…": "Оптимизация…",
         "Optimise TV": "Оптимизация ТВ",
         "Flingport — optimise TV": "Flingport — оптимизация ТВ",
         "Warning": "Внимание",

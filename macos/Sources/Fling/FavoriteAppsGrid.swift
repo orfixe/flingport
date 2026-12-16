@@ -104,13 +104,13 @@ struct FavoriteAppsGrid: View {
                 Divider()
             }
             if let current {
-                Button(tr("Open on the TV: ") + current.name) { extras.addFavorite(current) }
+                Button(tr("Open now: ") + current.name) { extras.addFavorite(current) }
                     .disabled(full)
                 Divider()
             }
             if !helper.tvApps.isEmpty {
                 let fromTV = helper.tvApps.filter { !have.contains($0) && !FavoriteApps.launchers.contains($0) }
-                Menu(tr("Add an app from the TV")) {
+                Menu(tr("Add an app")) {
                     if fromTV.isEmpty { Text(tr("Every app on the TV has a tile already")) }
                     ForEach(fromTV, id: \.self) { pkg in
                         Button(helper.label(pkg) ?? TVApp.displayName(forPackage: pkg)) {
