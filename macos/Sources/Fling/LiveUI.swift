@@ -5,7 +5,7 @@ import AppKit
 import SwiftUI
 import FlingKit
 
-/// Port: LIVE on the Mac — "TV screen in its own window" and "Mouse on the TV, no picture"
+/// Port: LIVE on the Mac — "Screen in its own window" and "Mouse only, no picture"
 /// (scrcpy, FlingKit/LiveScreen.swift): the panel rows, the right-click menu, the messages.
 @MainActor
 enum Live {
@@ -77,7 +77,7 @@ enum Live {
         case .notConnected:
             return tr("The TV screen works through ADB: turn on network debugging on the TV (Settings ▸ Developer options), then try again.")
         case .noUHID:
-            return tr("This TV has no cursor of its own for the mouse — use “TV screen in its own window” instead.")
+            return tr("This TV has no cursor of its own for the mouse — use “Screen in its own window” instead.")
         case .failedToStart(let why):
             return tr("The TV screen didn't open: ") + why
         case .closed(let why):
@@ -100,12 +100,12 @@ struct LiveRows: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            MenuRow(title: screen.running == .screen ? "Close the TV screen" : "TV screen in its own window",
+            MenuRow(title: screen.running == .screen ? "Close the screen" : "Screen in its own window",
                     icon: "rectangle.inset.filled.on.rectangle",
                     shortcut: screen.busy ? "…" : nil) {
                 Live.toggle(.screen, state)
             }
-            MenuRow(title: screen.running == .mouseOnly ? "Close the mouse on the TV" : "Mouse on the TV, no picture",
+            MenuRow(title: screen.running == .mouseOnly ? "Close the mouse" : "Mouse only, no picture",
                     icon: "cursorarrow.motionlines") {
                 Live.toggle(.mouseOnly, state)
             }
@@ -126,8 +126,8 @@ struct LiveRows: View {
                 ForEach(LiveMouse.allCases, id: \.self) { m in Text(tr(m.title)).tag(m) }
             }
             .pickerStyle(.inline)
-            Toggle(tr("Keyboard to the TV"), isOn: binding(\.keyboardToTV))
-            Toggle(tr("TV sound on this Mac (Android 11+)"), isOn: binding(\.sound))
+            Toggle(tr("Keyboard — remote"), isOn: binding(\.keyboardToTV))
+            Toggle(tr("Sound on this Mac (Android 11+)"), isOn: binding(\.sound))
         } label: {
             Text(tr("Quality") + ": " + tr(screen.options.quality.title) + " · " + tr(screen.options.mouse.title))
                 .font(.system(size: 11))
@@ -150,13 +150,13 @@ enum LiveMenu {
     @MainActor
     static func item(state: AppState) -> NSMenuItem {
         let screen = Live.bind(state)
-        let parent = NSMenuItem(title: tr("TV screen (LIVE)"), action: nil, keyEquivalent: "")
+        let parent = NSMenuItem(title: tr("Screen (LIVE)"), action: nil, keyEquivalent: "")
         let sub = NSMenu()
         sub.autoenablesItems = false
-        sub.addItem(action("TV screen in its own window", on: screen.running == .screen) {
+        sub.addItem(action("Screen in its own window", on: screen.running == .screen) {
             Live.toggle(.screen, state)
         })
-        sub.addItem(action("Mouse on the TV, no picture", on: screen.running == .mouseOnly) {
+        sub.addItem(action("Mouse only, no picture", on: screen.running == .mouseOnly) {
             Live.toggle(.mouseOnly, state)
         })
         sub.addItem(.separator())
@@ -170,10 +170,10 @@ enum LiveMenu {
             sub.addItem(action(m.title, on: screen.options.mouse == m) { Live.set({ $0.mouse = m }, state) })
         }
         sub.addItem(.separator())
-        sub.addItem(action("Keyboard to the TV", on: screen.options.keyboardToTV) {
+        sub.addItem(action("Keyboard — remote", on: screen.options.keyboardToTV) {
             Live.set({ $0.keyboardToTV.toggle() }, state)
         })
-        sub.addItem(action("TV sound on this Mac (Android 11+)", on: screen.options.sound) {
+        sub.addItem(action("Sound on this Mac (Android 11+)", on: screen.options.sound) {
             Live.set({ $0.sound.toggle() }, state)
         })
         parent.submenu = sub
@@ -196,11 +196,11 @@ enum LiveMenu {
 /// port areas don't all edit the same table).
 enum LiveL10n {
     static let ru: [String: String] = [
-        "TV screen (LIVE)": "Экран ТВ (LIVE)",
-        "TV screen in its own window": "Экран ТВ в отдельном окне",
-        "Mouse on the TV, no picture": "Мышь на ТВ без картинки",
-        "Close the TV screen": "Закрыть экран ТВ",
-        "Close the mouse on the TV": "Закрыть мышь на ТВ",
+        "Screen (LIVE)": "Экран (LIVE)",
+        "Screen in its own window": "Экран в отдельном окне",
+        "Mouse only, no picture": "Только мышь, без картинки",
+        "Close the screen": "Закрыть экран",
+        "Close the mouse": "Закрыть мышь",
         "Flingport — TV screen": "Flingport — экран ТВ",
         "Flingport — TV cursor: click here, ⌥ or ⌘ gives the mouse back":
             "Flingport — курсор: щёлкните здесь, ⌥ или ⌘ — вернуть мышь",
@@ -214,10 +214,10 @@ enum LiveL10n {
         "960 px, 60 frames/s — the least delay, for games": "960 px, 60 кадров/с — самая маленькая задержка, для игр",
         "960 px, 2 Mbit/s — when the network is slow": "960 px, 2 Мбит/с — когда сеть медленная",
         "Mouse": "Мышь",
-        "TV cursor": "Курсор ТВ",
+        "Cursor": "Курсор",
         "Just watch": "Только смотреть",
-        "Keyboard to the TV": "Клавиатура — на ТВ",
-        "TV sound on this Mac (Android 11+)": "Звук ТВ на этом Mac (Android 11+)",
+        "Keyboard — remote": "Клавиатура — пульт",
+        "Sound on this Mac (Android 11+)": "Звук на этом Mac (Android 11+)",
         "scrcpy takes these at start: changing one reopens the TV screen":
             "Эти настройки применяются при запуске: после изменения экран ТВ откроется заново",
         "The TV screen needs scrcpy. In Terminal run: brew install scrcpy (copied).":
@@ -228,7 +228,7 @@ enum LiveL10n {
             "Экран ТВ: подтвердите на ТВ «Разрешить отладку» и попробуйте снова.",
         "The TV screen works through ADB: turn on network debugging on the TV (Settings ▸ Developer options), then try again.":
             "Экран ТВ работает через ADB: включите на ТВ отладку по сети (Настройки ▸ Для разработчиков) и попробуйте снова.",
-        "This TV has no cursor of its own for the mouse — use “TV screen in its own window” instead.":
+        "This TV has no cursor of its own for the mouse — use “Screen in its own window” instead.":
             "У этого ТВ нет своего курсора для мыши — откройте «Экран ТВ в отдельном окне».",
         "The TV screen didn't open: ": "Экран ТВ не открылся: ",
         "The TV screen closed: ": "Экран ТВ закрылся: ",

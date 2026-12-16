@@ -22,9 +22,9 @@ struct PanelHeader: View {
                     .foregroundStyle(screen.running == .screen ? Color.white : Color.primary)
             }
             .buttonStyle(.plain)
-            .help(tr(screen.running == .screen ? "Close the TV screen" : "TV screen in its own window"))
+            .help(tr(screen.running == .screen ? "Close the screen" : "Screen in its own window"))
             icon(screen.running == .mouseOnly ? "cursorarrow.motionlines.click" : "cursorarrow.motionlines",
-                 screen.running == .mouseOnly ? "Close the mouse on the TV" : "Mouse on the TV, no picture") {
+                 screen.running == .mouseOnly ? "Close the mouse" : "Mouse only, no picture") {
                 Live.toggle(.mouseOnly, state)
             }
             Spacer(minLength: 4)

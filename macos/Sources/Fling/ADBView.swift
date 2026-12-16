@@ -74,7 +74,7 @@ enum ADBGlue {
     /// File picker; several files at once are the parts of one split app.
     static func chooseAPK() {
         let panel = NSOpenPanel()
-        panel.title = tr("Install an APK on the TV")
+        panel.title = tr("Install an APK")
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         if let apk = UTType(filenameExtension: "apk") { panel.allowedContentTypes = [apk] }
@@ -156,11 +156,11 @@ struct ADBSection: View {
             if adb.link == .needsCode { codeEntry }
 
             if adb.isConnected {
-                MenuRow(title: "TV screenshot", icon: "camera", enabled: !adb.busy) { ADBGlue.screenshot() }
-                MenuRow(title: "Install APK on the TV…", icon: "shippingbox", enabled: !adb.busy) {
+                MenuRow(title: "Screenshot", icon: "camera", enabled: !adb.busy) { ADBGlue.screenshot() }
+                MenuRow(title: "Install an APK…", icon: "shippingbox", enabled: !adb.busy) {
                     ADBGlue.chooseAPK()
                 }
-                MenuRow(title: "Optimise TV…", icon: "bolt") { TVTweaksWindow.show(state: state) }   // port: TVTweaksWindow.swift
+                MenuRow(title: "Clean-up…", icon: "bolt") { TVTweaksWindow.show(state: state) }   // port: TVTweaksWindow.swift
                 MenuRow(title: "Disconnect ADB", icon: "xmark.circle") { Task { await adb.disconnect() } }
             } else if adb.link != .missing {
                 MenuRow(title: manual ? "Hide the by-hand fields" : "By hand: IP and port…") {

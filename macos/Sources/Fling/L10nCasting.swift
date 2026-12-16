@@ -24,7 +24,7 @@ enum RUCasting {
         "Skipping %@: %@": "Пропускаю %@: %@",
         "Choose a folder with photos": "Выберите папку с фото",
         "Choose videos, music, photos, playlists or folders": "Выберите видео, музыку, фото, плейлисты или папки",
-        "Play on TV": "Показать на ТВ",
+        "Show": "Показать",
         // panel, menu
         "Cast from %@: %@": "Отправить из %@: %@",
         "Send files…": "Отправить файлы…",

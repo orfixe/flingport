@@ -282,7 +282,7 @@ struct RemoteView: View {
                 .background(showTypeField ? Color.accentColor.opacity(0.22)
                                           : Color.primary.opacity(0.07),
                             in: RoundedRectangle(cornerRadius: 5))
-                .help(tr(showTypeField ? "Hide keyboard" : "Keyboard — type on the TV (right-click for options)"))
+                .help(tr(showTypeField ? "Hide keyboard" : "Keyboard — type text (right-click for options)"))
                 .accessibilityLabel(tr(showTypeField ? "Hide keyboard" : "Show keyboard"))
                 .contextMenu {
                     Button(tr(liveTyping ? "✓ Live — letters appear as you type" : "Live — letters appear as you type")) {
@@ -290,7 +290,7 @@ struct RemoteView: View {
                     }
                     Button(tr(liveTyping ? "Send on Return" : "✓ Send on Return")) { liveTyping = false }
                     Divider()
-                    Button(tr("Paste clipboard on the TV")) { pasteClipboard() }
+                    Button(tr("Paste clipboard")) { pasteClipboard() }
                 }
 
                 if showTypeField {
@@ -309,7 +309,7 @@ struct RemoteView: View {
                                                : "Live typing is off — click to turn on") {
                         liveTyping.toggle()
                     }
-                    smallIcon("doc.on.clipboard", help: "Paste clipboard on the TV  (⌘V)") {
+                    smallIcon("doc.on.clipboard", help: "Paste clipboard  (⌘V)") {
                         pasteClipboard()
                     }
                 }
@@ -429,7 +429,7 @@ struct TVVolumeRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(tr("TV sound: click to mute / unmute"))
+            .help(tr("Sound: click to mute / unmute"))
 
             BubbleSlider(value: shown, range: 0...Double(volume.max), label: { "\(pct($0))%" },
                          onChange: { v in
@@ -444,7 +444,7 @@ struct TVVolumeRow: View {
                 .foregroundStyle(.tertiary)
                 .frame(width: 32, alignment: .trailing)
         }
-        .help(tr("TV volume"))
+        .help(tr("Volume"))
         .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 4)
     }
 }
