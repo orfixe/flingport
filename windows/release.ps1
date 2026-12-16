@@ -22,7 +22,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-param([string]$MacFrom = '', [switch]$SavePassword, [switch]$ForgetPassword)
+param([string]$MacFrom = '', [string]$MacDir = '', [switch]$SavePassword, [switch]$ForgetPassword)
 # Windows PowerShell 5.1 started from PowerShell 7 inherits its PSModulePath and then loads PS 7's
 # modules (Get-FileHash, Expand-Archive missing or broken): keep 5.1's own (build.ps1 does the same).
 if ($PSVersionTable.PSVersion.Major -lt 6) {
@@ -78,7 +78,19 @@ try {
   # of a commit in this release whose macos/ is unchanged up to HEAD — so new Mac features ship;
   # else (or with -MacFrom <tag>) the previous release's zip, as before.
   $macDone = $false
-  if (-not $MacFrom) {
+  if ($MacDir) {
+    # built on the Mac itself: its two files, of one build (the installer holds the app zip, and
+    # checks it against this release's signed list)
+    $app = @('Flingport.app.zip', 'Fling.app.zip') | ForEach-Object { Join-Path $MacDir $_ } |
+      Where-Object { Test-Path $_ } | Select-Object -First 1
+    $inst = Get-ChildItem $MacDir -Filter "Flingport-$Ver-mac.zip" | Select-Object -First 1
+    if (-not $app -or -not $inst) { throw "-MacDir needs Flingport.app.zip and Flingport-$Ver-mac.zip" }
+    Copy-Item $app (Join-Path $Rel 'Fling.app.zip') -Force
+    Copy-Item $inst.FullName $Rel -Force
+    Write-Host "    macOS: files from $MacDir" -ForegroundColor Cyan
+    $macDone = $true
+  }
+  if (-not $macDone -and -not $MacFrom) {
     # not --status success: GitHub's filtered list can miss a finished run for many minutes
     $runs = (gh run list --repo orfixe/flingport --workflow macos-fling.yml --limit 30 `
       --json databaseId,headSha,conclusion | ConvertFrom-Json) | Where-Object { $_.conclusion -eq 'success' }
@@ -94,8 +106,8 @@ try {
       if ($LASTEXITCODE -eq 0 -and (Test-Path $zip)) {
         Copy-Item $zip $Rel -Force
         # the Mac installer app (macos/build-installer.sh), from CI builds since 0.11.1
-        $inst = Join-Path $tmp 'Flingport-Installer-mac.zip'
-        if (Test-Path $inst) { Copy-Item $inst $Rel -Force }
+        # the one file a Mac user downloads (macos/build-installer.sh): the app is inside it
+        Get-ChildItem $tmp -Filter 'Flingport-*-mac.zip' | ForEach-Object { Copy-Item $_.FullName $Rel -Force }
         Write-Host "    macOS: CI build of $($r.headSha.Substring(0,7)) (run $($r.databaseId))" -ForegroundColor Cyan
         $macDone = $true
       }
