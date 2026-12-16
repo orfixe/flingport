@@ -14,6 +14,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Added
 - PC: keys and a wheel of another program can drive Flingport. The keyboard's own software asks the local bridge for the list of actions (`GET /v1/actions`, names in Russian and English) and sends the chosen one; `volume_step` changes the volume by clicks and adds fast clicks up. Without a paired remote the Cast volume is changed from the level the TV has at that moment, read first, never from a remembered one. The same from a command: `fling do mute`, `fling volume +1`. Flingport itself does not listen to the wheel or to extra keys. A wrong request is answered with what is wrong instead of an error 500. See [docs/bridge.md](docs/bridge.md). Checked by tests; not tried with a real keyboard program or a real TV.
+- macOS: Settings → Keyboard shortcuts: your own shortcut for any action of the remote, the app tiles and scenes; holding repeats. The same local bridge as on the PC (`/v1/actions`, `volume_step`). A Touch Bar strip for MacBooks that have one. Checked by tests and on a Mac without a Touch Bar; the shortcuts themselves were not pressed.
 - Windows: a switch "Volume keys control the TV" in the remote's menu, off unless you turn it on. The keyboard's volume keys and wheel then change the TV's volume while a TV is chosen and answers; they do not change the computer's volume meanwhile, on every keyboard connected. Keys another program already holds are named. Checked by tests only.
 
 PC: checked on pictures drawn off screen and by the tests. Android: checked on an emulator at 320 dp and 360 dp wide with the font at 1.3, and at the usual size. Not tried: a real Windows shutdown, a real TV, a real phone, the notices with a real video.
@@ -23,6 +24,7 @@ PC: checked on pictures drawn off screen and by the tests. Android: checked on a
 - PC: the notice about another video names the video on top, with its channel, the app and the TV under it, and shows the video's cover or the playing app's icon from the TV instead of Flingport's icon.
 - Android: the same for its keys, rows and hints: "Pair", "Type text", "Cast", "Choose", "Add an app", "Screenshot", "Info", "Add by IR", "Remove from the list", "Pause" on the quick tile. The block over the remote reads "Now" with the app's name.
 - Android: the "Now on TV" notification shows the video's title with its channel and app, and the video's cover or the playing app's icon from the TV instead of Flingport's. The status bar keeps Flingport's own small icon.
+- macOS: the same for its keys, menus, scene steps and hints; the notice about another video shows its cover or the app's icon; the second window is as wide as the remote.
 - PC: Settings → Appearance previews the panel as it is now (the remote), not the one-window panel of before 0.12.0.
 
 ### Fixed
