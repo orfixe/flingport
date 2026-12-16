@@ -140,15 +140,58 @@ def _with_env(cmd, kw: dict) -> dict:
     return kw
 
 
+_ENDING_AT = 0.0      # when Windows last asked this session to end (time.monotonic), 0: never
+
+
+def session_end_seen() -> None:
+    """Windows asked the programs of this session to close (sign-out, restart, shutdown)."""
+    global _ENDING_AT
+    import time
+    _ENDING_AT = time.monotonic()
+
+
+def session_ending() -> bool:
+    """Windows is closing this session. A program started now cannot load its DLLs, and Windows
+    shows "adb.exe - Application Error 0xc0000142" over the shutdown screen: start nothing.
+    The question from Windows counts for a minute: a shutdown may still be called off."""
+    if _ENDING_AT:
+        import time
+        if time.monotonic() - _ENDING_AT < 60:
+            return True
+    if not IS_WIN:
+        return False
+    try:
+        import ctypes
+        return bool(ctypes.windll.user32.GetSystemMetrics(0x2000))   # SM_SHUTTINGDOWN
+    except Exception:
+        return False
+
+
+def quiet_child_errors() -> None:
+    """Windows: a helper (adb, scrcpy, catt) that fails to start says so with its exit code, not
+    with a system error window. Programs started from here inherit the setting."""
+    if not IS_WIN:
+        return
+    try:
+        import ctypes
+        k = ctypes.windll.kernel32
+        k.SetErrorMode(k.GetErrorMode() | 0x0001)                    # SEM_FAILCRITICALERRORS
+    except Exception:
+        pass
+
+
 def run(cmd, **kw) -> subprocess.CompletedProcess:
     """subprocess.run that never flashes a console window."""
-    if UPDATING:          # Flingport is about to close for the setup: no new catt / adb that would be cut off
+    # Flingport is about to close for the setup, or Windows is closing the session: no new catt / adb
+    if UPDATING or session_ending():
         text = kw.get("text") or kw.get("encoding") or kw.get("errors") or kw.get("universal_newlines")
         return subprocess.CompletedProcess(cmd, 1, "" if text else b"", "" if text else b"")
     return subprocess.run(cmd, **NOWIN, **_with_env(cmd, kw))
 
 
 def popen(cmd, **kw) -> subprocess.Popen:
+    if session_ending():
+        raise OSError("the Windows session is ending: nothing new is started")
     return subprocess.Popen(cmd, **NOWIN, **_with_env(cmd, kw))
 
 

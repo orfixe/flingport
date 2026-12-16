@@ -109,7 +109,7 @@ def _restart_sessions(F, state, adb: bool = False) -> None:
     state.atv.close(timeout=1.5)
     state.atv._auth_fail.clear()
     state.tv_volume = None
-    state.tv_pairing = "idle"                         # the panel offers "Pair with TV" again
+    state.tv_pairing = "idle"                         # the panel offers "Pair" again
     state.tva.remote.close()
     state.sv.reconnect()                              # saves the settings, too
     if not F.SV.is_sv(state.device):

@@ -250,6 +250,8 @@ class CursorFeed:
     def open(self, timeout: float = 2.0) -> bool:
         import socket
         import subprocess
+        if P.session_ending():
+            return False
         try:
             r = subprocess.run([self.adb_exe, "-s", self.serial, "forward", "tcp:0", "localabstract:fling-cursor"],
                                capture_output=True, text=True, timeout=5, env=P.tool_env(self.adb_exe),
@@ -299,7 +301,7 @@ class CursorFeed:
             except OSError:
                 pass
             self.sock = None
-        if self.port:
+        if self.port and not P.session_ending():
             try:
                 subprocess.run([self.adb_exe, "-s", self.serial, "forward", "--remove", f"tcp:{self.port}"],
                                capture_output=True, timeout=5, env=P.tool_env(self.adb_exe), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
@@ -343,6 +345,8 @@ class AgentLink:
 
     def _adb(self, *args):
         import subprocess
+        if P.session_ending():
+            return subprocess.CompletedProcess(args, 1, "", "")
         return subprocess.run([self.adb_exe, "-s", self.serial, *args], capture_output=True, text=True,
                               timeout=5, env=P.tool_env(self.adb_exe), creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
 

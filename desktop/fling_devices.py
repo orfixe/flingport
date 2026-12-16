@@ -36,7 +36,7 @@ PHRASES = [
     ("Сейчас выбран", "Selected"),
     ("пульт связан", "remote paired"),
     ("добавлен по IP", "added by IP"),
-    ("Убрать этот ТВ из списка", "Remove this TV from the list"),
+    ("Убрать из списка", "Remove from the list"),
     ("Добавить по IP", "Add by IP"),
     ("Добавить", "Add"),
     ("IP-адрес ТВ, например 192.168.1.50", "TV's IP address, e.g. 192.168.1.50"),
@@ -199,7 +199,7 @@ class TvCard(QFrame):
             x = QPushButton()
             x.setFixedSize(24, 24)
             x.setCursor(Qt.CursorShape.PointingHandCursor)
-            x.setToolTip(F.tr("Убрать этот ТВ из списка"))
+            x.setToolTip(F.tr("Убрать из списка"))
             x.setIcon(_cross_icon(12, T.fg_a(0.6)))
             x.setIconSize(QSize(12, 12))
             x.setStyleSheet(f"QPushButton{{border:none;border-radius:12px;background:transparent}}"

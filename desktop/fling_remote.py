@@ -72,7 +72,7 @@ _HIDDEN.add("com.amazon.tv.launcher")
 EN = [
     # modes
     ("Стрелки", "Arrows"), ("Цифры", "Numbers"), ("Медиа", "Media"),
-    ("Нужна отладка (ADB)", "Needs debugging (ADB)"), ("«Подключение ТВ…» → шаг 3", "“Connect TV…” → step 3"),
+    ("Нужна отладка (ADB)", "Needs debugging (ADB)"), ("«Подключение…» → шаг 3", "“Connection…” → step 3"),
     ("Мышь управляет ТВ", "The mouse drives the TV"), ("Alt или Esc — отпустить", "Alt or Esc lets it go"),
     ("Щёлкните — мышь будет управлять ТВ", "Click to drive the TV with the mouse"),
     ("Левая — щелчок, правая — назад, колёсико — прокрутка", "Left clicks, right goes back, the wheel scrolls"),
@@ -95,7 +95,7 @@ EN = [
     ("Переименовать…", "Rename…"), ("Убрать", "Remove"),
     ("Щелчок — открыть на ТВ, правая кнопка — изменить", "Click to open on the TV, right-click to edit"),
     ("Открытое на ТВ: ", "Open on the TV: "), ("Приложения на ТВ", "Apps on the TV"),
-    ("Нужен ADB — «Подключение ТВ…»", "Needs ADB — “Connect TV…”"), ("Загружаю список…", "Loading the list…"),
+    ("Нужен ADB — «Подключение…»", "Needs ADB — “Connection…”"), ("Загружаю список…", "Loading the list…"),
     ("Не удалось получить список", "Couldn't get the list"), ("Все приложения уже добавлены", "All apps are already added"),
     ("Указать пакет…", "Enter a package…"), ("Вернуть стандартный набор", "Restore the default set"),
     ("Мест больше нет — уберите какое-нибудь приложение", "No more room — remove an app first"),
@@ -114,7 +114,7 @@ EN = [
     ("Щелчок — открыть на ТВ, долгое нажатие — изменить", "Click: open on the TV · long press: arrange"),
     ("По умолчанию", "Default"), ("Изменить плитки", "Arrange tiles"),
     ("Показывает названия и иконки приложений ТВ.", "Shows the names and icons of the TV's apps."),
-    ("Fling Agent на ТВ", "Fling Agent on the TV"),
+    ("Fling Agent", "Fling Agent"),
     ("Добавить приложение с ТВ", "Add an app from the TV"),
     ("Добавить приложения на панель", "Add apps to the panel"), ("Добавить обычный набор", "Add the usual set"),
     ("Все приложения с ТВ уже на плитках", "Every app on the TV has a tile already"),
@@ -1351,7 +1351,7 @@ class AppGrid(QWidget):
         al = QHBoxLayout(self.ask)
         al.setContentsMargins(0, 0, 0, 0)
         al.setSpacing(2)
-        q = QLabel(tr("Fling Agent на ТВ"))
+        q = QLabel(tr("Fling Agent"))
         q.setToolTip(tr("Показывает названия и иконки приложений ТВ."))
         q.setFont(F.font(10))
         q.setStyleSheet(f"color:{F.Theme.css(F.T.fg_a(0.6))};background:transparent")
@@ -1685,7 +1685,7 @@ class AppGrid(QWidget):
                 m.addAction(tr("ТВ ещё не прислал свои приложения")).setEnabled(False)
             if not F.SV.is_sv(s.device):
                 m.addSeparator()
-                m.addAction(tr("Нужен ADB — «Подключение ТВ…»")).setEnabled(False)
+                m.addAction(tr("Нужен ADB — «Подключение…»")).setEnabled(False)
         usual = [c for c in usual_set(s) if c["pkg"] not in have]
         if usual and not full:
             m.addSeparator()
@@ -1883,7 +1883,7 @@ class MousePad(QWidget):
         p.setBrush(T.acc_a(0.10) if self.captured else T.surface1)
         p.drawRoundedRect(r, 14, 14)
         if not self.s.adb_ok():
-            lines = (F.tr("Нужна отладка (ADB)"), F.tr("«Подключение ТВ…» → шаг 3"))
+            lines = (F.tr("Нужна отладка (ADB)"), F.tr("«Подключение…» → шаг 3"))
         elif self.captured:
             lines = (F.tr("Мышь управляет ТВ"), F.tr("Alt или Esc — отпустить"))
         else:

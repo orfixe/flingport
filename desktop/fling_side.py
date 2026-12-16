@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QToolButton, QVBox
 
 F = None          # the fling_app module (bind)
 
-WIDTH = 356
+MIN_W = 318       # the menu's theme and language row needs this much
 GAP = 10          # between the two windows
 EDGE = 10         # the cards' distance from the window's edge
 HEAD_H = 46
@@ -34,17 +34,24 @@ def bind(mod) -> None:
     mod.EN_PHRASES.sort(key=lambda kv: -len(kv[0]))
 
 
+def width(panel_w: int) -> int:
+    """As wide as the panel beside it (its width goes with the size of the keys)."""
+    return max(MIN_W, panel_w)
+
+
 def beside(panel: QRect, av: QRect, want_h: int, top: bool, left: bool) -> QRect:
-    """Where the window stands: next to the panel on the side away from the screen's edge, the
-    edge by the taskbar level with the panel's. `top`, `left`: where the taskbar is."""
-    h = max(HEAD_H, min(want_h, av.height() - 16))
-    x = panel.right() + 1 + GAP if left else panel.left() - GAP - WIDTH
+    """Where the window stands: next to the panel on the side away from the screen's edge, as
+    wide and as tall as the panel, both edges level with it. Taller only when its cards need
+    more (then the edge by the taskbar stays level). `top`, `left`: where the taskbar is."""
+    w = width(panel.width())
+    h = max(HEAD_H, min(max(want_h, panel.height()), av.height() - 16))
+    x = panel.right() + 1 + GAP if left else panel.left() - GAP - w
     y = panel.top() if top else panel.bottom() + 1 - h
-    return QRect(x, max(av.top() + 8, y), WIDTH, h)
+    return QRect(x, max(av.top() + 8, y), w, h)
 
 
 def room(av: QRect, panel_w: int) -> bool:
-    return av.width() >= panel_w + GAP + WIDTH + 16
+    return av.width() >= panel_w + GAP + width(panel_w) + 16
 
 
 class SideWindow(QWidget):
@@ -57,7 +64,8 @@ class SideWindow(QWidget):
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setWindowTitle("Flingport")
-        self.setFixedWidth(WIDTH)
+        self.w = width(panel.body_w + 2)
+        self.setFixedWidth(self.w)
         F.install_file_drop(self, panel.state)
 
         root = QVBoxLayout(self); root.setContentsMargins(1, 1, 1, 1); root.setSpacing(0)
@@ -77,14 +85,15 @@ class SideWindow(QWidget):
         root.addWidget(head)
 
         self.body = QWidget()
-        self.body.setFixedWidth(WIDTH - 2)
+        self.body.setFixedWidth(self.w - 2)
         bl = QVBoxLayout(self.body); bl.setContentsMargins(EDGE, 0, EDGE, EDGE); bl.setSpacing(8)
         self.cast_card, self.cast_l = self._card()
         self.menu_card, self.menu_l = self._card()
         self.widgets_l = QVBoxLayout(); self.widgets_l.setContentsMargins(0, 0, 0, 0)
         bl.addWidget(self.cast_card)
         bl.addLayout(self.widgets_l)
-        bl.addWidget(self.menu_card)
+        bl.addStretch(1)                             # a window taller than its cards: the menu by the taskbar's
+        bl.addWidget(self.menu_card)                 # edge, as the panel's own last rows are
         self.scroll = QScrollArea()
         self.scroll.setWidget(self.body)
         self.scroll.setWidgetResizable(True)
@@ -113,14 +122,15 @@ class SideWindow(QWidget):
     def want_height(self) -> int:
         lay = self.body.layout()
         lay.activate()
-        h = lay.heightForWidth(WIDTH - 2) if lay.hasHeightForWidth() else lay.sizeHint().height()
+        h = lay.heightForWidth(self.w - 2) if lay.hasHeightForWidth() else lay.sizeHint().height()
         return HEAD_H + 2 + max(h, lay.minimumSize().height())
 
     def stand(self, panel: QRect, av: QRect, top: bool, left: bool):
+        self.w = width(panel.width())
         box = beside(panel, av, self.want_height(), top, left)
         # a scroll bar takes its width from the cards, not from over them
         tall = self.want_height() > box.height()
-        self.body.setFixedWidth(WIDTH - 2 - (self.scroll.verticalScrollBar().sizeHint().width() if tall else 0))
+        self.body.setFixedWidth(self.w - 2 - (self.scroll.verticalScrollBar().sizeHint().width() if tall else 0))
         if self.geometry() != box:
             self.setFixedSize(box.size())
             self.move(box.topLeft())
