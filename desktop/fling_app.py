@@ -8722,6 +8722,7 @@ class Panel(QWidget):
         self.lang_seg = MiniSeg(["RU", "EN"], 0 if LANG == "ru" else 1,
                                 lambda i: self._toggle_lang() if ("ru", "en")[i] != LANG else None)
         qs.addWidget(self.lang_seg)
+        self._quick_icons = (moon, globe)
         self.b_quick = QWidget(); self.b_quick.setLayout(qs)     # may be hidden (layout), never moved
         v.addWidget(self.b_quick)
         self._body_at = [(w, v.indexOf(w)) for w in (self.widgets, self.house, self.b_quick)]
@@ -9905,12 +9906,14 @@ class Panel(QWidget):
                 self.widgets.lay.setContentsMargins(0, 0, 0, 0)     # in line with the cards around it
                 self.side.menu_l.addWidget(self.house)
                 self.side.menu_l.addWidget(self.b_quick)
-                self.b_quick.layout().setContentsMargins(4, 2, 4, 10)   # the card has its own edge
-                self.b_quick.layout().setSpacing(4)
-            else:
-                self.widgets.lay.setContentsMargins(10, 6, 10, 6)
+                # in line with the rows above it; the two pictures would not fit the narrow window
                 self.b_quick.layout().setContentsMargins(14, 2, 14, 10)
-                self.b_quick.layout().setSpacing(6)
+                for w in self._quick_icons:
+                    w.hide()
+            else:
+                for w in self._quick_icons:
+                    w.show()
+                self.widgets.lay.setContentsMargins(10, 6, 10, 6)
                 for w, at in self._body_at:          # in their order: each index counts the ones before
                     self._body_l.insertWidget(at, w)
                 self._order = None

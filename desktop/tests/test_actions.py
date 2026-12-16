@@ -76,12 +76,36 @@ class Actions(M.PanelTest):
         r = self.act(action="volume_step", delta=1)
         self.assertEqual((r["ok"], r["code"], r["http"]), (False, "too_fast", 429))
 
-    def test_without_keys_it_is_the_cast_volume(self):
+    def test_without_keys_it_is_the_cast_volume_from_the_tvs_own_level(self):
+        """Flingport remembered 50, the TV is at 10: a click makes it 12, not 52."""
         self.ready = False
-        self.s.volume = 40
-        r = self.act(action="volume_step", delta=3)
-        self.assertEqual((self.s.volume, r["volume"], self.keys), (40 + 3 * ACT.CAST_STEP, 40 + 3 * ACT.CAST_STEP, []))
-        self.assertIn(str(r["volume"]), r["message"])
+        self.s.volume = 50
+        sent = []
+        with mock.patch.object(F.CAST, "available", True, create=True), \
+                mock.patch.object(F.CAST, "info", lambda ip: {"volume": 10}), \
+                mock.patch.object(type(self.s), "set_volume", lambda s, v: (sent.append(v), setattr(s, "volume", v))):
+            r = self.act(action="volume_step", delta=1)
+            self.act(action="volume_step", delta=1)                 # while the level is read: adds up
+            self.assertEqual((sent, r["volume"]), ([], None))
+            QTest.qWait(400)
+            self.assertEqual(sent, [10 + 2 * ACT.CAST_STEP])
+            r = self.act(action="volume_step", delta=-1)            # fresh: at once
+            self.assertEqual((sent[-1], r["volume"]), (10 + ACT.CAST_STEP, 10 + ACT.CAST_STEP))
+            F.R.controller(self.s).hotkey("vol_up")                 # the keyboard's key, the same way
+            self.assertEqual(sent[-1], 10 + ACT.CAST_STEP + 5)
+        self.assertEqual(self.keys, [])
+
+    def test_a_level_that_cannot_be_read_sends_nothing(self):
+        self.ready = False
+        sent = []
+
+        def no(ip):
+            raise OSError("away")
+        with mock.patch.object(F.CAST, "available", True, create=True), mock.patch.object(F.CAST, "info", no), \
+                mock.patch.object(type(self.s), "set_volume", lambda s, v: sent.append(v)):
+            self.act(action="volume_step", delta=5)
+            QTest.qWait(400)
+        self.assertEqual(sent, [])
 
     def test_keys_by_their_own_name_and_the_old_way(self):
         self.assertEqual(self.act(action="home")["message"], F.tr("Домой"))
@@ -101,6 +125,8 @@ class Actions(M.PanelTest):
             self.assertEqual((r["ok"], r["code"], bool(r["error"])), (False, code, True), body)
         self.ready = False
         self.assertEqual(self.act(action="home")["code"], "unavailable")
+        self.s.online[TV["ip"]] = False                          # away and no keys: no volume to change
+        self.assertEqual(self.act(action="volume_step", delta=1)["code"], "unavailable")
         self.s.device = None
         self.assertEqual(self.act(action="mute")["code"], "no_device")
         self.assertEqual(self.keys, [])
