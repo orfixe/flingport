@@ -170,6 +170,9 @@ final class FlingPanel: NSObject, NSWindowDelegate {
         placeSide()
     }
 
+    /// Port: the Touch Bar's items while the panel has the keys (PanelTouchBar.swift).
+    func setTouchBar(_ bar: NSTouchBar) { window.touchBar = bar }
+
     /// The second window beside the panel while both are wanted, else away.
     private func placeSide() {
         let want = shown && SideWindowWant.shared.wanted && sideContent != nil
