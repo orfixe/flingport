@@ -28,7 +28,7 @@ struct ShortcutsSettings: View {
                     .font(.system(size: 11)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
-                    Text(tr("Cast the current tab"))
+                    Text(Lang.isRussian ? BridgeActions.action("cast_tab")!.ru : BridgeActions.action("cast_tab")!.en)
                     Spacer()
                     Text(GlobalHotkey.label).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
                 }
@@ -41,8 +41,12 @@ struct ShortcutsSettings: View {
         .onDisappear { stop() }
     }
 
+    /// The bridge's own words for its actions (the same as the PC's, and /v1/actions'): the
+    /// general table would give "Up" the scene editor's «Выше».
     private func title(_ a: HotkeyAction) -> String {
-        a.name.map { tr(a.title) + $0 } ?? tr(a.title)
+        if let name = a.name { return tr(a.title) + name }
+        if let b = BridgeActions.action(a.id) { return Lang.isRussian ? b.ru : b.en }
+        return tr(a.title)
     }
 
     @ViewBuilder private func row(_ a: HotkeyAction) -> some View {
