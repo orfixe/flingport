@@ -59,7 +59,7 @@ final class TVTweaksModel: ObservableObject {
     private func runner() -> (TVTweaks.Run, String)? {
         guard state.selectedDevice != nil else { say("No TV chosen — choose one in Flingport's panel.", warning: true); return nil }
         guard let cc = ADBGlue.shared.connectedClient else {
-            say("ADB to this TV isn't connected. Connect it in the panel's ADB block, then press “Check TV”.", warning: true)
+            say("ADB to this TV isn't connected. Connect it in the panel's ADB block, then press “Check”.", warning: true)
             return nil
         }
         let c = cc.client, serial = c.serial(cc.ip)
@@ -104,7 +104,7 @@ final class TVTweaksModel: ObservableObject {
 
     private func sameTV() -> Bool {
         guard let det, det.ip == state.selectedDevice?.ip else {
-            say("Another TV is chosen — press “Check TV”.", warning: true)
+            say("Another TV is chosen — press “Check”.", warning: true)
             return false
         }
         return true
@@ -237,7 +237,7 @@ struct TVTweaksView: View {
             }
             Divider()
             HStack(spacing: 8) {
-                Button(tr("Check TV")) { model.check() }.disabled(model.busy)
+                Button(tr("Check")) { model.check() }.disabled(model.busy)
                 if model.busy { BusyMark() }
                 Spacer()
                 Button(tr("Restore all")) { confirmRestore = true }

@@ -11,7 +11,7 @@ import FlingKit
 /// The TV section of the panel: power, app launcher, d-pad, volume keys, and
 /// typing, all over the Android TV Remote session.
 ///
-/// Port change vs main: the always-visible “Type on TV” field is replaced by a
+/// Port change vs main: the always-visible “Type text” field is replaced by a
 /// keyboard button (live typing, send on Return, paste). Text still goes through
 /// `sendTVText` / Android TV Remote IME — same path as Damion’s Fling, not ADB.
 struct RemoteView: View {
@@ -213,9 +213,9 @@ struct RemoteView: View {
 
     private var powerHelp: String {
         switch state.tvIsOn {
-        case true?:  return "Turn TV off"
-        case false?: return "Turn TV on"
-        case nil:    return "Toggle TV power"
+        case true?:  return "Turn off"
+        case false?: return "Turn on"
+        case nil:    return "Power"
         }
     }
 
@@ -294,7 +294,7 @@ struct RemoteView: View {
                 }
 
                 if showTypeField {
-                    TextField(tr(liveTyping ? "Type — shows on the TV live" : "Type, Return sends"), text: $typed)
+                    TextField(tr(liveTyping ? "Type text" : "Type text, Return sends"), text: $typed)
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 12))
                         .focused($typeFocused)
