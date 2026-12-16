@@ -10,6 +10,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-17
+
 ### Added
 - PC: keys and a wheel of another program can drive Flingport. The keyboard's own software asks the local bridge for the list of actions (`GET /v1/actions`, names in Russian and English) and sends the chosen one; `volume_step` changes the volume by clicks and adds fast clicks up. The same from a command: `fling do mute`, `fling volume +1`. Flingport itself does not listen to the wheel or to extra keys. A wrong request is answered with what is wrong instead of an error 500. See [docs/bridge.md](docs/bridge.md). Checked by tests; not tried with a real keyboard program or a real TV.
 - Windows: a switch "Volume keys control the TV" in the remote's menu, off unless you turn it on. The keyboard's volume keys and wheel then change the TV's volume while a TV is chosen and answers; they do not change the computer's volume meanwhile, on every keyboard connected. Keys another program already holds are named. Checked by tests only.
