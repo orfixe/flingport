@@ -245,6 +245,106 @@ final class Ui {
         return t;
     }
 
+    // ------------------------------------------------------------ words that fit their place
+
+    /** The least a text may get smaller to make room for a whole word: under this it is hard to read. */
+    private static final float FIT_MIN = 0.8f;
+
+    /** The widest word of the text as the view draws it, in px: the width under which a word is cut in two. */
+    static float widestWord(TextView t) {
+        CharSequence cs = t.getText();
+        if (t.getTransformationMethod() != null) cs = t.getTransformationMethod().getTransformation(cs, t);   // ALL CAPS are wider
+        if (cs == null) return 0;
+        android.text.TextPaint p = new android.text.TextPaint(t.getPaint());
+        float w = 0;
+        for (String word : cs.toString().split("\\s+")) w = Math.max(w, p.measureText(word));
+        return w;
+    }
+
+    /** A button's or a title's text that keeps its words whole on a narrow screen and at a large font:
+     *  when the widest word (with one line: the whole text) is wider than the place, the text gets
+     *  smaller, to 80 % at most; then it wraps at spaces up to `lines` lines, then ends with "…". */
+    final class Fit extends TextView {
+        private final float basePx;
+        private int lines;
+
+        Fit(String s, float sp, int color, boolean bold, int lines) {
+            super(ctx);
+            setText(s);
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, sp);
+            setTextColor(color);
+            setTypeface(Typeface.create("sans-serif" + (bold ? "-medium" : ""), Typeface.NORMAL));
+            setIncludeFontPadding(false);
+            setMaxLines(lines);
+            setEllipsize(TextUtils.TruncateAt.END);
+            basePx = getTextSize();
+        }
+
+        @Override public void setMaxLines(int n) { super.setMaxLines(n); lines = n; }
+
+        /** The width its text needs at the full size: the whole text on one line, else the widest word. */
+        float need() { return (lines == 1 ? getPaint().measureText(getText().toString()) : widestWord(this)) * basePx / getTextSize(); }
+
+        @Override protected void onMeasure(int w, int h) {
+            if (MeasureSpec.getMode(w) != MeasureSpec.UNSPECIFIED) {
+                float room = MeasureSpec.getSize(w) - getPaddingLeft() - getPaddingRight();
+                float need = need();
+                float px = need > room && room > 0 ? Math.max(basePx * FIT_MIN, (float) Math.floor(basePx * room / need)) : basePx;
+                if (Math.abs(px - getTextSize()) >= 1f) setTextSize(TypedValue.COMPLEX_UNIT_PX, px);
+            }
+            super.onMeasure(w, h);
+        }
+    }
+
+    /** `first` and, at the end of the same line, `second` (a button, a row of keys). When the words
+     *  of `first` would be cut beside it — a narrow screen, a large font — `second` goes under it. */
+    final class Beside extends LinearLayout {
+        private final View first, second;
+        private final TextView[] words;
+        private final int fixed;
+        private final float share;
+        private final boolean end;
+        private boolean stacked;
+
+        /** `words`: the texts of `first` whose words must stay whole; `fixedDp`: what else `first` holds
+         *  beside them (a key, its padding); `share`: the part of the line `first` keeps when its text
+         *  is longer than that (0: only whole words count); `end`: under, `second` stays at the end. */
+        Beside(View first, TextView[] words, float fixedDp, View second, float share, boolean end) {
+            super(ctx);
+            this.first = first; this.second = second; this.words = words; this.fixed = dp(fixedDp); this.share = share; this.end = end;
+            setGravity(Gravity.CENTER_VERTICAL);
+            addView(first, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+            addView(second, new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT));
+        }
+
+        @Override protected void onMeasure(int w, int h) {
+            if (MeasureSpec.getMode(w) != MeasureSpec.UNSPECIFIED && second.getVisibility() != GONE) {
+                int any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+                second.measure(any, any);
+                int line = MeasureSpec.getSize(w) - getPaddingLeft() - getPaddingRight();
+                int room = line - second.getMeasuredWidth();
+                float need = 0, whole = 0;
+                for (TextView t : words) {
+                    if (t.getVisibility() == GONE) continue;
+                    need = Math.max(need, widestWord(t) + t.getPaddingLeft() + t.getPaddingRight());
+                    whole = Math.max(whole, t.getPaint().measureText(t.getText().toString()) + t.getPaddingLeft() + t.getPaddingRight());
+                }
+                boolean stack = room < fixed + Math.max(need, Math.min(whole, share * line));
+                if (stack != stacked) {
+                    stacked = stack;
+                    setOrientation(stack ? VERTICAL : HORIZONTAL);
+                    setGravity(stack ? Gravity.START : Gravity.CENTER_VERTICAL);
+                    first.setLayoutParams(stack ? new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT)
+                            : new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+                    LayoutParams p = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
+                    if (stack) { p.topMargin = dp(8); p.gravity = end ? Gravity.END : Gravity.START; }
+                    second.setLayoutParams(p);
+                }
+            }
+            super.onMeasure(w, h);
+        }
+    }
+
     EditText field(String hint, boolean mono) {
         EditText e = new EditText(ctx);
         e.setHint(hint);
@@ -314,7 +414,7 @@ final class Ui {
         final TextView title, trailing;
         private boolean accented;
         private final String iconName;
-        private Integer iconColor;          // fixed icon colour (e.g. green "Pair with TV"), else follows the row
+        private Integer iconColor;          // fixed icon colour (e.g. green "Pair"), else follows the row
 
         Row(String t, String iconName, String trail, boolean accented) {
             super(ctx);
@@ -334,10 +434,17 @@ final class Ui {
             title.setEllipsize(TextUtils.TruncateAt.END);
             trailing = text(trail == null ? "" : trail, 14, fgA(0.35f), false);
             trailing.setPadding(dp(8), 0, 0, 0);
+            trailing.setSingleLine(true);                    // a long value ("Home Assistant") ends with "…": the name keeps its room
+            trailing.setEllipsize(TextUtils.TruncateAt.END);
             addView(ic);
             addView(title, new LinearLayout.LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
             addView(trailing);
             setAccented(accented);
+        }
+
+        @Override protected void onMeasure(int w, int h) {
+            if (MeasureSpec.getMode(w) != MeasureSpec.UNSPECIFIED) trailing.setMaxWidth(Math.round(MeasureSpec.getSize(w) * 0.36f));
+            super.onMeasure(w, h);
         }
 
         void setAccented(boolean a) {
@@ -459,11 +566,41 @@ final class Ui {
         }
     }
 
-    TextView chip(String name, View.OnClickListener on) {
-        TextView t = text(name, 13, fg, false);
+    /** Equal chips in one row; when a word of one would be cut even at the smallest size (three
+     *  long names on a narrow screen), the chips go one under another, each the full width. */
+    final class Chips extends LinearLayout {
+        private Boolean stacked;                                  // null: not laid out yet
+
+        Chips() { super(ctx); setGravity(Gravity.CENTER_VERTICAL); }
+
+        void add(Fit chip) { addView(chip, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f)); }
+
+        @Override protected void onMeasure(int w, int h) {
+            int n = getChildCount(), gap = dp(6);
+            if (MeasureSpec.getMode(w) != MeasureSpec.UNSPECIFIED && n > 0) {
+                float room = (MeasureSpec.getSize(w) - getPaddingLeft() - getPaddingRight() - gap * (n - 1)) / (float) n;
+                boolean stack = false;
+                for (int i = 0; i < n; i++) {
+                    Fit c = (Fit) getChildAt(i);
+                    if (c.need() * FIT_MIN > room - c.getPaddingLeft() - c.getPaddingRight()) stack = true;
+                }
+                if (stacked == null || stack != stacked) {
+                    stacked = stack;
+                    setOrientation(stack ? VERTICAL : HORIZONTAL);
+                    for (int i = 0; i < n; i++) {
+                        LayoutParams p = stack ? new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT) : new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
+                        if (i > 0) { if (stack) p.topMargin = gap; else p.leftMargin = gap; }
+                        getChildAt(i).setLayoutParams(p);
+                    }
+                }
+            }
+            super.onMeasure(w, h);
+        }
+    }
+
+    Fit chip(String name, View.OnClickListener on) {
+        Fit t = new Fit(name, 13, fg, false, 1);                  // a name a little too long gets smaller before it gets "…"
         t.setGravity(Gravity.CENTER);
-        t.setSingleLine(true);
-        t.setEllipsize(TextUtils.TruncateAt.END);
         t.setPadding(dp(4), dp(9), dp(4), dp(9));
         t.setOnClickListener(on);
         setChipActive(t, false);
@@ -1463,8 +1600,53 @@ final class Ui {
         return box;
     }
 
+    /** The segmented control's row at a set width. Equal segments while every word fits in its share;
+     *  on a narrow screen or at a large font each segment is as wide as its words need, the padding
+     *  gets tighter, then the text smaller (to 80 %) — a word is not cut in two ("Кноп-ки"). */
+    private final class Segments extends LinearLayout {
+        private float basePx;
+
+        Segments() { super(ctx); setOrientation(HORIZONTAL); setGravity(Gravity.CENTER_VERTICAL); }
+
+        @Override protected void onMeasure(int w, int h) {
+            int n = getChildCount();
+            if (MeasureSpec.getMode(w) == MeasureSpec.EXACTLY && n > 0) {
+                int room = MeasureSpec.getSize(w) - getPaddingLeft() - getPaddingRight();
+                float[] need = new float[n];
+                float sum = 0, widest = 0;
+                Typeface medium = Typeface.create("sans-serif-medium", Typeface.NORMAL);
+                for (int i = 0; i < n; i++) {
+                    TextView t = (TextView) getChildAt(i);
+                    Typeface own = t.getTypeface();
+                    t.getPaint().setTypeface(medium);                    // the chosen segment is drawn in medium: the wider of the two
+                    need[i] = (float) Math.ceil(widestWord(t) * basePx / t.getTextSize()) + 1;
+                    t.getPaint().setTypeface(own);
+                    sum += need[i];
+                    widest = Math.max(widest, need[i]);
+                }
+                int pad = dp(14);
+                float scale = 1;
+                boolean equal = widest + 2 * pad <= room / n;
+                if (!equal) {
+                    pad = (int) Math.max(dp(4), Math.min(dp(14), (room - sum) / (2f * n)));
+                    if (sum + 2 * n * pad > room) scale = Math.max(FIT_MIN, (room - 2f * n * pad) / sum);
+                }
+                int spare = equal ? 0 : (int) Math.max(0, (room - sum * scale - 2 * n * pad) / n);
+                for (int i = 0; i < n; i++) {
+                    TextView t = (TextView) getChildAt(i);
+                    if (t.getPaddingLeft() != pad) t.setPadding(pad, t.getPaddingTop(), pad, t.getPaddingBottom());
+                    if (Math.abs(t.getTextSize() - basePx * scale) >= 1f) t.setTextSize(TypedValue.COMPLEX_UNIT_PX, basePx * scale);
+                    LayoutParams p = (LayoutParams) t.getLayoutParams();
+                    p.width = equal ? 0 : (int) (need[i] * scale) + 2 * pad + spare;
+                    p.weight = equal ? 1 : 0;
+                }
+            }
+            super.onMeasure(w, h);
+        }
+    }
+
     LinearLayout segmented(String[] items, int selected, java.util.function.IntConsumer on) {
-        LinearLayout box = row();
+        Segments box = new Segments();
         box.setBackground(round(surfVar, 12));
         box.setPadding(dp(2), dp(2), dp(2), dp(2));
         TextView[] tv = new TextView[items.length];
@@ -1474,6 +1656,7 @@ final class Ui {
             t.setGravity(Gravity.CENTER);
             t.setPadding(dp(14), dp(6), dp(14), dp(6));
             tv[i] = t;
+            box.basePx = t.getTextSize();
             t.setOnClickListener(v -> {
                 for (int j = 0; j < tv.length; j++) styleSeg(tv[j], j == idx);
                 on.accept(idx);

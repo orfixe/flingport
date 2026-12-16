@@ -30,7 +30,7 @@ public class PauseTile extends TileService {
         Tile t = getQsTile();
         if (t == null) return;
         boolean ready = atv().paired(host());
-        t.setLabel(L.t("Пауза на ТВ"));
+        t.setLabel(L.t("Пауза"));
         if (Build.VERSION.SDK_INT >= 29) t.setSubtitle(ready ? getSharedPreferences("fling", MODE_PRIVATE).getString("name", L.t("ТВ")) : L.t("Откройте Flingport"));
         t.setState(ready ? Tile.STATE_ACTIVE : Tile.STATE_INACTIVE);
         t.updateTile();
