@@ -2,9 +2,11 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Builds "Flingport Installer.app" (macos/installer/Installer.applescript + install.sh +
-# uninstall.sh) and zips it: macos/dist/Flingport-Installer-mac.zip, a release file.
-# The installer carries no Flingport itself: it downloads the latest release and installs it
-# only if it matches the signed SHA256SUMS.txt (install.sh), so it doesn't age with releases.
+# uninstall.sh + the app, macos/dist/Fling.app.zip from build.sh, as Flingport.app.zip) and zips
+# it: macos/dist/Flingport-<version>-mac.zip, the one Mac file people download.
+# The app inside is installed only if it is on its release's signed SHA256SUMS.txt (install.sh,
+# FLING_PORT_BUNDLED): the release must also carry that same zip as Flingport.app.zip.
+# An installer older than Flingport already there updates from the latest release instead.
 # Without a Developer ID it is signed ad-hoc: macOS asks once (Privacy & Security →
 # Open Anyway), see macos/README.md.
 set -euo pipefail
@@ -14,10 +16,13 @@ WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 APP="$WORK/Flingport Installer.app"
 uname | grep -q Darwin || { echo "this build only runs on macOS"; exit 1; }
+[ -f "$OUT/Fling.app.zip" ] || { echo "no $OUT/Fling.app.zip: run macos/build.sh first"; exit 1; }
 
 osacompile -o "$APP" "$ROOT/macos/installer/Installer.applescript"
 cp "$ROOT/macos/install.sh" "$ROOT/macos/uninstall.sh" "$APP/Contents/Resources/"
 chmod 755 "$APP/Contents/Resources/install.sh" "$APP/Contents/Resources/uninstall.sh"
+# byte for byte the release's Flingport.app.zip, so its signed SHA-256 fits
+cp "$OUT/Fling.app.zip" "$APP/Contents/Resources/Flingport.app.zip"
 P="$APP/Contents/Info.plist"
 VER="$(plutil -extract CFBundleShortVersionString raw -o - "$ROOT/macos/Info.plist")"
 plutil -replace CFBundleIdentifier -string app.orfixe.flingport.installer "$P"
@@ -31,6 +36,6 @@ codesign --force --deep --sign - "$APP"
 codesign --verify --strict --verbose "$APP"
 
 mkdir -p "$OUT"
-rm -f "$OUT/Flingport-Installer-mac.zip"
-ditto -c -k --sequesterRsrc --keepParent "$APP" "$OUT/Flingport-Installer-mac.zip"
-ls -l "$OUT/Flingport-Installer-mac.zip"
+rm -f "$OUT"/Flingport-*-mac.zip "$OUT/Flingport-Installer-mac.zip"
+ditto -c -k --sequesterRsrc --keepParent "$APP" "$OUT/Flingport-$VER-mac.zip"
+ls -l "$OUT/Flingport-$VER-mac.zip"

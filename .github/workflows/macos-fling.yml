@@ -26,7 +26,7 @@ jobs:
         # Needs full Xcode (XCTest + Swift Testing); the Command Line Tools have neither.
         working-directory: macos/.work/fling
         run: swift test --parallel
-      - name: Build Flingport Installer.app (macos/dist/Flingport-Installer-mac.zip)
+      - name: Build Flingport Installer.app with the app inside (macos/dist/Flingport-<version>-mac.zip)
         run: ./macos/build-installer.sh
       - name: Check uninstall.sh in an empty home folder
         run: |
@@ -42,5 +42,5 @@ jobs:
             macos/dist/Fling.app.zip
             macos/dist/Fling
             macos/dist/Info.plist
-            macos/dist/Flingport-Installer-mac.zip
+            macos/dist/Flingport-*-mac.zip
           if-no-files-found: error

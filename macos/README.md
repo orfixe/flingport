@@ -13,13 +13,15 @@ avoids this by installing via `curl` / Terminal — we do the same.
 
 ## Install on a Mac without Terminal / Установка без Терминала
 
-`Flingport-Installer-mac.zip` from the release: "Flingport Installer.app". It downloads the
-latest release, installs it only if it matches the signed `SHA256SUMS.txt` (the same
-`install.sh` as below) and starts Flingport. Run it again to update or to remove Flingport.
+`Flingport-<version>-mac.zip` from the release, the one Mac file: "Flingport Installer.app"
+with Flingport inside. It installs it only if it matches the release's signed `SHA256SUMS.txt`
+(the same `install.sh` as below; only that small list is downloaded) and starts Flingport.
+Run it again to update or to remove Flingport: an installer older than the Flingport you have
+downloads the latest release.
 
 There is no Apple Developer ID, so macOS asks once before the installer runs:
 
-1. Download `Flingport-Installer-mac.zip` (Safari unpacks it; in Chrome / Firefox open the zip).
+1. Download `Flingport-<version>-mac.zip` (Safari unpacks it; in Chrome / Firefox open the zip).
 2. Open "Flingport Installer" → "Not opened" → **Done**.
 3. System Settings → Privacy & Security → at the bottom: "Flingport Installer" was blocked →
    **Open Anyway** → **Open Anyway** → Touch ID or password.
@@ -30,12 +32,14 @@ Remove: open the installer again → **Uninstall…** → **Uninstall**. Removed
 Flingport's Keychain items. Kept: `~/Pictures/Fling`, `~/.android/adbkey`, catt and uv.
 By hand: `bash macos/uninstall.sh`.
 
-RU: `Flingport-Installer-mac.zip` из релиза. Без Developer ID macOS один раз спрашивает:
+RU: `Flingport-<версия>-mac.zip` из релиза, один файл, Flingport внутри. Без Developer ID macOS один раз спрашивает:
 открыть установщик → «Готово»; Системные настройки → Конфиденциальность и безопасность →
 внизу «Все равно открыть» → «Все равно открыть» → Touch ID или пароль; затем **Установить**.
 Удаление: снова открыть установщик → **Удалить…** → **Удалить**.
 
-Build: `./macos/build-installer.sh` → `macos/dist/Flingport-Installer-mac.zip` (CI does it too).
+Build: `./macos/build.sh`, then `./macos/build-installer.sh` → `macos/dist/Flingport-<version>-mac.zip`
+(CI does it too). The release also carries the same app as `Flingport.app.zip`: for `install.sh`
+in Terminal and for installers of 0.11.1–0.12.x, which download it.
 
 ## Install on a Mac with Terminal
 
