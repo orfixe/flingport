@@ -9622,7 +9622,7 @@ class Panel(QWidget):
         sv_wait = rows_on and sv and not ready and bool(s.device)
         self.r_sv_wait.setVisible(sv_wait)
         if sv_wait:
-            self.r_sv_state.setText(s.sv.status_text())
+            self.r_sv_state.setText(tr(s.sv.status_text()))
             for w in (self.r_sv_setup, self.r_sv_mirror):     # under the remote already: once is enough
                 w.setVisible(self._side != "off")
         # The TV forgot this PC (reset / update) while ADB still sends the keys: the remote looks
