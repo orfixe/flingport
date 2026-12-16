@@ -99,7 +99,7 @@ enum PortMenu {
         -> [NSMenuItem] {
         let port = PortServices.shared, q = port.queue
         var out = [
-            make("Files from this Mac to the TV…", "", [], true) { port.pickFiles() },
+            make("Send files…", "", [], true) { port.pickFiles() },
             make("Photo slideshow…", "", [], true) { port.pickFiles(slideshow: true) },
         ]
         if q.count > 1 {

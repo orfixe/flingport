@@ -32,7 +32,7 @@ public enum TVKey {
         ("vol_up", "Volume up", ATVKeyCode.volumeUp), ("vol_down", "Volume down", ATVKeyCode.volumeDown),
         ("mute", "Mute", ATVKeyCode.volumeMute),
         ("captions", "Captions", captions), ("info", "Info", info),
-        ("input", "Input", input), ("settings", "TV settings", settings),
+        ("input", "Input", input), ("settings", "Settings", settings),
     ]
 
     /// Keys a scene step can press several times in a row.
@@ -353,10 +353,10 @@ public enum SceneStep: Hashable, Sendable {
     /// English; the UI translates the pieces (`tr("Open: ") + name`).
     public var parts: (String, String?) {
         switch self {
-        case .wake: return ("Turn on the TV", nil)
-        case .off: return ("Turn off the TV", nil)
+        case .wake: return ("Turn on", nil)
+        case .off: return ("Turn off", nil)
         case .app(let a): return ("Open: ", a.name)
-        case .volume(let p): return ("TV volume: ", "\(p)%")
+        case .volume(let p): return ("Volume: ", "\(p)%")
         case .key(let id, _): return ("Button: ", TVKey.sceneKeys.first { $0.id == id }?.title ?? id)
         case .wait(let s): return ("Wait: ", "\(s) s")
         case .sleepTimer(let m): return ("Sleep timer: ", "\(m) min")
@@ -364,8 +364,8 @@ public enum SceneStep: Hashable, Sendable {
         case .castClipboard: return ("Cast the copied link", nil)
         case .cast(let url): return ("Cast: ", String(url.prefix(60)))
         case .text(let t): return ("Type: ", String(t.prefix(40)))
-        case .screenshot: return ("TV screenshot to Pictures", nil)
-        case .live: return ("Open LIVE (the TV screen)", nil)
+        case .screenshot: return ("Screenshot to Pictures", nil)
+        case .live: return ("Open LIVE (screen)", nil)
         }
     }
 
@@ -479,11 +479,11 @@ public struct TVScene: Codable, Hashable, Identifiable, Sendable {
         if let app { check.append(.app(app)) }
         check += [.wait(seconds: 5), .screenshot]
         return [
-            TVScene(name: "Browser tab to the TV", steps: [.wake, .castTab, .volume(percent: 15)]),
-            TVScene(name: "Copied link to the TV", steps: [.wake, .castClipboard]),
-            TVScene(name: "TV screenshot", steps: [.screenshot]),
+            TVScene(name: "Browser tab", steps: [.wake, .castTab, .volume(percent: 15)]),
+            TVScene(name: "Copied link", steps: [.wake, .castClipboard]),
+            TVScene(name: "Screenshot", steps: [.screenshot]),
             TVScene(name: "App check", steps: check),
-            TVScene(name: "TV screen on the computer", steps: [.wake, .live]),
+            TVScene(name: "Screen on the computer", steps: [.wake, .live]),
             TVScene(name: "End of work", steps: [.key("home"), .wait(seconds: 1), .off]),
         ]
     }

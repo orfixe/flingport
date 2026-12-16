@@ -56,7 +56,7 @@ public enum LiveMouse: String, CaseIterable, Sendable {
     public var title: String {
         switch self {
         case .mouse:    return "Mouse"
-        case .tvCursor: return "TV cursor"
+        case .tvCursor: return "Cursor"
         case .watch:    return "Just watch"
         }
     }
@@ -67,7 +67,7 @@ public enum LiveMouse: String, CaseIterable, Sendable {
 public enum LiveMode: String, Sendable {
     /// The picture in its own window, mouse + keyboard to the TV.
     case screen
-    /// "Mouse on the TV, no picture": a small window that captures the mouse for the TV's cursor.
+    /// "Mouse only, no picture": a small window that captures the mouse for the TV's cursor.
     case mouseOnly
 }
 

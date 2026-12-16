@@ -12,7 +12,8 @@ public enum TVFix: String, CaseIterable, Sendable {
     case pairAgain = "Pair again"
 
     /// The button's words (English key; the app translates it).
-    public var title: String { rawValue }
+    /// The button's words: "Select" (as on the PC) — the TV is understood.
+    public var title: String { self == .chooseTV ? "Select" : rawValue }
 }
 
 extension TVConnectionText {
