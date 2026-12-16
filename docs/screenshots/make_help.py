@@ -131,8 +131,8 @@ def child(lang: str, theme: str, out: str):
     pump(1.2)
     panel.sync()
     pump(0.4)
-    agent = by_text(panel, QLabel, "Fling Agent на ТВ")
-    files = by_text(panel.side, F.MenuRow, "Файлы с компьютера на ТВ…")
+    agent = by_text(panel, QLabel, "Fling Agent")
+    files = by_text(panel.side, F.MenuRow, "Отправить файлы…")
     tabs = next((w for w in panel.corner.children() if type(w).__name__ == "SectionSwitch"), None)
     picture, box = both(panel)
     shots = {"panel": {

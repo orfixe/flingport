@@ -720,7 +720,7 @@ class PreviewPanel(QWidget):
         row = QRectF(L - 6, y, R - L + 12, 24)
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(acc, 0.2)); p.drawRoundedRect(row, 5, 5)
         glyph("tv", row.left() + 8, y + 5, 14, _a(fg, 0.55))
-        text(row.left() + 30, y, 160, 24, "Подключение ТВ…", 11.5, fg)
+        text(row.left() + 30, y, 160, 24, "Подключение…", 11.5, fg)
         y += 30
         p.fillRect(QRectF(L, y, R - L, 1), _a(fg, 0.13)); y += 8
         # footer: status dot · TV name · switcher
@@ -1513,7 +1513,7 @@ class SettingsWindow(QWidget):
         self.tv_info = note("")
         tl.addWidget(self.tv_name); tl.addWidget(self.tv_info)
         top.addLayout(tl, 1)
-        top.addWidget(button("Подключение ТВ…", self._open_setup), 0, Qt.AlignmentFlag.AlignVCenter)
+        top.addWidget(button("Подключение…", self._open_setup), 0, Qt.AlignmentFlag.AlignVCenter)
         lay.addLayout(top)
         v.addWidget(box)
 
@@ -1587,9 +1587,9 @@ class SettingsWindow(QWidget):
             self.tva_note.setText(F.tr("По HDMI-CEC: − / + уходят на приставку, а она передаёт их телевизору. Уровня громкости "
                                        "по CEC не видно, поэтому ползунка нет."))
         elif pref == "cec":
-            self.tva_note.setText(F.tr("HDMI-CEC на приставке не включился: нужен ADB («Подключение ТВ…»)."))
+            self.tva_note.setText(F.tr("HDMI-CEC на приставке не включился: нужен ADB («Подключение…»)."))
         else:
-            text = F.tr("Телевизор не найден: один раз подключите его в «Подключение ТВ…», чтобы управлять его "
+            text = F.tr("Телевизор не найден: один раз подключите его в «Подключение…», чтобы управлять его "
                         "громкостью по сети.")
             if tva.cec_offered():                            # not behind a Samsung alone: it ignores CEC volume
                 text += " " + F.tr("Если у телевизора нет управления по сети, выберите HDMI-CEC.")

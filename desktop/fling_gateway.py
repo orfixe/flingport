@@ -715,7 +715,7 @@ PHRASES += [
     ("Установите Tailscale на ТВ из Google Play и войдите в тот же аккаунт.",
      "Install Tailscale on the TV from Google Play and sign in with the same account."),
     ("Найдено ТВ в сети Tailscale: ", "TVs on the tailnet: "),
-    ("Установить на ТВ…", "Install on the TV…"),
+    ("Установить…", "Install…"),
     ("ТВ добавлен в Flingport", "The TV is added to Flingport"),
     ("Добавьте его в списке «Телевизоры в сети Tailscale» ниже.",
      "Add it in the “TVs on your tailnet” list below."),
@@ -1082,7 +1082,7 @@ def mode_section(win, v):
     st_phone.note.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)   # the address copies from here
     adv = _Advanced(state, lay, lambda: render())
     st_tvts = _Step(lay, "Tailscale на телевизоре",
-                    S.button("Установить на ТВ…", lambda: TS.install_tailscale_on_tv(state)))
+                    S.button("Установить…", lambda: TS.install_tailscale_on_tv(state)))
     st_added = _Step(lay, "ТВ добавлен в Flingport")
     v.addWidget(gbox)
 

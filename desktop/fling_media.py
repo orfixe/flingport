@@ -542,9 +542,9 @@ def speed_label(r: float) -> str:
 
 
 PHRASES = [
-    ("Файлы с компьютера на ТВ…", "Files from this computer to the TV…"),
-    ("Файлы с компьютера на ТВ", "Files from this computer to the TV"),
-    ("Открыть на ТВ", "Open on TV"),
+    ("Отправить файлы…", "Send files…"),
+    ("Отправить файлы", "Send files"),
+    ("Открыть", "Open"),
     ("Видео, музыка или фото…", "Videos, music or photos…"), ("Целая папка…", "A whole folder…"),
     ("Слайд-шоу из папки с фото…", "Slideshow from a photo folder…"),
     ("Недавнее", "Recent"), ("Очистить недавнее", "Clear recent"),
@@ -1785,14 +1785,14 @@ def fill_tray_menu(menu: QMenu, state, panel=None):
 
 
 class OpenRow(QWidget):
-    """Idle panel: "Files from this computer to the TV…" → files, folder, slideshow, recent."""
+    """Idle panel: "Send files…" → files, folder, slideshow, recent."""
 
     def __init__(self, state, panel):
         super().__init__()
         self.state, self.panel = state, panel
         lay = QHBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
-        self.row = F.MenuRow("Файлы с компьютера на ТВ…", on=self._menu)
+        self.row = F.MenuRow("Отправить файлы…", on=self._menu)
         self.row.ic.setVisible(True)
         self.row.ic.setPixmap(_icon("folder", 14, F.T.fg_a(0.55)).pixmap(15, 15))
         lay.addWidget(self.row)

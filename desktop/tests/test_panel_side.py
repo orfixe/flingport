@@ -114,10 +114,29 @@ class Side(M.PanelTest):
     def test_where_it_stands(self):
         av, panel = QRect(0, 0, 1707, 1019), QRect(1417, 500, 282, 511)
         r = SIDE.beside(panel, av, 350, top=False, left=False)
-        self.assertEqual((r.right() + 1 + SIDE.GAP, r.bottom(), r.height()), (panel.left(), panel.bottom(), 350))
+        # shorter cards: as tall as the panel, both edges level with it
+        self.assertEqual((r.right() + 1 + SIDE.GAP, r.top(), r.bottom()), (panel.left(), panel.top(), panel.bottom()))
+        r = SIDE.beside(panel, av, 700, top=False, left=False)         # more cards: taller, upwards
+        self.assertEqual((r.bottom(), r.height()), (panel.bottom(), 700))
         r = SIDE.beside(QRect(8, 8, 282, 511), av, 350, top=True, left=True)
-        self.assertEqual((r.left(), r.top()), (290 + SIDE.GAP, 8))
+        self.assertEqual((r.left(), r.top(), r.height()), (290 + SIDE.GAP, 8, 511))
         self.assertTrue(av.contains(SIDE.beside(panel, av, 5000, top=False, left=False)))
+
+    def test_it_is_as_wide_as_the_panel(self):
+        av = QRect(0, 0, 1707, 1019)
+        for size in "ml":
+            w = LY.PANEL_W[size] + 2
+            self.assertEqual(SIDE.beside(QRect(1000, 500, w, 511), av, 350, False, False).width(), w)
+        # the smallest keys: the menu's theme and language row would not fit a window that narrow
+        self.assertEqual(SIDE.beside(QRect(1000, 500, LY.PANEL_W["s"] + 2, 511), av, 350, False, False).width(), SIDE.MIN_W)
+        p = self.panel
+        for size in "sml":
+            p.apply_layout({**LY.preset("classic"), "keys": size})
+            p.place()
+            if p._side == "open":
+                self.assertEqual(p.side.width(), SIDE.width(p.width()))
+                self.assertEqual(p.side.geometry().bottom(), p.geometry().bottom())
+                self.assertGreaterEqual(p.side.height(), p.height())
 
 
 if __name__ == "__main__":

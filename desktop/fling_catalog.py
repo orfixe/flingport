@@ -1311,10 +1311,10 @@ EN_PHRASES = [
     ("Приложения для ТВ", "TV apps"),
     ("Программы для компьютера", "Programs for this computer"),
     ("Обновить", "Refresh"),
-    ("Установить на ТВ", "Install on TV"),
-    ("Удалить с ТВ", "Remove from TV"),
+    ("Установить", "Install"),
+    ("Удалить", "Remove"),
     ("Открываю на ТВ…", "Opening on the TV…"),
-    ("Установлено на ТВ", "On the TV"),
+    ("Установлено", "Installed"),
     ("На ТВ версия {v}", "On the TV: version {v}"),
     ("На ТВ: версия неизвестна", "On the TV: version unknown"),
     ("Последняя версия {v}", "Latest version {v}"),
@@ -1515,7 +1515,7 @@ class AppCard(QFrame):
         if running:
             self.pill_box.addWidget(K._pill("Устанавливаю…" if j.action == "install" else "Удаляю…", T.accent))
         elif have is not None:
-            self.pill_box.addWidget(K._pill("Установлено на ТВ", T.green))
+            self.pill_box.addWidget(K._pill("Установлено", T.green))
         # the version line
         newer = False
         if have is not None:
@@ -1544,7 +1544,7 @@ class AppCard(QFrame):
                 self.info.setText(F.typo_ru(line + " · " + _tr("файл на сайте от {d}").format(d=rel.date)))
             if have is None or newer or direct:
                 b = K._primary(_tr("Обновить с сайта") if direct and have is not None else
-                               _tr("Обновить до {v}").format(v=rel.version) if newer else _tr("Установить на ТВ"),
+                               _tr("Обновить до {v}").format(v=rel.version) if newer else _tr("Установить"),
                                self._install)
                 b.setEnabled(can)
                 if not can:                        # the strip above says what to do
@@ -1552,10 +1552,10 @@ class AppCard(QFrame):
                                  if tv.ip else _tr("Телевизор не выбран."))
                 self.actions.addWidget(b)
             if have is not None:
-                self.actions.addWidget(F.small_button("Открыть на ТВ", self._open))
+                self.actions.addWidget(F.small_button("Открыть", self._open))
         self.actions.addStretch(1)
         if have is not None and not running:
-            self.actions.addWidget(F.small_button("Удалить с ТВ", self._remove))
+            self.actions.addWidget(F.small_button("Удалить", self._remove))
         self.update_job()
 
     def update_job(self):
@@ -1619,7 +1619,7 @@ class AppCard(QFrame):
         box.setWindowTitle(_tr("Flingport — каталог"))
         box.setText(_tr("Удалить {name} с телевизора?").format(name=self.app.title))
         box.setInformativeText(_tr("Настройки и данные приложения на ТВ тоже удалятся."))
-        yes = box.addButton(_tr("Удалить с ТВ"), QMessageBox.ButtonRole.DestructiveRole)
+        yes = box.addButton(_tr("Удалить"), QMessageBox.ButtonRole.DestructiveRole)
         box.addButton(_tr("Отмена"), QMessageBox.ButtonRole.RejectRole)
         box.exec()
         if box.clickedButton() is yes:
