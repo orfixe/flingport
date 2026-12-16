@@ -73,6 +73,7 @@ import fling_keys_ui as KUI         # Settings → Keys
 import fling_layout as LY           # the panel layout: block order, hidden blocks, tiles, key size
 import fling_pin as PIN             # the pinned remote window
 import fling_side as SIDE           # the second window: casting, widgets, the menu
+import fling_actions as ACT         # what another program may bind to its keys (bridge, `fling do`)
 import fling_live as LV              # LIVE picture: codec the TV encodes in hardware, scrcpy flags
 import fling_motion as MO            # does anything move: the setting and the system's switch
 import fling_climate_ui              # Home Assistant: temperature and thermostats
@@ -12109,6 +12110,7 @@ def bridge_handler(state: "State", panel: "Panel"):
         apps = tv_apps()
         return {
             "ok": True, "app": "fling", "version": VERSION, "os": P.OS_NAME, "lang": LANG,
+            "protocol": ACT.PROTOCOL, "features": list(ACT.FEATURES),   # none: an older Flingport
             "catt": state.catt_ok,
             "device": ({"name": state.device["name"], "ip": state.device["ip"]} if state.device else None),
             "devices": [{"name": d["name"], "ip": d["ip"]} for d in state.devices],
@@ -12130,8 +12132,17 @@ def bridge_handler(state: "State", panel: "Panel"):
             "error": tr(state.last_error) if state.last_error else None,
         }
 
-    def handle(path, body):
-        if not state.conf.get("ext_seen"):        # an extension is installed: drop the install hint
+    def handle(path, body, seen=True):
+        # A wrong request is answered with what is wrong (400), not with a 500.
+        try:
+            return handle_checked(path, body, seen)
+        except ACT.Bad as e:
+            return e.reply()
+
+    def handle_checked(path, body, seen):
+        if path == "/v1/actions":                  # for a keyboard's software: what it may bind
+            return ACT.listing(sys.modules[__name__], state)
+        if seen and not state.conf.get("ext_seen"):   # an extension is installed: drop the install hint
             state.conf["ext_seen"] = True
             save_conf(state.conf)
             state.changed.emit()
@@ -12149,6 +12160,16 @@ def bridge_handler(state: "State", panel: "Panel"):
                     state.changed.emit()
             return {"ok": True}
         a = body.get("action")
+        me = sys.modules[__name__]
+
+        def done():
+            snap = snapshot()
+            snap["message"] = ACT.message(me, state, body)
+            if a in ("volume", "volume_step", "vol_up", "vol_down", "mute"):
+                snap["volume"], snap["muted"] = ACT.level(state)   # the TV's own, when keys go to it
+            return snap
+        if ACT.run(me, state, panel, body):
+            return done()
         if a == "cast":
             url = str(body.get("url") or "").strip()[:4096]
             src = str(body.get("media_src") or "")[:4096]
@@ -12181,11 +12202,11 @@ def bridge_handler(state: "State", panel: "Panel"):
         elif a == "prev":
             state.yt_prev()
         elif a == "volume":
-            state.set_volume(int(body.get("level", state.volume)))
+            state.set_volume(ACT.number(body, "level", 0, 100) if "level" in body else state.volume)
         elif a == "key":
             name = body.get("key")
             if name not in KEY:
-                raise ValueError(f"unknown key {name!r}")
+                raise ACT.Bad("bad_param", f"unknown key {name!r}")
             state.tv_key(KEY[name])
         elif a == "launch":                        # one of the panel's app chips, by package or name
             pkg, name = str(body.get("pkg") or ""), str(body.get("app") or "").lower()
@@ -12193,7 +12214,7 @@ def bridge_handler(state: "State", panel: "Panel"):
             app = (next((x for x in apps if pkg and x.get("pkg") == pkg), None)
                    or next((x for x in apps if name and (x.get("name") or R.label_for(x.get("pkg") or "")).lower() == name), None))
             if not app:
-                raise ValueError("unknown app")
+                raise ACT.Bad("bad_param", "unknown app")
             R.controller(state).launch(app)
         elif a == "text":
             state.tv_text(str(body.get("text") or "")[:500])
@@ -12219,8 +12240,8 @@ def bridge_handler(state: "State", panel: "Panel"):
             panel.show_panel()
             state.start_pairing()
         else:
-            raise ValueError(f"unknown action {a!r}")
-        return snapshot()
+            raise ACT.unknown(a)
+        return done()
     # optional pin: "bridge_extension_ids": ["<chrome id>", "<firefox uuid>"] in fling.json
     handle.allowed_ids = tuple(str(x).lower() for x in state.conf.get("bridge_extension_ids") or () if x)
     return handle
@@ -12294,6 +12315,8 @@ def main():
         cmd = "\t".join(["send", *(os.path.abspath(a) for a in sys.argv[2:])])
     if cmd == "gateway":                           # `fling gateway on|off|status`
         cmd = "\t".join(["gateway", (sys.argv[2] if len(sys.argv) > 2 else "status").lower()])
+    if cmd in ("do", "volume"):                    # `fling do mute`, `fling volume +2` (fling_actions)
+        cmd = "\t".join([cmd, *sys.argv[2:]])
     if cmd in ("scene", "sleep-timer", "dim"):            # `fling scene "Movie night"`, `fling sleep-timer 30`
         cmd = "\t".join([cmd, " ".join(sys.argv[2:])])
     if cmd in ("play", "slideshow"):               # `fling play file|folder|playlist|link…`, `fling slideshow folder [s]`
@@ -12406,6 +12429,14 @@ def main():
             make_report(state)
         elif c == "install-extension":
             install_extension(None, state)
+        elif c.split("\t")[0] in ("do", "volume"):           # a key of another program: `fling do mute`
+            try:
+                body = ACT.from_cli(sys.modules[__name__], state, panel, c.split("\t"))
+                r = bridge_handler(state, panel)("/v1/action", body, seen=False)
+                if not r.get("ok"):
+                    print(f"fling {body.get('action')}: {r.get('error')}", file=sys.stderr)   # app.log
+            except ACT.Bad as e:
+                print(f"fling: {e}", file=sys.stderr)
         elif c.startswith("scene\t"):                        # Task Scheduler: wake the TV on a schedule
             R.controller(state).run_scene_named(c.split("\t", 1)[1])
         elif c.startswith("dim\t"):                          # `fling dim 40`: dim the picture, 0 = off

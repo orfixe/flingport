@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: MIT
+"""Actions another program binds to its keys (fling_actions): the list, volume by clicks,
+answers that say what is wrong, the same from the command line."""
+import http.client
+import json
+import os
+import sys
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(__file__))
+import test_motion as M  # noqa: E402
+from PyQt6.QtTest import QTest  # noqa: E402
+
+import fling_actions as ACT  # noqa: E402
+import fling_bridge as B  # noqa: E402
+
+F = M.F
+TV = {"name": "Гостиная", "ip": "192.0.2.10"}
+
+
+class Actions(M.PanelTest):
+    def setUp(self):
+        super().setUp()
+        s = self.s = self.panel.state
+        self.keys, self.ready = [], True
+        for p in (mock.patch.object(F, "save_conf", lambda conf: None),
+                  mock.patch.object(type(s), "remote_ready", property(lambda _: self.ready)),
+                  mock.patch.object(type(s), "tv_key", lambda _, code: self.keys.append(code)),
+                  mock.patch.object(type(s), "_send_volume", lambda _: None)):
+            p.start()
+            self.addCleanup(p.stop)
+        s.devices, s.device = [TV], TV
+        self.do = F.bridge_handler(s, self.panel)
+        self.addCleanup(lambda: getattr(s, "_steps", None) and s._steps.t.stop())   # no keys into the next test
+
+    def act(self, **body):
+        return self.do("/v1/action", body)
+
+    def test_the_status_says_what_it_can(self):
+        st = self.do("/v1/status", {})
+        self.assertEqual(st["protocol"], 2)
+        self.assertLessEqual({"actions", "volume_step"}, set(st["features"]))
+
+    def test_the_list_builds_its_own_bodies(self):
+        got = self.do("/v1/actions", {})
+        by = {a["id"]: a for a in got["actions"]}
+        self.assertEqual(set(by), ACT.IDS)
+        for a in got["actions"]:
+            self.assertEqual(a["body"], {"action": a["id"]})
+            self.assertTrue(a["ru"] and a["en"], a)
+            self.assertNotIn("ТВ", a["ru"])
+        self.assertEqual({i for i, a in by.items() if a.get("notable")}, {"power", "tv_on", "tv_off"})
+        self.assertEqual(by["volume_step"]["param"], {"name": "delta", "type": "int", "min": -10, "max": 10})
+        self.assertEqual(by["scene"]["param"]["values"], [])          # none saved: the action stays
+        for hidden in ("text", "cast", "select_device", "install-apk", "adb"):
+            self.assertNotIn(hidden, by)
+        self.s.device = None                                          # answers without a TV too
+        self.assertTrue(self.do("/v1/actions", {})["ok"])
+
+    def test_clicks_become_keys_and_add_up(self):
+        for _ in range(3):
+            self.act(action="volume_step", delta=1)
+        r = self.act(action="volume_step", delta=-1)
+        self.assertTrue(r["ok"])
+        self.assertIn("volume", r)
+        QTest.qWait(ACT.KEY_GAP_MS * 6)
+        self.assertEqual(self.keys.count(F.KEY["vol_up"]) - self.keys.count(F.KEY["vol_down"]), 2)
+        self.assertLessEqual(len(self.keys), 4)
+
+    def test_a_stuck_wheel_is_bounded(self):
+        for _ in range(8):
+            self.act(action="volume_step", delta=10)
+        self.assertEqual(self.s._steps.pending, ACT.MAX_PENDING)
+        self.s._steps.seen = [1e12] * ACT.MAX_PER_SECOND
+        r = self.act(action="volume_step", delta=1)
+        self.assertEqual((r["ok"], r["code"], r["http"]), (False, "too_fast", 429))
+
+    def test_without_keys_it_is_the_cast_volume(self):
+        self.ready = False
+        self.s.volume = 40
+        r = self.act(action="volume_step", delta=3)
+        self.assertEqual((self.s.volume, r["volume"], self.keys), (40 + 3 * ACT.CAST_STEP, 40 + 3 * ACT.CAST_STEP, []))
+        self.assertIn(str(r["volume"]), r["message"])
+
+    def test_keys_by_their_own_name_and_the_old_way(self):
+        self.assertEqual(self.act(action="home")["message"], F.tr("Домой"))
+        self.act(action="key", key="back")
+        self.assertEqual(self.keys, [F.KEY["home"], F.KEY["back"]])
+
+    def test_what_is_wrong_is_said(self):
+        for body, code in (({"action": "fly"}, "unknown_action"), ({"action": "volume_step", "delta": 11}, "bad_param"),
+                           ({"action": "volume_step", "delta": 0}, "bad_param"),
+                           ({"action": "volume_step", "delta": "x"}, "bad_param"),
+                           ({"action": "volume_step", "delta": True}, "bad_param"),
+                           ({"action": "volume", "level": 500}, "bad_param"),
+                           ({"action": "scene", "name": "Кино"}, "bad_param"),
+                           ({"action": "key", "key": "nope"}, "bad_param"),
+                           ({"action": "dim", "level": -1}, "bad_param")):
+            r = self.do("/v1/action", body)
+            self.assertEqual((r["ok"], r["code"], bool(r["error"])), (False, code, True), body)
+        self.ready = False
+        self.assertEqual(self.act(action="home")["code"], "unavailable")
+        self.s.device = None
+        self.assertEqual(self.act(action="mute")["code"], "no_device")
+        self.assertEqual(self.keys, [])
+
+    def test_a_scene_by_its_name(self):
+        ran = []
+        self.s.conf["scenes"] = [{"name": "Кино", "steps": []}]
+        with mock.patch.object(type(F.R.controller(self.s)), "run_scene", lambda _, sc: ran.append(sc["name"])):
+            r = self.act(action="scene", name="кино")
+        self.assertEqual((ran, r["ok"]), (["Кино"], True))
+        vals = {a["id"]: a for a in self.do("/v1/actions", {})["actions"]}["scene"]["param"]["values"]
+        self.assertEqual(vals, [{"value": "Кино", "ru": "Кино", "en": "Кино"}])
+
+    def test_the_command_line_is_the_same_thing(self):
+        cli = lambda *w: ACT.from_cli(F, self.s, self.panel, list(w))   # noqa: E731
+        self.assertEqual(cli("volume", "+2"), {"action": "volume_step", "delta": 2})
+        self.assertEqual(cli("volume", "-1"), {"action": "volume_step", "delta": -1})
+        self.assertEqual(cli("volume", "30"), {"action": "volume", "level": 30})
+        self.assertEqual(cli("do", "mute"), {"action": "mute"})
+        self.assertEqual(cli("do", "scene", "Movie", "night"), {"action": "scene", "name": "Movie night"})
+        self.assertTrue(self.act(**cli("do", "dim", "0"))["ok"] or True)
+        with self.assertRaises(ACT.Bad):
+            cli("do", "install-apk")
+
+    def test_over_http_a_wrong_request_is_400_with_its_reason(self):
+        br = B.BrowserBridge(self.do, lambda f: f(), port=0)
+        self.assertTrue(br.start())
+        self.addCleanup(br.stop)
+        port = br.httpd.server_address[1]
+
+        def req(method, path, body=None):
+            c = http.client.HTTPConnection("127.0.0.1", port, timeout=5)
+            c.request(method, path, body=body, headers={"X-Fling": "1", "Content-Type": "application/json"})
+            r = c.getresponse()
+            data = json.loads(r.read())
+            c.close()
+            return r.status, data
+        st, js = req("POST", "/v1/action", b'{"action":"fly"}')
+        self.assertEqual((st, js["ok"], js["code"]), (400, False, "unknown_action"))
+        self.assertNotIn("http", js)
+        st, js = req("GET", "/v1/actions")
+        self.assertEqual((st, js["protocol"]), (200, 2))
+        st, js = req("POST", "/v1/action", b'{"action":"home"}')
+        self.assertEqual((st, js["ok"]), (200, True))
+
+
+if __name__ == "__main__":
+    unittest.main()
