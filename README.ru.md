@@ -76,7 +76,7 @@
 |---|---|---|
 | <img src="docs/screenshots/os/windows.svg" width="14" alt=""> **Windows 10 / 11** | `Flingport-Setup-<версия>.exe` | Запустите. Права администратора не нужны. [Гайд](docs/install-windows.ru.md) |
 | <img src="docs/screenshots/os/linux.svg" width="14" alt=""> **Linux** (KDE Plasma) | `Flingport-Setup-<версия>-linux.run` | Выполните `bash Flingport-Setup-*-linux.run`. [Подробнее](#linux) |
-| <img src="docs/screenshots/os/apple.svg" width="14" alt=""> **macOS 14+** | `Flingport-Installer-mac.zip` | Откройте установщик и один раз разрешите его в настройках macOS. [Подробнее](#macos) |
+| <img src="docs/screenshots/os/apple.svg" width="14" alt=""> **macOS 14+** | `Flingport-<версия>-mac.zip` | Откройте установщик и один раз разрешите его в настройках macOS. [Подробнее](#macos) |
 | <img src="docs/screenshots/os/android.svg" width="14" alt=""> **Android 8+** | [`Flingport.apk`](https://github.com/orfixe/flingport/releases/latest/download/Flingport.apk) | Откройте на телефоне и разрешите установку из этого источника |
 | 🧩 **Расширение для браузера** | `flingport-chrome-<версия>.zip`, `flingport-firefox-<версия>.zip` | Сначала поставьте приложение, затем [расширение](#расширение-для-браузера) |
 
@@ -292,7 +292,7 @@ Flingport ставится в `~/.local` только для вашего пол
 
 ### macOS
 
-1. Скачайте `Flingport-Installer-mac.zip` и откройте «Flingport Installer».
+1. Скачайте `Flingport-<версия>-mac.zip` и откройте «Flingport Installer».
 2. macOS его заблокирует, потому что у приложения нет Apple Developer ID. Нажмите «Готово», затем откройте
    *Системные настройки → Конфиденциальность и безопасность* и внизу нажмите «Все равно открыть».
 3. Нажмите «Установить». Значок Flingport появится в строке меню.

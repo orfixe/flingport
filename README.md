@@ -76,7 +76,7 @@ Each release has a signed list of checksums, `SHA256SUMS.txt`:
 |---|---|---|
 | <img src="docs/screenshots/os/windows.svg" width="14" alt=""> **Windows 10 / 11** | `Flingport-Setup-<version>.exe` | Run it. No admin rights needed. [Guide](docs/install-windows.md) |
 | <img src="docs/screenshots/os/linux.svg" width="14" alt=""> **Linux** (KDE Plasma) | `Flingport-Setup-<version>-linux.run` | Run `bash Flingport-Setup-*-linux.run`. [Details](#linux) |
-| <img src="docs/screenshots/os/apple.svg" width="14" alt=""> **macOS 14+** | `Flingport-Installer-mac.zip` | Open the installer and allow it once in the macOS settings. [Details](#macos) |
+| <img src="docs/screenshots/os/apple.svg" width="14" alt=""> **macOS 14+** | `Flingport-<version>-mac.zip` | Open the installer and allow it once in the macOS settings. [Details](#macos) |
 | <img src="docs/screenshots/os/android.svg" width="14" alt=""> **Android 8+** | [`Flingport.apk`](https://github.com/orfixe/flingport/releases/latest/download/Flingport.apk) | Open it on the phone and allow installing from that source |
 | 🧩 **Browser extension** | `flingport-chrome-<version>.zip`, `flingport-firefox-<version>.zip` | Install the app first, then [the extension](#browser-extension) |
 
@@ -290,7 +290,7 @@ notifications and the Bluetooth remote.
 
 ### macOS
 
-1. Download `Flingport-Installer-mac.zip` and open “Flingport Installer”.
+1. Download `Flingport-<version>-mac.zip` and open “Flingport Installer”.
 2. macOS blocks it, because the app has no Apple Developer ID. Press **Done**, then open *System Settings →
    Privacy & Security* and press **Open Anyway** at the bottom.
 3. Press **Install**. The Flingport icon appears in the menu bar.

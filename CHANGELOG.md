@@ -25,6 +25,7 @@ PC: checked on pictures drawn off screen and by the tests. Android: checked on a
 - Android: the same for its keys, rows and hints: "Pair", "Type text", "Cast", "Choose", "Add an app", "Screenshot", "Info", "Add by IR", "Remove from the list", "Pause" on the quick tile. The block over the remote reads "Now" with the app's name.
 - Android: the "Now on TV" notification shows the video's title with its channel and app, and the video's cover or the playing app's icon from the TV instead of Flingport's. The status bar keeps Flingport's own small icon.
 - macOS: the same for its keys, menus, scene steps and hints; the notice about another video shows its cover or the app's icon; the second window is as wide as the remote.
+- macOS: one file to download, `Flingport-<version>-mac.zip`: the installer with the app inside, nothing is downloaded but the signed checksum list. `Flingport.app.zip` stays for the Terminal install and for installers of 0.11.1–0.12.x. Checked in a separate home folder (clean install, update over 0.12.0); not with a real download from a browser.
 - A release has each file once: the copies under the old names (`Fling-Setup-….exe`, `Fling.apk`, `Fling.app.zip`) are gone. Flingport 0.9.0 and later update as before; a version up to 0.8.9 has to be updated by hand once.
 - PC: Settings → Appearance previews the panel as it is now (the remote), not the one-window panel of before 0.12.0.
 
