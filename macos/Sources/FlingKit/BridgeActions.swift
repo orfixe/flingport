@@ -74,12 +74,27 @@ public enum BridgeActions {
     public static let features = ["actions", "volume_step", "keys_as_actions", "scene", "dim", "sleep_timer",
                                   "tv_power", "toggle_panel", "cast_tab"]
 
-    /// A bad request: HTTP 400 with `code` "unknown_action" or "bad_param".
+    /// A request that can't run: {"ok": false, "error", "code"} with the HTTP status `http`.
+    /// unknown_action, bad_param: 400; no_device (no TV chosen), unavailable (the TV takes no
+    /// keys now): 409; too_fast (over 60 volume steps a second): 429.
     public struct Failure: Error, Equatable, CustomStringConvertible {
         public let code: String
         public let description: String
         public init(_ code: String, _ description: String) { self.code = code; self.description = description }
+        public var http: Int {
+            switch code {
+            case "no_device", "unavailable": return 409
+            case "too_fast": return 429
+            default: return 400
+            }
+        }
     }
+
+    /// Actions that need no TV: the panel's own.
+    public static let withoutTV: Set<String> = ["open_panel", "toggle_panel", "cast_tab"]
+    /// Remote keys: they need a TV that takes keys now.
+    public static let remoteKeys: Set<String> = ["up", "down", "left", "right", "ok", "back", "home", "settings",
+                                                 "power", "mute", "key"]
 
     /// The number a param of type int carries, inside its range; a Failure otherwise.
     public static func int(_ body: [String: Any], for action: Action) throws -> Int {
@@ -95,12 +110,14 @@ public enum BridgeActions {
         return n
     }
 
-    /// The text a choice param carries; a Failure when absent or not among `values`.
+    /// The value among `values` a choice param names (a scene's name in any case); a Failure
+    /// when absent or gone.
     public static func choice(_ body: [String: Any], for action: Action, values: [String]) throws -> String {
         guard case .choice(let name)? = action.param else { return "" }
         guard let v = body[name] as? String, !v.isEmpty else { throw Failure("bad_param", "\(name) is missing") }
-        guard values.contains(v) else { throw Failure("bad_param", "unknown \(name) \(v)") }
-        return v
+        if let hit = values.first(where: { $0 == v }) { return hit }
+        if action.id == "scene", let hit = values.first(where: { $0.caseInsensitiveCompare(v) == .orderedSame }) { return hit }
+        throw Failure("bad_param", "unknown \(name) \(v)")
     }
 
     /// GET /v1/actions. `apps`: (package, name) of the panel's tiles; `scenes`: their names.
@@ -129,7 +146,18 @@ public enum BridgeActions {
 public struct VolumeClicks: Equatable, Sendable {
     public private(set) var pending = 0
     public static let cap = 30
+    /// More than this many requests within a second is too_fast.
+    public static let perSecond = 60
+    private var recent: [Date] = []
     public init() {}
+
+    /// Notes a request at `now`; false when it is one too many this second.
+    public mutating func allow(now: Date = Date()) -> Bool {
+        recent = recent.filter { now.timeIntervalSince($0) < 1 }
+        guard recent.count < Self.perSecond else { return false }
+        recent.append(now)
+        return true
+    }
 
     public mutating func add(_ delta: Int) {
         pending = max(-Self.cap, min(Self.cap, pending + delta))

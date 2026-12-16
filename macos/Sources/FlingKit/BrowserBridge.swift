@@ -118,6 +118,7 @@ public enum BridgeHTTP {
     }
 
     static let reasons = [200: "OK", 204: "No Content", 400: "Bad Request", 403: "Forbidden", 404: "Not Found",
+                          409: "Conflict", 429: "Too Many Requests",
                           405: "Method Not Allowed", 413: "Payload Too Large", 431: "Request Header Fields Too Large",
                           500: "Internal Server Error", 503: "Service Unavailable"]
 
@@ -228,7 +229,7 @@ public final class BrowserBridge: @unchecked Sendable {
                     box.reply(BridgeHTTP.response(code: 200, body: BridgeHTTP.json(result), origin: origin))
                 } catch let f as BridgeActions.Failure {
                     // port (protocol 2): a bad request is the client's, not a crash here
-                    box.reply(BridgeHTTP.response(code: 400, body: BridgeHTTP.json(["ok": false, "error": f.description,
+                    box.reply(BridgeHTTP.response(code: f.http, body: BridgeHTTP.json(["ok": false, "error": f.description,
                                                                                     "code": f.code]), origin: origin))
                 } catch {
                     box.reply(BridgeHTTP.response(code: 500, body: BridgeHTTP.json(["ok": false, "error": "\(error)"]),

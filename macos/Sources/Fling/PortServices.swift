@@ -235,6 +235,15 @@ final class PortServices: ObservableObject {
         }
         let action = body["action"] as? String ?? ""
         func number(_ k: String) -> Double? { (body[k] as? NSNumber)?.doubleValue }
+        // port (protocol 2): what can't run now says why (409), as on the PC
+        if BridgeActions.action(action) != nil || action == "key" {
+            if !BridgeActions.withoutTV.contains(action), state.selectedDevice == nil {
+                throw BridgeActions.Failure("no_device", "no TV is chosen")
+            }
+            if BridgeActions.remoteKeys.contains(action), !(state.tvPaired || state.isSamsungSelected || state.isNetTVSelected) {
+                throw BridgeActions.Failure("unavailable", "the TV takes no keys now")
+            }
+        }
         switch action {
         case "cast":
             let url = (body["url"] as? String ?? "").trimmingCharacters(in: .whitespaces)
@@ -289,7 +298,10 @@ final class PortServices: ObservableObject {
             if state.panel == .casting { Task { await state.seek(by: action == "ffwd" ? AppState.seekStep : -AppState.seekStep) } }
             else { key(Self.keys[action]!) }
         case "vol_up", "vol_down": volumeStep(action == "vol_up" ? 1 : -1)
-        case "volume_step": volumeStep(try BridgeActions.int(body, for: BridgeActions.action("volume_step")!))
+        case "volume_step":
+            let delta = try BridgeActions.int(body, for: BridgeActions.action("volume_step")!)
+            guard volumeClicks.allow() else { throw BridgeActions.Failure("too_fast", "over 60 volume steps a second") }
+            volumeStep(delta)
         case "tv_on": Task { _ = await RemoteExtrasController.of(state).turnOn() }
         case "tv_off": Task { _ = await RemoteExtrasController.of(state).turnOff() }
         case "sleep_timer":
