@@ -4,10 +4,14 @@
 -- All the work is done by install.sh / uninstall.sh in this app's Resources (the same
 -- macos/install.sh as the Terminal install): the release must match the signed
 -- SHA256SUMS.txt, and the Flingport already there stays if anything fails.
+-- Flingport itself is in Resources (Flingport.app.zip, of this installer's version): it is
+-- installed from there, checked against its release's signed list. Only when the Flingport
+-- already installed is as new or newer does "Update" download the latest release.
 -- Built by macos/build-installer.sh.
 
 property ru : false
 property logFile : ""
+property extraEnv : ""
 
 on T(en, rus)
 	if ru then return rus
@@ -25,12 +29,41 @@ on run
 	if appPath is "" then set appPath to home & "Applications/Flingport.app"
 	set shown to my tilde(appPath, home)
 
+	set res to POSIX path of (path to me) & "Contents/Resources/"
+	set bundled to ""
+	set bundledVer to ""
+	try
+		set bundledVer to do shell script "test -f " & quoted form of (res & "Flingport.app.zip") & ¬
+			" && /usr/bin/plutil -extract CFBundleShortVersionString raw -o - " & quoted form of (POSIX path of (path to me) & "Contents/Info.plist")
+		set bundled to res & "Flingport.app.zip"
+	end try
+
 	set ver to ""
 	try
 		set ver to do shell script "test -d " & quoted form of appPath & " && /usr/bin/plutil -extract CFBundleShortVersionString raw -o - " & quoted form of (appPath & "/Contents/Info.plist")
 	end try
 
-	if ver is "" then
+	-- the app inside is used unless the installed one is as new (sort -V: version order)
+	set useBundled to false
+	if bundled is not "" then
+		if ver is "" then
+			set useBundled to true
+		else if ver is not bundledVer then
+			set newest to do shell script "printf '%s\\n%s\\n' " & quoted form of ver & " " & quoted form of bundledVer & " | sort -V | tail -1"
+			set useBundled to (newest is bundledVer)
+		end if
+	end if
+	if useBundled then set extraEnv to " FLING_PORT_BUNDLED=" & quoted form of bundled & " FLING_PORT_TAG=" & quoted form of ("v" & bundledVer)
+
+	if ver is "" and useBundled then
+		set r to display dialog T("Install Flingport " & bundledVer & " into " & shown & "?" & return & return & ¬
+			"Flingport is inside this installer. It checks it against the release's signed SHA256SUMS.txt (downloaded from github.com/orfixe/flingport, a small file) and starts Flingport.", ¬
+			"Установить Flingport " & bundledVer & " в " & shown & "?" & return & return & ¬
+			"Flingport уже внутри установщика. Он сверит его с подписанным SHA256SUMS.txt релиза (маленький файл с github.com/orfixe/flingport) и запустит Flingport.") ¬
+			with title "Flingport" buttons {T("Cancel", "Отмена"), T("Install", "Установить")} ¬
+			default button 2 cancel button 1 with icon note
+		my runScript("install.sh", appPath, T("Installing Flingport", "Установка Flingport"))
+	else if ver is "" then
 		set r to display dialog T("Install Flingport into " & shown & "?" & return & return & ¬
 			"Downloads the latest release from github.com/orfixe/flingport, checks it against the signed SHA256SUMS.txt and starts Flingport.", ¬
 			"Установить Flingport в " & shown & "?" & return & return & ¬
@@ -39,11 +72,18 @@ on run
 			default button 2 cancel button 1 with icon note
 		my runScript("install.sh", appPath, T("Installing Flingport", "Установка Flingport"))
 	else
+		if useBundled then
+			set upEn to "Update: installs Flingport " & bundledVer & " from this installer over it, settings stay."
+			set upRu to "Обновить: поставит Flingport " & bundledVer & " из этого установщика, настройки сохранятся."
+		else
+			set upEn to "Update: installs the latest signed release over it, settings stay."
+			set upRu to "Обновить: поставит последний подписанный релиз, настройки сохранятся."
+		end if
 		set r to display dialog T("Flingport " & ver & " is installed: " & shown & "." & return & return & ¬
-			"Update: installs the latest signed release over it, settings stay." & return & ¬
+			upEn & return & ¬
 			"Uninstall: removes Flingport and its data from this Mac.", ¬
 			"Flingport " & ver & " установлен: " & shown & "." & return & return & ¬
-			"Обновить: поставит последний подписанный релиз, настройки сохранятся." & return & ¬
+			upRu & return & ¬
 			"Удалить: уберёт Flingport и его данные с этого Мака.") ¬
 			with title "Flingport" buttons {T("Uninstall…", "Удалить…"), T("Cancel", "Отмена"), T("Update", "Обновить")} ¬
 			default button 3 cancel button 2 with icon note
@@ -78,6 +118,7 @@ on runScript(scriptName, appPath, title)
 	set envs to "PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin FLING_PORT_NO_BREW=1 FLING_PORT_APP=" & quoted form of appPath
 	set testHome to system attribute "FLING_PORT_HOME"
 	if testHome is not "" then set envs to envs & " HOME=" & quoted form of testHome
+	if scriptName is "install.sh" then set envs to envs & extraEnv
 	repeat with v in {"FLING_PORT_FROM_DIR", "FLING_PORT_NO_LAUNCH", "FLING_PORT_TAG", "FLING_PORT_HOME"}
 		set x to system attribute (v as text)
 		if x is not "" then set envs to envs & " " & v & "=" & quoted form of x
