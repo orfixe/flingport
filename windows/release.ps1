@@ -133,11 +133,11 @@ try {
   Push-Location $Repo
   try { & $GitBash -o igncr linux/make-run.sh dist/release | Out-Host } finally { Pop-Location }
   if ($LASTEXITCODE -ne 0) { throw "linux/make-run.sh failed ($LASTEXITCODE)" }
-  # The new names (Flingport-...). Until 0.9.x the setup, the APK and the Mac zip are also there
-  # under the old names: the updaters of versions up to 0.8.9 look for exactly those.
-  Copy-Item (Join-Path $Rel "Fling-Setup-$Ver.exe") (Join-Path $Rel "Flingport-Setup-$Ver.exe")
-  Copy-Item (Join-Path $Rel 'Fling.apk') (Join-Path $Rel 'Flingport.apk')
-  Copy-Item (Join-Path $Rel 'Fling.app.zip') (Join-Path $Rel 'Flingport.app.zip')
+  # One name for each file: Flingport-... Since 0.13.0 the copies under the old names (Fling-Setup,
+  # Fling.apk, Fling.app.zip) are gone: only the updaters of versions up to 0.8.9 looked for those.
+  Move-Item (Join-Path $Rel "Fling-Setup-$Ver.exe") (Join-Path $Rel "Flingport-Setup-$Ver.exe")
+  Move-Item (Join-Path $Rel 'Fling.apk') (Join-Path $Rel 'Flingport.apk')
+  Move-Item (Join-Path $Rel 'Fling.app.zip') (Join-Path $Rel 'Flingport.app.zip')
   foreach ($b in 'chrome', 'firefox') {
     Move-Item (Join-Path $Rel "fling-$b-$Ver.zip") (Join-Path $Rel "flingport-$b-$Ver.zip")
   }
