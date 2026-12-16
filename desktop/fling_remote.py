@@ -1313,7 +1313,7 @@ class AppGrid(QWidget):
         self.s, self.panel = state, panel
         self.edit = False
         v = QVBoxLayout(self)
-        v.setContentsMargins(12, 0, 12, 8)
+        v.setContentsMargins(12, 6, 12, 6)      # the same 10 px to the block above and to the one below
         v.setSpacing(4)
         self.grid = QGridLayout()
         self.grid.setContentsMargins(0, 0, 0, 0)

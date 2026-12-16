@@ -69,10 +69,10 @@
     "message": "Свяжите Flingport с ТВ один раз — и здесь появятся приложения, стрелки и ввод текста."
   },
   "turnOn": {
-    "message": "Включить ТВ"
+    "message": "Включить"
   },
   "setUpRemote": {
-    "message": "Связать с ТВ"
+    "message": "Связать"
   },
   "onTheTv": {
     "message": "На телевизоре"
@@ -84,7 +84,7 @@
     "message": "Сейчас: $1"
   },
   "power": {
-    "message": "Включить / выключить ТВ"
+    "message": "Питание"
   },
   "back": {
     "message": "Назад"
@@ -105,7 +105,7 @@
     "message": "Громче"
   },
   "typeOnTv": {
-    "message": "Напечатать на ТВ ↵"
+    "message": "Введите текст ↵"
   },
   "openPanel": {
     "message": "Открыть панель Flingport"

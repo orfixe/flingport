@@ -573,12 +573,18 @@ def set_notifier(fn) -> None:
     _notifier = fn
 
 
-def notify(msg: str) -> None:
+def notify(msg: str, title: str | None = None, icon=None) -> None:
+    """A notice from Flingport. `title`: in place of "Flingport" on top; `icon`: a picture of what
+    the notice is about (a PNG file, or what the installed notifier takes) in place of Flingport's."""
     if _notifier:
-        _notifier(msg)
+        _notifier(msg, title, icon)
         return
     if IS_LINUX:
-        popen(["notify-send", "-a", "Flingport", "-i", "video-display", "Flingport", msg], stderr=subprocess.DEVNULL)
+        try:
+            popen(["notify-send", "-a", "Flingport", "-i", icon if isinstance(icon, str) else "video-display",
+                   title or "Flingport", msg], stderr=subprocess.DEVNULL)
+        except OSError:
+            pass
 
 
 def on_battery() -> bool:

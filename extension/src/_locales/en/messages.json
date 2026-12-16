@@ -69,10 +69,10 @@
     "message": "Pair once with the TV to unlock apps, the d-pad and typing."
   },
   "turnOn": {
-    "message": "Turn on the TV"
+    "message": "Turn on"
   },
   "setUpRemote": {
-    "message": "Pair with TV"
+    "message": "Pair"
   },
   "onTheTv": {
     "message": "On the TV"
@@ -84,7 +84,7 @@
     "message": "Now: $1"
   },
   "power": {
-    "message": "Toggle TV power"
+    "message": "Power"
   },
   "back": {
     "message": "Back"
@@ -105,7 +105,7 @@
     "message": "Vol +"
   },
   "typeOnTv": {
-    "message": "Type on TV ↵"
+    "message": "Type text ↵"
   },
   "openPanel": {
     "message": "Open the Flingport panel"

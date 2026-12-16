@@ -163,23 +163,29 @@ class TvCard(QFrame):
         col = QVBoxLayout()
         col.setSpacing(1)
         col.setContentsMargins(0, 0, 0, 0)
-        name = F.plain(F.label(F.TA.clean_name(d.get("name") or d["ip"]), 13, T.fg, QFont.Weight.DemiBold))
+        # one line each, whole or ending in … with the rest in the tooltip (a plain label was cut
+        # mid-letter, and "via Tailscale" at the end of a long line was simply gone)
+        name = self.name = F.OneLine(13, T.fg, QFont.Weight.DemiBold, plain=True)
         name.setStyleSheet(name.styleSheet() + ";border:none")
-        name.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
-        name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        name.setText(F.TA.clean_name(d.get("name") or d["ip"]))
+        col.addStretch(1)
         col.addWidget(name)
         ip = "" if d["ip"].startswith("wfd:") else d["ip"]      # Miracast: no IP, Wi-Fi Direct
-        bits = [b for b in (d.get("model"), ip) if b and b != d.get("name")]
-        if paired:
-            bits.append(F.tr("пульт связан"))
+        model = d.get("model") if d.get("model") != d.get("name") else ""
+        how = [F.tr("пульт связан")] if paired else []
         if d.get("via") == "tailscale":
-            bits.append(F.tr("через Tailscale"))
+            how.append(F.tr("через Tailscale"))
         elif d.get("manual"):
-            bits.append(F.tr("добавлен по IP"))
-        sub = F.plain(F.label(" · ".join(bits), 10.5, T.fg_a(0.55)))
+            how.append(F.tr("добавлен по IP"))
+        # a narrow card: the model goes first, then the address — how it is reached stays
+        forms = [[model, ip, *how], [ip, *how], how]
+        forms = [" · ".join(b for b in f if b) for f in forms]
+        forms = [f for i, f in enumerate(forms) if f and f not in forms[:i]] or [""]
+        sub = self.sub = F.OneLine(10.5, T.fg_a(0.55), plain=True)
         sub.setStyleSheet(sub.styleSheet() + ";border:none")
-        sub.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        sub.setText(forms[0], forms[1:])
         col.addWidget(sub)
+        col.addStretch(1)
         h.addLayout(col, 1)
         if online is not None or fresh:                # reachable now (green) / not (red)
             dot = QLabel()

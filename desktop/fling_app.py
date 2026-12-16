@@ -3476,7 +3476,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Нет модуля sounddevice для записи микрофона.", "The sounddevice module is missing for the microphone."),
     ("Микрофон недоступен: ", "Microphone unavailable: "),
     ("Снимок экрана ТВ: ", "TV screenshot: "),
-    ("Уведомлять о смене видео", "Notify when the video changes"), ("Сейчас на ТВ: ", "Now on TV: "), ("Возобновить на ТВ с ", "Resume on TV at "),
+    ("Уведомлять о смене видео", "Notify when the video changes"), ("Сейчас на ТВ: ", "Now on TV: "), ("Сейчас на ТВ", "Now on TV"), ("Возобновить на ТВ с ", "Resume on TV at "),
     ("Отмена", "Cancel"), ("Отправить скопированную ссылку", "Cast copied link"),
     ("Отправить эту вкладку вместо текущего видео", "Cast this tab instead of the current video"), ("Отправить эту вкладку", "Cast this tab"),
     ("Не в сети — Flingport не достаёт до этого ТВ", "Offline — Flingport can't reach this TV"),
@@ -4084,6 +4084,34 @@ def install_translation():
 def notify_send(msg):
     P.notify(tr(msg))
 
+
+def cover_url(st: dict) -> str | None:
+    """Where the cover of what plays is: the one the TV names, or YouTube's own for its video id."""
+    cid = st.get("content_id") or ""
+    return st.get("image") or (f"https://img.youtube.com/vi/{cid}/hqdefault.jpg"
+                               if re.fullmatch(r"[\w-]{11}", cid) else None)
+
+
+def track_notice(st: dict, tv_app: str | None, tv_name: str) -> tuple:
+    """The "another video plays" notice: (title, text, picture). On top the video's name; under it
+    whose it is, the app and the TV it plays on. The picture is what plays, not Flingport's mark:
+    the video's cover when the panel has it loaded (cut square), else the playing app's icon as the
+    TV gave it for the tiles (YouTube's for YouTube), else None: Flingport's own."""
+    title = (st.get("title") or "").strip()
+    bits = []
+    for b in (st.get("subtitle"), app_name(tv_app) if tv_app else st.get("app"), tv_name):
+        b = (b or "").strip()
+        if b and b != title and b not in bits:
+            bits.append(b)
+    pic = Artwork.cache.get(cover_url(st) or "")
+    if pic is not None and not pic.isNull():
+        side = min(pic.width(), pic.height())
+        pic = pic.copy((pic.width() - side) // 2, (pic.height() - side) // 2, side, side)
+    else:
+        import fling_tvicons
+        pic = fling_tvicons.icon_file(tv_app)
+    return title, " · ".join(bits) or tr("Сейчас на ТВ"), pic
+
 login_enabled = P.login_enabled
 toggle_login = P.toggle_login
 
@@ -4590,10 +4618,11 @@ class OneLine(QLabel):
     """A label that stays on one line whatever the language: what doesn't fit ends in … and the
     whole text is in the tooltip (a line that wraps makes the panel a row taller). Given shorter
     wordings too, it shows the longest one that fits whole."""
-    def __init__(self, px=12.5, color=None, weight=QFont.Weight.Normal):
+    def __init__(self, px=12.5, color=None, weight=QFont.Weight.Normal, plain=False):
         super().__init__()
         self._full = ""
         self._short = ()
+        self._plain = plain                # someone else's words (a TV's name): never translated
         self.setFont(font(px, weight))
         self.setStyleSheet(f"color:{Theme.css(color or T.fg)};background:transparent")
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
@@ -4602,7 +4631,10 @@ class OneLine(QLabel):
         return self._full
 
     def setText(self, s, shorter=()):
-        s, shorter = tr(s or ""), tuple(tr(x) for x in shorter)
+        if self._plain:
+            s, shorter = s or "", tuple(shorter)
+        else:
+            s, shorter = tr(s or ""), tuple(tr(x) for x in shorter)
         if (s, shorter) != (self._full, self._short):
             self._full, self._short = s, shorter
             self._elide()
@@ -9449,7 +9481,8 @@ class Panel(QWidget):
                 continue                          # the idle and casting cards follow the layout in sync
             # the "Helper on the TV" consent row stays reachable while the apps are hidden
             keep = b == "apps" and self.grid_box.ask.isVisibleTo(self.grid_box)
-            w.setVisible(self._ctl_on and (b not in hidden or keep))
+            on = self._ctl_on or (b == "volume" and getattr(self, "_vol_on", False))
+            w.setVisible(on and (b not in hidden or keep))
 
     def toggle_compact(self):
         s = self.state
@@ -9469,9 +9502,7 @@ class Panel(QWidget):
 
         if panel == "casting":
             st = s.status
-            cid = st.get("content_id") or ""
-            art = st.get("image") or (f"https://img.youtube.com/vi/{cid}/hqdefault.jpg"
-                                      if re.fullmatch(r"[\w-]{11}", cid) else None)
+            art = cover_url(st)
             if s.cast_stuck:
                 # stale Cast session: its cover/title are from long ago — don't show them
                 self.c_art.set_url(None)
@@ -9577,6 +9608,9 @@ class Panel(QWidget):
         else:
             self.r_bt_state.setText("Окно сопряжения закрылось — нажмите «Подключить как Bluetooth-пульт» ещё раз.")
         self._ctl_on = rows_on and idle_like and ready
+        # the compact view keeps the volume, as Settings say ("what plays, volume and the TV"):
+        # the cards drop their own volume for the remote's (one_vol below), which was hidden there
+        self._vol_on = show_remote and idle_like and ready
         self._show_blocks()
         # Samsung not connected yet: no remote section to set apart (it left a double separator
         # above "Mirror screen")
@@ -11678,8 +11712,11 @@ class Tray(QObject):
         self.icon.activated.connect(self.activated)
         self.icon.show()
         if not P.IS_LINUX:                 # no notify-send: show toasts from the tray icon
-            def toast(msg):
-                show = lambda: self.icon.showMessage("Flingport", msg, tray_icon(), 4000)
+            def toast(msg, title=None, icon=None):
+                pic = QIcon(icon) if icon is not None and not isinstance(icon, QIcon) else icon   # a file or a pixmap
+                if pic is None or pic.isNull():
+                    pic = tray_icon()
+                show = lambda: self.icon.showMessage(title or "Flingport", msg, pic, 4000)
                 if threading.current_thread() is threading.main_thread():
                     show()
                 else:                      # a worker thread (catt output, toolkit jobs): widgets only on the UI thread
@@ -11811,8 +11848,8 @@ class Tray(QObject):
             return                       # nothing playing, same track, first sight, or another TV
         if not s.conf.get("notify_track", True) or self.state.panel_visible() or s.media.quiet_track:
             return                       # switched off, or the panel already shows it
-        sub = st.get("subtitle") or st.get("app") or ""
-        notify_send(f"Сейчас на ТВ: {title}" + (f" — {sub}" if sub else ""))
+        head, text, pic = track_notice(st, s.tv_app, TA.clean_name((s.device or {}).get("name") or ""))
+        P.notify(text, head, pic)
 
     def _remote_row(self, m):
         """The urgent TV keys as a row of icons at the top of the tray menu: power, pause, mute.
