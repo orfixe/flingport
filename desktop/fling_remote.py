@@ -148,6 +148,11 @@ EN = [
     ("Клавиши «Играть/Пауза», «Следующий», «Предыдущий» и «Стоп» на клавиатуре управляют ТВ, "
      "а не плеерами на компьютере.",
      "The keyboard's Play/Pause, Next, Previous and Stop keys control the TV instead of players on the computer."),
+    ("Клавиши громкости управляют ТВ", "Volume keys control the TV"),
+    ("Клавиши и колесо громкости на клавиатуре меняют громкость ТВ, пока он выбран и отвечает. "
+     "Громкость компьютера они в это время не меняют. Действует на все подключённые клавиатуры.",
+     "The keyboard's volume keys and wheel change the TV's volume while a TV is chosen and answers. "
+     "They do not change the computer's volume meanwhile. This applies to every keyboard connected."),
     ("Эти сочетания уже заняты другой программой: ", "These shortcuts are already taken by another app: "),
     # scenes
     ("Сцены", "Scenes"), ("Новая сцена…", "New scene…"), ("Изменить", "Edit"), ("Сцен пока нет", "No scenes yet"),
@@ -438,7 +443,9 @@ class Remote(QObject):
         self._run_name = ""
         self._hotkeys = None
         state.changed.connect(self._watch_device)
-        if F.P.IS_WIN and (state.conf.get("tv_hotkeys") or state.conf.get("tv_media_keys")):
+        self._vol_live = ""
+        if F.P.IS_WIN and (state.conf.get("tv_hotkeys") or state.conf.get("tv_media_keys")
+                           or state.conf.get("tv_volume_keys")):
             QTimer.singleShot(0, self.restart_hotkeys)
         app = QApplication.instance()
         if app is not None:
@@ -694,6 +701,10 @@ class Remote(QObject):
             self._run_ip = new
 
     def _watch_device(self):
+        # the keyboard's volume keys are the TV's only while a TV takes them
+        if F.P.IS_WIN and self.s.conf.get("tv_volume_keys") is not None \
+                and self.volume_keys_live() != getattr(self, "_vol_live", ""):
+            self.restart_hotkeys()
         if self._run is not None and self.s.ip != self._run_ip:
             self._run = None
             F.notify_send(tr("Сцена «") + self._run_name + tr("» остановлена: выбран другой ТВ."))
@@ -850,10 +861,17 @@ class Remote(QObject):
         return str(do)
 
     # --- system-wide TV keys (Windows, opt-in)
-    def restart_hotkeys(self):
-        self.stop_hotkeys()
-        if not F.P.IS_WIN:
-            return
+    def volume_keys_live(self) -> str:
+        """Which of the keyboard's volume keys go to the TV now: "" none, "volume", "all" with mute.
+        Without a TV that would take them they stay the computer's own."""
+        s = self.s
+        if not s.conf.get("tv_volume_keys") or not s.device:
+            return ""
+        if s.remote_ready:
+            return "all"
+        return "volume" if s.online.get(s.device.get("ip")) is True else ""    # Cast volume: no mute
+
+    def hotkey_combos(self) -> list:
         combos = []
         if self.s.conf.get("tv_hotkeys"):
             m = TvHotkeys.CAS
@@ -864,6 +882,18 @@ class Remote(QObject):
         if self.s.conf.get("tv_media_keys"):
             combos += [(0, 0xB3, "play_pause", False), (0, 0xB0, "next", False),
                        (0, 0xB1, "prev", False), (0, 0xB2, "stop", False)]
+        live = self._vol_live = self.volume_keys_live()
+        if live:
+            combos += [(0, 0xAF, "vol_up", True), (0, 0xAE, "vol_down", True)]
+            if live == "all":
+                combos.append((0, 0xAD, "mute", False))
+        return combos
+
+    def restart_hotkeys(self):
+        self.stop_hotkeys()
+        if not F.P.IS_WIN:
+            return
+        combos = self.hotkey_combos()
         if not combos:
             return
         self._hotkeys = TvHotkeys(combos, lambda a: self.s.bridge.call.emit(lambda: self.hotkey(a)))
@@ -885,6 +915,11 @@ class Remote(QObject):
             s.yt_next() if action == "next" else s.yt_prev()
         elif action in ("vol_up", "vol_down") and not s.remote_ready:
             s.set_volume(s.volume + (5 if action == "vol_up" else -5))
+        elif action in ("vol_up", "vol_down"):
+            try:
+                F.ACT.steps(F, s).add(1 if action == "vol_up" else -1)    # one after another: a wheel is fast
+            except F.ACT.Bad:
+                pass                                                      # a stuck key: the rest is dropped
         elif s.remote_ready and action in K:
             s.tv_key(K[action])
 
@@ -896,7 +931,8 @@ class TvHotkeys:
     CAS = MOD_CONTROL | MOD_ALT | MOD_SHIFT
     NAMES = {0x26: "↑", 0x28: "↓", 0x25: "←", 0x27: "→", 0x0D: "Enter", 0x08: "Backspace", 0x24: "Home",
              0x21: "Page Up", 0x22: "Page Down", 0x20: "Space", 0x23: "End", 0xB3: "Play/Pause",
-             0xB0: "Next", 0xB1: "Previous", 0xB2: "Stop"}
+             0xB0: "Next", 0xB1: "Previous", 0xB2: "Stop",
+             0xAF: "Volume Up", 0xAE: "Volume Down", 0xAD: "Mute"}
 
     def __init__(self, combos, on_action):
         self.combos, self.on_action = combos, on_action
@@ -1029,7 +1065,10 @@ def _hotkey_items(m: QMenu, state):
                  "Пробел — пауза; End — без звука. Работает, даже когда панель закрыта."),
                 ("tv_media_keys", "Медиаклавиши клавиатуры управляют ТВ",
                  "Клавиши «Играть/Пауза», «Следующий», «Предыдущий» и «Стоп» на клавиатуре управляют ТВ, "
-                 "а не плеерами на компьютере.")):
+                 "а не плеерами на компьютере."),
+                ("tv_volume_keys", "Клавиши громкости управляют ТВ",
+                 "Клавиши и колесо громкости на клавиатуре меняют громкость ТВ, пока он выбран и отвечает. "
+                 "Громкость компьютера они в это время не меняют. Действует на все подключённые клавиатуры.")):
             a = m.addAction(tr(title), lambda k=key: _toggle_conf(state, k))
             a.setCheckable(True); a.setChecked(bool(state.conf.get(key)))
             a.setToolTip(tr(tip))
