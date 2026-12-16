@@ -21,6 +21,7 @@ enum ShortcutsRU {
             "{c} is taken: {who}.": "{c} уже занято: {who}.",
             "{c} is already set for “{a}”.": "{c} уже назначено на «{a}».",
             "Scene: ": "Сцена: ",
+            "Find TVs": "Найти ТВ",
             "Flingport: cast the current tab": "Flingport: отправить текущую вкладку",
             "macOS: screenshot": "macOS: снимок экрана",
             "macOS: Spotlight": "macOS: Spotlight",

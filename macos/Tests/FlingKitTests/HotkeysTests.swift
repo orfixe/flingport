@@ -98,11 +98,48 @@ import Testing
         catch let f as BridgeActions.Failure { #expect(f.code == "bad_param") }
     }
 
+    @Test func test_error_codes_map_to_http_statuses() {
+        #expect(BridgeActions.Failure("unknown_action", "").http == 400)
+        #expect(BridgeActions.Failure("bad_param", "").http == 400)
+        #expect(BridgeActions.Failure("no_device", "").http == 409)
+        #expect(BridgeActions.Failure("unavailable", "").http == 409)
+        #expect(BridgeActions.Failure("too_fast", "").http == 429)
+        #expect(BridgeActions.withoutTV == ["open_panel", "toggle_panel", "cast_tab"])
+    }
+
+    @Test func test_scene_name_in_any_case_and_empty_lists_stay() throws {
+        let scene = BridgeActions.action("scene")!
+        #expect(try BridgeActions.choice(["name": "movie NIGHT"], for: scene, values: ["Movie night"]) == "Movie night")
+        let launch = BridgeActions.action("launch")!
+        #expect(throws: BridgeActions.Failure.self) {
+            try BridgeActions.choice(["pkg": "COM.EXAMPLE.PLAYER"], for: launch, values: ["com.example.player"])
+        }
+        let l = BridgeActions.list(apps: [], scenes: [])
+        let items = l["actions"] as? [[String: Any]] ?? []
+        for id in ["launch", "scene"] {
+            let p = items.first { $0["id"] as? String == id }?["param"] as? [String: Any]
+            #expect((p?["values"] as? [Any])?.isEmpty == true)
+        }
+    }
+
+    @Test func test_more_than_60_volume_steps_a_second_is_too_fast() {
+        var v = VolumeClicks()
+        let t = Date(timeIntervalSince1970: 1_000_000)
+        var ok = 0
+        for i in 0..<60 where v.allow(now: t.addingTimeInterval(Double(i) * 0.01)) { ok += 1 }
+        #expect(ok == 60)
+        let sixtyFirst = v.allow(now: t.addingTimeInterval(0.7))
+        #expect(!sixtyFirst)
+        let later = v.allow(now: t.addingTimeInterval(1.2))
+        #expect(later)
+    }
+
     @Test func test_volume_clicks_add_up_and_stop_at_30() {
         var v = VolumeClicks()
         v.add(3); v.add(-1)
         #expect(v.pending == 2)
-        #expect(v.take() == 1 && v.take() == 1 && v.take() == nil)
+        let a = v.take(), b = v.take(), c = v.take()
+        #expect(a == 1 && b == 1 && c == nil)
         v.add(25); v.add(25)
         #expect(v.pending == 30)
         v.add(-70)
