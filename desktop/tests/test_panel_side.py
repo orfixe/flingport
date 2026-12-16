@@ -138,6 +138,47 @@ class Side(M.PanelTest):
                 self.assertEqual(p.side.geometry().bottom(), p.geometry().bottom())
                 self.assertGreaterEqual(p.side.height(), p.height())
 
+    def test_the_tv_list_keeps_its_size_in_the_panel(self):
+        """Opened in place of the panel, the TV list was cut to the remote's size: by any change
+        of state (place()), and at once with animations off."""
+        p = self.panel
+        import fling_devices as D
+        for moving in (True, False):
+            with mock.patch.object(F, "motion", lambda: moving), mock.patch.object(F, "PANEL", [p]), \
+                    mock.patch.object(D.DevicePicker, "search", lambda self: None):
+                self._open()
+                QTest.qWait(300)
+                was = p.width()
+                p._picker_toggle()
+                QTest.qWait(500)
+                wide = p.width()
+                self.assertGreaterEqual(wide, 380, moving)
+                self.assertGreater(wide, was, moving)
+                p.state.changed.emit()
+                QTest.qWait(300)
+                self.assertEqual(p.width(), wide, moving)
+                p.close_view()
+                QTest.qWait(500)
+                self.assertEqual(p.width(), was, moving)
+                p.hide()
+
+    def test_a_samsung_that_does_not_answer_is_not_an_empty_panel(self):
+        p, s = self.panel, self.panel.state
+        tv = {"name": "Samsung Q80 (55)", "ip": "192.0.2.30", "model": "QE55Q80", "kind": "samsung"}
+        s.devices, s.device = [tv], tv
+        s.conf["side_window"] = False                     # the menu's rows are out of sight
+        with mock.patch.object(type(s), "remote_ready", property(lambda self: False)):
+            p.sync()
+            self._open()
+            self.assertEqual(p._side, "closed")
+            self.assertTrue(p.r_sv_wait.isVisibleTo(p))
+            self.assertEqual(p.r_sv_state.text(), F.tr(s.sv.status_text()))
+            self.assertTrue(p.r_sv_setup.isVisibleTo(p) and p.r_sv_mirror.isVisibleTo(p))
+            s.conf["compact"] = True                      # the menu is under the remote: its rows once
+            p.sync()
+            self.assertFalse(p.r_sv_wait.isVisibleTo(p))
+        p.hide()
+
 
 if __name__ == "__main__":
     unittest.main()

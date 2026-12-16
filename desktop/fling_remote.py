@@ -73,17 +73,17 @@ EN = [
     # modes
     ("Стрелки", "Arrows"), ("Цифры", "Numbers"), ("Медиа", "Media"),
     ("Нужна отладка (ADB)", "Needs debugging (ADB)"), ("«Подключение…» → шаг 3", "“Connection…” → step 3"),
-    ("Мышь управляет ТВ", "The mouse drives the TV"), ("Alt или Esc — отпустить", "Alt or Esc lets it go"),
-    ("Щёлкните — мышь будет управлять ТВ", "Click to drive the TV with the mouse"),
+    ("Мышь управляет", "The mouse is in control"), ("Alt или Esc — отпустить", "Alt or Esc lets it go"),
+    ("Щёлкните — мышь будет управлять", "Click: the mouse takes control"),
     ("Левая — щелчок, правая — назад, колёсико — прокрутка", "Left clicks, right goes back, the wheel scrolls"),
-    ("Скорость курсора на ТВ", "Pointer speed on the TV"),
+    ("Скорость курсора", "Cursor speed"),
     ("Скорость %s · правый щелчок — изменить", "Speed %s · right-click to change"),
     ("Ведите по панели — стрелки\nЩелчок — OK\nПравая кнопка — Назад",
      "Drag on the pad for arrows\nClick for OK\nRight-click for Back"),
     ("Канал +", "Channel +"), ("Канал −", "Channel −"), ("Источник", "Input"), ("Телегид", "Guide"),
     ("Инфо", "Info"), ("Источник сигнала (HDMI, антенна…)", "Input source (HDMI, antenna…)"),
     ("Телепрограмма", "TV guide"), ("Сведения о передаче", "Programme info"),
-    ("Настройки ТВ", "TV settings"), ("Субтитры", "Subtitles"), ("Звуковая дорожка", "Audio track"),
+    ("Настройки", "Settings"), ("Субтитры", "Subtitles"), ("Звуковая дорожка", "Audio track"),
     ("Предыдущий трек", "Previous track"), ("Следующий трек", "Next track"),
     ("Перемотка назад", "Rewind"), ("Перемотка вперёд", "Fast-forward"),
     ("Пауза / Играть", "Play / Pause"), ("Стоп", "Stop"),
@@ -94,7 +94,7 @@ EN = [
     ("Добавить приложение", "Add an app"), ("Сдвинуть влево", "Move left"), ("Сдвинуть вправо", "Move right"),
     ("Переименовать…", "Rename…"), ("Убрать", "Remove"),
     ("Щелчок — открыть на ТВ, правая кнопка — изменить", "Click to open on the TV, right-click to edit"),
-    ("Открытое на ТВ: ", "Open on the TV: "), ("Приложения на ТВ", "Apps on the TV"),
+    ("Открытое сейчас: ", "Open now: "), ("Приложения", "Apps"),
     ("Нужен ADB — «Подключение…»", "Needs ADB — “Connection…”"), ("Загружаю список…", "Loading the list…"),
     ("Не удалось получить список", "Couldn't get the list"), ("Все приложения уже добавлены", "All apps are already added"),
     ("Указать пакет…", "Enter a package…"), ("Вернуть стандартный набор", "Restore the default set"),
@@ -115,12 +115,12 @@ EN = [
     ("По умолчанию", "Default"), ("Изменить плитки", "Arrange tiles"),
     ("Показывает названия и иконки приложений ТВ.", "Shows the names and icons of the TV's apps."),
     ("Fling Agent", "Fling Agent"),
-    ("Добавить приложение с ТВ", "Add an app from the TV"),
+    ("Добавить приложение", "Add an app"),
     ("Добавить приложения на панель", "Add apps to the panel"), ("Добавить обычный набор", "Add the usual set"),
     ("Все приложения с ТВ уже на плитках", "Every app on the TV has a tile already"),
     # more menu, power, sleep timer
     ("Ещё: сцены, таймер сна, затемнение, включение", "More: scenes, sleep timer, dimming, power"),
-    ("Включить ТВ", "Turn on the TV"), ("Выключить ТВ", "Turn off the TV"),
+    ("Включить", "Turn on"), ("Выключить", "Turn off"),
     ("Таймер сна", "Sleep timer"), ("Отменить таймер", "Cancel the timer"),
     ("Затемнение", "Dimming"), ("Выкл.", "Off"),
     ("Затемняет картинку чёрным слоем поверх неё. Подсветку ТВ это не меняет.",
@@ -165,8 +165,8 @@ EN = [
     ("Название", "Name"), ("Сначала переключиться на ТВ: ", "Switch to this TV first: "),
     ("Добавить шаг", "Add a step"), ("Выше", "Up"), ("Ниже", "Down"), ("Удалить шаг", "Delete step"),
     ("Удалить сцену", "Delete scene"), ("Сохранить", "Save"), ("Запустить", "Run"),
-    ("Открыть приложение", "Open an app"), ("Громкость ТВ…", "TV volume…"), ("Кнопка пульта", "Remote button"),
-    ("Подождать…", "Wait…"), ("Громкость ТВ, % от максимума:", "TV volume, % of the maximum:"),
+    ("Открыть приложение", "Open an app"), ("Громкость…", "Volume…"), ("Кнопка пульта", "Remote button"),
+    ("Подождать…", "Wait…"), ("Громкость, % от максимума:", "Volume, % of the maximum:"),
     ("Подождать, секунд:", "Wait, seconds:"), ("Открыть: ", "Open: "), ("Громкость ТВ: ", "TV volume: "),
     ("Кнопка: ", "Button: "), ("Подождать ", "Wait "), ("Таймер сна: ", "Sleep timer: "),
     ("Добавьте хотя бы один шаг.", "Add at least one step."), ("Дайте сцене название.", "Give the scene a name."),
@@ -175,13 +175,13 @@ EN = [
     ("ТВ ещё не прислал свои приложения", "The TV hasn't sent its apps yet"),
     # scenes for work: what is on the computer goes to the TV, what is on the TV comes back
     ("Готовые сцены", "Ready-made scenes"),
-    ("Вкладка браузера на ТВ", "Browser tab to the TV"), ("Ссылка из буфера на ТВ", "Copied link to the TV"),
-    ("Снимок экрана ТВ", "TV screenshot"), ("Проверка приложения", "App check"),
-    ("Экран ТВ на компьютере", "TV screen on the computer"), ("Конец работы", "End of work"),
-    ("Отправить вкладку браузера", "Cast the browser tab"), ("Отправить скопированную ссылку", "Cast the copied link"),
+    ("Отправить вкладку браузера", "Send the browser tab"), ("Отправить ссылку из буфера", "Send the link from the clipboard"),
+    ("Снимок экрана", "Screenshot"), ("Проверка приложения", "App check"),
+    ("Открыть LIVE", "Open LIVE"), ("Конец работы", "End of work"),
+    ("Отправить вкладку браузера", "Send the browser tab"), ("Отправить скопированную ссылку", "Cast the copied link"),
     ("Отправить ссылку…", "Cast a link…"), ("Напечатать текст…", "Type text…"),
-    ("Сделать снимок экрана ТВ", "Take a TV screenshot"), ("Открыть LIVE (экран ТВ)", "Open LIVE (the TV screen)"),
-    ("Ссылка (http:// или https://):", "Link (http:// or https://):"), ("Текст для ТВ:", "Text for the TV:"),
+    ("Сделать снимок экрана", "Take a screenshot"), ("Открыть LIVE", "Open LIVE"),
+    ("Ссылка (http:// или https://):", "Link (http:// or https://):"), ("Текст:", "Text:"),
     ("Сколько раз нажать:", "How many presses:"),
     ("Отправить: ", "Cast: "), ("Напечатать: ", "Type: "), ("Снимок экрана ТВ в «Изображения»", "TV screenshot to Pictures"),
     ("Ссылка должна начинаться с http:// или https://.", "The link must start with http:// or https://."),
@@ -821,9 +821,9 @@ class Remote(QObject):
     def step_text(self, st: dict) -> str:
         do = st.get("do")
         if do == "wake":
-            return tr("Включить ТВ")
+            return tr("Включить")
         if do == "off":
-            return tr("Выключить ТВ")
+            return tr("Выключить")
         if do == "app":
             return tr("Открыть: ") + (st.get("name") or st.get("pkg") or st.get("link") or "?")
         if do == "volume":
@@ -842,7 +842,7 @@ class Remote(QObject):
         if do == "shot":
             return tr("Снимок экрана ТВ в «Изображения»")
         if do == "live":
-            return tr("Открыть LIVE (экран ТВ)")
+            return tr("Открыть LIVE")
         if do == "wait":
             return tr(f"Подождать {step_num(st, 's', 1, 0, 600)} с")
         if do == "sleep":
@@ -950,7 +950,7 @@ SCENE_KEYS = (("home", "Домой"), ("back", "Назад"), ("ok", "OK"),
               ("up", "Вверх"), ("down", "Вниз"), ("left", "Влево"), ("right", "Вправо"),
               ("play_pause", "Пауза / Играть"), ("stop", "Стоп"), ("next", "Следующее"), ("prev", "Предыдущее"),
               ("vol_up", "Громче"), ("vol_down", "Тише"), ("mute", "Без звука"),
-              ("captions", "Субтитры"), ("info", "Сведения"), ("input", "Источник"), ("settings", "Настройки ТВ"))
+              ("captions", "Субтитры"), ("info", "Сведения"), ("input", "Источник"), ("settings", "Настройки"))
 
 
 SCENE_LINK_MAX = 2000
@@ -979,11 +979,11 @@ def scene_templates(state) -> list[dict]:
         check.append({"do": "app", **{k: app[k] for k in ("name", "link", "pkg") if app.get(k)}})
     check += [{"do": "wait", "s": 5}, {"do": "shot"}]
     return [
-        {"name": tr("Вкладка браузера на ТВ"), "steps": [{"do": "wake"}, {"do": "cast_tab"}, {"do": "volume", "pct": 15}]},
-        {"name": tr("Ссылка из буфера на ТВ"), "steps": [{"do": "wake"}, {"do": "cast_clip"}]},
-        {"name": tr("Снимок экрана ТВ"), "steps": [{"do": "shot"}]},
+        {"name": tr("Отправить вкладку браузера"), "steps": [{"do": "wake"}, {"do": "cast_tab"}, {"do": "volume", "pct": 15}]},
+        {"name": tr("Отправить ссылку из буфера"), "steps": [{"do": "wake"}, {"do": "cast_clip"}]},
+        {"name": tr("Снимок экрана"), "steps": [{"do": "shot"}]},
         {"name": tr("Проверка приложения"), "steps": check},
-        {"name": tr("Экран ТВ на компьютере"), "steps": [{"do": "wake"}, {"do": "live"}]},
+        {"name": tr("Открыть LIVE"), "steps": [{"do": "wake"}, {"do": "live"}]},
         {"name": tr("Конец работы"), "steps": [{"do": "key", "key": "home"}, {"do": "wait", "s": 1}, {"do": "off"}]},
     ]
 
@@ -1014,8 +1014,8 @@ def fill_more_menu(m: QMenu, state, panel, tray=False):
         a.setChecked(rx.dim_level == pct)
     if not tray:
         m.addSeparator()
-        m.addAction(tr("Включить ТВ"), rx.tv_on)
-        m.addAction(tr("Выключить ТВ"), rx.tv_off)
+        m.addAction(tr("Включить"), rx.tv_on)
+        m.addAction(tr("Выключить"), rx.tv_off)
     if F.P.IS_WIN:
         m.addSeparator()
         _hotkey_items(m, state)
@@ -1393,7 +1393,7 @@ class AppGrid(QWidget):
         plus.setIcon(icon("plus", 12, F.T.on_tonal))
         plus.setIconSize(QSize(12, 12))
         plus.setFixedHeight(self.tile_h)
-        plus.setToolTip(tr("Добавить приложение с ТВ"))
+        plus.setToolTip(tr("Добавить приложение"))
         plus.clicked.disconnect()
         plus.clicked.connect(lambda: self._add_menu(plus.mapToGlobal(plus.rect().bottomLeft())))
         self.plus = plus
@@ -1618,7 +1618,7 @@ class AppGrid(QWidget):
             m.addSeparator()
 
         if s.tv_app and s.tv_app not in have and s.tv_app not in _HIDDEN:
-            a = m.addAction(tr("Открытое на ТВ: ") + (TI.label(s.tv_app) or label_for(s.tv_app)),
+            a = m.addAction(tr("Открытое сейчас: ") + (TI.label(s.tv_app) or label_for(s.tv_app)),
                             lambda p=s.tv_app: self._add({"name": label_for(p), "pkg": p}))
             a.setEnabled(not full)
             m.addSeparator()
@@ -1852,7 +1852,7 @@ class MousePad(QWidget):
     def _speed_menu(self, at):
         cur = float(self.s.conf.get("pc_mouse_speed", 1.0))
         m = QMenu(self)
-        m.addSection(F.tr("Скорость курсора на ТВ"))
+        m.addSection(F.tr("Скорость курсора"))
         for v in self.SPEEDS:
             a = m.addAction(f"{v:g}×".replace(".", ","), lambda v=v: self._set_speed(v))
             a.setCheckable(True); a.setChecked(abs(v - cur) < 1e-6)
@@ -1885,10 +1885,10 @@ class MousePad(QWidget):
         if not self.s.adb_ok():
             lines = (F.tr("Нужна отладка (ADB)"), F.tr("«Подключение…» → шаг 3"))
         elif self.captured:
-            lines = (F.tr("Мышь управляет ТВ"), F.tr("Alt или Esc — отпустить"))
+            lines = (F.tr("Мышь управляет"), F.tr("Alt или Esc — отпустить"))
         else:
             sp = float(self.s.conf.get("pc_mouse_speed", 1.0))
-            lines = (F.tr("Щёлкните — мышь будет управлять ТВ"),
+            lines = (F.tr("Щёлкните — мышь будет управлять"),
                      F.tr("Левая — щелчок, правая — назад, колёсико — прокрутка") + "\n"
                      + F.tr("Скорость %s · правый щелчок — изменить") % f"{sp:g}×".replace(".", ","))
         p.setPen(T.accent if self.captured else T.fg)
@@ -2045,7 +2045,7 @@ class ModeStack(QWidget):
         for title, tip, name in (("Источник", "Источник сигнала (HDMI, антенна…)", "input"),
                                  ("Телегид", "Телепрограмма", "guide"),
                                  ("Инфо", "Сведения о передаче", "info"),
-                                 ("Настройки", "Настройки ТВ", "settings")):
+                                 ("Настройки", "Настройки", "settings")):
             fn.addWidget(_text_key(title, tip, key(name), w=96, h=30))
         row.addLayout(fn)
         row.addStretch(1)
@@ -2241,7 +2241,7 @@ class SceneEditor(QWidget):
 
     def _fill_add(self, m: QMenu):
         m.clear()
-        m.addAction(tr("Включить ТВ"), lambda: self._insert({"do": "wake"}))
+        m.addAction(tr("Включить"), lambda: self._insert({"do": "wake"}))
         am = m.addMenu(tr("Открыть приложение"))
         seen = set()
         for a in fav_apps(self.s) + catalog():
@@ -2251,7 +2251,7 @@ class SceneEditor(QWidget):
             seen.add(k)
             am.addAction(a.get("name") or label_for(a.get("pkg") or ""),
                          lambda a=a: self._insert({"do": "app", **{x: a[x] for x in ("name", "link", "pkg") if a.get(x)}}))
-        m.addAction(tr("Громкость ТВ…"), self._ask_volume)
+        m.addAction(tr("Громкость…"), self._ask_volume)
         km = m.addMenu(tr("Кнопка пульта"))
         for k, title in SCENE_KEYS:
             km.addAction(tr(title), lambda k=k: self._ask_key(k))
@@ -2260,17 +2260,17 @@ class SceneEditor(QWidget):
         m.addAction(tr("Отправить скопированную ссылку"), lambda: self._insert({"do": "cast_clip"}))
         m.addAction(tr("Отправить ссылку…"), self._ask_url)
         m.addAction(tr("Напечатать текст…"), self._ask_text)
-        m.addAction(tr("Сделать снимок экрана ТВ"), lambda: self._insert({"do": "shot"}))
-        m.addAction(tr("Открыть LIVE (экран ТВ)"), lambda: self._insert({"do": "live"}))
+        m.addAction(tr("Сделать снимок экрана"), lambda: self._insert({"do": "shot"}))
+        m.addAction(tr("Открыть LIVE"), lambda: self._insert({"do": "live"}))
         m.addSeparator()
         m.addAction(tr("Подождать…"), self._ask_wait)
         tm = m.addMenu(tr("Таймер сна"))
         for mins in SLEEP_CHOICES:
             tm.addAction(tr(f"{mins} мин"), lambda n=mins: self._insert({"do": "sleep", "min": n}))
-        m.addAction(tr("Выключить ТВ"), lambda: self._insert({"do": "off"}))
+        m.addAction(tr("Выключить"), lambda: self._insert({"do": "off"}))
 
     def _ask_volume(self):
-        n, ok = QInputDialog.getInt(self, tr("Flingport — сцена"), tr("Громкость ТВ, % от максимума:"), 20, 0, 100, 5)
+        n, ok = QInputDialog.getInt(self, tr("Flingport — сцена"), tr("Громкость, % от максимума:"), 20, 0, 100, 5)
         if ok:
             self._insert({"do": "volume", "pct": n})
 
@@ -2296,7 +2296,7 @@ class SceneEditor(QWidget):
         self._insert({"do": "cast", "url": url})
 
     def _ask_text(self):
-        text, ok = QInputDialog.getText(self, tr("Flingport — сцена"), tr("Текст для ТВ:"))
+        text, ok = QInputDialog.getText(self, tr("Flingport — сцена"), tr("Текст:"))
         if ok and text:
             self._insert({"do": "text", "text": text[:500]})
 

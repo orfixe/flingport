@@ -548,7 +548,7 @@ PHRASES = [
     ("Видео, музыка или фото…", "Videos, music or photos…"), ("Целая папка…", "A whole folder…"),
     ("Слайд-шоу из папки с фото…", "Slideshow from a photo folder…"),
     ("Недавнее", "Recent"), ("Очистить недавнее", "Clear recent"),
-    ("Выберите файлы для ТВ", "Choose files for the TV"), ("Выберите папку для ТВ", "Choose a folder for the TV"),
+    ("Выберите файлы", "Choose files"), ("Выберите папку", "Choose a folder"),
     ("Выберите папку с фото", "Choose a folder with photos"),
     ("Видео, музыка, фото и плейлисты", "Videos, music, photos and playlists"),
     ("Все файлы", "All files"), ("Субтитры (*.srt *.vtt *.ass *.ssa)", "Subtitles (*.srt *.vtt *.ass *.ssa)"),
@@ -815,13 +815,13 @@ class Media(QObject):
         from PyQt6.QtWidgets import QFileDialog
         if folder:
             d = QFileDialog.getExistingDirectory(
-                parent, F.tr("Выберите папку с фото" if slideshow else "Выберите папку для ТВ"),
+                parent, F.tr("Выберите папку с фото" if slideshow else "Выберите папку"),
                 self.conf.get("media_dir") or os.path.expanduser("~"))
             paths = [d] if d else []
         else:
             exts = " ".join(f"*.{e}" for e in sorted(VIDEO | AUDIO | IMAGE | IMAGE_CONVERT | TV_PLAYER | PLAYLIST | SUBS))
             paths, _ = QFileDialog.getOpenFileNames(
-                parent, F.tr("Выберите файлы для ТВ"), self.conf.get("media_dir") or os.path.expanduser("~"),
+                parent, F.tr("Выберите файлы"), self.conf.get("media_dir") or os.path.expanduser("~"),
                 f"{F.tr('Видео, музыка, фото и плейлисты')} ({exts});;{F.tr('Все файлы')} (*)")
         if not paths:
             return

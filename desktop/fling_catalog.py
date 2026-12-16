@@ -1022,7 +1022,7 @@ def _adb(ip: str, args: list[str], timeout: int = 20):
 
 
 def _adb_ready(ip: str) -> str | None:
-    return K._F._adb_ready_error(ip, "Установка на ТВ")
+    return K._F._adb_ready_error(ip, "Установка")
 
 
 # Tests replace these with fakes (no real TV is touched).
@@ -1400,7 +1400,7 @@ EN_PHRASES = [
     ("ТВ не удалил приложение", "the TV didn't remove the app"),
     ("телевизор не выбран", "no TV selected"),
     ("нет ответа", "no answer"),
-    ("Установка на ТВ", "Installing on the TV"),
+    ("Установка", "Installing"),
 ]
 
 
