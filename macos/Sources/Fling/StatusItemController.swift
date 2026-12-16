@@ -78,6 +78,10 @@ final class StatusItemController: NSObject {
             guard let self, !self.popover.isShown, let button = self.statusItem.button else { return }
             self.togglePopover(button)
         }
+        PortServices.shared.togglePanel = { [weak self] in
+            guard let self, let button = self.statusItem.button else { return }
+            self.togglePopover(button)
+        }
         // Port: Samsung TVs (Smart View) join the TV list and the remote (FlingKit/Samsung/)
         state.enableSamsung()
         // Port: LG webOS, Roku, Philips and Panasonic TVs over their own network remotes (FlingKit/NetTV/)

@@ -21,6 +21,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                              prober: TabProber())
         controller = StatusItemController(state: state)
         shortcuts = GlobalShortcuts(state: state)
+        HotkeyCenter.shared.apply()          // port: Settings → Shortcuts (HotkeyCenter.swift)
         // Port: extension bridge, ⌃⌥⌘C, file queue, notifications, Settings (PortServices.swift)
         PortServices.shared.start(state: state)
         ADBGlue.install(state: state)       // port: ADB (ADBView.swift)
