@@ -27,9 +27,9 @@ enum LayoutRU {
         "Rounded": "Скруглённые",
         "Square": "Квадрат",
         "Not needed": "Не нужно",
-        "Don't offer pairing for this TV. You can pair later: “Pair with TV…” in the TVs menu below.":
-            "Не предлагать связь с этим ТВ. Связать можно позже: «Связать с ТВ…» в меню ТВ внизу.",
-        "Pair with TV…": "Связать с ТВ…",
+        "Don't offer pairing for this TV. You can pair later: “Pair…” in the TVs menu below.":
+            "Не предлагать связь с этим ТВ. Связать можно позже: «Связать…» в меню ТВ внизу.",
+        "Pair…": "Связать…",
         "Blocks": "Блоки",
         "Now playing and casting": "Что играет и трансляция",
         "On the TV": "На телевизоре",

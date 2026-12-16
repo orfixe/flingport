@@ -22,18 +22,18 @@ struct PanelHeader: View {
                     .foregroundStyle(screen.running == .screen ? Color.white : Color.primary)
             }
             .buttonStyle(.plain)
-            .help(tr(screen.running == .screen ? "Close the TV screen" : "TV screen in its own window"))
+            .help(tr(screen.running == .screen ? "Close the screen" : "Screen in its own window"))
             icon(screen.running == .mouseOnly ? "cursorarrow.motionlines.click" : "cursorarrow.motionlines",
-                 screen.running == .mouseOnly ? "Close the mouse on the TV" : "Mouse on the TV, no picture") {
+                 screen.running == .mouseOnly ? "Close the mouse" : "Mouse only, no picture") {
                 Live.toggle(.mouseOnly, state)
             }
             Spacer(minLength: 4)
             Menu {
                 Button(tr("Cast clipboard URL")) { Task { await PortServices.shared.castClipboard() } }
-                Button(tr("Files from this Mac to the TV…")) { PortServices.shared.pickFiles() }
+                Button(tr("Send files…")) { PortServices.shared.pickFiles() }
                 Button(tr("Photo slideshow…")) { PortServices.shared.pickFiles(slideshow: true) }
                 Divider()
-                Button(tr("Connect TV…")) { ConnectWindowController.shared.show(state: state) }
+                Button(tr("Connection…")) { ConnectWindowController.shared.show(state: state) }
                 Button(tr("Tools…")) { ToolsWindowController.shared.show(state: state) }
                 Divider()
                 Button(tr("Quit Flingport")) { NSApp.terminate(nil) }
@@ -56,7 +56,7 @@ struct PanelHeader: View {
     }
 }
 
-/// Port: "Connect TV…" (the PC's window of that name): ADB to the TV and the TV screen's options,
+/// Port: "Connection…" (the PC's window "Connect TV"): ADB to the TV and the TV screen's options,
 /// out of the panel.
 @MainActor
 final class ConnectWindowController: NSObject, NSWindowDelegate {

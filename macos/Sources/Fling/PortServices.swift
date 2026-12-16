@@ -84,7 +84,11 @@ final class PortServices: ObservableObject {
         queue.observe(st)
         guard let title = detector.feed(device: state.selectedDevice?.ip, status: st) else { return }
         guard settings.notifyTrack, !isPanelShown(), !queue.quietTrack else { return }
-        Notifier.shared.post(String(format: tr("Now on TV: %@"), title))
+        // port (as on the PC): title, channel / app, cover or the app's icon (TrackNotice.swift)
+        let np = ADBGlue.shared.nowPlaying
+        let package = state.tvCurrentApp ?? np.package ?? ""
+        Notifier.shared.post(TrackNotice.make(title: title, adb: np, appName: HelperGlue.shared.label(package),
+                                              appIcon: HelperGlue.shared.iconURL(package), tab: state.tab))
     }
 
     /// The panel's own poll runs only while it is open or something casts; this one covers
@@ -174,7 +178,7 @@ final class PortServices: ObservableObject {
         p.canChooseFiles = !slideshow
         p.allowsMultipleSelection = !slideshow
         p.message = tr(slideshow ? "Choose a folder with photos" : "Choose videos, music, photos, playlists or folders")
-        p.prompt = tr("Play on TV")
+        p.prompt = tr("Show")
         if let dir = settings.mediaDir { p.directoryURL = URL(fileURLWithPath: dir) }
         NSApp.activate(ignoringOtherApps: true)
         guard p.runModal() == .OK, !p.urls.isEmpty else { return }

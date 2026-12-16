@@ -94,7 +94,17 @@ struct PanelLayoutTests {
         let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
         let panel = CGRect(x: 200, y: 300, width: 316, height: 560)
         let side = PanelGeometry.sideFrame(panel: panel, screen: screen)
-        #expect(side == CGRect(x: 524, y: 300, width: 356, height: 560))
+        #expect(side == CGRect(x: 524, y: 300, width: 318, height: 560))
+    }
+
+    @Test func test_second_window_is_as_wide_as_the_remote_but_not_under_318() {
+        #expect(PanelGeometry.sideWidth(keys: "s") == 318)       // 280 would not hold the theme / language row
+        #expect(PanelGeometry.sideWidth(keys: "m") == 318)
+        #expect(PanelGeometry.sideWidth(keys: "l") == 384)       // the remote's own width
+        let screen = CGRect(x: 0, y: 0, width: 1440, height: 900)
+        let panel = CGRect(x: 200, y: 300, width: 384, height: 560)
+        let side = PanelGeometry.sideFrame(panel: panel, screen: screen, width: PanelGeometry.sideWidth(keys: "l"))
+        #expect(side.width == panel.width && side.maxY == panel.maxY && side.minY == panel.minY)   // edges level
     }
 
     @Test func test_second_window_goes_left_at_the_right_edge() {
