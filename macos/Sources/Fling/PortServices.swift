@@ -29,6 +29,8 @@ final class PortServices: ObservableObject {
     /// Set by StatusItemController.
     var isPanelShown: () -> Bool = { false }
     var openPanel: () -> Void = {}
+    /// Port (protocol 2 `toggle_panel`): opens the panel, or closes it when open.
+    var togglePanel: () -> Void = {}
 
     /// The active tab of the browser the extension last reported (Firefox, Edge… too).
     @Published private(set) var browserTab: BrowserTab?
@@ -212,10 +214,13 @@ final class PortServices: ObservableObject {
     var bridgeRunning: Bool { bridge != nil && bridge?.error == nil }
 
     /// Requests from the extension → actions, then the app's state as JSON (fling_app.py bridge_handler).
-    func bridgeRequest(_ path: String, _ body: [String: Any]) async throws -> [String: Any] {
+    func bridgeRequest(_ path: String, _ body: [String: Any], shortcut: Bool = false) async throws -> [String: Any] {
         guard let state else { throw BridgeError("starting") }
-        if !settings.extensionSeen { settings.extensionSeen = true }
+        if !shortcut, !settings.extensionSeen { settings.extensionSeen = true }   // port: a key press isn't the extension
         if path == "/v1/ping" || path == "/v1/status" { return snapshot() }
+        if path == "/v1/actions" {        // port: protocol 2 (BridgeActions.swift), as on the PC
+            return BridgeActions.list(apps: actionApps, scenes: RemoteExtrasController.of(state).scenes.map(\.name))
+        }
         if path == "/v1/tab" {
             let url = String((body["url"] as? String ?? "").prefix(4096))
             if MediaFiles.isWeb(url) {
@@ -248,7 +253,8 @@ final class PortServices: ObservableObject {
             snap["casting"] = true
             snap["error"] = NSNull()
             return snap
-        case "play_pause": Task { await state.togglePlayPause() }
+        case "play_pause":
+            if state.panel == .casting { Task { await state.togglePlayPause() } } else { key(85) }
         case "seek":
             let s = Int(max(-3600, min(3600, number("seconds") ?? Double(AppState.seekStep))))
             Task { await state.seek(by: s) }
@@ -257,18 +263,47 @@ final class PortServices: ObservableObject {
             Task { await state.stopCasting() }
         case "next": queue.next()
         case "prev": queue.previous()
-        case "volume": state.setVolume(Int(number("level") ?? Double(state.volume)))
+        case "volume":
+            if body["level"] != nil { state.setVolume(try BridgeActions.int(body, for: BridgeActions.action("volume")!)) }
         case "key":
             guard let code = Self.keys[body["key"] as? String ?? ""] else {
-                throw BridgeError("unknown key \(body["key"] ?? "")")
+                throw BridgeActions.Failure("bad_param", "unknown key \(body["key"] ?? "")")
             }
-            Task { await state.pressTVKey(code) }
+            key(code)
         case "launch":
-            let name = (body["app"] as? String ?? "").lowercased()
-            guard let app = TVApp.catalog.first(where: { $0.name.lowercased() == name }) else {
-                throw BridgeError("unknown app")
+            if let name = (body["app"] as? String)?.lowercased() {      // the extension's older form
+                guard let app = TVApp.catalog.first(where: { $0.name.lowercased() == name }) else {
+                    throw BridgeActions.Failure("bad_param", "unknown app")
+                }
+                Task { await state.launchTVApp(app) }
+            } else {
+                let extras = RemoteExtrasController.of(state)
+                let pkg = try BridgeActions.choice(body, for: BridgeActions.action("launch")!,
+                                                   values: actionApps.map(\.pkg))
+                if let app = extras.favorites.first(where: { $0.package == pkg }) { Task { await extras.launch(app) } }
             }
-            Task { await state.launchTVApp(app) }
+        // port (protocol 2): every remote key as its own action, the TV's power, the panel
+        case "up", "down", "left", "right", "ok", "back", "home", "mute", "power": key(Self.keys[action]!)
+        case "settings": key(TVKey.settings)
+        case "rewind", "ffwd":
+            if state.panel == .casting { Task { await state.seek(by: action == "ffwd" ? AppState.seekStep : -AppState.seekStep) } }
+            else { key(Self.keys[action]!) }
+        case "vol_up", "vol_down": volumeStep(action == "vol_up" ? 1 : -1)
+        case "volume_step": volumeStep(try BridgeActions.int(body, for: BridgeActions.action("volume_step")!))
+        case "tv_on": Task { _ = await RemoteExtrasController.of(state).turnOn() }
+        case "tv_off": Task { _ = await RemoteExtrasController.of(state).turnOff() }
+        case "sleep_timer":
+            let m = try BridgeActions.int(body, for: BridgeActions.action("sleep_timer")!)
+            RemoteExtrasController.of(state).setSleep(minutes: m == 0 ? nil : m)
+        case "scene":
+            let extras = RemoteExtrasController.of(state)
+            let name = try BridgeActions.choice(body, for: BridgeActions.action("scene")!, values: extras.scenes.map(\.name))
+            if let scene = extras.scenes.first(where: { $0.name == name }) { extras.run(scene) }
+        case "dim":
+            let level = try BridgeActions.int(body, for: BridgeActions.action("dim")!)
+            Task { await HelperGlue.shared.setDim(min(level, 80)) }      // Fling Agent dims up to 80 %
+        case "toggle_panel": togglePanel()
+        case "cast_tab": Task { await castFrontTab() }
         case "text": Task { await state.sendTVText(String((body["text"] as? String ?? "").prefix(500))) }
         case "wake": Task { await state.wakeTV() }
         case "select_device":
@@ -282,9 +317,44 @@ final class PortServices: ObservableObject {
             openPanel()
             Task { await state.startTVPairing() }
         default:
-            throw BridgeError("unknown action \(action)")
+            throw BridgeActions.Failure("unknown_action", "unknown action \(action)")
         }
-        return snapshot()
+        var snap = snapshot()
+        if let a = BridgeActions.action(action) { snap["message"] = Lang.isRussian ? a.ru : a.en }   // protocol 2
+        return snap
+    }
+
+    /// Port: a remote key, as the panel's own buttons send it.
+    private func key(_ code: Int32) {
+        guard let state else { return }
+        Task { await state.pressTVKey(code) }
+    }
+
+    /// The panel's app tiles that have a package (what `launch` can open).
+    var actionApps: [(pkg: String, name: String)] {
+        guard let state else { return [] }
+        return RemoteExtrasController.of(state).favorites.filter { !$0.package.isEmpty }.map { ($0.package, $0.name) }
+    }
+
+    /// Port (protocol 2, as on the PC): `volume_step` clicks. With the remote: one TV volume key a click;
+    /// else Cast, 2 points a click. Clicks add up, at most 30 one way wait.
+    private var volumeClicks = VolumeClicks()
+    private var volumeWorker: Task<Void, Never>?
+
+    func volumeStep(_ delta: Int) {
+        volumeClicks.add(delta)
+        guard volumeWorker == nil else { return }
+        volumeWorker = Task { [weak self] in
+            while let self, let state = self.state, let one = self.volumeClicks.take() {
+                if state.tvPaired || state.isSamsungSelected {
+                    await state.pressTVKey(one > 0 ? 24 : 25)
+                    try? await Task.sleep(for: .milliseconds(90))
+                } else {
+                    state.setVolume(state.volume + 2 * one)
+                }
+            }
+            self?.volumeWorker = nil
+        }
     }
 
     /// Android key codes by the extension's names (fling_app.py KEY).
@@ -326,6 +396,8 @@ final class PortServices: ObservableObject {
                       "elapsed": opt(st.elapsed), "duration": opt(st.duration),
                       "subtitle": opt(queue.isLive ? queue.positionLabel : nil)] as [String: Any],
             "volume": state.volume,
+            "muted": opt(state.tvVolume?.muted ?? (st.hasMedia ? st.muted : nil)),
+            "protocol": BridgeActions.proto, "features": BridgeActions.features,
             "motion": Motion.shared.on,   // the extension's popup follows
             "remote": ["paired": state.tvPaired, "on": opt(state.tvIsOn),
                        "app": opt(state.tvCurrentApp.map(TVApp.displayName(forPackage:)))] as [String: Any],

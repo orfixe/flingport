@@ -97,7 +97,7 @@ public enum BridgeHTTP {
             return .preflight(origin: origin)
         case "GET":
             guard ok else { return .reply(code: 403, json: ["error": "origin not allowed"], origin: nil) }
-            guard ["/v1/ping", "/v1/status"].contains(r.path) else {
+            guard ["/v1/ping", "/v1/status", "/v1/actions"].contains(r.path) else {
                 return .reply(code: 404, json: ["error": "not found"], origin: origin)
             }
             return .dispatch(path: r.path, body: Data(), origin: origin)
@@ -226,6 +226,10 @@ public final class BrowserBridge: @unchecked Sendable {
                 do {
                     let result = try await handler(path, obj)
                     box.reply(BridgeHTTP.response(code: 200, body: BridgeHTTP.json(result), origin: origin))
+                } catch let f as BridgeActions.Failure {
+                    // port (protocol 2): a bad request is the client's, not a crash here
+                    box.reply(BridgeHTTP.response(code: 400, body: BridgeHTTP.json(["ok": false, "error": f.description,
+                                                                                    "code": f.code]), origin: origin))
                 } catch {
                     box.reply(BridgeHTTP.response(code: 500, body: BridgeHTTP.json(["ok": false, "error": "\(error)"]),
                                                   origin: origin))

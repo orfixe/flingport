@@ -67,6 +67,7 @@ func tr<S: StringProtocol>(_ s: S) -> String {
         RUCasting.exact,
         GuardL10n.ru,
         GuardL10n.ru,
+        ShortcutsRU.exact,     // port: ShortcutsL10n.swift
     ]
     let patternTables: [[(NSRegularExpression, String)]] = [
         RU.patterns,
