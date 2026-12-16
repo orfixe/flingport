@@ -125,6 +125,25 @@ class Actions(M.PanelTest):
         with self.assertRaises(ACT.Bad):
             cli("do", "install-apk")
 
+    def test_the_keyboards_volume_keys_only_while_a_tv_takes_them(self):
+        rx, s = F.R.controller(self.s), self.s
+        vks = lambda: sorted(vk for _, vk, _, _ in rx.hotkey_combos() if vk in (0xAD, 0xAE, 0xAF))   # noqa: E731
+        self.assertEqual(vks(), [])                               # off unless switched on
+        s.conf["tv_volume_keys"] = True
+        self.assertEqual(vks(), [0xAD, 0xAE, 0xAF])
+        self.ready = False                                        # Cast only: volume, no mute
+        s.online[TV["ip"]] = True
+        self.assertEqual(vks(), [0xAE, 0xAF])
+        s.online[TV["ip"]] = False                                # does not answer: the computer's keys again
+        self.assertEqual(vks(), [])
+        self.ready, s.device = True, None
+        self.assertEqual(vks(), [])
+        s.device = TV
+        for _ in range(3):
+            rx.hotkey("vol_up")
+        QTest.qWait(ACT.KEY_GAP_MS * 5)
+        self.assertEqual(self.keys, [F.KEY["vol_up"]] * 3)
+
     def test_over_http_a_wrong_request_is_400_with_its_reason(self):
         br = B.BrowserBridge(self.do, lambda f: f(), port=0)
         self.assertTrue(br.start())
