@@ -39,11 +39,11 @@ PHRASES = [
     ("Убрать из списка", "Remove from the list"),
     ("Добавить по IP", "Add by IP"),
     ("Добавить", "Add"),
-    ("IP-адрес ТВ, например 192.168.1.50", "TV's IP address, e.g. 192.168.1.50"),
+    ("IP-адрес, например 192.168.1.50", "IP address, for example 192.168.1.50"),
     ("IP-адрес есть на ТВ: Настройки → Сеть.", "The TV shows its IP address in Settings → Network."),
     ("Проверяю {ip}…", "Checking {ip}…"),
     ("Найдено: {n}", "Found: {n}"),
-    ("Выбрать ТВ…", "Choose TV…"),
+    ("Выбрать…", "Choose…"),
     ("через Tailscale", "via Tailscale"),
 ]
 
@@ -363,7 +363,7 @@ class DevicePicker(QWidget):
         ar = QHBoxLayout()
         ar.setSpacing(8)
         self.ip = QLineEdit()
-        self.ip.setPlaceholderText("IP-адрес ТВ, например 192.168.1.50")
+        self.ip.setPlaceholderText("IP-адрес, например 192.168.1.50")
         self.ip.setFont(F.font(12))
         self.ip.setFixedHeight(30)
         self.ip.setStyleSheet(F.field_css())

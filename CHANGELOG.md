@@ -13,13 +13,15 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 Checked on pictures drawn off screen and by the tests. Not tried: a real Windows shutdown, a real TV, the notice on a real desktop.
 
 ### Changed
-- PC: keys and menu rows no longer repeat "TV" where the place already says it: "Pair" (was "Pair with TV"), "Connection…" (was "Connect TV…"), "Send files…" (was "Files from this computer to the TV…"), "Type text" in the typing field, "Install" / "Open" / "Remove" in the Catalog, "Add by IP…", "Find on the network…", "Check". Messages, the guide and the README name them the new way. The browser extension's remote follows: "Pair", "Turn on", "Power", "Type text".
+- PC: keys and menu rows no longer repeat "TV" where the place already says it: "Pair" (was "Pair with TV"), "Connection…" (was "Connect TV…"), "Send files…" (was "Files from this computer to the TV…"), "Type text" in the typing field, "Install" / "Open" / "Remove" in the Catalog, "Add by IP…", "Find on the network…", "Check", and the same for the rest: "Settings", "Screen", "Volume…", "Take a screenshot", "Power", "Turn on" / "Turn off" (also as steps of a scene), "Reboot…", "Info", "Clean-up…", "Install an APK", "Add an app", "Cursor". The keyboard line says "Keyboard is the remote". The word stays in sentences that need it ("The TV doesn't answer") and in window titles. Messages, the guide and the README name them the new way. The browser extension's remote follows: "Pair", "Turn on", "Power", "Type text".
 - PC: the notice about another video names the video on top, with its channel, the app and the TV under it, and shows the video's cover or the playing app's icon from the TV instead of Flingport's icon.
 - PC: Settings → Appearance previews the panel as it is now (the remote), not the one-window panel of before 0.12.0.
 
 ### Fixed
 - PC: "adb.exe - Application Error 0xc0000142" at Windows shutdown. While Windows closes the session Flingport starts no adb, scrcpy or catt (it used to stop its adb server and remove a port forward right then), and a helper that cannot start reports it by its exit code, without a system error window.
 - PC: the second window is as wide and as tall as the remote beside it, with both edges level (it was always 356 px wide and as tall as its cards). It is taller only when its cards need more; with the smallest keys it is 318 px, the least its theme and language row fits in.
+- PC: the TV list opened from "Select" was cut on the right and at the bottom. Any change of state gave the panel the remote's size back while the list was open, and with animations off Qt did the same at once. The list keeps its size until it is closed.
+- PC: a Samsung, LG or Roku TV that does not answer yet left the panel with only its last line when the second window was hidden. The panel says what the TV waits for and has "Connection…" and "Mirror screen".
 - PC: the keyboard line of the panel was cut with the small and medium keys. It shows the longest wording that fits; the whole one is in the tooltip.
 - PC: in the TV list a long line lost "via Tailscale" without a mark. The model and then the address go first; what does not fit ends in "…".
 - PC: with a TV not paired yet, "Not needed" looked like the main key and "Pair" like a link. It is the other way round now.

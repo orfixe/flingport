@@ -96,7 +96,7 @@ PHRASES = [
      "Flingport runs in the notification area and opens with a click or Win+Shift+C."),
     ("Flingport работает в трее, открывается по клику.", "Flingport runs in the tray and opens with a click."),
     ("Компактная панель", "Compact panel"),
-    ("Уведомлять о связи с ТВ", "Notify about the TV link"),
+    ("Уведомлять о связи", "Notify about the connection"),
     ("Когда выбранный ТВ перестал отвечать или вернулся.", "When the chosen TV stops answering or comes back."),
     ("Отправка вкладок браузера", "Casting browser tabs"),
     ("Кнопка «Отправить эту вкладку» и подсказка про расширение для Chrome и Edge.",
@@ -109,7 +109,7 @@ PHRASES = [
     ("ТВ не выбран", "No TV selected"),
     ("пульт связан", "remote paired"), ("пульт не связан", "remote not paired"),
     ("ADB подключён", "ADB connected"),
-    ("Клавиатура управляет ТВ", "The keyboard controls the TV"),
+    ("Клавиатура как пульт", "Keyboard as the remote"),
     ("Fling Agent не установлен: «Установить» в панели, под приложениями",
      "Fling Agent isn't installed: “Install” in the panel, under the apps"),
     ("Fling Agent: проверяю…", "Fling Agent: checking…"),
@@ -1444,7 +1444,7 @@ class SettingsWindow(QWidget):
             F.login_enabled(), lambda on: on != F.login_enabled() and F.toggle_login())
         lay.addWidget(self.t_login)
         lay.addWidget(self._hr())
-        lay.addWidget(toggle_row("Уведомлять о связи с ТВ", "Когда выбранный ТВ перестал отвечать или вернулся.",
+        lay.addWidget(toggle_row("Уведомлять о связи", "Когда выбранный ТВ перестал отвечать или вернулся.",
                                  bool(self.state.conf.get("notify_tv", True)), self._set_notify_tv))
         lay.addWidget(self._hr())
         lay.addWidget(toggle_row("Компактная панель", "Только то, что играет, громкость и выбор ТВ.",
@@ -1517,7 +1517,7 @@ class SettingsWindow(QWidget):
 
         box, lay = card()
         lay.addWidget(toggle_row(
-            "Клавиатура управляет ТВ",
+            "Клавиатура как пульт",
             "Пока панель открыта, стрелки, Enter, Пробел, Backspace, Home и +/− уходят на ТВ. "
             "Esc закрывает панель.",
             self.state.conf.get("kb_capture", True), self._set_kb))
