@@ -95,4 +95,7 @@ fling volume +1        clicks, with a sign
 fling volume 30        a level, without one
 ```
 
+A command always ends with code 0: what went wrong is written only to Flingport's log. A program
+that needs the answer uses the bridge.
+
 `fling tv-on`, `tv-off`, `scene`, `dim`, `sleep-timer` and `toggle` work as before.

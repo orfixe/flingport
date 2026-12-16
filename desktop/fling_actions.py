@@ -28,6 +28,7 @@ MAX_PENDING = 30        # clicks waiting to be sent as keys, each way
 KEY_GAP_MS = 70         # between two volume keys: as a held key of the panel
 CAST_STEP = 2           # points of the Cast volume for one click: the one place to change it
 MAX_PER_SECOND = 60     # volume_step requests
+FRESH_S = 4.0           # the Cast level read from the TV is trusted this long after the last click
 
 # id, group, Russian, English. The id is the body's "action".
 SIMPLE = [
@@ -87,6 +88,8 @@ def need_tv(state, keys=False):
     """Say why nothing would happen, in a code the other program can tell apart."""
     if not state.device:
         raise Bad("no_device", "no TV is chosen in Flingport", 409)
+    if not keys and not state.remote_ready and state.online.get(state.device.get("ip")) is False:
+        raise Bad("unavailable", "the TV does not answer", 409)
     if keys and not state.remote_ready:
         raise Bad("unavailable", "the TV does not take keys now: it is off, away or not paired", 409)
 
@@ -100,12 +103,56 @@ def number(body: dict, name: str, lo: int, hi: int) -> int:
     return v
 
 
+class Nudge(QObject):
+    """The Cast volume by a few points, from the level the TV has now.
+
+    State.volume is the last number Flingport saw, not the TV's level: 50 until the first answer,
+    and not read again while the panel is closed, which is when a wheel is turned. Adding to it
+    could jump the TV from 10 to 52 on one click. So the first click of a run reads the level,
+    clicks meanwhile add up, and "read + sum" is sent. No answer: nothing is sent."""
+    def __init__(self, F, state):
+        super().__init__(state)
+        self.F, self.s, self.pending, self.busy, self.fresh_at = F, state, 0, False, 0.0
+
+    def add(self, points: int):
+        s, now = self.s, time.monotonic()
+        if now - self.fresh_at < FRESH_S and not self.busy:
+            self.fresh_at = now
+            s.set_volume(s.volume + points)
+            return
+        self.pending = max(-100, min(100, self.pending + points))
+        if self.busy:
+            return
+        self.busy, ip, F = True, s.ip, self.F
+
+        def read():
+            st = F.CAST.info(ip) if F.CAST.available else F.catt_info(ip)
+            return (st or {}).get("volume")
+
+        def done(v, e):
+            self.busy = False
+            points, self.pending = self.pending, 0
+            if e or v is None or ip != s.ip:
+                return                                    # not known: better silent than loud
+            self.fresh_at = time.monotonic()
+            s.volume = int(v)
+            s.set_volume(s.volume + points)
+        s.bg(read, done)
+
+
+def nudge(F, state) -> Nudge:
+    n = getattr(state, "_nudge", None)
+    if n is None:
+        n = state._nudge = Nudge(F, state)
+    return n
+
+
 class Steps(QObject):
     """Volume by clicks. Fast clicks add up: the keys go out one after another, none is lost
     up to MAX_PENDING and none is sent twice."""
-    def __init__(self, state, keys: dict):
+    def __init__(self, F, state):
         super().__init__(state)
-        self.s, self.keys, self.pending, self.seen = state, keys, 0, []
+        self.F, self.s, self.keys, self.pending, self.seen = F, state, F.KEY, 0, []
         self.t = QTimer(self)
         self.t.setInterval(KEY_GAP_MS)
         self.t.timeout.connect(self._tick)
@@ -118,7 +165,7 @@ class Steps(QObject):
         self.seen.append(now)
         s = self.s
         if not s.remote_ready:                      # no keys to this TV: the Cast volume (as the hotkeys)
-            s.set_volume(s.volume + CAST_STEP * n)
+            nudge(self.F, s).add(CAST_STEP * n)
             return
         self.pending = max(-MAX_PENDING, min(MAX_PENDING, self.pending + n))
         if not self.t.isActive():
@@ -138,7 +185,7 @@ class Steps(QObject):
 def steps(F, state) -> Steps:
     st = getattr(state, "_steps", None)
     if st is None:
-        st = state._steps = Steps(state, F.KEY)
+        st = state._steps = Steps(F, state)
     return st
 
 
@@ -150,6 +197,9 @@ def level(state) -> tuple:
             return round(100 * tv.get("level", 0) / tv["max"]), bool(tv.get("muted"))
         return None, None
     muted = (state.status or {}).get("muted")
+    n = getattr(state, "_nudge", None)
+    if n is not None and n.busy:                    # being read from the TV: not known yet
+        return None, None
     return state.volume, (bool(muted) if muted is not None else None)
 
 
@@ -183,8 +233,13 @@ def run(F, state, panel, body: dict) -> bool:
     """Carry out one of this module's actions. False: not one of ours (the bridge has its own)."""
     a = body.get("action")
     ctl = lambda: F.R.controller(state)                       # noqa: E731
-    if a in IDS and a not in ("open_panel", "toggle_panel"):
-        need_tv(state, keys=a in TV_KEYS and a != "power")
+    if a in IDS and a not in ("open_panel", "toggle_panel", "cast_tab"):
+        if a in TV_KEYS and a != "power":
+            need_tv(state, keys=True)
+        elif a in ("volume_step", "vol_up", "vol_down", "volume"):
+            need_tv(state)
+        elif not state.device:
+            raise Bad("no_device", "no TV is chosen in Flingport", 409)
     if a == "volume_step":
         n = number(body, "delta", -MAX_DELTA, MAX_DELTA)
         if n == 0:

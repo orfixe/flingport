@@ -914,7 +914,7 @@ class Remote(QObject):
         elif action in ("next", "prev") and s.yt_live:
             s.yt_next() if action == "next" else s.yt_prev()
         elif action in ("vol_up", "vol_down") and not s.remote_ready:
-            s.set_volume(s.volume + (5 if action == "vol_up" else -5))
+            F.ACT.nudge(F, s).add(5 if action == "vol_up" else -5)    # from the TV's level, not a remembered one
         elif action in ("vol_up", "vol_down"):
             try:
                 F.ACT.steps(F, s).add(1 if action == "vol_up" else -1)    # one after another: a wheel is fast
