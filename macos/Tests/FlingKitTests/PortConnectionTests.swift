@@ -676,6 +676,33 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
         #expect(edits.last.map { $0.range(of: Data([0x10, 0xfa, 0x01])) != nil } == true, "field 250 (fa 01)")
     }
 
+    /// Port: holding ⌫ was slow: each Del waited for the TV's answer. Dels now go one after
+    /// another; the text after them waits for the answers to all of them (the TV renumbers its
+    /// field after each Del, and text with an older number is dropped).
+    @Test func delsGoAtOnceAndTheTextWaitsForAllTheirAnswers() async throws {
+        let s = try makeStore(paired: ["tv"])
+        let t = Transports { _, _ in false }
+        let remote = ATVRemoteClient(store: s, imeAnswerWait: 10, transportFactory: { host, _ in t.make(host) })
+        let atv = AndroidTVRemote(store: s, remote: remote, retryWaits: [0.05], refusalMemory: 60,
+                                  keyWait: AndroidTVRemote.defaultKeyWait, distrustAfter: 0, now: { Date() })
+        try await atv.connect(host: "tv")
+        let tv = t.all[0].t
+        tv.push(Self.show(300))
+        #expect(await waitUntil { await remote.imeFieldCounter == 300 })
+        let t0 = Date()
+        for _ in 0..<3 { try await atv.pressKey(67, host: "tv") }
+        #expect(Date().timeIntervalSince(t0) < 1, "no wait between Dels")
+        Task {
+            for f in UInt64(301)...303 {
+                try? await Task.sleep(nanoseconds: 60_000_000)
+                tv.push(Self.show(f))
+            }
+        }
+        try await atv.sendText("x", host: "tv")
+        let edits = tv.sentMessages.filter { $0.starts(with: [0xaa, 0x01]) }
+        #expect(edits.last.map { $0.range(of: Data([0x10, 0xaf, 0x02])) != nil } == true, "field 303 (af 02), after the last Del's answer")
+    }
+
     @Test func withoutAnAnswerTheLetterStillGoesAfterTheWait() async throws {
         let s = try makeStore(paired: ["tv"])
         let t = Transports { _, _ in false }

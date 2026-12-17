@@ -13,6 +13,8 @@ public actor ATVRemoteClient {
         case appChanged(String?)
         /// The TV's own volume on its own scale (port: RemoteSetVolumeLevel).
         case volumeChanged(level: Int, max: Int, muted: Bool)
+        /// Port: the TV's text field opened, changed or closed.
+        case textField(ATVTextField)
         case disconnected
     }
 
@@ -188,31 +190,40 @@ public actor ATVRemoteClient {
     /// Injects a SHORT key press (remote.py send_key_command).
     public func sendKey(_ keyCode: Int32) async throws {
         guard isConnected, let connection else { throw ATVError.notConnected }
+        // Port: Dels go one after another without waiting (they carry no field number, the TV
+        // takes them in order); the next text waits for the TV to answer them all
         let editsField = keyCode == Self.delKeyCode
-        if editsField { await waitForImeAnswer() }
         try await connection.send(ATVRemoteMessage.keyInject(keyCode: keyCode))
         if editsField { noteImeEditSent() }
     }
 
     /// KEYCODE_DEL: deletes in the TV's text field, which then gets a new number.
     static let delKeyCode: Int32 = 67
-    /// Port: the field number our last edit or Del went with, until the TV answers with a
-    /// new one. The next edit waits for that answer (at most `imeAnswerWait`): sent sooner, it
-    /// would carry the old number and the TV would drop it (fast typing lost letters).
-    private var imeAwaiting: UInt64?
+    /// Port: our edits and Dels the TV hasn't answered yet (each answer brings the field's new
+    /// number). The next text edit waits for all of them (at most `imeAnswerWait` after the last
+    /// sign of life): sent sooner, it would carry an old number and the TV would drop it (fast
+    /// typing lost letters).
+    private var imeUnanswered = 0
+    private var imeLastSign = Date.distantPast
     private let imeAnswerWait: TimeInterval
 
     private func waitForImeAnswer() async {
-        guard let sent = imeAwaiting else { return }
-        let deadline = Date().addingTimeInterval(imeAnswerWait)
-        while imeFieldCounter == sent, isConnected, Date() < deadline {
+        while imeUnanswered > 0, isConnected, Date().timeIntervalSince(imeLastSign) < imeAnswerWait {
             try? await Task.sleep(nanoseconds: 5_000_000)
         }
-        imeAwaiting = nil
+        imeUnanswered = 0
     }
 
     private func noteImeEditSent() {
-        imeAwaiting = imeFieldCounter == 0 ? nil : imeFieldCounter
+        // a field the TV hasn't numbered isn't answered either
+        guard imeFieldCounter != 0 else { return }
+        imeUnanswered += 1
+        imeLastSign = Date()
+    }
+
+    private func noteImeAnswer() {
+        if imeUnanswered > 0 { imeUnanswered -= 1 }
+        imeLastSign = Date()
     }
 
     /// Port: key down / key up, for a held key.
@@ -381,7 +392,9 @@ public actor ATVRemoteClient {
         // the TV's current counters replace ours; a batch-edit echo (1/1 on Google TV) only raises them
         if let counter = message.imeCounter, message.imeFromKeyInject || counter > imeCounter { imeCounter = counter }
         if let v = message.volume { emit(.volumeChanged(level: v.level, max: v.max, muted: v.muted)) }
+        if let field = message.textField { emit(.textField(field)) }
         if let fieldCounter = message.imeFieldCounter, message.imeFromKeyInject || message.imeFieldFromShow || fieldCounter > imeFieldCounter { imeFieldCounter = fieldCounter }
+        if message.imeFieldFromShow || message.imeFromKeyInject { noteImeAnswer() }
         if message.imeCounter != nil || message.imeFieldCounter != nil {
             ATVLog.shared.log("remote", "recv ime counter=\(message.imeCounter.map(String.init) ?? "-") field=\(message.imeFieldCounter.map(String.init) ?? "-") → now \(imeCounter)/\(imeFieldCounter)")
         }
@@ -438,7 +451,7 @@ public actor ATVRemoteClient {
         currentApp = nil
         imeCounter = 0
         imeFieldCounter = 0
-        imeAwaiting = nil
+        imeUnanswered = 0
         voiceSession = nil
         voiceTimeoutTask?.cancel()
         voiceTimeoutTask = nil

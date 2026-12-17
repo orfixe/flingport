@@ -35,8 +35,24 @@ public final class AppState: ObservableObject {
     /// Set by the app (ADBGlue): types over ADB through Flingport's keyboard on the TV; false when
     /// ADB isn't connected. Used while the network remote isn't paired.
     public var adbTypeText: ((String) async -> Bool)?
+    /// Set by the app (ADBGlue): Del / Enter over ADB, for typing while the remote isn't paired.
+    public var adbEditKey: ((Int32) async -> Bool)?
     /// nil until a remote session has reported power state.
     @Published public internal(set) var tvIsOn: Bool?
+    /// Port: the text field open on the TV (Android TV remote), nil when none is or the TV
+    /// doesn't say. The panel's type field follows it.
+    @Published public internal(set) var tvTextField: TVTextFieldState?
+    /// Port: the field the TV's keyboard last closed on; it comes back when the keyboard shows again.
+    var closedTVTextField: TVTextFieldState?
+    private var tvFieldOpenings = 0
+    /// Port: the panel is on screen (KeyRemote sets it): a TV field opens the type field then.
+    /// Opening it brings the remote session up, so the TV can say a field opened before any key.
+    @Published public var panelIsOpen = false {
+        didSet {
+            guard panelIsOpen, !oldValue, tvPaired, usesATVSession else { return }
+            Task { await connectTV() }
+        }
+    }
     /// Port: when a power press last went to each TV (PowerKey).
     public let powerPresses = PowerPresses()
     /// Set by the app (ADBGlue): a one-way key (SLEEP 223 / WAKEUP 224) over ADB, which the TV
@@ -779,22 +795,21 @@ public final class AppState: ObservableObject {
         await tvVolumeTask?.value
     }
 
-    /// Port: `wholeField` — what the TV's field should hold in all (live typing sends only the
-    /// change); Flingport's keyboard over ADB gets that, as it sets the whole field.
-    /// False when the text certainly didn't reach the TV (Android TV remote and ADB only).
+    /// Port: the text is added to the TV's field. False when it certainly didn't reach the TV
+    /// (Android TV remote and ADB only).
     @discardableResult
-    public func sendTVText(_ text: String, wholeField: String? = nil) async -> Bool {
+    public func sendTVText(_ text: String) async -> Bool {
         guard !text.isEmpty else { return true }
         if isSamsungSelected { samsungText(text); return true }
         if isNetTVSelected { netTV?.text(text); return true }
         // No paired remote but ADB works: Flingport's keyboard on the TV (any alphabet)
-        if !tvPaired, let adbTypeText, await adbTypeText(wholeField ?? text) { return true }
+        if !tvPaired, let adbTypeText, await adbTypeText(text) { return true }
         let chosen = selectedDevice?.ip
         let failure = await sendATV { atv, host in try await atv.sendText(text, host: host) }
         guard let failure else { return true }
         guard selectedDevice?.ip == chosen else { return false }       // ADB would type on the next TV
         // Port: the text certainly didn't go over the remote and ADB works — it goes over ADB, no error shown.
-        if TVConnectionText.remoteIsDown(failure), let adbTypeText, await adbTypeText(wholeField ?? text) {
+        if TVConnectionText.remoteIsDown(failure), let adbTypeText, await adbTypeText(text) {
             lastError = nil
             return true
         }
@@ -990,7 +1005,17 @@ public final class AppState: ObservableObject {
                         s.gotTVVolume(max > 0 ? TVVolume(level: level, max: max, muted: muted) : nil)
                         if s.tvVolumeTarget == level { s.tvVolumeTarget = nil }
                     }
+                case .textField(let report):
+                    if let s = self, !s.isSamsungSelected, !s.isNetTVSelected {
+                        if report == .closed, s.tvTextField != nil { s.closedTVTextField = s.tvTextField }
+                        if case .opened = report { s.closedTVTextField = nil }
+                        s.tvFieldOpenings += 1
+                        s.tvTextField = TVTextFieldState.after(s.tvTextField, report, closed: s.closedTVTextField,
+                                                               fresh: s.tvFieldOpenings)
+                    }
                 case .disconnected:
+                    self?.tvTextField = nil
+                    self?.closedTVTextField = nil
                     self?.atvLinkDropped()           // port: the TV dropped the session
                     self?.tvVolume = nil
                     self?.reportedTVVolume = nil

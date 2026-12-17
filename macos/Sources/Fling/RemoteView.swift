@@ -22,6 +22,8 @@ struct RemoteView: View {
     @State private var typist: LiveTypist?           // port: what the TV field holds, changes in order (LiveTyping.swift)
     @State private var liveTask: Task<Void, Never>?
     @FocusState private var typeFocused: Bool
+    /// Port: TV fields closed here with Esc: they don't open the type field by themselves again.
+    @State private var dismissedFields: Set<Int> = []      // TVTextFieldState.opening
     @ObservedObject private var capture = KeyCapture.shared
     @ObservedObject private var layoutStore = PanelLayoutStore.shared    // port: Settings → Panel
 
@@ -51,6 +53,11 @@ struct RemoteView: View {
                         .padding(.horizontal, 14).padding(.bottom, 7)
                 }
             }
+        }
+        // Port: the TV's own text field drives this one (opens, follows, closes)
+        .onChange(of: state.tvTextField) { old, new in tvFieldChanged(from: old, to: new) }
+        .onChange(of: state.panelIsOpen) { _, open in
+            if open, let field = state.tvTextField { openForTV(field) }
         }
         // Text typed for one TV must not be deleted from, or entered on, another.
         .onChange(of: state.tvPaired) { _, paired in
@@ -294,11 +301,20 @@ struct RemoteView: View {
                 }
 
                 if showTypeField {
-                    TextField(tr(liveTyping ? "Type text" : "Type text, Return sends"), text: $typed)
+                    typeField
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 12))
                         .focused($typeFocused)
                         .onSubmit { submitTyped() }
+                        // port: Esc closes it, and this TV field no longer opens it by itself
+                        .onExitCommand {
+                            if let f = state.tvTextField?.opening { dismissedFields.insert(f) }
+                            animate(.easeInOut(duration: 0.15)) { showTypeField = false }
+                            resetTyping()
+                        }
+                        // port: ↑ / ↓ move on the TV (its suggestions), the text stays here
+                        .onKeyPress(.upArrow) { arrow(ATVKeyCode.dpadUp) }
+                        .onKeyPress(.downArrow) { arrow(ATVKeyCode.dpadDown) }
                         .help(tr("Lands in whatever text field is focused on the TV"))
                         .transition(.opacity.combined(with: .move(edge: .leading)))
                         .onChange(of: typed) { _, text in if liveTyping { scheduleLive(text) } }
@@ -336,6 +352,65 @@ struct RemoteView: View {
         .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 9)
     }
 
+    /// Port: a password shows as the TV shows it (the person's choice: what the TV says may be shown).
+    private var typeField: some View {
+        TextField(tr(liveTyping ? "Type text" : "Type text, Return sends"), text: $typed)
+    }
+
+    private func arrow(_ code: Int32) -> KeyPress.Result {
+        Task { await state.pressTVKey(code) }
+        return .handled
+    }
+
+    /// Port: the TV opened a field → this one opens with its text and takes the keys; the TV's
+    /// text changed (typed there, or a suggestion picked) → it shows here; closed → closes.
+    private func tvFieldChanged(from old: TVTextFieldState?, to new: TVTextFieldState?) {
+        guard let new else {
+            if old != nil, showTypeField {
+                animate(.easeInOut(duration: 0.15)) { showTypeField = false }
+                resetTyping()
+            }
+            return
+        }
+        // a new field only when the TV opened one: Google TV renumbers it with every letter,
+        // and opening it anew here dropped the letters still on their way
+        if old?.opening != new.opening || !showTypeField {
+            openForTV(new)
+            return
+        }
+        // the same field: take the TV's text when we aren't sending (a late answer to our own
+        // step must not roll the field back), and never dots in place of the text (a password)
+        guard !new.masked, liveTyping, new.text != typed, liveTask == nil,
+              liveTypist().adopt(new.text) else { return }
+        typed = new.text
+    }
+
+    private func openForTV(_ field: TVTextFieldState) {
+        guard state.panelIsOpen, !dismissedFields.contains(field.opening) else { return }
+        liveTask?.cancel()
+        liveTask = nil
+        if !field.masked || !showTypeField {
+            // Send on Return sends the whole field: then it starts empty, or the TV's text would
+            // go twice; dots in place of a password: typing goes by our own count from empty
+            let shown = field.masked || !liveTyping ? "" : field.text
+            liveTypist().adopt(shown, force: true)
+            typed = shown
+        }
+        if !showTypeField {
+            animate(.easeInOut(duration: 0.15)) { showTypeField = true }
+        }
+        DispatchQueue.main.async {
+            typeFocused = true
+            // focusing selects the whole text on a Mac: the first letter would replace it and
+            // wipe the TV's field; the caret goes to the end instead
+            DispatchQueue.main.async {
+                if let editor = NSApp.keyWindow?.firstResponder as? NSTextView {
+                    editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
+                }
+            }
+        }
+    }
+
     private func smallIcon(_ symbol: String, tint: Color = .primary, help: String,
                            action: @escaping () -> Void) -> some View {
         Button(action: action) {
@@ -349,12 +424,16 @@ struct RemoteView: View {
 
     /// Live: the TV follows the field letter by letter (90 ms gathers a burst, as on Android):
     /// only the change goes, Del for each removed character (LiveTyping.swift).
+    /// Port: at most every 90 ms while typing, not 90 ms after the last key: a held ⌫ (or
+    /// fast typing) reached the TV only once the key was let go. It sends what the field
+    /// holds when it fires.
     private func scheduleLive(_ text: String) {
-        liveTask?.cancel()
+        guard liveTask == nil else { return }
         liveTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 90_000_000)
             guard !Task.isCancelled else { return }
-            liveTypist().update(text)
+            liveTask = nil
+            liveTypist().update(typed)
         }
     }
 
@@ -368,7 +447,7 @@ struct RemoteView: View {
     private func submitTyped() {
         if liveTyping {
             // text is already on the TV — Return is the TV's Enter (search / OK), field starts fresh
-            liveTask?.cancel()
+            liveTask?.cancel(); liveTask = nil
             let ip = state.selectedDevice?.ip
             liveTypist().submit(typed) { [state] in
                 if state.selectedDevice?.ip == ip { await state.pressTVKey(PortKey.enter) }
@@ -396,7 +475,7 @@ struct RemoteView: View {
     }
 
     private func resetTyping() {
-        liveTask?.cancel()
+        liveTask?.cancel(); liveTask = nil
         typist?.forget()                      // the TV keeps its text; this field starts fresh
         typed = ""
         typeFocused = false

@@ -17,27 +17,68 @@ enum SettingsWindow {
         // The tabs are scrolling forms with no height of their own: on macOS 27 the window
         // was only as high as the tab bar.
         let room = (NSScreen.main?.visibleFrame.height ?? 700) - 60
-        w.setContentSize(NSSize(width: 520, height: min(620, room)))
+        w.setContentSize(NSSize(width: 780, height: min(620, room)))
+        w.contentMinSize = NSSize(width: 640, height: 360)
         w.isReleasedWhenClosed = false
         w.center()
         return w
     }
 }
 
+/// Port: the sections in a sidebar, as in System Settings: seven tabs (in Russian above
+/// all) no longer fitted in a row, and a sidebar takes more without cutting any name.
 struct SettingsView: View {
-    var body: some View {
-        TabView {
-            GeneralSettings().tabItem { Label(tr("General"), systemImage: "gearshape") }
-            CastingSettings().tabItem { Label(tr("Casting"), systemImage: "play.tv") }
-            QueueSettings().tabItem { Label(tr("Files & queue"), systemImage: "list.bullet") }
-            PanelLayoutSettings().tabItem { Label(tr("Panel layout"), systemImage: "rectangle.3.group") }   // port
-            KeysSettings().tabItem { Label(tr("TV keys"), systemImage: "key") }   // port: KeysSettings.swift
-            WidgetSettings().tabItem { Label(tr("Widgets"), systemImage: "square.grid.2x2") }   // port
-            ShortcutsSettings().tabItem { Label(tr("Shortcuts"), systemImage: "command") }   // port: ShortcutsSettings.swift
+    enum Page: String, CaseIterable, Identifiable {
+        case general, casting, queue, layout, keys, widgets, shortcuts
+        var id: String { rawValue }
+        var title: String {
+            switch self {
+            case .general: return "General"
+            case .casting: return "Casting"
+            case .queue: return "Files & queue"
+            case .layout: return "Panel layout"
+            case .keys: return "TV keys"
+            case .widgets: return "Widgets"
+            case .shortcuts: return "Shortcuts"
+            }
         }
-        .padding(16)
-        .frame(width: 520)
-        .frame(minHeight: 360, maxHeight: .infinity)
+        var symbol: String {
+            switch self {
+            case .general: return "gearshape"
+            case .casting: return "play.tv"
+            case .queue: return "list.bullet"
+            case .layout: return "rectangle.3.group"
+            case .keys: return "key"
+            case .widgets: return "square.grid.2x2"
+            case .shortcuts: return "command"
+            }
+        }
+    }
+
+    @State private var page: Page? = .general
+
+    var body: some View {
+        NavigationSplitView {
+            List(Page.allCases, selection: $page) { p in
+                Label(tr(p.title), systemImage: p.symbol).tag(p)
+            }
+            .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
+        } detail: {
+            Group {
+                switch page ?? .general {
+                case .general: GeneralSettings()
+                case .casting: CastingSettings()
+                case .queue: QueueSettings()
+                case .layout: PanelLayoutSettings()        // port
+                case .keys: KeysSettings()                 // port: KeysSettings.swift
+                case .widgets: WidgetSettings()            // port
+                case .shortcuts: ShortcutsSettings()       // port: ShortcutsSettings.swift
+                }
+            }
+            .navigationTitle(tr((page ?? .general).title))
+            .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .frame(minWidth: 640, minHeight: 360, maxHeight: .infinity)
     }
 }
 

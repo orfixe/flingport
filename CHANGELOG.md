@@ -10,6 +10,19 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed
+- macOS: typing on the TV with your eyes on the TV, as on the PC. With the remote paired, the panel's typing field opens by itself when a text field opens on the TV, with the TV's text in it, and every letter goes to the TV as it is typed, into the TV's own keyboard (Gboard stays). Text typed on the TV shows in the field; the field goes when the TV's keyboard goes and comes back when it shows again; Esc closes it for that field; ↑ and ↓ are the TV's arrows. The remote connects when the panel opens, so the TV can say a field opened before any key is pressed. Held ⌫ deletes on the TV as it goes. A password the TV sends as text is shown; dots in its place are not taken.
+- macOS: Settings show their sections in a list on the left, in a wider window: seven tabs no longer fitted in a row, in Russian above all.
+
+### Removed
+- macOS: Flingport's own keyboard on the TV (`app.fling.keyboard`), as on the PC and Android: over ADB alone Latin letters, digits and signs go with `input text` and Backspace with `input keyevent`, the same on a Fire TV; for other alphabets Flingport asks to pair the remote. When ADB connects an earlier copy is uninstalled, the TV's own keyboard first if it was left on.
+
+### Fixed
+- macOS: letters typed in the panel no longer go missing on the TV: Google TV numbers its field anew after every letter, and the panel took that for a new field and dropped what was still on its way. The field no longer selects the TV's text when it opens, so the first letter can't wipe it.
+- macOS: a folded widget keeps its page's size, so its lines and buttons don't wrap when it is unfolded.
+
+Checked on a real Mi TV (Google TV) over ADB: the field opening by itself, text typed on the TV showing in the panel, the TV's Back closing it, the keyboard showing again bringing it back; letters typed in the panel all reaching the TV (by the person). Not tried: held ⌫ on the real TV after the fix, typing over ADB alone, a password field, the old keyboard coming off a TV, the Settings window and folding a widget on screen.
+
 ## [0.13.1] - 2026-12-18
 
 ### Added

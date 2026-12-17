@@ -142,17 +142,37 @@ struct WidgetCards: View {
 }
 
 /// Puts the runner's web view on the card; the view itself lives in the runner.
+/// Port: the page keeps its own height (`height`) whatever the card's: folded, the card shows
+/// none of it, but the page is never squeezed to nothing, so its lines and buttons don't wrap
+/// and come back laid out anew when it unfolds.
 private struct WidgetSurface: NSViewRepresentable {
     let web: WidgetWebView
+    let height: CGFloat
 
-    func makeNSView(context: Context) -> NSView { NSView() }
+    func makeNSView(context: Context) -> NSView {
+        let box = FlippedBox()
+        box.wantsLayer = true
+        box.layer?.masksToBounds = true
+        return box
+    }
 
     func updateNSView(_ box: NSView, context: Context) {
-        guard web.superview !== box else { return }
-        box.subviews.forEach { $0.removeFromSuperview() }
-        web.frame = box.bounds
-        web.autoresizingMask = [.width, .height]
-        box.addSubview(web)
+        if web.superview !== box {
+            box.subviews.forEach { $0.removeFromSuperview() }
+            box.addSubview(web)
+        }
+        web.autoresizingMask = [.width]          // as wide as the card, as high as the page
+        let frame = NSRect(x: 0, y: 0, width: box.bounds.width, height: height)
+        if web.frame != frame { web.frame = frame }
+    }
+
+    /// Top-down, so a card shorter than the page cuts it at the bottom, never the top.
+    private final class FlippedBox: NSView {
+        override var isFlipped: Bool { true }
+        override func layout() {
+            super.layout()
+            for v in subviews where v.frame.width != bounds.width { v.frame.size.width = bounds.width }
+        }
     }
 }
 
@@ -250,7 +270,7 @@ private struct WidgetCard: View {
             .padding(12)
             .frame(maxWidth: .infinity, alignment: .leading)
         } else if let web = runner.webView {
-            WidgetSurface(web: web).frame(height: CGFloat(runner.height))
+            WidgetSurface(web: web, height: CGFloat(runner.height)).frame(height: CGFloat(runner.height))
         } else {
             ProgressView().controlSize(.small)
                 .frame(maxWidth: .infinity)
