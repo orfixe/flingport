@@ -33,8 +33,11 @@ final class TvField {
      *  field closed (or there is none); else the field as it is after this message.
      *  Open: RemoteImeKeyInject (20) with text_field_status (2). Changed: RemoteImeShowRequest (22)
      *  with the status (2). Closed: a key inject without the status, or a RemoteImeBatchEdit (21)
-     *  with no edit and no ime_counter. */
-    static TvField read(Proto.R m, TvField now) throws IOException {
+     *  with no edit and no ime_counter. The keyboard shown again on the field it was closed on
+     *  (`last`): the same empty batch edit with an ime_counter. */
+    static TvField read(Proto.R m, TvField now) throws IOException { return read(m, now, null); }
+
+    static TvField read(Proto.R m, TvField now, TvField last) throws IOException {
         Proto.R ime = m.msg(20);
         if (ime != null) {
             Proto.R st = ime.msg(2);
@@ -50,6 +53,7 @@ final class TvField {
         if (batch != null && !batch.has(3)) {
             Long ime1 = batch.varint(1);
             if (ime1 == null || ime1 == 0) return null;
+            if (now == null && last != null) return last;
         }
         return now;
     }

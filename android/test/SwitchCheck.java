@@ -530,6 +530,9 @@ public final class SwitchCheck {
                     TvField.read(new Proto.R(new Proto.W().msg(21, new Proto.W().varint(2, 1)).out()), g) == null);
             check("closed by the app's word alone",
                     TvField.read(new Proto.R(new Proto.W().msg(20, new Proto.W().msg(1, app)).out()), g) == null);
+            check("the keyboard shown again on the same field",
+                    TvField.read(new Proto.R(new Proto.W().msg(21, new Proto.W().varint(1, 1).varint(2, 1)).out()), null, g) == g
+                    && TvField.read(new Proto.R(new Proto.W().msg(21, new Proto.W().varint(1, 1).varint(2, 1)).out()), null, null) == null);
             Proto.W pw = new Proto.W().varint(1, 3).varint(2, 129).str(12, "com.example.tv");
             TvField p = TvField.read(new Proto.R(new Proto.W().msg(20, new Proto.W().msg(1, pw).msg(2, new Proto.W().varint(1, 6))).out()), null);
             check("a password field", p != null && p.password && p.value.isEmpty());

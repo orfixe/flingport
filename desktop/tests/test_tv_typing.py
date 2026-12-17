@@ -214,6 +214,32 @@ class Typing(unittest.TestCase):
         self.assertIsNone(self.fields[-1])
         self.assertIsNone(self.atv._want)
 
+    def test_the_keyboard_shown_again_on_the_same_field_brings_it_back(self):
+        tv = self.tv()
+        tv.open_field()
+        self.atv.type_to(HOST, "abc")
+        settle(self.atv)
+        tv.close_field()                                       # Back: only the keyboard went
+        settle(self.atv)
+        self.assertIsNone(self.fields[-1])
+        m = RemoteMessage()
+        m.remote_ime_batch_edit.ime_counter = 1
+        m.remote_ime_batch_edit.field_counter = 1
+        self.atv.loop.call_soon_threadsafe(self.atv._field_msg, tv._remote_message_protocol, m)
+        settle(self.atv)
+        self.assertEqual(self.fields[-1]["value"], "abc")
+
+    def test_a_long_delete_goes_at_once(self):
+        tv = self.tv()
+        tv.open_field("0123456789" * 3)
+        settle(self.atv)
+        t0 = time.time()
+        self.atv.type_to(HOST, "")
+        settle(self.atv)
+        self.assertEqual(tv.text, "")
+        self.assertEqual(tv.sent, [("key", 67)] * 30)
+        self.assertLess(time.time() - t0, 1.5)
+
     def test_another_tvs_session_is_not_listened_to(self):
         tv = self.tv()
         old = FakeTV(self.atv)
