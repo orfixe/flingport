@@ -13,6 +13,8 @@ public actor ATVRemoteClient {
         case appChanged(String?)
         /// The TV's own volume on its own scale (port: RemoteSetVolumeLevel).
         case volumeChanged(level: Int, max: Int, muted: Bool)
+        /// Port: the TV's text field opened, changed or closed.
+        case textField(ATVTextField)
         case disconnected
     }
 
@@ -381,6 +383,7 @@ public actor ATVRemoteClient {
         // the TV's current counters replace ours; a batch-edit echo (1/1 on Google TV) only raises them
         if let counter = message.imeCounter, message.imeFromKeyInject || counter > imeCounter { imeCounter = counter }
         if let v = message.volume { emit(.volumeChanged(level: v.level, max: v.max, muted: v.muted)) }
+        if let field = message.textField { emit(.textField(field)) }
         if let fieldCounter = message.imeFieldCounter, message.imeFromKeyInject || message.imeFieldFromShow || fieldCounter > imeFieldCounter { imeFieldCounter = fieldCounter }
         if message.imeCounter != nil || message.imeFieldCounter != nil {
             ATVLog.shared.log("remote", "recv ime counter=\(message.imeCounter.map(String.init) ?? "-") field=\(message.imeFieldCounter.map(String.init) ?? "-") → now \(imeCounter)/\(imeFieldCounter)")

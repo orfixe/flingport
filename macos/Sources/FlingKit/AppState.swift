@@ -37,6 +37,11 @@ public final class AppState: ObservableObject {
     public var adbTypeText: ((String) async -> Bool)?
     /// nil until a remote session has reported power state.
     @Published public internal(set) var tvIsOn: Bool?
+    /// Port: the text field open on the TV (Android TV remote), nil when none is or the TV
+    /// doesn't say. The panel's type field follows it.
+    @Published public internal(set) var tvTextField: TVTextFieldState?
+    /// Port: the panel is on screen (KeyRemote sets it): a TV field opens the type field then.
+    @Published public var panelIsOpen = false
     /// Port: when a power press last went to each TV (PowerKey).
     public let powerPresses = PowerPresses()
     /// Set by the app (ADBGlue): a one-way key (SLEEP 223 / WAKEUP 224) over ADB, which the TV
@@ -990,7 +995,12 @@ public final class AppState: ObservableObject {
                         s.gotTVVolume(max > 0 ? TVVolume(level: level, max: max, muted: muted) : nil)
                         if s.tvVolumeTarget == level { s.tvVolumeTarget = nil }
                     }
+                case .textField(let report):
+                    if let s = self, !s.isSamsungSelected, !s.isNetTVSelected {
+                        s.tvTextField = TVTextFieldState.after(s.tvTextField, report)
+                    }
                 case .disconnected:
+                    self?.tvTextField = nil
                     self?.atvLinkDropped()           // port: the TV dropped the session
                     self?.tvVolume = nil
                     self?.reportedTVVolume = nil

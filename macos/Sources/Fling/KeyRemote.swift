@@ -143,6 +143,7 @@ final class KeyRemote {
 
     private func panelShown() {
         defer { updateCapture() }
+        if let popover, popover.isShown, !state.panelIsOpen { state.panelIsOpen = true }
         guard let popover, popover.isShown, KeyCapture.shared.enabled,     // off: leave the keyboard alone
               !NSApp.isActive, keysDoSomething else { return }
         activatedByUs = true
@@ -155,6 +156,7 @@ final class KeyRemote {
     /// window (onboarding, …) is still open.
     private func panelClosed() {
         KeyCapture.shared.on = false
+        state.panelIsOpen = false
         guard activatedByUs else { return }
         activatedByUs = false
         let otherWindows = NSApp.windows.contains {
