@@ -747,6 +747,20 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** A shell command on the TV: over the open fast channel's link when it is up (no new
      *  connection, no new handshake for the TV's weak CPU), else over a new ADB connection. */
+    /** The keyboard Flingport up to 0.13.0 put on the TV is taken off, once per TV while the app
+     *  runs (OldTvKeyboard). Blocking: off the main thread. */
+    private final java.util.Set<String> oldKeyboardSeen = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private void forgetOldKeyboard(String h) {
+        if (h == null || !oldKeyboardSeen.add(h)) return;
+        try {
+            if (OldTvKeyboard.remove(cmd -> sh(h, cmd))) Diag.log("typing", h + ": Flingport's old keyboard taken off the TV");
+        } catch (Exception e) {
+            oldKeyboardSeen.remove(h);
+            Diag.log("typing", "old keyboard: " + e.getMessage());
+        }
+    }
+
     private String sh(String h, String cmd) throws Exception {
         String r = fast.run(h, cmd, 60000);
         return r != null ? r : adb.shell(h, cmd);
@@ -800,7 +814,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     }
                 }
                 sig = r.state + "|" + r.title + "|" + r.appId + "|" + top + "|" + lv;
-                TvKeyboard.restoreIfLeft(this, adb, h, 5555);   // Flingport's TV keyboard left on the TV: undo (rarely anything to do)
+                forgetOldKeyboard(h);
             } catch (Exception e) { failed = true; }
             if (r != null && r.hasMedia()) {
                 String app = appName(r.appId);
@@ -1169,13 +1183,57 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** Text to the TV's focused field: the open channel (plain ASCII), else the paired remote
      *  (any text), else `input text` over ADB (plain ASCII). One way per text. */
     private final TypedText typed = new TypedText();
-    private boolean typeClearing;
-    private final Runnable typeFlush = () -> { if (typeEdit != null) liveType(typeEdit.getText().toString()); };
+    private boolean typeClearing, typeWaits;
+    private final Runnable typeFlush = () -> { typeWaits = false; if (typeEdit != null) liveType(typeEdit.getText().toString()); };
+
+    private void setTypeText(String t) {
+        typeClearing = true;
+        typeEdit.setText(t);
+        typeEdit.setSelection(t.length());
+        typeClearing = false;
+    }
+
+    /** The TV's own text field, as the paired remote hears of it: what is typed on the TV (with
+     *  its remote, its keyboard, another phone or computer) shows in the phone's field, and can be
+     *  deleted and gone on from there. A password the TV sends as text is shown like any other;
+     *  dots sent in its place are not taken. */
+    private TvField tvField;
+    private String tvSaid;
+    private final Runnable typeAdopt = this::adoptTvText;
+
+    @Override public void onField(TvField f) {
+        runOnUiThread(() -> {
+            if (typeEdit == null) return;
+            if (f == null) {
+                boolean was = tvField != null;
+                tvField = null;
+                tvSaid = null;
+                main.removeCallbacks(typeAdopt);
+                if (was && !voice) { setTypeText(""); typed.clear(); }
+                return;
+            }
+            tvField = f;
+            if (f.masked()) { tvSaid = null; return; }
+            tvSaid = f.value;
+            adoptTvText();
+        });
+    }
+
+    /** Only once nothing typed here is still on its way: a late answer to an earlier letter must
+     *  not take the later ones out of the field. */
+    private void adoptTvText() {
+        main.removeCallbacks(typeAdopt);
+        final String h = host, said = tvSaid;
+        if (h == null || said == null || tvField == null || typeEdit == null || voice) return;
+        if (typeWaits || !typed.settled(SystemClock.elapsedRealtime())) { main.postDelayed(typeAdopt, TypedText.QUIET + 50); return; }
+        if (!said.equals(typeEdit.getText().toString())) setTypeText(said);
+        typed.tv(h, said);
+    }
 
     /** The phone's field changed: the TV follows, letter by letter. */
     private void liveType(String now) {
         final String h = host;
-        if (h == null || !typed.change(h, now)) return;
+        if (h == null || !typed.change(h, now, SystemClock.elapsedRealtime())) return;
         for (int i = 0; i < typed.del; i++) tvKey(android.view.KeyEvent.KEYCODE_DEL);   // Atv codes are Android key codes
         if (!typed.add.isEmpty()) typeOnTv(typed.add);
     }
@@ -2492,6 +2550,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         behindWant = -1;
         behindTv = null;
         if (dictation != null) dictation.cancel();
+        main.removeCallbacks(typeAdopt);
+        typeWaits = false;
+        tvField = null;
+        tvSaid = null;
         if (typeEdit != null) {
             typeClearing = true;
             typeEdit.setText("");
@@ -4467,14 +4529,19 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             @Override public void afterTextChanged(android.text.Editable s) {
                 if (typeClearing) return;
                 main.removeCallbacks(typeFlush);
+                typeWaits = true;
                 main.postDelayed(typeFlush, 90);                      // a burst (Gboard rewriting a word) goes as one change
             }
         });
         typeEdit.setOnEditorActionListener((v, a, e) -> {
             main.removeCallbacks(typeFlush);
+            typeWaits = false;
             liveType(typeEdit.getText().toString());
             tvKey(Atv.ENTER);
-            typeClearing = true;                                     // the TV keeps its text; only the phone's field empties
+            // a TV that tells of its field empties this one when its own closes, or says what it
+            // holds next; for any other the TV keeps its text and only the phone's field empties
+            if (tvField != null) return true;
+            typeClearing = true;
             typeEdit.setText("");
             typeClearing = false;
             typed.clear();

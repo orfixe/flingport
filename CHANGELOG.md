@@ -10,8 +10,23 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-18
+
 ### Added
 - Linux: the terminal remote (`fling-tui` on top of catt, Chromecast / Google TV) as a container image for a computer without a desktop: `docker run -it --rm --network host ghcr.io/orfixe/flingport`, for amd64 and arm64. It is built from `linux/Dockerfile` on every release. Checked by the build: the image starts and catt answers; not tried with a real TV.
+
+### Changed
+- PC: typing on the TV with your eyes on the TV. With the remote paired, the TV says when a text field opens on it: the panel's typing field then opens by itself with the TV's text in it and has the keyboard, and every letter goes to the TV as it is typed, into the keyboard the TV already has (Gboard stays; nothing is switched). Backspace and edits in the middle arrive too; Enter is the TV's Enter (search, go on); ↑ and ↓ in the field are the TV's arrows, for its suggestions; text typed on the TV itself shows in the field; the field goes when the TV's field goes, and one closed with Esc stays closed for that field. A password is shown as the TV sends it; dots sent in its place are not taken. Before, the text went only on Enter, and with ADB on through Flingport's own keyboard on the TV, which switched the TV's keyboard away from Gboard for a moment.
+- Android: the typing field shows what the TV's own text field holds. Text typed on the TV (with its remote, its keyboard, a computer or another phone) appears in the phone's field; text that was in the TV's field already can be deleted there and gone on from; the phone's field empties when the TV's field closes. A password the TV sends as text is shown like any other; dots sent in its place are not taken. The TV's text is taken only once nothing typed on the phone is still on its way (0.6 s), so a late answer never removes a letter.
+
+Checked on a Google TV 14 emulator with the real panel: the field opening by itself, Cyrillic, Backspace, an edit at the start, 21 letters at once, text typed on the TV, Enter, Esc. Android: checked by the plain checks (reading the TV's messages, dots in place of a password, the quiet rule) and a debug build. Not tried: a real TV, a real phone, a PC and a phone on one TV at once. A TV that does not report its field is typed to by Flingport's own count, as before.
+
+### Removed
+- PC, Android: Flingport's own keyboard on the TV (`app.fling.keyboard`) is no longer installed or switched to: text goes into the keyboard the TV has. A TV that still has it from an earlier version gets it uninstalled when ADB connects, and the TV's own keyboard is chosen first if it was left on. Without a paired remote, over ADB alone, only Latin letters, digits and signs can be typed; for any other text Flingport asks to pair. On the phone's LIVE screen other alphabets go through the paired remote, and only the change is sent (the whole field sent each time could double the text). macOS still carries the keyboard until its own change; its source (`android/tvkeyboard`) and APK stay in the repository for that build only.
+
+### Fixed
+- PC: the green Android's keys stand three in a row. With four, "Disconnect ADB", "Optimise", "Restart" and "Apps" were cut at the small and medium key sizes. A new test draws the panel, its second window, the TV list and Optimise in Russian and English, at each key size and at 100 % and 150 %, and fails on any cut word, on a second window of another height than the panel, and on a window in the panel that is not the size it asked for.
+- Windows: an update whose setup Windows refused to start (seen once: "[WinError 14001] … side-by-side configuration is incorrect", for a setup that started fine a minute later) is tried again a few times, and each refusal is written to the log. It takes effect for updates made from this version on.
 
 ## [0.13.0] - 2026-12-17
 

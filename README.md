@@ -129,7 +129,7 @@ connect everything*. The steps are in [Connecting the TV](#connecting-the-tv).
 ### Remote
 - Power, arrows, volume, apps, voice search through the microphone.
 - Arrows, Mouse, Numbers and Media modes. The mouse wheel and swipes work as arrows.
-- Typing in any language: Flingport puts its own small keyboard on the TV for this.
+- Typing in any language, with your eyes on the TV: when the TV opens a text field, the PC's typing field opens by itself and every letter appears on the TV as you type it, in the keyboard the TV already has. Enter is the TV's Enter. What is typed on the TV itself shows on the computer and the phone.
 - App tiles with the icons from the TV itself. Each TV has its own set: you can pin, reorder and rename tiles.
 - Scenes and a sleep timer.
 - Panel layout: three presets, block order, tiles per row and key size.
@@ -512,7 +512,7 @@ android/
                      LiveActivity + Scrcpy (LIVE), FastKeys, GamepadActivity, IrRemote, TvAudio (TV behind a box),
                      AppsActivity, InstallActivity, CleanupActivity (the TV's apps), MediaServer (phone files)
   flavors/           github: self-update (Updater); play: no self-update
-  tvagent/, tvkeyboard/, tvtool/   what Flingport installs or runs on the TV: Fling Agent, the keyboard, the helper
+  tvagent/, tvtool/               what Flingport installs or runs on the TV: Fling Agent, the helper
   res/, AndroidManifest.xml, build.gradle.kts, build.sh
 docs/                guides, architecture, protocols, screenshots
 ```
