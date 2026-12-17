@@ -20,7 +20,7 @@ from PyQt6.QtWidgets import QApplication  # noqa: E402
 from androidtvremote2.remotemessage_pb2 import RemoteMessage  # noqa: E402
 
 import fling_app as A  # noqa: E402
-import fling_tvkeyboard as KB  # noqa: E402
+import fling_typing as KB  # noqa: E402
 
 APP = QApplication.instance() or QApplication([])
 HOST = "192.0.2.10"

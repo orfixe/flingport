@@ -493,6 +493,26 @@ public final class SwitchCheck {
         tvField();
     }
 
+    /** The keyboard Flingport up to 0.13.0 put on the TV is taken off. */
+    private static void oldKeyboard() {
+        try {
+            List<String> ran = new ArrayList<>();
+            check("a TV without it is left alone", !OldTvKeyboard.remove(c -> { ran.add(c); return ""; }) && ran.size() == 1);
+            ran.clear();
+            boolean was = OldTvKeyboard.remove(c -> {
+                ran.add(c);
+                if (c.startsWith("pm list")) return "package:app.fling.keyboard\n";
+                if (c.startsWith("settings get")) return "app.fling.keyboard/.FlingKeyboard\n";
+                if (c.equals("ime list -s")) return "com.google.android.tv.remote.service/.Bridge\napp.fling.keyboard/.FlingKeyboard\ncom.example.ime/.Latin\n";
+                return "";
+            });
+            check("left as the TV's keyboard: the TV's own first, then it goes",
+                    was && ran.contains("ime set com.example.ime/.Latin") && ran.get(ran.size() - 1).equals("pm uninstall app.fling.keyboard"));
+        } catch (Exception e) {
+            check("the old keyboard is taken off", false);
+        }
+    }
+
     /** The TV's word about its field, as Google TV 14 was seen to send it. */
     private static void tvField() {
         try {
@@ -521,6 +541,7 @@ public final class SwitchCheck {
         } catch (java.io.IOException e) {
             check("the TV's field messages are read", false);
         }
+        oldKeyboard();
         TypedText t = new TypedText();
         check("nothing typed yet: the TV's text is taken", t.settled(1000));
         t.change(A, "ca", 1000);

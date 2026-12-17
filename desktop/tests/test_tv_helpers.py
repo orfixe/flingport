@@ -2,11 +2,12 @@ import os
 import re
 import subprocess
 import sys
+import types
 import unittest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import fling_tvagent as AG
-import fling_tvkeyboard as KB
+import fling_typing as KB
 
 REPO = os.path.join(os.path.dirname(__file__), "..", "..")
 
@@ -31,11 +32,6 @@ class VersionCodes(unittest.TestCase):
         swift = read("macos", "Sources", "FlingKit", "TVAgent.swift")
         self.assertEqual(int(re.search(r"static let versionCode = (\d+)", swift)[1]), code)
 
-    def test_keyboard(self):
-        self.assertEqual(KB.VERSION_CODE, manifest_code("tvkeyboard"))
-        swift = read("macos", "Sources", "FlingKit", "TVKeyboard.swift")
-        self.assertEqual(int(re.search(r"public static let versionCode = (\d+)", swift)[1]), manifest_code("tvkeyboard"))
-
 
 class FakeAdb:
     def __init__(self, installed=None, answers=()):
@@ -54,45 +50,45 @@ class FakeAdb:
         return [c for c in self.calls if c[0] == verb]
 
 
-class KeyboardInstall(unittest.TestCase):
-    def setUp(self):
-        self.addCleanup(setattr, KB, "apk_path", KB.apk_path)
-        KB.apk_path = lambda: "tv-keyboard.apk"
+class OldKeyboard(unittest.TestCase):
+    """The keyboard earlier versions put on the TV is taken off."""
 
-    def test_current_or_newer_is_left_alone(self):
-        for code in (KB.VERSION_CODE, KB.VERSION_CODE + 3):
-            adb = FakeAdb(installed=code)
-            KB.ensure_installed(adb)
-            self.assertEqual(adb.did("install"), [])
+    def adb(self, packages, current="", imes=""):
+        calls = []
 
-    def test_missing_and_older_are_installed(self):
-        for code in (None, KB.VERSION_CODE - 1):
-            adb = FakeAdb(installed=code, answers=["Success\n"])
-            KB.ensure_installed(adb)
-            self.assertEqual(adb.did("install"), [["install", "-r", "tv-keyboard.apk"]])
-            self.assertEqual(adb.did("uninstall"), [])
+        def run(args, timeout):
+            calls.append(args)
+            out = ""
+            if args[0] == "shell" and args[1].startswith("pm list packages"):
+                out = packages
+            elif args[0] == "shell" and args[1].startswith("settings get"):
+                out = current
+            elif args[0] == "shell" and args[1] == "ime list -s":
+                out = imes
+            return types.SimpleNamespace(stdout=out, stderr="", returncode=0)
+        return run, calls
 
-    def test_another_key_is_replaced(self):
-        for why in ("Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Existing package app.fling.keyboard signatures do not match]",
-                    "Failure: signatures do not match the previously installed version"):
-            adb = FakeAdb(installed=1, answers=[why, "Success\n"])
-            KB.ensure_installed(adb)
-            self.assertEqual(adb.did("uninstall"), [["uninstall", KB.PKG]])
-            self.assertEqual(adb.did("install")[-1], ["install", "tv-keyboard.apk"])
+    def test_a_tv_without_it_is_left_alone(self):
+        run, calls = self.adb("")
+        self.assertFalse(KB.forget_tv_keyboard(run))
+        self.assertEqual(len(calls), 1)
+        run, calls = self.adb("package:app.fling.keyboard.other\n")
+        self.assertFalse(KB.forget_tv_keyboard(run))
 
-    def test_a_newer_one_the_tv_reports_is_fine(self):
-        KB.ensure_installed(FakeAdb(installed=None, answers=["Failure [INSTALL_FAILED_VERSION_DOWNGRADE]"]))
+    def test_it_is_uninstalled(self):
+        run, calls = self.adb("package:app.fling.keyboard\n", "com.google.android.inputmethod.latin/.LatinIME\n")
+        self.assertTrue(KB.forget_tv_keyboard(run))
+        self.assertEqual(calls[-1], ["uninstall", "app.fling.keyboard"])
+        self.assertFalse(any("ime set" in c[1] for c in calls if c[0] == "shell"))
 
-    def test_other_failures_are_told(self):
-        adb = FakeAdb(installed=None, answers=["Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]"])
-        with self.assertRaises(OSError) as e:
-            KB.ensure_installed(adb)
-        self.assertIn("INSUFFICIENT_STORAGE", str(e.exception))
-
-    def test_no_apk(self):
-        KB.apk_path = lambda: None
-        with self.assertRaises(OSError):
-            KB.ensure_installed(FakeAdb(installed=None))
+    def test_left_as_the_tvs_keyboard_the_tvs_own_is_chosen_first(self):
+        run, calls = self.adb("package:app.fling.keyboard\n", "app.fling.keyboard/.FlingKeyboard\n",
+                              "com.google.android.tv.remote.service/.Bridge\napp.fling.keyboard/.FlingKeyboard\n"
+                              "com.google.android.inputmethod.latin/.LatinIME\n")
+        self.assertTrue(KB.forget_tv_keyboard(run))
+        shells = [c[1] for c in calls if c[0] == "shell"]
+        self.assertIn("ime set com.google.android.inputmethod.latin/.LatinIME", shells)
+        self.assertEqual(calls[-1], ["uninstall", "app.fling.keyboard"])
 
 
 if __name__ == "__main__":

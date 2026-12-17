@@ -363,8 +363,6 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
 
     private void started(Scrcpy.Session s, boolean ts) {
         session = s;
-        tvKb = new TvKeyboard(this, s, host, port);                            // Flingport's keyboard on the TV, once the phone types
-        tvKb.fallback = t -> h.post(() -> { sent = ""; fieldChangedDirect(t); });
         tailscale = ts;
         retries = 0;
         lastError = null;
@@ -413,9 +411,6 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         Scrcpy.Session s = session;
         dec = null;
         session = null;
-        TvKeyboard k = tvKb;
-        tvKb = null;
-        if (k != null) k.close();                                  // the TV's own keyboard again
         if (mouse != null) mouse.reset();                          // the mouse goes with the server
         if (s != null) closeQuietly(s);   // unblocks the decoder's read
         if (d != null) d.stop();
@@ -828,13 +823,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     private String sent = "";
     private boolean muteWatcher;
 
-    private volatile TvKeyboard tvKb;
-
-    /** Enter: the field's own action through Flingport's keyboard, else the Enter key. */
-    private void enterKey() {
-        TvKeyboard k = tvKb;
-        if (k != null && k.ready()) k.enter(); else press(KeyEvent.KEYCODE_ENTER);
-    }
+    private void enterKey() { press(KeyEvent.KEYCODE_ENTER); }
     /** Text goes through the Android TV Remote protocol when the phone is paired with this TV:
      *  scrcpy's text injection maps characters to key events and drops what the TV's key map
      *  lacks (Cyrillic, emoji). Created on first use, closed in onDestroy. */
@@ -852,7 +841,6 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
 
     private void showKeyboard() {
         clearField();
-        if (tvKb != null) tvKb.activate();
         kb.requestFocus();
         InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
         if (imm != null) imm.showSoftInput(kb, 0);
@@ -874,36 +862,25 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         sent = "";
     }
 
-    /** Paired remote: the whole field as typed. Otherwise (scrcpy fallback, ASCII only in practice)
-     *  what the IME changed since last time, as TV keys: Del for each removed character, then the
-     *  new text. Works with composing keyboards (Gboard rewrites the word as you type). */
+    /** What the phone's keyboard changed since last time goes to the TV's own field: Del for each
+     *  removed character, then the new text. Works with composing keyboards (Gboard rewrites the
+     *  word as you type). Latin, digits and signs go as keys over LIVE's own channel; any other
+     *  text needs the paired remote (scrcpy's keys drop what the TV's key map lacks), and the
+     *  whole change then goes through it, so that Del and letters stay in order. */
     private void fieldChanged(String now) {
-        TvKeyboard k = tvKb;
-        if (k != null && k.usable()) {
-            k.set(now);                                            // Flingport's keyboard: the whole field, any language
-            sent = now;
-            return;
-        }
-        fieldChangedDirect(now);
-    }
-
-    /** Without Flingport's keyboard on the TV: the paired remote, else scrcpy's keys. */
-    private void fieldChangedDirect(String now) {
-        Atv remote = pairedRemote();
-        // Latin, digits, signs: as keys over LIVE's own channel (the remote's "set the field" ends up
-        // appending on some TVs: "abc" became "aababc"); other alphabets need the remote
-        boolean plain = now.matches("[ -~]*") && sent.matches("[ -~]*");
-        if (remote != null && !plain) {   // sets the TV's focused field to exactly this text
-            remote.textLive(host, now);
-            sent = now;
-            return;
-        }
         int p = 0, max = Math.min(now.length(), sent.length());
         while (p < max && now.charAt(p) == sent.charAt(p)) p++;
         if (p > 0 && Character.isHighSurrogate(now.charAt(p - 1))) p--;
         int del = sent.codePointCount(p, sent.length());
-        for (int i = 0; i < del; i++) press(KeyEvent.KEYCODE_DEL);
-        sendText(now.substring(p));
+        String add = now.substring(p);
+        Atv remote = add.matches("[ -~]*") ? null : pairedRemote();
+        if (remote != null) {
+            for (int i = 0; i < del; i++) remote.key(host, KeyEvent.KEYCODE_DEL);
+            remote.text(host, add);
+        } else {
+            for (int i = 0; i < del; i++) press(KeyEvent.KEYCODE_DEL);
+            sendText(add);
+        }
         sent = now;
     }
 

@@ -97,11 +97,10 @@ Exec $Py -m PyInstaller --noconfirm --clean --windowed --name Fling `
   --copy-metadata catt --copy-metadata yt-dlp --exclude-module tkinter `
   --add-data "$(Join-Path $Repo 'security\fling-release.pub');security" `
   --add-data "$BuildInfo;." `
-  --add-data "$(Join-Path $Repo 'android\assets\tv-keyboard.apk');assets" `
   --add-data "$(Join-Path $Repo 'android\assets\tv-icons.dex');assets" `
   --add-data "$(Join-Path $Repo 'android\assets\tv-agent.apk');assets" `
   --hidden-import fling_tvagent --hidden-import fling_keepawake --hidden-import fling_gateway `
-  --hidden-import fling_tvkeyboard --hidden-import fling_tvaudio --hidden-import fling_fastkeys `
+  --hidden-import fling_typing --hidden-import fling_tvaudio --hidden-import fling_fastkeys `
   --add-binary "$Loader;." --add-data "$(Join-Path $D 'mm');mm" `
   --hidden-import fling_widgets --hidden-import fling_widgetui --hidden-import fling_widgetnet --hidden-import fling_webview2 `
   --hidden-import fling_tvicons --hidden-import fling_tvtweaks --hidden-import fling_nettv --hidden-import fling_live `
