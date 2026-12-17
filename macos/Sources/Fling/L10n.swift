@@ -170,6 +170,8 @@ private enum RU {
         "Show keyboard": "Показать клавиатуру",
         "Keyboard — type text": "Клавиатура — ввод текста",
         "Lands in whatever text field is focused on the TV": "Текст попадёт в поле, выбранное на ТВ",
+        "Over ADB only Latin letters, digits and signs reach the TV. Pair the remote (TV keys) to type in any language.": "По ADB на ТВ доходят только латиница, цифры и знаки. Чтобы печатать на любом языке, свяжите пульт (Ключи ТВ).",
+        "The text didn't reach the TV.": "Текст не дошёл до ТВ.",
         "Voice search": "Голосовой поиск",
         "Stop voice search": "Остановить голосовой поиск",
         "Listening — click the mic again when done.": "Слушаю — нажмите микрофон ещё раз, когда закончите.",

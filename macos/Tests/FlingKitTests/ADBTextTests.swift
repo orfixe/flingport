@@ -5,25 +5,23 @@ import Foundation
 import Testing
 @testable import FlingKit
 
-@Suite struct TVKeyboardTests {
-    @Test func commandsCarryTheTextAsBase64AndHandBack() {
-        let gboard = "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME"
-        let out = TVKeyboard.commands(text: "Привет", previous: gboard, enter: false)
-        let lines = out.split(separator: "\n").map(String.init)
-        #expect(lines == ["V \(gboard)", "S " + Data("Привет".utf8).base64EncodedString(), "X"])
-        #expect(out.hasSuffix("\n"))
+/// Port: typing over ADB alone adds Latin text with `input text` (the keyboard APK is gone).
+@Suite struct ADBTextTests {
+    @Test func latinGoesQuotedWithSpacesAsPercentS() {
+        #expect(ADBText.command("cat videos") == "input text 'cat%svideos'")
+        #expect(ADBText.command("it's & (1)") == "input text 'it'\\''s%s&%s(1)'")
     }
 
-    @Test func enterIsSentBeforeHandingBack() {
-        let lines = TVKeyboard.commands(text: "a", previous: nil, enter: true).split(separator: "\n")
-        #expect(lines.suffix(2) == ["E", "X"])
+    @Test func theTVsOwnKeyboardGoesBackNotOursOrTheRemoteBridge() {
+        let list = "app.fling.keyboard/.FlingKeyboard\ncom.google.android.tv.remote.service/.Ime\ncom.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME\n"
+        #expect(ADBText.keyboardToKeep(enabled: list) == "com.google.android.inputmethod.latin/com.android.inputmethod.latin.LatinIME")
+        #expect(ADBText.keyboardToKeep(enabled: "app.fling.keyboard/.FlingKeyboard\n") == nil)
     }
 
-    @Test func noReturnToOurselvesOrTheRemoteBridge() {
-        for prev in [TVKeyboard.ime, "com.google.android.tv.remote.service/.Ime", ""] {
-            let out = TVKeyboard.commands(text: "x", previous: prev, enter: false)
-            #expect(!out.hasPrefix("V "))
-        }
+    @Test func otherAlphabetsAndLineBreaksAskForTheRemote() {
+        #expect(ADBText.command("Привет") == nil)
+        #expect(ADBText.command("a\nb") == nil)
+        #expect(ADBText.command("") == nil)
     }
 }
 
@@ -66,12 +64,5 @@ import Testing
         #expect(TVHelperInstall.next(after: "Failure [INSTALL_FAILED_UPDATE_INCOMPATIBLE: Package app.fling.keyboard signatures do not match]") == .replace)
         #expect(TVHelperInstall.next(after: "Existing package signatures do not match newer version") == .replace)
         #expect(TVHelperInstall.next(after: "Failure [INSTALL_FAILED_INSUFFICIENT_STORAGE]") == .fail)
-    }
-
-    @Test func keyboardUpdatesOnlyOlderCopies() {
-        #expect(TVAgent.installedCode("") < TVKeyboard.versionCode)                       // missing
-        #expect(TVAgent.installedCode("    versionCode=3 minSdk=21") < TVKeyboard.versionCode)
-        #expect(!(TVAgent.installedCode("    versionCode=4 minSdk=21") < TVKeyboard.versionCode))
-        #expect(!(TVAgent.installedCode("    versionCode=9 minSdk=21") < TVKeyboard.versionCode))
     }
 }

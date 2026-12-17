@@ -309,6 +309,8 @@ enum ATVRemoteMessage {
         /// RemoteSetVolumeLevel.{volume_level, volume_max, volume_muted} — the
         /// TV's own volume, pushed on connect and on every change (port).
         var volume: (level: Int, max: Int, muted: Bool)?
+        /// Port: what the TV says about its text field: opened, its text now, closed.
+        var textField: ATVTextField?
     }
 
     static func parse(_ data: Data) throws -> Inbound {
@@ -335,6 +337,15 @@ enum ATVRemoteMessage {
             }
             // text_field_status.counter_field: the focused field's number, needed with it
             if let field = try imeKey.message(2), let f = field.varint(1), f != 0 { msg.imeFieldCounter = f; msg.imeFromKeyInject = true }
+            // Port: with text_field_status a field opened (value = its text, app_info.int2 its
+            // Android inputType); without it the field / keyboard closed.
+            if let field = try imeKey.message(2) {
+                let type = try imeKey.message(1)?.varint(2) ?? 0
+                msg.textField = .opened(field: field.varint(1) ?? 0, text: try field.string(2) ?? "",
+                                        password: ATVTextField.isPassword(inputType: type))
+            } else if imeKey.has(1) {
+                msg.textField = .closed
+            }
         }
         // Port: a text field opened on the TV (RemoteImeShowRequest.remote_text_field_status
         // .counter_field). Edits must carry its number, else the TV drops them ("the input
@@ -343,10 +354,17 @@ enum ATVRemoteMessage {
            let field = try show.message(2), let f = field.varint(1), f != 0 {
             msg.imeFieldCounter = f
             msg.imeFieldFromShow = true
+            // Port: after every change, whoever made it, the TV says the field's whole text
+            if msg.textField == nil { msg.textField = .changed(field: f, text: try field.string(2) ?? "") }
         }
         if let batch = try reader.message(Field.remoteImeBatchEdit) {
             if msg.imeCounter == nil { msg.imeCounter = batch.varint(1) ?? 0 }
             if msg.imeFieldCounter == nil { msg.imeFieldCounter = batch.varint(2) ?? 0 }
+            // Port: an empty batch edit: ime_counter 0 — the keyboard closed; otherwise it showed
+            // again on the field it was on (Google TV 14 says only this then)
+            if msg.textField == nil, !batch.has(3) {
+                msg.textField = (batch.varint(1) ?? 0) == 0 ? .closed : .keyboardShown
+            }
         }
         if let voice = try reader.message(Field.remoteVoiceBegin) {
             msg.voiceBeginSessionId = voice.varint(1) ?? 0
@@ -359,5 +377,22 @@ enum ATVRemoteMessage {
         }
         msg.hasError = reader.has(Field.remoteError)
         return msg
+    }
+}
+
+/// Port: the TV's text field, as the remote session reports it (Google TV 14 checked).
+public enum ATVTextField: Sendable, Equatable {
+    /// A field got the focus: its number, its text, a password (letters hidden).
+    case opened(field: UInt64, text: String, password: Bool)
+    /// The field's whole text after a change, ours, the TV keyboard's or another remote's.
+    case changed(field: UInt64, text: String)
+    case closed
+    /// The keyboard showed again on the field it closed on (no text with it).
+    case keyboardShown
+
+    /// Android inputType: text password / web password, or a number password.
+    public static func isPassword(inputType t: UInt64) -> Bool {
+        let cls = t & 0xF, variation = t & 0xFF0
+        return (cls == 1 && (variation == 0x80 || variation == 0xE0)) || (cls == 2 && variation == 0x10)
     }
 }

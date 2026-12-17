@@ -21,6 +21,7 @@ enum ADBGlue {
         adb.artworkLookup = { title, artist in await youtubeLookup(title: title, artist: artist) }
         // typing without the paired remote: over ADB, any alphabet (Flingport's keyboard on the TV)
         state.adbTypeText = { text in await adb.typeText(text) }
+        state.adbEditKey = { code in await adb.editKey(code) }
         // port: SLEEP / WAKEUP over ADB (Google TV ignores them over the remote protocol)
         state.adbKey = { code in await adb.oneWayPowerKey(code) }
         // a tile that didn't open: the TV says exactly whether the app is there (`pm path`)

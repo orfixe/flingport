@@ -170,6 +170,7 @@ public final class ADBController: ObservableObject {
                 if learn { TVMACBook.shared.learn(ip: ip, adb: c) }
                 if keep { TVKeepAwake.keep(ip: ip, adb: c) }
                 KeyVault.standard?.copyADBKey()
+                ADBText.removeOldKeyboard(ip: ip, adb: c)
             }
         }
         pollSoon()
@@ -389,18 +390,26 @@ public final class ADBController: ObservableObject {
         if let why { fail("APK install failed: \(why)") } else { done("Installed on the TV: \(name)") }
     }
 
-    /// Text into the TV's focused field over ADB, in any alphabet, through Flingport's keyboard on
-    /// the TV (TVKeyboard). False when ADB isn't connected (the caller tries another way).
+    /// Text added to the TV's focused field over ADB (`input text`, ADBText): Latin letters,
+    /// digits and signs, in the TV's own keyboard; other alphabets say to pair the remote.
+    /// False when ADB isn't connected (the caller tries another way).
     public func typeText(_ text: String) async -> Bool {
         guard isConnected, let ip, let c = adb() else { return false }
-        let apk = Bundle.main.path(forResource: "tv-keyboard", ofType: "apk")
-        let why = await Task.detached(priority: .userInitiated) { () -> String? in
-            do { try TVKeyboard.type(text, ip: ip, adb: c, apk: apk); return nil }
-            catch TVKeyboard.Failure.failed(let reason) { return reason }
-            catch { return error.localizedDescription }
+        guard let cmd = ADBText.command(text) else { fail(ADBText.needsRemote); return true }
+        let ok = await Task.detached(priority: .userInitiated) {
+            (try? c.shell(ip, cmd, timeout: 8).exitCode) == 0
         }.value
-        if let why { fail("The text didn't reach the TV: \(why)") }
+        if !ok { fail("The text didn't reach the TV.") }
         return true
+    }
+
+    /// Del (67) / Enter (66) in the TV's field over ADB, for typing without the paired remote;
+    /// false when ADB isn't connected or the key is another one.
+    public func editKey(_ code: Int32) async -> Bool {
+        guard code == 66 || code == 67, isConnected, let ip, let c = adb() else { return false }
+        return await Task.detached(priority: .userInitiated) {
+            (try? c.shell(ip, "input keyevent \(code)").exitCode) == 0
+        }.value
     }
 
     /// Port: a one-way power key (SLEEP 223 / WAKEUP 224) over ADB, which obeys them; false when
