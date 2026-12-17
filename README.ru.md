@@ -289,6 +289,9 @@ Flingport ставится в `~/.local` только для вашего пол
 - Только распаковать: `--extract ПАПКА`.
 - Поставить из исходников: `git clone https://github.com/orfixe/flingport.git && flingport/linux/install.sh`.
 - Собрать свой `.run`: `linux/make-run.sh`, файл появится в `dist/`.
+- Без рабочего стола (сервер, NAS, Raspberry Pi): пульт в терминале для Chromecast / Google TV есть как
+  образ контейнера, `docker run -it --rm --network host ghcr.io/orfixe/flingport`. Одна команда вместо
+  пульта: добавьте `cast <ссылка>`, `pause`, `volume 30`. `-e FLING_DEVICE="Гостиная"` выбирает ТВ по имени.
 
 ### macOS
 
