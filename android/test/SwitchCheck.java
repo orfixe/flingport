@@ -490,6 +490,44 @@ public final class SwitchCheck {
         check("the next TV's own text is deleted", t.change(B, "dog") && t.del == 0 && t.add.equals("dog"));
         t.clear();
         check("a cleared field starts over", t.change(B, "do") && t.del == 0 && t.add.equals("do"));
+        tvField();
+    }
+
+    /** The TV's word about its field, as Google TV 14 was seen to send it. */
+    private static void tvField() {
+        try {
+            Proto.W app = new Proto.W().varint(1, 3).varint(2, 1).str(12, "com.example.tv");
+            Proto.W st = new Proto.W().varint(1, 4).str(2, "you");
+            TvField f = TvField.read(new Proto.R(new Proto.W().msg(20, new Proto.W().msg(1, app).msg(2, st)).out()), null);
+            check("a field opened with its text", f != null && f.value.equals("you") && !f.password);
+            TvField g = TvField.read(new Proto.R(new Proto.W().msg(22, new Proto.W().msg(2, new Proto.W().varint(1, 5).str(2, "youт"))).out()), f);
+            check("its text after a change", g != null && g != f && g.value.equals("youт"));
+            TvField same = TvField.read(new Proto.R(new Proto.W().msg(50, new Proto.W().varint(6, 100)).out()), g);
+            check("another message says nothing of it", same == g);
+            check("the keyboard came up: still open",
+                    TvField.read(new Proto.R(new Proto.W().msg(21, new Proto.W().varint(1, 1).varint(2, 1)).out()), g) == g);
+            check("closed by an empty edit",
+                    TvField.read(new Proto.R(new Proto.W().msg(21, new Proto.W().varint(2, 1)).out()), g) == null);
+            check("closed by the app's word alone",
+                    TvField.read(new Proto.R(new Proto.W().msg(20, new Proto.W().msg(1, app)).out()), g) == null);
+            Proto.W pw = new Proto.W().varint(1, 3).varint(2, 129).str(12, "com.example.tv");
+            TvField p = TvField.read(new Proto.R(new Proto.W().msg(20, new Proto.W().msg(1, pw).msg(2, new Proto.W().varint(1, 6))).out()), null);
+            check("a password field", p != null && p.password && p.value.isEmpty());
+            TvField p2 = TvField.read(new Proto.R(new Proto.W().msg(22, new Proto.W().msg(2, new Proto.W().varint(1, 7).str(2, "•"))).out()), p);
+            check("stays a password after a change", p2 != null && p2.password);
+            check("password kinds", TvField.isPassword(129) && TvField.isPassword(145) && TvField.isPassword(18)
+                    && !TvField.isPassword(1) && !TvField.isPassword(524289));
+        } catch (java.io.IOException e) {
+            check("the TV's field messages are read", false);
+        }
+        TypedText t = new TypedText();
+        check("nothing typed yet: the TV's text is taken", t.settled(1000));
+        t.change(A, "ca", 1000);
+        check("a letter is on its way: not yet", !t.settled(1000 + TypedText.QUIET - 1) && t.settled(1000 + TypedText.QUIET));
+        t.tv(A, "cat");
+        check("typing goes on from the TV's text", t.change(A, "cats", 5000) && t.del == 0 && t.add.equals("s"));
+        t.tv(A, "old");
+        check("text that was there can be deleted", t.change(A, "", 9000) && t.del == 3 && t.add.isEmpty());
     }
 
     private static void savedLists() {
