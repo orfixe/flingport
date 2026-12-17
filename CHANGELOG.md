@@ -10,6 +10,37 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-17
+
+### Added
+- PC: keys and a wheel of another program can drive Flingport. The keyboard's own software asks the local bridge for the list of actions (`GET /v1/actions`, names in Russian and English) and sends the chosen one; `volume_step` changes the volume by clicks and adds fast clicks up. Without a paired remote the Cast volume is changed from the level the TV has at that moment, read first, never from a remembered one. The same from a command: `fling do mute`, `fling volume +1`. Flingport itself does not listen to the wheel or to extra keys. A wrong request is answered with what is wrong instead of an error 500. See [docs/bridge.md](docs/bridge.md). Checked by tests; not tried with a real keyboard program or a real TV.
+- macOS: Settings → Keyboard shortcuts: your own shortcut for any action of the remote, the app tiles and scenes; holding repeats. The same local bridge as on the PC (`/v1/actions`, `volume_step`). A Touch Bar strip for MacBooks that have one. Checked by tests and on a Mac without a Touch Bar; the shortcuts themselves were not pressed.
+- Windows: a switch "Volume keys control the TV" in the remote's menu, off unless you turn it on. The keyboard's volume keys and wheel then change the TV's volume while a TV is chosen and answers; they do not change the computer's volume meanwhile, on every keyboard connected. Keys another program already holds are named. Checked by tests only.
+
+PC: checked on pictures drawn off screen and by the tests. Android: checked on an emulator at 320 dp and 360 dp wide with the font at 1.3, and at the usual size. Not tried: a real Windows shutdown, a real TV, a real phone, the notices with a real video.
+
+### Changed
+- PC: keys and menu rows no longer repeat "TV" where the place already says it: "Pair" (was "Pair with TV"), "Connection…" (was "Connect TV…"), "Send files…" (was "Files from this computer to the TV…"), "Type text" in the typing field, "Install" / "Open" / "Remove" in the Catalog, "Add by IP…", "Find on the network…", "Check", and the same for the rest: "Settings", "Screen", "Volume…", "Take a screenshot", "Power", "Turn on" / "Turn off" (also as steps of a scene), "Reboot…", "Info", "Clean-up…", "Install an APK", "Add an app", "Cursor". The keyboard line says "Keyboard is the remote". The word stays in sentences that need it ("The TV doesn't answer") and in window titles. Messages, the guide and the README name them the new way. The browser extension's remote follows: "Pair", "Turn on", "Power", "Type text".
+- PC: the notice about another video names the video on top, with its channel, the app and the TV under it, and shows the video's cover or the playing app's icon from the TV instead of Flingport's icon.
+- Android: the same for its keys, rows and hints: "Pair", "Type text", "Cast", "Choose", "Add an app", "Screenshot", "Info", "Add by IR", "Remove from the list", "Pause" on the quick tile. The block over the remote reads "Now" with the app's name.
+- Android: the "Now on TV" notification shows the video's title with its channel and app, and the video's cover or the playing app's icon from the TV instead of Flingport's. The status bar keeps Flingport's own small icon.
+- macOS: the same for its keys, menus, scene steps and hints; the notice about another video shows its cover or the app's icon; the second window is as wide as the remote.
+- macOS: one file to download, `Flingport-<version>-mac.zip`: the installer with the app inside, nothing is downloaded but the signed checksum list. `Flingport.app.zip` stays for the Terminal install and for installers of 0.11.1–0.12.x. Checked in a separate home folder (clean install, update over 0.12.0); not with a real download from a browser.
+- A release has each file once: the copies under the old names (`Fling-Setup-….exe`, `Fling.apk`, `Fling.app.zip`) are gone. Flingport 0.9.0 and later update as before; a version up to 0.8.9 has to be updated by hand once.
+- PC: Settings → Appearance previews the panel as it is now (the remote), not the one-window panel of before 0.12.0.
+
+### Fixed
+- PC: "adb.exe - Application Error 0xc0000142" at Windows shutdown. While Windows closes the session Flingport starts no adb, scrcpy or catt (it used to stop its adb server and remove a port forward right then), and a helper that cannot start reports it by its exit code, without a system error window.
+- PC: the second window is as wide and as tall as the remote beside it, with both edges level (it was always 356 px wide and as tall as its cards). It is taller only when its cards need more; with the smallest keys it is 318 px, the least its theme and language row fits in.
+- PC: the TV list opened from "Select" was cut on the right and at the bottom. Any change of state gave the panel the remote's size back while the list was open, and with animations off Qt did the same at once. The list keeps its size until it is closed.
+- PC: a Samsung, LG or Roku TV that does not answer yet left the panel with only its last line when the second window was hidden. The panel says what the TV waits for and has "Connection…" and "Mirror screen".
+- PC: the keyboard line of the panel was cut with the small and medium keys. It shows the longest wording that fits; the whole one is in the tooltip.
+- PC: in the TV list a long line lost "via Tailscale" without a mark. The model and then the address go first; what does not fit ends in "…".
+- PC: with a TV not paired yet, "Not needed" looked like the main key and "Pair" like a link. It is the other way round now.
+- PC: the compact view had no volume for a paired TV, though Settings promise one.
+- PC: the same space above and below the apps on the panel.
+- Android: on a narrow screen or with a large font, words were broken in the middle or cut: the segmented switches, the remote's header beside its four keys, long rows in Settings, the buttons of Apps and Clean-up, the TV list's title, the presets and block names while arranging the remote. Each now moves under its neighbour, takes two lines or ends in "…".
+
 ## [0.12.0] - 2026-12-13
 
 Tried on a Windows PC and an Android phone with an Android TV box, and on one MacBook's screen. Not tried: the Mac's power fixes on a real TV, clicks and hover in the Mac's second window, Linux, and Samsung, LG and Roku TVs. On that MacBook the weather widget stayed on “Loading…”; the cause is not known yet.

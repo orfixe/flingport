@@ -76,7 +76,7 @@ Each release has a signed list of checksums, `SHA256SUMS.txt`:
 |---|---|---|
 | <img src="docs/screenshots/os/windows.svg" width="14" alt=""> **Windows 10 / 11** | `Flingport-Setup-<version>.exe` | Run it. No admin rights needed. [Guide](docs/install-windows.md) |
 | <img src="docs/screenshots/os/linux.svg" width="14" alt=""> **Linux** (KDE Plasma) | `Flingport-Setup-<version>-linux.run` | Run `bash Flingport-Setup-*-linux.run`. [Details](#linux) |
-| <img src="docs/screenshots/os/apple.svg" width="14" alt=""> **macOS 14+** | `Flingport-Installer-mac.zip` | Open the installer and allow it once in the macOS settings. [Details](#macos) |
+| <img src="docs/screenshots/os/apple.svg" width="14" alt=""> **macOS 14+** | `Flingport-<version>-mac.zip` | Open the installer and allow it once in the macOS settings. [Details](#macos) |
 | <img src="docs/screenshots/os/android.svg" width="14" alt=""> **Android 8+** | [`Flingport.apk`](https://github.com/orfixe/flingport/releases/latest/download/Flingport.apk) | Open it on the phone and allow installing from that source |
 | 🧩 **Browser extension** | `flingport-chrome-<version>.zip`, `flingport-firefox-<version>.zip` | Install the app first, then [the extension](#browser-extension) |
 
@@ -89,12 +89,12 @@ The computer or phone must be on the same network as the TV. To control the TV a
    can't find the TV.
 2. **Open the panel** from the tray icon, or the app on the phone. In a few seconds the TV appears at
    the bottom with a green dot.
-3. **Pair the remote:** press *Pair with TV* and type the 6-character code from the TV screen. You do
+3. **Pair the remote:** press *Pair* and type the 6-character code from the TV screen. You do
    this once.
 4. **Send a video:** open it in the browser and press **Win+Shift+C** on Windows, **Meta+Shift+C** on
    KDE, or **Alt+Shift+C** in a browser with the extension.
 
-LIVE, TV screenshots and exact details of what is playing also need ADB: *Connect TV…* → *Find and
+LIVE, TV screenshots and exact details of what is playing also need ADB: *Connection…* → *Find and
 connect everything*. The steps are in [Connecting the TV](#connecting-the-tv).
 
 ## Screenshots
@@ -290,7 +290,7 @@ notifications and the Bluetooth remote.
 
 ### macOS
 
-1. Download `Flingport-Installer-mac.zip` and open “Flingport Installer”.
+1. Download `Flingport-<version>-mac.zip` and open “Flingport Installer”.
 2. macOS blocks it, because the app has no Apple Developer ID. Press **Done**, then open *System Settings →
    Privacy & Security* and press **Open Anyway** at the bottom.
 3. Press **Install**. The Flingport icon appears in the menu bar.
@@ -336,7 +336,7 @@ Details: [Windows guide → Part 2](docs/install-windows.md#part-2-the-browser-e
 
 ## Connecting the TV
 
-Open **Connect TV…** in the panel or the tray menu and press **Find and connect everything**.
+Open **Connection…** in the panel or the tray menu and press **Find and connect everything**.
 Each step shows its state: ✓ done, ⏳ working, ! something to do on the TV, ✗ failed.
 
 1. **Find TV on local network** — mDNS/Cast discovery; pick a device if you have several.
@@ -357,7 +357,7 @@ Each step shows its state: ✓ done, ⏳ working, ! something to do on the TV, �
   works only in Firefox: Flingport reads the tab from the session file. To have it updated faster, set
   `browser.sessionstore.interval` to `2000` in `about:config`. You can hide the hint about the extension and
   bring it back in *Settings → General → Casting browser tabs*.
-- **Files and folders:** drop them on the panel or use *Files from this computer to the TV…*. Subtitles next
+- **Files and folders:** drop them on the panel or use *Send files…*. Subtitles next
   to a video are picked up automatically.
 - **Scenes, the sleep timer, Turn on and Turn off** are in the **…** menu.
 - **Android:** in YouTube, a browser or the gallery press Share and choose Flingport. The phone's volume

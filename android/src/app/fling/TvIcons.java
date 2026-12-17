@@ -75,6 +75,15 @@ final class TvIcons {
         return l;
     }
 
+    /** The package (or the TV's own app id) the TV calls by this name, among the names read before; or null.
+     *  A Cast session tells the app's name ("YouTube"), not its package. */
+    static String byLabel(Context c, String name) {
+        if (name == null || name.trim().isEmpty()) return null;
+        for (Map.Entry<String, ?> e : names(c).getAll().entrySet())
+            if (e.getValue() instanceof String && name.trim().equalsIgnoreCase((String) e.getValue())) return e.getKey();
+        return null;
+    }
+
     /** The name read before, without a Context (null if this run hasn't seen it yet). */
     static String peek(String pkg) { return pkg == null ? null : labels.get(pkg); }
 

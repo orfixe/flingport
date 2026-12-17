@@ -289,10 +289,16 @@ struct TailnetBadge: View {
     var body: some View {
         Group {
             if state.selectedDevice?.isTailnet == true {
-                Text(label).font(.system(size: 10.5))
-                    .foregroundStyle(monitor.link.online == false ? Color.orange : Color.secondary)
-                    .lineLimit(1)
-                    .help(tip)
+                // Port (as on the PC): short of room, the TV's name gives way first, then the
+                // ping / "no connection" part; "via Tailscale" itself stays whole.
+                ViewThatFits(in: .horizontal) {
+                    Text(label).fixedSize()
+                    Text(tr("via Tailscale")).fixedSize()
+                }
+                .font(.system(size: 10.5))
+                .foregroundStyle(monitor.link.online == false ? Color.orange : Color.secondary)
+                .layoutPriority(1)
+                .help(label == tr("via Tailscale") ? tip : label + "\n" + tip)
             }
         }
         .onAppear { monitor.follow(state.selectedDevice) }

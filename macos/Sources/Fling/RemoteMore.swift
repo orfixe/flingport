@@ -53,8 +53,8 @@ struct RemoteMoreMenu: View {
                 PinnedRemote.toggle(state: extras.state)  // port: the remote in its own window
             }
             Divider()
-            Button(tr("Turn on the TV")) { Task { await extras.turnOn() } }
-            Button(tr("Turn off the TV")) { Task { await extras.turnOff() } }
+            Button(tr("Turn on")) { Task { await extras.turnOn() } }
+            Button(tr("Turn off")) { Task { await extras.turnOff() } }
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 11, weight: .semibold))
         }
@@ -275,7 +275,7 @@ private struct SceneEditorView: View {
             }
             if let asking {
                 HStack(spacing: 6) {
-                    Text(tr(asking == .link ? "Link (http:// or https://):" : "Text for the TV:"))
+                    Text(tr(asking == .link ? "Link (http:// or https://):" : "Text to type:"))
                         .font(.system(size: 11.5))
                     TextField("", text: $input)
                         .textFieldStyle(.roundedBorder)
@@ -311,11 +311,11 @@ private struct SceneEditorView: View {
     }
 
     @ViewBuilder private var addMenu: some View {
-        Button(tr("Turn on the TV")) { insert(.wake) }
+        Button(tr("Turn on")) { insert(.wake) }
         Menu(tr("Open an app")) {
             ForEach(appChoices) { app in Button(app.name) { insert(.app(app)) } }
         }
-        Menu(tr("TV volume")) {
+        Menu(tr("Volume")) {
             ForEach([0, 10, 15, 20, 25, 30, 40, 50, 60, 80, 100], id: \.self) { p in
                 Button("\(p)%") { insert(.volume(percent: p)) }
             }
@@ -338,8 +338,8 @@ private struct SceneEditorView: View {
         Button(tr("Cast the copied link")) { insert(.castClipboard) }
         Button(tr("Cast a link…")) { ask(.link) }
         Button(tr("Type text…")) { ask(.text) }
-        Button(tr("Take a TV screenshot")) { insert(.screenshot) }
-        Button(tr("Open LIVE (the TV screen)")) { insert(.live) }
+        Button(tr("Take a screenshot")) { insert(.screenshot) }
+        Button(tr("Open LIVE (screen)")) { insert(.live) }
         Divider()
         Menu(tr("Wait")) {
             ForEach([1, 2, 3, 5, 10, 15, 30, 60], id: \.self) { s in
@@ -351,7 +351,7 @@ private struct SceneEditorView: View {
                 Button(tr("\(m) min")) { insert(.sleepTimer(minutes: m)) }
             }
         }
-        Button(tr("Turn off the TV")) { insert(.off) }
+        Button(tr("Turn off")) { insert(.off) }
     }
 
     /// The TV's favourites first, then the catalog apps not among them.

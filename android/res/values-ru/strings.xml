@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">Flingport</string>
     <string name="share_label">На телевизор</string>
-    <string name="tile_label">Пауза на ТВ</string>
+    <string name="tile_label">Пауза</string>
     <string name="settings_label">Настройки</string>
     <string name="install_label">Установить на ТВ</string>
 </resources>

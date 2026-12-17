@@ -144,10 +144,8 @@ public class AppsActivity extends Activity {
     }
 
     private TextView button(String label, int textColor, int base, View.OnClickListener on) {
-        TextView t = ui.text(label, 14, textColor, true);
+        TextView t = ui.new Fit(label, 14, textColor, true, 2);       // two buttons in a row: a long name on two lines, not "Оптимизац…"
         t.setGravity(Gravity.CENTER);
-        t.setSingleLine(true);
-        t.setEllipsize(TextUtils.TruncateAt.END);
         t.setMinHeight(ui.dp(44));
         t.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
         t.setBackground(press(base, 14));
@@ -215,10 +213,8 @@ public class AppsActivity extends Activity {
         back.setBackground(pressOval(ui.tonal));
         back.setContentDescription(L.t("Назад"));
         header.addView(back);
-        TextView title = ui.text(L.t("Приложения ТВ"), 24, ui.fg, true);
+        TextView title = ui.new Fit(L.t("Приложения ТВ"), 24, ui.fg, true, 1);
         title.setPadding(ui.dp(10), 0, ui.dp(8), 0);
-        title.setSingleLine(true);
-        title.setEllipsize(TextUtils.TruncateAt.END);
         header.addView(title, Ui.lpW(1));
         View refresh = ui.key("refresh", null, 36, false, v -> load());
         refresh.setBackground(pressOval(ui.tonal));
@@ -232,11 +228,11 @@ public class AppsActivity extends Activity {
                 startActivity(Guard.ours(new Intent().setClassName(this, "app.fling.InstallActivity").putExtra("host", host).putExtra("port", port)));
             } catch (Exception e) { toast(L.t("Недоступно в этой версии")); }
         });
-        TextView tidy = button(L.t("Оптимизация ТВ"), ui.onTonal, ui.tonal, v ->
+        TextView tidy = button(L.t("Оптимизация"), ui.onTonal, ui.tonal, v ->
                 startActivity(new Intent(this, CleanupActivity.class).putExtra("host", host).putExtra("port", port)));
         LinearLayout tools = ui.row();
-        tools.addView(install, ui.margins(Ui.lpW(1), 0, 0, 8, 0));
-        tools.addView(tidy, Ui.lpW(1));
+        tools.addView(install, ui.margins(new LinearLayout.LayoutParams(0, -1, 1), 0, 0, 8, 0));   // -1: as tall as the other when its name takes two lines
+        tools.addView(tidy, new LinearLayout.LayoutParams(0, -1, 1));
         root.addView(tools, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 10));
 
         EditText search = ui.field(L.t("Поиск"), false);

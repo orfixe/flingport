@@ -260,7 +260,7 @@ final class Atv {
             catch (IOException e) { tell(n, () -> l.onPairing("pin", e.getMessage())); return; }   // a typo: the code on the TV still holds
             tell(n, () -> l.onPairing("verifying", ""));
             try {
-                if (pairSock == null) throw new IOException(L.t("Сначала нажмите «Связать с ТВ»"));
+                if (pairSock == null) throw new IOException(L.t("Сначала нажмите «Связать»"));
                 RSAPublicKey c = (RSAPublicKey) pairAs.cert.getPublicKey();
                 RSAPublicKey s = (RSAPublicKey) ((X509Certificate) pairSock.getSession().getPeerCertificates()[0]).getPublicKey();
                 MessageDigest h = MessageDigest.getInstance("SHA-256");
@@ -411,7 +411,7 @@ final class Atv {
                 if (gone || i >= waits.length) {
                     refusedAt.put(host, SystemClock.elapsedRealtime());
                     if (gone && paired(host) && !sam(host)) {
-                        // a clear "no" for over a minute: the screen shows "Pair with TV" instead of
+                        // a clear "no" for over a minute: the screen shows "Pair" instead of
                         // a remote that sends keys nowhere
                         KeyVault.keep(ctx, b -> {
                             KeyBook.Tv tv = b.at(host);

@@ -22,6 +22,9 @@
 #   FLING_PORT_TAG=v0.5.9         a given release instead of the latest
 #   FLING_PORT_APP=…              install somewhere else than ~/Applications/Flingport.app
 #   FLING_PORT_FROM_DIR=…         take the release files from a folder instead of downloading
+#   FLING_PORT_BUNDLED=…/Flingport.app.zip   the app that came inside Flingport-<v>-mac.zip:
+#                                 only the signed list of its release (FLING_PORT_TAG) is
+#                                 downloaded, and the zip must be on it
 #   FLING_PORT_UNVERIFIED=1       skip the signature check (your own / unofficial build).
 #                                 Flingport then runs its guard in report-only mode.
 #   FLING_PORT_ALLOW_DOWNGRADE=1  allow installing a release older than the installed one
@@ -91,6 +94,24 @@ if [ -n "${FLING_PORT_FROM_DIR:-}" ]; then
   [ -f "$TMP/Flingport.app.zip" ] && rm -f "$TMP/Fling.app.zip"
   [ -f "$TMP/Fling" ] && [ -f "$TMP/Info.plist" ] || [ -f "$TMP/Flingport.app.zip" ] || [ -f "$TMP/Fling.app.zip" ] \
     || { echo "$FLING_PORT_FROM_DIR has neither Fling + Info.plist nor Flingport.app.zip"; exit 1; }
+elif [ -n "${FLING_PORT_BUNDLED:-}" ]; then
+  # Flingport-<v>-mac.zip: the app is in the installer, only its release's signed list comes
+  # from the net (a few hundred bytes), so the zip is checked against the same list as a download
+  [ "$TAG" != latest ] || { echo "FLING_PORT_BUNDLED needs FLING_PORT_TAG (the release it came from)"; exit 1; }
+  [ -f "$FLING_PORT_BUNDLED" ] || { echo "No app in the installer: $FLING_PORT_BUNDLED"; exit 1; }
+  echo "==> Taking Flingport ${TAG#v} from the installer"
+  cp "$FLING_PORT_BUNDLED" "$TMP/Flingport.app.zip"
+  if [ "${FLING_PORT_UNVERIFIED:-}" != 1 ]; then
+    echo "==> Downloading the signed file list of $TAG"
+    BASE="https://github.com/$REPO/releases/download/$TAG"
+    { fetch "$BASE/SHA256SUMS.txt" "$TMP/SHA256SUMS.txt" && fetch "$BASE/SHA256SUMS.txt.minisig" "$TMP/SHA256SUMS.txt.minisig"; } \
+      || { command -v gh >/dev/null && gh release download "$TAG" -R "$REPO" -p 'SHA256SUMS.txt' \
+             -p 'SHA256SUMS.txt.minisig' -D "$TMP" --clobber 2>/dev/null; } \
+      || { echo ""
+           echo "Could not download the signed file list of $TAG from github.com/$REPO."
+           echo "It is needed once to check the app in this installer. Check the Internet connection and try again."
+           echo "Nothing was changed."; exit 1; }
+  fi
 else
   echo "==> Downloading release assets ($REPO @ $TAG)"
   if [ "$TAG" = latest ]; then BASE="https://github.com/$REPO/releases/latest/download"

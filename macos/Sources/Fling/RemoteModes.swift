@@ -245,7 +245,7 @@ private struct NumbersPage: View {
                 TextKey(title: "Input", help: "Input source (HDMI, antenna…)", state: state, code: TVKey.input)
                 TextKey(title: "Guide", help: "TV guide", state: state, code: TVKey.guide)
                 TextKey(title: "Info", help: "Programme info", state: state, code: TVKey.info)
-                TextKey(title: "Settings", help: "TV settings", state: state, code: TVKey.settings)
+                TextKey(title: "Settings", help: "Settings", state: state, code: TVKey.settings)
             }
             .frame(width: 84)
         }

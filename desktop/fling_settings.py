@@ -15,7 +15,7 @@ import platform
 import sys
 
 from PyQt6.QtCore import Qt, QRectF, QPointF, QSize, QUrl, QTimer, pyqtSignal
-from PyQt6.QtGui import (QColor, QConicalGradient, QDesktopServices, QFont, QGuiApplication,
+from PyQt6.QtGui import (QColor, QConicalGradient, QDesktopServices, QFont, QFontMetricsF, QGuiApplication,
                          QIcon, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap)
 from PyQt6.QtWidgets import (QAbstractButton, QApplication, QButtonGroup, QFrame, QGridLayout,
                              QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QScrollArea,
@@ -96,7 +96,7 @@ PHRASES = [
      "Flingport runs in the notification area and opens with a click or Win+Shift+C."),
     ("Flingport работает в трее, открывается по клику.", "Flingport runs in the tray and opens with a click."),
     ("Компактная панель", "Compact panel"),
-    ("Уведомлять о связи с ТВ", "Notify about the TV link"),
+    ("Уведомлять о связи", "Notify about the connection"),
     ("Когда выбранный ТВ перестал отвечать или вернулся.", "When the chosen TV stops answering or comes back."),
     ("Отправка вкладок браузера", "Casting browser tabs"),
     ("Кнопка «Отправить эту вкладку» и подсказка про расширение для Chrome и Edge.",
@@ -109,7 +109,7 @@ PHRASES = [
     ("ТВ не выбран", "No TV selected"),
     ("пульт связан", "remote paired"), ("пульт не связан", "remote not paired"),
     ("ADB подключён", "ADB connected"),
-    ("Клавиатура управляет ТВ", "The keyboard controls the TV"),
+    ("Клавиатура как пульт", "Keyboard as the remote"),
     ("Fling Agent не установлен: «Установить» в панели, под приложениями",
      "Fling Agent isn't installed: “Install” in the panel, under the apps"),
     ("Fling Agent: проверяю…", "Fling Agent: checking…"),
@@ -610,10 +610,10 @@ def toggle_row(title, desc, on, changed):
 # ---------------------------------------------------------------- the panel, in miniature
 
 class PreviewPanel(QWidget):
-    """A small drawing of the Flingport panel in a given palette: header, what's playing,
-    transport, the d-pad, two menu rows and the footer."""
+    """A small drawing of the Flingport panel in a given palette: header, what is on the TV,
+    the modes, the d-pad, volume, the keyboard key and the footer."""
 
-    W, H = 256, 468
+    W, H = 256, 390
 
     def __init__(self):
         super().__init__()
@@ -662,66 +662,64 @@ class PreviewPanel(QWidget):
         p.drawPixmap(QRectF(R - 32, y + 4, 14, 14), icon_pm, QRectF(icon_pm.rect()))
         glyph("compact", R - 14, y + 4, 13, _a(fg, 0.6))
         y += 30
-        # artwork: a gradient in the accent colour with a play mark
-        art = QRectF(L, y, R - L, 104)
-        g = QLinearGradient(art.topLeft(), art.bottomRight())
-        g.setColorAt(0, acc.lighter(125)); g.setColorAt(1, acc.darker(170))
-        p.setPen(Qt.PenStyle.NoPen); p.setBrush(g); p.drawRoundedRect(art, 8, 8)
-        p.setBrush(QColor(255, 255, 255, 40))
-        p.drawEllipse(art.center(), 18, 18)
-        glyph("play", art.center().x() - 8, art.center().y() - 8, 16, QColor("white"))
-        y += 112
-        text(L, y, R - L, 17, "Лоу-фай для работы и учёбы", 12, fg, QFont.Weight.DemiBold)
-        y += 17
-        text(L, y, R - L, 15, "YouTube · Гостиная", 10, _a(fg, 0.6))
-        y += 21
-        # progress
-        p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(fg, 0.15))
-        p.drawRoundedRect(QRectF(L, y, R - L, 4), 2, 2)
-        p.setBrush(acc); p.drawRoundedRect(QRectF(L, y, (R - L) * .38, 4), 2, 2)
-        p.setBrush(QColor("white") if dark else bg); p.setPen(QPen(_a(fg, 0.25), 0.8))
-        p.drawEllipse(QPointF(L + (R - L) * .38, y + 2), 4.5, 4.5)
-        y += 8
-        text(L, y, 60, 14, "12:04", 9.5, _a(fg, 0.45))
-        text(R - 60, y, 60, 14, "34:10", 9.5, _a(fg, 0.45), align=Qt.AlignmentFlag.AlignRight)
-        y += 18
-        # transport: back 30 · play · forward 30
+        # the remote as it is since the second window took the casting card and the menu:
+        # what is on the TV with its three round keys, the modes, the ring, volume, keyboard
+        tone = _a(acc, 0.30)                              # a tonal key
+        text(L, y, 120, 12, "НА ТЕЛЕВИЗОРЕ", 7.5, _a(fg, 0.55), QFont.Weight.Bold)
+        text(L, y + 13, 120, 16, "Сейчас: YouTube", 10.5, fg, QFont.Weight.DemiBold)
+        for i, (name, col) in enumerate((("power", QColor("#ff453a")), ("more", fg), ("clip", fg))):
+            q = QPointF(R - 12 - i * 30, y + 15)
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(col, 0.16) if name == "power" else tone)
+            p.drawEllipse(q, 12, 12)
+            if name == "more":
+                p.setBrush(col)
+                for dx in (-4, 0, 4):
+                    p.drawEllipse(QPointF(q.x() + dx, q.y()), 1.2, 1.2)
+            else:
+                glyph(name, q.x() - 6, q.y() - 6, 12, col)
+        y += 40
+        # the modes: Arrows chosen
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(fg, 0.07))
+        p.drawRoundedRect(QRectF(L, y, R - L, 22), 7, 7)
+        tw = (R - L - 4) / 4
+        p.setBrush(tone); p.drawRoundedRect(QRectF(L + 2, y + 2, tw, 18), 5, 5)
+        for i, name in enumerate(("Стрелки", "Мышь", "Цифры", "Медиа")):
+            text(L + 2 + i * tw, y + 2, tw, 18, name, 8.5, fg if i == 0 else _a(fg, 0.6),
+                 QFont.Weight.DemiBold if i == 0 else QFont.Weight.Normal, Qt.AlignmentFlag.AlignHCenter)
+        y += 32
+        # the ring with OK
         cx = (L + R) / 2
-        for dx, name, big in ((-50, "rew", False), (0, "pause", True), (50, "fwd", False)):
-            rad = 17 if big else 14
-            p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(fg, 0.1 if big else 0.07))
-            p.drawEllipse(QPointF(cx + dx, y + 17), rad, rad)
-            gs = 15 if big else 12
-            glyph(name, cx + dx - gs / 2, y + 17 - gs / 2, gs, acc if big else fg)
-        y += 42
-        # the d-pad ring with OK, Back and Home beside it
-        d = 92
+        d = 118
         ring = QRectF(cx - d / 2, y, d, d)
-        p.setPen(QPen(_a(fg, 0.08), 1)); p.setBrush(_a(fg, 0.045)); p.drawEllipse(ring)
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(fg, 0.06)); p.drawEllipse(ring)
         rc = ring.center()
         for name, ox, oy in (("up", 0, -1), ("down", 0, 1), ("left", -1, 0), ("right", 1, 0)):
-            q = QPointF(rc.x() + ox * 32, rc.y() + oy * 32)
-            p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(fg, 0.07)); p.drawEllipse(q, 11, 11)
+            q = QPointF(rc.x() + ox * 40, rc.y() + oy * 40)
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(tone); p.drawEllipse(q, 13, 13)
             glyph(name, q.x() - 6, q.y() - 6, 12, fg, 2.0)
-        p.setBrush(_a(fg, 0.1)); p.drawEllipse(rc, 15, 15)
-        text(rc.x() - 15, rc.y() - 15, 30, 30, "OK", 9.5, acc, QFont.Weight.DemiBold, Qt.AlignmentFlag.AlignHCenter)
-        for name, x in (("back", L + 12), ("home", R - 12)):
-            q = QPointF(x, ring.bottom() - 10)
-            p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(fg, 0.07)); p.drawEllipse(q, 12, 12)
-            glyph(name, q.x() - 7, q.y() - 7, 14, fg)
+        p.setBrush(_a(acc, 0.55)); p.drawEllipse(rc, 18, 18)
+        text(rc.x() - 18, rc.y() - 18, 36, 36, "OK", 9.5, fg, QFont.Weight.DemiBold, Qt.AlignmentFlag.AlignHCenter)
         y += d + 10
-        # separator + two menu rows (the first one accented, the second one hovered)
-        p.fillRect(QRectF(L, y, R - L, 1), _a(fg, 0.13)); y += 6
-        row = QRectF(L - 6, y, R - L + 12, 24)
-        glyph("play_on_tv", row.left() + 8, y + 5, 14, acc)
-        text(row.left() + 30, y, 150, 24, "Отправить эту вкладку", 11.5, acc, QFont.Weight.DemiBold)
-        text(row.right() - 88, y, 80, 24, F.SHORTCUT_LABEL, 10.5, _a(fg, 0.3), align=Qt.AlignmentFlag.AlignRight)
-        y += 25
-        row = QRectF(L - 6, y, R - L + 12, 24)
-        p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(acc, 0.2)); p.drawRoundedRect(row, 5, 5)
-        glyph("tv", row.left() + 8, y + 5, 14, _a(fg, 0.55))
-        text(row.left() + 30, y, 160, 24, "Подключение ТВ…", 11.5, fg)
-        y += 30
+        # Back · Home
+        for name, word, x in (("back", "Назад", cx - 84), ("home", "Домой", cx + 4)):
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(tone); p.drawRoundedRect(QRectF(x, y, 80, 24), 12, 12)
+            glyph(name, x + 14, y + 6, 12, fg)
+            text(x + 30, y, 46, 24, word, 9.5, fg, QFont.Weight.DemiBold)
+        y += 36
+        # volume
+        glyph("spk_wave", L, y, 14, _a(fg, 0.6), 1.3)
+        bar = QRectF(L + 24, y + 5, R - L - 62, 4)
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(fg, 0.15)); p.drawRoundedRect(bar, 2, 2)
+        p.setBrush(acc); p.drawRoundedRect(QRectF(bar.left(), bar.top(), bar.width() * .2, 4), 2, 2)
+        p.drawEllipse(QPointF(bar.left() + bar.width() * .2, bar.center().y()), 4.5, 4.5)
+        text(R - 34, y, 34, 14, "20%", 9, _a(fg, 0.75), QFont.Weight.DemiBold, Qt.AlignmentFlag.AlignRight)
+        y += 26
+        # keyboard
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(tone); p.drawRoundedRect(QRectF(L, y, R - L, 24), 6, 6)
+        kw = QFontMetricsF(F.font(10)).horizontalAdvance(tr("Клавиатура"))
+        glyph("keyboard", cx - kw / 2 - 12, y + 6, 12, fg)
+        text(cx - kw / 2 + 6, y, kw + 8, 24, "Клавиатура", 10, fg)
+        y += 36
         p.fillRect(QRectF(L, y, R - L, 1), _a(fg, 0.13)); y += 8
         # footer: status dot · TV name · switcher
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#30d158") if dark else QColor("#28c840"))
@@ -1446,7 +1444,7 @@ class SettingsWindow(QWidget):
             F.login_enabled(), lambda on: on != F.login_enabled() and F.toggle_login())
         lay.addWidget(self.t_login)
         lay.addWidget(self._hr())
-        lay.addWidget(toggle_row("Уведомлять о связи с ТВ", "Когда выбранный ТВ перестал отвечать или вернулся.",
+        lay.addWidget(toggle_row("Уведомлять о связи", "Когда выбранный ТВ перестал отвечать или вернулся.",
                                  bool(self.state.conf.get("notify_tv", True)), self._set_notify_tv))
         lay.addWidget(self._hr())
         lay.addWidget(toggle_row("Компактная панель", "Только то, что играет, громкость и выбор ТВ.",
@@ -1513,13 +1511,13 @@ class SettingsWindow(QWidget):
         self.tv_info = note("")
         tl.addWidget(self.tv_name); tl.addWidget(self.tv_info)
         top.addLayout(tl, 1)
-        top.addWidget(button("Подключение ТВ…", self._open_setup), 0, Qt.AlignmentFlag.AlignVCenter)
+        top.addWidget(button("Подключение…", self._open_setup), 0, Qt.AlignmentFlag.AlignVCenter)
         lay.addLayout(top)
         v.addWidget(box)
 
         box, lay = card()
         lay.addWidget(toggle_row(
-            "Клавиатура управляет ТВ",
+            "Клавиатура как пульт",
             "Пока панель открыта, стрелки, Enter, Пробел, Backspace, Home и +/− уходят на ТВ. "
             "Esc закрывает панель.",
             self.state.conf.get("kb_capture", True), self._set_kb))
@@ -1587,9 +1585,9 @@ class SettingsWindow(QWidget):
             self.tva_note.setText(F.tr("По HDMI-CEC: − / + уходят на приставку, а она передаёт их телевизору. Уровня громкости "
                                        "по CEC не видно, поэтому ползунка нет."))
         elif pref == "cec":
-            self.tva_note.setText(F.tr("HDMI-CEC на приставке не включился: нужен ADB («Подключение ТВ…»)."))
+            self.tva_note.setText(F.tr("HDMI-CEC на приставке не включился: нужен ADB («Подключение…»)."))
         else:
-            text = F.tr("Телевизор не найден: один раз подключите его в «Подключение ТВ…», чтобы управлять его "
+            text = F.tr("Телевизор не найден: один раз подключите его в «Подключение…», чтобы управлять его "
                         "громкостью по сети.")
             if tva.cec_offered():                            # not behind a Samsung alone: it ignores CEC volume
                 text += " " + F.tr("Если у телевизора нет управления по сети, выберите HDMI-CEC.")

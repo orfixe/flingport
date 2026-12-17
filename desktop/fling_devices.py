@@ -36,14 +36,14 @@ PHRASES = [
     ("Сейчас выбран", "Selected"),
     ("пульт связан", "remote paired"),
     ("добавлен по IP", "added by IP"),
-    ("Убрать этот ТВ из списка", "Remove this TV from the list"),
+    ("Убрать из списка", "Remove from the list"),
     ("Добавить по IP", "Add by IP"),
     ("Добавить", "Add"),
-    ("IP-адрес ТВ, например 192.168.1.50", "TV's IP address, e.g. 192.168.1.50"),
+    ("IP-адрес, например 192.168.1.50", "IP address, for example 192.168.1.50"),
     ("IP-адрес есть на ТВ: Настройки → Сеть.", "The TV shows its IP address in Settings → Network."),
     ("Проверяю {ip}…", "Checking {ip}…"),
     ("Найдено: {n}", "Found: {n}"),
-    ("Выбрать ТВ…", "Choose TV…"),
+    ("Выбрать…", "Choose…"),
     ("через Tailscale", "via Tailscale"),
 ]
 
@@ -163,23 +163,29 @@ class TvCard(QFrame):
         col = QVBoxLayout()
         col.setSpacing(1)
         col.setContentsMargins(0, 0, 0, 0)
-        name = F.plain(F.label(F.TA.clean_name(d.get("name") or d["ip"]), 13, T.fg, QFont.Weight.DemiBold))
+        # one line each, whole or ending in … with the rest in the tooltip (a plain label was cut
+        # mid-letter, and "via Tailscale" at the end of a long line was simply gone)
+        name = self.name = F.OneLine(13, T.fg, QFont.Weight.DemiBold, plain=True)
         name.setStyleSheet(name.styleSheet() + ";border:none")
-        name.setTextInteractionFlags(Qt.TextInteractionFlag.NoTextInteraction)
-        name.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        name.setText(F.TA.clean_name(d.get("name") or d["ip"]))
+        col.addStretch(1)
         col.addWidget(name)
         ip = "" if d["ip"].startswith("wfd:") else d["ip"]      # Miracast: no IP, Wi-Fi Direct
-        bits = [b for b in (d.get("model"), ip) if b and b != d.get("name")]
-        if paired:
-            bits.append(F.tr("пульт связан"))
+        model = d.get("model") if d.get("model") != d.get("name") else ""
+        how = [F.tr("пульт связан")] if paired else []
         if d.get("via") == "tailscale":
-            bits.append(F.tr("через Tailscale"))
+            how.append(F.tr("через Tailscale"))
         elif d.get("manual"):
-            bits.append(F.tr("добавлен по IP"))
-        sub = F.plain(F.label(" · ".join(bits), 10.5, T.fg_a(0.55)))
+            how.append(F.tr("добавлен по IP"))
+        # a narrow card: the model goes first, then the address — how it is reached stays
+        forms = [[model, ip, *how], [ip, *how], how]
+        forms = [" · ".join(b for b in f if b) for f in forms]
+        forms = [f for i, f in enumerate(forms) if f and f not in forms[:i]] or [""]
+        sub = self.sub = F.OneLine(10.5, T.fg_a(0.55), plain=True)
         sub.setStyleSheet(sub.styleSheet() + ";border:none")
-        sub.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        sub.setText(forms[0], forms[1:])
         col.addWidget(sub)
+        col.addStretch(1)
         h.addLayout(col, 1)
         if online is not None or fresh:                # reachable now (green) / not (red)
             dot = QLabel()
@@ -199,7 +205,7 @@ class TvCard(QFrame):
             x = QPushButton()
             x.setFixedSize(24, 24)
             x.setCursor(Qt.CursorShape.PointingHandCursor)
-            x.setToolTip(F.tr("Убрать этот ТВ из списка"))
+            x.setToolTip(F.tr("Убрать из списка"))
             x.setIcon(_cross_icon(12, T.fg_a(0.6)))
             x.setIconSize(QSize(12, 12))
             x.setStyleSheet(f"QPushButton{{border:none;border-radius:12px;background:transparent}}"
@@ -357,7 +363,7 @@ class DevicePicker(QWidget):
         ar = QHBoxLayout()
         ar.setSpacing(8)
         self.ip = QLineEdit()
-        self.ip.setPlaceholderText("IP-адрес ТВ, например 192.168.1.50")
+        self.ip.setPlaceholderText("IP-адрес, например 192.168.1.50")
         self.ip.setFont(F.font(12))
         self.ip.setFixedHeight(30)
         self.ip.setStyleSheet(F.field_css())

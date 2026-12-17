@@ -181,7 +181,7 @@ private struct HopSliderRow: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            .help(tr("TV sound: click to mute / unmute"))
+            .help(tr("Sound: click to mute / unmute"))
             .accessibilityLabel(VolumeText.mute)
 
             StepSlider(value: shown, max: hop.max, name: VolumeText.title(hop),

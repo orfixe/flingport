@@ -1137,7 +1137,7 @@ def _make_window_class():
             self.summary.hide()
             fl.addWidget(self.summary)
             row = QHBoxLayout(); row.setSpacing(8)
-            self.check_btn = self._button("Проверить ТВ", "refresh", lambda: self.refresh(force=True))
+            self.check_btn = self._button("Проверить", "refresh", lambda: self.refresh(force=True))
             self.restore_btn = self._button("Вернуть всё", "refresh", self.restore_all)
             self.apply_btn = self._button("Отключить выбранное", "xmark", self.apply, danger=True)
             row.addWidget(self.check_btn); row.addStretch(1)
@@ -1308,7 +1308,7 @@ def _make_window_class():
                 return
             if not force and not s.adb_ok():
                 self._say("ADB к этому ТВ не подключён. Подключите его в «Подключение ТВ» → ADB и нажмите "
-                          "«Проверить ТВ».", _F.T.orange)
+                          "«Проверить».", _F.T.orange)
                 return
             self.busy = True
             self._sync_buttons()
@@ -1373,7 +1373,7 @@ def _make_window_class():
 
         def _same_tv(self) -> bool:
             if not self.det or self.det.ip != self.state.ip:
-                self._say("Выбран другой телевизор — нажмите «Проверить ТВ».", _F.T.orange)
+                self._say("Выбран другой телевизор — нажмите «Проверить».", _F.T.orange)
                 return False
             return True
 
