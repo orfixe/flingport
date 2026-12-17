@@ -360,8 +360,11 @@ enum ATVRemoteMessage {
         if let batch = try reader.message(Field.remoteImeBatchEdit) {
             if msg.imeCounter == nil { msg.imeCounter = batch.varint(1) ?? 0 }
             if msg.imeFieldCounter == nil { msg.imeFieldCounter = batch.varint(2) ?? 0 }
-            // Port: an empty batch edit with ime_counter 0 — the keyboard closed (1 when it opens)
-            if msg.textField == nil, !batch.has(3), (batch.varint(1) ?? 0) == 0 { msg.textField = .closed }
+            // Port: an empty batch edit: ime_counter 0 — the keyboard closed; otherwise it showed
+            // again on the field it was on (Google TV 14 says only this then)
+            if msg.textField == nil, !batch.has(3) {
+                msg.textField = (batch.varint(1) ?? 0) == 0 ? .closed : .keyboardShown
+            }
         }
         if let voice = try reader.message(Field.remoteVoiceBegin) {
             msg.voiceBeginSessionId = voice.varint(1) ?? 0
@@ -384,6 +387,8 @@ public enum ATVTextField: Sendable, Equatable {
     /// The field's whole text after a change, ours, the TV keyboard's or another remote's.
     case changed(field: UInt64, text: String)
     case closed
+    /// The keyboard showed again on the field it closed on (no text with it).
+    case keyboardShown
 
     /// Android inputType: text password / web password, or a number password.
     public static func isPassword(inputType t: UInt64) -> Bool {
