@@ -1200,7 +1200,9 @@ class ATV(QObject):
             ki = m.remote_ime_key_inject
             if ki.HasField("text_field_status"):
                 self._fld = {"password": KB.is_password(ki.app_info.int2)}
-                self._have, self._silent, self._opaque = ki.text_field_status.value, False, False
+                v = ki.text_field_status.value
+                # dots in place of the text: typing goes by Flingport's own count from an empty field
+                self._have, self._silent, self._opaque = ("" if KB.masked(v) else v), False, KB.masked(v)
                 if not self._pumping():
                     self._want = None                  # a new field: nothing of the last one is owed
                 self._tell("field", host, self._field_info(not self._pumping()))
@@ -1211,8 +1213,11 @@ class ATV(QObject):
             if self._fld is None:
                 self._fld = {"password": False}
             self._silent = False
+            v = m.remote_ime_show_request.remote_text_field_status.value
+            if KB.masked(v):
+                self._opaque = True
             if not self._opaque:
-                self._have = m.remote_ime_show_request.remote_text_field_status.value
+                self._have = v
                 if not self._pumping() and self._want is not None and self._want != self._have:
                     self._want = None              # changed on the TV itself: its text is the one now
             if self._echo is not None:
@@ -9353,8 +9358,6 @@ class Panel(QWidget):
             if self._type_shut:
                 return
             self._show_type(auto=True)
-        from PyQt6.QtWidgets import QLineEdit as _QLE
-        e.setEchoMode(_QLE.EchoMode.PasswordEchoOnEdit if info.get("password") else _QLE.EchoMode.Normal)
         # the TV's text into the field (typed there with its own remote, or what a search put in),
         # but never over letters still on their way: only once the TV has all that was typed here
         if info.get("settled") and info.get("want") in (None, e.text()) and e.text() != info["value"]:

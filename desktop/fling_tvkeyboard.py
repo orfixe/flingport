@@ -42,6 +42,12 @@ def edit(have: str, want: str) -> tuple[int, str]:
     return len(have) - p, want[p:]
 
 
+def masked(value: str) -> bool:
+    """The TV sent dots in place of the field's text (some password fields): not text to show,
+    to compare with or to type again."""
+    return bool(value) and not value.strip("•●∙·*")
+
+
 def is_password(input_type: int) -> bool:
     """Android's inputType of the TV's field (the remote service passes it on): a password?"""
     cls, var = input_type & 0x0F, input_type & 0xFF0

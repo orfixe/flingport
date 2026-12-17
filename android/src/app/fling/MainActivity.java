@@ -1181,7 +1181,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** The TV's own text field, as the paired remote hears of it: what is typed on the TV (with
      *  its remote, its keyboard, another phone or computer) shows in the phone's field, and can be
-     *  deleted and gone on from there. A password's text is never taken or shown. */
+     *  deleted and gone on from there. A password the TV sends as text is shown like any other;
+     *  dots sent in its place are not taken. */
     private TvField tvField;
     private String tvSaid;
     private final Runnable typeAdopt = this::adoptTvText;
@@ -1194,13 +1195,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 tvField = null;
                 tvSaid = null;
                 main.removeCallbacks(typeAdopt);
-                typePassword(false);
                 if (was && !voice) { setTypeText(""); typed.clear(); }
                 return;
             }
             tvField = f;
-            typePassword(f.password);
-            if (f.password) { tvSaid = null; return; }
+            if (f.masked()) { tvSaid = null; return; }
             tvSaid = f.value;
             adoptTvText();
         });
@@ -1215,14 +1214,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (typeWaits || !typed.settled(SystemClock.elapsedRealtime())) { main.postDelayed(typeAdopt, TypedText.QUIET + 50); return; }
         if (!said.equals(typeEdit.getText().toString())) setTypeText(said);
         typed.tv(h, said);
-    }
-
-    private void typePassword(boolean on) {
-        int want = android.text.InputType.TYPE_CLASS_TEXT | (on ? android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD : 0);
-        if (typeEdit.getInputType() == want) return;
-        android.graphics.Typeface face = typeEdit.getTypeface();
-        typeEdit.setInputType(want);
-        typeEdit.setTypeface(face);                                  // a password field would switch to monospace
     }
 
     /** The phone's field changed: the TV follows, letter by letter. */
@@ -2550,7 +2541,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         tvField = null;
         tvSaid = null;
         if (typeEdit != null) {
-            typePassword(false);
             typeClearing = true;
             typeEdit.setText("");
             typeClearing = false;
