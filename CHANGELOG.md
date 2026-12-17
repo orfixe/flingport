@@ -17,6 +17,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ### Removed
 - macOS: Flingport's own keyboard on the TV (`app.fling.keyboard`), as on the PC and Android: over ADB alone Latin letters, digits and signs go with `input text` and Backspace with `input keyevent`, the same on a Fire TV; for other alphabets Flingport asks to pair the remote. When ADB connects an earlier copy is uninstalled, the TV's own keyboard first if it was left on.
 
+- The keyboard's source (`android/tvkeyboard`) and its APK are gone from the repository: nothing installs it any more. Each app still takes it off a TV that has it.
+
 ### Fixed
 - macOS: letters typed in the panel no longer go missing on the TV: Google TV numbers its field anew after every letter, and the panel took that for a new field and dropped what was still on its way. The field no longer selects the TV's text when it opens, so the first letter can't wipe it.
 - macOS: a folded widget keeps its page's size, so its lines and buttons don't wrap when it is unfolded.

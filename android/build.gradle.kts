@@ -29,7 +29,7 @@ fun git(vararg args: String): String = try {
 val commit: String = git("rev-parse", "--short", "HEAD").ifEmpty { "?" } +
         (if (git("status", "--porcelain", "--untracked-files=no").isNotEmpty()) "+" else "")
 // the files Flingport pushes to the TV: Guard.asset checks each against this before it is used
-val assetSums: String = (file("assets").listFiles() ?: emptyArray()).filter { it.isFile && it.name != "tv-keyboard.apk" }.sortedBy { it.name }
+val assetSums: String = (file("assets").listFiles() ?: emptyArray()).filter { it.isFile }.sortedBy { it.name }
     .joinToString(";") { f -> f.name + "=" + MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) } }
 // SHA-256 of the GitHub APK's signing certificate (apksigner verify --print-certs android/Fling.apk):
 // the release key "CN=Fling port, O=orfixe". Guard refuses the TV in a release APK signed otherwise.
@@ -143,10 +143,6 @@ android {
         disable += "InsecureBaseConfiguration"
     }
 
-    // assets/tv-keyboard.apk is only for the macOS build now (macos/build.sh): not in the phone app
-    androidResources {
-        ignoreAssetsPattern = "!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~:!tv-keyboard.apk"
-    }
     packaging {
         resources.excludes += listOf("META-INF/*.version", "META-INF/**/LICENSE*", "DebugProbesKt.bin")
     }
