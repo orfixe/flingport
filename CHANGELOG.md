@@ -10,6 +10,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.13.1] - 2026-12-18
+
 ### Added
 - Linux: the terminal remote (`fling-tui` on top of catt, Chromecast / Google TV) as a container image for a computer without a desktop: `docker run -it --rm --network host ghcr.io/orfixe/flingport`, for amd64 and arm64. It is built from `linux/Dockerfile` on every release. Checked by the build: the image starts and catt answers; not tried with a real TV.
 
