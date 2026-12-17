@@ -40,6 +40,8 @@ public final class AppState: ObservableObject {
     /// Port: the text field open on the TV (Android TV remote), nil when none is or the TV
     /// doesn't say. The panel's type field follows it.
     @Published public internal(set) var tvTextField: TVTextFieldState?
+    /// Port: the field the TV's keyboard last closed on; it comes back when the keyboard shows again.
+    var closedTVTextField: TVTextFieldState?
     /// Port: the panel is on screen (KeyRemote sets it): a TV field opens the type field then.
     /// Opening it brings the remote session up, so the TV can say a field opened before any key.
     @Published public var panelIsOpen = false {
@@ -1003,10 +1005,13 @@ public final class AppState: ObservableObject {
                     }
                 case .textField(let report):
                     if let s = self, !s.isSamsungSelected, !s.isNetTVSelected {
-                        s.tvTextField = TVTextFieldState.after(s.tvTextField, report)
+                        if report == .closed, s.tvTextField != nil { s.closedTVTextField = s.tvTextField }
+                        if case .opened = report { s.closedTVTextField = nil }
+                        s.tvTextField = TVTextFieldState.after(s.tvTextField, report, closed: s.closedTVTextField)
                     }
                 case .disconnected:
                     self?.tvTextField = nil
+                    self?.closedTVTextField = nil
                     self?.atvLinkDropped()           // port: the TV dropped the session
                     self?.tvVolume = nil
                     self?.reportedTVVolume = nil

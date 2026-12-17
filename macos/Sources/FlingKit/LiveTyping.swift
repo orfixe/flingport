@@ -50,9 +50,13 @@ public struct TVTextFieldState: Equatable, Sendable {
         self.password = password
     }
 
-    /// The field after a report from the TV.
-    public static func after(_ now: TVTextFieldState?, _ report: ATVTextField) -> TVTextFieldState? {
+    /// The field after a report from the TV; `closed` is the one the keyboard last closed on.
+    public static func after(_ now: TVTextFieldState?, _ report: ATVTextField,
+                             closed: TVTextFieldState? = nil) -> TVTextFieldState? {
         switch report {
+        case .keyboardShown:
+            // after our own edits Google TV echoes the same message: an open field stays as it is
+            return now ?? closed
         case .opened(let field, let text, let password):
             return TVTextFieldState(field: field, text: text, password: password)
         case .changed(let field, let text):

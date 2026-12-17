@@ -79,8 +79,17 @@ import Testing
     @Test func theFieldClosing() throws {
         #expect(try ATVRemoteMessage.parse(Self.keyInject(field: nil)).textField == .closed)
         #expect(try ATVRemoteMessage.parse(Self.emptyBatch(imeCounter: 0)).textField == .closed)
-        #expect(try ATVRemoteMessage.parse(Self.emptyBatch(imeCounter: 1)).textField == nil,
-                "the same message with counter 1 comes when the keyboard opens")
+        #expect(try ATVRemoteMessage.parse(Self.emptyBatch(imeCounter: 1)).textField == .keyboardShown,
+                "the same message with counter 1: the keyboard showed again")
+    }
+
+    @Test func theKeyboardShowingAgainBringsBackItsField() {
+        let field = TVTextFieldState(field: 60, text: "ca", password: false)
+        #expect(TVTextFieldState.after(nil, .keyboardShown, closed: field) == field)
+        #expect(TVTextFieldState.after(nil, .keyboardShown) == nil, "nothing was open: nothing to show")
+        let open = TVTextFieldState(field: 61, text: "cat", password: false)
+        #expect(TVTextFieldState.after(open, .keyboardShown, closed: field) == open,
+                "the echo after our own edit changes nothing")
     }
 
     @Test func stateFollowsTheReports() {
