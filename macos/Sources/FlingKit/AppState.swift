@@ -41,7 +41,13 @@ public final class AppState: ObservableObject {
     /// doesn't say. The panel's type field follows it.
     @Published public internal(set) var tvTextField: TVTextFieldState?
     /// Port: the panel is on screen (KeyRemote sets it): a TV field opens the type field then.
-    @Published public var panelIsOpen = false
+    /// Opening it brings the remote session up, so the TV can say a field opened before any key.
+    @Published public var panelIsOpen = false {
+        didSet {
+            guard panelIsOpen, !oldValue, tvPaired, usesATVSession else { return }
+            Task { await connectTV() }
+        }
+    }
     /// Port: when a power press last went to each TV (PowerKey).
     public let powerPresses = PowerPresses()
     /// Set by the app (ADBGlue): a one-way key (SLEEP 223 / WAKEUP 224) over ADB, which the TV
