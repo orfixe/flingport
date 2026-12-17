@@ -43,26 +43,34 @@ public struct TVTextFieldState: Equatable, Sendable {
     public var field: UInt64
     public var text: String
     public var password: Bool
+    /// Which opening of a field this is. Google TV gives the field a new number with every
+    /// change (counter_field 171, 173, 174…), so only an opening starts a new one.
+    public var opening: Int
 
-    public init(field: UInt64, text: String, password: Bool) {
+    public init(field: UInt64, text: String, password: Bool, opening: Int = 0) {
         self.field = field
         self.text = text
         self.password = password
+        self.opening = opening
     }
 
     /// The field after a report from the TV; `closed` is the one the keyboard last closed on.
+    /// `fresh`: the opening number a newly opened field gets (unique while Flingport runs).
     public static func after(_ now: TVTextFieldState?, _ report: ATVTextField,
-                             closed: TVTextFieldState? = nil) -> TVTextFieldState? {
+                             closed: TVTextFieldState? = nil, fresh: Int = 0) -> TVTextFieldState? {
         switch report {
         case .keyboardShown:
             // after our own edits Google TV echoes the same message: an open field stays as it is
             return now ?? closed
         case .opened(let field, let text, let password):
-            return TVTextFieldState(field: field, text: text, password: password)
+            return TVTextFieldState(field: field, text: text, password: password, opening: fresh)
         case .changed(let field, let text):
-            // a show request for a field we haven't seen open is the TV opening it too
-            let password = now?.field == field ? now?.password ?? false : false
-            return TVTextFieldState(field: field, text: text, password: password)
+            // the same field with its new text (and its new number); one we haven't seen open
+            // is the TV opening it too
+            guard let now else {
+                return TVTextFieldState(field: field, text: text, password: false, opening: fresh)
+            }
+            return TVTextFieldState(field: field, text: text, password: now.password, opening: now.opening)
         case .closed:
             return nil
         }

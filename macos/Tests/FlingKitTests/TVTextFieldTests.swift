@@ -94,10 +94,14 @@ import Testing
 
     @Test func stateFollowsTheReports() {
         var s = TVTextFieldState.after(nil, .opened(field: 3, text: "", password: true))
+        let first = s?.opening
         s = TVTextFieldState.after(s, .changed(field: 3, text: "••"))
-        #expect(s == TVTextFieldState(field: 3, text: "••", password: true), "still a password")
-        s = TVTextFieldState.after(s, .changed(field: 4, text: "x"))
-        #expect(s == TVTextFieldState(field: 4, text: "x", password: false), "another field")
+        #expect(s?.password == true && s?.text == "••", "still a password")
+        // Google TV numbers the field anew with every letter: still the same field, same opening
+        s = TVTextFieldState.after(s, .changed(field: 7, text: "•••"))
+        #expect(s?.opening == first && s?.password == true && s?.field == 7)
+        let next = TVTextFieldState.after(s, .opened(field: 9, text: "", password: false), fresh: 2)
+        #expect(next?.opening != first, "a field the TV opens is a new one")
         #expect(TVTextFieldState.after(s, .closed) == nil)
     }
 

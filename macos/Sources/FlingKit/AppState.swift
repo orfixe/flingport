@@ -42,6 +42,7 @@ public final class AppState: ObservableObject {
     @Published public internal(set) var tvTextField: TVTextFieldState?
     /// Port: the field the TV's keyboard last closed on; it comes back when the keyboard shows again.
     var closedTVTextField: TVTextFieldState?
+    private var tvFieldOpenings = 0
     /// Port: the panel is on screen (KeyRemote sets it): a TV field opens the type field then.
     /// Opening it brings the remote session up, so the TV can say a field opened before any key.
     @Published public var panelIsOpen = false {
@@ -1007,7 +1008,9 @@ public final class AppState: ObservableObject {
                     if let s = self, !s.isSamsungSelected, !s.isNetTVSelected {
                         if report == .closed, s.tvTextField != nil { s.closedTVTextField = s.tvTextField }
                         if case .opened = report { s.closedTVTextField = nil }
-                        s.tvTextField = TVTextFieldState.after(s.tvTextField, report, closed: s.closedTVTextField)
+                        s.tvFieldOpenings += 1
+                        s.tvTextField = TVTextFieldState.after(s.tvTextField, report, closed: s.closedTVTextField,
+                                                               fresh: s.tvFieldOpenings)
                     }
                 case .disconnected:
                     self?.tvTextField = nil

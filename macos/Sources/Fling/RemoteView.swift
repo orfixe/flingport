@@ -23,7 +23,7 @@ struct RemoteView: View {
     @State private var liveTask: Task<Void, Never>?
     @FocusState private var typeFocused: Bool
     /// Port: TV fields closed here with Esc: they don't open the type field by themselves again.
-    @State private var dismissedFields: Set<UInt64> = []
+    @State private var dismissedFields: Set<Int> = []      // TVTextFieldState.opening
     @ObservedObject private var capture = KeyCapture.shared
     @ObservedObject private var layoutStore = PanelLayoutStore.shared    // port: Settings → Panel
 
@@ -308,7 +308,7 @@ struct RemoteView: View {
                         .onSubmit { submitTyped() }
                         // port: Esc closes it, and this TV field no longer opens it by itself
                         .onExitCommand {
-                            if let f = state.tvTextField?.field { dismissedFields.insert(f) }
+                            if let f = state.tvTextField?.opening { dismissedFields.insert(f) }
                             animate(.easeInOut(duration: 0.15)) { showTypeField = false }
                             resetTyping()
                         }
@@ -377,7 +377,9 @@ struct RemoteView: View {
             }
             return
         }
-        if old?.field != new.field || !showTypeField {
+        // a new field only when the TV opened one: Google TV renumbers it with every letter,
+        // and opening it anew here dropped the letters still on their way
+        if old?.opening != new.opening || !showTypeField {
             openForTV(new)
             return
         }
@@ -389,7 +391,7 @@ struct RemoteView: View {
     }
 
     private func openForTV(_ field: TVTextFieldState) {
-        guard state.panelIsOpen, !dismissedFields.contains(field.field) else { return }
+        guard state.panelIsOpen, !dismissedFields.contains(field.opening) else { return }
         liveTask?.cancel()
         liveTask = nil
         if !field.password || !showTypeField {
@@ -401,7 +403,16 @@ struct RemoteView: View {
         if !showTypeField {
             animate(.easeInOut(duration: 0.15)) { showTypeField = true }
         }
-        DispatchQueue.main.async { typeFocused = true }
+        DispatchQueue.main.async {
+            typeFocused = true
+            // focusing selects the whole text on a Mac: the first letter would replace it and
+            // wipe the TV's field; the caret goes to the end instead
+            DispatchQueue.main.async {
+                if let editor = NSApp.keyWindow?.firstResponder as? NSTextView {
+                    editor.setSelectedRange(NSRange(location: (editor.string as NSString).length, length: 0))
+                }
+            }
+        }
     }
 
     private func smallIcon(_ symbol: String, tint: Color = .primary, help: String,
