@@ -38,6 +38,33 @@ public enum LiveTyping {
     }
 }
 
+/// Port: the TV's open text field as it last said: its number, its text, a password.
+public struct TVTextFieldState: Equatable, Sendable {
+    public var field: UInt64
+    public var text: String
+    public var password: Bool
+
+    public init(field: UInt64, text: String, password: Bool) {
+        self.field = field
+        self.text = text
+        self.password = password
+    }
+
+    /// The field after a report from the TV.
+    public static func after(_ now: TVTextFieldState?, _ report: ATVTextField) -> TVTextFieldState? {
+        switch report {
+        case .opened(let field, let text, let password):
+            return TVTextFieldState(field: field, text: text, password: password)
+        case .changed(let field, let text):
+            // a show request for a field we haven't seen open is the TV opening it too
+            let password = now?.field == field ? now?.password ?? false : false
+            return TVTextFieldState(field: field, text: text, password: password)
+        case .closed:
+            return nil
+        }
+    }
+}
+
 /// Port: one "Type on TV" field's link to the TV. Changes go out in order, one at a time, and
 /// each is worked out from what the TV's field holds by then, so a fast typist never gets
 /// letters doubled or lost.
@@ -46,6 +73,9 @@ public final class LiveTypist {
     /// What the TV's field holds from this field (the steps the TV took).
     public private(set) var sent = ""
     private var chain: Task<Void, Never>?
+    /// Changes queued or going out; when the last step went (`adopt` waits for quiet).
+    private var pending = 0
+    private var lastStepAt = Date.distantPast
     private let setsWholeField: @MainActor () -> Bool
     private let perform: @MainActor (LiveTyping.Step, String) async -> Bool
 
@@ -68,6 +98,8 @@ public final class LiveTypist {
                 let single: [LiveTyping.Step]
                 if case .delete(let n) = step { single = Array(repeating: .delete(1), count: n) } else { single = [step] }
                 for s in single {
+                    self.lastStepAt = Date()
+                    defer { self.lastStepAt = Date() }
                     guard await self.perform(s, text) else { return }
                     switch s {
                     case .delete:
@@ -95,14 +127,30 @@ public final class LiveTypist {
         enqueue { [weak self] in self?.sent = "" }
     }
 
+    /// Port: the TV says its field holds `text` (typed on the TV, or the field just opened):
+    /// changes from here are worked out from it. Only when nothing is queued and no step went
+    /// out for `quiet` seconds, so a late answer to our own step never rolls the field back;
+    /// false when it wasn't taken.
+    @discardableResult
+    public func adopt(_ text: String, quiet: TimeInterval = 0.6, force: Bool = false) -> Bool {
+        guard force || (pending == 0 && Date().timeIntervalSince(lastStepAt) >= quiet) else { return false }
+        sent = text
+        return true
+    }
+
+    /// Nothing queued or going out.
+    public var isIdle: Bool { pending == 0 }
+
     /// Waits until everything queued has gone (tests).
     public func flush() async { await chain?.value }
 
     private func enqueue(_ work: @escaping @MainActor () async -> Void) {
         let previous = chain
+        pending += 1
         chain = Task { @MainActor in
             await previous?.value
             await work()
+            self.pending -= 1
         }
     }
 }
