@@ -747,6 +747,20 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** A shell command on the TV: over the open fast channel's link when it is up (no new
      *  connection, no new handshake for the TV's weak CPU), else over a new ADB connection. */
+    /** The keyboard Flingport up to 0.13.0 put on the TV is taken off, once per TV while the app
+     *  runs (OldTvKeyboard). Blocking: off the main thread. */
+    private final java.util.Set<String> oldKeyboardSeen = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private void forgetOldKeyboard(String h) {
+        if (h == null || !oldKeyboardSeen.add(h)) return;
+        try {
+            if (OldTvKeyboard.remove(cmd -> sh(h, cmd))) Diag.log("typing", h + ": Flingport's old keyboard taken off the TV");
+        } catch (Exception e) {
+            oldKeyboardSeen.remove(h);
+            Diag.log("typing", "old keyboard: " + e.getMessage());
+        }
+    }
+
     private String sh(String h, String cmd) throws Exception {
         String r = fast.run(h, cmd, 60000);
         return r != null ? r : adb.shell(h, cmd);
@@ -800,7 +814,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     }
                 }
                 sig = r.state + "|" + r.title + "|" + r.appId + "|" + top + "|" + lv;
-                TvKeyboard.restoreIfLeft(this, adb, h, 5555);   // Flingport's TV keyboard left on the TV: undo (rarely anything to do)
+                forgetOldKeyboard(h);
             } catch (Exception e) { failed = true; }
             if (r != null && r.hasMedia()) {
                 String app = appName(r.appId);

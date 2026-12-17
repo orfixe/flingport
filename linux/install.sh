@@ -166,10 +166,7 @@ install -m 644 "$SRC"/desktop/*.py "$HERE/bt_remote.py" "$DATA/"
 rm -rf "$DATA/mm"
 cp -r "$SRC/desktop/mm" "$DATA/mm"
 chmod -R u=rwX,go=rX "$DATA/mm"
-# Flingport's keyboard for the TV (typing in any alphabet over ADB): in the .run, or in a checkout
-for kb in "$SRC/desktop/tv-keyboard.apk" "$SRC/android/assets/tv-keyboard.apk"; do
-    [[ -f $kb ]] && { install -m 644 "$kb" "$DATA/"; break; }
-done
+rm -f "$DATA/tv-keyboard.apk" "$DATA/fling_tvkeyboard.py"     # Flingport's own TV keyboard, up to 0.13.0
 # Flingport's helper for the TV (names and icons of its apps, for the tiles): the same two places
 for dex in "$SRC/desktop/tv-icons.dex" "$SRC/android/assets/tv-icons.dex"; do
     [[ -f $dex ]] && { install -m 644 "$dex" "$DATA/"; break; }

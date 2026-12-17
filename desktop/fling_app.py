@@ -60,7 +60,7 @@ import fling_catalog                   # extra modules from official sources (th
 import fling_devices as D              # the TV chooser window (search animation, cards, add by IP)
 import fling_tailscale as TS           # remote access over Tailscale: tailnet TVs, keep-alive, settings page
 TS.F = sys.modules[__name__]
-import fling_tvkeyboard as KB        # typing on the TV: what changed in the field, Flingport's own keyboard
+import fling_typing as KB            # typing on the TV: what changed in the field, what the TV says of it
 import fling_tvagent as AG            # Fling Agent (app.fling.tv) on the TV: state and problems
 import fling_cec as CEC              # the box and the TV as one over HDMI-CEC (profile, put back over ADB)
 import fling_keepawake as KA           # the box stays reachable asleep; Wake-on-LAN
@@ -2225,6 +2225,11 @@ class State(QObject):
             self._agent_check(ip, install=True)
         except Exception as e:
             print("keepawake:", e, flush=True)
+        try:                                 # the keyboard earlier versions put on the TV
+            if KB.forget_tv_keyboard(lambda a, t: adb_cmd(ip, a, timeout=int(t))):
+                print(f"typing: {ip} Flingport's old keyboard taken off the TV", flush=True)
+        except Exception as e:
+            print("typing:", e, flush=True)
 
     def _mark_firetv(self, ip: str, model: str):
         """A box ADB reports as Amazon: shown as Fire TV, apps open under Amazon's packages."""
@@ -3429,12 +3434,12 @@ class State(QObject):
         self.field_changed.emit(info)
 
     def _adb_text(self, s):
-        """Type over ADB while the network remote isn't paired. Latin letters, digits and signs
-        go as `input text`; other alphabets through Flingport's own keyboard on the TV
-        (fling_tvkeyboard: switched on for a moment, then the TV's keyboard is back)."""
+        """Type over ADB while the network remote isn't paired: `input text`, which knows only
+        Latin letters, digits and signs. Any other text needs the paired remote."""
         ip = self.ip
         if any(ord(ch) > 126 for ch in s):
-            self._kb_text(s)
+            self._set(last_error="По ADB можно печатать только латиницу и цифры. Свяжите Flingport с телевизором — "
+                                 "тогда печатается любой текст.")
             return
         # `adb shell` joins its arguments into one line for the TV's sh: quote it; a space is %s
         arg = "'" + s.replace(" ", "%s").replace("'", "'\\''") + "'"
@@ -3444,14 +3449,6 @@ class State(QObject):
             if r.returncode != 0:
                 raise OSError((r.stderr or r.stdout or "").strip()[:200] or "adb input text")
         self.bg(work, lambda r, e: e and self._say_for(ip, tr("Текст не ушёл на ТВ: ") + str(e)))
-
-    def _kb_text(self, s):
-        import fling_tvkeyboard as KB
-        ip = self.ip
-
-        def kb():
-            KB.type_text(lambda args, t: adb_cmd(ip, args, timeout=int(t)), s)
-        self.bg(kb, lambda r, e: e and self._say_for(ip, tr("Текст не ушёл на ТВ: ") + str(e)))
 
     def tv_voice_toggle(self):
         if self.tv_voice:
@@ -3751,6 +3748,8 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Служба Bluetooth-пульта не запущена.", "The Bluetooth remote service isn't running."),
     ("Окно сопряжения закрылось — нажмите «Подключить как Bluetooth-пульт» ещё раз.", "The pairing window closed — click “Connect as Bluetooth remote” again."),
     ("Bluetooth-пульт · ", "Bluetooth remote · "), ("Готово", "Done"),
+    ("По ADB можно печатать только латиницу и цифры. Свяжите Flingport с телевизором — тогда печатается любой текст.",
+     "Over ADB only Latin letters and digits can be typed. Pair Flingport with the TV to type any text."),
     ("По Bluetooth можно печатать только латиницу и цифры.", "Over Bluetooth only Latin letters and digits can be typed."),
 ]
 EN_PHRASES += [   # tray icon state, the start-at-login question
