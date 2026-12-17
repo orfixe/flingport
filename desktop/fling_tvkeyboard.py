@@ -32,6 +32,22 @@ APK = "tv-keyboard.apk"
 VERSION_CODE = 4                    # android/tvkeyboard/AndroidManifest.xml versionCode
 
 
+def edit(have: str, want: str) -> tuple[int, str]:
+    """From the text the TV's field holds to the text wanted: (characters to delete at its end,
+    text to type after them). Only the change goes: a TV adds what it is sent at its cursor, so
+    sending the whole field each time would make "c", "ca", "cat" into "ccacat"."""
+    p, top = 0, min(len(have), len(want))
+    while p < top and have[p] == want[p]:
+        p += 1
+    return len(have) - p, want[p:]
+
+
+def is_password(input_type: int) -> bool:
+    """Android's inputType of the TV's field (the remote service passes it on): a password?"""
+    cls, var = input_type & 0x0F, input_type & 0xFF0
+    return (cls == 1 and var in (0x80, 0x90, 0xE0)) or (cls == 2 and var == 0x10)
+
+
 def apk_path() -> str | None:
     """The bundled APK: next to the frozen app, next to this file (Linux install) or in the repo."""
     here = os.path.dirname(os.path.abspath(__file__))

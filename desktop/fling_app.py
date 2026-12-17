@@ -60,6 +60,7 @@ import fling_catalog                   # extra modules from official sources (th
 import fling_devices as D              # the TV chooser window (search animation, cards, add by IP)
 import fling_tailscale as TS           # remote access over Tailscale: tailnet TVs, keep-alive, settings page
 TS.F = sys.modules[__name__]
+import fling_tvkeyboard as KB        # typing on the TV: what changed in the field, Flingport's own keyboard
 import fling_tvagent as AG            # Fling Agent (app.fling.tv) on the TV: state and problems
 import fling_cec as CEC              # the box and the TV as one over HDMI-CEC (profile, put back over ADB)
 import fling_keepawake as KA           # the box stays reachable asleep; Wake-on-LAN
@@ -698,6 +699,38 @@ class _Closed(Exception):
 AUTH_FAIL_MEMORY = 60       # s: after "the TV forgot this PC", don't retry / re-knock for this long
 
 
+_REMOTE_TAPS: list = []
+
+
+def _tap_remote_messages(tap) -> bool:
+    """`tap(protocol, message)` for every message a TV sends over the Android TV Remote session.
+    The library reads only the counters out of the text-field messages and has no callback for
+    them, so its handler is wrapped once (a private name: if a later version lacks it, nothing
+    is told about the TV's field and typing goes on by Flingport's own count)."""
+    _REMOTE_TAPS.append(tap)
+    if len(_REMOTE_TAPS) > 1:
+        return True
+    try:
+        from androidtvremote2.remote import RemoteProtocol
+        from androidtvremote2.remotemessage_pb2 import RemoteMessage
+        orig = RemoteProtocol._handle_message
+    except Exception as e:
+        print("remote: no news of the TV's text field:", type(e).__name__, e, flush=True)
+        return False
+
+    def handle(self, raw):
+        orig(self, raw)
+        try:
+            m = RemoteMessage()
+            m.ParseFromString(raw)
+            for t in _REMOTE_TAPS:
+                t(self, m)
+        except Exception as e:
+            print("remote: field message:", type(e).__name__, e, flush=True)
+    RemoteProtocol._handle_message = handle
+    return True
+
+
 class ATV(QObject):
     """Owns an asyncio loop on a background thread; every public method is
     safe to call from the Qt thread and reports back through signals."""
@@ -708,6 +741,8 @@ class ATV(QObject):
     voice = pyqtSignal(bool)
     volume = pyqtSignal(object)      # {"level", "max", "muted"} as the TV reports it | None
     volume_walked = pyqtSignal()     # set_volume's walk is over, whether it got there or not
+    # the TV's open text field: {"value", "password", "want", "settled"} | None (no field, or closed)
+    field = pyqtSignal(object)
     _event = pyqtSignal(str, str, object)   # signal name, the TV it is about, arguments (see _tell)
 
     def __init__(self):
@@ -730,7 +765,17 @@ class ATV(QObject):
         self._pairing_with = None     # the certificate the running pairing uses (fling_keys)
         self._retrying = None         # host whose connect is waiting between retries
         self._auth_fail = {}          # host -> monotonic time the TV last refused this PC
+        # typing (all on self.loop): the TV's field as it reports it, and the text wanted in it
+        self._fld = None              # {"password"}: a text field is open on the TV
+        self._have = ""               # what that field holds: the TV's word, else our own count
+        self._want = None             # what the type field reads (None: nothing asked)
+        self._after = []              # keys to press once the field holds it (Enter)
+        self._silent = False          # this TV doesn't answer edits with its text: count ourselves
+        self._opaque = False          # it answers with something else (a masked password): the same
+        self._echo = None
+        self._pump_task = None
         self._watch_refusals()
+        _tap_remote_messages(self._field_msg)
 
     def _watch_refusals(self):
         """A TV that won't open an app link (Google TV refuses market://launch?id=…) says so and
@@ -957,6 +1002,8 @@ class ATV(QObject):
                     return
                 self.connected = ok
                 if not ok:
+                    if self._fld is not None:
+                        self._field_gone(host)
                     self._tell("power", host, None)
                     self._tell("app", host, None)
                     self._tell("volume", host, None)
@@ -1119,6 +1166,138 @@ class ATV(QObject):
 
     def text(self, host, s):
         self._send(host, lambda r: r.send_text(s))
+
+    # ---- typing into the TV's own field, letter by letter
+    # The TV says when a text field opens (remote_ime_key_inject with text_field_status), what it
+    # holds after every change, whoever made it (remote_ime_show_request), and when its keyboard
+    # goes (a key inject without a field, or an empty batch edit with ime_counter 0). Seen on
+    # Google TV 14. So the field's text is the TV's word, not a guess: the type field is brought
+    # to it one step at a time, each step waiting for the TV's answer. A TV that answers nothing
+    # gets the change at once, by Flingport's own count of what it has typed.
+    def _field_info(self, settled: bool):
+        if self._fld is None:
+            return None
+        return {"value": self._have, "password": self._fld.get("password", False),
+                "want": self._want, "settled": settled}
+
+    def _pumping(self) -> bool:
+        return self._pump_task is not None and not self._pump_task.done()
+
+    def _field_gone(self, host):
+        self._fld, self._have, self._want, self._after = None, "", None, []
+        self._silent = self._opaque = False
+        if self._echo is not None:
+            self._echo.set()
+        self._tell("field", host, None)
+
+    def _field_msg(self, proto, m):
+        """On self.loop: one message from a TV. Only the live session's count."""
+        r = self.remote
+        if r is None or getattr(r, "_remote_message_protocol", None) is not proto:
+            return
+        host = self.host
+        if m.HasField("remote_ime_key_inject"):
+            ki = m.remote_ime_key_inject
+            if ki.HasField("text_field_status"):
+                self._fld = {"password": KB.is_password(ki.app_info.int2)}
+                self._have, self._silent, self._opaque = ki.text_field_status.value, False, False
+                if not self._pumping():
+                    self._want = None                  # a new field: nothing of the last one is owed
+                self._tell("field", host, self._field_info(not self._pumping()))
+            elif self._fld is not None:
+                self._field_gone(host)
+        elif m.HasField("remote_ime_show_request") \
+                and m.remote_ime_show_request.HasField("remote_text_field_status"):
+            if self._fld is None:
+                self._fld = {"password": False}
+            self._silent = False
+            if not self._opaque:
+                self._have = m.remote_ime_show_request.remote_text_field_status.value
+                if not self._pumping() and self._want is not None and self._want != self._have:
+                    self._want = None              # changed on the TV itself: its text is the one now
+            if self._echo is not None:
+                self._echo.set()
+            self._tell("field", host, self._field_info(not self._pumping()))
+        elif m.HasField("remote_ime_batch_edit"):
+            be = m.remote_ime_batch_edit
+            if self._fld is not None and not be.edit_info and be.ime_counter == 0:
+                self._field_gone(host)
+
+    def _type_go(self, host, change):
+        if self._retrying == host:
+            return
+        async def run():
+            await self._connect(host)
+            change()
+            if not self._pumping():
+                self._pump_task = asyncio.ensure_future(self._pump(host))
+        self._go(run(), host)
+
+    def type_to(self, host, text: str):
+        """The TV's focused field is to read `text` (what the panel's type field reads now)."""
+        def change():
+            self._want = text
+        self._type_go(host, change)
+
+    def type_key(self, host, code: int):
+        """A key (Enter) that must come after the text is all on the TV."""
+        self._type_go(host, lambda: self._after.append(int(code)))
+
+    def type_reset(self):
+        """The type field was closed or opened anew: nothing is owed. Our own count starts from
+        nothing; a field the TV reports keeps the TV's text."""
+        def run():
+            self._want, self._after = None, []
+            if self._fld is None:
+                self._have = ""
+        self.loop.call_soon_threadsafe(run)
+
+    async def _pump(self, host):
+        if self._echo is None:
+            self._echo = asyncio.Event()
+        try:
+            for _ in range(800):                       # far above any real text: never an endless loop
+                r, want = self.remote, self._want
+                if r is None or want is None or self._left(host) or self._have == want:
+                    break
+                have = self._have
+                dels, add = KB.edit(have, want)
+                if self._silent or self._opaque:
+                    for _ in range(dels):
+                        r.send_key_command(67)         # KEYCODE_DEL
+                    if add:
+                        r.send_text(add)
+                    self._have = want
+                    break
+                self._echo.clear()
+                if dels:
+                    r.send_key_command(67)
+                    expect = have[:-1]
+                else:
+                    r.send_text(add)
+                    expect = have + add
+                try:
+                    await asyncio.wait_for(self._echo.wait(), 0.4)
+                except asyncio.TimeoutError:
+                    self._silent, self._have = True, expect
+                    continue
+                if self._fld is None:                  # the field closed under the typing
+                    break
+                if not dels and self._have != expect:
+                    # typed, and the TV shows something else (dots for a password): from here on
+                    # by our own count, or the same letters would be typed again and again
+                    self._opaque, self._have = True, expect
+            r = self.remote
+            keys, self._after = self._after, []
+            if r is not None and not self._left(host):
+                for code in keys:
+                    r.send_key_command(code)
+            if keys and self._fld is None:             # sent off on a TV that reports no field
+                self._have, self._want = "", None
+        finally:
+            self._pump_task = None
+            if self._fld is not None:
+                self._tell("field", host, self._field_info(True))
 
     # voice: mic → 16-bit mono 8 kHz PCM → TV voice search
     def voice_start(self, host):
@@ -1748,6 +1927,8 @@ class State(QObject):
         self._vol_timer.timeout.connect(self._send_volume)
         self.atv = ATV()
         self._atv_err = None         # the last error the remote session showed (cleared once it's back)
+        self.tv_field = None         # the TV's open text field, as the paired remote reports it
+        self.atv.field.connect(self._on_tv_field)
         self.atv.power.connect(lambda v: (self._atv_back(), self._set(tv_on=v)))
         self.atv.app.connect(lambda v: (self._atv_back(), R.note_seen(self, v), self._set(tv_app=v)))
         self.atv.error.connect(self._on_atv_error)
@@ -3188,25 +3369,59 @@ class State(QObject):
             self._atv_err = None
             self._set(last_error=None)
 
+    def _atv_types(self) -> bool:
+        """The paired network remote carries text now: any alphabet, into the keyboard the TV
+        already has (Gboard stays). Not while it waits to reconnect and ADB can stand in."""
+        ip = self.ip
+        return bool(ip) and not SV.is_sv(self.device) and self.tv_paired \
+            and not (self.atv.retrying(ip) and self.adb_ok())
+
     def tv_text(self, s, whole=False):
-        """whole: `s` is the field's full text (the panel's type field) — with ADB it goes through
-        Flingport's keyboard on the TV, past Gboard and in any alphabet."""
+        """Text into the TV's focused field. The paired remote first: it types into the TV's own
+        keyboard. Over ADB alone, Latin goes as `input text`; only another alphabet needs
+        Flingport's keyboard on the TV for a moment. (`whole` is kept for callers; the way no
+        longer depends on it: it used to send every text through Flingport's keyboard.)"""
         if not s:
-            return
-        if whole and self.ip and not SV.is_sv(self.device) and self.adb_ok():
-            self._kb_text(s)
             return
         if SV.is_sv(self.device):
             self.sv.text(s)
+        elif self._atv_types():
+            self.atv.text(self.ip, s)
         elif not self.tv_paired and self.bt_connected:
             def done(r, e):
                 if r and r.get("skipped"):
                     self._set(last_error="По Bluetooth можно печатать только латиницу и цифры.")
             self.bg(lambda: bt_call("text " + s), done)
-        elif self.ip and not self.tv_paired and self.adb_ok():
+        elif self.ip and self.adb_ok():
             self._adb_text(s)
         elif self.ip:
             self.atv.text(self.ip, s)
+
+    def tv_types_live(self) -> bool:
+        """The type field goes to the TV letter by letter (else: the whole text on Enter)."""
+        return self._atv_types()
+
+    def tv_typed(self, now: str) -> bool:
+        """The panel's type field reads `now`: the TV's field follows. False: not possible with
+        this TV now, the caller sends the text on Enter."""
+        if not self._atv_types():
+            return False
+        self.atv.type_to(self.ip, now)
+        return True
+
+    def tv_type_enter(self):
+        """The TV's Enter (search / go on), after the text is all there."""
+        self.atv.type_key(self.ip, 66)             # KEYCODE_ENTER
+
+    def tv_typed_done(self):
+        """The type field was closed or opened anew: the next text starts from what the TV has."""
+        self.atv.type_reset()
+
+    field_changed = pyqtSignal(object)
+
+    def _on_tv_field(self, info):
+        self.tv_field = info
+        self.field_changed.emit(info)
 
     def _adb_text(self, s):
         """Type over ADB while the network remote isn't paired. Latin letters, digits and signs
@@ -3500,6 +3715,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("ТВ не сообщает, что сейчас играет. Свяжите с YouTube ниже — ",
      "The TV doesn't report what's playing. Link YouTube below — "),
     ("Текст попадёт в активное поле ввода на телевизоре", "Lands in whatever text field is focused on the TV"),
+    ("Печатается в поле ввода на телевизоре. Enter — поиск или ввод", "Typed into the field focused on the TV. Enter searches or goes on"),
     ("Телевизор больше не доверяет этому компьютеру — свяжите его с ТВ заново.",
      "The TV no longer trusts this computer — pair with the TV again."),
     ("Телевизор закрыл соединение.", "The TV closed the connection."),
@@ -8599,8 +8815,12 @@ class Panel(QWidget):
         self.mic.hide()                     # TV voice search takes voice only from its own remote
         ty.addLayout(tr)
         self.type_edit = field("Введите текст")
-        self.type_edit.setToolTip("Текст попадёт в активное поле ввода на телевизоре")
+        self.type_edit.setToolTip("Печатается в поле ввода на телевизоре. Enter — поиск или ввод")
         self.type_edit.returnPressed.connect(self._type_submit)
+        self.type_edit.textEdited.connect(self._type_live)      # typed by hand only, not clear()
+        self._type_auto = False        # the field opened by itself, for the TV's own text field
+        self._type_shut = False        # closed by hand while the TV's field is open: stays closed
+        state.field_changed.connect(self._tv_field)
         self.type_edit.hide()
         ty.addWidget(self.type_edit)
         self.listening = label("Слушаю — нажмите микрофон ещё раз, когда закончите.", 10, T.red)
@@ -9005,6 +9225,10 @@ class Panel(QWidget):
                 and self.scroll.verticalScrollBar().maximum() == 0):
             self.wheelEvent(e)                             # paired: the wheel moves the TV's menus
             return True                                    # (a panel taller than the screen: it scrolls)
+        if et == QEvent.Type.KeyPress and obj is getattr(self, "type_edit", None) \
+                and e.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down) and self.state.tv_types_live():
+            self.state.tv_key(19 if e.key() == Qt.Key.Key_Up else 20)   # the TV's suggestions and keys
+            return True
         # Let QLineEdit own the keyboard while typing on the TV / PIN / YouTube code
         if et == QEvent.Type.FocusIn and isinstance(obj, QLineEdit) and self._owns(obj):
             self._ungrab_keys()
@@ -9113,7 +9337,34 @@ class Panel(QWidget):
         else:
             self._show_type()
 
-    def _show_type(self):
+    def _tv_field(self, info):
+        """The TV opened a text field, changed its text or closed it (State.tv_field). While the
+        panel is open the type field appears by itself with the TV's text in it and the keyboard
+        types there at once, eyes on the TV; it goes when the TV's field goes."""
+        e = self.type_edit
+        if info is None:
+            self._type_shut = False
+            if self._type_auto and e.isVisible():
+                self._hide_type()
+            return
+        if not self.isVisible() or self._view is not None or not self.state.tv_types_live():
+            return
+        if not e.isVisible():
+            if self._type_shut:
+                return
+            self._show_type(auto=True)
+        from PyQt6.QtWidgets import QLineEdit as _QLE
+        e.setEchoMode(_QLE.EchoMode.PasswordEchoOnEdit if info.get("password") else _QLE.EchoMode.Normal)
+        # the TV's text into the field (typed there with its own remote, or what a search put in),
+        # but never over letters still on their way: only once the TV has all that was typed here
+        if info.get("settled") and info.get("want") in (None, e.text()) and e.text() != info["value"]:
+            e.setText(info["value"])
+
+    def _show_type(self, auto=False):
+        self._type_auto = auto
+        f = self.state.tv_field
+        self.state.tv_typed_done()
+        self.type_edit.setText(f["value"] if f and self.state.tv_types_live() else "")
         self.type_edit.show()
         self.type_edit.setFocus(Qt.FocusReason.ShortcutFocusReason)
         self._ungrab_keys()
@@ -9122,6 +9373,9 @@ class Panel(QWidget):
         QTimer.singleShot(0, self.place)
 
     def _hide_type(self):
+        self.state.tv_typed_done()                 # what is on the TV stays there
+        self._type_shut = self.state.tv_field is not None     # closed by hand: not opened again for this field
+        self._type_auto = False
         self.type_edit.clear()
         self.type_edit.clearFocus()
         self.type_edit.hide()
@@ -9131,11 +9385,26 @@ class Panel(QWidget):
         self._update_keyhook()
         QTimer.singleShot(0, self.place)
 
+    def _type_live(self, t):
+        """Each letter goes to the TV as it is typed, when the paired remote can carry it."""
+        self.state.tv_typed(t)
+
     def _type_submit(self):
+        s = self.state
         t = self.type_edit.text()
+        if s.tv_types_live():
+            # the TV has the text already (the last letters now): Enter is the TV's Enter, which
+            # searches or goes on, as on its own keyboard. A TV that reports its field closes it
+            # (the type field follows) or says what it holds next; one that reports nothing starts
+            # from an empty field.
+            s.tv_typed(t)
+            s.tv_type_enter()
+            if s.tv_field is None:
+                self.type_edit.clear()
+            return
         self.type_edit.clear()
         if t:
-            self.state.tv_text(t, whole=True)
+            s.tv_text(t, whole=True)
 
     def _escape(self):
         if self._view is not None:
@@ -9273,8 +9542,10 @@ class Panel(QWidget):
                             f"QToolButton:hover{{background:{Theme.css(T.tonal)};color:{Theme.css(T.on_tonal)}}}"
                             f"QToolButton:pressed{{background:{Theme.css(T.primary)};color:{Theme.css(T.on_primary)}}}")
             b.clicked.connect(lambda _=False, a=act: self._adb_pad_do(a))
-            g.addWidget(b, i // 4, i % 4)
-        for c in range(4):
+            # three in a row: with four, the longer names ("Отключить ADB", "Оптимизация") were cut
+            # at the small and medium key sizes (tests/test_text_fits.py)
+            g.addWidget(b, i // 3, i % 3)
+        for c in range(3):
             g.setColumnStretch(c, 1)
         return pad
 
@@ -10097,6 +10368,8 @@ class Panel(QWidget):
             self._keyhook.start()
             self._update_keyhook()
         self.state.refresh()
+        if self.state.tv_field is not None:          # the TV waits for text already
+            QTimer.singleShot(0, lambda: self._tv_field(self.state.tv_field))
 
     def showEvent(self, e):
         # keys even when a child button has focus (arrows still drive the TV); only while shown

@@ -129,7 +129,7 @@ connect everything*. The steps are in [Connecting the TV](#connecting-the-tv).
 ### Remote
 - Power, arrows, volume, apps, voice search through the microphone.
 - Arrows, Mouse, Numbers and Media modes. The mouse wheel and swipes work as arrows.
-- Typing in any language: Flingport puts its own small keyboard on the TV for this.
+- Typing in any language, with your eyes on the TV: when the TV opens a text field, the PC's typing field opens by itself and every letter appears on the TV as you type it, in the keyboard the TV already has. Enter is the TV's Enter. Only without a paired remote, over ADB alone, Flingport puts its own small keyboard on the TV for other alphabets than Latin.
 - App tiles with the icons from the TV itself. Each TV has its own set: you can pin, reorder and rename tiles.
 - Scenes and a sleep timer.
 - Panel layout: three presets, block order, tiles per row and key size.

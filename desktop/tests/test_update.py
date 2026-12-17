@@ -44,5 +44,32 @@ class LastInstall(unittest.TestCase):
         self.assertEqual((self.said, self.saved), ([], []))
 
 
+class StartSetup(unittest.TestCase):
+    """Windows refused a freshly downloaded setup once ("[WinError 14001] … side-by-side
+    configuration is incorrect") and started it fine a minute later: a refusal is tried again."""
+
+    def test_a_refusal_is_tried_again(self):
+        calls, naps = [], []
+
+        def popen(cmd, **kw):
+            calls.append(cmd)
+            if len(calls) < 3:
+                raise OSError(14001, "side-by-side configuration is incorrect")
+            return "started"
+        self.assertEqual(U.start_setup(["setup.exe"], popen=popen, sleep=naps.append), "started")
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(naps), 2)
+
+    def test_a_setup_that_never_starts_is_an_error_after_the_last_try(self):
+        calls = []
+
+        def popen(cmd, **kw):
+            calls.append(cmd)
+            raise OSError(5, "Access is denied")
+        with self.assertRaises(OSError):
+            U.start_setup(["setup.exe"], tries=4, popen=popen, sleep=lambda s: None)
+        self.assertEqual(len(calls), 4)
+
+
 if __name__ == "__main__":
     unittest.main()
