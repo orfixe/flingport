@@ -92,6 +92,13 @@ import Testing
                 "the echo after our own edit changes nothing")
     }
 
+    @Test func onlyDotsAreNotText() {
+        #expect(TVTextFieldState(field: 1, text: "•••", password: true).masked)
+        #expect(TVTextFieldState(field: 1, text: "**", password: true).masked)
+        #expect(!TVTextFieldState(field: 1, text: "secret", password: true).masked, "a password the TV says is shown")
+        #expect(!TVTextFieldState(field: 1, text: "", password: true).masked)
+    }
+
     @Test func stateFollowsTheReports() {
         var s = TVTextFieldState.after(nil, .opened(field: 3, text: "", password: true))
         let first = s?.opening

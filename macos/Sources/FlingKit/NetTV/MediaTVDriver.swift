@@ -345,14 +345,11 @@ final class MediaTVDriver {
             try await kodi(tv, KodiProto.text(s))
             return nil
         case .firetv:
-            guard let c = adb() else { return MediaTVText.noADB }
-            let ip = tv.ip
-            let apk = Bundle.main.path(forResource: "tv-keyboard", ofType: "apk")
-            return await Task.detached { () -> String? in
-                do { try TVKeyboard.type(s, ip: ip, adb: c, apk: apk); return nil }
-                catch TVKeyboard.Failure.failed(let reason) { return "The text didn't reach the TV: \(reason)" }
-                catch { return NetTVText.noAnswer }
-            }.value
+            // added to the field in the Fire TV's own keyboard (ADBText): Latin only over ADB
+            guard adb() != nil else { return MediaTVText.noADB }
+            guard let cmd = ADBText.command(s) else { return ADBText.needsRemote }
+            _ = try await shell(tv, cmd)
+            return nil
         default:
             return NetTVText.noText
         }

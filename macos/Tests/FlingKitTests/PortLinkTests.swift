@@ -272,17 +272,18 @@ private func waitUntil(_ timeout: TimeInterval = 2, _ cond: () -> Bool) async ->
         #expect(typist.sent == "")
     }
 
-    @MainActor @Test func withoutTheRemoteADBSetsTheWholeFieldEvenOnAFallback() async {
+    /// Port: without the paired remote ADB adds the text (`input text`) and Dels go over ADB
+    /// too, in the TV's own keyboard (Flingport's keyboard for the TV is gone).
+    @MainActor @Test func withoutTheRemoteADBAddsTheTextAndDeletes() async {
         let state = AppState(catt: nil, browsers: BrowserReader(runner: Quiet()))
         state.selectedDevice = demoTV
         var got: [String] = []
-        state.adbTypeText = { got.append($0); return true }
-        #expect(state.liveTypingSetsWholeField, "not paired, ADB works")
-        await state.liveType(.setField("кот"), field: "кот")
-        await state.liveType(.insert("т"), field: "кот")   // a change that reached ADB anyway: the whole field
-        #expect(got == ["кот", "кот"])
-        state.adbTypeText = nil
-        #expect(!state.liveTypingSetsWholeField)
+        state.adbTypeText = { got.append("text:" + $0); return true }
+        state.adbEditKey = { got.append("key:\($0)"); return true }
+        #expect(!state.liveTypingSetsWholeField, "only the change goes, as with the remote")
+        await state.liveType(.insert("cat"), field: "cat")
+        await state.liveType(.delete(1), field: "ca")
+        #expect(got == ["text:cat", "key:67"])
     }
 
     @MainActor @Test func aLostChangeIsSentAgainWithTheNextOne() async {
@@ -352,7 +353,7 @@ private func waitUntil(_ timeout: TimeInterval = 2, _ cond: () -> Bool) async ->
         #expect(await state.liveType(.insert("c"), field: "c"), "ADB took it")
     }
 
-    @MainActor @Test func aFireTVGetsTheWholeFieldEvenEmpty() async {
+    @MainActor @Test func aFireTVGetsOnlyTheChangeOverItsADB() async {
         let name = "fling-tests-\(UUID().uuidString)"
         let d = UserDefaults(suiteName: name)!
         defer { d.removePersistentDomain(forName: name) }
@@ -363,10 +364,10 @@ private func waitUntil(_ timeout: TimeInterval = 2, _ cond: () -> Bool) async ->
         state.enableNetTV(hub)
         state.selectedDevice = DeviceInfo(ip: "192.0.2.20", name: "Demo Fire TV", model: "AFTMM")
         state.tvPaired = true
-        #expect(state.liveTypingSetsWholeField, "Flingport's keyboard on the Fire TV sets the field")
-        #expect(LiveTyping.steps(sent: "c", now: "ca", setsWholeField: state.liveTypingSetsWholeField) == [.setField("ca")])
-        // no adb on this test Mac: the empty field still went the Fire TV's way (and said why it failed)
-        let delivered = await state.liveType(.setField(""), field: "")
+        #expect(!state.liveTypingSetsWholeField, "input text adds to the Fire TV's field")
+        #expect(LiveTyping.steps(sent: "c", now: "ca", setsWholeField: state.liveTypingSetsWholeField) == [.insert("a")])
+        // no adb on this test Mac: the letters still went the Fire TV's way (and said why they failed)
+        let delivered = await state.liveType(.insert("a"), field: "ca")
         #expect(!delivered)
         #expect(state.lastError == MediaTVText.noADB)
     }

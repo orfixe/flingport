@@ -54,6 +54,11 @@ public struct TVTextFieldState: Equatable, Sendable {
         self.opening = opening
     }
 
+    /// The TV shows dots in place of the text (a password): its text can't be taken.
+    public var masked: Bool {
+        !text.isEmpty && text.allSatisfy { "•●∙·*".contains($0) }
+    }
+
     /// The field after a report from the TV; `closed` is the one the keyboard last closed on.
     /// `fresh`: the opening number a newly opened field gets (unique while Flingport runs).
     public static func after(_ now: TVTextFieldState?, _ report: ATVTextField,

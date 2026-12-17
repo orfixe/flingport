@@ -61,8 +61,6 @@ python3 "$EXT_OUT/build.py" chrome firefox >/dev/null
   cp "$ROOT/macos/Info.plist" "$APP/Contents/Info.plist"
   mkdir -p "$APP/Contents/Resources/extension"
   cp -R "$EXT_OUT/dist/chrome" "$EXT_OUT/dist/firefox" "$APP/Contents/Resources/extension/"
-  # Flingport's keyboard for the TV: typing in any alphabet over ADB (TVKeyboard.swift)
-  cp "$ROOT/android/assets/tv-keyboard.apk" "$APP/Contents/Resources/"
   # The TV helper (TVHelper.swift): Fling Agent and the app-icon reader, put on the TV only
   # after the person allows it
   cp "$ROOT/android/assets/tv-agent.apk" "$ROOT/android/assets/tv-icons.dex" "$APP/Contents/Resources/"
