@@ -1,0 +1,98 @@
+name: Docker image
+# Builds the terminal remote (linux/Dockerfile: fling-tui + catt) for amd64 and arm64 and
+# publishes it as ghcr.io/orfixe/flingport:<version> and :latest. It is the repository's package.
+# Runs on a release tag and by hand; a docker/** branch only builds and tries the image.
+on:
+  push:
+    tags: ["v*"]
+    branches: ["docker/**"]      # try a change to the image before it goes to main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  IMAGE: ghcr.io/orfixe/flingport
+
+jobs:
+  build:
+    strategy:
+      matrix:
+        include:
+          - arch: amd64
+            os: ubuntu-latest
+          - arch: arm64
+            os: ubuntu-24.04-arm
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      amd64: ${{ steps.push.outputs.amd64 }}
+      arm64: ${{ steps.push.outputs.arm64 }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: Version
+        id: version
+        run: |
+          v="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' desktop/fling_app.py)"
+          [[ -n $v ]] || { echo "no VERSION in desktop/fling_app.py" >&2; exit 1; }
+          if [[ $GITHUB_REF == refs/tags/* && $GITHUB_REF_NAME != "v$v" ]]; then
+            echo "the tag $GITHUB_REF_NAME is not v$v" >&2; exit 1
+          fi
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: Build
+        run: |
+          docker buildx create --use
+          docker buildx build --load -t flingport:try linux
+      - name: Try the image
+        run: |
+          docker run --rm flingport:try --help
+          docker run --rm --entrypoint catt flingport:try --version
+          # a command goes to catt, and catt reaches the network: no TV here, so only that it starts
+          docker run --rm --network host --entrypoint catt flingport:try scan || true   # at most the 10 s of a scan
+      - name: Push
+        id: push
+        if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          # by digest, without a tag: the two builds are joined under the tags in the next job.
+          # No provenance: with it each build is a list itself and the package shows "unknown/unknown".
+          docker buildx build linux --provenance=false \
+            --label "org.opencontainers.image.source=https://github.com/orfixe/flingport" \
+            --label "org.opencontainers.image.title=Flingport" \
+            --label "org.opencontainers.image.description=Flingport's terminal remote for Chromecast and Google TV" \
+            --label "org.opencontainers.image.licenses=MIT" \
+            --label "org.opencontainers.image.version=$VERSION" \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --output "type=image,name=$IMAGE,push-by-digest=true,name-canonical=true,push=true" \
+            --metadata-file meta.json
+          digest="$(python3 -c 'import json; print(json.load(open("meta.json"))["containerimage.digest"])')"
+          echo "${{ matrix.arch }}=$digest" >> "$GITHUB_OUTPUT"
+
+  publish:
+    needs: build
+    if: github.ref_type == 'tag' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - name: Join amd64 and arm64 under the tags
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+          AMD64: ${{ needs.build.outputs.amd64 }}
+          ARM64: ${{ needs.build.outputs.arm64 }}
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker buildx imagetools create \
+            -t "$IMAGE:$VERSION" -t "$IMAGE:latest" \
+            --annotation "index:org.opencontainers.image.source=https://github.com/orfixe/flingport" \
+            --annotation "index:org.opencontainers.image.description=Flingport's terminal remote for Chromecast and Google TV" \
+            --annotation "index:org.opencontainers.image.licenses=MIT" \
+            "$IMAGE@$AMD64" "$IMAGE@$ARM64"
+          docker buildx imagetools inspect "$IMAGE:$VERSION"
