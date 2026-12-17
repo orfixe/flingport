@@ -13,6 +13,16 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ### Added
 - Linux: the terminal remote (`fling-tui` on top of catt, Chromecast / Google TV) as a container image for a computer without a desktop: `docker run -it --rm --network host ghcr.io/orfixe/flingport`, for amd64 and arm64. It is built from `linux/Dockerfile` on every release. Checked by the build: the image starts and catt answers; not tried with a real TV.
 
+### Changed
+- PC: typing on the TV with your eyes on the TV. With the remote paired, the TV says when a text field opens on it: the panel's typing field then opens by itself with the TV's text in it and has the keyboard, and every letter goes to the TV as it is typed, into the keyboard the TV already has (Gboard stays; nothing is switched). Backspace and edits in the middle arrive too; Enter is the TV's Enter (search, go on); ↑ and ↓ in the field are the TV's arrows, for its suggestions; text typed on the TV itself shows in the field; the field goes when the TV's field goes, and one closed with Esc stays closed for that field. A password field hides the letters. Before, the text went only on Enter, and with ADB on always through Flingport's own keyboard on the TV, which switched the TV's keyboard away from Gboard for a moment.
+- PC: over ADB alone (no paired remote) Latin text goes as plain key input; Flingport's own keyboard on the TV is used only for other alphabets.
+
+Checked on a Google TV 14 emulator with the real panel: the field opening by itself, Cyrillic, Backspace, an edit at the start, 21 letters at once, text typed on the TV, Enter, Esc. Not tried: a real TV; a TV that does not report its field types by Flingport's own count, as the phone app does.
+
+### Fixed
+- PC: the green Android's keys stand three in a row. With four, "Disconnect ADB", "Optimise", "Restart" and "Apps" were cut at the small and medium key sizes. A new test draws the panel, its second window, the TV list and Optimise in Russian and English, at each key size and at 100 % and 150 %, and fails on any cut word, on a second window of another height than the panel, and on a window in the panel that is not the size it asked for.
+- Windows: an update whose setup Windows refused to start (seen once: "[WinError 14001] … side-by-side configuration is incorrect", for a setup that started fine a minute later) is tried again a few times, and each refusal is written to the log. It takes effect for updates made from this version on.
+
 ## [0.13.0] - 2026-12-17
 
 ### Added
