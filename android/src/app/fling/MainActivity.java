@@ -1169,13 +1169,66 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** Text to the TV's focused field: the open channel (plain ASCII), else the paired remote
      *  (any text), else `input text` over ADB (plain ASCII). One way per text. */
     private final TypedText typed = new TypedText();
-    private boolean typeClearing;
-    private final Runnable typeFlush = () -> { if (typeEdit != null) liveType(typeEdit.getText().toString()); };
+    private boolean typeClearing, typeWaits;
+    private final Runnable typeFlush = () -> { typeWaits = false; if (typeEdit != null) liveType(typeEdit.getText().toString()); };
+
+    private void setTypeText(String t) {
+        typeClearing = true;
+        typeEdit.setText(t);
+        typeEdit.setSelection(t.length());
+        typeClearing = false;
+    }
+
+    /** The TV's own text field, as the paired remote hears of it: what is typed on the TV (with
+     *  its remote, its keyboard, another phone or computer) shows in the phone's field, and can be
+     *  deleted and gone on from there. A password's text is never taken or shown. */
+    private TvField tvField;
+    private String tvSaid;
+    private final Runnable typeAdopt = this::adoptTvText;
+
+    @Override public void onField(TvField f) {
+        runOnUiThread(() -> {
+            if (typeEdit == null) return;
+            if (f == null) {
+                boolean was = tvField != null;
+                tvField = null;
+                tvSaid = null;
+                main.removeCallbacks(typeAdopt);
+                typePassword(false);
+                if (was && !voice) { setTypeText(""); typed.clear(); }
+                return;
+            }
+            tvField = f;
+            typePassword(f.password);
+            if (f.password) { tvSaid = null; return; }
+            tvSaid = f.value;
+            adoptTvText();
+        });
+    }
+
+    /** Only once nothing typed here is still on its way: a late answer to an earlier letter must
+     *  not take the later ones out of the field. */
+    private void adoptTvText() {
+        main.removeCallbacks(typeAdopt);
+        final String h = host, said = tvSaid;
+        if (h == null || said == null || tvField == null || typeEdit == null || voice) return;
+        if (typeWaits || !typed.settled(SystemClock.elapsedRealtime())) { main.postDelayed(typeAdopt, TypedText.QUIET + 50); return; }
+        if (!said.equals(typeEdit.getText().toString())) setTypeText(said);
+        typed.tv(h, said);
+    }
+
+    private void typePassword(boolean on) {
+        int want = android.text.InputType.TYPE_CLASS_TEXT | (on ? android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD : 0);
+        if (typeEdit.getInputType() == want) return;
+        android.graphics.Typeface face = typeEdit.getTypeface();
+        typeEdit.setInputType(want);
+        typeEdit.setTypeface(face);                                  // a password field would switch to monospace
+    }
 
     /** The phone's field changed: the TV follows, letter by letter. */
     private void liveType(String now) {
         final String h = host;
-        if (h == null || !typed.change(h, now)) return;
+        if (h == null || !typed.change(h, now, SystemClock.elapsedRealtime())) return;
         for (int i = 0; i < typed.del; i++) tvKey(android.view.KeyEvent.KEYCODE_DEL);   // Atv codes are Android key codes
         if (!typed.add.isEmpty()) typeOnTv(typed.add);
     }
@@ -2492,7 +2545,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         behindWant = -1;
         behindTv = null;
         if (dictation != null) dictation.cancel();
+        main.removeCallbacks(typeAdopt);
+        typeWaits = false;
+        tvField = null;
+        tvSaid = null;
         if (typeEdit != null) {
+            typePassword(false);
             typeClearing = true;
             typeEdit.setText("");
             typeClearing = false;
@@ -4467,14 +4525,19 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             @Override public void afterTextChanged(android.text.Editable s) {
                 if (typeClearing) return;
                 main.removeCallbacks(typeFlush);
+                typeWaits = true;
                 main.postDelayed(typeFlush, 90);                      // a burst (Gboard rewriting a word) goes as one change
             }
         });
         typeEdit.setOnEditorActionListener((v, a, e) -> {
             main.removeCallbacks(typeFlush);
+            typeWaits = false;
             liveType(typeEdit.getText().toString());
             tvKey(Atv.ENTER);
-            typeClearing = true;                                     // the TV keeps its text; only the phone's field empties
+            // a TV that tells of its field empties this one when its own closes, or says what it
+            // holds next; for any other the TV keeps its text and only the phone's field empties
+            if (tvField != null) return true;
+            typeClearing = true;
             typeEdit.setText("");
             typeClearing = false;
             typed.clear();
