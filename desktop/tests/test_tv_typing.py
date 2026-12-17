@@ -185,7 +185,24 @@ class Typing(unittest.TestCase):
         settle(self.atv)
         self.assertEqual(tv.text, "secret")
         self.assertEqual([x for x in tv.sent if x[0] == "key"], [])
-        self.assertTrue(self.fields[0]["password"])
+        self.assertEqual(self.fields[-1]["value"], "secret")       # shown as typed, never the dots
+
+    def test_a_password_the_tv_sends_as_text_is_shown(self):
+        tv = self.tv()
+        tv.open_field("pa55", input_type=129)
+        settle(self.atv)
+        self.assertEqual(self.fields[-1]["value"], "pa55")
+        self.atv.type_to(HOST, "pa55w")
+        settle(self.atv)
+        self.assertEqual(tv.sent, [("text", "w")])
+
+    def test_dots_typed_on_the_tv_are_not_taken(self):
+        tv = self.tv("masked")
+        tv.open_field(input_type=129)
+        tv.send_text("xy")                                     # typed on the TV: it says "••"
+        settle(self.atv)
+        self.assertEqual(self.fields[-1]["value"], "")
+        self.assertTrue(KB.masked("••") and not KB.masked("") and not KB.masked("a•"))
 
     def test_the_field_closing_is_told_and_nothing_more_is_typed(self):
         tv = self.tv()

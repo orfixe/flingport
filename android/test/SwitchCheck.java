@@ -515,6 +515,7 @@ public final class SwitchCheck {
             check("a password field", p != null && p.password && p.value.isEmpty());
             TvField p2 = TvField.read(new Proto.R(new Proto.W().msg(22, new Proto.W().msg(2, new Proto.W().varint(1, 7).str(2, "•"))).out()), p);
             check("stays a password after a change", p2 != null && p2.password);
+            check("dots are not text", p2.masked() && !p.masked() && !new TvField("a\u2022", true).masked());
             check("password kinds", TvField.isPassword(129) && TvField.isPassword(145) && TvField.isPassword(18)
                     && !TvField.isPassword(1) && !TvField.isPassword(524289));
         } catch (java.io.IOException e) {

@@ -5,7 +5,8 @@ package app.fling;
 import java.io.IOException;
 
 /** The text field focused on the TV, as the TV tells a paired remote: its whole text after every
- *  change, whoever typed it, and whether it is a password. */
+ *  change, whoever typed it, and whether it is a password. What the TV sends is shown, a password
+ *  too; dots sent in its place are not text. */
 final class TvField {
     final String value;
     final boolean password;
@@ -13,6 +14,13 @@ final class TvField {
     TvField(String value, boolean password) {
         this.value = value == null ? "" : value;
         this.password = password;
+    }
+
+    /** Dots in place of the text (some password fields): not text to show or to go on from. */
+    boolean masked() {
+        if (value.isEmpty()) return false;
+        for (int i = 0; i < value.length(); i++) if ("\u2022\u25CF\u2219\u00B7*".indexOf(value.charAt(i)) < 0) return false;
+        return true;
     }
 
     /** Android's inputType of the field (RemoteAppInfo.int2): a password? */
