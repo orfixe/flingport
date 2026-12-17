@@ -287,6 +287,9 @@ notifications and the Bluetooth remote.
 - Unpack only: `--extract DIR`.
 - Install from source: `git clone https://github.com/orfixe/flingport.git && flingport/linux/install.sh`.
 - Build your own `.run`: `linux/make-run.sh`, the file goes to `dist/`.
+- Without a desktop (a server, a NAS, a Raspberry Pi): the terminal remote for Chromecast / Google TV is a
+  container image, `docker run -it --rm --network host ghcr.io/orfixe/flingport`. One command instead of the
+  remote: add `cast <URL>`, `pause`, `volume 30`. `-e FLING_DEVICE="Living room"` chooses the TV by name.
 
 ### macOS
 
