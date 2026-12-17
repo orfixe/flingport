@@ -767,6 +767,7 @@ class ATV(QObject):
         self._auth_fail = {}          # host -> monotonic time the TV last refused this PC
         # typing (all on self.loop): the TV's field as it reports it, and the text wanted in it
         self._fld = None              # {"password"}: a text field is open on the TV
+        self._last = None             # (field, text) whose keyboard was closed: it may be shown again
         self._have = ""               # what that field holds: the TV's word, else our own count
         self._want = None             # what the type field reads (None: nothing asked)
         self._after = []              # keys to press once the field holds it (Enter)
@@ -1183,7 +1184,10 @@ class ATV(QObject):
     def _pumping(self) -> bool:
         return self._pump_task is not None and not self._pump_task.done()
 
-    def _field_gone(self, host):
+    def _field_gone(self, host, again=False):
+        # `again`: only its keyboard went (Back): shown again on the same field, the TV says just
+        # "keyboard up" (an empty batch edit with ime_counter 1), so the field is kept for that
+        self._last = (self._fld, self._have) if again and self._fld is not None else None
         self._fld, self._have, self._want, self._after = None, "", None, []
         self._silent = self._opaque = False
         if self._echo is not None:
@@ -1226,7 +1230,10 @@ class ATV(QObject):
         elif m.HasField("remote_ime_batch_edit"):
             be = m.remote_ime_batch_edit
             if self._fld is not None and not be.edit_info and be.ime_counter == 0:
-                self._field_gone(host)
+                self._field_gone(host, again=True)
+            elif self._fld is None and not be.edit_info and be.ime_counter and self._last:
+                (self._fld, self._have), self._last = self._last, None
+                self._tell("field", host, self._field_info(True))
 
     def _type_go(self, host, change):
         if self._retrying == host:
@@ -1275,15 +1282,24 @@ class ATV(QObject):
                     self._have = want
                     break
                 self._echo.clear()
-                if dels:
-                    r.send_key_command(67)
-                    expect = have[:-1]
+                if dels:                               # all at once: one by one, each waiting for
+                    for _ in range(dels):              # the TV's answer, a long delete crawled
+                        r.send_key_command(67)
+                    expect = have[:len(have) - dels]
                 else:
                     r.send_text(add)
                     expect = have + add
-                try:
-                    await asyncio.wait_for(self._echo.wait(), 0.4)
-                except asyncio.TimeoutError:
+                heard = False
+                while True:                            # the TV answers each Del: until the last one
+                    try:
+                        await asyncio.wait_for(self._echo.wait(), 0.4)
+                    except asyncio.TimeoutError:
+                        break
+                    heard = True
+                    if self._fld is None or self._have == expect or not dels:
+                        break
+                    self._echo.clear()
+                if not heard:
                     self._silent, self._have = True, expect
                     continue
                 if self._fld is None:                  # the field closed under the typing

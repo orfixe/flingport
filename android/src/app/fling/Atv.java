@@ -72,7 +72,7 @@ final class Atv {
     private static final long FEATURES = F_PING | F_KEY | F_IME | F_POWER | F_VOLUME | F_APPLINK;
     private long features = FEATURES;
     private long imeCounter, imeField;
-    private TvField field;                                 // the TV's open text field (the reader's thread)
+    private TvField field, lastField;                      // the TV's open text field; the one whose keyboard was closed
     private volatile Boolean isOn;
 
     private volatile SSLSocket pairSock;
@@ -464,7 +464,7 @@ final class Atv {
         isOn = null;
         features = FEATURES;                                 // nor what it can do, nor its text field's number
         imeCounter = imeField = 0;
-        field = null;
+        field = lastField = null;
         sock = dial.open(() -> Tls.connect(host, 6466, me, 8000), () -> n == tv);
         if (n != tv) { disconnectNow(); throw new Superseded(); }
         out = new BufferedOutputStream(sock.getOutputStream());
@@ -585,8 +585,9 @@ final class Atv {
                 tell(tvNo, l::onVolume);
             }
         }
-        final TvField was = this.field, said = TvField.read(m, was);
+        final TvField was = this.field, said = TvField.read(m, was, lastField);
         if (said != was) {
+            lastField = said == null && !m.has(20) ? was : null;    // Back took only the keyboard: it may come again
             this.field = said;
             tell(tvNo, () -> l.onField(said));
         }
