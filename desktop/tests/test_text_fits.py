@@ -1,0 +1,231 @@
+# SPDX-License-Identifier: MIT
+"""Every word on the panel, its second window and the windows shown in the panel fits: no label or
+button is cut, in Russian and in English, at each key size and at two Windows scalings; the second
+window is as tall as the panel, and a window shown in the panel keeps the size it asked for.
+
+The windows are the real ones, drawn off screen on demo data (documentation addresses, no TV, no
+network). One process per language and scaling: Flingport reads both once, at start.
+Run: python -m unittest discover -s desktop/tests"""
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+DESKTOP = os.path.dirname(HERE)
+KEYS = ("s", "m", "l")
+CASES = [(lang, scale) for lang in ("ru", "en") for scale in ("1", "1.5")]
+
+
+def child(lang: str, out: str, home: str) -> None:
+    # set here, not by the parent: the interpreter itself may live under the real LOCALAPPDATA
+    for k in ("APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
+        os.environ[k] = home                         # never the user's fling.json / TVs
+    sys.path.insert(0, DESKTOP)
+    import time
+    from PyQt6.QtGui import QFont
+    from PyQt6.QtWidgets import QAbstractButton, QApplication, QLabel, QWidget
+    import fling_app as F
+    import fling_widgetui as U
+
+    app = QApplication([])
+    if sys.platform == "win32":                      # the offscreen platform has no system font
+        app.setFont(QFont("Segoe UI", 9))
+    app.setQuitOnLastWindowClosed(False)
+    conf = F.load_conf()
+    F.apply_color_scheme(app, conf)
+    F.T = F.Theme(app, conf)
+    app.setStyleSheet(F.app_css())
+    F.install_translation()
+
+    class NoHook:                                    # never the real keyboard
+        KEYS = set()
+
+        def __init__(self, *a, **k):
+            self.active, self.keys, self.swallow_all = False, set(), False
+
+        def start(self, *a):
+            pass
+
+        def stop(self, *a):
+            pass
+    F.P.RemoteKeyHook = NoHook
+    F.P.foreground_foreign = lambda *a: False
+    F.P.outside_click = lambda: False
+    F.P.force_foreground = lambda *a: True
+    F.cast_scan = lambda *a, **k: []
+    for n in ("refresh", "scan", "check_online"):
+        setattr(F.State, n, lambda *a, **k: None)
+    F.adb_cmd = lambda *a, **k: (_ for _ in ()).throw(OSError("demo"))
+
+    class NoEngine(U.Engine):                        # no web view in a test
+        def problem(self):
+            return None
+
+        def make_view(self, page):
+            return QLabel("demo")
+
+        def idle(self):
+            pass
+    U.make_engine = lambda lib: NoEngine(lib)
+
+    def pump(sec):
+        end = time.time() + sec
+        while time.time() < end:
+            app.processEvents()
+            time.sleep(0.01)
+
+    bad = []
+
+    def audit(tops, where):
+        for top in tops:
+            for w in top.findChildren(QWidget):
+                if not w.isVisibleTo(top):
+                    continue
+                if isinstance(w, F.OneLine):
+                    if w.shown().endswith("…") and not w.text().endswith("…") and not getattr(w, "_plain", False) \
+                            and not isinstance(w, F.NameLabel):
+                        bad.append(f"{where}: cut line {w.text()!r} -> {w.shown()!r}")
+                elif isinstance(w, QAbstractButton) and w.text():
+                    under = getattr(w, "toolButtonStyle", lambda: None)() == F.Qt.ToolButtonStyle.ToolButtonTextUnderIcon
+                    need = w.fontMetrics().horizontalAdvance(w.text().replace("&", "")) \
+                        + (w.iconSize().width() + 4 if not w.icon().isNull() and not under else 0)
+                    if need > w.width() - 2:
+                        bad.append(f"{where}: button {w.text()!r} needs {need}, has {w.width()}")
+                elif isinstance(w, QLabel) and w.text() and not w.wordWrap() and "<" not in w.text() \
+                        and w.textFormat() != F.Qt.TextFormat.PlainText:
+                    need = w.fontMetrics().horizontalAdvance(w.text())
+                    if need > w.contentsRect().width() + 1:
+                        bad.append(f"{where}: label {w.text()!r} needs {need}, has {w.contentsRect().width()}")
+
+    tv = {"name": "Mi TV Stick 4K", "ip": "192.0.2.20"}
+    for keys in KEYS:
+        for paired in (True, False):
+            where = f"{lang} keys={keys} {'paired' if paired else 'unpaired'}"
+            st = F.State()
+            st.conf["layout"] = {"preset": None, "order": ["tv", "modes", "volume", "apps", "keyboard", "cast"],
+                                 "hidden": [], "tiles": 0, "keys": keys}
+            st.devices = [tv, {"name": "Samsung Q80 (55)", "ip": "192.0.2.30", "model": "QE55Q80", "kind": "samsung"}]
+            st.device = tv
+            st.online = {d["ip"]: True for d in st.devices}
+            st.atv.paired = lambda host, paired=paired: paired
+            st.adb_ok = lambda *a, **k: True
+            st.tv_on, st.tv_app = True, "com.google.android.youtube.tv"
+            st.tv_volume = {"level": 20, "max": 100, "muted": False}
+            p = F.Panel(st)
+            st._panel_ref = p
+            F.PANEL[:] = [p]
+            p.show_panel(fade=False)
+            pump(1.2)
+            tops = [w for w in (p, getattr(p, "side", None)) if w is not None and w.isVisible()]
+            audit(tops, where)
+            side = getattr(p, "side", None)
+            if side is not None and side.isVisible() and abs(side.height() - p.height()) > 2:
+                bad.append(f"{where}: second window {side.height()} px tall beside a panel of {p.height()}")
+            for mode in ("num", "media", "mouse"):
+                p.modes.set_mode(mode)
+                pump(0.25)
+                audit(tops, f"{where} mode={mode}")
+            p.modes.set_mode("pad")
+            if paired:
+                p._show_type()
+                pump(0.3)
+                audit(tops, f"{where} typing")
+                p._hide_type()
+                p._adb_pad_toggle()                  # the ADB keys under the remote
+                pump(0.4)
+                audit(tops, f"{where} adb keys")
+                p._adb_pad_toggle()
+            if keys == "m" and paired:
+                # windows shown in place of the panel keep the size they asked for
+                p._picker_toggle(True)
+                pump(1.0)
+                v = p._view
+                if v is None:
+                    bad.append(f"{where}: the TV list did not open in the panel")
+                else:
+                    audit([p], f"{where} tv list")
+                    want = p._view_rect
+                    if p.size() != want.size():
+                        bad.append(f"{where}: TV list window is {p.width()}x{p.height()}, asked {want.width()}x{want.height()}")
+                p.close_view(animate=False)
+                pump(0.3)
+                TW = F.tvtweaks()
+                TW.ADB_READY = lambda ip: None
+
+                def detect(run, ip=""):
+                    d = TW.Detection(ip=ip)
+                    d.props = {"maker": "Demo", "model": "Box", "android": "14", "device": "demo", "serial": "abc123"}
+                    d.anim = {k: "1.0" for k in TW.ANIM_KEYS}
+                    d.vendors = list(TW.VENDORS)
+                    d.key = TW.tv_key(d.props, ip)
+                    d.offers = [TW.Offer(t.pkg, t, i % 3 == 0) for i, t in enumerate(TW.TWEAKS[:30])]
+                    return d
+                TW.detect = detect
+                TW._WINDOW.clear()
+                w = TW.open_window(st)
+                w.refresh(force=True)
+                pump(1.5)
+                if w.det is None:
+                    bad.append(f"{where}: Optimise read nothing")
+                audit([p], f"{where} optimise")
+                if p.size() != p._view_rect.size():
+                    bad.append(f"{where}: Optimise window is {p.width()}x{p.height()}, asked "
+                               f"{p._view_rect.width()}x{p._view_rect.height()}")
+                p.close_view(animate=False)
+                pump(0.3)
+            p.hide()
+            if side is not None:
+                side.hide()
+            pump(0.1)
+    with open(out, "w", encoding="utf-8") as f:
+        json.dump(bad, f, ensure_ascii=False)
+    os._exit(0)
+
+
+class TextFits(unittest.TestCase):
+    def run_case(self, lang, scale):
+        with tempfile.TemporaryDirectory(prefix="fling-fit-") as tmp:
+            os.makedirs(os.path.join(tmp, "Fling"))
+            conf = {"welcome_done": "9.9.9", "theme": "dark", "lang": lang, "check_updates": False, "upd_check": False}
+            with open(os.path.join(tmp, "Fling", "fling.json"), "w", encoding="utf-8") as f:
+                json.dump(conf, f)
+            screen = os.path.join(tmp, "screen.json")
+            with open(screen, "w", encoding="utf-8") as f:
+                json.dump({"screens": [{"name": "demo", "x": 0, "y": 0, "width": 2560, "height": 1600,
+                                        "logicalDpi": 96, "dpr": 1}]}, f)
+            out = os.path.join(tmp, "bad.json")
+            env = dict(os.environ, FLING_NO_GUARD="1",
+                       QT_QPA_PLATFORM="offscreen:configfile=screen.json",   # by name: Qt splits the value at ":"
+                       QT_ENABLE_HIGHDPI_SCALING="0", QT_SCALE_FACTOR=scale, PYTHONIOENCODING="utf-8")
+            if sys.platform == "win32":
+                env.setdefault("QT_QPA_FONTDIR", os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts"))
+            r = subprocess.run([sys.executable, os.path.abspath(__file__), "--child", lang, out, tmp], env=env,
+                               cwd=tmp, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                               timeout=300)
+            if not os.path.exists(out):
+                self.fail(f"{lang} x{scale}: the windows were not drawn\n{(r.stderr or r.stdout)[-1500:]}")
+            with open(out, encoding="utf-8") as f:
+                bad = json.load(f)
+            self.assertEqual(bad, [], f"{lang} x{scale}: {len(bad)} cut text(s) or wrong size(s):\n" + "\n".join(bad[:40]))
+
+    def test_russian(self):
+        self.run_case("ru", "1")
+
+    def test_russian_at_150_percent(self):
+        self.run_case("ru", "1.5")
+
+    def test_english(self):
+        self.run_case("en", "1")
+
+    def test_english_at_150_percent(self):
+        self.run_case("en", "1.5")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "--child":
+        child(sys.argv[2], sys.argv[3], sys.argv[4])
+    else:
+        unittest.main()

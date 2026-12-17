@@ -10,7 +10,24 @@ final class TypedText {
     int del;
     String add = "";
 
+    private long last = Long.MIN_VALUE / 2;
+
     void clear() { sent = ""; }
+
+    /** change() at this moment (any steady clock, ms): see settled(). */
+    boolean change(String host, String now, long at) {
+        boolean c = change(host, now);
+        if (c) last = at;
+        return c;
+    }
+
+    /** Nothing of the phone's is on its way to the TV: the TV's word about its field is about all
+     *  that was typed, not an answer to a letter before the last one. */
+    boolean settled(long at) { return at - last >= QUIET; }
+    static final long QUIET = 600;
+
+    /** The TV says its field holds this: typing goes on from it, and it can be deleted. */
+    void tv(String host, String value) { tv = host; sent = value == null ? "" : value; }
 
     /** The phone's field now reads `now`; false: this TV has it already. Only the change goes: a TV
      *  adds what it is sent to its field (sending the whole field each time made "c", "ca", "cat"

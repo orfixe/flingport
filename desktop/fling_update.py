@@ -221,6 +221,22 @@ def recheck(v: str, setup: str) -> None:
         raise OSError(f"{setup_name} changed after the download — not installing it")
 
 
+def start_setup(cmd: list, tries: int = 4, wait: float = 1.5, popen=None, sleep=time.sleep):
+    """Start the verified setup, detached. Windows can refuse a file it is still looking at right
+    after the download (seen once: "[WinError 14001] … side-by-side configuration is incorrect"
+    for a setup that started fine a minute later), so a refusal is tried again a few times; each
+    one is written to the log, the last one is raised."""
+    popen = popen or subprocess.Popen
+    for n in range(1, tries + 1):
+        try:
+            return popen(cmd, close_fds=True, creationflags=0x00000008 | 0x00000200)   # detached
+        except OSError as e:
+            print(f"update: the setup did not start (try {n} of {tries}): {e}", flush=True)
+            if n == tries:
+                raise
+            sleep(wait)
+
+
 class Updater(QObject):
     """Owned by the tray. `found(rel)`: a newer version (Settings shows it)."""
     found = pyqtSignal(object)
@@ -406,8 +422,7 @@ class Updater(QObject):
         self._save()
         try:
             # per-user setup: no UAC; it closes this Flingport and, with /relaunch=1, starts the new one
-            setup = subprocess.Popen([path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/relaunch=1", f"/LOG={SETUP_LOG}"],
-                                     close_fds=True, creationflags=0x00000008 | 0x00000200)   # detached
+            setup = start_setup([path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/relaunch=1", f"/LOG={SETUP_LOG}"])
         except OSError as e:
             P.UPDATING = False
             self.conf.pop("upd_installing", None)

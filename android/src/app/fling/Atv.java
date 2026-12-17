@@ -46,6 +46,8 @@ final class Atv {
         default void onTrouble(String message) { onError(message); }
         /** The TV said its own volume (RemoteSetVolumeLevel): see volume(). */
         default void onVolume() {}
+        /** The TV's focused text field opened or changed its text; null: it closed. */
+        default void onField(TvField field) {}
     }
 
     static final int POWER = 26, HOME = 3, BACK = 4, UP = 19, DOWN = 20, LEFT = 21, RIGHT = 22, OK = 23,
@@ -70,6 +72,7 @@ final class Atv {
     private static final long FEATURES = F_PING | F_KEY | F_IME | F_POWER | F_VOLUME | F_APPLINK;
     private long features = FEATURES;
     private long imeCounter, imeField;
+    private TvField field, lastField;                      // the TV's open text field; the one whose keyboard was closed
     private volatile Boolean isOn;
 
     private volatile SSLSocket pairSock;
@@ -461,6 +464,7 @@ final class Atv {
         isOn = null;
         features = FEATURES;                                 // nor what it can do, nor its text field's number
         imeCounter = imeField = 0;
+        field = lastField = null;
         sock = dial.open(() -> Tls.connect(host, 6466, me, 8000), () -> n == tv);
         if (n != tv) { disconnectNow(); throw new Superseded(); }
         out = new BufferedOutputStream(sock.getOutputStream());
@@ -580,6 +584,12 @@ final class Atv {
                 vol = new int[]{(int) Math.max(0, Math.min(mx, lv == null ? 0 : lv)), (int) (long) mx, mu != null && mu != 0 ? 1 : 0};
                 tell(tvNo, l::onVolume);
             }
+        }
+        final TvField was = this.field, said = TvField.read(m, was, lastField);
+        if (said != was) {
+            lastField = said == null && !m.has(20) ? was : null;    // Back took only the keyboard: it may come again
+            this.field = said;
+            tell(tvNo, () -> l.onField(said));
         }
         Proto.R ime = m.msg(20);
         Proto.R tf = ime == null ? null : ime.msg(2);        // RemoteImeKeyInject.text_field_status.counter_field
