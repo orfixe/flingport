@@ -428,13 +428,16 @@ struct RemoteView: View {
 
     /// Live: the TV follows the field letter by letter (90 ms gathers a burst, as on Android):
     /// only the change goes, Del for each removed character (LiveTyping.swift).
+    /// Port: at most every 90 ms while typing, not 90 ms after the last key: a held ⌫ (or
+    /// fast typing) reached the TV only once the key was let go. It sends what the field
+    /// holds when it fires.
     private func scheduleLive(_ text: String) {
-        liveTask?.cancel()
+        guard liveTask == nil else { return }
         liveTask = Task { @MainActor in
             try? await Task.sleep(nanoseconds: 90_000_000)
             guard !Task.isCancelled else { return }
-            liveTypist().update(text)
             liveTask = nil
+            liveTypist().update(typed)
         }
     }
 
@@ -448,7 +451,7 @@ struct RemoteView: View {
     private func submitTyped() {
         if liveTyping {
             // text is already on the TV — Return is the TV's Enter (search / OK), field starts fresh
-            liveTask?.cancel()
+            liveTask?.cancel(); liveTask = nil
             let ip = state.selectedDevice?.ip
             liveTypist().submit(typed) { [state] in
                 if state.selectedDevice?.ip == ip { await state.pressTVKey(PortKey.enter) }
@@ -476,7 +479,7 @@ struct RemoteView: View {
     }
 
     private func resetTyping() {
-        liveTask?.cancel()
+        liveTask?.cancel(); liveTask = nil
         typist?.forget()                      // the TV keeps its text; this field starts fresh
         typed = ""
         typeFocused = false
