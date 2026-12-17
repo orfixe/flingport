@@ -88,10 +88,8 @@ public class CleanupActivity extends Activity {
     }
 
     private TextView button(String label, int textColor, int base, View.OnClickListener on) {
-        TextView t = ui.text(label, 14, textColor, true);
+        TextView t = ui.new Fit(label, 14, textColor, true, 2);       // two buttons in a row: a long name on two lines, not "Оптимизац…"
         t.setGravity(Gravity.CENTER);
-        t.setSingleLine(true);
-        t.setEllipsize(TextUtils.TruncateAt.END);
         t.setMinHeight(ui.dp(46));
         t.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
         t.setBackground(press(base, 14));
@@ -154,9 +152,8 @@ public class CleanupActivity extends Activity {
         back.setBackground(pressOval(ui.tonal));
         back.setContentDescription(L.t("Назад"));
         header.addView(back);
-        TextView title = ui.text(L.t("Оптимизация ТВ"), 24, ui.fg, true);
+        TextView title = ui.new Fit(L.t("Оптимизация ТВ"), 24, ui.fg, true, 1);   // was cut at the edge with no "…" at a large font
         title.setPadding(ui.dp(10), 0, ui.dp(8), 0);
-        title.setSingleLine(true);
         header.addView(title, Ui.lpW(1));
         View refresh = ui.key("refresh", null, 36, false, v -> { if (!busy) load(); });
         refresh.setBackground(pressOval(ui.tonal));
@@ -179,8 +176,8 @@ public class CleanupActivity extends Activity {
         bar.setPadding(0, ui.dp(8), 0, ui.dp(12));
         restore = button("", ui.onTonal, ui.tonal, v -> restoreAll());
         apply = button("", ui.onPrimC, ui.primC, v -> disableSelected());
-        bar.addView(restore, ui.margins(Ui.lpW(1), 0, 0, 8, 0));
-        bar.addView(apply, Ui.lpW(1.4f));
+        bar.addView(restore, ui.margins(new LinearLayout.LayoutParams(0, -1, 1), 0, 0, 8, 0));   // -1: both as tall as the taller one
+        bar.addView(apply, new LinearLayout.LayoutParams(0, -1, 1.4f));
         root.addView(bar);
         syncButtons();
     }

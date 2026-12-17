@@ -10,6 +10,7 @@ final class StatusItemController: NSObject {
     private let statusItem: NSStatusItem
     private let popover = FlingPanel()   // port: its own window, fits the screen (FlingPanel.swift)
     private let state: AppState
+    private var touchBar: PanelTouchBar?
     private var cancellables = Set<AnyCancellable>()
     private var pollTimer: Timer?
     private var scrollRemote: ScrollRemote?
@@ -76,6 +77,12 @@ final class StatusItemController: NSObject {
         PortServices.shared.isPanelShown = { [weak popover] in popover?.isShown ?? false }
         PortServices.shared.openPanel = { [weak self] in
             guard let self, !self.popover.isShown, let button = self.statusItem.button else { return }
+            self.togglePopover(button)
+        }
+        // Port: MacBooks with a Touch Bar get the remote's keys there while the panel is open
+        touchBar = PanelTouchBar(state: state) { [weak popover] bar in popover?.setTouchBar(bar) }
+        PortServices.shared.togglePanel = { [weak self] in
+            guard let self, let button = self.statusItem.button else { return }
             self.togglePopover(button)
         }
         // Port: Samsung TVs (Smart View) join the TV list and the remote (FlingKit/Samsung/)

@@ -7,7 +7,7 @@ import Foundation
 /// fling_tvtweaks.py (its English is fling_app.py's table).
 enum TVTweaksRU {
     static let exact: [String: String] = [
-        "Optimise TV…": "Оптимизация ТВ…",
+        "Clean-up…": "Оптимизация…",
         "Optimise TV": "Оптимизация ТВ",
         "Flingport — optimise TV": "Flingport — оптимизация ТВ",
         "Warning": "Внимание",
@@ -15,7 +15,7 @@ enum TVTweaksRU {
         TweakWords.warning: "Flingport не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».",
         TweakWords.onlyDisables: "Flingport только отключает приложения (pm disable-user): ничего не удаляет и не стирает данные. Отключается только то, что вы выберете.",
         TweakWords.fireOS: "Это Fire OS (Amazon), а не Google TV. Часть служб Amazon защищена и не отключится, а обновление Fire OS может включить отключённое обратно.",
-        "Check TV": "Проверить ТВ",
+        "Check": "Проверить",
         "Restore all": "Вернуть всё",
         "Disable selected": "Отключить выбранное",
         "Yes, disable": "Да, отключить",
@@ -41,8 +41,8 @@ enum TVTweaksRU {
         "transitions": "переходы",
         "animator": "анимации",
         "No TV chosen — choose one in Flingport's panel.": "Телевизор не выбран — выберите его в панели Flingport.",
-        "ADB to this TV isn't connected. Connect it in the panel's ADB block, then press “Check TV”.":
-            "ADB к этому ТВ не подключён. Подключите его в блоке ADB в панели и нажмите «Проверить ТВ».",
+        "ADB to this TV isn't connected. Connect it in the panel's ADB block, then press “Check”.":
+            "ADB к этому ТВ не подключён. Подключите его в блоке ADB в панели и нажмите «Проверить».",
         "Looking at what's installed on the TV…": "Смотрю, что установлено на ТВ…",
         "The TV didn't answer: ": "ТВ не ответил: ",
         "Unknown TV": "Неизвестный ТВ",
@@ -54,7 +54,7 @@ enum TVTweaksRU {
         "This TV has none of the apps on Flingport's lists — nothing to clean up.":
             "На этом ТВ нет приложений из списков Flingport — чистить нечего.",
         "Faster interface": "Ускорение интерфейса",
-        "Another TV is chosen — press “Check TV”.": "Выбран другой телевизор — нажмите «Проверить ТВ».",
+        "Another TV is chosen — press “Check”.": "Выбран другой телевизор — нажмите «Проверить».",
         "Nothing selected.": "Ничего не выбрано.",
         "…and {n} more": "…и ещё {n}",
         "Disable on “{tv}”: {n}?": "Отключить на «{tv}»: {n}?",

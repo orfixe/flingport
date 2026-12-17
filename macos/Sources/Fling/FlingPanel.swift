@@ -52,7 +52,7 @@ final class FlingPanel: NSObject, NSWindowDelegate {
     override init() {
         window = PanelWindow(contentRect: NSRect(x: 0, y: 0, width: PanelGeometry.aloneMinimum, height: 400),
                              styleMask: [.borderless, .fullSizeContentView], backing: .buffered, defer: true)
-        side = SideWindow(contentRect: NSRect(x: 0, y: 0, width: PanelGeometry.sideWidth, height: 400),
+        side = SideWindow(contentRect: NSRect(x: 0, y: 0, width: PanelGeometry.sideMinimum, height: 400),
                           styleMask: [.borderless, .fullSizeContentView], backing: .buffered, defer: true)
         super.init()
         window.isReleasedWhenClosed = false
@@ -170,6 +170,9 @@ final class FlingPanel: NSObject, NSWindowDelegate {
         placeSide()
     }
 
+    /// Port: the Touch Bar's items while the panel has the keys (PanelTouchBar.swift).
+    func setTouchBar(_ bar: NSTouchBar) { window.touchBar = bar }
+
     /// The second window beside the panel while both are wanted, else away.
     private func placeSide() {
         let want = shown && SideWindowWant.shared.wanted && sideContent != nil
@@ -179,7 +182,9 @@ final class FlingPanel: NSObject, NSWindowDelegate {
             return
         }
         side.setFrame(PanelGeometry.sideFrame(panel: window.frame, screen: area,
-                                              content: SideWindowWant.shared.contentHeight), display: true)
+                                              content: SideWindowWant.shared.contentHeight,
+                                              width: PanelGeometry.sideWidth(keys: PanelLayoutStore.shared.layout.keys)),
+                     display: true)
         if side.parent == nil {
             if !side.isVisible { side.alphaValue = window.alphaValue }   // shown later: as the panel is
             window.addChildWindow(side, ordered: .above)       // moves and hides with the panel

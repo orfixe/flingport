@@ -48,8 +48,8 @@ android {
         applicationId = "app.fling"
         minSdk = 26
         targetSdk = 36
-        versionCode = 59
-        versionName = "0.12.0"
+        versionCode = 60
+        versionName = "0.13.0"
         buildConfigField("String", "GIT_COMMIT", "\"$commit\"")
         buildConfigField("String", "BUILD_DATE", "\"${LocalDate.now()}\"")
         buildConfigField("String", "ASSET_SHA256", "\"$assetSums\"")

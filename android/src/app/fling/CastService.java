@@ -14,6 +14,9 @@ import android.content.SharedPreferences;
 import android.content.pm.ServiceInfo;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.graphics.RectF;
 import android.media.MediaMetadata;
 import android.media.VolumeProvider;
 import android.media.session.MediaSession;
@@ -54,6 +57,13 @@ public class CastService extends Service implements Cast.Listener {
     static volatile boolean running;
     /** What was playing when the user closed the notification: MainActivity does not bring it back for that. */
     static volatile String dismissed;
+    /** The package of the app on the TV's screen, as MainActivity learns it (null: unknown). A Cast
+     *  session that tells nothing about itself (YouTube started on the TV) is shown as this app. */
+    static volatile String tvApp;
+    /** Debug builds only: one made-up status for layout work, no TV
+     *  (`am start-foreground-service -n app.fling/.CastService -a app.fling.DEMO --es title … --es sub … --es app … --ez stuck true`). */
+    private static final String ACTION_DEMO = "app.fling.DEMO";
+    private boolean demo;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService bg = Executors.newSingleThreadExecutor();
@@ -68,6 +78,9 @@ public class CastService extends Service implements Cast.Listener {
     private long graceUntil, idleSince;
     private String artUrl;
     private Bitmap art;
+    private String iconOf;                    // the app whose icon `icon` and `iconArt` are
+    private Bitmap icon, iconArt;
+    private String ytId, ytTitle, ytAuthor;   // the YouTube video whose title was looked up, and what came back
 
     static int queueIndex(String url) { return url == null ? -1 : queue.indexOf(url); }
 
@@ -125,6 +138,18 @@ public class CastService extends Service implements Cast.Listener {
             setupVolume();
         }
         String a = i == null ? ACTION_SHOW : i.getAction();
+        if (BuildConfig.DEBUG && ACTION_DEMO.equals(a)) {
+            demo = true;
+            Cast.Status d = new Cast.Status();
+            d.state = i.getBooleanExtra("stuck", false) ? "BUFFERING" : "PLAYING";
+            d.title = i.getStringExtra("title");
+            d.subtitle = i.getStringExtra("sub");
+            d.appName = i.getStringExtra("app");
+            if (!d.stuck()) { d.duration = 600; d.elapsed = 200; }
+            st = d;
+            update();
+            return START_NOT_STICKY;
+        }
         if (ACTION_LOCAL.equals(a)) castLocal(i);
         else if (ACTION_SHOW.equals(a)) { graceUntil = Math.max(graceUntil, SystemClock.elapsedRealtime() + GRACE); cast.refresh(); }
         else if (a != null) handle(a);
@@ -229,7 +254,7 @@ public class CastService extends Service implements Cast.Listener {
 
     @Override public void onStatus(Cast.Status s) {
         final Cast.Status c = s == null ? null : s.copy();
-        main.post(() -> { st = c; update(); });
+        main.post(() -> { if (!demo) { st = c; update(); } });
     }
 
     @Override public void onError(String message) {}
@@ -244,6 +269,7 @@ public class CastService extends Service implements Cast.Listener {
 
     private void stopIfIdle(boolean now) {
         long t = SystemClock.elapsedRealtime();
+        if (demo) return;
         boolean busy = st != null && (st.hasMedia() || (queueIndex(st.contentId) >= 0 && Cast.DEFAULT_RECEIVER.equals(st.appId)));
         if (busy || t < graceUntil) { idleSince = 0; return; }
         if (idleSince == 0) idleSince = t;
@@ -289,17 +315,115 @@ public class CastService extends Service implements Cast.Listener {
         }
         pb.addCustomAction(new PlaybackState.CustomAction.Builder(ACTION_CLOSE, L.t("Закрыть"), R.drawable.ic_n_close).build());
         session.setPlaybackState(pb.build());
-        String title = stuck ? L.t("Воспроизводится") : st.title != null ? st.title : L.t("Воспроизводится");
-        String sub = st.subtitle != null ? st.subtitle : st.appName;
+        lookUp();
+        loadIcon();
         MediaMetadata.Builder mb = new MediaMetadata.Builder()
-                .putString(MediaMetadata.METADATA_KEY_TITLE, title)
-                .putString(MediaMetadata.METADATA_KEY_ARTIST, sub)
+                .putString(MediaMetadata.METADATA_KEY_TITLE, title())
+                .putString(MediaMetadata.METADATA_KEY_ARTIST, text())
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, stuck ? 0 : (long) (st.duration * 1000));
+        // the video's cover; without one the icon of the app that plays, as the TV itself has it — not Flingport's
         if (art != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ART, art);
+        else if (icon != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ART, Build.VERSION.SDK_INT >= 33 ? iconArt : icon);
         session.setMetadata(mb.build());
         session.setActive(true);
         loadArt(stuck ? null : st.imageUrl);
         post();
+    }
+
+    // ------------------------------------------------------------ what plays, in words and in a picture
+
+    private boolean media() { return st != null && (st.hasMedia() || queueIndex(st.contentId) >= 0); }   // a photo may report IDLE
+
+    /** The app that plays, by the name the TV gives it; or null. A session that tells nothing about
+     *  itself may be left from long ago: then the app on the TV's screen now, as in MainActivity. */
+    private String appName() {
+        String onScreen = tvApp == null ? null : TvRemoteService.appLabel(this, tvApp);
+        if (st.stuck() && onScreen != null) return onScreen;
+        return st.appName != null ? st.appName : onScreen;
+    }
+
+    /** The video's title; unknown: the app's name ("YouTube"), which says more than "Playing". */
+    private String title() {
+        if (!media()) return L.t("Связываюсь с ТВ…");
+        if (!st.stuck()) {
+            if (st.title != null) return st.title;
+            if (ytTitle != null && ytId != null && ytId.equals(st.contentId)) return ytTitle;
+        }
+        String app = appName();
+        return app != null ? app : L.t("Воспроизводится");
+    }
+
+    /** Under the title: the channel and the app ("Channel · YouTube"); when the title is the app
+     *  itself or nothing is known, which TV it is on. */
+    private String text() {
+        String tv = prefs.getString("name", null);
+        String where = tv != null ? L.f("На «%s»", tv) : L.t("На телевизоре");
+        if (!media()) return where;
+        String app = appName();
+        String who = st.stuck() ? null : st.subtitle != null ? st.subtitle
+                : st.title == null && ytId != null && ytId.equals(st.contentId) ? ytAuthor : null;
+        if (app == null || app.equals(title())) return who != null ? who : where;
+        return who != null && !who.equalsIgnoreCase(app) ? who + " · " + app : app;
+    }
+
+    /** A YouTube video the TV plays without telling its title: the title and the channel from
+     *  YouTube's oEmbed, once per video (as MainActivity's card does). */
+    private void lookUp() {
+        final String id = st.contentId;
+        if (demo || st.stuck() || st.title != null || id == null || !id.matches("[\\w-]{11}") || id.equals(ytId)) return;
+        ytId = id;
+        ytTitle = ytAuthor = null;
+        bg.execute(() -> {
+            try {
+                HttpURLConnection c = (HttpURLConnection) new URL("https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=" + id).openConnection();
+                c.setConnectTimeout(5000);
+                c.setReadTimeout(5000);
+                try (InputStream in = c.getInputStream()) {
+                    org.json.JSONObject o = new org.json.JSONObject(new String(Cast.readAll(in), "UTF-8"));
+                    final String t = o.optString("title", null), a = o.optString("author_name", null);
+                    main.post(() -> { if (id.equals(ytId)) { ytTitle = t; ytAuthor = a; update(); } });
+                } finally { c.disconnect(); }
+            } catch (Exception ignored) {}   // no title: the app's name stays
+        });
+    }
+
+    /** The icon of the app that plays, as read from the TV for the tiles (TvIcons); none known: null,
+     *  and Android shows Flingport's own. Only icons the TV gave — no other company's logo ships here. */
+    private void loadIcon() {
+        String name = appName();
+        String pkg = null;
+        if (name != null) {
+            for (String[] a : MainActivity.TV_APPS) if (a[0].equalsIgnoreCase(name) && TvIcons.icon(this, a[2]) != null) pkg = a[2];
+            if (pkg == null) pkg = TvIcons.byLabel(this, name);
+        }
+        if ((pkg == null || TvIcons.icon(this, pkg) == null) && tvApp != null && (st.stuck() || st.appName == null)) pkg = tvApp;
+        if (pkg == null ? iconOf == null : pkg.equals(iconOf)) return;
+        iconOf = pkg;
+        Bitmap b = pkg == null ? null : TvIcons.icon(this, pkg);
+        icon = b == null ? null : rounded(b);
+        iconArt = b == null ? null : onCard(icon);
+    }
+
+    /** Corners like a launcher icon's (the tiles round the TV's icons the same way). */
+    private static Bitmap rounded(Bitmap b) {
+        int s = Math.min(b.getWidth(), b.getHeight());
+        Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        p.setShader(new android.graphics.BitmapShader(b, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP));
+        new Canvas(out).drawRoundRect(new RectF(0, 0, s, s), s * 0.22f, s * 0.22f, p);
+        return out;
+    }
+
+    /** Android 13+ stretches the picture over the whole media card and crops it: an icon alone
+     *  would show as its blown-up middle. So the icon at its own size on a dark card, right of the
+     *  middle: between the title on the left and the play key on the right. */
+    private static Bitmap onCard(Bitmap icon) {
+        int h = 360, w = 2 * h, s = h * 2 / 5;
+        Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(out);
+        c.drawColor(0xFF1F2024);
+        c.drawBitmap(icon, null, new RectF(w * 0.63f - s / 2f, (h - s) / 2f, w * 0.63f + s / 2f, (h + s) / 2f), new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
+        return out;
     }
 
     private void loadArt(String url) {
@@ -352,11 +476,9 @@ public class CastService extends Service implements Cast.Listener {
     }
 
     private Notification build() {
-        boolean media = st != null && (st.hasMedia() || queueIndex(st.contentId) >= 0);   // a photo may report IDLE
+        boolean media = media();
         boolean q = media && inQueue();
-        String title = !media ? L.t("Связываюсь с ТВ…") : st.stuck() || st.title == null ? L.t("Воспроизводится") : st.title;
-        String tv = prefs.getString("name", null);
-        String sub = media && st.subtitle != null ? st.subtitle : tv != null ? L.f("На «%s»", tv) : L.t("На телевизоре");
+        String title = title(), sub = text();
         Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         Notification.Builder b = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_tile)
@@ -369,6 +491,7 @@ public class CastService extends Service implements Cast.Listener {
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setCategory(Notification.CATEGORY_TRANSPORT);
         if (art != null) b.setLargeIcon(art);
+        else if (media && icon != null) b.setLargeIcon(icon);
         boolean playing = media && st.playing();
         if (q) b.addAction(action(R.drawable.ic_n_prev, L.t("Предыдущий"), ACTION_PREV, 1));
         else b.addAction(action(R.drawable.ic_n_back30, L.t("Назад на 30 с"), ACTION_BACK, 2));

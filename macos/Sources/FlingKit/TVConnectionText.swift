@@ -8,9 +8,9 @@ import Foundation
 /// The UI translates these with `tr()` (English keys, Russian in L10n).
 public enum TVConnectionText {
     public static let forgotten =
-        "The TV has forgotten this Mac — it happens after a TV reset or update. Click “Pair with TV” and type the code from the TV screen."
+        "The TV has forgotten this Mac — it happens after a TV reset or update. Click “Pair” and type the code from the TV screen."
     public static let notPaired =
-        "The remote isn't paired with the TV. Click “Pair with TV” and type the code from the TV screen."
+        "The remote isn't paired with the TV. Click “Pair” and type the code from the TV screen."
     public static let unreachable =
         "The remote isn't answering: the TV is off or on another network. Try again when the TV is on."
     /// Grey progress note: the remote connects again by itself (AppState+Link).
@@ -19,7 +19,7 @@ public enum TVConnectionText {
     /// Grey progress note (ends with "…"): the connect waits to retry.
     public static let reconnecting = "Reconnecting to the TV…"
     public static let noTV = "No TV found yet — check that the TV is on and on the same Wi-Fi as this Mac."
-    public static let certificate = "Flingport couldn't prepare this Mac's remote key. Try “Pair with TV” again."
+    public static let certificate = "Flingport couldn't prepare this Mac's remote key. Try “Pair” again."
     public static let wrongPIN = "That code doesn't match — read it off the TV again."
     public static let pinRejected = "The TV rejected the pairing code. Start over."
     public static let voiceDeclined = "This TV session declined voice — use typed search instead."

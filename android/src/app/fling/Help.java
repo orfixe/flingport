@@ -23,16 +23,16 @@ final class Help {
             {"Телевизоры",
              "• «Сменить» внизу экрана — список ТВ. «Искать снова» — поиск ещё раз.\n"
            + "• «Добавить по адресу» — если ТВ не нашёлся (адрес — в настройках сети ТВ).\n"
-           + "• «Добавить ТВ по ИК» — на телефонах с ИК-портом, для ТВ без сети."},
+           + "• «Добавить по ИК» — на телефонах с ИК-портом, для ТВ без сети."},
             {"Пульт",
              "• «Кнопки», «Тачпад» или «Мышь». Кнопки громкости телефона меняют громкость ТВ.\n"
            + "• Плитки открывают приложения ТВ; долгое нажатие — изменить.\n"
-           + "• «+» в блоке своих кнопок добавляет кнопку: любую клавишу пульта, приложение с ТВ, свой текст или громкость на нужный уровень. Долгое нажатие на неё — переименовать, сдвинуть, убрать.\n"
+           + "• «+» в блоке своих кнопок добавляет кнопку: любую клавишу пульта, приложение, свой текст или громкость на нужный уровень. Долгое нажатие на неё — переименовать, сдвинуть, убрать.\n"
            + "• Карандаш вверху — «Настроить пульт»: порядок блоков, что скрыть, плиток в ряд, размер кнопок.\n"
            + "• «Таймер сна» выключит ТВ в выбранное время."},
             {"Видео и файлы",
              "• В YouTube или браузере: «Поделиться» → «На телевизор».\n"
-           + "• «Вставить ссылку из буфера» → «Отправить на ТВ».\n"
+           + "• «Вставить ссылку из буфера» → «Отправить».\n"
            + "• «Файл с телефона» — фото, видео и музыка, телефон раздаёт их ТВ по Wi‑Fi.\n"
            + "• Netflix, Кинопоиск и похожие так не отправить — их видео защищено. Откройте приложение плиткой."},
             {"LIVE — экран ТВ на телефоне",
@@ -52,7 +52,7 @@ final class Help {
             {"Если не работает",
              "• ТВ не нашёлся — «Искать снова» или «Добавить по адресу».\n"
            + "• ТВ не слушается — Настройки → «Первые шаги».\n"
-           + "• Samsung или LG не слушается — Настройки → «Забыть разрешения телевизоров».\n"
+           + "• Samsung или LG не слушается — Настройки → «Забыть разрешения».\n"
            + "• Нет LIVE или снимков — не включена отладка по Wi‑Fi или ТВ её не разрешил.\n"
            + "• Чёрный снимок — видео защищено от снимков, не поломка.\n"
            + "• Настройки → «Отчёт для разработчика» соберёт всё нужное в один файл."}
@@ -67,16 +67,16 @@ final class Help {
             {"TVs",
              "• “Switch” at the bottom opens the list. “Search again” looks once more.\n"
            + "• “Add by address” — when the TV wasn't found (the address is in the TV's network settings).\n"
-           + "• “Add a TV by IR” — on phones with an IR emitter, for TVs without a network."},
+           + "• “Add by IR” — on phones with an IR emitter, for TVs without a network."},
             {"Remote",
              "• “Buttons”, “Touchpad” or “Mouse”. The phone's volume keys change the TV volume.\n"
            + "• Tiles open the TV's apps; long-press to change them.\n"
-           + "• “+” in your own keys block adds a key: any remote key, a TV app, your text or a set volume level. Long-press it to rename, move or remove.\n"
+           + "• “+” in your own keys block adds a key: any remote key, an app, your text or a set volume level. Long-press it to rename, move or remove.\n"
            + "• The pencil at the top is “Arrange the remote”: block order, what to hide, tiles per row, key size.\n"
            + "• “Sleep timer” turns the TV off at the chosen time."},
             {"Videos and files",
              "• In YouTube or a browser: Share → “Cast to TV”.\n"
-           + "• “Paste copied link” → “Cast to TV”.\n"
+           + "• “Paste copied link” → “Cast”.\n"
            + "• “File from this phone” — photos, videos and music; the phone serves them to the TV over Wi‑Fi.\n"
            + "• Netflix and the like can't go this way — their video is protected. Open the app with its tile."},
             {"LIVE — the TV's screen on the phone",
@@ -96,7 +96,7 @@ final class Help {
             {"If it doesn't work",
              "• TV not found — “Search again” or “Add by address”.\n"
            + "• The TV doesn't respond — Settings → “First steps”.\n"
-           + "• A Samsung or an LG doesn't respond — Settings → “Forget TV permissions”.\n"
+           + "• A Samsung or an LG doesn't respond — Settings → “Forget permissions”.\n"
            + "• No LIVE or screenshots — Wi‑Fi debugging is off or the TV didn't allow it.\n"
            + "• Black screenshot — the video is protected from screenshots, not a fault.\n"
            + "• Settings → “Report for the developer” puts everything needed in one file."}

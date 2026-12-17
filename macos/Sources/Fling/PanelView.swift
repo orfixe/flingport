@@ -23,7 +23,7 @@ struct PanelView: View {
         if side {
             // as high as the panel (FlingPanel sets the window's frame); more cards scroll
             GeometryReader { g in WidgetCards(height: g.size.height, playing: sideTop) }
-                .frame(width: PanelGeometry.sideWidth)
+                .frame(width: PanelGeometry.sideWidth(keys: layoutStore.layout.keys))   // as the remote
         } else {
             main
                 // port: as wide as the keys (Settings → Panel layout → Key size), PanelGeometry
@@ -70,7 +70,7 @@ struct PanelView: View {
                     // port: the parts this page shows; no line under the last (the footer has one)
                     let parts = lay.parts.filter { lay.shows($0) && $0 != "widgets" && !($0 == "cast" && widgetColumn) }
                     ForEach(parts, id: \.self) { part($0, last: $0 == parts.last) }
-                    // port: what ADB sees playing; connecting is in "Connect TV…" (PanelHeader.swift)
+                    // port: what ADB sees playing; connecting is in "Connection…" (PanelHeader.swift)
                     if !widgetColumn { ADBPlayingInPanel(adb: ADBGlue.shared) }   // else in the column
                     if state.isSamsungSelected { SamsungRows(state: state) }   // port: Smart View
                     if state.isNetTVSelected { NetTVRows(state: state) }       // port: LG / Roku / Philips / Panasonic

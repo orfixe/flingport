@@ -489,7 +489,7 @@ struct AppCard: View {
                     .background(RoundedRectangle(cornerRadius: 7).fill(Color(hex: app.tile.color)))
                 Text(app.title).font(.headline)
                 Spacer()
-                if onTV != nil { Text(tr("On the TV")).font(.caption).foregroundStyle(.green) }
+                if onTV != nil { Text(tr("Installed")).font(.caption).foregroundStyle(.green) }
             }
             Text(tr(app.purpose)).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             infoLine(onTV, rel)
@@ -504,14 +504,14 @@ struct AppCard: View {
             HStack {
                 let canInstall = model.tv.adb && !(job?.running ?? false)
                 if onTV == nil {
-                    Button(tr("Install on TV")) { model.install(app) }.disabled(!canInstall).buttonStyle(.borderedProminent)
+                    Button(tr("Install")) { model.install(app) }.disabled(!canInstall).buttonStyle(.borderedProminent)
                 } else {
                     if let rel, let v = onTV, ToolVersion.isNewer(shortVersion(rel.version), than: v) {
                         Button(trf("Update to {v}", ["v": shortVersion(rel.version)])) { model.install(app) }
                             .disabled(!canInstall).buttonStyle(.borderedProminent)
                     }
                     Button(tr("Open")) { model.open(app) }.disabled(!canInstall)
-                    Button(tr("Remove from TV")) { model.remove(app) }.disabled(!canInstall)
+                    Button(tr("Uninstall")) { model.remove(app) }.disabled(!canInstall)
                 }
                 Spacer()
             }

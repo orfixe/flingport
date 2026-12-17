@@ -96,7 +96,7 @@ public final class SamsungHub {
         }
     }
 
-    /// The setup row's "Set Up TV Power…" for a Samsung: connect, the TV asks Allow.
+    /// The setup row's "Set Up Power…" for a Samsung: connect, the TV asks Allow.
     public func connect() {
         guard let tv = remote.tv else { return }
         remote.connect(tv)
@@ -204,7 +204,7 @@ public final class SamsungHub {
         }
     }
 
-    /// Off only (the sleep timer, a scene's step, "Turn off the TV"). The power key toggles and
+    /// Off only (the sleep timer, a scene's step, "Turn off"). The power key toggles and
     /// the remote can stay connected in standby, so the TV is asked first and the key goes only
     /// to one that says it is on: no answer means off or away, and a key sent on a guess would
     /// turn a sleeping TV on. One question at a time, and no second "off" within 15 s of the

@@ -33,6 +33,7 @@ struct SettingsView: View {
             PanelLayoutSettings().tabItem { Label(tr("Panel layout"), systemImage: "rectangle.3.group") }   // port
             KeysSettings().tabItem { Label(tr("TV keys"), systemImage: "key") }   // port: KeysSettings.swift
             WidgetSettings().tabItem { Label(tr("Widgets"), systemImage: "square.grid.2x2") }   // port
+            ShortcutsSettings().tabItem { Label(tr("Shortcuts"), systemImage: "command") }   // port: ShortcutsSettings.swift
         }
         .padding(16)
         .frame(width: 520)

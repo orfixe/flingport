@@ -27,7 +27,7 @@ enum NetTVRU {
         NetTVText.noWake: "Этот ТВ не включается по сети.",
         NetTVText.noMAC: "Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Flingport его запомнил.",
         NetTVText.notAnIP: "Это не похоже на IP-адрес (пример: 192.168.1.50).",
-        "Add TV by IP…": "Добавить ТВ по IP…",
+        "Add by IP…": "Добавить по IP…",
         "Forget a TV": "Забыть ТВ",
         "The TV's IP address (Settings → Network on the TV):": "IP-адрес телевизора (Настройки → Сеть на ТВ):",
     ]

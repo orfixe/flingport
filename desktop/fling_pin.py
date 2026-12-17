@@ -238,8 +238,8 @@ class PinnedRemote(QWidget):
             self.vol.sync()
         self.body.setEnabled(bool(ready))
         self.power.setEnabled(bool(ready))
-        self.power.setToolTip({True: "Выключить ТВ", False: "Включить ТВ"}.get(s.tv_on, "Вкл/выкл ТВ")
-                              if s.tv_paired else "Вкл/выкл ТВ")
+        self.power.setToolTip({True: "Выключить", False: "Включить"}.get(s.tv_on, "Питание")
+                              if s.tv_paired else "Питание")
 
     # --- what AppGrid asks of its panel
     def place(self):

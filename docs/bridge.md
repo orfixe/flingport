@@ -1,0 +1,101 @@
+# Binding keys of another program to Flingport
+
+[Русский](bridge.ru.md)
+
+Flingport drives the TV. A keyboard's own software, a macro pad or a launcher drives Flingport:
+it catches its wheel and keys itself and tells Flingport what to do. Flingport on a PC does not
+listen to a wheel or to extra keys.
+
+There are two ways in, with the same actions.
+
+## Over the local bridge
+
+- Address: `http://127.0.0.1:47613`. If that port is taken, Flingport uses the next free one up to
+  `47622`; `GET /v1/ping` answers `"app": "fling"` on the right one.
+- Only this computer can reach it. A `POST` needs the header `X-Fling: 1` and a JSON body.
+- `GET /v1/status` — what Flingport is doing. `"protocol": 2` and `"features": [...]` say what this
+  version can do. No `features`: an older Flingport, use `volume` and `key` only.
+- `GET /v1/actions` — the list to show to the user. It answers without a TV chosen as well.
+- `POST /v1/action` — carry one out.
+
+```
+curl http://127.0.0.1:47613/v1/actions
+curl -H "X-Fling: 1" -d '{"action":"volume_step","delta":1}' http://127.0.0.1:47613/v1/action
+curl -H "X-Fling: 1" -d '{"action":"mute"}' http://127.0.0.1:47613/v1/action
+curl -H "X-Fling: 1" -d '{"action":"scene","name":"Movie night"}' http://127.0.0.1:47613/v1/action
+```
+
+### The list
+
+```json
+{"ok": true, "protocol": 2, "actions": [
+  {"id": "mute", "ru": "Без звука", "en": "Mute", "group": "volume", "body": {"action": "mute"}},
+  {"id": "tv_off", "ru": "Выключить", "en": "Turn off", "group": "power", "notable": true,
+   "body": {"action": "tv_off"}},
+  {"id": "dim", "ru": "Затемнение", "en": "Dim", "group": "picture", "body": {"action": "dim"},
+   "param": {"name": "level", "type": "int", "min": 0, "max": 100}},
+  {"id": "launch", "ru": "Открыть приложение", "en": "Open an app", "group": "apps",
+   "body": {"action": "launch"},
+   "param": {"name": "pkg", "type": "choice", "values": [{"value": "…", "ru": "YouTube", "en": "YouTube"}]}}
+]}
+```
+
+To send an action, take its `body`; if it has a `param`, add a field named `param.name` with the
+value. Nothing else is needed. Keep the `id` and the value: ids do not change. `notable` marks
+power actions. An action with no choices yet (no saved scenes) stays in the list with empty `values`.
+
+| id | parameter |
+|---|---|
+| `play_pause` `stop` `next` `prev` `rewind` `ffwd` | — |
+| `vol_up` `vol_down` `mute` | — |
+| `up` `down` `left` `right` `ok` `back` `home` `settings` | — |
+| `power` `tv_on` `tv_off` | — |
+| `open_panel` `toggle_panel` `cast_tab` | — |
+| `volume_step` | `delta`: whole number −10…10, not 0 |
+| `volume` | `level`: 0…100 |
+| `dim` | `level`: 0…100, 0 turns it off |
+| `sleep_timer` | `minutes`: 0…600, 0 cancels |
+| `launch` | `pkg`: one of the apps on the remote |
+| `scene` | `name`: a saved scene |
+
+Installing an APK, the ADB console, files and typing are not in this list.
+
+### Volume by clicks
+
+`{"action": "volume_step", "delta": N}` — N clicks of a wheel, not per cent. Flingport chooses the
+way: one volume key of the TV for a click when the remote works, otherwise 2 points of the Cast
+volume. Fast clicks add up (at most 30 wait each way). The answer has `"volume"` (0…100, or `null`
+when the TV does not report its level) and `"muted"`.
+
+### Answers
+
+An action answers with the status and `"message"`: a short line in Flingport's language for a hint
+on screen. It means "asked", not "done": the TV may open an app or wake a moment later.
+
+A request that is not carried out is `{"ok": false, "error": "…", "code": "…"}`:
+
+| code | HTTP | meaning |
+|---|---|---|
+| `unknown_action` | 400 | no such action |
+| `bad_param` | 400 | a value is missing, out of range, or names a scene / app that is gone |
+| `no_device` | 409 | no TV is chosen in Flingport |
+| `unavailable` | 409 | the TV does not take keys now |
+| `too_fast` | 429 | more than 60 volume steps in a second |
+
+## From a command
+
+For programs that can only start a command (`Fling.exe` on Windows, `fling` on Linux):
+
+```
+fling do mute
+fling do home
+fling do scene "Movie night"
+fling do dim 40
+fling volume +1        clicks, with a sign
+fling volume 30        a level, without one
+```
+
+A command always ends with code 0: what went wrong is written only to Flingport's log. A program
+that needs the answer uses the bridge.
+
+`fling tv-on`, `tv-off`, `scene`, `dim`, `sleep-timer` and `toggle` work as before.

@@ -4,10 +4,10 @@
 import SwiftUI
 import FlingKit
 
-/// Port (PC panel 0.10.7): the unpaired TV's rows — the hint, "Turn TV On", "Pair with TV" and
+/// Port (PC panel 0.10.7): the unpaired TV's rows — the hint, "Turn on", "Pair" and
 /// "Not needed" beside it, which hides the offer for this TV (pairing stays in the footer's TVs
-/// menu, "Pair with TV…"). With no TV chosen there is nothing to pair with or to turn on.
-/// A TV that forgot this Mac shows "Pair with TV" anyway: its error line says to press it.
+/// menu, "Pair…"). With no TV chosen there is nothing to pair with or to turn on.
+/// A TV that forgot this Mac shows "Pair" anyway: its error line says to press it.
 /// What shows is decided by `PairOffer` (FlingKit/PanelLook.swift).
 struct PairOfferRows: View {
     @ObservedObject var state: AppState
@@ -25,11 +25,11 @@ struct PairOfferRows: View {
                         .font(.system(size: 11)).foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 6)
-                    MenuRow(title: "Turn TV On", icon: "power") { Task { await state.wakeTV() } }
+                    MenuRow(title: "Turn on", icon: "power") { Task { await state.wakeTV() } }
                 }
                 if offer.showsPair {
                 HStack(spacing: 4) {
-                    MenuRow(title: "Pair with TV", icon: "dot.radiowaves.left.and.right", accented: true) {
+                    MenuRow(title: "Pair", icon: "dot.radiowaves.left.and.right", accented: true) {
                         Task { await state.startTVPairing() }
                     }
                     if offer.showsNotNeeded, let ip = state.selectedDevice?.ip {
@@ -37,7 +37,7 @@ struct PairOfferRows: View {
                             .buttonStyle(.borderless)
                             .font(.system(size: 11))
                             .foregroundStyle(.secondary)
-                            .help(tr("Don't offer pairing for this TV. You can pair later: “Pair with TV…” in the TVs menu below."))
+                            .help(tr("Don't offer pairing for this TV. You can pair later: “Pair…” in the TVs menu below."))
                             .padding(.trailing, 14)
                     }
                 }
@@ -59,7 +59,7 @@ final class PairOfferStore: ObservableObject {
         declined = PairOffer.declined()
     }
 
-    /// The footer's "Pair with TV…": the offer comes back for this TV, and pairing starts.
+    /// The footer's "Pair…": the offer comes back for this TV, and pairing starts.
     func pair(_ state: AppState) {
         if let ip = state.selectedDevice?.ip {
             PairOffer.undecline(ip)
@@ -68,7 +68,7 @@ final class PairOfferStore: ObservableObject {
         Task { await state.startTVPairing() }
     }
 
-    /// Whether the footer's menu needs "Pair with TV…" (the offer is hidden for this TV).
+    /// Whether the footer's menu needs "Pair…" (the offer is hidden for this TV).
     func hidden(for state: AppState) -> Bool {
         guard let ip = state.selectedDevice?.ip, !state.tvPaired else { return false }
         return declined.contains(ip)

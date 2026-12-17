@@ -23,14 +23,14 @@ HELP = {
    "• [remote] Пульт: стрелки, OK, громкость.\n"
    "• [apps] Плитки открывают приложения ТВ.\n"
    "• [send] Отправка на ТВ: вкладка браузера, ссылка, файлы.\n"
-   "• [setup] «Подключение ТВ…» — три шага. В первый раз начните отсюда.\n"
+   "• [setup] «Подключение…» — три шага. В первый раз начните отсюда.\n"
    "• [tv] Выбранный ТВ и связь с ним. «Выбрать» — другой ТВ.\n"
    "• «?» вверху панели — эта справка, шестерёнка — настройки."
   ],
   [
    "Подключить телевизор",
-   "• «Подключение ТВ…» — три шага. У каждого видно состояние: «Готово», «Идёт…», «Ждёт вас» (написано, что нажать на ТВ) или «Не вышло» (кнопка повторит).\n"
-   "• [step1] Телевизор в сети. Flingport сам ищет Android TV, Google TV, Chromecast, Samsung, LG, Roku и другие. Не нашёлся — «Выбрать» внизу панели → «Добавить ТВ по IP…» (адрес — в настройках сети ТВ).\n"
+   "• «Подключение…» — три шага. У каждого видно состояние: «Готово», «Идёт…», «Ждёт вас» (написано, что нажать на ТВ) или «Не вышло» (кнопка повторит).\n"
+   "• [step1] Телевизор в сети. Flingport сам ищет Android TV, Google TV, Chromecast, Samsung, LG, Roku и другие. Не нашёлся — «Выбрать» внизу панели → «Добавить по IP…» (адрес — в настройках сети ТВ).\n"
    "• [step2] Пульт. ТВ покажет код из 6 знаков — наберите его. Samsung и LG вместо кода спрашивают разрешение на своём экране.\n"
    "• [step3] Отладка (ADB) — для Android TV. Даёт настоящее «что играет», LIVE, снимки экрана, установку приложений и Fling Agent. На ТВ: Настройки → Система → Об устройстве → 7 раз нажмите «Сборка», затем в «Для разработчиков» включите «Отладка по USB». Когда ТВ спросит — «Разрешить», лучше с галочкой «Всегда»."
   ],
@@ -38,7 +38,7 @@ HELP = {
    "Отправить видео на ТВ",
    "• [cast] «Отправить эту вкладку» — то, что открыто в браузере. Из любой программы — Meta+Shift+C.\n"
    "• [clip] «Отправить скопированную ссылку» — YouTube, прямые файлы (mp4, mkv, mp3, m3u8) и большинство видеосайтов.\n"
-   "• [files] Файлы и папки с компьютера: перетащите их на панель или нажмите «Файлы с компьютера на ТВ…». Видео, музыка и фото играют по очереди, APK устанавливается.\n"
+   "• [files] Файлы и папки с компьютера: перетащите их на панель или нажмите «Отправить файлы…». Видео, музыка и фото играют по очереди, APK устанавливается.\n"
    "• Netflix, Кинопоиск и похожие так не отправить — их видео защищено. Откройте приложение плиткой и управляйте пультом."
   ],
   [
@@ -56,7 +56,7 @@ HELP = {
    "клавиатура управляют ТВ. Нужна отладка (шаг 3).\n"
    "• Качество — кнопка справа вверху: размер кадра, кадры/с и поток. «Авто» (1280 px · 60 к/с) само "
    "снижается до 960 px · 30 к/с, если сеть не успевает. Самый быстрый отклик — 960 px · 60 к/с.\n"
-   "• Мышь: «Мышь» — щелчок ровно туда, куда наведено. «Курсор ТВ» — курсор виден и на самом ТВ; с "
+   "• Мышь: «Мышь» — щелчок ровно туда, куда наведено. «Курсор» — курсор виден и на самом ТВ; с "
    "Fling Agent он стоит точно под мышью. «Только смотреть» — без управления.\n"
    "• В строке сверху: отклик — на сколько мс видео в окне отстаёт от ТВ (замеряет Fling Agent), "
    "пинг — только сеть.\n"
@@ -65,7 +65,7 @@ HELP = {
   ],
   [
    "Fling Agent на телевизоре",
-   "• [agent] Приложение Flingport на ТВ (app.fling.tv). Устанавливается из панели: строка «Fling Agent на ТВ» под приложениями → «Установить». "
+   "• [agent] Приложение Flingport на ТВ (app.fling.tv). Устанавливается из панели: строка «Fling Agent» под приложениями → «Установить». "
    "Если Play Protect на ТВ попросит подтвердить — нажмите «Установить».\n"
    "• Держит ТВ на связи во сне и возвращает нужные настройки, если прошивка их сбросит.\n"
    "• Следит за местом, памятью, нагревом, Wi‑Fi и отладкой. Проблема — уведомление на ТВ; то же видно "
@@ -111,8 +111,8 @@ HELP = {
   ],
   [
    "Если что-то не так",
-   "• ТВ не находится — компьютер и ТВ в одной сети? Иначе «Добавить ТВ по IP…».\n"
-   "• Пульт не слушается — «Связать с ТВ» ещё раз; код на экране ТВ.\n"
+   "• ТВ не находится — компьютер и ТВ в одной сети? Иначе «Добавить по IP…».\n"
+   "• Пульт не слушается — «Связать» ещё раз; код на экране ТВ.\n"
    "• Нет LIVE, снимков, «что играет» — не включена отладка (шаг 3) или ТВ её не разрешил.\n"
    "• Чёрный снимок или чёрное видео в LIVE — защита от записи, не поломка.\n"
    "• «Отчёт для разработчика…» в меню значка собирает всё нужное в один файл.\n"
@@ -129,14 +129,14 @@ HELP = {
    "• [remote] The remote: arrows, OK, volume.\n"
    "• [apps] Tiles open the TV's apps.\n"
    "• [send] Casting: the browser tab, a link, files.\n"
-   "• [setup] “Connect TV…” — three steps. Start here the first time.\n"
+   "• [setup] “Connection…” — three steps. Start here the first time.\n"
    "• [tv] The chosen TV and its link. “Select” picks another TV.\n"
    "• “?” at the top of the panel opens this guide, the gear opens Settings."
   ],
   [
    "Connect your TV",
-   "• “Connect TV…” has three steps, each showing where it stands: “Done”, “Working…”, “Needs you” (it says what to press on the TV) or “Failed” (its button tries again).\n"
-   "• [step1] The TV on the network. Flingport finds Android TV, Google TV, Chromecast, Samsung, LG, Roku and others. Not found? “Select” at the bottom of the panel → “Add TV by IP…” (the address is in the TV's network settings).\n"
+   "• “Connection…” has three steps, each showing where it stands: “Done”, “Working…”, “Needs you” (it says what to press on the TV) or “Failed” (its button tries again).\n"
+   "• [step1] The TV on the network. Flingport finds Android TV, Google TV, Chromecast, Samsung, LG, Roku and others. Not found? “Select” at the bottom of the panel → “Add by IP…” (the address is in the TV's network settings).\n"
    "• [step2] The remote. The TV shows a 6-character code — type it. Samsung and LG ask for permission on their own screen instead.\n"
    "• [step3] Debugging (ADB), for Android TV. It brings the real “now playing”, LIVE, screenshots, app installs and Fling Agent. On the TV: Settings → System → About → press “Build” 7 times, then turn on “USB debugging” in Developer options. When the TV asks, “Allow”, ideally with “Always”."
   ],
@@ -144,7 +144,7 @@ HELP = {
    "Cast video to TV",
    "• [cast] “Cast this tab” sends what's open in the browser. From any app: Meta+Shift+C.\n"
    "• [clip] “Cast copied link” — YouTube, direct files (mp4, mkv, mp3, m3u8) and most video sites.\n"
-   "• [files] Files and folders from the computer: drag them onto the panel, or press “Files from this computer to the TV…”. Videos, music and photos play one after another, an APK installs.\n"
+   "• [files] Files and folders from the computer: drag them onto the panel, or press “Send files…”. Videos, music and photos play one after another, an APK installs.\n"
    "• Netflix and the like can't go this way — their video is protected. Open the app with its tile and use the remote."
   ],
   [
@@ -170,8 +170,8 @@ HELP = {
    "• YouTube and Netflix video may be black in LIVE — copy protection; menus show."
   ],
   [
-   "Fling Agent on the TV",
-   "• [agent] The Flingport app on the TV (app.fling.tv). Installed from the panel: the “Fling Agent on the TV” row under "
+   "Fling Agent",
+   "• [agent] The Flingport app on the TV (app.fling.tv). Installed from the panel: the “Fling Agent” row under "
    "the apps → “Install”. Play Protect on the TV may ask to confirm — press “Install”.\n"
    "• Keeps the TV reachable while it sleeps and puts the needed settings back if the firmware resets them.\n"
    "• Watches storage, memory, heat, Wi‑Fi and debugging. A problem means a notification on the TV; "
@@ -217,8 +217,8 @@ HELP = {
   ],
   [
    "If something's wrong",
-   "• TV not found — are the computer and the TV on the same network? Otherwise “Add TV by IP…”.\n"
-   "• The remote doesn't respond — “Pair with TV” again; the code is on the TV's screen.\n"
+   "• TV not found — are the computer and the TV on the same network? Otherwise “Add by IP…”.\n"
+   "• The remote doesn't respond — “Pair” again; the code is on the TV's screen.\n"
    "• No LIVE, screenshots or “now playing” — debugging is off (step 3) or the TV didn't allow it.\n"
    "• A black screenshot or black video in LIVE — copy protection, not a fault.\n"
    "• “Report for the developer…” in the icon menu puts everything needed in one file.\n"
@@ -240,20 +240,20 @@ WINDOWS = {
    "• [remote] Пульт: стрелки, OK, громкость.\n"
    "• [apps] Плитки открывают приложения ТВ.\n"
    "• [send] Отправка на ТВ: вкладка браузера, ссылка, файлы.\n"
-   "• [setup] «Подключение ТВ…» — три шага. В первый раз начните отсюда.\n"
+   "• [setup] «Подключение…» — три шага. В первый раз начните отсюда.\n"
    "• [tv] Выбранный ТВ и связь с ним. «Выбрать» — другой ТВ.\n"
    "• «?» вверху панели — эта справка, шестерёнка — настройки.",
   "Отправить видео на ТВ":
    "• Поставьте расширение Flingport в браузер (Chrome, Edge, Firefox). Оно сообщает Flingport, какая вкладка открыта, и продолжает видео на ТВ с того же места.\n"
    "• [cast] «Отправить эту вкладку» в панели или кнопка Flingport в браузере. Из любой программы — Win+Shift+C (если занято — Ctrl+Alt+Shift+C; в панели написано, какое работает). Сменить: Настройки → Трансляция.\n"
    "• [clip] «Отправить скопированную ссылку» — YouTube, прямые файлы (mp4, mkv, mp3, m3u8) и большинство видеосайтов.\n"
-   "• [files] Файлы и папки: перетащите на панель, нажмите «Файлы с компьютера на ТВ…» или в Проводнике правый щелчок → «Отправить» → «Flingport — на ТВ». Видео, музыка и фото играют по очереди, APK устанавливается.\n"
+   "• [files] Файлы и папки: перетащите на панель, нажмите «Отправить файлы…» или в Проводнике правый щелчок → «Отправить» → «Flingport — на ТВ». Видео, музыка и фото играют по очереди, APK устанавливается.\n"
    "• Netflix, Кинопоиск и похожие так не отправить — их видео защищено. Откройте приложение плиткой и управляйте пультом.",
   "Bluetooth-пульт": None,
   "Если что-то не так":
    "• ТВ не находится — компьютер и ТВ в одной сети? При первом запуске Windows спросит про брандмауэр — "
-   "разрешите Flingport в частной сети. Иначе «Добавить ТВ по IP…».\n"
-   "• Пульт не слушается — «Связать с ТВ» ещё раз; код на экране ТВ.\n"
+   "разрешите Flingport в частной сети. Иначе «Добавить по IP…».\n"
+   "• Пульт не слушается — «Связать» ещё раз; код на экране ТВ.\n"
    "• Нет LIVE, снимков, «что играет» — не включена отладка (шаг 3) или ТВ её не разрешил.\n"
    "• «Отправить эту вкладку» серая — нет расширения или в его окошке не горит зелёная точка.\n"
    "• Микрофон молчит — Параметры → Конфиденциальность и защита → Микрофон → разрешите классическим "
@@ -272,20 +272,20 @@ WINDOWS = {
    "• [remote] The remote: arrows, OK, volume.\n"
    "• [apps] Tiles open the TV's apps.\n"
    "• [send] Casting: the browser tab, a link, files.\n"
-   "• [setup] “Connect TV…” — three steps. Start here the first time.\n"
+   "• [setup] “Connection…” — three steps. Start here the first time.\n"
    "• [tv] The chosen TV and its link. “Select” picks another TV.\n"
    "• “?” at the top of the panel opens this guide, the gear opens Settings.",
   "Cast video to TV":
    "• Add the Flingport extension to the browser (Chrome, Edge, Firefox). It tells Flingport which tab is open and continues the video on the TV from the same spot.\n"
    "• [cast] “Cast this tab” in the panel or the Flingport button in the browser. From any app: Win+Shift+C (if taken, Ctrl+Alt+Shift+C; the panel says which one works). To change it: Settings → Casting.\n"
    "• [clip] “Cast copied link” — YouTube, direct files (mp4, mkv, mp3, m3u8) and most video sites.\n"
-   "• [files] Files and folders: drag them onto the panel, press “Files from this computer to the TV…”, or in Explorer right-click → “Send to” → “Flingport - to the TV”. Videos, music and photos play one after another, an APK installs.\n"
+   "• [files] Files and folders: drag them onto the panel, press “Send files…”, or in Explorer right-click → “Send to” → “Flingport - to the TV”. Videos, music and photos play one after another, an APK installs.\n"
    "• Netflix and the like can't go this way — their video is protected. Open the app with its tile and use the remote.",
   "Bluetooth remote": None,
   "If something's wrong":
    "• TV not found — are the computer and the TV on the same network? On first start Windows asks about "
-   "the firewall — allow Flingport on private networks. Otherwise “Add TV by IP…”.\n"
-   "• The remote doesn't respond — “Pair with TV” again; the code is on the TV's screen.\n"
+   "the firewall — allow Flingport on private networks. Otherwise “Add by IP…”.\n"
+   "• The remote doesn't respond — “Pair” again; the code is on the TV's screen.\n"
    "• No LIVE, screenshots or “now playing” — debugging is off (step 3) or the TV didn't allow it.\n"
    "• “Cast this tab” greyed out — no extension, or its popup doesn't show a green dot.\n"
    "• Mic silent — Settings → Privacy & security → Microphone → allow desktop apps.\n"
