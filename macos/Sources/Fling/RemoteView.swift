@@ -352,14 +352,9 @@ struct RemoteView: View {
         .padding(.horizontal, 14).padding(.top, 4).padding(.bottom, 9)
     }
 
-    /// Port: a password field on the TV hides the letters here too.
-    @ViewBuilder private var typeField: some View {
-        let hint = tr(liveTyping ? "Type text" : "Type text, Return sends")
-        if state.tvTextField?.password == true {
-            SecureField(hint, text: $typed)
-        } else {
-            TextField(hint, text: $typed)
-        }
+    /// Port: a password shows as the TV shows it (the person's choice: what the TV says may be shown).
+    private var typeField: some View {
+        TextField(tr(liveTyping ? "Type text" : "Type text, Return sends"), text: $typed)
     }
 
     private func arrow(_ code: Int32) -> KeyPress.Result {
@@ -384,8 +379,8 @@ struct RemoteView: View {
             return
         }
         // the same field: take the TV's text when we aren't sending (a late answer to our own
-        // step must not roll the field back), and never for a password (the TV shows dots)
-        guard !new.password, liveTyping, new.text != typed, liveTask == nil,
+        // step must not roll the field back), and never dots in place of the text (a password)
+        guard !new.masked, liveTyping, new.text != typed, liveTask == nil,
               liveTypist().adopt(new.text) else { return }
         typed = new.text
     }
@@ -394,9 +389,10 @@ struct RemoteView: View {
         guard state.panelIsOpen, !dismissedFields.contains(field.opening) else { return }
         liveTask?.cancel()
         liveTask = nil
-        if !field.password || !showTypeField {
-            // Send on Return sends the whole field: then it starts empty, or the TV's text would go twice
-            let shown = field.password || !liveTyping ? "" : field.text
+        if !field.masked || !showTypeField {
+            // Send on Return sends the whole field: then it starts empty, or the TV's text would
+            // go twice; dots in place of a password: typing goes by our own count from empty
+            let shown = field.masked || !liveTyping ? "" : field.text
             liveTypist().adopt(shown, force: true)
             typed = shown
         }

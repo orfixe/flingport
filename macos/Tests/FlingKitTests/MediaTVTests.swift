@@ -413,7 +413,7 @@ struct NetTVSafetyTests {
     }
 
     @Test func kodiAndFireTVTextSetsTheWholeField() {
-        #expect(NetTVKind.kodi.textSetsWholeField && NetTVKind.firetv.textSetsWholeField)
+        #expect(NetTVKind.kodi.textSetsWholeField && !NetTVKind.firetv.textSetsWholeField)
         #expect(!NetTVKind.webos.textSetsWholeField && !NetTVKind.roku.textSetsWholeField)
         // Kodi's Input.SendText replaces the field: the whole text goes, "" clears it
         #expect(KodiProto.text("ab").1["text"] as? String == "ab")

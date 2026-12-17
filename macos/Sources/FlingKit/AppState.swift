@@ -35,6 +35,8 @@ public final class AppState: ObservableObject {
     /// Set by the app (ADBGlue): types over ADB through Flingport's keyboard on the TV; false when
     /// ADB isn't connected. Used while the network remote isn't paired.
     public var adbTypeText: ((String) async -> Bool)?
+    /// Set by the app (ADBGlue): Del / Enter over ADB, for typing while the remote isn't paired.
+    public var adbEditKey: ((Int32) async -> Bool)?
     /// nil until a remote session has reported power state.
     @Published public internal(set) var tvIsOn: Bool?
     /// Port: the text field open on the TV (Android TV remote), nil when none is or the TV
@@ -793,22 +795,21 @@ public final class AppState: ObservableObject {
         await tvVolumeTask?.value
     }
 
-    /// Port: `wholeField` — what the TV's field should hold in all (live typing sends only the
-    /// change); Flingport's keyboard over ADB gets that, as it sets the whole field.
-    /// False when the text certainly didn't reach the TV (Android TV remote and ADB only).
+    /// Port: the text is added to the TV's field. False when it certainly didn't reach the TV
+    /// (Android TV remote and ADB only).
     @discardableResult
-    public func sendTVText(_ text: String, wholeField: String? = nil) async -> Bool {
+    public func sendTVText(_ text: String) async -> Bool {
         guard !text.isEmpty else { return true }
         if isSamsungSelected { samsungText(text); return true }
         if isNetTVSelected { netTV?.text(text); return true }
         // No paired remote but ADB works: Flingport's keyboard on the TV (any alphabet)
-        if !tvPaired, let adbTypeText, await adbTypeText(wholeField ?? text) { return true }
+        if !tvPaired, let adbTypeText, await adbTypeText(text) { return true }
         let chosen = selectedDevice?.ip
         let failure = await sendATV { atv, host in try await atv.sendText(text, host: host) }
         guard let failure else { return true }
         guard selectedDevice?.ip == chosen else { return false }       // ADB would type on the next TV
         // Port: the text certainly didn't go over the remote and ADB works — it goes over ADB, no error shown.
-        if TVConnectionText.remoteIsDown(failure), let adbTypeText, await adbTypeText(wholeField ?? text) {
+        if TVConnectionText.remoteIsDown(failure), let adbTypeText, await adbTypeText(text) {
             lastError = nil
             return true
         }

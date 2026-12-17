@@ -22,7 +22,7 @@ public extension AppState {
 
     var isNetTVSelected: Bool { selectedNetTV != nil }
 
-    /// The selected TV is Kodi or a Fire TV: live typing sends it the whole field (LiveTyping).
+    /// The selected TV is Kodi: live typing sends it the whole field (LiveTyping).
     var netTVTypingSetsWholeField: Bool { selectedNetTV?.kind.textSetsWholeField ?? false }
 
     /// The status line for the panel, nil for other TVs.

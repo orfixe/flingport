@@ -110,12 +110,9 @@ extension AppState {
 
     // MARK: - live typing
 
-    /// Live typing sets the TV's whole field: Flingport's keyboard on the TV over ADB, used
-    /// while the network remote isn't paired; Kodi and a Fire TV, whose text sets the field.
-    public var liveTypingSetsWholeField: Bool {
-        if isFireTVSelected || netTVTypingSetsWholeField { return true }
-        return !isSamsungSelected && !isNetTVSelected && !tvPaired && adbTypeText != nil
-    }
+    /// Live typing sets the TV's whole field: Kodi, whose text sets it. Everywhere else
+    /// (the remote, ADB `input text`, a Fire TV) text is added and Del removes.
+    public var liveTypingSetsWholeField: Bool { netTVTypingSetsWholeField }
 
     var isFireTVSelected: Bool { selectedNetTV?.kind == .firetv }
 
@@ -136,24 +133,32 @@ extension AppState {
     public func liveType(_ step: LiveTyping.Step, field: String) async -> Bool {
         switch step {
         case .delete(let n):
-            for _ in 0..<n { guard await pressTVKey(LiveTyping.delKey) else { return false } }
+            for _ in 0..<n { guard await liveKey(LiveTyping.delKey) else { return false } }
             return true
         case .insert(let text):
-            return await sendTVText(text, wholeField: field)
-        case .setField(let text):
-            // Port: a Fire TV's field over its own ADB link, awaited so fields go in order; an
-            // empty field goes too (it clears the TV's).
+            // Port: a Fire TV over its own ADB link, awaited so Dels and letters go in order
             if isFireTVSelected, let hub = netTV, let tv = selectedNetTV {
                 let line: String?
                 do { line = try await hub.media.text(tv, text) } catch { line = NetTVText.noAnswer }
                 if let line { lastError = line }
                 return line == nil
             }
+            return await sendTVText(text)
+        case .setField(let text):
             // Kodi: Input.SendText sets the whole field; the hub keeps each TV's sends in order.
             if netTVTypingSetsWholeField { netTV?.setField(text); return true }
-            if let adbTypeText, await adbTypeText(text) { return true }
             return text.isEmpty ? false : await sendTVText(text)
         }
+    }
+
+    /// Del while typing: a Fire TV's own ADB link (awaited), ADB while the remote isn't paired,
+    /// else the remote.
+    private func liveKey(_ code: Int32) async -> Bool {
+        if isFireTVSelected, let hub = netTV, let tv = selectedNetTV {
+            return ((try? await hub.media.key(tv, code)) ?? NetTVText.noAnswer) == nil
+        }
+        if !tvPaired, !isSamsungSelected, !isNetTVSelected, let adbEditKey, await adbEditKey(code) { return true }
+        return await pressTVKey(code)
     }
 }
 
