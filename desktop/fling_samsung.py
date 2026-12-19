@@ -56,6 +56,7 @@ F = None          # fling_app, set by fling_app right after the import
 WS_PORT_TLS, WS_PORT = 8002, 8001
 DLNA_PORT = 9197
 CHANNEL = "/api/v2/channels/samsung.remote.control"
+LINK_RETRY_S = 30     # the TV answers but its remote is down: one reconnect at most this often (Hub.link_up)
 
 BROWSER_APP = "org.tizen.browser"
 
@@ -1120,11 +1121,29 @@ class Hub(QObject):
                 self.net[d["kind"]].connect_to(d)
         self.state.changed.emit()
 
-    def link_up(self):
+    def has_token(self) -> bool:
+        """The chosen Samsung already let Flingport in: connecting asks nothing on its screen."""
+        d = self.device
+        return bool(d and d.get("kind") == "samsung" and KV.fetch(self.samsung.tokens, d))
+
+    def link_up(self, again: bool = False):
         """The TV answers on the network again: a remote that is not connected connects now,
-        not at the next key press (its keys are hidden until then)."""
+        not at the next key press (its keys are hidden until then).
+        `again`: the TV has answered all along, but its remote session is down (the TV went to
+        standby and back, Wi-Fi dropped for a moment). No "TV is back" ever comes for that, so
+        the remote stayed down and the setup window said "the TV doesn't answer" until
+        "Try again" was pressed. Every online check now brings it back, at most once in
+        LINK_RETRY_S: a TV in standby that keeps its network may refuse each try. Only a Samsung
+        with its token: without one each try would put "Allow?" on the TV again."""
         d = self.device
         if d and not is_miracast(d) and self.remote.state in ("off", "error"):
+            now = time.monotonic()
+            if again and (not self.has_token() or now - getattr(self, "_link_try", -1e9) < LINK_RETRY_S):
+                return
+            self._link_try = now
+            if again:
+                print(f"smartview: {d.get('ip')} answers, its remote is {self.remote.state}: reconnecting",
+                      flush=True)
             self._reconnect()
             self._quiet = True
 

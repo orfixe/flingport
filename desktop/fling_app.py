@@ -2813,6 +2813,8 @@ class State(QObject):
             self._think()
             if back:
                 self._link_up(d)
+            elif d and on.get(d["ip"]) is True and SV.is_sv(d):
+                self.sv.link_up(again=True)    # answered all along, but its remote session dropped
             if d and said.get(d["ip"]) is not None and self.conf.get("notify_tv", True):
                 notify_send(f"ТВ «{d['name']}» на связи" if said[d["ip"]] else f"ТВ «{d['name']}» не отвечает")
             if d and link_unsure(*self._links.get(d["ip"], (None, 0))):
@@ -11140,6 +11142,10 @@ class SetupWindow(QWidget):
         return card
 
     def showEvent(self, e):
+        # Samsung: a remote that dropped connects now with its saved token, as "Try again" did by
+        # hand; with a token it asks the TV nothing (a "denied" one is left for the user to retry)
+        if SV.is_sv(self.state.device) and self.state.sv.has_token():
+            self.state.sv.link_up()
         self.sync()
         # Do NOT auto-run adb_connect on open — that re-prompts the TV every time
         super().showEvent(e)
