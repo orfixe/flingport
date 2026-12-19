@@ -203,6 +203,61 @@ class SamsungKeys(unittest.TestCase):
             self.assertEqual(calls2, [("connect", SAMSUNG["ip"])])
 
 
+class SamsungLinkBack(unittest.TestCase):
+    """The TV answered all along but its remote session dropped (standby and back): the online
+    check brings the remote back with the saved token, as "Try again" did by hand."""
+
+    def _hub(self, state="off", token=True):
+        h, _, _, calls = hub(dict(SAMSUNG), state=state)
+        h.remote, h._quiet = h.samsung, False
+        h.has_token = lambda: token
+        return h, calls
+
+    def test_a_dropped_remote_reconnects_while_the_tv_answers(self):
+        for st in ("off", "error"):
+            h, calls = self._hub(st)
+            SV.Hub.link_up(h, again=True)
+            self.assertEqual(calls, [("reconnect",)], st)
+            self.assertTrue(h._quiet)                    # nobody pressed anything: no error line
+
+    def test_not_more_often_than_the_retry_interval(self):
+        h, calls = self._hub()
+        t = [1000.0]
+        with unittest.mock.patch.object(SV.time, "monotonic", lambda: t[0]):
+            SV.Hub.link_up(h, again=True)
+            t[0] += SV.LINK_RETRY_S - 1
+            SV.Hub.link_up(h, again=True)
+            t[0] += 2
+            SV.Hub.link_up(h, again=True)
+        self.assertEqual(calls, [("reconnect",), ("reconnect",)])
+
+    def test_no_token_no_retry(self):
+        h, calls = self._hub(token=False)               # each try would ask "Allow?" on the TV again
+        SV.Hub.link_up(h, again=True)
+        self.assertEqual(calls, [])
+
+    def test_a_live_or_refused_remote_is_left_alone(self):
+        for st in ("ready", "connecting", "waiting", "denied"):
+            h, calls = self._hub(st)
+            SV.Hub.link_up(h, again=True)
+            self.assertEqual(calls, [], st)
+
+    def test_the_tv_coming_back_still_reconnects_at_once(self):
+        h, calls = self._hub(token=False)
+        h._link_try = SV.time.monotonic()               # a retry a moment ago doesn't hold it back
+        SV.Hub.link_up(h)
+        self.assertEqual(calls, [("reconnect",)])
+
+    def test_has_token_reads_the_vault(self):
+        tokens = {}
+        h = types.SimpleNamespace(device=dict(SAMSUNG), samsung=types.SimpleNamespace(tokens=tokens))
+        self.assertFalse(SV.Hub.has_token(h))
+        tokens[SAMSUNG["mac"]] = "12345678"
+        self.assertTrue(SV.Hub.has_token(h))
+        h.device = dict(LG)
+        self.assertFalse(SV.Hub.has_token(h))
+
+
 @unittest.skipUnless(HAVE_QT, "PyQt6 with QtWebSockets is not installed")
 class NetRemotes(unittest.TestCase):
     @classmethod
