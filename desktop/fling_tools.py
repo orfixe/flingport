@@ -954,26 +954,75 @@ def _platform_tools_latest() -> Release:
     return rel
 
 
-def _scrcpy_latest() -> Release:
+def _scrcpy_pick(sums: str, want_name) -> tuple[str, str]:
+    """(archive name, sha256) from SHA256SUMS.txt: the named file, or the first one want_name() accepts."""
+    for line in sums.splitlines():
+        parts = line.split()
+        if len(parts) < 2:
+            continue
+        name = parts[-1].lstrip("*")
+        if want_name(name) if callable(want_name) else name == want_name:
+            sha = parts[0].lower()
+            if not re.fullmatch(r"[0-9a-f]{64}", sha):
+                break
+            return name, sha
+    raise ToolError("нет контрольной суммы scrcpy")
+
+
+def _scrcpy_archive(pre: str):
+    return lambda n: n.startswith(pre) and n.endswith((".zip", ".tar.gz"))
+
+
+def _scrcpy_from_api(pre: str) -> Release:
     """GitHub release + its SHA256SUMS.txt (and GitHub's own asset digest when present)."""
-    pre = P.scrcpy_asset_prefix()
-    if not pre:
-        raise ToolError("для этого компьютера нет готовой сборки scrcpy — установите его из пакетов")
     rel = json.loads(_get_bytes(P.SCRCPY_RELEASES, 20))
     assets = {a["name"]: a for a in rel.get("assets", [])}
-    name = next((n for n in assets if n.startswith(pre) and n.endswith((".zip", ".tar.gz"))), None)
+    name = next((n for n in assets if _scrcpy_archive(pre)(n)), None)
     if not name or "SHA256SUMS.txt" not in assets:
         raise ToolError("в релизе scrcpy нет сборки для этого компьютера")
     sums = _get_bytes(assets["SHA256SUMS.txt"]["browser_download_url"], 20).decode(errors="replace")
-    want = next((l.split()[0].lower() for l in sums.splitlines()
-                 if l.split() and l.split()[-1].lstrip("*") == name), None)
-    if not want or not re.fullmatch(r"[0-9a-f]{64}", want):
-        raise ToolError("нет контрольной суммы scrcpy")
+    _, want = _scrcpy_pick(sums, name)
     digest = (assets[name].get("digest") or "").lower()
     if digest.startswith("sha256:") and digest[7:] != want:
         raise ToolError("контрольные суммы scrcpy не совпадают — установка отменена")
     return Release(str(rel.get("tag_name", "")).lstrip("v"), assets[name]["browser_download_url"], name,
                    int(assets[name].get("size") or 0), sha256=want, page=rel.get("html_url", ""))
+
+
+def _scrcpy_from_page(pre: str) -> Release:
+    """The same release without api.github.com: the tag from where /releases/latest redirects,
+    the archive name and its checksum from that release's SHA256SUMS.txt."""
+    with _open(P.SCRCPY_LATEST_PAGE, 20) as r:
+        page = r.geturl()
+    m = re.search(r"/releases/tag/(v?\d+(?:\.\d+)+)$", urlparse(page).path)
+    if not m or urlparse(page).hostname != "github.com":
+        raise ToolError("не удалось узнать последнюю версию scrcpy")
+    tag = m.group(1)
+    base = P.SCRCPY_DOWNLOAD + tag + "/"
+    sums = _get_bytes(base + "SHA256SUMS.txt", 20).decode(errors="replace")
+    try:
+        name, want = _scrcpy_pick(sums, _scrcpy_archive(pre))
+    except ToolError:
+        raise ToolError("в релизе scrcpy нет сборки для этого компьютера") from None
+    return Release(tag.lstrip("v"), base + name, name, 0, sha256=want, page=page)
+
+
+def _scrcpy_latest() -> Release:
+    """The newest scrcpy for this computer, with the checksum its publisher lists.
+    The API answers first; when it refuses (60 calls an hour per IP, shared by everyone behind
+    one address, CI runners too), the release pages give the same files and the same SHA256SUMS."""
+    pre = P.scrcpy_asset_prefix()
+    if not pre:
+        raise ToolError("для этого компьютера нет готовой сборки scrcpy — установите его из пакетов")
+    try:
+        return _scrcpy_from_api(pre)
+    except ToolError as api_error:
+        print("toolkit scrcpy: api.github.com:", api_error, "— trying the release page", flush=True)
+        try:
+            return _scrcpy_from_page(pre)
+        except ToolError as e:
+            print("toolkit scrcpy: release page:", e, flush=True)
+            raise api_error from None
 
 
 def _builtin(dist: str, module: str = "") -> Callable[[], Copy | None]:
