@@ -17,6 +17,30 @@
     status, action: status, recent: { recent: [], keep: true }, ytAllowed: { allowed: true, dismissed: true },
     probe: { tab: { title: "Big Buck Bunny", url: "https://vimeo.com/1084537" } },
   };
+  // the state shown: demo.html#casting, #resume, #embedded, #offline, #nodevice, #nocatt, #volume
+  const state = (location.hash || "#idle").slice(1);
+  if (state === "casting") {
+    Object.assign(status, { panel: "casting", cast_volume: true, volume: 35, media: {
+      state: "PLAYING", title: "Big Buck Bunny", subtitle: "Blender Foundation", elapsed: 312, duration: 596 } });
+  } else if (state === "volume") {
+    status.cast_volume = true;
+  } else if (state === "resume") {
+    answers.probe = { tab: { title: "Big Buck Bunny", url: "https://vimeo.com/1084537" },
+                      media: { time: 754, duration: 1200 }, resume: 754, now: 754 };
+    answers.recent = { keep: true, recent: [
+      { url: "https://www.youtube.com/watch?v=aqz-KE-bpKQ", title: "Big Buck Bunny 60fps 4K" },
+      { url: "https://www.twitch.tv/videos/2960555530", title: "Patch Notes Ep51" }] };
+  } else if (state === "embedded") {
+    answers.probe = { tab: { title: "Ten open films worth a weekend", url: "https://blog.example/open-films" },
+                      media: { time: 0, duration: 0, embed: "https://www.youtube.com/embed/aqz-KE-bpKQ" },
+                      embedded: "https://www.youtube.com/watch?v=aqz-KE-bpKQ" };
+  } else if (state === "offline") {
+    answers.status = answers.action = { ok: false, offline: true, error: "offline" };
+  } else if (state === "nodevice") {
+    Object.assign(status, { device: null, devices: [], scanning: false });
+  } else if (state === "nocatt") {
+    status.catt = false;
+  }
   const api = {
     i18n: {
       getMessage: (k, subs) => {
@@ -27,7 +51,7 @@
         if (m.placeholders) for (const [n, p] of Object.entries(m.placeholders)) s = s.split("$" + n.toUpperCase() + "$").join(p.content.replace(/\$(\d)/, (_, d) => (subs || [])[d - 1] ?? ""));
         return s;
       },
-      getUILanguage: () => "en",
+      getUILanguage: () => (msgs.extName && /[а-я]/i.test(msgs.offlineTitle?.message || "") ? "ru" : "en"),
     },
     runtime: { sendMessage: async (m) => answers[m.type] ?? null, openOptionsPage() {} },
     commands: { getAll: async () => [{ name: "cast-tab", shortcut: "Alt+Shift+C" }] },

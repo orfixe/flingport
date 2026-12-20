@@ -45,6 +45,42 @@ public enum YouTubeAudioTrack {
     }
 }
 
+/// Port (desktop fling_app.py `yt_captions`, `yt_tab_commands`): the captions turned on in a
+/// YouTube tab go to the TV with the cast. The extension reports them only while they are on
+/// (`captions: {"lang": "en", "video": <id>}`); the TV's YouTube app gets `setSubtitlesTrack`
+/// with videoId + languageCode (what pyytlounge's set_closed_captions sends) once the video plays.
+public enum YouTubeCaptions {
+    /// The extension's report → the BCP-47 language code, or nil when it is not about the video
+    /// being cast or not a plain language code.
+    public static func pick(_ raw: Any?, url: String) -> String? {
+        guard let d = raw as? [String: Any], let lang = d["lang"] as? String, let video = d["video"] as? String,
+              isLanguageCode(lang), let cast = URLClassifier.youTubeVideoID(url), video == cast else { return nil }
+        return lang
+    }
+
+    /// As `YouTubeAudioTrack.fromReport`: the extension's recent report of the same video lends
+    /// its captions to a "Cast this tab" read over AppleScript.
+    public static func fromReport(lang: String?, reportURL: String, reportedAt: Date, castURL: String,
+                                  now: Date = Date(), maxAge: TimeInterval = YouTubeAudioTrack.reportMaxAge) -> String? {
+        guard let lang, isLanguageCode(lang),
+              now.timeIntervalSince(reportedAt) < maxAge, now.timeIntervalSince(reportedAt) > -5,
+              let reported = URLClassifier.youTubeVideoID(reportURL),
+              let cast = URLClassifier.youTubeVideoID(castURL), reported == cast else { return nil }
+        return lang
+    }
+
+    /// "en", "pt-BR", "zh-Hans", "es-419": 2–3 ASCII letters, then up to three -parts of
+    /// 1–8 ASCII letters or digits; 24 characters at most.
+    public static func isLanguageCode(_ s: String) -> Bool {
+        let parts = s.split(separator: "-", omittingEmptySubsequences: false)
+        guard s.count <= 24, (1...4).contains(parts.count), (2...3).contains(parts[0].count),
+              parts[0].allSatisfy({ $0.isASCII && $0.isLetter }) else { return false }
+        return parts.dropFirst().allSatisfy { p in
+            (1...8).contains(p.count) && p.allSatisfy { $0.isASCII && ($0.isLetter || $0.isNumber) }
+        }
+    }
+}
+
 /// The YouTube Lounge API, as casttube (what catt casts YouTube with) speaks it: the TV's
 /// YouTube screen id (here from the TV's DIAL service, port 8008: the Mac has no Cast channel
 /// of its own), a lounge token for it, a bind, then one command.
@@ -96,10 +132,10 @@ public enum YouTubeLounge {
 
     /// One command in the session: req0__sc=<command>, req0_<name>=<value>.
     public static func commandRequest(token: String, sid: String, gsession: String,
-                                      command: String, params: [(String, String)]) -> URLRequest {
+                                      command: String, params: [(String, String)], rid: Int = 2) -> URLRequest {
         var q = URLComponents()
         q.queryItems = [URLQueryItem(name: "SID", value: sid), URLQueryItem(name: "gsessionid", value: gsession),
-                        URLQueryItem(name: "RID", value: "2"), URLQueryItem(name: "VER", value: "8"),
+                        URLQueryItem(name: "RID", value: String(rid)), URLQueryItem(name: "VER", value: "8"),
                         URLQueryItem(name: "CVER", value: "1")]
         let form = [("count", "1"), ("req0__sc", command)] + params.map { ("req0_" + $0.0, $0.1) }
         return post("\(base)/bc/bind?" + (q.percentEncodedQuery ?? ""), form: form, token: token)
@@ -109,6 +145,31 @@ public enum YouTubeLounge {
                                          video: String, track: String) -> URLRequest {
         commandRequest(token: token, sid: sid, gsession: gsession, command: "setAudioTrack",
                        params: [("videoId", video), ("audioTrackId", track)])
+    }
+
+    /// A lounge command: its name and its fields (videoId first).
+    public struct Command: Equatable, Sendable {
+        public let name: String
+        public let keys: [String]
+        public let values: [String]
+        public init(_ name: String, _ params: [(String, String)]) {
+            self.name = name
+            keys = params.map { $0.0 }
+            values = params.map { $0.1 }
+        }
+        var pairs: [(String, String)] { Array(zip(keys, values)) }
+    }
+
+    /// What makes the TV's YouTube app play `video` as the tab did: the dub, the captions.
+    public static func tabCommands(video: String, track: String?, captions: String?) -> [Command] {
+        var out: [Command] = []
+        if let track, YouTubeAudioTrack.isTrackID(track) {
+            out.append(Command("setAudioTrack", [("videoId", video), ("audioTrackId", track)]))
+        }
+        if let captions, YouTubeCaptions.isLanguageCode(captions) {
+            out.append(Command("setSubtitlesTrack", [("videoId", video), ("languageCode", captions)]))
+        }
+        return out
     }
 
     /// A form body, percent-encoded so that a value can't add fields of its own.
@@ -138,7 +199,19 @@ public enum YouTubeLounge {
                                       fetch: Fetch = urlSession,
                                       sleep: @Sendable (TimeInterval) async -> Void = { s in
                                           try? await Task.sleep(nanoseconds: UInt64(s * 1e9)) }) async -> Outcome {
-        guard YouTubeAudioTrack.isTrackID(track), let dial = dialRequest(host: host) else { return .failed("bad input") }
+        guard YouTubeAudioTrack.isTrackID(track) else { return .failed("bad input") }
+        return await send(host: host, commands: tabCommands(video: video, track: track, captions: nil),
+                          wait: wait, every: every, settle: settle, playing: playing, fetch: fetch, sleep: sleep)
+    }
+
+    /// As `sendAudioTrack`, for any of `tabCommands` (the dub and the captions), one session.
+    public static func send(host: String, commands: [Command],
+                            wait: TimeInterval = 15, every: TimeInterval = 1.5, settle: TimeInterval = 2,
+                            playing: @Sendable () async -> Bool = { true },
+                            fetch: Fetch = urlSession,
+                            sleep: @Sendable (TimeInterval) async -> Void = { s in
+                                try? await Task.sleep(nanoseconds: UInt64(s * 1e9)) }) async -> Outcome {
+        guard !commands.isEmpty, let dial = dialRequest(host: host) else { return .failed("bad input") }
         var screen: String?
         var waited: TimeInterval = 0
         while true {
@@ -158,9 +231,12 @@ public enum YouTubeLounge {
             guard tc == 200, let token = loungeToken(td) else { return .failed("lounge token \(tc)") }
             let (bd, bc) = try await fetch(bindRequest(token: token, remoteID: UUID().uuidString))
             guard bc == 200, let s = session(String(decoding: bd, as: UTF8.self)) else { return .failed("bind \(bc)") }
-            let (_, cc) = try await fetch(audioTrackRequest(token: token, sid: s.sid, gsession: s.gsession,
-                                                            video: video, track: track))
-            return cc == 200 ? .sent : .failed("setAudioTrack \(cc)")
+            for (i, cmd) in commands.enumerated() {
+                let (_, cc) = try await fetch(commandRequest(token: token, sid: s.sid, gsession: s.gsession,
+                                                             command: cmd.name, params: cmd.pairs, rid: 2 + i))
+                if cc != 200 { return .failed("\(cmd.name) \(cc)") }
+            }
+            return .sent
         } catch {
             return .failed(error.localizedDescription)
         }

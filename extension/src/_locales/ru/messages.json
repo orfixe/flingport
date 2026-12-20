@@ -3,7 +3,7 @@
     "message": "Flingport — на телевизор"
   },
   "extDesc": {
-    "message": "Отправляет вкладку на Chromecast / Google TV и управляет телевизором. Работает вместе с приложением Flingport (Windows, macOS, Linux)."
+    "message": "Отправляет вкладку на Chromecast / Google TV, пауза и громкость — с клавиатуры. Нужно приложение Flingport (Windows, macOS, Linux)."
   },
   "cmdCastTab": {
     "message": "Отправить эту вкладку на ТВ"
@@ -271,5 +271,19 @@
   },
   "optAskYoutubeHint": {
     "message": "На странице видео YouTube появляется окошко «Отправить на ТВ?» с выбором устройства. Нужен доступ к youtube.com — браузер спросит один раз; адреса страниц уходят только в Flingport на этом компьютере."
+  },
+  "pickTv": {
+    "message": "Телевизор не выбран — выберите его внизу."
+  },
+  "embeddedVideo": {
+    "message": "Видео с $HOST$ на этой странице",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "Телевизор пока не найден — проверьте, что он включён и в той же сети, и выберите «Искать снова» внизу."
   }
 }
