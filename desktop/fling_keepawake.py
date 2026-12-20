@@ -128,9 +128,9 @@ PHRASES = [
      "оставался на связи во сне.",
      "The TV didn't wake over the network. Turn it on with its remote once and Flingport sets it up "
      "to stay reachable while it sleeps."),
-    ("Не знаю MAC-адрес приставки — включите её пультом один раз, Flingport его запомнит.",
-     "I don't know the box's MAC address. Turn it on with its remote once and Flingport remembers it."),
+    ("Не знаю MAC-адрес ТВ — включите его пультом один раз, Flingport его запомнит.",
+     "I don't know the TV's MAC address. Turn it on with its remote once and Flingport remembers it."),
     ("Не терять связь со спящим ТВ", "Stay connected while the TV sleeps"),
-    ("Приставку можно включить с компьютера или телефона. Во сне она потребляет чуть больше.",
-     "The box can be turned on from the computer or the phone. It uses a little more power asleep."),
+    ("ТВ можно будет включать с компьютера или телефона. Во сне он потребляет чуть больше.",
+     "The TV can be turned on from the computer or the phone. It uses a little more power asleep."),
 ]

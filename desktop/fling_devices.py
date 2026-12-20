@@ -40,7 +40,7 @@ PHRASES = [
     ("Добавить по IP", "Add by IP"),
     ("Добавить", "Add"),
     ("IP-адрес, например 192.168.1.50", "IP address, for example 192.168.1.50"),
-    ("IP-адрес есть на ТВ: Настройки → Сеть.", "The TV shows its IP address in Settings → Network."),
+    ("IP-адрес можно найти на ТВ: Настройки → Сеть.", "The TV shows its IP address in Settings → Network."),
     ("Проверяю {ip}…", "Checking {ip}…"),
     ("Найдено: {n}", "Found: {n}"),
     ("Выбрать…", "Choose…"),
@@ -378,7 +378,7 @@ class DevicePicker(QWidget):
         self.add.clicked.connect(self.add_ip)
         ar.addWidget(self.add)
         v.addLayout(ar)
-        self.hint = F.label("IP-адрес есть на ТВ: Настройки → Сеть.", 10.5, T.fg_a(0.5), wrap=True)
+        self.hint = F.label("IP-адрес можно найти на ТВ: Настройки → Сеть.", 10.5, T.fg_a(0.5), wrap=True)
         v.addWidget(self.hint)
 
         # TVs on the tailnet (fling_tailscale): remote control away from home
@@ -468,7 +468,7 @@ class DevicePicker(QWidget):
                 self._added_ip = None
             elif any(d["ip"] == self._added_ip for d in s.devices):
                 self.ip.clear()
-                self.hint.setText(F.tr("IP-адрес есть на ТВ: Настройки → Сеть."))
+                self.hint.setText(F.tr("IP-адрес можно найти на ТВ: Настройки → Сеть."))
                 self.hint.setStyleSheet(f"color:{_css(T.fg_a(0.5))};background:transparent")
                 self._added_ip = None
         self.adjustSize()
