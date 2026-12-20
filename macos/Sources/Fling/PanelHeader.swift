@@ -12,6 +12,7 @@ struct PanelHeader: View {
     @ObservedObject var state: AppState
     @ObservedObject private var screen: TVScreen = Live.screen
     @ObservedObject private var column = WidgetColumn.shared
+    @ObservedObject private var adb = ADBGlue.shared
 
     var body: some View {
         HStack(spacing: 6) {
@@ -43,8 +44,14 @@ struct PanelHeader: View {
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             .help(tr("More"))
             // port: the second window beside the remote (tabs, what plays, widgets), shown or hidden (kept)
-            icon(column.hidden ? "sidebar.right" : "sidebar.squares.right",
-                 column.hidden ? "Show the side window" : "Hide the side window") { column.hidden.toggle() }
+            // port: while hidden, lit when something plays — it is in there (PC: "Show what plays on the TV")
+            let playing = state.panel == .casting || adb.nowPlaying.isLive
+            Button { column.hidden.toggle() } label: {
+                Image(systemName: column.hidden ? "sidebar.right" : "sidebar.squares.right").font(.system(size: 13))
+                    .foregroundStyle(column.hidden && playing ? Color.accentColor : Color.primary)
+            }
+            .buttonStyle(.borderless)
+            .help(tr(!column.hidden ? "Hide the side window" : playing ? "Show what plays on the TV" : "Show the side window"))
             icon("gearshape", "Settings…") { PortServices.shared.openSettings() }
         }
         .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 4)
