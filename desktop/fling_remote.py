@@ -551,7 +551,7 @@ class Remote(QObject):
             return False
         sent = KA.wake(s.conf, ip, s.tva.tv(), NT.wake)
         if not sent:
-            s._set(last_error="Не знаю MAC-адрес ТВ — включите его пультом один раз, Flingport его запомнит.")
+            s._set(last_error="Не знаю MAC-адрес приставки — включите её пультом один раз, Flingport его запомнит.")
             return False
         F.P.notify(tr("Включаю ТВ по сети…"))
 
