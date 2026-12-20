@@ -80,6 +80,7 @@ import fling_live as LV              # LIVE picture: codec the TV encodes in har
 import fling_motion as MO            # does anything move: the setting and the system's switch
 import fling_climate_ui              # Home Assistant: temperature and thermostats
 import fling_widgetui as WG          # widgets: MagicMirror² modules in cards on the panel
+import fling_widgetdrag as WD        # a widget card dragged into the panel or back
 import fling_welcome                 # first run: language, then an animated tour (skippable)
 SV.F = sys.modules[__name__]
 
@@ -4495,6 +4496,7 @@ LY.bind(sys.modules[__name__])    # the panel layout the person picks (fling_lay
 PIN.bind(sys.modules[__name__])
 SIDE.bind(sys.modules[__name__])
 WG.bind(sys.modules[__name__])
+WD.bind(sys.modules[__name__])
 def lang() -> str:
     l = load_conf().get("lang", "auto")
     if l == "auto":
@@ -5549,6 +5551,9 @@ def _paint_glyph(p: QPainter, name, size, color=None, weight=1.7):
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(color or T.fg)
         for x in (.22, .5, .78):
             p.drawEllipse(QPointF(s*x, s*.5), s*.09, s*.09)
+    elif name == "grip":                                     # ≡: what a widget is dragged by
+        for y in (.3, .5, .7):
+            p.drawLine(QPointF(s*.2, s*y), QPointF(s*.8, s*y))
 
 
 def flag_icon(code, w=22, h=15):
@@ -9460,6 +9465,8 @@ class Panel(QWidget):
                        "volume": self.b_vol, "keyboard": self.b_kb}
         self.r_blocks = (self.b_tv, self.b_apps, self.b_modes, self.b_vol, self.b_kb)
         self._ctl_on = False
+        # the places widgets can be dragged to, between the blocks (fling_widgetplaces)
+        self.slot_hosts = {sl: WD.SlotHost(sl) for sl in WD.WP.SLOTS}
 
         self.r_fail = label("", 11, T.fg_a(0.6), wrap=True)
         self.r_fail_box = padded(self.r_fail, 14, 0, 14, 7)
@@ -10046,6 +10053,8 @@ class Panel(QWidget):
             s.tv_text(t, whole=True)
 
     def _escape(self):
+        if WD.cancel_active():
+            return
         if self._view is not None:
             self.close_view()
             return
@@ -10410,7 +10419,7 @@ class Panel(QWidget):
         order = tuple(lay["order"])
         if order != self._order:
             self._order = order
-            for w in (*self.blocks.values(), self.b_status):
+            for w in (*self.blocks.values(), self.b_status, *self.slot_hosts.values()):
                 self.flow_l.removeWidget(w)
             # the pairing rows go right above the first remote block; the separator between
             # the cast card and the remote sits on the cast card's side that faces the remote
@@ -10419,7 +10428,15 @@ class Panel(QWidget):
             items.insert(0, self.b_status)
             if self._side == "off":                     # else it is in the second window (_widgets_show)
                 items.insert(0 if at == 0 else at + 1, self.b_cast)
-            for i, w in enumerate(items):
+            ids = {w: b for b, w in self.blocks.items()}
+            with_slots = [self.slot_hosts["top"]]
+            for w in items:
+                with_slots.append(w)
+                if w in ids:
+                    with_slots.append(self.slot_hosts["after:" + ids[w]])
+            with_slots += [h for sl, h in self.slot_hosts.items() if h not in with_slots and sl != "bottom"]
+            with_slots.append(self.slot_hosts["bottom"])
+            for i, w in enumerate(with_slots):
                 self.flow_l.insertWidget(i, w)
             st, cl = self.b_status.layout(), self.b_cast.layout()
             st.removeWidget(self.sep_remote); cl.removeWidget(self.sep_remote)
@@ -10436,6 +10453,7 @@ class Panel(QWidget):
         self.modes.pin(lay["pad"])
         self.grid_box.set_layout(lay["tiles"], {"s": 22, "m": 24, "l": 30}[lay["keys"]])
         self.b_quick.setVisible("quick" not in lay["hidden"])
+        self.widgets.place()
         if sync:
             self.sync()
 
@@ -10458,6 +10476,15 @@ class Panel(QWidget):
             keep = b == "apps" and self.grid_box.ask.isVisibleTo(self.grid_box)
             on = self._ctl_on or (b == "volume" and getattr(self, "_vol_on", False))
             w.setVisible(on and (b not in hidden or keep))
+        self.widgets.place()
+
+    def slots_on_screen(self) -> set:
+        """The places for widgets whose block is in the panel now (the others show at the bottom)."""
+        on = {"top", "bottom"}
+        for b, w in self.blocks.items():
+            if self.flow.isAncestorOf(w) and not w.isHidden():
+                on.add("after:" + b)
+        return on
 
     def toggle_compact(self):
         s = self.state
@@ -11079,12 +11106,15 @@ class Panel(QWidget):
         # keys even when a child button has focus (arrows still drive the TV); only while shown
         QApplication.instance().installEventFilter(self)
         super().showEvent(e)
+        self.widgets._eval()
 
     def _watch_tick(self):
         if not self.isVisible():
             self._watch.stop()
             return
         try:
+            if WD.active():
+                return
             if P.outside_click() or P.foreground_foreign(self._fg0):
                 self.hide()
         except Exception:
@@ -11126,8 +11156,10 @@ class Panel(QWidget):
             self.hide()
 
     def hideEvent(self, e):
+        WD.cancel_active()
         self._watch.stop()
         self.side.set_shown(False)
+        self.widgets._eval()
         self._glide_end(now=True)
         if self._glider is not None:
             self._glider.hide()
