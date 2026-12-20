@@ -15,6 +15,9 @@ Windows taller than the screen are cut to it (at 2x, a 1080p screen): shoot sett
 catalog on a big virtual screen, QT_QPA_FONTDIR=C:\Windows\Fonts and
 QT_QPA_PLATFORM=offscreen:configfile=\path\screen.json (a drive-less path: the colon would split it), with
     {"screens": [{"name": "shot", "x": 0, "y": 0, "width": 3840, "height": 2400, "logicalDpi": 96, "dpr": 1}]}
+FLING_SHOT_WIDGETS=<folder of shoot_widgets.py's pictures> puts those widgets on the cards (as pictures:
+offscreen Qt has no web view); FLING_SHOT_WIDGET_ORDER=a,b orders them. With FLING_SHOT_BOTH=1 the
+places of the two windows, the corner's button and the widgets go to panel-windows-<lang>.json.
 The guide: FLING_SHOT_SCALE=1 python docs/screenshots/shoot.py guide (after make_help.py).
 To check other Windows scalings (100–200 %):
     FLING_SHOT_SCALE=1.25 FLING_SHOT_DIR=/tmp/x python docs/screenshots/shoot.py en settings-access"""
@@ -137,6 +140,39 @@ def child(lang: str, shots: list[str]):
         state.status = {"state": "PLAYING", "app": "YouTube", "title": os.environ.get("FLING_SHOT_TITLE") or "Big Buck Bunny 60fps 4K",
                         "subtitle": "Blender · YouTube", "elapsed": 154.0, "duration": 634.0,
                         "content_id": os.environ.get("FLING_SHOT_VID", "aqz-KE-bpKQ")}
+    pages = os.environ.get("FLING_SHOT_WIDGETS")    # a folder of shoot_widgets.py's pictures: those widgets
+    if pages:                                       # on the cards, drawn as pictures (no web view offscreen)
+        import shutil
+        import fling_widgets as W
+        import fling_widgetui as WG
+        from PyQt6.QtGui import QImage, QPixmap
+        from PyQt6.QtWidgets import QLabel
+        names = [n[:-4] for n in sorted(os.listdir(pages)) if n.endswith(".png")]
+        order = os.environ.get("FLING_SHOT_WIDGET_ORDER", "").split(",")
+        names.sort(key=lambda n: order.index(n) if n in order else len(order))
+        lib = W.Library()
+        for n in names:
+            shutil.copytree(os.path.join(W.assets(), "modules", n), lib.folder(n), dirs_exist_ok=True)
+            lib.records.append(W.clean_record({"module": n, "config": W.bundled_start(
+                os.path.join(W.assets(), "modules", n), lang).get("config", {}), "enabled": True}))
+        lib.save()
+
+        def start(card):
+            side = getattr(card.cards.panel, "side", None)
+            if card.view is not None or side is None:   # not yet in the second window: it starts again there
+                return
+            import fling_side as SIDE
+            w = side.w - 2 - 2 * SIDE.EDGE - 16
+            img = QImage(os.path.join(pages, card.record["module"] + ".png"))
+            pm = QPixmap.fromImage(img)
+            pm.setDevicePixelRatio(img.width() / w)
+            card.view = QLabel()
+            card.view.setPixmap(pm)
+            card.view.setFixedSize(w, round(img.height() * w / img.width()))
+            card.view.stop = card.view.run = lambda *a, **k: None   # no page to talk to
+            card.box.addWidget(card.view)
+            print("widget card", card.record["module"], w, flush=True)
+        WG.Card.start = start
     panel = A.Panel(state)
     state._panel_ref = panel
     state.panel_visible = panel.isVisible
@@ -193,6 +229,20 @@ def child(lang: str, shots: list[str]):
 
     def save(w, name):
         (both() if w is panel and os.environ.get("FLING_SHOT_BOTH") == "1" else w.grab()).save(out(name))
+        if w is panel and os.environ.get("FLING_SHOT_BOTH") == "1":    # for make_hero_gif's windows.gif
+            # {"panel", "side", "button" (the corner's one that hides the second window)}: [x, y, w, h] in the picture
+            wins = [x for x in (panel, panel.side) if x.isVisible()]
+            ox, oy = min(x.geometry().x() for x in wins), min(x.geometry().y() for x in wins)
+            k = panel.grab().width() / panel.width()
+            b = panel.corner.side
+            g = b.mapToGlobal(b.rect().topLeft())
+            box = lambda x, y, ww, hh: [round(v * k) for v in (x - ox, y - oy, ww, hh)]
+            wg = panel.widgets
+            gw = wg.mapToGlobal(wg.rect().topLeft())
+            with open(out("panel-windows").replace(".png", ".json"), "w") as f:
+                json.dump({"panel": box(*panel.geometry().getRect()), "button": box(g.x(), g.y(), b.width(), b.height()),
+                           "widgets": box(gw.x(), gw.y(), wg.width(), wg.height()) if wg.isVisible() else None,
+                           "side": box(*panel.side.geometry().getRect()) if panel.side.isVisible() else None}, f)
         if name == "panel" and os.environ.get("FLING_SHOT_NOEXT") == "1":   # where "Install" is, for make_hero_gif
             # "Install" is in the second window: [x, y, w, h] of it, then of that window, in the picture
             wins = [x for x in (panel, panel.side) if x.isVisible()] if os.environ.get("FLING_SHOT_BOTH") == "1" else [panel]
