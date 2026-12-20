@@ -67,6 +67,8 @@ final class ControlSession {
     void unlisten(Listener l) { listeners.remove(l); }
 
     String host() { return wanted ? host : null; }
+    /** `who` holds the channel and its device is plugged (a hold for another TV drops both). */
+    boolean holds(Object who) { return wanted && holders.contains(who) && plugged.containsKey(who); }
     boolean ready() { return session != null; }
     /** Up for this TV. */
     boolean ready(String host) { return session != null && host != null && host.equals(this.host); }
