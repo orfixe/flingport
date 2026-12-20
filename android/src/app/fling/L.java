@@ -55,6 +55,11 @@ final class L {
         e("видеофайл", "video file");
         e("Адрес из настроек сети ТВ или из Tailscale", "The address from the TV's network settings or from Tailscale");
         e("Это не адрес. Пример: 192.168.1.50", "That's not an address. Example: 192.168.1.50");
+        e("Адрес — четыре числа от 0 до 255 через точку. Пример: 192.168.1.50", "An address is four numbers from 0 to 255 with dots. Example: 192.168.1.50");
+        e("Адрес 0.x.x.x не бывает у устройства. Возьмите адрес из настроек сети ТВ.", "No device has a 0.x.x.x address. Use the address from the TV's network settings.");
+        e("127.x.x.x — это сам телефон. Возьмите адрес из настроек сети ТВ.", "127.x.x.x is the phone itself. Use the address from the TV's network settings.");
+        e("Это групповой (multicast) адрес, а не адрес устройства. Возьмите адрес из настроек сети ТВ.", "That's a multicast address, not a device's. Use the address from the TV's network settings.");
+        e("Это служебный адрес, а не адрес устройства. Возьмите адрес из настроек сети ТВ.", "That's a reserved address, not a device's. Use the address from the TV's network settings.");
         e("По адресу %s нет ТВ, которым Flingport умеет управлять.", "There's no TV Flingport can control at %s.");
         e("Этот ТВ не принимает текст", "This TV doesn't take text");
         e("Этот ТВ не открывает ссылки", "This TV doesn't open links");

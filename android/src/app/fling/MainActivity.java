@@ -2628,23 +2628,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private boolean isManual(Discovery.Device d) { return "manual".equals(d.model) || IrRemote.MODEL.equals(d.model); }
 
-    /** IPv4 check: exactly 4 numbers separated by dots, each 0..255. */
-    private static boolean validIp(String ip) {
-        String[] p = ip.split("\\.", -1);
-        if (p.length != 4) return false;
-        for (String x : p) {
-            if (!x.matches("\\d{1,3}") || Integer.parseInt(x) > 255) return false;
-        }
-        return true;
-    }
-
-    /** An IPv4 address or a host name such as a Tailscale MagicDNS name (tv.tail1234.ts.net). */
-    private static boolean validHost(String h) {
-        if (validIp(h)) return true;
-        if (h.matches("[\\d.]+")) return false;                        // a mistyped IPv4, not a name
-        return h.length() <= 253 && h.matches("(?i)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*");
-    }
-
     /** True when another TV in the list has exactly the same name. */
     private boolean nameClash(Discovery.Device d) {
         int n = 0;
@@ -2708,8 +2691,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** Checks there is a Cast device or a Google TV remote at the address, asks the TV its
      *  name, saves and selects it. Takes LAN and tailnet addresses and MagicDNS names. */
     private void addByIp(String input) {
-        final String ip = input.toLowerCase(Locale.ROOT).replaceAll("\\.$", "");
-        if (!validHost(ip)) { showError(L.t("Это не адрес. Пример: 192.168.1.50")); return; }
+        HostInput.Result in = HostInput.parse(input);   // "192,168,1,50", spaces, leading zeros; never 127.x
+        if (!in.ok()) { showError(L.t(in.error)); return; }
+        final String ip = in.host;
         bg(() -> {
             String name = ip;
             // 8009 = Google Cast; 6466 = the Android TV remote (a tailnet may reach only some ports)
