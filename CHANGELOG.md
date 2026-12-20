@@ -24,6 +24,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Browser extension: store texts (EN/RU), the privacy policy and the permissions' reasons in extension/store/; `build.py --source` writes the source package addons.mozilla.org asks for and proves it rebuilds the same bytes.
 
 ### Fixed
+- macOS: "Even out" raises only the box it was pressed for; a box chosen in the 1.5 s between no longer jumps to full volume.
 - macOS: a Cast TV that got a new address from the router is followed by its Cast id (read from its mDNS record), after its network card and before its name; a namesake with another id is not taken for it. macOS asks once for access to the local network.
 - Browser extension: VK Video's position is read again (its player sits in a shadow root), so it resumes on the TV where it was.
 - Browser extension: no resume point taken from a Twitch ad; Vimeo's one-time `turnstile` token and utm_*/fbclid-style tracking are dropped from cast links.
