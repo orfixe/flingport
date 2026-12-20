@@ -1547,7 +1547,9 @@ def bt_ensure_running():
         bt_call("status", 0.5)
     except OSError:
         os.makedirs(f"{HOME}/.cache/fling", exist_ok=True)
-        subprocess.Popen(["/usr/bin/python3", f"{DATA}/bt_remote.py", "serve"],
+        here = os.path.join(os.path.dirname(os.path.abspath(__file__)), "bt_remote.py")
+        script = here if os.path.isfile(here) else f"{DATA}/bt_remote.py"   # next to the app (/opt, AppImage)
+        subprocess.Popen(["/usr/bin/python3", script, "serve"],
                          stdout=open(f"{HOME}/.cache/fling/bt.log", "a"), stderr=subprocess.STDOUT,
                          start_new_session=True)
 
