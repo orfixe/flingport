@@ -2767,7 +2767,8 @@ class State(QObject):
         if k in ("samsung", "miracast") or k in SV.NT.KINDS:
             return k
         ports = self.caps.get(d["ip"], ())
-        if 6466 in ports or 6467 in ports or 5555 in ports or self.atv.paired(d["ip"]):
+        if (6466 in ports or 6467 in ports or 5555 in ports or self.atv.paired(d["ip"])
+                or d["ip"] in (self.conf.get("atv_seen") or ())):
             return "androidtv"
         model = f"{d.get('model') or ''} {d.get('name') or ''}".lower()
         if any(w in model for w in self._ATV_WORDS):
@@ -2925,6 +2926,7 @@ class State(QObject):
                 self.online.update(on)
                 self.caps.update(caps)
                 self.changed.emit()
+            self._remember_atv(caps)
             self._think()
             if back:
                 self._link_up(d)
@@ -2935,6 +2937,16 @@ class State(QObject):
             if d and link_unsure(*self._links.get(d["ip"], (None, 0))):
                 QTimer.singleShot(RECHECK_MS, lambda: self.check_online(force=True))
         self.bg(work, done)
+
+    def _remember_atv(self, caps):
+        """A Cast device whose Android TV remote or ADB answered once is an Android TV from then on:
+        a Chromecast with Google TV that is off stays with its remote instead of looking like a
+        plain Chromecast until the next check."""
+        seen = [ip for ip in (self.conf.get("atv_seen") or []) if isinstance(ip, str)]
+        new = [ip for ip, ports in caps.items() if ip not in seen and {6466, 6467, 5555} & set(ports)]
+        if new:
+            self.conf["atv_seen"] = (seen + new)[-64:]
+            save_conf(self.conf)
 
     def _link_up(self, d):
         """The chosen TV answers after it didn't (or for the first time): a remote session that
