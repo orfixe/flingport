@@ -101,6 +101,7 @@ public class SettingsActivity extends Activity {
 
         buildLook();
         buildAccent();
+        buildKeyLook();
         buildBehaviour();
         buildYoutube();
         buildWidgets();
@@ -283,6 +284,102 @@ public class SettingsActivity extends Activity {
             case "custom": return L.t("Свой цвет");
             default: return L.t("Синий");
         }
+    }
+
+    // ------------------------------------------------------------ the remote keys' look
+
+    /** Style × shape of the remote's keys (the desktop app's "Кнопки" / "Форма"), with the keys
+     *  themselves as the preview: it changes as the choice does, the remote on return. */
+    private void buildKeyLook() {
+        section(L.t("Кнопки пульта"));
+        LinearLayout c = card();
+        FrameLayout preview = new FrameLayout(this);
+        c.addView(preview, Ui.lp(-1, -2));
+        Runnable draw = () -> { preview.removeAllViews(); preview.addView(keyPreview()); };
+        draw.run();
+        c.addView(ui.separator());
+        String[] styles = {L.t("Тональные"), L.t("Залитые"), L.t("Контур"), L.t("Без фона")};
+        c.addView(lookRow(L.t("Стиль"), styles, java.util.Arrays.asList(Ui.KEY_STYLES).indexOf(ui.keyStyle), idx -> {
+            ui.keyStyle = Ui.KEY_STYLES[idx];
+            prefs.edit().putString("keys_style", ui.keyStyle).apply();
+            draw.run();
+        }));
+        String[] shapes = {L.t("Круг"), L.t("Скруглённые"), L.t("Квадрат")};
+        c.addView(lookRow(L.t("Форма"), shapes, java.util.Arrays.asList(Ui.KEY_SHAPES).indexOf(ui.keyShape), idx -> {
+            ui.keyShape = Ui.KEY_SHAPES[idx];
+            prefs.edit().putString("keys_shape", ui.keyShape).apply();
+            draw.run();
+        }));
+    }
+
+    /** A name over a segmented control at the card's width (four words don't fit beside a name). */
+    private View lookRow(String name, String[] items, int sel, java.util.function.IntConsumer on) {
+        LinearLayout r = ui.col();
+        r.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
+        r.addView(ui.text(name, 16, ui.fg, false));
+        r.addView(ui.segmented(items, sel, on), ui.margins(Ui.lp(-1, -2), 0, 8, 0, 0));
+        return r;
+    }
+
+    /** A small remote in the chosen look: power, the ring with OK, volume, Back / Home, a digit. */
+    private View keyPreview() {
+        LinearLayout p = ui.row();
+        p.setGravity(Gravity.CENTER);
+        p.setPadding(ui.dp(10), ui.dp(14), ui.dp(10), ui.dp(14));
+        View.OnClickListener none = v -> {};
+        FrameLayout ring = new FrameLayout(this);
+        ring.setBackground(ui.ringFace());
+        String[] names = {"up", "left", "right", "down"};
+        int[] grav = {Gravity.TOP | Gravity.CENTER_HORIZONTAL, Gravity.START | Gravity.CENTER_VERTICAL,
+                Gravity.END | Gravity.CENTER_VERTICAL, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL};
+        int in = ui.dp(4), a = ui.dp(34);
+        for (int i = 0; i < 4; i++) {
+            FrameLayout.LayoutParams kp = new FrameLayout.LayoutParams(a, a, grav[i]);
+            kp.setMargins(in, in, in, in);
+            View k = ui.remoteKey(names[i], null, 34, Ui.K_ARROW, none);
+            k.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            ring.addView(k, kp);
+        }
+        View ok = ui.remoteKey(null, "OK", 50, Ui.K_MAIN, none);
+        ok.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        ring.addView(ok, new FrameLayout.LayoutParams(ui.dp(50), ui.dp(50), Gravity.CENTER));
+        p.addView(ring, Ui.lp(ui.dp(132), ui.dp(132)));
+
+        LinearLayout side = ui.col();
+        side.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout top = ui.row();
+        top.setGravity(Gravity.CENTER);
+        String[][] row1 = {{"power", null}, {"spk_minus", null}, {"spk_plus", null}};
+        for (int i = 0; i < row1.length; i++) {
+            View k = ui.remoteKey(row1[i][0], null, 40, i == 0 ? Ui.K_POWER : Ui.K_KEY, none);
+            k.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            top.addView(k, ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), i == 0 ? 0 : 8, 0, 0, 0));
+        }
+        side.addView(top);
+        LinearLayout wide = ui.row();                                  // Back as under the real ring: a wide named key
+        wide.setGravity(Gravity.CENTER);
+        wide.setBackground(ui.keyFace(Ui.K_KEY));
+        android.widget.ImageView bi = new android.widget.ImageView(this);
+        bi.setImageDrawable(new Ui.Glyph("back", ui.keyInk(Ui.K_KEY), 2.0f));
+        wide.addView(bi, Ui.lp(ui.dp(16), ui.dp(16)));
+        TextView bt = ui.text(L.t("Назад"), 13, ui.keyInk(Ui.K_KEY), true);
+        bt.setPadding(ui.dp(6), 0, 0, 0);
+        bt.setSingleLine(true);
+        wide.addView(bt);
+        wide.setClickable(true);
+        wide.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        side.addView(wide, ui.margins(Ui.lp(ui.dp(136), ui.dp(40)), 0, 10, 0, 0));
+        LinearLayout digits = ui.row();
+        digits.setGravity(Gravity.CENTER);
+        for (int i = 1; i <= 3; i++) {
+            View k = ui.remoteKey(null, String.valueOf(i), 40, Ui.K_KEY, none);
+            k.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+            digits.addView(k, ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), i == 1 ? 0 : 8, 0, 0, 0));
+        }
+        side.addView(digits, ui.margins(Ui.lp(-2, -2), 0, 10, 0, 0));
+        p.addView(side, ui.margins(Ui.lp(-2, -2), 16, 0, 0, 0));
+        p.setContentDescription(L.t("Так будут выглядеть кнопки пульта"));
+        return p;
     }
 
     // ------------------------------------------------------------ behaviour
