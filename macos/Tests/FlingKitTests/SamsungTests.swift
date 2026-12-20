@@ -244,6 +244,40 @@ struct SamsungTests {
         }
     }
 
+    /// A press made while the link is down goes once it is back, in order (PC 7a26c67).
+    @Test func aPressWhileTheLinkIsDownGoesOnceItIsBack() async throws {
+        let sim = try await FakeSamsungRemoteServer(mode: .allow(token: "tok"))
+        defer { sim.stop() }
+        try await withDefaults { defaults in
+            let remote = SamsungRemote(tokens: MemorySamsungTokens(), tlsPort: closedPort, plainPort: Int(sim.port))
+            let hub = SamsungHub(remote: remote, defaults: defaults, discover: { .init(tvs: [], dlna: [:]) },
+                                 probe: { _ in nil })
+            remote.connect(SamsungTV(ip: "127.0.0.1", name: "Sim", model: "", mac: ""))
+            #expect(await until { remote.state == .ready })
+            remote.close()                                    // the TV dropped the socket
+            hub.key(ATVKeyCode.dpadLeft)
+            hub.text("hi")
+            #expect(!hub.held.isEmpty, "held while the link comes back")
+            let sent = await until {
+                sim.received.get().contains { $0.contains("KEY_LEFT") }
+                    && sim.received.get().contains { $0.contains(Data("hi".utf8).base64EncodedString()) }
+            }
+            #expect(sent, "sent once the link is ready again")
+            let msgs = sim.received.get()
+            if let k = msgs.firstIndex(where: { $0.contains("KEY_LEFT") }),
+               let t = msgs.firstIndex(where: { $0.contains(Data("hi".utf8).base64EncodedString()) }) {
+                #expect(k < t, "in order")
+            }
+            #expect(hub.held.isEmpty)
+            // power never waits; another TV chosen forgets what was held
+            remote.close()
+            hub.key(ATVKeyCode.dpadUp)
+            hub.select(ip: nil)
+            #expect(hub.held.isEmpty)
+            remote.close()
+        }
+    }
+
     // MARK: - discovery and DLNA against the simulator
 
     @Test func ssdpDiscoveryFindsTheSimulatedTV() async throws {
