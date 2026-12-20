@@ -165,6 +165,7 @@ begin
     11: Result := 'LICENSE';
     12: Result := 'NOTICE';
     13: Result := 'THIRD-PARTY-NOTICES.md';
+    14: Result := 'licenses';
   else
     Result := '';
   end;

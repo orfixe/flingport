@@ -12,7 +12,8 @@
   -SavePassword keeps the password after a release that signed fine, encrypted with Windows
   DPAPI for this user on this computer only (%LOCALAPPDATA%\Fling-release). Later releases
   then run without asking. Trade-off: any program running as this user can sign a release.
-  -ForgetPassword deletes it.
+  -ForgetPassword deletes it. -NoPlatformTools builds the setup without Google's adb
+  (build.ps1 -NoPlatformTools, docs/packaging-licenses.md).
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File windows\release.ps1
@@ -22,7 +23,8 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-param([string]$MacFrom = '', [string]$MacDir = '', [switch]$SavePassword, [switch]$ForgetPassword)
+param([string]$MacFrom = '', [string]$MacDir = '', [switch]$SavePassword, [switch]$ForgetPassword,
+      [switch]$NoPlatformTools)
 # Windows PowerShell 5.1 started from PowerShell 7 inherits its PSModulePath and then loads PS 7's
 # modules (Get-FileHash, Expand-Archive missing or broken): keep 5.1's own (build.ps1 does the same).
 if ($PSVersionTable.PSVersion.Major -lt 6) {
@@ -62,7 +64,9 @@ $env:FLING_SIGN_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b
 [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr)
 try {
   Write-Host "==> build $Ver (official, signed list)" -ForegroundColor Cyan
-  & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'build.ps1') -Official
+  # -NoPlatformTools: the setup without Google's adb (docs/packaging-licenses.md)
+  $extra = @(); if ($NoPlatformTools) { $extra += '-NoPlatformTools' }
+  & powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot 'build.ps1') -Official @extra
   if ($LASTEXITCODE -ne 0) { throw "build.ps1 failed ($LASTEXITCODE)" }
 
   Write-Host '==> release files' -ForegroundColor Cyan
@@ -175,6 +179,14 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'SHA256SUMS.txt signature does not verify' }
   & (Join-Path $Bin 'fling-guard.exe') check (Join-Path $Repo 'build\windows\out\Fling')
   if ($LASTEXITCODE -ne 0) { throw 'the signed install list does not verify' }
+  # winget, Homebrew and F-Droid manifests of this release, for a maintainer to submit
+  # (docs/packages.md); outside dist\release, so they are not release files. Never stops a release.
+  Write-Host '==> package manifests (dist\packages)' -ForegroundColor Cyan
+  try {
+    & (Join-Path $Repo 'build\windows\venv\Scripts\python.exe') (Join-Path $Repo 'tools\package_manifests.py') --sums $Sums | Out-Host
+    if ($LASTEXITCODE -ne 0) { Write-Host "    not written (exit $LASTEXITCODE)" -ForegroundColor Yellow }
+  } catch { Write-Host "    not written: $($_.Exception.Message)" -ForegroundColor Yellow }
+  $global:LASTEXITCODE = 0
   Write-Host "==> ready: $Rel" -ForegroundColor Green
   Get-ChildItem $Rel | Format-Table Name, Length
 } finally {

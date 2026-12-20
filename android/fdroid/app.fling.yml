@@ -1,0 +1,49 @@
+# Template: tools/package_manifests.py fills ${VERSION} and ${VERSION_CODE} (android/build.gradle.kts)
+# and writes metadata/app.fling.yml for a merge request to gitlab.com/fdroid/fdroiddata.
+# A DRAFT: read "F-Droid" in docs/packages.md first: the prebuilt files below are removed and
+# two of them rebuilt from source, which has not been tried on F-Droid's build server.
+Categories:
+  - Connectivity
+  - Multimedia
+License: MIT
+AuthorName: orfixe and the Fling port contributors
+WebSite: https://github.com/orfixe/flingport
+SourceCode: https://github.com/orfixe/flingport
+IssueTracker: https://github.com/orfixe/flingport/issues
+Changelog: https://github.com/orfixe/flingport/blob/HEAD/CHANGELOG.md
+Donate: https://boosty.to/orfixe
+
+AutoName: Flingport
+
+# YouTube on the TV goes through YouTube's own (non-free) Lounge service
+AntiFeatures:
+  NonFreeNet:
+    en-US: Sending YouTube videos to the TV uses YouTube's Lounge service.
+
+RepoType: git
+Repo: https://github.com/orfixe/flingport.git
+
+Builds:
+  - versionName: ${VERSION}
+    versionCode: ${VERSION_CODE}
+    commit: v${VERSION}
+    subdir: android
+    gradle:
+      - fdroid
+    # prebuilt binaries in the source: scrcpy-server (upstream release, Apache-2.0) is removed:
+    # the app downloads exactly that release from GitHub, checked against the SHA-256 pinned in
+    # ScrcpyProto, the first time LIVE is used. The two TV helpers are rebuilt from this
+    # repository's sources (android/tvtool, android/tvagent).
+    rm:
+      - android/assets/scrcpy-server
+      - android/assets/tv-icons.dex
+      - android/assets/tv-agent.apk
+    prebuild:
+      - mkdir -p $HOME/.android && keytool -genkeypair -keystore $HOME/.android/debug.keystore -storepass android -keypass android -alias androiddebugkey -dname CN=Android\ Debug -keyalg RSA -validity 10000 -noprompt || true
+      - bash tvtool/build.sh
+      - bash tvagent/build.sh
+
+AutoUpdateMode: Version
+UpdateCheckMode: Tags ^v[0-9.]+$
+CurrentVersion: ${VERSION}
+CurrentVersionCode: ${VERSION_CODE}
