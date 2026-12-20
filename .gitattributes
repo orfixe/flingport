@@ -1,0 +1,5 @@
+*.sh text eol=lf
+linux/fling text eol=lf
+linux/deb/* text eol=lf
+linux/appimage/AppRun text eol=lf
+linux/aur/PKGBUILD text eol=lf
