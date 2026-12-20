@@ -595,6 +595,43 @@ def tunnelled(ip: str, route=route_source, mine=local_ipv4) -> bool:
     return any(a.startswith(net) for a in mine())
 
 
+def talks_back(ip: str, ports, timeout: float = 2.0, wait: float = 2.0) -> bool:
+    """Does the device at `ip` say anything back on one of `ports` to a small HTTP request (an
+    HTTP port answers it, a TLS one sends an alert)? Behind a VPN's TUN a connection alone proves
+    nothing (tunnelled): an address with nothing behind it says nothing, the tunnel only closes."""
+    import select
+    conns, end = [], None
+    try:
+        for port in ports:
+            try:
+                c = socket.create_connection((ip, port), timeout=timeout)
+            except OSError:
+                continue
+            conns.append(c)
+            try:
+                c.sendall(b"GET / HTTP/1.0\r\n\r\n")
+            except OSError:
+                conns.remove(c)
+                c.close()
+        end = time.monotonic() + wait
+        waiting = list(conns)
+        while waiting and time.monotonic() < end:
+            r, _, _ = select.select(waiting, [], [], max(0.0, end - time.monotonic()))
+            if not r:
+                break
+            for c in r:
+                waiting.remove(c)
+                try:
+                    if c.recv(1):
+                        return True
+                except OSError:
+                    pass
+        return False
+    finally:
+        for c in conns:
+            c.close()
+
+
 def arp_nudge(ip: str, src: str | None = None) -> bool:
     """Asks the home network itself (ARP, from the network card) whether `ip` is there; True: it is.
     Windows sends to a neighbour it last found unreachable through another route, a VPN's tunnel
