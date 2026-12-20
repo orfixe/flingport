@@ -53,7 +53,7 @@ final class WebOs implements TvLink {
     private final Listener l;
     private final Consumer<String> claim;
     private final SharedPreferences prefs;
-    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final ExecutorService io = Atv.serial("webos");
     private final ExecutorService bgPool = Executors.newCachedThreadPool();
     private final Map<String, List<String[]>> appsOf = new ConcurrentHashMap<>();   // host → {title, id, icon URL}
 

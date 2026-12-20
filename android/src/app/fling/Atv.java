@@ -61,7 +61,21 @@ final class Atv {
 
     private final Context ctx;
     private final Listener l;
-    private final ExecutorService io = Executors.newSingleThreadExecutor();
+    private final ExecutorService io = serial("atv");
+
+    /** One thread, tasks in order, gone after 30 s idle. A remote is made per screen (a theme or
+     *  language change recreates it, the sleep timer and the live screen make their own), and a
+     *  plain single-thread executor nobody shuts down kept its thread for good. */
+    static ExecutorService serial(String name) {
+        java.util.concurrent.ThreadPoolExecutor e = new java.util.concurrent.ThreadPoolExecutor(1, 1, 30, TimeUnit.SECONDS,
+                new java.util.concurrent.LinkedBlockingQueue<>(), r -> {
+                    Thread t = new Thread(r, name);
+                    t.setDaemon(true);
+                    return t;
+                });
+        e.allowCoreThreadTimeOut(true);
+        return e;
+    }
 
     private volatile SSLSocket sock;
     /** The session socket closed on purpose (disconnect, a new connect): its end is no drop. */
