@@ -10,6 +10,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed
+- macOS: the arrows are one ring, like a TV remote's: chevrons on the disc instead of four round keys on it; the quarter under the mouse lights up and the one pressed (by the mouse or the Mac keyboard) takes the accent. The arrows / WASD switch shows the keys themselves (↑ ←↓→ and W ASD as small keycaps) at a size that can be read.
+
+
 ## [0.13.3] - 2026-12-21
 
 ### Added
