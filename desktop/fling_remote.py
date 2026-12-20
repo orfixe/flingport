@@ -1776,6 +1776,15 @@ class MousePad(QWidget):
         self._wheel = 0.0
         self._buttons = 0
         self._fk = None
+        self._alt = QTimer(self)
+        self._alt.setInterval(50)
+        self._alt.timeout.connect(self._alt_check)
+
+    def _alt_check(self):
+        """Alt gives the mouse back even while another window has the keyboard (the panel on
+        Windows is often not the active window, so its key events never come)."""
+        if self.captured and QGuiApplication.queryKeyboardModifiers() & Qt.KeyboardModifier.AltModifier:
+            self.release()
 
     def _send(self, dx=0, dy=0, wheel=0):
         fk = self._fk
@@ -1800,6 +1809,7 @@ class MousePad(QWidget):
         self.setCursor(Qt.CursorShape.BlankCursor)
         QCursor.setPos(self._center)
         QApplication.instance().installEventFilter(self)
+        self._alt.start()
         print("mouse: captured", flush=True)
         self.update()
 
@@ -1807,6 +1817,7 @@ class MousePad(QWidget):
         if not self.captured:
             return
         self.captured = False
+        self._alt.stop()
         QApplication.instance().removeEventFilter(self)
         self.releaseMouse()
         self.setMouseTracking(False)
