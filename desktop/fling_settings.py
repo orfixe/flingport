@@ -667,19 +667,21 @@ class PreviewPanel(QWidget):
             p.drawPixmap(QRectF(x, y, size, size), pm, QRectF(pm.rect()))
 
         y = panel.top() + 9
-        # header: "Remote | ● LIVE" pill, then ? / gear / compact
+        # header: "Remote | ● LIVE", the panel's segmented control, then ? / gear / compact
+        tone = _a(acc, 0.30)
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(fg, 0.07))
-        p.drawRoundedRect(QRectF(L, y, 112, 22), 9, 9)
-        p.setBrush(bg); p.drawRoundedRect(QRectF(L + 2, y + 2, 50, 18), 7, 7)
+        p.drawRoundedRect(QRectF(L, y, 112, 22), F.SEG_R, F.SEG_R)
+        p.setBrush(tone); p.drawRoundedRect(QRectF(L + 2, y + 2, 50, 18), F.SEG_PILL_R, F.SEG_PILL_R)
         text(L + 2, y + 2, 50, 18, "Пульт", 9.5, fg, QFont.Weight.DemiBold, Qt.AlignmentFlag.AlignHCenter)
-        text(L + 54, y + 2, 56, 18, "●  LIVE", 9.5, _a(fg, 0.55), QFont.Weight.DemiBold, Qt.AlignmentFlag.AlignHCenter)
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#ff453a"))
+        p.drawEllipse(QPointF(L + 66, y + 11), 2.5, 2.5)
+        text(L + 72, y + 2, 34, 18, "LIVE", 9.5, _a(fg, 0.7), QFont.Weight.Normal)
         glyph("help", R - 50, y + 4, 14, _a(fg, 0.6))
         icon_pm = icon("gear", 14, _a(fg, 0.6)).pixmap(QSize(14, 14))
         p.drawPixmap(QRectF(R - 32, y + 4, 14, 14), icon_pm, QRectF(icon_pm.rect()))
         glyph("compact", R - 14, y + 4, 13, _a(fg, 0.6))
         y += 30
         # the remote: what is on the TV with its three round keys, the modes, the ring, volume, keyboard
-        tone = _a(acc, 0.30)
         text(L, y, 120, 12, "НА ТЕЛЕВИЗОРЕ", 7.5, _a(fg, 0.55), QFont.Weight.Bold)
         text(L, y + 13, 120, 16, "Сейчас: YouTube", 10.5, fg, QFont.Weight.DemiBold)
         for i, (name, col) in enumerate((("power", QColor("#ff453a")), ("more", fg), ("clip", fg))):
@@ -695,9 +697,9 @@ class PreviewPanel(QWidget):
         y += 40
         # the modes: Arrows chosen
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(fg, 0.07))
-        p.drawRoundedRect(QRectF(L, y, R - L, 22), 7, 7)
+        p.drawRoundedRect(QRectF(L, y, R - L, 22), F.SEG_R, F.SEG_R)
         tw = (R - L - 4) / 4
-        p.setBrush(tone); p.drawRoundedRect(QRectF(L + 2, y + 2, tw, 18), 5, 5)
+        p.setBrush(tone); p.drawRoundedRect(QRectF(L + 2, y + 2, tw, 18), F.SEG_PILL_R, F.SEG_PILL_R)
         for i, name in enumerate(("Стрелки", "Мышь", "Цифры", "Медиа")):
             text(L + 2 + i * tw, y + 2, tw, 18, name, 8.5, fg if i == 0 else _a(fg, 0.6),
                  QFont.Weight.DemiBold if i == 0 else QFont.Weight.Normal, Qt.AlignmentFlag.AlignHCenter)
@@ -1174,8 +1176,8 @@ class SettingsWindow(QWidget):
         sv = QVBoxLayout(sw); sv.setContentsMargins(2, 0, 0, 0); sv.setSpacing(6)
         sr = QHBoxLayout(); sr.setContentsMargins(0, 0, 0, 0)
         self.scales = self._scales()
-        self.scale_seg = F.MiniSeg([f"{round(k * 100)}%" for k in self.scales],
-                                   self.scales.index(self.pend["ui_scale"]), self._pick_scale)
+        self.scale_seg = F.Segmented([f"{round(k * 100)}%" for k in self.scales],
+                                     self.scales.index(self.pend["ui_scale"]), self._pick_scale, focus=True)
         sr.addWidget(self.scale_seg); sr.addStretch(1)
         sv.addLayout(sr)
         sv.addWidget(note("Размер панели, кнопок, текста и всех окон Flingport."))
@@ -1219,8 +1221,8 @@ class SettingsWindow(QWidget):
         w = QWidget()
         v = QVBoxLayout(w); v.setContentsMargins(2, 0, 0, 0); v.setSpacing(6)
         row = QHBoxLayout(); row.setContentsMargins(0, 0, 0, 0)
-        self.motion_seg = F.MiniSeg([F.tr("Как в системе"), F.tr("Всегда"), F.tr("Выключены")],
-                                    F.MO.MODES.index(F.MO.mode()), self._set_motion)
+        self.motion_seg = F.Segmented([F.tr("Как в системе"), F.tr("Всегда"), F.tr("Выключены")],
+                                      F.MO.MODES.index(F.MO.mode()), self._set_motion, focus=True)
         self.motion_seg.setEnabled(not F.MO.forced_off())
         row.addWidget(self.motion_seg); row.addStretch(1)
         v.addLayout(row)
