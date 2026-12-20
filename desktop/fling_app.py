@@ -4928,10 +4928,6 @@ class TonalButton(QPushButton):
         self.initStyleOption(opt)
         opt.palette.setColor(QPalette.ColorRole.ButtonText, fg)
         self.style().drawControl(QStyle.ControlElement.CE_PushButton, opt, p, self)
-        if self.hasFocus() and opt.state & QStyle.StateFlag.State_KeyboardFocusChange:
-            # reached with Tab: say where the keyboard is (the style sheet drew no focus mark at all)
-            p.setPen(QPen(T.accent, 1.5)); p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), self._r, self._r)
         p.end()
 
 
@@ -5543,6 +5539,10 @@ def _paint_glyph(p: QPainter, name, size, color=None, weight=1.7):
     elif name == "close":                                    # ✕ drawn: the ✕ character made Windows
         p.drawLine(QPointF(s*.25, s*.25), QPointF(s*.75, s*.75))   # search every font (~150 ms)
         p.drawLine(QPointF(s*.75, s*.25), QPointF(s*.25, s*.75))
+    elif name == "more":                                     # ⋯
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(color or T.fg)
+        for x in (.22, .5, .78):
+            p.drawEllipse(QPointF(s*x, s*.5), s*.09, s*.09)
 
 
 def flag_icon(code, w=22, h=15):
@@ -5688,36 +5688,220 @@ def logo_pixmap(size=64, casting=False, dpr=1.0, link=True, wave=None, tray=Fals
 
 # ---------------------------------------------------------------- widgets (PanelRows.swift / RemoteView.swift)
 
-class MiniSeg(QWidget):
-    """A small segmented control (the panel's theme and language), as on Android."""
-    def __init__(self, items, selected, on):
+SEG_H = 24                             # every segmented control: groove height, radii
+SEG_R = 8
+SEG_PILL_R = 6
+ICON_BTN = 24                          # every small icon button (close, ⋯, a row's tools)
+ICON_BTN_R = 6
+ICON_PX = 14
+
+
+class Segmented(QWidget):
+    """The one segmented control: a groove with a pill under the chosen item that slides to the
+    next one. `stretch`: items share the width. `follow=False`: a click only calls `on` (the
+    owner moves the pill, as the panel ↔ LIVE switch does by changing window). `icons`: an
+    icon before an item's text (LIVE's red dot). `focus`: items reachable with Tab (not on the
+    panel, whose keyboard drives the TV)."""
+    def __init__(self, items, selected, on, stretch=False, tips=None, follow=True, icons=None, focus=False):
         super().__init__()
+        self._on, self._follow = on, follow
         lay = QHBoxLayout(self); lay.setContentsMargins(2, 2, 2, 2); lay.setSpacing(0)
-        self.setStyleSheet(f"MiniSeg{{background:{Theme.css(T.surface2)};border-radius:8px}}")
+        self.setObjectName("seg")
+        self.setStyleSheet(f"QWidget#seg{{background:{Theme.css(T.surface2)};border-radius:{SEG_R}px}}")
         self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setFixedHeight(SEG_H)
         self._b = []
         for i, t in enumerate(items):
             b = QPushButton(t)
+            b.setFixedHeight(SEG_H - 4)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            b.clicked.connect(lambda _=False, i=i: (self._select(i), on(i)))
-            Wash(b, T.tonal, 6, when=lambda i=i: i != self._idx)   # not under the selected one's pill
-            lay.addWidget(b); self._b.append(b)
+            b.setFocusPolicy(Qt.FocusPolicy.TabFocus if focus else Qt.FocusPolicy.NoFocus)
+            if tips and i < len(tips) and tips[i]:
+                b.setToolTip(tips[i])
+            if icons and icons.get(i) is not None:
+                b.setIcon(icons[i]); b.setIconSize(QSize(8, 8))
+            if stretch:
+                b.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            b.clicked.connect(lambda _=False, i=i: self._click(i))
+            Wash(b, T.tonal, SEG_PILL_R, when=lambda i=i: i != self._idx)
+            lay.addWidget(b, 1 if stretch else 0); self._b.append(b)
         self._idx = -1
-        self._pill = SlidePill(self, T.primary_container, 6)
+        self._pill = SlidePill(self, T.primary_container, SEG_PILL_R)
         self._select(selected)
+
+    def _click(self, i):
+        if i == self._idx and not self._follow:
+            return
+        if self._follow:
+            self._select(i)
+        self._on(i)
+
+    def select(self, idx):
+        self._select(idx)
+
+    def index(self) -> int:
+        return self._idx
 
     def _select(self, idx):
         self._idx = idx
         if 0 <= idx < len(self._b):
             self._pill.go(self._b[idx])
+        self._paint()
+
+    def _paint(self):
+        en = self.isEnabled()
+        self._pill.color = T.primary_container if en else T.fg_a(0.10)
+        self._pill.update()
         for i, b in enumerate(self._b):
-            on = i == idx
+            on = i == self._idx
+            fg = (T.on_primary_container if on else T.fg_a(0.7)) if en else T.fg_a(0.38)
             b.setStyleSheet(
-                "QPushButton{border:none;border-radius:6px;padding:3px 9px;font-size:11.5px;"
-                + (f"background:transparent;color:{Theme.css(T.on_primary_container)};"
-                   "font-weight:600}" if on
-                   else f"background:transparent;color:{Theme.css(T.fg_a(0.7))}}}"))
+                f"QPushButton{{border:none;border-radius:{SEG_PILL_R}px;padding:0 9px;font-size:11.5px;"
+                f"background:transparent;color:{Theme.css(fg)};font-weight:{600 if on else 400}}}")
+
+    def changeEvent(self, e):
+        super().changeEvent(e)
+        if e.type() == QEvent.Type.EnabledChange:
+            self._paint()
+
+
+MiniSeg = Segmented
+
+
+class IconBtn(QToolButton):
+    """The one small icon button (close, ⋯, a row's tools): ICON_BTN square, radius ICON_BTN_R,
+    a wash that eases in on hover and deepens while pressed, the icon faded when disabled.
+    `icon`: a glyph name or a QIcon. `focus`: reachable with Tab (then the focus ring shows)."""
+    def __init__(self, icon="close", tip="", on=None, color=None, focus=False, menu=None):
+        super().__init__()
+        self.setFixedSize(ICON_BTN, ICON_BTN)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus if focus else Qt.FocusPolicy.NoFocus)
+        self.setProperty("ringRadius", ICON_BTN_R)
+        if tip:
+            self.setToolTip(tr(tip))
+        self._glyph, self._color, self._bg = None, color, None
+        self.set_icon(icon, color)
+        self.wash = Wash(self, lambda: T.fg_a(0.10), ICON_BTN_R)
+        if menu is not None:
+            self.setMenu(menu)
+            self.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        if on is not None:
+            self.clicked.connect(on)
+
+    def set_icon(self, icon, color=None, bg=None):
+        """`color`: the icon's (an accent while it asks for something); `bg`: a lit background."""
+        self._color, self._bg = color, bg
+        px = ICON_PX
+        if isinstance(icon, str):
+            self._glyph = icon
+            px = ICON_PX - 3 if icon == "close" else ICON_PX     # a cross reads larger than dots
+            scr = QGuiApplication.primaryScreen()
+            dpr = scr.devicePixelRatio() if scr else 1.0
+            sz = QSize(px, px)
+            ic = QIcon()
+            ic.addPixmap(glyph(icon, px, color or T.fg_a(0.6)).pixmap(sz, dpr))
+            ic.addPixmap(glyph(icon, px, T.fg_a(0.25)).pixmap(sz, dpr), QIcon.Mode.Disabled)
+            icon = ic
+        self.setIconSize(QSize(px, px))
+        self.setIcon(icon)
+        self.setStyleSheet(
+            f"QToolButton{{border:none;border-radius:{ICON_BTN_R}px;padding:0;"
+            f"background:{Theme.css(bg) if bg is not None else 'transparent'}}}"
+            "QToolButton::menu-indicator{image:none;width:0}")
+
+
+class FocusRing(QObject):
+    """A ring round the button that Tab (or Shift+Tab) reached, and never after a click: Qt's
+    :focus holds after a click too, so the focus reason decides. One ring, moved to whichever
+    button has the keyboard; it lives as the button's child, on top of its painting."""
+    REASONS = (Qt.FocusReason.TabFocusReason, Qt.FocusReason.BacktabFocusReason,
+               Qt.FocusReason.ShortcutFocusReason)
+
+    def __init__(self, app):
+        super().__init__(app)
+        self.ring = None
+        self.on = None
+        app.installEventFilter(self)
+
+    def eventFilter(self, o, e):
+        t = e.type()
+        if t == QEvent.Type.FocusIn and isinstance(o, QAbstractButton):
+            if e.reason() in self.REASONS and ringed(o):
+                self.show(o)
+            else:
+                self.hide()
+        elif t == QEvent.Type.FocusOut and o is self.on:
+            self.hide()
+        elif t == QEvent.Type.MouseButtonPress and self.on is not None and o is self.on:
+            self.hide()
+        elif t == QEvent.Type.Resize and o is self.on and self.ring is not None:
+            self.ring.setGeometry(o.rect())
+        return False
+
+    def show(self, w):
+        self.hide()
+        self.on = w
+        try:
+            self.ring = _Ring(w, ring_radius(w))
+        except RuntimeError:
+            self.on = self.ring = None
+
+    def hide(self):
+        r, self.ring, self.on = self.ring, None, None
+        if r is not None:
+            try:
+                r.hide(); r.deleteLater()
+            except RuntimeError:
+                pass
+
+
+def ringed(w) -> bool:
+    """Primary, tonal, outline and icon buttons; not the keys (they ring in their own shape)
+    nor a button the system style draws, which has its own focus mark."""
+    if w.property("ownRing"):
+        return False
+    if isinstance(w, (TonalButton, IconBtn)):
+        return True
+    return isinstance(w, QPushButton) and bool(w.styleSheet())
+
+
+_RADIUS_RE = re.compile(r"border-radius\s*:\s*(\d+(?:\.\d+)?)px")
+
+
+def ring_radius(w) -> float:
+    r = w.property("ringRadius")
+    if r is not None:
+        return float(r)
+    if isinstance(w, TonalButton):
+        return float(w._r)
+    m = _RADIUS_RE.search(w.styleSheet() or "")
+    return float(m.group(1)) if m else float(BTN_R)
+
+
+class _Ring(QWidget):
+    def __init__(self, w, radius):
+        super().__init__(w)
+        self.radius = radius
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setGeometry(w.rect())
+        self.show()
+        self.raise_()
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(QPen(T.accent, 2)); p.setBrush(Qt.BrushStyle.NoBrush)
+        r = max(0.0, self.radius - 1)
+        p.drawRoundedRect(QRectF(self.rect()).adjusted(1, 1, -1, -1), r, r)
+
+
+def install_focus_ring(app=None):
+    app = app or QApplication.instance()
+    if app is not None and getattr(app, "_focus_ring", None) is None:
+        app._focus_ring = FocusRing(app)
+    return getattr(app, "_focus_ring", None)
 
 
 class Separator(QWidget):
@@ -6628,6 +6812,7 @@ class KeyPill(TonalButton):
     round. A style sheet of the caller's own (the red microphone) still draws instead."""
     def __init__(self, text="", pad="padding:0 10px;"):
         super().__init__(8, pad)
+        self.setProperty("ownRing", True)
         self.setText(text)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -7340,34 +7525,15 @@ def live_icon(name: str, size: int = 18, color=None, _fit=True) -> QIcon:
     return QIcon(pm)
 
 
-class SectionSwitch(QWidget):
-    """"Пульт | ● LIVE" — the two sections of the Flingport window, as one pill."""
+class SectionSwitch(Segmented):
+    """"Пульт | ● LIVE" — the two sections of the Flingport window. Each window shows its own
+    section chosen; a click on the other one switches windows."""
 
     def __init__(self, current: str, on_remote, on_live):
-        super().__init__()
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-        self.setObjectName("secsw")
-        self.setStyleSheet(f"QWidget#secsw{{background:{Theme.css(T.surface2)};border-radius:9px}}")
-        lay = QHBoxLayout(self); lay.setContentsMargins(2, 2, 2, 2); lay.setSpacing(0)
-        for key, text, fn, tip in (("remote", "Пульт", on_remote, "Пульт и что играет"),
-                                   ("live", "●  LIVE", on_live, "Экран ТВ вживую, управление мышью")):
-            b = QToolButton()
-            b.setText(text)
-            b.setToolTip(tip)
-            b.setFont(font(10.5, QFont.Weight.DemiBold))
-            b.setFixedHeight(22)
-            b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            on = key == current
-            col = (T.fg if on else T.fg_a(0.55)) if key == "remote" else (T.red if on else T.fg_a(0.55))
-            b.setStyleSheet(
-                f"QToolButton{{border:none;border-radius:7px;padding:0 10px;color:{Theme.css(col)};"
-                f"background:{Theme.css(T.bg) if on else 'transparent'}}}"
-                f"QToolButton:hover{{color:{Theme.css(T.fg)}}}")
-            if not on:
-                Wash(b, T.fg_a(0.08), 7)
-                b.clicked.connect(fn)
-            lay.addWidget(b)
+        fns = (on_remote, on_live)
+        super().__init__(["Пульт", " LIVE"], 0 if current == "remote" else 1, lambda i: fns[i](),
+                         tips=["Пульт и что играет", "Экран ТВ вживую, управление мышью"],
+                         follow=False, icons={1: glyph("dot", 8, T.red)})
 
 
 class Morph(QWidget):
@@ -9052,16 +9218,8 @@ class Panel(QWidget):
         th = QHBoxLayout(); th.setContentsMargins(0, 0, 0, 0); th.setSpacing(6)
         th.addWidget(self.i_title, 1)
         # always reachable: not everyone casts browser tabs (Settings → General brings it back)
-        self.i_tabs_x = QToolButton()
-        self.i_tabs_x.setIcon(glyph("close", 10, T.fg_a(0.5)))
-        self.i_tabs_x.setIconSize(QSize(10, 10))
-        self.i_tabs_x.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.i_tabs_x.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.i_tabs_x.setFixedSize(20, 20)
-        self.i_tabs_x.setStyleSheet("QToolButton{border:none;border-radius:10px;background:transparent}")
-        Wash(self.i_tabs_x, T.fg_a(0.1), 10)
-        self.i_tabs_x.setToolTip("Убрать отправку вкладок из панели — вернуть можно в Настройках")
-        self.i_tabs_x.clicked.connect(self._hide_tabs)
+        self.i_tabs_x = IconBtn("close", "Убрать отправку вкладок из панели — вернуть можно в Настройках",
+                                self._hide_tabs)
         th.addWidget(self.i_tabs_x, 0, Qt.AlignmentFlag.AlignTop)
         bl.addLayout(th)
         self.i_host_row = QWidget()
@@ -9401,14 +9559,14 @@ class Panel(QWidget):
         qs.addWidget(moon)
         cur = load_conf().get("theme", "auto")
         names = ["Auto", "Light", "Dark"] if LANG == "en" else ["Авто", "Светлая", "Тёмная"]
-        self.theme_seg = MiniSeg(names, 1 if cur in fling_themes.LIGHT_IDS else 2 if cur in fling_themes.DARK_IDS else 0,
+        self.theme_seg = Segmented(names, 1 if cur in fling_themes.LIGHT_IDS else 2 if cur in fling_themes.DARK_IDS else 0,
                                  self._set_theme)
         qs.addWidget(self.theme_seg)
         qs.addStretch(1)
         globe = QLabel(); globe.setPixmap(fling_settings.icon("globe", 15, T.fg_a(0.6)).pixmap(15, 15))
         globe.setToolTip("Язык")
         qs.addWidget(globe)
-        self.lang_seg = MiniSeg(["RU", "EN"], 0 if LANG == "ru" else 1,
+        self.lang_seg = Segmented(["RU", "EN"], 0 if LANG == "ru" else 1,
                                 lambda i: self._toggle_lang() if ("ru", "en")[i] != LANG else None)
         qs.addWidget(self.lang_seg)
         self._quick_icons = (moon, globe)
@@ -13389,6 +13547,7 @@ def main():
     apply_color_scheme(app, conf0)
     T = Theme(app, conf0)
     app.setStyleSheet(app_css())
+    install_focus_ring(app)
     if fling_welcome.needed(conf0):               # first run: the language first, then the tour
         res = fling_welcome.run(sys.modules[__name__], conf0)
         conf0 = load_conf()

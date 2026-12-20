@@ -947,7 +947,6 @@ class _Advanced:
     def update(self):
         if not self.box.isVisible():
             return
-        from PyQt6.QtCore import Qt
         import fling_settings as S
         gw = self.state.gateway
         snap = gw.snapshot()
@@ -973,11 +972,7 @@ class _Advanced:
                 r = W(); h = H(r); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(6)
                 lab = F.plain(F.label(f"{e['listen']} → {e['tv']}:{e['port']}", 12))
                 h.addWidget(lab, 0)
-                x = self._btn_cls(); x.setText("✕"); x.setFlat(True); x.setFixedSize(22, 22)
-                x.setCursor(Qt.CursorShape.PointingHandCursor); x.setToolTip(_tr("Убрать"))
-                x.setStyleSheet(f"QPushButton{{border:none;color:{F.Theme.css(F.T.fg_a(0.5))}}}"
-                                f"QPushButton:hover{{color:{F.Theme.css(F.T.fg)}}}")
-                x.clicked.connect(lambda _=False, lp=e["listen"]: self.remove(lp))
+                x = F.IconBtn("close", "Убрать", lambda _=False, lp=e["listen"]: self.remove(lp), focus=True)
                 h.addWidget(x, 0)
                 st = next((r2 for rows in snap["tvs"].values() for r2 in rows if r2["port"] == int(e["listen"])), None)
                 h.addWidget(S.note(("✓" if st["ok"] else "✗ " + _tr(st["error"])) if st else ""), 0)
@@ -1022,8 +1017,8 @@ def _port_line(ip, snap) -> str:
 def mode_section(win, v):
     """The mode switch and the live checklist at the top of Settings → Remote access."""
     from PyQt6.QtCore import QTimer, Qt, QUrl
-    from PyQt6.QtGui import QDesktopServices, QFont
-    from PyQt6.QtWidgets import QButtonGroup, QHBoxLayout, QPushButton, QVBoxLayout, QWidget
+    from PyQt6.QtGui import QDesktopServices
+    from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
     import fling_settings as S
     import fling_tailscale as TS
     state = win.state
@@ -1032,17 +1027,10 @@ def mode_section(win, v):
 
     v.addWidget(S.section("Режим удалённого доступа"))
     box, lay = S.card()
-    seg = QHBoxLayout(); seg.setSpacing(6)
-    group = QButtonGroup(box); group.setExclusive(True)
-    btns = {}
-    for key, title, _ in MODES:
-        b = QPushButton(); b.setText(title); b.setCheckable(True)
-        b.setFont(F.font(12, QFont.Weight.DemiBold)); b.setFixedHeight(F.BTN_H)
-        b.setCursor(Qt.CursorShape.PointingHandCursor)
-        b.setStyleSheet(F.outline_css(pad="padding:0 12px;"))
-        group.addButton(b); btns[key] = b
-        seg.addWidget(b, 1)
-    lay.addLayout(seg)
+    keys = [k for k, _, _ in MODES]
+    seg = F.Segmented([t for _, t, _ in MODES], -1, lambda i: pick(keys[i]), stretch=True, follow=False,
+                      focus=True)
+    lay.addWidget(seg)
     desc = S.note("")
     lay.addWidget(desc)
     v.addWidget(box)
@@ -1126,8 +1114,7 @@ def mode_section(win, v):
 
     def render():
         mode = mode_of(state)
-        for k, b in btns.items():
-            b.setChecked(k == mode)
+        seg.select(keys.index(mode) if mode in keys else -1)
         desc.setText(_tr(next(d for k, _, d in MODES if k == mode)))
         off = mode == "off"
         off_note.setVisible(off)
@@ -1218,8 +1205,6 @@ def mode_section(win, v):
         info["test"] = None
         tv_list(); render()
         QTimer.singleShot(1500, run_test)          # the forwards are up by then
-    for key, b in btns.items():
-        b.clicked.connect(lambda _=False, k=key: pick(k))
 
     tv_list()
     render()

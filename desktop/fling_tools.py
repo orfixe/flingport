@@ -1245,24 +1245,6 @@ def job_result(j: Job, tool: Tool) -> str:
     return _tr(j.message).format(name=tool.title, version=j.version)
 
 
-def _dots_icon(size: int, color) -> QIcon:
-    """⋯ drawn crisp at any scale."""
-    scr = QGuiApplication.primaryScreen()
-    dpr = (scr.devicePixelRatio() if scr else 1) * 2
-    pm = QPixmap(int(size * dpr), int(size * dpr))
-    pm.setDevicePixelRatio(dpr)
-    pm.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(color)
-    r = size * 0.09
-    for x in (0.25, 0.5, 0.75):
-        p.drawEllipse(QRectF(size * x - r, size * 0.5 - r, 2 * r, 2 * r))
-    p.end()
-    return QIcon(pm)
-
-
 def _tool_icon(key: str, size: int, color) -> QIcon:
     names = {"adb": "android", "scrcpy": "tv", "catt": "play_on_tv", "yt-dlp": "play_on_tv"}
     return _F.glyph(names.get(key, "tv"), size, color)
@@ -1530,14 +1512,7 @@ class ToolCard(QFrame):
         else:
             h.addWidget(_F.small_button("Использовать", lambda _=False, c=c: self._use(c)), 0,
                         Qt.AlignmentFlag.AlignVCenter)
-        more = QToolButton()
-        more.setIcon(_dots_icon(16, T.fg_a(0.7))); more.setIconSize(QSize(16, 16))
-        more.setFixedSize(24, 24)
-        more.setCursor(Qt.CursorShape.PointingHandCursor)
-        more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        more.setStyleSheet("QToolButton{border:none;border-radius:5px;background:transparent}"
-                           f"QToolButton:hover{{background:{_css(T.fg_a(0.08))}}}"
-                           "QToolButton::menu-indicator{image:none}")
+        more = _F.IconBtn("more", "Ещё", focus=True)
         m = QMenu(more)
         a = m.addAction(_tr("Использовать эту копию"), lambda c=c: self._use(c)); a.setEnabled(not using)
         if not c.owned:
@@ -1545,6 +1520,7 @@ class ToolCard(QFrame):
             a.setEnabled(c.portable and not busy(self.tool.key))
         m.addAction(_tr("Открыть папку"), lambda c=c: P.open_path(c.folder))
         more.setMenu(m)
+        more.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         h.addWidget(more, 0, Qt.AlignmentFlag.AlignVCenter)
         return w
 
@@ -1759,35 +1735,13 @@ class ToolsPage(QWidget):
             self.timer.stop()
 
 
-class Tabs(QWidget):
-    """"Инструменты | Каталог" — one pill, like the panel's "Пульт | LIVE" switch."""
-    def __init__(self, names: list[tuple[str, str]], on_pick):
-        super().__init__()
-        T = _F.T
-        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-        self.setObjectName("tooltabs")
-        self.setStyleSheet(f"QWidget#tooltabs{{background:{_css(T.fg_a(0.07))};border-radius:9px}}")
-        lay = QHBoxLayout(self); lay.setContentsMargins(2, 2, 2, 2); lay.setSpacing(0)
-        self.buttons: dict[str, QToolButton] = {}
-        for key, text in names:
-            b = QToolButton()
-            b.setText(_tr(text))
-            b.setFont(_F.font(11.5, QFont.Weight.DemiBold))
-            b.setFixedHeight(24)
-            b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            b.clicked.connect(lambda _=False, k=key: on_pick(k))
-            lay.addWidget(b)
-            self.buttons[key] = b
-
-    def set_current(self, key: str):
-        T = _F.T
-        for k, b in self.buttons.items():
-            on = k == key
-            b.setStyleSheet(
-                f"QToolButton{{border:none;border-radius:7px;padding:0 14px;"
-                f"color:{_css(T.fg if on else T.fg_a(0.6))};background:{_css(T.bg) if on else 'transparent'}}}"
-                f"QToolButton:hover{{color:{_css(T.fg)};background:{_css(T.bg) if on else _css(T.fg_a(0.08))}}}")
+def Tabs(names: list[tuple[str, str]], on_pick):
+    """"Инструменты | Каталог": the app's one segmented control; `set_current(key)` moves the pill."""
+    keys = [k for k, _ in names]
+    seg = _F.Segmented([_tr(t) for _, t in names], -1, lambda i: on_pick(keys[i]), follow=False, focus=True)
+    seg.buttons = dict(zip(keys, seg._b))
+    seg.set_current = lambda key: seg.select(keys.index(key) if key in keys else -1)
+    return seg
 
 
 def _scroll(widget: QWidget) -> QScrollArea:

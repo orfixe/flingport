@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from PyQt6.QtCore import QEvent, QPointF, QRectF, QSize, Qt, QTimer
 from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap, QGuiApplication
-from PyQt6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QPushButton, QToolButton, QVBoxLayout,
+from PyQt6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QPushButton, QVBoxLayout,
                              QWidget)
 
 import fling_iconfit as FIT
@@ -438,16 +438,16 @@ class LayoutPage(QWidget):
 
         g = QGridLayout(); g.setHorizontalSpacing(10); g.setVerticalSpacing(8); g.setContentsMargins(0, 6, 0, 0)
         g.addWidget(F.label("Плиток в ряд", 12, T.fg_a(0.75)), 0, 0)
-        self.tiles = F.MiniSeg([F.tr("Авто"), *map(str, TILES[1:])], 0,
-                               lambda i: self._set({**self.lay, "tiles": TILES[i], "preset": None}))
+        self.tiles = F.Segmented([F.tr("Авто"), *map(str, TILES[1:])], 0,
+                                 lambda i: self._set({**self.lay, "tiles": TILES[i], "preset": None}), focus=True)
         g.addWidget(self.tiles, 0, 1, Qt.AlignmentFlag.AlignLeft)
         g.addWidget(F.label("Размер кнопок", 12, T.fg_a(0.75)), 1, 0)
-        self.keys = F.MiniSeg(["S", "M", "L"], 1,
-                              lambda i: self._set({**self.lay, "keys": "sml"[i], "preset": None}))
+        self.keys = F.Segmented(["S", "M", "L"], 1,
+                                lambda i: self._set({**self.lay, "keys": "sml"[i], "preset": None}), focus=True)
         g.addWidget(self.keys, 1, 1, Qt.AlignmentFlag.AlignLeft)
         g.addWidget(F.label("Пульт", 12, T.fg_a(0.75)), 2, 0)
-        self.pad = F.MiniSeg([F.tr(t) for t in PAD_NAMES], 0,
-                             lambda i: self._set({**self.lay, "pad": PADS[i], "preset": None}))
+        self.pad = F.Segmented([F.tr(t) for t in PAD_NAMES], 0,
+                               lambda i: self._set({**self.lay, "pad": PADS[i], "preset": None}), focus=True)
         g.addWidget(self.pad, 2, 1, Qt.AlignmentFlag.AlignLeft)
         lk = look(state.conf)
         g.addWidget(F.label("Кнопки", 12, T.fg_a(0.75)), 3, 0, Qt.AlignmentFlag.AlignTop)
@@ -455,8 +455,8 @@ class LayoutPage(QWidget):
                                  lambda i: self._look("keys_style", list(STYLES)[i]))
         g.addWidget(self.style, 3, 1, Qt.AlignmentFlag.AlignLeft)
         g.addWidget(F.label("Форма", 12, T.fg_a(0.75)), 4, 0)
-        self.shape = F.MiniSeg([F.tr(ru) for ru, _ in SHAPES.values()], list(SHAPES).index(lk["keys_shape"]),
-                               lambda i: self._look("keys_shape", list(SHAPES)[i]))
+        self.shape = F.Segmented([F.tr(ru) for ru, _ in SHAPES.values()], list(SHAPES).index(lk["keys_shape"]),
+                                 lambda i: self._look("keys_shape", list(SHAPES)[i]), focus=True)
         g.addWidget(self.shape, 4, 1, Qt.AlignmentFlag.AlignLeft)
         g.setColumnStretch(2, 1)
         left.addLayout(g)
@@ -524,25 +524,15 @@ class LayoutPage(QWidget):
         h.addWidget(lab, 1)
         up = down = None
         if block in BLOCKS:
-            up = self._tool(lambda: self._set(move(self.lay, block, -1)), _icon("up", 16, T.fg_a(0.75)), "Выше")
-            down = self._tool(lambda: self._set(move(self.lay, block, 1)), _icon("down", 16, T.fg_a(0.75)), "Ниже")
+            up = self._tool(lambda: self._set(move(self.lay, block, -1)), _icon("up", F.ICON_PX, T.fg_a(0.75)), "Выше")
+            down = self._tool(lambda: self._set(move(self.lay, block, 1)), _icon("down", F.ICON_PX, T.fg_a(0.75)), "Ниже")
             h.addWidget(up); h.addWidget(down)
         self.rows_box.addWidget(w)
         return {"w": w, "eye": eye, "label": lab, "up": up, "down": down}
 
     def _tool(self, fn, icon=None, tip=None):
-        b = QToolButton()
-        b.setFixedSize(28, 26)
-        b.setIconSize(QSize(16, 16))
-        b.setCursor(Qt.CursorShape.PointingHandCursor)
-        b.setStyleSheet(f"QToolButton{{border:none;border-radius:6px;background:transparent}}"
-                        f"QToolButton:hover{{background:{F.Theme.css(F.T.tonal)}}}")
-        if icon is not None:
-            b.setIcon(icon)
-        if tip:
-            b.setToolTip(F.tr(tip))
+        b = F.IconBtn(icon if icon is not None else QIcon(), tip or "", fn, focus=True)
         sp = b.sizePolicy(); sp.setRetainSizeWhenHidden(True); b.setSizePolicy(sp)
-        b.clicked.connect(fn)
         return b
 
     @staticmethod
@@ -606,7 +596,7 @@ class LayoutPage(QWidget):
             self.rows_box.insertWidget(i, self.rows[block]["w"])
         for block, r in self.rows.items():
             off = block in lay["hidden"]
-            r["eye"].setIcon(_icon("eye_off" if off else "eye", 16, T.fg_a(0.4 if off else 0.75)))
+            r["eye"].setIcon(_icon("eye_off" if off else "eye", F.ICON_PX, T.fg_a(0.4 if off else 0.75)))
             r["eye"].setToolTip(F.tr("Показать" if off else "Скрыть"))
             r["label"].setStyleSheet(f"color:{css(T.fg_a(0.4) if off else T.fg)};background:transparent")
             if r["up"] is not None:
