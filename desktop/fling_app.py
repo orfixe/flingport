@@ -10664,7 +10664,8 @@ def _adb_missing_html() -> str:
 
 
 class AdbBadge(QWidget):
-    """Tiny red/green Android: click to (re)connect ADB; shows errors + animated Connected!
+    """A small Android: grey while ADB is off, turning ring while it connects, green when
+    connected, red on an error. Click to (re)connect.
 
     compact=True → icon only (panel footer); full mode shows status text beside it.
     """
@@ -10684,6 +10685,7 @@ class AdbBadge(QWidget):
                                f"QToolButton:hover{{background:{Theme.css(T.fg_a(0.08))}}}")
         self.btn.clicked.connect(self.clicked.emit)
         lay.addWidget(self.btn, 0, Qt.AlignmentFlag.AlignVCenter)
+        self._spin = MO.Beat(self, self._draw)
         self.msg = label("", 11, T.fg_a(0.55), wrap=True)
         self.msg.linkActivated.connect(fling_tools.link)     # web links + "install automatically"
         self.msg.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
@@ -10706,9 +10708,8 @@ class AdbBadge(QWidget):
     def set_state(self, st: str, err: str = ""):
         """off=red inactive, run=orange busy, ok=green, err=red + message."""
         self._state = st
-        color = {"off": T.red, "run": T.orange, "ok": T.green, "err": T.red}.get(st, T.red)
-        self.btn.setIcon(glyph("android", self._size, color))
-        self.btn.setIconSize(QSize(self._size, self._size))
+        self._animate()
+        self._draw()
         tips = {
             "off": "ADB неактивен — нажмите, чтобы подключить",
             "run": "Подключаюсь к ТВ по ADB…",
@@ -10741,6 +10742,45 @@ class AdbBadge(QWidget):
             else:
                 self.msg.setStyleSheet(f"color:{Theme.css(T.fg_a(0.5))};background:transparent")
                 self.msg.setText("ADB неактивен"); self.msg.show()
+
+    def _animate(self):
+        if self._state == "run" and self.isVisible():
+            self._spin.go()
+        else:
+            self._spin.stop()
+
+    def showEvent(self, e):
+        self._animate()
+        super().showEvent(e)
+
+    def hideEvent(self, e):
+        self._spin.stop()
+        super().hideEvent(e)
+
+    def _draw(self):
+        st, s = self._state, self._size
+        color = {"run": T.accent, "ok": T.green, "err": T.red}.get(st, T.fg_a(0.5))
+        k = self.devicePixelRatioF() or 1.0
+        pm = QPixmap(int(s * k), int(s * k)); pm.setDevicePixelRatio(k)
+        pm.fill(Qt.GlobalColor.transparent)
+        p = QPainter(pm); p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        box = QRectF(0, 0, s, s)
+        if st == "run":                                   # the robot inside a turning ring
+            inner = s * 0.62
+            glyph("android", int(inner), color).paint(p, QRectF((s - inner) / 2, (s - inner) / 2, inner, inner).toRect())
+            ring = box.adjusted(1.2, 1.2, -1.2, -1.2)
+            faint = QColor(color); faint.setAlphaF(0.22)
+            pen = QPen(faint, 1.8); p.setPen(pen); p.setBrush(Qt.BrushStyle.NoBrush); p.drawEllipse(ring)
+            pen = QPen(color, 1.8); pen.setCapStyle(Qt.PenCapStyle.RoundCap); p.setPen(pen)
+            if self._spin.moving:
+                p.drawArc(ring, int(-(self._spin.t() / 1.1 % 1) * 360 * 16), 100 * 16)
+            else:                                         # motion off: a still ring, dots lit in turn
+                MO.paint_dots(p, QPointF(s / 2, s - 2.2), 3.4, 1.1, color, self._spin.lit())
+        else:
+            glyph("android", s, color).paint(p, box.toRect())
+        p.end()
+        self.btn.setIcon(QIcon(pm))
+        self.btn.setIconSize(QSize(s, s))
 
     def _flash_connected(self):
         if self._anim is not None:                   # the last one's end would hide this one early
