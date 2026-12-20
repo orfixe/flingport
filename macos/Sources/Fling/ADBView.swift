@@ -264,7 +264,8 @@ struct ADBSection: View {
     private var dotColor: Color {
         switch adb.link {
         case .connected: return .green
-        case .waitingAllow, .needsCode, .debuggingOff, .working: return .orange
+        case .working: return .accentColor                 // connecting: under way, not a problem (PC 821ed36)
+        case .waitingAllow, .needsCode, .debuggingOff: return .orange    // something to do on the TV
         case .missing, .failed: return .red
         case .unknown: return .secondary
         }
