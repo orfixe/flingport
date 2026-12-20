@@ -4826,6 +4826,21 @@ def secondary_css(radius=BTN_R, pad="padding:0 14px;") -> str:
     return tonal_css(radius, pad)
 
 
+def outline_css(radius=BTN_R, pad="padding:0 14px;", sel="QPushButton", color=None, extra="") -> str:
+    """A quiet button with an edge (beside a primary one, a grid of tools, a choice of modes): the
+    outline key's look, with every state; checked = chosen. `color`: its text (red for a risky one)."""
+    c = Theme.css
+    fg = color or T.fg
+    return (f"{sel}{{border:1px solid {c(T.fg_a(0.15))};border-radius:{radius}px;{pad}"
+            f"background:{c(T.fg_a(0.04))};"
+            f"color:{c(fg)};{extra}}}"
+            f"{sel}:hover{{background:{c(T.acc_a(0.14))};border-color:{c(T.acc_a(0.45))}}}"
+            f"{sel}:pressed{{background:{c(T.primary_container)};color:{c(T.on_primary_container)};"
+            f"border-color:{c(T.primary_container)}}}"
+            f"{sel}:checked{{background:{c(T.primary)};color:{c(T.on_primary)};border-color:{c(T.primary)}}}"
+            f"{sel}:disabled{{color:{c(T.fg_a(0.38))};border-color:{c(T.fg_a(0.12))}}}")
+
+
 def confirm_first() -> bool:
     """The confirming button before Cancel (Windows, KDE) or after it (GNOME, macOS): the order
     QDialogButtonBox and QMessageBox use on this system."""
@@ -5406,7 +5421,7 @@ class CornerBar(QWidget):
         self.compact.setIconSize(QSize(14, 14))
         self.compact.setCursor(Qt.CursorShape.PointingHandCursor)
         self.compact.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.compact.setStyleSheet("QToolButton{border:none;border-radius:4px;padding:2px}")
+        self.compact.setStyleSheet("QToolButton{border:none;border-radius:6px;padding:2px}")
         self.compact.clicked.connect(panel.toggle_compact)
         self.side = QToolButton()                       # the second window: casting, widgets, the menu
         self.side.setIconSize(QSize(15, 15))
@@ -5431,7 +5446,7 @@ class CornerBar(QWidget):
         self.gear.clicked.connect(lambda: open_settings(panel))
         for b in (self.side, self.help, self.gear, self.compact):
             b.setFixedSize(26, 26)
-            Wash(b, T.acc_a(0.2), 4)                    # hover fades in, as on the keys below
+            Wash(b, T.acc_a(0.2), 6)                    # hover fades in, as on the keys below
             lay.addWidget(b)
 
     def sync(self, compact, side="off", playing=False):
@@ -7173,8 +7188,7 @@ class SectionSwitch(QWidget):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             on = key == current
-            red = "#ff453a"
-            col = (T.fg if on else T.fg_a(0.55)) if key == "remote" else (QColor(red) if on else T.fg_a(0.55))
+            col = (T.fg if on else T.fg_a(0.55)) if key == "remote" else (T.red if on else T.fg_a(0.55))
             b.setStyleSheet(
                 f"QToolButton{{border:none;border-radius:7px;padding:0 10px;color:{Theme.css(col)};"
                 f"background:{Theme.css(T.bg) if on else 'transparent'}}}"
@@ -8910,7 +8924,8 @@ class Panel(QWidget):
         ext.setFixedHeight(24)
         ext.setCursor(Qt.CursorShape.PointingHandCursor)
         ext.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        ext.setStyleSheet(f"QToolButton{{border:none;padding:0;color:{Theme.css(T.accent)};background:transparent}}")
+        ext.setStyleSheet(f"QToolButton{{border:none;padding:0 6px;color:{Theme.css(T.accent)};background:transparent}}")
+        Wash(ext, T.acc_a(0.12), 6)
         ext.clicked.connect(lambda: install_extension(self, state))
         eh.addWidget(ext)
         eh.addStretch(1)
@@ -9065,7 +9080,9 @@ class Panel(QWidget):
         self.vol_even.setText("Выровнять")
         self.vol_even.setFont(font(10.5))
         self.vol_even.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.vol_even.setStyleSheet(f"QToolButton{{border:none;color:{Theme.css(T.accent)};background:transparent}}")
+        self.vol_even.setStyleSheet(f"QToolButton{{border:none;padding:0 6px;color:{Theme.css(T.accent)};"
+                                    "background:transparent}")
+        Wash(self.vol_even, T.acc_a(0.12), 6)
         self.vol_even.setToolTip("Приставка на максимум, телевизор тише — громкость в комнате не изменится")
         self.vol_even.clicked.connect(self._even_volume)
         vn.addWidget(self.vol_note_text, 1); vn.addWidget(self.vol_even)
@@ -9165,8 +9182,9 @@ class Panel(QWidget):
         self.switch.setFont(font(11))
         self.switch.setFixedHeight(24)
         self.switch.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.switch.setStyleSheet(f"QToolButton{{border:none;color:{Theme.css(T.accent)};background:transparent}}"
-                                  "QToolButton::menu-indicator{image:none}")
+        self.switch.setStyleSheet(f"QToolButton{{border:none;padding:0 3px;color:{Theme.css(T.accent)};"
+                                  "background:transparent}QToolButton::menu-indicator{image:none}")
+        Wash(self.switch, T.acc_a(0.12), 6)
         # the TV chooser window: searches at once, with an animation and a card per TV
         # clicked passes checked=False, which _picker_toggle reads as "close".
         self.switch.clicked.connect(lambda: self._picker_toggle())
@@ -10963,7 +10981,7 @@ class AdbBadge(QWidget):
         self.btn.setFixedSize(size + 6, size + 6)
         self.btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.btn.setStyleSheet("QToolButton{border:none;border-radius:5px;padding:2px;background:transparent}"
+        self.btn.setStyleSheet("QToolButton{border:none;border-radius:6px;padding:2px;background:transparent}"
                                f"QToolButton:hover{{background:{Theme.css(T.fg_a(0.08))}}}")
         self.btn.clicked.connect(self.clicked.emit)
         lay.addWidget(self.btn, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -11418,7 +11436,7 @@ class StepCard(QFrame):
         for i in range(1 + self.MAX_EXTRAS):
             b = QPushButton()
             b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.setFixedHeight(28 if i == 0 else 26)
+            b.setFixedHeight(BTN_H if i == 0 else 24)
             b.setFont(font(12 if i == 0 else 11.5, QFont.Weight.DemiBold if i == 0 else QFont.Weight.Normal))
             b.setIconSize(QSize(14, 14))
             b.clicked.connect(lambda _=False, i=i: self._fns[i] and self._fns[i]())
@@ -11539,7 +11557,7 @@ class SetupWindow(QWidget):
         v.addWidget(self.bar)
         # one button that says what it does: "Find a TV" or "Connect “Living room”" (sync)
         self.go = QPushButton()
-        self.go.setFixedHeight(32); self.go.setFont(font(12, QFont.Weight.DemiBold))
+        self.go.setFixedHeight(BTN_H); self.go.setFont(font(12, QFont.Weight.DemiBold))
         self.go.setIconSize(QSize(15, 15))
         self.go.setCursor(Qt.CursorShape.PointingHandCursor)
         self.go.setStyleSheet(primary_css())
@@ -11637,10 +11655,8 @@ class SetupWindow(QWidget):
             b.setFixedHeight(32)
             b.setFont(font(11.5))
             b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.setStyleSheet(
-                f"QToolButton{{border:1px solid {Theme.css(T.fg_a(0.1))};border-radius:8px;padding:0 8px;"
-                f"background:{Theme.css(T.fg_a(0.04))};color:{Theme.css(T.red if danger else T.fg)};text-align:left}}"
-                f"QToolButton:hover{{background:{Theme.css(T.acc_a(0.16))};border-color:{Theme.css(T.acc_a(0.4))}}}")
+            b.setStyleSheet(outline_css(pad="padding:0 8px;", sel="QToolButton", color=T.red if danger else None,
+                                        extra="text-align:left"))
             b.clicked.connect(lambda _=False, a=act: self._adb_tool(a))
             grid.addWidget(b, i // 3, i % 3)
         for c in range(3):
@@ -11737,18 +11753,13 @@ class SetupWindow(QWidget):
                 short = name if len(name) <= 24 else name[:23] + "…"
                 self.go.setText(tr("Подключить «%s»") % short)
                 self.go.setIcon(line_icon("bolt", 15, T.accent))
-                self.go.setStyleSheet(
-                    f"QPushButton{{border:1px solid {Theme.css(T.fg_a(0.2))};border-radius:8px;padding:0 14px;"
-                    f"background:{Theme.css(T.fg_a(0.05))};color:{Theme.css(T.fg)}}}"
-                    f"QPushButton:hover{{background:{Theme.css(T.acc_a(0.14))};"
-                    f"border-color:{Theme.css(T.acc_a(0.5))}}}")
+                self.go.setStyleSheet(outline_css())
                 self.go.setToolTip(tr("Свяжет пульт и включит ADB для этого ТВ. Что нажать на ТВ, "
                                       "написано в шагах ниже."))
             else:
                 self.go.setText(tr("Найти телевизор"))   # the only thing to do: the blue button
                 self.go.setIcon(line_icon("search", 15, T.on_primary))
-                self.go.setStyleSheet(_primary_css().replace("border-radius:6px", "border-radius:8px")
-                                      + "QPushButton{padding:0 16px}")
+                self.go.setStyleSheet(primary_css())
                 self.go.setToolTip(tr("Ищет телевизоры в этой сети."))
             # no TV yet: step 1's own "Find TV" is the one button; all done: nothing to press
             self.go.setVisible(bool(s.device) and not all_ok)

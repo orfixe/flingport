@@ -1751,7 +1751,8 @@ def _color_key(color: str, tip: str, on):
     c = QColor(color)
     hov = QColor(c); hov = hov.lighter(125)
     b.setStyleSheet(f"QPushButton{{border:none;border-radius:7px;background:{c.name()}}}"
-                    f"QPushButton:hover{{background:{hov.name()}}}")
+                    f"QPushButton:hover{{background:{hov.name()}}}"
+                    f"QPushButton:pressed{{background:{c.darker(125).name()}}}")
     b.clicked.connect(on)
     return b
 

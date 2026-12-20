@@ -80,6 +80,16 @@ class KeyStyles(unittest.TestCase):
         self.assertLess(F.key_radius(p.height()), 5)
 
 
+class ButtonCss(unittest.TestCase):
+    def test_outline_buttons_have_every_state(self):
+        F.T = F.Theme(APP, {})
+        css = F.outline_css(sel="QToolButton", extra="text-align:left")
+        for state in (":hover", ":pressed", ":checked", ":disabled"):
+            self.assertIn("QToolButton" + state, css)
+        self.assertIn(f"border-radius:{F.BTN_R}px", css)
+        self.assertIn("text-align:left", css)
+
+
 class StylePickerTest(M.Base):
     def test_picks_and_saves(self):
         saved = []
