@@ -1,0 +1,7 @@
+{
+ "v": 1,
+ "modules": [
+  {"module": "MMM-FlingportWiFi", "title": {"en": "Wi-Fi for guests", "ru": "Wi-Fi для гостей"}, "hosts": [], "height": 0,
+   "config": {"en": {"qrSize": 180, "showPassword": false}}}
+ ]
+}

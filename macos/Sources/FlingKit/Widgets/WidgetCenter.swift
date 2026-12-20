@@ -32,6 +32,9 @@ public final class WidgetCenter: ObservableObject {
     // MARK: - providers
 
     /// "climate" → the object that answers climate.get / climate.set / climate.setup.
+    /// Port: where an installed module's files are (WidgetBridge.ownWiFiModule compares them).
+    public func installedFiles(_ module: String) -> URL { library.files(module) }
+
     public func register(_ p: WidgetProvider, for namespace: String) {
         providers[namespace] = p
         p.widgetEvent = { [weak self] value in self?.event(namespace, value) }

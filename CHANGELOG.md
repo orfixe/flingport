@@ -10,6 +10,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added
+- macOS: "Wi-Fi for guests" is Flingport's own widget: pick one of the Wi-Fi networks this Mac saved, press "Show the QR code", and after the Mac's password (macOS asks each time) the code appears — the kind of network (WPA / WPA2 / WPA3, WEP, open) worked out from the saved password, the name and password escaped as the format wants, an option for a hidden network. The password goes only to this bundled widget and is never kept. It replaces the third-party MMM-WiFiPassword on the Mac, which took the password typed into its settings and broke on `\ ; , : "`.
+
 ## [0.13.3] - 2026-12-21
 
 ### Added

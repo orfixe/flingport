@@ -78,6 +78,10 @@ python3 "$EXT_OUT/build.py" chrome firefox >/dev/null
     cp -R "$ROOT/widgets/mm-runtime/$part" "$APP/Contents/Resources/widgets/"
   done
   cp -R "$ROOT/desktop/mm/modules/." "$APP/Contents/Resources/widgets/modules/"
+  # the Mac's own (WiFiGuest.swift: Wi-Fi for guests reads this Mac's saved networks), in place of
+  # the third-party MMM-WiFiPassword, which takes the password typed into its settings
+  cp -R "$ROOT/macos/widgets/modules/." "$APP/Contents/Resources/widgets/modules/"
+  rm -rf "$APP/Contents/Resources/widgets/modules/MMM-WiFiPassword"
   # authorship and licences travel with the program, as in the Windows and Linux builds:
   # the port's MIT licence, the original Fling's Boost licence and the third-party notices
   mkdir -p "$APP/Contents/Resources/licenses"

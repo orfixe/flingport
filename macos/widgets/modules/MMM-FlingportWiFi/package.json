@@ -1,0 +1,13 @@
+{
+  "name": "mmm-flingportwifi",
+  "version": "1.0.0",
+  "description": "A QR code that lets guests join a Wi-Fi network this Mac has saved",
+  "license": "BSL-1.0",
+  "author": "orfixe",
+  "private": true,
+  "main": "MMM-FlingportWiFi.js",
+  "flingport": {
+    "permissions": ["wifi"],
+    "hosts": []
+  }
+}
