@@ -14,6 +14,7 @@ import Foundation
 @MainActor
 extension AppState {
     public var audioChain: AudioChain {
+        if let shotAudioChain { return shotAudioChain }
         guard let device = selectedDevice else { return AudioChain.decide(AudioChain.Facts()) }
         if isSamsungSelected || isNetTVSelected {         // a network TV on its own
             var f = AudioChain.Facts()

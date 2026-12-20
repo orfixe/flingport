@@ -120,6 +120,13 @@ connect everything*. The steps are in [Connecting the TV](#connecting-the-tv).
     <td align="center"><img src="docs/screenshots/tray-menu-en.png" width="260" alt="The tray icon's menu with the quick keys on top"><br><sub>The tray icon's menu: power, pause and mute on top</sub></td>
   </tr>
   <tr>
+    <td align="center" width="33%"><img src="docs/screenshots/mac-panel-en.png" width="316" alt="Flingport for macOS: the menu bar panel with the remote"><br><sub>macOS: the menu bar panel</sub></td>
+    <td align="center" colspan="2"><img src="docs/screenshots/mac-key-styles-en-light.png" width="560" alt="The remote in each of the seven key styles"><br><sub>Seven key styles (Settings → Panel layout → Keys)</sub></td>
+  </tr>
+  <tr>
+    <td align="center" colspan="3"><img src="docs/screenshots/mac-shortcuts-en.png" width="560" alt="macOS Settings → Shortcuts: the Mac's media keys can control the TV"><br><sub>macOS Settings → Shortcuts: the Mac's media and volume keys can control the TV (off by default)</sub></td>
+  </tr>
+  <tr>
     <td align="center" colspan="3"><img src="docs/screenshots/guide-en.png" width="760" alt="The “How to use” window: topics on the left, a picture of the panel with numbers, and the lines that explain them"><br><sub>“How to use”: pictures of the real windows, numbered</sub></td>
   </tr>
 </table>
