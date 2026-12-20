@@ -61,6 +61,7 @@ final class L {
         e("Это групповой (multicast) адрес, а не адрес устройства. Возьмите адрес из настроек сети ТВ.", "That's a multicast address, not a device's. Use the address from the TV's network settings.");
         e("Это служебный адрес, а не адрес устройства. Возьмите адрес из настроек сети ТВ.", "That's a reserved address, not a device's. Use the address from the TV's network settings.");
         e("По адресу %s нет ТВ, которым Flingport умеет управлять.", "There's no TV Flingport can control at %s.");
+        e("Не удалось проверить %s. Попробуйте ещё раз.", "Couldn't check %s. Try again.");
         e("Этот ТВ не принимает текст", "This TV doesn't take text");
         e("Этот ТВ не открывает ссылки", "This TV doesn't open links");
         e("Этот ТВ не принимает файлы", "This TV doesn't take files");
