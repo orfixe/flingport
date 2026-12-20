@@ -92,40 +92,11 @@ function render(s) {
   // this tab
   renderTab();
 
-  // volume: the Cast slider, or (paired TV, Samsung) the TV's own keys below, as in the panel
-  const r = s.remote || {};
-  const ready = r.ready ?? r.paired;          // older apps send only "paired"
-  $("volRow").hidden = s.cast_volume != null ? !s.cast_volume : !!r.paired;
+  // volume: the Cast slider (the TV's own remote is in Flingport's panel, not here)
+  $("volRow").hidden = s.cast_volume != null ? !s.cast_volume : false;
   if (!volDragging) {
     $("volume").value = s.volume ?? 50;
     $("volVal").textContent = s.volume ?? "";
-  }
-
-  // remote
-  $("remote").hidden = !ready;
-  $("remoteSetup").hidden = ready || !s.device || !!r.samsung;
-  if (ready) {
-    $("tvNow").textContent = r.on === false ? t("tvOff") : r.app ? t("nowApp", r.app) : (s.device ? s.device.name : "");
-    // the same app chips as the panel's remote (this TV's favourites); older apps send names only
-    const list = Array.isArray(s.tv_apps) ? s.tv_apps : (s.apps || []).map((name) => ({ name, pkg: "" }));
-    const apps = $("apps");
-    const sig = JSON.stringify(list);
-    if (apps.dataset.sig !== sig) {
-      apps.dataset.sig = sig;
-      apps.textContent = "";
-      for (const a of list) {
-        const b = document.createElement("button");
-        b.textContent = a.name;
-        b.title = a.name;
-        b.dataset.pkg = a.pkg || "";
-        b.addEventListener("click", () => act({ action: "launch", app: a.name, pkg: a.pkg || "" }));
-        apps.appendChild(b);
-      }
-    }
-    // lit only for the exact package on screen (an older Flingport sends no package: the name then)
-    for (const b of apps.children) {
-      b.classList.toggle("on", r.pkg !== undefined ? !!r.pkg && b.dataset.pkg === r.pkg : b.textContent === r.app);
-    }
   }
 
   showError(s.error);
@@ -171,12 +142,11 @@ function renderTab() {
 document.addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b || b.disabled) return;
-  if (b.dataset.key) act({ action: "key", key: b.dataset.key });
-  else if (b.dataset.act === "seek") act({ action: "seek", seconds: Number(b.dataset.sec) });
+  if (b.dataset.act === "seek") act({ action: "seek", seconds: Number(b.dataset.sec) });
   else if (b.dataset.act) {
     // Firefox drops the message if the popup closes before the background answers.
     act({ action: b.dataset.act }).finally(() => {
-      if (b.dataset.act === "open_panel" || b.dataset.act === "pair_remote") window.close();
+      if (b.dataset.act === "open_panel") window.close();
     });
   }
 });
@@ -251,13 +221,6 @@ $("volume").addEventListener("change", async (e) => {
   volDragging = false;
 });
 
-$("typeForm").addEventListener("submit", (e) => {
-  e.preventDefault();
-  const v = $("typeText").value;
-  if (v) act({ action: "text", text: v });
-  $("typeText").value = "";
-});
-
 $("device").addEventListener("change", (e) => {
   const v = e.target.value;
   if (v === "__rescan") act({ action: "rescan" });
@@ -279,24 +242,6 @@ document.addEventListener("keydown", (e) => {
   else if ((e.key === "n" || e.key === "N") && st && st.yt_live) act({ action: "next" });
   else if ((e.key === "p" || e.key === "P") && st && st.yt_live) act({ action: "prev" });
 });
-
-// scroll anywhere over the remote = d-pad (like the desktop panel)
-let acc = [0, 0], lastStep = 0;
-$("remote").addEventListener("wheel", (e) => {
-  e.preventDefault();
-  acc[0] += e.deltaX; acc[1] += e.deltaY;
-  if (Math.abs(acc[0]) > Math.abs(acc[1])) acc[1] = 0; else acc[0] = 0;
-  const now = performance.now();
-  if (now - lastStep < 90) return;
-  const STEP = 55;
-  if (Math.abs(acc[0]) >= STEP) {
-    act({ action: "key", key: acc[0] > 0 ? "right" : "left" });
-    acc[0] = 0; lastStep = now;
-  } else if (Math.abs(acc[1]) >= STEP) {
-    act({ action: "key", key: acc[1] > 0 ? "down" : "up" });
-    acc[1] = 0; lastStep = now;
-  }
-}, { passive: false });
 
 // shortcut label from the browser's own settings
 api.commands?.getAll?.().then((cmds) => {

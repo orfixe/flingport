@@ -82,21 +82,6 @@ kbd { font: 11px system-ui, sans-serif; color: var(--muted); }
 .vol input { flex: 1; accent-color: var(--accent); }
 #volVal { width: 26px; text-align: right; }
 
-.rhead { display: flex; align-items: center; justify-content: space-between; padding: 4px 0 8px; }
-.apps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
-.apps button { background: var(--chip); border-radius: 6px; padding: 5px 2px; font-size: 11px;
-               white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.apps button:hover { background: var(--hover); }
-.apps button.on { background: var(--accent); color: #fff; }
-.dpad { display: flex; flex-direction: column; align-items: center; gap: 6px; margin: 10px 0 6px; }
-.dpad .mid { display: flex; align-items: center; gap: 12px; }
-.pills { display: flex; gap: 5px; margin: 8px 0 6px; }
-.pill { flex: 1; background: var(--chip); border-radius: 12px; padding: 4px 0; font-size: 11.5px; }
-.pill:hover { background: var(--hover); }
-#typeForm { margin: 4px 0 6px; }
-#typeText { width: 100%; border: 1px solid var(--line); background: var(--chip); color: var(--fg);
-            border-radius: 6px; padding: 5px 8px; font: inherit; outline: none; }
-#typeText:focus { border-color: var(--accent); }
 
 footer { display: flex; align-items: center; gap: 7px; padding: 6px 14px 2px; }
 .dot { width: 6px; height: 6px; border-radius: 3px; background: var(--muted); flex: none; }
