@@ -3,7 +3,7 @@
     "message": "Flingport — на телевизор"
   },
   "extDesc": {
-    "message": "Отправляет вкладку на Chromecast / Google TV и управляет телевизором. Работает вместе с приложением Flingport (Windows, macOS, Linux)."
+    "message": "Отправляет вкладку на Chromecast / Google TV, пауза и громкость — с клавиатуры. Нужно приложение Flingport (Windows, macOS, Linux)."
   },
   "cmdCastTab": {
     "message": "Отправить эту вкладку на ТВ"
