@@ -600,13 +600,17 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     pathMs = m;
                     if (m >= 0) {
                         probeMiss.clear();
+                        followTried.remove(h);
                         if (remote) remoteSeen = true; else if (android && remoteMiss < Misses.ENOUGH) remoteMiss++;
                         probeDelay = PROBE_OK;
                         if (!was) {                                           // back: reconnect now
                             if ("closed".equals(Adb.lastState)) Adb.lastState = "?";   // that was the TV being away
                             connectDevice(); adbNext = 0; adbAutoAsked = false; atv.adopt(h);
                         }
-                    } else probeDelay = Math.min(PROBE_MAX, Math.max(PROBE_MIN, probeDelay == PROBE_OK ? PROBE_MIN : probeDelay * 2));
+                    } else {
+                        probeDelay = Math.min(PROBE_MAX, Math.max(PROBE_MIN, probeDelay == PROBE_OK ? PROBE_MIN : probeDelay * 2));
+                        followChosen(h);                              // an ADB-only TV may have a new address (once)
+                    }
                     sync();
                     main.postDelayed(probe, probeDelay);
                 });
@@ -817,6 +821,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 }
                 sig = r.state + "|" + r.title + "|" + r.appId + "|" + top + "|" + lv;
                 forgetOldKeyboard(h);
+                learnIdent(h);                                   // once: found again after a new address (TvMoves)
             } catch (Exception e) { failed = true; }
             if (r != null && r.hasMedia()) {
                 String app = appName(r.appId);
@@ -2746,6 +2751,181 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         e.apply();
     }
 
+    // ---------------------------------------------------------------- TVs without a Cast id at a new address
+
+    /** What ADB-only TVs (and TVs added by address without a Cast id) said about themselves:
+     *  prefs "adb_ident", {host: "serial|mac,mac"} (TvMoves.Ident). */
+    private static final String IDENTS = "adb_ident";
+    private final java.util.Set<String> identAsked = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final java.util.Set<String> followTried = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    private final Map<String, TvMoves.Ident> identOf = new java.util.concurrent.ConcurrentHashMap<>();   // addresses asked in this run
+
+    private synchronized org.json.JSONObject idents() {
+        try { return new org.json.JSONObject(prefs.getString(IDENTS, "{}")); } catch (Exception e) { return new org.json.JSONObject(); }
+    }
+
+    private TvMoves.Ident savedIdent(String h) { return TvMoves.Ident.unpack(idents().optString(h, null)); }
+
+    /** A TV saved by its address with nothing else to find it by (no Cast id, not IR, not Tailscale). */
+    private boolean followable(String h) {
+        if (h == null || ir.handles(h) || Tailnet.isTailnetHost(h)) return false;
+        for (Discovery.Device d : manualDevices()) if (d.host.equals(h)) return d.id == null;
+        return false;
+    }
+
+    /** Off the main thread, after an ADB command to h worked: learn once what h is. */
+    private void learnIdent(String h) {
+        if (!followable(h) || !identAsked.add(h)) return;
+        try {
+            TvMoves.Ident id = TvMoves.ident(sh(h, TvMoves.IDENT));
+            if (id == null) return;
+            synchronized (this) {
+                org.json.JSONObject o = idents();
+                if (id.pack().equals(o.optString(h, null))) return;
+                o.put(h, id.pack());
+                prefs.edit().putString(IDENTS, o.toString()).apply();
+            }
+            Diag.log("scan", h + ": known by " + (id.serial != null ? "serial" : "") + (id.serial != null && !id.macs.isEmpty() ? " + " : "") + (id.macs.isEmpty() ? "" : "MAC"));
+        } catch (Exception e) { identAsked.remove(h); }
+    }
+
+    /** What the device at h says over ADB, never asking it "Allow debugging?"; null: nothing. */
+    private TvMoves.Ident identAt(String h) {
+        TvMoves.Ident c = identOf.get(h);
+        if (c != null) return c;
+        try {
+            TvMoves.Ident id = TvMoves.ident(adb.shellQuiet(h, TvMoves.IDENT));
+            if (id != null) identOf.put(h, id);
+            return id;
+        } catch (Exception e) { return null; }
+    }
+
+    /** The phone's neighbour table (address → MAC): Android up to 9 lets an app read it; newer ones
+     *  give nothing, and then only ADB can tell. */
+    private static Map<String, String> neighbours() {
+        Map<String, String> out = new java.util.HashMap<>();
+        try (java.io.InputStream in = new java.io.FileInputStream("/proc/net/arp")) {
+            out.putAll(TvMoves.arp(new String(Cast.readAll(in), java.nio.charset.StandardCharsets.UTF_8)));
+        } catch (Exception ignored) {}
+        if (!out.isEmpty()) return out;
+        try {
+            Process p = new ProcessBuilder("ip", "neigh", "show").redirectErrorStream(true).start();
+            try (java.io.InputStream in = p.getInputStream()) {
+                out.putAll(TvMoves.neigh(new String(Cast.readAll(in), java.nio.charset.StandardCharsets.UTF_8)));
+            }
+            p.waitFor();
+        } catch (Exception ignored) {}
+        return out;
+    }
+
+    /** Off the main thread: the new address of the TV saved at h, or null. First the neighbour
+     *  table, then the devices on this Wi‑Fi with network debugging on (`candidates`, or a sweep). */
+    private String findMoved(String h, List<String> candidates) {
+        TvMoves.Ident want = savedIdent(h);
+        if (want == null) return null;
+        String byMac = TvMoves.byMac(neighbours(), want, h);
+        if (byMac != null) return byMac;
+        if (candidates == null) candidates = adbSweep();
+        java.util.Set<String> listed = new java.util.HashSet<>();
+        for (Discovery.Device d : manualDevices()) listed.add(d.host);
+        for (String c : candidates) {
+            if (c.equals(h) || listed.contains(c)) continue;          // another saved TV is itself
+            if (want.same(identAt(c))) return c;
+        }
+        return null;
+    }
+
+    /** The addresses of this Wi‑Fi (/24 around the phone) with port 5555 open, as the chooser finds
+     *  them; not a VPN or proxy that accepts every port. */
+    private List<String> adbSweep() {
+        List<String> out = java.util.Collections.synchronizedList(new ArrayList<>());
+        String[] own = DevicePicker.wifiIpv4(this);
+        if (own == null) return out;
+        String base = own[0].substring(0, own[0].lastIndexOf('.') + 1);
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(24);
+        for (int i = 1; i < 255; i++) {
+            final String ip = base + i;
+            if (ip.equals(own[0])) continue;
+            pool.execute(() -> { if (Tailnet.connectMs(ip, 5555, 600) >= 0 && Tailnet.connectMs(ip, 1, 400) < 0) out.add(ip); });
+        }
+        pool.shutdown();
+        try { pool.awaitTermination(20, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
+        pool.shutdownNow();
+        return new ArrayList<>(out);
+    }
+
+    /** The chosen TV stopped answering: if it is one of these, look for it once at a new address. */
+    private void followChosen(String h) {
+        if (demo || !followable(h) || savedIdent(h) == null || !followTried.add(h)) return;
+        bg(() -> {
+            String to = findMoved(h, null);
+            if (to != null) main.post(() -> moveTv(h, to));
+        });
+    }
+
+    /** The chooser found network debugging at an address no card has: one of the saved TVs moved there? */
+    private void adbFound(String ip) {
+        if (demo) return;
+        List<String> saved = new ArrayList<>();
+        for (Discovery.Device d : manualDevices()) if (followable(d.host) && savedIdent(d.host) != null && !d.host.equals(ip)) saved.add(d.host);
+        if (saved.isEmpty()) return;
+        bg(() -> {
+            TvMoves.Ident there = identAt(ip);
+            if (there == null) return;
+            for (String h : saved) {
+                TvMoves.Ident want = savedIdent(h);
+                if (want == null || !want.same(there)) continue;
+                if (Tailnet.connectMs(h, 5555, 800) >= 0) return;         // still answers where it was: two of a kind
+                main.post(() -> moveTv(h, ip));
+                return;
+            }
+        });
+    }
+
+    private synchronized void forgetIdent(String h) {
+        org.json.JSONObject o = idents();
+        if (o.remove(h) != null) prefs.edit().putString(IDENTS, o.toString()).apply();
+        identAsked.remove(h);
+    }
+
+    /** The saved TV at `from` is at `to` now: its entry, given name, what it said and settings move;
+     *  if it was the chosen one, the choice follows. */
+    private void moveTv(String from, String to) {
+        List<Discovery.Device> manual = manualDevices();
+        Discovery.Device moved = null;
+        for (int k = 0; k < manual.size(); k++) {
+            Discovery.Device m = manual.get(k);
+            if (!m.host.equals(from)) continue;
+            moved = new Discovery.Device(m.name, to, m.model, m.id);
+            manual.set(k, moved);
+        }
+        if (moved == null) return;
+        final Discovery.Device kept = moved;
+        manual.removeIf(x -> x != kept && x.host.equals(to));        // added again at the new address meanwhile: one card
+        Diag.log("scan", "added TV moved: " + from + " → " + to + " (ADB)");
+        saveManual(manual);
+        SharedPreferences.Editor e = prefs.edit();
+        org.json.JSONObject n = names();
+        if (n.has("host:" + from)) {
+            try { n.put("host:" + to, n.optString("host:" + from)); n.remove("host:" + from); } catch (Exception ignored) {}
+            e.putString(NAMES, n.toString());
+        }
+        synchronized (this) {
+            org.json.JSONObject o = idents();
+            if (o.has(from)) {
+                try { o.put(to, o.optString(from)); o.remove(from); } catch (Exception ignored) {}
+                e.putString(IDENTS, o.toString());
+            }
+        }
+        if (prefs.getBoolean("vol_fixed_" + from, false)) e.putBoolean("vol_fixed_" + to, true).remove("vol_fixed_" + from);
+        e.apply();
+        followTried.remove(from);
+        devices = withManual(lastFound);
+        if (from.equals(host)) for (Discovery.Device d : devices) if (d.host.equals(to)) { selectDevice(d); break; }
+        DevicePicker.changed();
+        sync();
+    }
+
     private boolean isManual(Discovery.Device d) { return "manual".equals(d.model) || IrRemote.MODEL.equals(d.model); }
 
     /** True when another TV in the list has exactly the same name. */
@@ -2783,6 +2963,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             public void forget(Discovery.Device d) { forgetManual(d); }
             public boolean renamed(Discovery.Device d) { return MainActivity.this.renamed(d); }
             public void rename(Discovery.Device d, String name) { renameTv(d, name); }
+            public void adbFound(String ip) { MainActivity.this.adbFound(ip); }
             public void rescan() {
                 discovery.stop(); discovery.start();
                 links.discover(() -> main.post(() -> onDevices(lastFound)));
@@ -2886,6 +3067,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private void forgetManual(Discovery.Device d) {
         if (ir.handles(d.host)) ir.forget(d.host);
+        forgetIdent(d.host);                                       // what it said about itself goes too
         List<Discovery.Device> manual = manualDevices();
         manual.removeIf(x -> x.host.equals(d.host));
         saveManual(manual);

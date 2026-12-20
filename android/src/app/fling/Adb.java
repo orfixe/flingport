@@ -185,6 +185,16 @@ final class Adb {
         return new String(shellBytes(host, command), StandardCharsets.UTF_8);
     }
 
+    /** True inside shellQuiet: this connection never offers the key ("Allow debugging?"). */
+    private boolean quiet;
+
+    /** Same, to a device that hasn't been chosen (is this our TV at a new address?): only a key it
+     *  already allowed is used, so no other device on the network ever shows "Allow debugging?". */
+    synchronized String shellQuiet(String host, String command) throws Exception {
+        quiet = true;
+        try { return shell(host, command); } finally { quiet = false; }
+    }
+
     /** An authenticated ADB transport: what CNXN returned, ready for OPEN. */
     static final class Session {
         final Socket sock; final DataInputStream in; final OutputStream out;
@@ -206,7 +216,7 @@ final class Adb {
         }
         // The TV's "Allow debugging?" only when the person asked for it (Check, LIVE): a prompt
         // nobody answers leaves some TVs' adbd waiting forever, and then no prompt ever shows again.
-        boolean allowPubkey = askNow;
+        boolean allowPubkey = askNow && !this.quiet;          // shellQuiet: never
         Long quiet = noPubkeyUntil.get(host);
         if (quiet != null) {
             if (SystemClock.elapsedRealtime() < quiet) allowPubkey = false;

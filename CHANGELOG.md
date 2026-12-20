@@ -15,6 +15,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android, for developers: debug builds install beside the release app (package `app.fling.debug`, label "Flingport debug", their own share, install and tile labels) and never offer the release update; android/dev.sh and the hero screenshots use that package. Release builds keep `app.fling`.
 - Android: Settings → About → "Open-source licences": the licence texts inside the APK (Flingport's MIT licence, NOTICE, credits, third-party notices, Apache 2.0, openscreen's BSD licence and the widget runtime's libraries), each readable and selectable.
 - Android: any TV can be renamed in the TV chooser (hold its card), not only IR TVs; the name is kept on the phone, follows a Cast TV to a new address, takes the TV's tiles along and can be reset to the TV's own.
+- Android: a TV added by address that has no Cast id (one that answers only ADB) follows a new address from the router, as Cast TVs already did: Flingport learns its serial number and MAC once over ADB and finds it again in the phone's neighbour table (Android up to 9) or among the devices with network debugging on the Wi‑Fi (when the chosen TV stops answering, and in the chooser's search). Devices are only asked with a key they already allowed, so no other device shows "Allow debugging?". IR TVs have no address and need nothing.
 
 ## [0.13.2] - 2026-12-21
 

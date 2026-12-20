@@ -63,6 +63,7 @@ final class DevicePicker {
         void forget(Discovery.Device d);
         boolean renamed(Discovery.Device d);            // has a name given here ("Reset" takes it back)
         void rename(Discovery.Device d, String name);   // empty: back to the TV's own name
+        void adbFound(String ip);                       // the sweep found ADB here: a saved TV at a new address?
         void rescan();                                  // restart mDNS + SSDP
         void tailscaleHelp();                           // install / open Tailscale
         IrRemote ir();                                  // the phone's IR emitter (IR TVs only when it has one)
@@ -373,6 +374,9 @@ final class DevicePicker {
                     Probe p = probes.get(ip);
                     if (p == null) { p = new Probe(); probes.put(ip, p); }
                     p.adb = true;
+                    boolean listed = false;
+                    for (Discovery.Device d : host.devices()) if (d.host.equals(ip)) listed = true;
+                    if (!listed) host.adbFound(ip);               // its card moves here if it is a saved TV
                     requestSync();
                 });
             });
