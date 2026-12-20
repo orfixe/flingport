@@ -144,7 +144,15 @@ class SideWindow(QWidget):
         self._fade.v = 0.0
         self.setWindowOpacity(0.0)
         self.show()
-        self._fade.to(1.0)
+        if not getattr(self.panel, "_unrevealed", False):
+            self._fade.to(1.0)
+        # else: the panel is still see-through (show_panel → _reveal, 80 ms on): faded in on its
+        # own now, this window came up ahead of the panel; the panel's reveal brings both in
+
+    def reveal(self, fade=True):
+        """In with the panel (Panel._reveal), at the same pace."""
+        self._fade.v = self.windowOpacity()
+        self._fade.to(1.0, now=not fade)
 
     # --- one with the panel: activation, keys, the layout
     def changeEvent(self, e):
