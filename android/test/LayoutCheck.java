@@ -48,6 +48,56 @@ public final class LayoutCheck {
         check("last can't go down", !m.move(m.order.get(m.order.size() - 1), 1));
         m.setHidden("footer", true);
         check("setHidden ignores unknown", !m.hides("footer"));
+        check("moved back is classic again", m.move("apps", -1) && m.preset.equals("classic") && m.same(new RemoteLayout()));
+
+        // presets give their values; the default is today's layout
+        RemoteLayout cl = RemoteLayout.preset("classic");
+        check("classic is the default", cl.same(new RemoteLayout()) && cl.toString().equals(new RemoteLayout().toString()));
+        check("default saves as classic", new RemoteLayout().toString().equals(
+                "v1|order=apps,modes,pad,volume,sliders,custom,sleep,type|hide=|link=below|cols=0|size=1|preset=classic"));
+        RemoteLayout co = RemoteLayout.preset("compact");
+        check("compact: small keys, 4 tiles, fewer blocks", co.size == 0 && co.cols == 4 && co.hides("sliders") && co.hides("sleep") && !co.hides("pad"));
+        RemoteLayout lg = RemoteLayout.preset("large");
+        check("large: big keys, 3 tiles, pad first", lg.size == 2 && lg.cols == 3 && lg.order.get(0).equals("pad") && lg.hides("modes"));
+        check("sizes grow", RemoteLayout.SIZE[0] < RemoteLayout.SIZE[1] && RemoteLayout.SIZE[1] == 1f && RemoteLayout.SIZE[1] < RemoteLayout.SIZE[2]);
+        check("unknown preset is classic", RemoteLayout.preset("nope").preset.equals("classic"));
+
+        // tiles per row and key size by hand
+        RemoteLayout t = new RemoteLayout();
+        t.setCols(5);
+        check("5 tiles", t.cols == 5 && t.preset.equals("custom") && RemoteLayout.parse(t.toString()).cols == 5);
+        t.setCols(7);
+        check("bad tiles: auto", t.cols == 0 && t.preset.equals("classic"));
+        t.setSize(2);
+        check("L keys", t.size == 2 && t.preset.equals("custom"));
+        t.setSize(-3);
+        check("bad size: M", t.size == 1 && t.preset.equals("classic"));
+        for (int c : RemoteLayout.COLS) {
+            RemoteLayout u = new RemoteLayout();
+            u.setCols(c);
+            check("cols " + c + " round trip", RemoteLayout.parse(u.toString()).cols == c);
+        }
+        check("cols 2 dropped", RemoteLayout.parse("v1|cols=2|preset=custom").cols == 0);
+
+        // a hand-made layout equal to a preset is named after it
+        RemoteLayout h = new RemoteLayout();
+        RemoteLayout target = RemoteLayout.preset("compact");
+        h.order.clear();
+        h.order.addAll(target.order);
+        h.hidden.addAll(target.hidden);
+        h.setSize(target.size);
+        h.setCols(target.cols);
+        check("settles to compact", h.preset.equals("compact"));
+
+        // order: saved, read back, every block once
+        RemoteLayout o = new RemoteLayout();
+        o.move("type", -1); o.move("type", -1); o.setHidden("apps", true); o.setHidden("link", true); o.linkAbove = true; o.settle();
+        RemoteLayout back = RemoteLayout.parse(o.toString());
+        check("custom order round trip", back.order.equals(o.order) && back.hidden.equals(o.hidden) && back.linkAbove && back.preset.equals("custom"));
+        check("type moved up two", o.order.indexOf("type") == RemoteLayout.BLOCKS.size() - 3);
+        check("a saved preset ignores stale fields", RemoteLayout.parse("v1|order=type,apps|cols=5|size=0|preset=classic").same(new RemoteLayout()));
+        o.setHidden("link", false);
+        check("link shown again", !o.hides("link"));
 
         System.out.println(checks + " checks, " + failures + " failed");
         if (failures > 0) System.exit(1);

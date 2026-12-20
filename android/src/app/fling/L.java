@@ -134,7 +134,7 @@ final class L {
         e("Готово", "Done");
         e("Полная инструкция", "Full guide");
         e("Ваш телевизор", "Your TV");
-        e("Flingport находит ТВ в той же сети Wi‑Fi. «Сменить» — другой ТВ или добавить по IP.", "Flingport finds TVs on the same Wi‑Fi. “Switch” picks another TV or adds one by IP.");
+        e("Flingport находит ТВ в той же сети Wi‑Fi. Нажмите на имя ТВ — другой ТВ или добавить по IP.", "Flingport finds TVs on the same Wi‑Fi. Tap the TV’s name to pick another TV or add one by IP.");
         e("Нажмите, и на ТВ появится код из 6 символов. После этого работают пауза, приложения и стрелки.", "Tap it and the TV shows a 6‑character code. Then pause, apps and the d‑pad work.");
         e("Пульт", "Remote");
         e("Отправить видео", "Cast a video");
@@ -832,6 +832,14 @@ final class L {
         e("Круг вместо кнопок-стрелок.", "A circle instead of the arrow keys.");
         // Settings → the remote keys' look (the same words as the desktop app)
         e("Кнопки пульта", "Remote keys");
+        // Settings → the main screen's layout (the desktop app's "Вид панели")
+        e("Вид панели", "Panel layout");
+        e("Шаблон", "Preset");
+        e("Блоки", "Blocks");
+        e("Стиль кнопок", "Key style");
+        e("Форма кнопок", "Key shape");
+        e("Сбросить вид панели", "Reset panel layout");
+        e("Блоки можно перетаскивать и на главном экране: карандаш над пультом.", "Blocks can also be dragged on the main screen: the pencil above the remote.");
         e("Стиль", "Style");
         e("Форма", "Shape");
         e("Тональные", "Tonal");

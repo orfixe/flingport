@@ -23,6 +23,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Browser extension: "Cast this tab" on a page whose only player is an embedded YouTube, Vimeo, VK, Rutube, Twitch or Dailymotion video casts that video's own page.
 - Browser extension: store texts (EN/RU), the privacy policy and the permissions' reasons in extension/store/; `build.py --source` writes the source package addons.mozilla.org asks for and proves it rebuilds the same bytes.
 
+### Changed
+- Android: the main screen has no big "Flingport" title and tagline any more (no other Flingport app has them; the name stays in the launcher). The top is one compact row, as on the PC panel and the Mac menu-bar panel: the TV's status dot and name on the left (tap: choose another TV, hold: say how it is connected and check again), LIVE, ? and Settings on the right, each a 48 dp touch target with a spoken name.
+- Android: Settings → "Panel layout" ("Вид панели", as on the PC): a preset (Compact, Classic, Large keys), key size S/M/L, tiles per row (auto, 3, 4 or 5 — 5 is new), the keys' style and shape (moved here from "Remote keys"), and every block of the remote with ↑/↓ and a switch to show or hide it. A preview of the keys follows the size and look. Saved at once in the same layout the pencil on the main screen edits; the main screen takes it on return. A layout changed by hand that equals a preset is named after it again. Out of the box it is exactly the previous layout.
+
 ### Fixed
 - macOS: "Even out" raises only the box it was pressed for; a box chosen in the 1.5 s between no longer jumps to full volume.
 - macOS: a Cast TV that got a new address from the router is followed by its Cast id (read from its mDNS record), after its network card and before its name; a namesake with another id is not taken for it. macOS asks once for access to the local network.
