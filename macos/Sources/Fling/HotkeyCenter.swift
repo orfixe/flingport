@@ -106,19 +106,21 @@ final class HotkeyCenter: ObservableObject {
             return
         }
         let what = HotkeyAction.all(apps: [], scenes: []).first { $0.id == action }
-        run(action)
+        Self.run(action)
         guard what?.repeats == true else { return }
         holding?.task.cancel()
         holding = (action, Task { @MainActor [weak self] in        // held: again after 0.4 s, then every 0.12 s
             try? await Task.sleep(for: .milliseconds(400))
             while !Task.isCancelled {
-                self?.run(action)
+                guard self != nil else { return }
+                Self.run(action)
                 try? await Task.sleep(for: .milliseconds(120))
             }
         })
     }
 
-    private func run(_ action: String) {
+    /// Runs `action` on the TV as other software would (the Mac's media keys too: MediaKeyTap).
+    static func run(_ action: String) {
         let body = HotkeyAction(id: action, title: "").body
         Task { _ = try? await PortServices.shared.bridgeRequest("/v1/action", body, shortcut: true) }
     }
