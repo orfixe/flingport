@@ -93,6 +93,8 @@ With 16 random modules this is a rough estimate.
 
 ## Make your own
 
+Step by step, with a complete example: **[the widget guide](../docs/widgets-guide.md)**. The reference follows.
+
 A folder `MMM-Hello/` with `MMM-Hello.js`:
 
 ```js
