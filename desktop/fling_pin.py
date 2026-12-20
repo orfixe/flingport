@@ -31,7 +31,7 @@ def bind(mod) -> None:
     mod.EN_PHRASES.sort(key=lambda kv: -len(kv[0]))
 
 
-# --- geometry (pure: rects are (x, y, w, h) tuples)
+# Geometry: pure functions, rects are (x, y, w, h) tuples
 def pin_conf(conf: dict) -> dict:
     """conf["pinned"] with every field checked; missing or bad ones are None / False."""
     p = conf.get("pinned")
@@ -222,7 +222,6 @@ class PinnedRemote(QWidget):
         super().moveEvent(e)
         self._save_t.start()
 
-    # --- state → widgets
     def sync(self):
         s = self.state
         ready = s.remote_ready
@@ -248,7 +247,6 @@ class PinnedRemote(QWidget):
     def show_panel(self):
         self.show(); self.raise_(); self.activateWindow()
 
-    # --- saving
     def _save(self):
         if not self.isVisible():
             return
@@ -286,7 +284,6 @@ class PinnedRemote(QWidget):
         self.setGeometry(QRect(*r))
         self._rescale()
 
-    # --- pin / unpin
     def show_from(self, panel):
         a, ra = panel.grab(), panel.frameGeometry()
         self.apply_geometry(ra)
@@ -353,7 +350,6 @@ class PinnedRemote(QWidget):
         if panel is not None:
             panel.wheelEvent(e)
 
-    # --- moving and resizing
     def _edges(self, pos):
         x, y, w, h = pos.x(), pos.y(), self.width(), self.height()
         c = 14                                      # the bottom-right corner: a larger grip

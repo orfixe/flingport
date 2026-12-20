@@ -50,7 +50,7 @@ def press_msg(keycode: int) -> bytes:
     return key_msg(KEY_DOWN, keycode) + key_msg(KEY_UP, keycode)
 
 
-# ---- a mouse plugged into the TV (UHID, as the Android app's MouseView / ScrcpyProto) ----
+# A mouse plugged into the TV (UHID, as in the Android app's MouseView / ScrcpyProto)
 TYPE_UHID_CREATE, TYPE_UHID_INPUT, TYPE_UHID_DESTROY = 12, 13, 14
 MOUSE_ID = 3
 # a 5-button wheel mouse (scrcpy's app/src/hid/hid_mouse.c): 5-byte reports —
@@ -107,7 +107,7 @@ def server_command(version: str, scid: int) -> str:
             f" cleanup=false power_on=false power_off_on_close=false clipboard_autosync=false stay_awake=false")
 
 
-# ---------------------------------------------------------------- the server file on this computer
+# The server file on this computer
 
 _SERVER_CACHE: dict = {}
 
@@ -147,7 +147,7 @@ def find_server(scrcpy_exe: str | None, run: Callable = subprocess.run) -> tuple
     return (path, ver) if ver else None
 
 
-# ---------------------------------------------------------------- one TV
+# One TV
 
 class FastKeys:
     """The control-only scrcpy session of one TV.
@@ -185,7 +185,7 @@ class FastKeys:
         self.version: str | None = None
         self._plugs: dict[int, bytes] = {}   # UHID devices: plugged again on every new session
 
-    # ------------------------------------------------------------ API (any thread)
+    # API (any thread)
 
     @property
     def ready(self) -> bool:
@@ -250,8 +250,6 @@ class FastKeys:
         elif wait > 0:
             w.join(wait)
 
-    # ------------------------------------------------------------ worker
-
     def _ensure_worker(self):        # under _lock
         if self._worker and self._worker.is_alive():
             return
@@ -268,7 +266,7 @@ class FastKeys:
                 if self._stopped:
                     raise _Stopped()
                 self._fails, self._ready = 0, True
-                for create in self._plugs.values():   # devices plugged before this session
+                for create in self._plugs.values():
                     self._q.put(create)
             self._log(f"fastkeys: {self.ip} ready in {int((time.monotonic() - t0) * 1000)} ms"
                       f" (scrcpy-server {self.version})")
@@ -325,8 +323,6 @@ class FastKeys:
                 return
             if code is not None and not isinstance(code, bytes):
                 self._give_back(code)
-
-    # ------------------------------------------------------------ session
 
     def _adbx(self, *args, timeout=15) -> subprocess.CompletedProcess:
         return self._run([self._adb(), "-s", self._serial(), *args], capture_output=True, text=True,

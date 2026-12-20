@@ -48,7 +48,7 @@ def user_agent(version: str = "", component: str = "desktop") -> str:
 UA = user_agent()
 CLIENT_NAME = f"Fling ({OS_NAME})"                  # how the TV lists this remote
 
-# ---------------------------------------------------------------- paths
+# ---- paths
 
 if IS_WIN:
     _LOCAL = os.environ.get("LOCALAPPDATA") or os.path.join(HOME, "AppData", "Local")
@@ -237,9 +237,8 @@ def platform_tools_zip_url() -> str:
     return _PLATFORM_TOOLS_ZIP["linux"]
 
 
-# catt is a Python program. With its output going to a pipe, Python on Windows writes in
-# the ANSI code page (cp1251/cp1252), so Cyrillic titles came back as mojibake and emoji
-# crashed `catt info`. Force UTF-8, which is what catt_run decodes.
+# With its output going to a pipe, catt (Python) writes in the ANSI code page on Windows: Cyrillic
+# came back as mojibake and emoji crashed `catt info`. Force UTF-8, which is what catt_run decodes.
 CATT_ENV = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
 
 
@@ -337,7 +336,7 @@ def adb_available() -> bool:
     return bool(path and os.path.exists(path))
 
 
-# ---------------------------------------------------------------- Qt environment (call before importing PyQt6)
+# ---- Qt environment (call before importing PyQt6)
 
 def _xwayland_scale() -> float:
     """KWin 'apply scaling themselves' for XWayland: match the desktop scale."""
@@ -489,13 +488,12 @@ def translucent_ok(conf: dict) -> bool:
 
 MONO_FONT = "Consolas" if IS_WIN else "Menlo" if IS_MAC else "monospace"
 
-# ---------------------------------------------------------------- processes / files
+# ---- processes / files
 
 def process_running(*names: str) -> bool:
     """Is any process with one of these executable names running?"""
     if IS_WIN:
-        # The process list straight from Windows: about 2 ms. tasklist.exe took 0.3 s of CPU, and
-        # with Firefox installed Flingport asked every 2 s while the panel was open.
+        # The process list straight from Windows (~2 ms): tasklist.exe cost 0.3 s of CPU every 2 s.
         try:
             import ctypes
             from ctypes import wintypes as W
@@ -612,7 +610,7 @@ def on_battery() -> bool:
     return False
 
 
-# ---------------------------------------------------------------- launching Flingport itself
+# ---- launching Flingport itself
 
 def self_command(*args: str) -> list[str]:
     """Command line that starts Flingport with these arguments (for autostart / restart)."""
@@ -676,13 +674,10 @@ def hard_exit(code: int) -> None:
     os._exit(code or 0)
 
 
-# ---------------------------------------------------------------- guard (Windows)
-#
-# fling-guard.exe (guard/, Rust) sits next to Fling.exe. It checks the install against
-# its signed file list (fling.manifest + .minisig) and puts Flingport into a Job Object, so
-# every program Flingport starts is checked: listed with the same hash, in an admin-only
-# folder, or Authenticode-signed — anything else is stopped. Flingport checks the guard
-# first (same list, same key), so a swapped guard is not started.
+# ---- guard (Windows)
+# fling-guard.exe (guard/, Rust) checks the install against its signed file list and puts Flingport
+# into a Job Object: every program it starts must be listed, in an admin-only folder or signed.
+# Flingport checks the guard first (same list, same key), so a swapped guard is not started.
 
 GUARD_EXE = "fling-guard.exe"
 # Tools outside the install (adb, scrcpy found or installed by the Tools window):
@@ -872,7 +867,7 @@ def guard_alive() -> bool | None:
     return _GUARD_PROC.poll() is None
 
 
-# ---------------------------------------------------------------- LIVE windows left behind (Windows)
+# ---- LIVE windows left behind (Windows)
 
 def reap_orphan_live() -> int:
     """Close LIVE windows whose Flingport is gone. Each LIVE scrcpy window is titled
@@ -937,7 +932,7 @@ def reap_orphan_live() -> int:
     return closed
 
 
-# ---------------------------------------------------------------- helpers before an update (Windows)
+# ---- helpers before an update (Windows)
 
 def kill_helpers(keep: tuple[int, ...] = ()) -> int:
     """Before the setup replaces the install: stop the helpers Flingport started
@@ -1032,7 +1027,7 @@ def kill_helpers(keep: tuple[int, ...] = ()) -> int:
         return cache[pid]
 
     targets: set[int] = set()
-    todo = [me]                                             # walk down from this process
+    todo = [me]
     while todo:
         p = todo.pop()
         p_made = look(p)[1]
@@ -1065,7 +1060,7 @@ def kill_helpers(keep: tuple[int, ...] = ()) -> int:
     return n
 
 
-# ---------------------------------------------------------------- start at login
+# ---- start at login
 
 AUTOSTART = f"{HOME}/.config/autostart/fling.desktop"
 _RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -1182,7 +1177,7 @@ def wait_login_quiet(least: float = 15, most: float = 120, calm: float = 0.25, n
     return clock() - t0
 
 
-# ---------------------------------------------------------------- system-wide shortcut
+# ---- system-wide shortcut
 
 # Linux: install.sh registers Meta+Shift+C with KDE (kglobalaccel → `fling cast-tab`).
 # Windows: Flingport registers the key from Settings (fling.json "cast_hotkey", Win+Shift+C by
@@ -1317,10 +1312,9 @@ class RemoteKeyHook:
     VK_RETURN, VK_BACK, VK_SPACE, VK_HOME, VK_ESCAPE = 0x0D, 0x08, 0x20, 0x24, 0x1B
     VK_OEM_PLUS, VK_OEM_MINUS, VK_ADD, VK_SUBTRACT = 0xBB, 0xBD, 0x6B, 0x6D
     VK_OEM_COMMA, VK_OEM_PERIOD = 0xBC, 0xBE
-    # the letter keys of the remote: W A S D (arrows), H (home), M (mute), P (play/pause).
-    # Virtual-key codes are the key's place on the keyboard, so the Russian layout (Ц Ф Ы В)
-    # gives the same ones. Without them here WASD only worked when the panel happened to have
-    # the focus (after a click on it), i.e. "every other time".
+    # the letter keys of the remote: W A S D (arrows), H (home), M (mute), P (play/pause). Virtual-key
+    # codes are the key's place, so the Russian layout (Ц Ф Ы В) gives the same ones. Without the hook
+    # they only work while the panel has the focus.
     VK_LETTERS = {0x57, 0x41, 0x53, 0x44, 0x48, 0x4D, 0x50}
     KEYS = {VK_LEFT, VK_UP, VK_RIGHT, VK_DOWN, VK_RETURN, VK_BACK, VK_SPACE, VK_HOME,
             VK_ESCAPE, VK_OEM_PLUS, VK_OEM_MINUS, VK_ADD, VK_SUBTRACT,
@@ -1760,8 +1754,7 @@ def force_foreground(win_id) -> bool:
     return user32.GetForegroundWindow() == hwnd.value
 
 
-
-# ---------------------------------------------------------------- microphone (voice search: 8 kHz, 16-bit, mono PCM)
+# ---- microphone (voice search: 8 kHz, 16-bit, mono PCM)
 
 class _Resampler:
     """int16 interleaved PCM at any rate / channel count → 8 kHz mono, linear
@@ -1878,7 +1871,7 @@ class MicRecorder:
             self._stream = None
 
 
-# ---------------------------------------------------------------- pictures folder
+# ---- pictures folder
 
 def downloads_dir() -> str:
     """The user's Downloads folder (Windows: wherever it was moved to), else home."""

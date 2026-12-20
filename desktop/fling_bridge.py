@@ -46,7 +46,6 @@ class _Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     timeout = 30                  # an idle kept-alive connection (or a short body) can't hold a thread forever
 
-    # -- helpers
     def log_message(self, fmt, *args):          # keep the app log quiet
         pass
 
@@ -99,7 +98,6 @@ class _Handler(BaseHTTPRequestHandler):
             return False, None
         return True, origin
 
-    # -- verbs
     def do_OPTIONS(self):
         if not self._host_ok():
             self._send(403, None)

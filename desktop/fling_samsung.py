@@ -152,7 +152,7 @@ def _t(ru: str, **kw) -> str:
     return s.format(**kw) if kw else s
 
 
-# ---------------------------------------------------------------- discovery
+# ---- discovery
 
 _SSDP_ST = ("urn:samsung.com:device:RemoteControlReceiver:1",
             "urn:schemas-upnp-org:device:MediaRenderer:1")
@@ -204,7 +204,7 @@ def discover(timeout: float = 3.0) -> tuple[list[dict], dict[str, str]]:
     return tvs, dlna
 
 
-# ---------------------------------------------------------------- Wake-on-LAN
+# ---- Wake-on-LAN
 
 def wake(mac: str, ip: str | None = None) -> bool:
     mac = re.sub(r"[^0-9a-fA-F]", "", mac or "")
@@ -229,13 +229,11 @@ def wake(mac: str, ip: str | None = None) -> bool:
     return True
 
 
-# ---------------------------------------------------------------- mirroring (Miracast)
+# ---- mirroring (Miracast)
 
 
-# Windows' own list of Wi-Fi Direct (Miracast) displays — the same one its Cast panel shows.
-# Works without a shared network (hotel rooms, guest Wi-Fi with client isolation). Only the
-# ones in range (IsPresent): Windows also remembers every display it ever connected to, and a
-# hotel TV from a month ago used to show up here as online.
+# Windows' own list of Wi-Fi Direct (Miracast) displays, as its Cast panel shows; no shared network
+# needed. Only those in range (IsPresent): Windows remembers every display it ever connected to.
 _WFD_PS = r"""
 Add-Type -AssemblyName System.Runtime.WindowsRuntime
 $m = ([System.WindowsRuntimeSystemExtensions].GetMethods() | ? { $_.Name -eq 'AsTask' -and
@@ -535,7 +533,7 @@ def stop_mirror_linux(unit: str) -> None:
         _gnd_call("StopStream", unit)
 
 
-# ---------------------------------------------------------------- the remote (WebSocket)
+# ---- the remote (WebSocket)
 
 class SamsungRemote(QObject):
     """One WebSocket to the TV's remote-control channel. States: off, connecting, waiting
@@ -701,7 +699,7 @@ class SamsungRemote(QObject):
             "event": "ed.installedApp.get", "to": "host"}})
 
 
-# ---------------------------------------------------------------- DLNA (files and links)
+# ---- DLNA (files and links)
 
 _AVT = "urn:schemas-upnp-org:service:AVTransport:1"
 _DLNA_FEATURES = "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
@@ -879,7 +877,7 @@ class FileServer:
                              name="fling-sv-files-stop").start()
 
 
-# ---------------------------------------------------------------- the hub (inside the main panel)
+# ---- the hub (inside the main panel)
 
 class _Bridge(QObject):
     """Delivers results from worker threads to the UI thread."""
@@ -992,7 +990,6 @@ class Hub(QObject):
         self._off_busy = False           # power_off is asking the TV whether it is on
         self._off_when_ready = None      # (ip, until): turn it off as soon as its link is back
 
-    # ---- plumbing
     def _save(self):
         F.save_conf(self.state.conf)
 
@@ -1051,7 +1048,6 @@ class Hub(QObject):
         return {"ready": "Samsung", "waiting": "Нажмите «Разрешить» на экране ТВ",
                 "connecting": "Подключаюсь к ТВ…"}.get(self.samsung.state, "Samsung · ТВ не отвечает")
 
-    # ---- discovery
     def scan(self, done):
         """Samsung TVs on the network and Miracast displays in range → done(list of devices)."""
         def work():
@@ -1099,7 +1095,6 @@ class Hub(QObject):
             return dict(info, kind="samsung") if info else NT.identify(ip)
         self.bridge.run(work, lambda r: done(r if isinstance(r, dict) else None))
 
-    # ---- selection and the remote
     def select(self, d):
         self._clear()
         # nobody pressed a key: a TV that doesn't answer is the dot's and the status line's to
@@ -1377,7 +1372,6 @@ class Hub(QObject):
         self.bridge.run(lambda: device_info(d["ip"], 1.5), done)
         return True
 
-    # ---- casting: links, files (DLNA), the TV's browser
     def cast_url(self, url: str, title: str | None = None):
         d = self.device
         if not d or is_miracast(d):
@@ -1460,12 +1454,11 @@ class Hub(QObject):
                 self._clear()
         self.bridge.run(work, done)
 
-    # ---- mirroring
     def mirror(self):
         d = self.device or {}
         name = d.get("name") or "Samsung"
         if d.get("power") == "standby" and d.get("mac"):
-            wake(d["mac"], d["ip"])                       # wake first, mirror right after
+            wake(d["mac"], d["ip"])
         if P.IS_WIN:
             self._watch_tv_display()
             if not _send_win_k():

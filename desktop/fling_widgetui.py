@@ -609,7 +609,6 @@ class Card(QFrame):
         self._fix_fn = None
         self._paint_more()
 
-    # --- life
     def start(self):
         """Load the page, or say what is missing."""
         if self.view is not None or self.problem in ("crash", "hung", "open"):

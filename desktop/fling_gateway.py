@@ -269,7 +269,6 @@ class Gateway:
         self._thread = None
         self._checked = 0.0
 
-    # conf
     @property
     def cfg(self) -> dict:
         return self.conf.setdefault("gateway", {"on": False, "tvs": []})
@@ -852,7 +851,6 @@ class _Advanced:
         self.iface_note = F.plain(S.note(""))
         v.addWidget(self.iface_note)
 
-        # own forwards
         v.addWidget(F.label("Свои пробросы", 12))
         self.extra_box = QWidget()
         self.extra_lay = QVBoxLayout(self.extra_box); self.extra_lay.setContentsMargins(0, 0, 0, 0)
@@ -870,7 +868,6 @@ class _Advanced:
         self.edit_note.hide()
         v.addWidget(self.edit_note)
 
-        # the log
         head = QHBoxLayout()
         head.addWidget(F.label("Журнал подключений", 12), 1)
         self.copy = S.link_button("Скопировать состояние (JSON)", self.copy_state, icon_name="copy")

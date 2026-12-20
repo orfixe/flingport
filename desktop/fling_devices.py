@@ -327,7 +327,6 @@ class DevicePicker(QWidget):
         sh.addLayout(st, 1)
         v.addWidget(self.searching)
 
-        # the list
         self.list = QWidget()
         self.list.setStyleSheet("background:transparent")
         self.rows = QVBoxLayout(self.list)
@@ -393,7 +392,6 @@ class DevicePicker(QWidget):
         state.changed.connect(self.sync)
         self.sync()
 
-    # -- actions
     def search(self):
         if not self.state.scanning:
             self.state.scan()
@@ -418,7 +416,6 @@ class DevicePicker(QWidget):
         self.state.select_device(d)
         self.close()
 
-    # -- view
     def sync(self):
         T = F.T
         s = self.state

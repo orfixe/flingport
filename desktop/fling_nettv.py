@@ -674,7 +674,6 @@ def wake(mac: str, ip: str | None = None) -> bool:
 
 
 # ---------------------------------------------------------------- volume (blocking: off the UI thread)
-#
 # The TV's own volume for the "TV behind an Android TV box" feature: read the level (0–100) and
 # mute, set a level, volume keys — over the TV's network protocol. Every call blocks for at
 # most a few seconds, never raises and never makes the TV ask anything on its screen.
@@ -1370,7 +1369,6 @@ def volume_backend(kind: str) -> VolumeBackend | None:
 
 
 # ---------------------------------------------------------------- Kodi and plain DLNA renderers
-#
 #   kodi   Kodi (LibreELEC, OSMC, a PC): JSON-RPC over HTTP, port 8080 by default; the web
 #          server's login and password, when it asks for them, are kept in conf["kodi_auth"].
 #   dlna   any other UPnP MediaRenderer (Hisense, TCL, Sharp, Sonos, a receiver): files and links
@@ -2024,7 +2022,7 @@ def make_remotes(conf: dict, save) -> dict:
             if code in (26, 223):
                 return self._request(URI_OFF)
             if code == 66:
-                return self._request(URI_ENTER)         # the keyboard's Enter
+                return self._request(URI_ENTER)
             if code == 67:
                 return self._request(URI_DELETE, {"count": 1})
             if code == 85:

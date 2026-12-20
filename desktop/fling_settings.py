@@ -43,12 +43,12 @@ LATEST_API = "https://api.github.com/repos/orfixe/flingport/releases/latest"
 PAGES = (   # key, sidebar title, icon, tile colour
     ("appearance", "Оформление", "palette", "#af52de"),
     ("layout", "Вид панели", "layout", "#ff9f0a"),
-    ("widgets", "Виджеты", "widgets", "#ff375f"),            # fling_widgetui.WidgetsPage
+    ("widgets", "Виджеты", "widgets", "#ff375f"),
     ("general", "Основные", "gear", "#8e8e93"),
     ("remote", "Пульт", "remote", "#0a84ff"),
-    ("keys", "Ключи", "key", "#ff375f") ,                    # fling_keys_ui.settings_page
+    ("keys", "Ключи", "key", "#ff375f") ,
     ("cast", "Трансляция", "cast", "#30b158"),
-    ("tailscale", "Удалённый доступ", "globe", "#5e5ce6"),   # fling_tailscale.settings_page
+    ("tailscale", "Удалённый доступ", "globe", "#5e5ce6"),
     ("about", "О программе", "info", None),          # None: the Flingport logo
 )
 
@@ -263,20 +263,20 @@ def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
         tri = QPainterPath(); tri.moveTo(at(.42, .35)); tri.lineTo(at(.42, .61)); tri.lineTo(at(.63, .48))
         tri.closeSubpath(); p.drawPath(tri)
         p.setPen(pen); p.drawLine(at(.34, .88), at(.66, .88))
-    elif name == "globe":                                  # remote access: a globe
+    elif name == "globe":
         p.drawEllipse(c, s * .38, s * .38)
         p.drawEllipse(c, s * .16, s * .38)
         p.drawLine(at(.13, .5), at(.87, .5))
-    elif name == "moon":                                   # theme: a crescent
+    elif name == "moon":
         pa = QPainterPath()
         pa.addEllipse(c, s * .36, s * .36)
         cut = QPainterPath(); cut.addEllipse(at(.66, .34), s * .3, s * .3)
         p.drawPath(pa.subtracted(cut))
-    elif name == "widgets":                                # four cards
+    elif name == "widgets":
         for fx in (.16, .55):
             for fy in (.16, .55):
                 p.drawRoundedRect(QRectF(x0 + s * fx, y0 + s * fy, s * .29, s * .29), s * .06, s * .06)
-    elif name == "layout":                                 # the panel: stacked blocks
+    elif name == "layout":
         p.drawRoundedRect(QRectF(x0 + s * .2, y0 + s * .14, s * .6, s * .72), s * .1, s * .1)
         p.drawLine(at(.34, .36), at(.66, .36))
         p.drawLine(at(.34, .5), at(.66, .5))
@@ -285,7 +285,7 @@ def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
         p.drawEllipse(c, s * .38, s * .38)
         p.drawLine(at(.5, .46), at(.5, .7))
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(color); p.drawEllipse(at(.5, .32), s * .06, s * .06)
-    elif name == "link":                                  # arrow out of a box
+    elif name == "link":
         pa = QPainterPath(); pa.moveTo(at(.44, .2)); pa.lineTo(at(.2, .2)); pa.lineTo(at(.2, .8))
         pa.lineTo(at(.8, .8)); pa.lineTo(at(.8, .56)); p.drawPath(pa)
         p.drawLine(at(.5, .5), at(.82, .18))
@@ -300,23 +300,22 @@ def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
     elif name == "check":
         pa = QPainterPath(); pa.moveTo(at(.24, .52)); pa.lineTo(at(.42, .7)); pa.lineTo(at(.76, .32))
         p.drawPath(pa)
-    elif name == "chevron":                                # small "▾" for drop-downs
+    elif name == "chevron":
         pa = QPainterPath(); pa.moveTo(at(.28, .4)); pa.lineTo(at(.5, .62)); pa.lineTo(at(.72, .4))
         p.drawPath(pa)
-    # ---- Connect TV: the steps and the ADB commands
-    elif name == "search":                                 # magnifying glass: find the TV
+    elif name == "search":
         p.drawEllipse(at(.43, .43), s * .27, s * .27)
         p.drawLine(at(.63, .63), at(.86, .86))
-    elif name == "install":                                # arrow into a tray: install an APK
+    elif name == "install":
         p.drawLine(at(.5, .12), at(.5, .6))
         pa = QPainterPath(); pa.moveTo(at(.32, .43)); pa.lineTo(at(.5, .61)); pa.lineTo(at(.68, .43)); p.drawPath(pa)
         pa = QPainterPath(); pa.moveTo(at(.16, .64)); pa.lineTo(at(.16, .84)); pa.lineTo(at(.84, .84))
         pa.lineTo(at(.84, .64)); p.drawPath(pa)
-    elif name == "terminal":                               # a prompt in a window: the ADB console
+    elif name == "terminal":
         p.drawRoundedRect(QRectF(x0 + s * .1, y0 + s * .18, s * .8, s * .64), s * .1, s * .1)
         pa = QPainterPath(); pa.moveTo(at(.27, .38)); pa.lineTo(at(.39, .5)); pa.lineTo(at(.27, .62)); p.drawPath(pa)
         p.drawLine(at(.47, .63), at(.7, .63))
-    elif name in ("chain", "unlink"):                      # two chain links; apart = disconnect
+    elif name in ("chain", "unlink"):
         apart = name == "unlink"
         d, ln = (.2, .4) if apart else (.12, .5)          # centre offset from the middle, link length
         for k in (-1, 1):
@@ -326,38 +325,38 @@ def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
             p.restore()
         if apart:                                          # sparks where the links parted
             p.drawLine(at(.36, .36), at(.27, .27)); p.drawLine(at(.64, .64), at(.73, .73))
-    elif name == "sun":                                    # wake the TV
+    elif name == "sun":
         p.drawEllipse(c, s * .15, s * .15)
         for i in range(8):
             a = math.radians(i * 45)
             p.drawLine(QPointF(c.x() + math.cos(a) * s * .27, c.y() + math.sin(a) * s * .27),
                        QPointF(c.x() + math.cos(a) * s * .38, c.y() + math.sin(a) * s * .38))
-    elif name == "apps":                                   # four tiles: the app list
+    elif name == "apps":
         for fx, fy in ((.16, .16), (.56, .16), (.16, .56), (.56, .56)):
             p.drawRoundedRect(QRectF(x0 + s * fx, y0 + s * fy, s * .28, s * .28), s * .07, s * .07)
-    elif name == "store":                                  # a shopping bag: the app catalog
+    elif name == "store":
         pa = QPainterPath(); pa.moveTo(at(.2, .34)); pa.lineTo(at(.8, .34)); pa.lineTo(at(.76, .86))
         pa.lineTo(at(.24, .86)); pa.closeSubpath(); p.drawPath(pa)
         p.drawArc(QRectF(x0 + s * .35, y0 + s * .12, s * .3, s * .4), 0, 180 * 16)
-    elif name == "app_x":                                  # a window with a cross: close the app
+    elif name == "app_x":
         p.drawRoundedRect(QRectF(x0 + s * .12, y0 + s * .16, s * .76, s * .68), s * .1, s * .1)
         p.drawLine(at(.39, .39), at(.61, .61)); p.drawLine(at(.61, .39), at(.39, .61))
-    elif name == "code":                                   # </>: developer options
+    elif name == "code":
         pa = QPainterPath(); pa.moveTo(at(.32, .3)); pa.lineTo(at(.12, .5)); pa.lineTo(at(.32, .7)); p.drawPath(pa)
         pa = QPainterPath(); pa.moveTo(at(.68, .3)); pa.lineTo(at(.88, .5)); pa.lineTo(at(.68, .7)); p.drawPath(pa)
         p.drawLine(at(.56, .22), at(.44, .78))
-    elif name == "wifi":                                   # wireless debugging
+    elif name == "wifi":
         for rr in (.14, .3, .46):
             p.drawArc(QRectF(x0 + s * (.5 - rr), y0 + s * (.8 - rr), s * rr * 2, s * rr * 2), 45 * 16, 90 * 16)
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(color); p.drawEllipse(at(.5, .8), s * .06, s * .06)
-    elif name == "bolt":                                   # one button does it all
+    elif name == "bolt":
         pa = QPainterPath(); pa.moveTo(at(.58, .08)); pa.lineTo(at(.22, .56)); pa.lineTo(at(.48, .56))
         pa.lineTo(at(.42, .92)); pa.lineTo(at(.78, .42)); pa.lineTo(at(.52, .42)); pa.closeSubpath()
         p.drawPath(pa)
-    elif name == "exclaim":                                # "!" — a step waits for you
+    elif name == "exclaim":
         p.drawLine(at(.5, .2), at(.5, .58))
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(color); p.drawEllipse(at(.5, .78), s * .07, s * .07)
-    elif name == "key":                                    # TV keys
+    elif name == "key":
         p.drawEllipse(at(.3, .5), s * .18, s * .18)
         p.drawLine(at(.48, .5), at(.92, .5)); p.drawLine(at(.88, .5), at(.88, .68)); p.drawLine(at(.7, .5), at(.7, .64))
     elif name == "xmark":
@@ -662,9 +661,8 @@ class PreviewPanel(QWidget):
         p.drawPixmap(QRectF(R - 32, y + 4, 14, 14), icon_pm, QRectF(icon_pm.rect()))
         glyph("compact", R - 14, y + 4, 13, _a(fg, 0.6))
         y += 30
-        # the remote as it is since the second window took the casting card and the menu:
-        # what is on the TV with its three round keys, the modes, the ring, volume, keyboard
-        tone = _a(acc, 0.30)                              # a tonal key
+        # the remote: what is on the TV with its three round keys, the modes, the ring, volume, keyboard
+        tone = _a(acc, 0.30)
         text(L, y, 120, 12, "НА ТЕЛЕВИЗОРЕ", 7.5, _a(fg, 0.55), QFont.Weight.Bold)
         text(L, y + 13, 120, 16, "Сейчас: YouTube", 10.5, fg, QFont.Weight.DemiBold)
         for i, (name, col) in enumerate((("power", QColor("#ff453a")), ("more", fg), ("clip", fg))):
@@ -1059,7 +1057,6 @@ class SettingsWindow(QWidget):
         self._save(reopen_settings=page)
         F.restart_ui()
 
-    # ----------------------------------------------------------- Appearance
     def _page_layout(self):
         import fling_layout as LY
         return LY.LayoutPage(self.state, self.holder, heading, section, note)
@@ -1407,7 +1404,6 @@ class SettingsWindow(QWidget):
         self._save(**pend, **extra)
         self._restart_into("appearance")
 
-    # ----------------------------------------------------------- General
     def _page_general(self):
         T = F.T
         w, v = self._page()
@@ -1498,7 +1494,6 @@ class SettingsWindow(QWidget):
         self._save(hide_tabs=not on)
         self.state.changed.emit()
 
-    # ----------------------------------------------------------- Remote
     def _page_remote(self):
         w, v = self._page()
         v.addWidget(heading("Пульт"))
@@ -1640,7 +1635,6 @@ class SettingsWindow(QWidget):
         else:
             self._save(kb_capture=bool(on))
 
-    # ----------------------------------------------------------- Casting
     def _page_cast(self):
         T = F.T
         w, v = self._page()
@@ -1713,21 +1707,17 @@ class SettingsWindow(QWidget):
         v.addStretch(1)
         return w
 
-    # ----------------------------------------------------------- Widgets
     def _page_widgets(self):
         return F.WG.WidgetsPage(self.state, getattr(self.holder, "widgets", None))
 
-    # ----------------------------------------------------------- Remote access (Tailscale)
     def _page_tailscale(self):
         import fling_tailscale
         return fling_tailscale.settings_page(self)
 
-    # ----------------------------------------------------------- Keys
     def _page_keys(self):
         import fling_keys_ui
         return fling_keys_ui.settings_page(self)
 
-    # ----------------------------------------------------------- About
     def _page_about(self):
         T = F.T
         w, v = self._page()
@@ -1893,7 +1883,7 @@ class SettingsWindow(QWidget):
             self.update_msg.setText(self.update_text(tag, url))
         reply.finished.connect(done)
 
-    # ---- updates (fling_update.Updater on the tray)
+    # updates (fling_update.Updater on the tray)
     def _upd_set(self, key, on):
         self.state.conf[key] = bool(on)
         F.save_conf(self.state.conf)

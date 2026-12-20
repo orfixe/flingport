@@ -176,8 +176,6 @@ def store_look(conf: dict, lk: dict) -> None:
             conf[k] = v
 
 
-# ---------------------------------------------------------------- texts
-
 PHRASES = [(ru, en) for ru, en in (*BLOCKS.values(), *FIXED.values(), *PRESET_NAMES.values(),
                                     *STYLES.values(), *SHAPES.values())] + [
     ("Кнопки", "Keys"), ("Форма", "Shape"),
@@ -208,8 +206,6 @@ def preset_name(pid: str) -> str:
     ru, en = PRESET_NAMES[pid]
     return en if F is not None and F.LANG == "en" else ru
 
-
-# ---------------------------------------------------------------- the editor
 
 def _icon(kind: str, size: int, color: QColor) -> QIcon:
     """eye · eye_off · up · down, drawn (crisp at any scale)."""

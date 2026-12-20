@@ -60,7 +60,7 @@ def on() -> bool:
     return m == "on" or (m == "system" and system())
 
 
-# ---------------------------------------------------------------- the system's switch (read only)
+# The system's animation switch (read only)
 
 def system() -> bool:
     """Windows: Settings → Accessibility → Visual effects → Animation effects. KDE: the animation
@@ -136,7 +136,7 @@ def kde_factor(text: str) -> float | None:
     return None
 
 
-# ---------------------------------------------------------------- Qt's own effects
+# Qt's own effects
 
 _EFFECTS = (Qt.UIEffect.UI_General, Qt.UIEffect.UI_AnimateMenu, Qt.UIEffect.UI_FadeMenu, Qt.UIEffect.UI_AnimateCombo,
             Qt.UIEffect.UI_AnimateTooltip, Qt.UIEffect.UI_FadeTooltip)
@@ -169,7 +169,7 @@ def watch(app) -> QTimer:
     return t
 
 
-# ---------------------------------------------------------------- "working…" marks
+# "Working…" marks
 
 class Beat(QTimer):
     """Drives a "working…" mark. With motion: `step()` at 60 frames a second. Without: the mark

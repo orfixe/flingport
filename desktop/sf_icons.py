@@ -1,7 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-# icons.py
 from PyQt6.QtGui import QPainter, QColor, QPainterPath, QPen, QFont, QImage
 from PyQt6.QtCore import QRectF, Qt
 import sys
@@ -183,7 +182,6 @@ def _doc_on_clipboard_path() -> QPainterPath:
 
 def _dot_radiowaves_path() -> QPainterPath:
     p = QPainterPath()
-    # dot
     p.addEllipse(QRectF(11,11,2,2))
     # left arcs
     for r in [4, 7]:
@@ -211,7 +209,6 @@ def _bluetooth_path() -> QPainterPath:
 
 def _magnifyingglass_path() -> QPainterPath:
     p = QPainterPath()
-    # circle
     p.addEllipse(QRectF(6,6,8,8))
     # handle
     p.moveTo(12,14)
@@ -296,7 +293,6 @@ def draw_icon(p: QPainter, name: str, rect: QRectF, color: QColor, weight: float
     p.translate(rect.topLeft())
     scale = rect.width() / 24
     p.scale(scale, scale)
-    # antialiasing
     p.setRenderHint(QPainter.RenderHint.Antialiasing, True)
 
     path, is_filled = _get_icon(name)

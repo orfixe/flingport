@@ -31,7 +31,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable
 
-# ================================================================ sources
+# ---- sources
 
 CYT_COMMIT = "8672e68e8a24c1258e4662cd11daa4ed13795dad"
 
@@ -66,7 +66,7 @@ SOURCES: dict[str, tuple[str, str]] = {   # key → (short name, URL)
     "devopts": ("developer.android.com", "https://developer.android.com/studio/debug/dev-options"),
 }
 
-# ================================================================ the lists
+# ---- the lists
 
 RISKS = ("safe", "caution", "expert")
 
@@ -141,7 +141,7 @@ _A, _X, _TC, _S, _P, _SH, _N, _F_ = "android", "xiaomi", "tcl", "sony", "philips
 SAFE, CAUTION, EXPERT = RISKS
 
 TWEAKS: list[Tweak] = [
-    # ---------------------------------------------------------------- Android TV / Google TV (any maker)
+    # Android TV / Google TV (any maker)
     _t(_A, SAFE, "com.google.android.feedback", "Google Feedback",
        "Отправляет в Google отзывы и отчёты о сбоях приложений. Без него пропадёт только форма «Отправить отзыв».",
        "Sends feedback and app crash reports to Google. Only the “Send feedback” form goes away.",
@@ -278,7 +278,7 @@ TWEAKS: list[Tweak] = [
        "The “Live Channels” app. Leave it on a TV with antenna or cable — broadcast TV may go away.",
        "uad", "cyt-shield", "cyt-mibox"),
 
-    # ---------------------------------------------------------------- Xiaomi (Mi Box, Mi TV Stick, Mi TV / PatchWall)
+    # Xiaomi (Mi Box, Mi TV Stick, Mi TV / PatchWall)
     _t(_X, SAFE, "com.miui.tv.analytics", "Mi Analytics",
        "Аналитика Xiaomi: читает журналы и статистику приложений и отправляет их.",
        "Xiaomi analytics: reads logs and app usage and sends them.", "uad", "cyt-mibox", "cyt-mibox2"),
@@ -367,7 +367,7 @@ TWEAKS: list[Tweak] = [
        "Удалённое управление настройками ТВ со стороны Xiaomi. Что именно от него зависит — не изучено.",
        "Xiaomi's remote control of TV settings. What depends on it is not well known.", "cyt"),
 
-    # ---------------------------------------------------------------- TCL
+    # TCL
     _t(_TC, SAFE, "com.tcl.esticker", "TCL store sticker",
        "Демо-наклейка для витрины магазина.", "The shop-window demo sticker.", "cyt-tcl", "cyt-tcl2"),
     _t(_TC, SAFE, "com.tcl.exhibit", "TCL demo mode",
@@ -437,7 +437,7 @@ TWEAKS: list[Tweak] = [
        "Обновления прошивки TCL. Пока отключено — обновлений не будет.",
        "TCL firmware updates. No updates while it's off.", "cyt-tcl2"),
 
-    # ---------------------------------------------------------------- Sony BRAVIA
+    # Sony BRAVIA
     _t(_S, SAFE, "com.sony.dtv.promos", "Sony promos",
        "Промо-предложения Sony.", "Sony's promotional offers.", "uad", "cyt-sony2"),
     _t(_S, SAFE, "com.sony.dtv.sonyselect", "Sony Select",
@@ -516,7 +516,7 @@ TWEAKS: list[Tweak] = [
        "Красная кнопка (HbbTV) на эфирных каналах.", "The red button (HbbTV) on broadcast channels.",
        "cyt-sony"),
 
-    # ---------------------------------------------------------------- Philips (TP Vision)
+    # Philips (TP Vision)
     _t(_P, SAFE, "org.droidtv.candeebug", "Philips DAC analytics",
        "Отправка аналитики TP Vision.", "TP Vision's analytics uploader.", "cyt-philips", "cyt-philips2"),
     _t(_P, SAFE, "org.droidtv.gel", "Philips metrics",
@@ -555,7 +555,7 @@ TWEAKS: list[Tweak] = [
        "Точка доступа для Play-Fi. Без неё не будет настройки Play-Fi колонок.",
        "Play-Fi soft access point. Play-Fi speaker setup goes away.", "cyt-philips"),
 
-    # ---------------------------------------------------------------- SHARP
+    # SHARP
     _t(_SH, SAFE, "jp.co.sharp.av.android.storedemoapplication", "SHARP store demo",
        "Демо для магазина.", "Shop demo.", "cyt"),
     _t(_SH, SAFE, "umc.com.emanual", "E-manual",
@@ -567,7 +567,7 @@ TWEAKS: list[Tweak] = [
     _t(_SH, CAUTION, "com.mediatek.android.leanbacklauncher.partnercustomizer", "SHARP partner rows",
        "Партнёрские строки SHARP на главном экране.", "SHARP partner rows for the home screen.", "cyt-sharp"),
 
-    # ---------------------------------------------------------------- NVIDIA SHIELD
+    # NVIDIA SHIELD
     _t(_N, SAFE, "com.nvidia.stats", "NVIDIA stats",
        "Анонимная статистика использования.", "Anonymous usage statistics.", "cyt-shield"),
     _t(_N, SAFE, "com.nvidia.feedback", "NVIDIA feedback",
@@ -592,7 +592,7 @@ TWEAKS: list[Tweak] = [
        "Обновления прошивки SHIELD. Пока отключено — обновлений не будет.",
        "SHIELD firmware updates. No updates while it's off.", "cyt-shield"),
 
-    # ---------------------------------------------------------------- Amazon Fire TV (Fire OS)
+    # Amazon Fire TV (Fire OS)
     _t(_F_, SAFE, "com.amazon.sneakpeek", "Sneak Peek",
        "Спонсорские превью на главном экране.", "Sponsored “Sneak Peek” previews.", "cyt-fire"),
     _t(_F_, SAFE, "com.amazon.kso.blackbird", "Launcher ad sync",
@@ -658,7 +658,7 @@ VENDORS: dict[str, dict] = {
                "markers": ("com.amazon.tv.launcher",)},
 }
 
-# ================================================================ checks
+# ---- checks
 
 PKG_RE = re.compile(r"[A-Za-z][A-Za-z0-9_]*(?:\.[A-Za-z][A-Za-z0-9_]*)+")
 ANIM_KEYS = ("window_animation_scale", "transition_animation_scale", "animator_duration_scale")
@@ -685,7 +685,7 @@ def tweak_for(pkg: str, vendors: list[str] | None = None) -> Tweak | None:
     return best
 
 
-# ================================================================ reading the TV (read-only)
+# ---- reading the TV (read-only)
 
 Run = Callable[[list, int], object]     # (adb args after `-s serial`, timeout) → CompletedProcess-like
 
@@ -828,7 +828,7 @@ def detect(run: Run, ip: str = "") -> Detection:
     return d
 
 
-# ================================================================ changing the TV (only on request)
+# ---- changing the TV (only on request)
 
 @dataclass
 class Result:
@@ -927,7 +927,7 @@ def anim_restore(run: Run, saved: dict) -> list[Result]:
     return out
 
 
-# ================================================================ what Flingport changed (fling.json)
+# ---- what Flingport changed (fling.json)
 
 def _book(conf: dict) -> dict:
     b = conf.get("tv_tweaks")
@@ -1001,7 +1001,7 @@ def rec_prune(conf: dict, key: str) -> None:
         b.pop(key, None)
 
 
-# ================================================================ the window (fling_app hands over its look)
+# ---- the window (fling_app hands over its look)
 
 _F = None        # fling_app: label(), font(), line_icon(), T / Theme, tr(), LANG, save_conf, adb helpers
 
@@ -1146,7 +1146,6 @@ def _make_window_class():
             outer.addWidget(foot)
             self._sync_buttons()
 
-        # ---- pieces
         def _button(self, text, icon, on, danger=False):
             F, T = _F, _F.T
             b = QPushButton(); b.setText(_tr(text))
@@ -1265,7 +1264,6 @@ def _make_window_class():
             self.anim_box = cb
             return box
 
-        # ---- state
         def _mine(self) -> set:
             return set(rec_pkgs(self.state.conf, self.det.key)) if self.det and self.det.key else set()
 
@@ -1377,7 +1375,6 @@ def _make_window_class():
                 return False
             return True
 
-        # ---- switching off
         def apply(self):
             if self.busy or not self._same_tv():
                 return
@@ -1472,7 +1469,6 @@ def _make_window_class():
             row[1].setText(_tr(ok_word if r.ok else bad_word))
             row[1].setStyleSheet(f"color:{_F.Theme.css(T.green if r.ok else T.red)};background:transparent")
 
-        # ---- turning back on
         def restore_all(self):
             if self.busy or not self._same_tv():
                 return

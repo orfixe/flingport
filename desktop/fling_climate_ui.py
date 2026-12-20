@@ -166,7 +166,6 @@ class ClimateWindow(QWidget):
         self.token.returnPressed.connect(self.run_test)
         self.load()
 
-    # -- pieces
     def _field(self, lay, title, hint) -> QLineEdit:
         lab = F.label(title, 12, F.T.fg, QFont.Weight.DemiBold)
         e = QLineEdit(); e.setPlaceholderText(hint); e.setFont(F.font(12)); e.setFixedHeight(30)
@@ -201,7 +200,6 @@ class ClimateWindow(QWidget):
         self.status.setText(text)
         self.status.setStyleSheet(f"color:{F.Theme.css(F.T.red if bad else F.T.fg_a(0.7))};background:transparent")
 
-    # -- state
     def load(self) -> None:
         """What is saved, as the window opens."""
         self._run += 1
@@ -249,7 +247,6 @@ class ClimateWindow(QWidget):
             raise LookupError
         return saved
 
-    # -- actions
     def _open_profile(self) -> None:
         try:
             QDesktopServices.openUrl(QUrl(C.clean_url(self.url.text()) + "/profile"))
