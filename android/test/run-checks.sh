@@ -28,6 +28,7 @@ S=src/app/fling
                        $S/KeyFile.java $S/KeyBox.java $S/ClimateSecrets.java \
                        $S/JsLiteral.java $S/WidgetPackage.java $S/WidgetRules.java $S/WidgetCatalog.java $S/WidgetStore.java $S/WidgetProvider.java $S/WidgetApi.java $S/WidgetClimate.java test/ClimateCheck.java
     run CustomKeysCheck $S/CustomKeys.java $S/SamsungProto.java $S/WebOsProto.java test/CustomKeysCheck.java
+    run DiscoveryCheck $S/CastBook.java test/DiscoveryCheck.java
     run HostInputCheck $S/HostInput.java test/HostInputCheck.java
     run IrCheck        $S/IrProto.java test/IrCheck.java
     run KeysCheck      $S/WebOsProto.java $S/KeyFile.java $S/KeyBook.java $S/KeyBox.java test/KeysCheck.java
@@ -52,4 +53,4 @@ S=src/app/fling
 } | tee "$out/result.txt"
 
 awk '/^CHECKS/ { n++; total += $3; if ($4 != "0") bad++ }
-     END { printf "android checks: %d programs, %d checks, %d with failures\n", n, total, bad; exit (n == 23 && bad == 0) ? 0 : 1 }' "$out/result.txt"
+     END { printf "android checks: %d programs, %d checks, %d with failures\n", n, total, bad; exit (n == 24 && bad == 0) ? 0 : 1 }' "$out/result.txt"
