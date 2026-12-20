@@ -17,7 +17,8 @@ F = None          # the fling_app module (bind)
 
 TARGET_H, TARGET_HOT_H = 24, 40
 TARGET_MS, OPEN_MS, FLY_MS = 120, 170, 180
-LIFT = 1.035
+SMALL, SMALL_W = 0.6, 220           # the lifted card: this much of its size, at most this wide
+BESIDE = QPointF(16, 18)            # beside the mouse, down and right: what is under it stays in sight
 MAX_H = 16777215
 
 PHRASES = [
@@ -149,17 +150,19 @@ class Ghost(QWidget):
         self.k = 1.0
         dpr = pm.devicePixelRatio() or 1.0
         self.w0, self.h0 = pm.width() / dpr, pm.height() / dpr
-        self.resize(round(self.w0 * LIFT) + 2 * self.M, round(self.h0 * LIFT) + 2 * self.M)
+        self.small = min(SMALL, SMALL_W / self.w0) if self.w0 > 0 else SMALL
+        self.resize(round(self.w0) + 2 * self.M, round(self.h0) + 2 * self.M)
 
     def card_rect(self) -> QRectF:
-        w, h = self.w0 * self.k, self.h0 * self.k
-        return QRectF((self.width() - w) / 2, (self.height() - h) / 2, w, h)
+        return QRectF(self.M, self.M, self.w0 * self.k, self.h0 * self.k)
+
+    def top_left(self) -> QPointF:
+        return QPointF(self.pos()) + QPointF(self.M, self.M)
 
     def place(self, card_top_left: QPointF, k: float):
-        """The card's picture with its top-left corner (scaled about its centre) at that point."""
+        """The card's picture, `k` of its size, with its top-left corner at that point."""
         self.k = k
-        c = QPointF(card_top_left.x() + self.w0 / 2, card_top_left.y() + self.h0 / 2)
-        self.move(round(c.x() - self.width() / 2), round(c.y() - self.height() / 2))
+        self.move(round(card_top_left.x()) - self.M, round(card_top_left.y()) - self.M)
         self.update()
 
     def paintEvent(self, e):
@@ -167,7 +170,7 @@ class Ghost(QWidget):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         r = self.card_rect()
-        lift = (self.k - 1) / (LIFT - 1) if LIFT > 1 else 1
+        lift = max(0.0, min(1.0, (1 - self.k) / (1 - self.small))) if self.small < 1 else 1.0
         p.setPen(Qt.PenStyle.NoPen)
         for i in range(10):                              # a soft shadow, a little below
             g = 2 + i * 1.8
@@ -176,7 +179,7 @@ class Ghost(QWidget):
             p.drawRoundedRect(r.adjusted(-g, -g + 6, g, g + 6), F.CARD_R + g, F.CARD_R + g)
         clip = QPainterPath(); clip.addRoundedRect(r, F.CARD_R, F.CARD_R)
         p.setClipPath(clip)
-        p.setOpacity(0.84)
+        p.setOpacity(0.75)
         p.drawPixmap(r, self.pm, QRectF(self.pm.rect()))
         p.setClipping(False)
         p.setOpacity(1.0)
@@ -249,12 +252,12 @@ class Session(QObject):
         self.ghost = Ghost(snapshot(card))
         self.ghost.place(QPointF(g), 1.0)
         self.ghost.show()
-        self._lift = _anim(self, OPEN_MS, lambda v: self._at(self._gp, 1 + (LIFT - 1) * v))
-        self._k = 1.0
+        self._t = 0.0
+        self._lift = _anim(self, OPEN_MS, lambda v: self._at(self._gp, v))
         if F.motion():
             self._lift.start()
         else:
-            self._k = LIFT
+            self._t = 1.0
         self._h0 = card.height()
         self._collapse = F.Tween(card, lambda v: card.setMaximumHeight(max(0, round(v))), self._h0, OPEN_MS)
         self._collapse.to(0)
@@ -336,11 +339,13 @@ class Session(QObject):
         return None
 
     # --- the mouse
-    def _at(self, gp, k=None):
+    def _at(self, gp, t=None):
+        """From where it was taken (t = 0) to small, beside the mouse (t = 1)."""
         self._gp = gp
-        if k is not None:
-            self._k = k
-        self.ghost.place(QPointF(gp) - self.off, self._k)
+        if t is not None:
+            self._t = t
+        t, gp = self._t, QPointF(gp)
+        self.ghost.place((gp - self.off) * (1 - t) + (gp + BESIDE) * t, 1 + (self.ghost.small - 1) * t)
 
     def move(self, gp: QPoint):
         if self.done:
@@ -380,7 +385,7 @@ class Session(QObject):
             self.cancel()
             return
         to = QRect(t.mapToGlobal(QPoint(0, 0)), t.size())
-        self._fly(QPointF(to.topLeft()), lambda: self._commit(t))
+        self._fly(QPointF(to.topLeft()), lambda: self._commit(t), min(1.0, to.width() / max(1.0, self.ghost.w0)))
 
     def cancel(self):
         if self.done:
@@ -389,17 +394,15 @@ class Session(QObject):
         self._collapse.to(self._h0)
         self._fly(QPointF(self.src.topLeft()), lambda: self._end())
 
-    def _fly(self, to: QPointF, then):
+    def _fly(self, to: QPointF, then, k1=1.0):
         self.done = True
         self._lift.stop()
         QApplication.instance().removeEventFilter(self)
-        frm = QPointF(self.ghost.pos()) + QPointF(self.ghost.width() / 2, self.ghost.height() / 2) \
-            - QPointF(self.ghost.w0 / 2, self.ghost.h0 / 2)
-        k0 = self._k
+        frm, k0 = self.ghost.top_left(), self.ghost.k
         if not F.motion():
             then()
             return
-        a = _anim(self, FLY_MS, lambda v: self.ghost.place(frm + (to - frm) * v, k0 + (1 - k0) * v), then)
+        a = _anim(self, FLY_MS, lambda v: self.ghost.place(frm + (to - frm) * v, k0 + (k1 - k0) * v), then)
         self._fly_anim = a
         a.start()
 
