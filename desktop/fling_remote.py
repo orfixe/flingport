@@ -1731,16 +1731,13 @@ class AppGrid(QWidget):
 # ---- modes: arrows · touchpad · numbers · media
 
 def _text_key(text, tip, on, w=None, h=26):
-    """A rounded key with a word on it (the Pill look without an icon)."""
-    b = F.TonalButton(6, "padding:0 8px;")
-    b.setText(text)
+    """A key with a word on it, in the keys' look (the Pill without an icon)."""
+    b = F.KeyPill(text, "padding:0 8px;")
     b.setToolTip(tip or "")
     b.setFont(F.font(11))
     b.setFixedHeight(h)
     if w:
         b.setFixedWidth(w)
-    b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-    b.setCursor(Qt.CursorShape.PointingHandCursor)
     b.clicked.connect(on)
     return b
 

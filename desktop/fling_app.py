@@ -6053,13 +6053,107 @@ def key_path(r: QRectF) -> QPainterPath:
         path.addPolygon(QPolygonF(pts))
         path.closeSubpath()
         path.translate(r.center())
-    elif shape == "squircle":
-        path.addRoundedRect(r, m * .34, m * .34)
-    elif shape == "square":
-        path.addRoundedRect(r, m * .14, m * .14)
     else:
-        path.addRoundedRect(r, m / 2, m / 2)
+        path.addRoundedRect(r, key_radius(m), key_radius(m))
     return path
+
+
+def key_radius(h: float) -> float:
+    """The corner radius of a key `h` px high in T.key_shape (for a style sheet beside the keys)."""
+    return h * {"squircle": .34, "square": .14}.get(T.key_shape, .5)
+
+
+def key_line(acc: bool = False) -> float:
+    """The outline's width in T.key_style: contrast draws a firm 2 px edge, glass a hairline."""
+    st = T.key_style
+    return 2.0 if st == "contrast" else 1.0 if st == "glass" else 2.5 if acc else 1.5
+
+
+def key_colors(acc: bool = False, quiet: bool = False):
+    """A key's colours at rest in T.key_style: (fill, text, hover fill, pressed fill, pressed text,
+    outline or None). `quiet`: an arrow on the pad's ring, which the ring itself already marks
+    (filled / soft / contrast keep it flat there, so OK stands out)."""
+    st, clear, line = T.key_style, QColor(0, 0, 0, 0), None
+    down, on_down = T.primary, T.on_primary
+    if st == "filled" and not (quiet and not acc):
+        bg, fg = T.primary, T.on_primary
+        hv, down = Theme.mix(bg, fg, 0.12), Theme.mix(bg, fg, 0.28)
+    elif st == "ghost" and acc:
+        bg, fg, hv = T.tonal, T.primary, T.tonal_hover
+    elif st in ("outline", "ghost"):
+        bg, fg = clear, (T.primary if acc else T.fg)
+        hv = T.fg_a(0.08) if st == "outline" else T.tonal
+        if st == "outline":
+            line = T.primary if acc else T.outline
+    elif st == "soft":
+        if acc:
+            bg, fg = T.primary_container, T.on_primary_container
+        elif quiet:
+            bg, fg = clear, T.fg
+        else:
+            bg, fg = soft_fill(), T.fg
+        hv = Theme.mix(bg, fg, 0.08) if bg.alpha() else T.fg_a(0.08)
+    elif st == "glass":
+        if acc:
+            bg, fg, line = T.acc_a(0.24), T.fg, T.acc_a(0.6)
+        else:
+            bg, fg, line = glass_fill(), T.fg, T.fg_a(0.16 if T.dark else 0.13)
+        hv = _lerp(bg, T.fg_a(0.16), 0.6) if T.dark else _lerp(bg, QColor(255, 255, 255, 235), 0.7)
+    elif st == "contrast":
+        down, on_down = T.fg, T.bg
+        if acc:
+            bg, fg = T.fg, T.bg
+            hv, down, on_down = Theme.mix(T.fg, T.bg, 0.18), T.primary, T.on_primary
+        else:
+            bg, fg = (clear if quiet else T.bg), T.fg
+            line = None if quiet else T.fg
+            hv = Theme.mix(T.bg, T.fg, 0.16)
+    else:
+        bg, fg = (T.primary_container, T.on_primary_container) if acc else (T.tonal, T.on_tonal)
+        hv = Theme.mix(bg, fg, 0.10) if acc else T.tonal_hover
+    return bg, fg, hv, down, on_down, line
+
+
+def soft_fill() -> QColor:
+    """Soft keys stand a little above the window: a shade lighter than it (white in the light theme)."""
+    return Theme.mix(T.surface2, QColor("white"), 0.05) if T.dark else Theme.mix(T.bg, QColor("white"), 0.85)
+
+
+def glass_fill() -> QColor:
+    return QColor(255, 255, 255, 20) if T.dark else QColor(255, 255, 255, 150)
+
+
+def paint_body(p: QPainter, r: QRectF, bg: QColor, line: QColor | None, lw: float = 1.5, prs: float = 0.0,
+               st: str | None = None):
+    """A key's (or the pad ring's) body in `r`, T.key_shape, with what its style adds: soft
+    stands on a soft shadow that goes as it is pressed in, glass has light on its top half."""
+    st = st or T.key_style
+    filled = bg.alpha() > 0
+    if st == "soft" and filled:
+        r = r.adjusted(1, 0.5, -1, -2.5)                 # room for the shadow inside the widget
+        p.setPen(Qt.PenStyle.NoPen)
+        k = (1.8 if T.dark else 1.0) * (1 - prs)
+        for dy, grow, a in ((2.2, 1.2, 0.05), (1.5, 0.6, 0.08), (0.8, 0.0, 0.12)):
+            if k > 0:
+                p.setBrush(QColor(0, 0, 0, round(255 * min(1.0, a * k))))
+                p.drawPath(key_path(r.adjusted(-grow, -grow + dy, grow, grow + dy)))
+    if line is not None and line.alpha() > 0:
+        r = r.adjusted(lw / 2, lw / 2, -lw / 2, -lw / 2)
+    path = key_path(r)
+    p.setPen(QPen(line, lw) if line is not None and line.alpha() > 0 else Qt.PenStyle.NoPen)
+    p.setBrush(bg if filled else Qt.BrushStyle.NoBrush)
+    p.drawPath(path)
+    if filled and st in ("soft", "glass"):
+        g = QLinearGradient(r.topLeft(), QPointF(r.left(), r.top() + r.height() * 0.6))
+        top = (0.10 if st == "glass" else 0.07) if T.dark else (0.55 if st == "glass" else 0.8)
+        g.setColorAt(0, QColor(255, 255, 255, round(255 * top * (1 - 0.6 * prs))))
+        g.setColorAt(1, QColor(255, 255, 255, 0))
+        p.setPen(QPen(g, 1.0)); p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(key_path(r.adjusted(0.5, 0.5, -0.5, -0.5)))     # a lit top edge
+        if st == "glass":
+            g.setColorAt(0, QColor(255, 255, 255, round(255 * top * 0.5)))
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(g)
+            p.drawPath(path)
 
 
 def paint_key(p: QPainter, w: QWidget, bg: QColor, line: QColor | None, prs: float = 0.0, lw: float = 1.5):
@@ -6068,12 +6162,21 @@ def paint_key(p: QPainter, w: QWidget, bg: QColor, line: QColor | None, prs: flo
     if prs > 0 and motion():
         k = 1 - 0.06 * prs
         p.translate(r.center()); p.scale(k, k); p.translate(-r.center())
-    if line is not None and line.alpha() > 0:
-        r = r.adjusted(lw / 2, lw / 2, -lw / 2, -lw / 2)
-    path = key_path(r)
-    p.setPen(QPen(line, lw) if line is not None and line.alpha() > 0 else Qt.PenStyle.NoPen)
-    p.setBrush(bg if bg.alpha() > 0 else Qt.BrushStyle.NoBrush)
-    p.drawPath(path)
+    paint_body(p, r, bg, line, lw, prs)
+
+
+def state_colors(w, bg, fg, hv, down, on_down, line):
+    """The key's rest colours moved to hover and press, as its Tint stands now."""
+    if w.isDown() or w.isChecked():
+        return down, on_down, None
+    t = w._tint
+    if t.hov > 0 and w.isEnabled():
+        bg = _lerp(bg, hv, t.hov)
+    if t.prs > 0:
+        bg, fg = _lerp(bg, down, t.prs), _lerp(fg, on_down, t.prs)
+        if line is not None:
+            line = _lerp(line, QColor(0, 0, 0, 0), t.prs)
+    return bg, fg, line
 
 
 class KeyButton(QPushButton):
@@ -6124,33 +6227,7 @@ class KeyButton(QPushButton):
 
     def colors(self) -> tuple[QColor, QColor, QColor | None]:
         """(fill, text, outline) for the key's state right now, in T.key_style."""
-        st, acc = T.key_style, self.accented
-        clear = QColor(0, 0, 0, 0)
-        line = None
-        if st == "filled" and (acc or not isinstance(self.parent(), DPadRing)):   # arrows: tonal, OK stands out
-            bg, fg = T.primary, T.on_primary
-            hv, down = Theme.mix(bg, fg, 0.12), Theme.mix(bg, fg, 0.28)
-        elif st == "ghost" and acc:
-            bg, fg, hv, down = T.tonal, T.primary, T.tonal_hover, T.primary
-        elif st in ("outline", "ghost"):
-            bg, fg = clear, (T.primary if acc else T.fg)
-            hv, down = (T.fg_a(0.08) if st == "outline" else T.tonal), T.primary
-            if st == "outline":
-                line = T.primary if acc else T.outline
-        else:
-            bg, fg = (T.primary_container, T.on_primary_container) if acc else (T.tonal, T.on_tonal)
-            hv, down = (Theme.mix(bg, fg, 0.10) if acc else T.tonal_hover), T.primary
-        on_down = T.on_primary
-        if self.isDown() or self.isChecked():
-            return down, on_down, None
-        t = self._tint
-        if t.hov > 0 and self.isEnabled():
-            bg = _lerp(bg, hv, t.hov)
-        if t.prs > 0:
-            bg, fg = _lerp(bg, down, t.prs), _lerp(fg, on_down, t.prs)
-            if line is not None:
-                line = _lerp(line, clear, t.prs)
-        return bg, fg, line
+        return state_colors(self, *key_colors(self.accented, isinstance(self.parent(), DPadRing)))
 
     def setDown(self, down):
         super().setDown(down)
@@ -6162,7 +6239,7 @@ class KeyButton(QPushButton):
         if not self.isEnabled():
             p.setOpacity(0.45)
         bg, fg, line = self.colors()
-        paint_key(p, self, bg, line, self._tint.prs, 2.5 if self.accented else 1.5)
+        paint_key(p, self, bg, line, self._tint.prs, key_line(self.accented))
         ic = self.icon()
         if not ic.isNull():
             sz = self.iconSize()
@@ -6187,14 +6264,18 @@ class PowerKey(KeyButton):
         if self.isDown():
             return self.RED, QColor("white"), None
         st, h = T.key_style, self._tint.hov               # hover eased, like its neighbours
+        red = lambda a: QColor(self.RED.red(), self.RED.green(), self.RED.blue(), round(255 * a))
         if st == "filled":
             return Theme.mix(self.RED, Theme.mix(self.RED, QColor("white"), 0.12), h), QColor("white"), None
-        bg = QColor(self.RED)
+        if st == "soft":
+            return _lerp(soft_fill(), Theme.mix(soft_fill(), self.RED, 0.14), h), self.RED, None
+        if st == "glass":
+            return red(0.12 + 0.10 * h), self.RED, red(0.5)
+        if st == "contrast":
+            return _lerp(T.bg, red(0.22), h), self.RED, self.RED
         if st == "tonal":
-            bg.setAlphaF(0.16 + 0.10 * h)
-        else:
-            bg.setAlphaF(0.12 * h)
-        return bg, self.RED, (self.RED if st == "outline" else None)
+            return red(0.16 + 0.10 * h), self.RED, None
+        return red(0.12 * h), self.RED, (self.RED if st == "outline" else None)
 
 
 class WideKey(KeyButton):
@@ -6218,7 +6299,7 @@ class WideKey(KeyButton):
         if not self.isEnabled():
             p.setOpacity(0.45)
         bg, fg, line = self.colors()
-        paint_key(p, self, bg, line, self._tint.prs)
+        paint_key(p, self, bg, line, self._tint.prs, key_line())
         p.setFont(self.font())
         sz = self.iconSize()
         tw = p.fontMetrics().horizontalAdvance(self.text())
@@ -6302,12 +6383,17 @@ class DPadRing(QWidget):
         if st == "ghost":
             return
         r = QRectF(self.rect())
+        clear = QColor(0, 0, 0, 0)
         if st == "outline":
-            p.setPen(QPen(T.outline, 1.5)); p.setBrush(Qt.BrushStyle.NoBrush)
-            r = r.adjusted(.75, .75, -.75, -.75)
+            paint_body(p, r, clear, T.outline, 1.5)
+        elif st == "contrast":
+            paint_body(p, r, clear, T.fg, 2.0)
+        elif st == "glass":
+            paint_body(p, r, T.fg_a(0.04) if T.dark else QColor(255, 255, 255, 90), T.fg_a(0.10), 1.0)
+        elif st == "soft":
+            paint_body(p, r, soft_fill(), None)
         else:
-            p.setPen(Qt.PenStyle.NoPen); p.setBrush(T.surface1)
-        p.drawPath(key_path(r))
+            paint_body(p, r, T.surface1, None, st="tonal")
 
 
 def build_dpad(key):
@@ -6350,19 +6436,52 @@ def key_bar(*keys):
     return w
 
 
-class Pill(TonalButton):
-    def __init__(self, glyph_name, text, on, repeat=False):
-        super().__init__(8)
+class KeyPill(TonalButton):
+    """A key with a word (and an icon) on it, in the keys' look (T.key_style, T.key_shape) like
+    Back and Home: the volume keys, Keyboard, the remote's word keys. A capsule when the keys are
+    round. A style sheet of the caller's own (the red microphone) still draws instead."""
+    def __init__(self, text="", pad="padding:0 10px;"):
+        super().__init__(8, pad)
         self.setText(text)
-        icons = glyph(glyph_name, 14, T.on_tonal), glyph(glyph_name, 14, T.on_primary)
-        self.setIcon(icons[0])
-        self.pressed.connect(lambda: self.setIcon(icons[1]))     # the icon follows the text colour
-        self.released.connect(lambda: self.setIcon(icons[0]))
-        self.setIconSize(QSize(13, 13))
-        self.setFont(font(11))
-        self.setFixedHeight(25)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def paintEvent(self, e):
+        if not self._own:
+            return QPushButton.paintEvent(self, e)
+        bg, fg, line = state_colors(self, *key_colors(self.accent))
+        if not self.isEnabled():
+            fg = QColor(fg); fg.setAlphaF(fg.alphaF() * 0.4)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.save()
+        paint_key(p, self, bg, line, self._tint.prs, key_line(self.accent))
+        p.restore()
+        opt = QStyleOptionButton()
+        self.initStyleOption(opt)
+        opt.palette.setColor(QPalette.ColorRole.ButtonText, fg)
+        if not opt.icon.isNull():
+            sz = opt.iconSize
+            opt.icon = QIcon(tinted(opt.icon, sz.width(), sz.height(), fg, self.devicePixelRatioF()))
+        self.style().drawControl(QStyle.ControlElement.CE_PushButton, opt, p, self)
+        if self.hasFocus() and opt.state & QStyle.StateFlag.State_KeyboardFocusChange:
+            p.setPen(QPen(T.accent, 1.5)); p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPath(key_path(QRectF(self.rect()).adjusted(1, 1, -1, -1)))
+        p.end()
+
+    def hideEvent(self, e):
+        if self.isDown():                    # hidden while held: no release comes, the repeat went on
+            self.setDown(False)
+        super().hideEvent(e)
+
+
+class Pill(KeyPill):
+    def __init__(self, glyph_name, text, on, repeat=False):
+        super().__init__(text)
+        self.setIcon(glyph(glyph_name, 16, T.on_tonal))      # repainted in the key's text colour
+        self.setIconSize(QSize(15, 15))
+        self.setFont(font(11))
+        self.setFixedHeight(26)
         if repeat:
             self.setAutoRepeat(True)
             self.setAutoRepeatDelay(350)
@@ -6370,13 +6489,6 @@ class Pill(TonalButton):
             self.pressed.connect(on)
         else:
             self.clicked.connect(on)
-        self._icons = icons
-
-    def hideEvent(self, e):
-        if self.isDown():
-            self.setDown(False)
-            self.setIcon(self._icons[0])
-        super().hideEvent(e)
 
 
 class Chip(TonalButton):
@@ -10177,7 +10289,8 @@ class Panel(QWidget):
                 self._mic_on = on
                 bg = QColor(T.red); bg.setAlphaF(0.15)
                 if on:
-                    self.mic.setStyleSheet(f"QPushButton{{border:none;border-radius:8px;color:{Theme.css(T.red)};"
+                    self.mic.setStyleSheet(f"QPushButton{{border:none;border-radius:{key_radius(self.mic.height()):.0f}px;"
+                                           f"color:{Theme.css(T.red)};"
                                            f"background:{Theme.css(bg)}}}")
                 else:
                     self.mic.set_accent(False)           # back to the painted tonal pill
