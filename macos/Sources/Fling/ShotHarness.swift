@@ -17,6 +17,16 @@ enum ShotHarness {
         let suffix = (Lang.isRussian ? "ru" : "en") + (dark ? "" : "-light")
         let ru = Lang.isRussian
 
+        // port: the first run only where asked for (FLING_SHOT_FIRSTRUN=welcome|tv|pair|tour0|tour1|tour2)
+        FirstRunCenter.shared.step = {
+            switch ProcessInfo.processInfo.environment["FLING_SHOT_FIRSTRUN"] {
+            case "welcome": return .welcome
+            case "tv": return .chooseTV
+            case "pair": return .pair
+            case let s? where s.hasPrefix("tour"): return .tour(Int(s.dropFirst(4)) ?? 0)
+            default: return nil
+            }
+        }()
         let state = PreviewHarness.makeState {
             $0.devices = [DeviceInfo(ip: "192.0.2.20", name: ru ? "Гостиная" : "Living room", model: "Mi TV Stick 4K"),
                           DeviceInfo(ip: "192.0.2.30", name: "Samsung Q80 (55)", model: "QE55Q80")]

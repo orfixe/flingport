@@ -36,6 +36,7 @@ struct PanelHeader: View {
                 Divider()
                 Button(tr("Connection…")) { ConnectWindowController.shared.show(state: state) }
                 Button(tr("Tools…")) { ToolsWindowController.shared.show(state: state) }
+                Button(tr("Take the tour again")) { FirstRunCenter.shared.replay() }
                 Divider()
                 Button(tr("Quit Flingport")) { NSApp.terminate(nil) }
             } label: {
@@ -43,16 +44,12 @@ struct PanelHeader: View {
             }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             .help(tr("More"))
-            // port: the second window beside the remote (tabs, what plays, widgets), shown or hidden (kept)
-            // port: while hidden, lit when something plays — it is in there (PC: "Show what plays on the TV")
-            let playing = state.panel == .casting || adb.nowPlaying.isLive
-            Button { column.hidden.toggle() } label: {
-                Image(systemName: column.hidden ? "sidebar.right" : "sidebar.squares.right").font(.system(size: 13))
-                    .foregroundStyle(column.hidden && playing ? Color.accentColor : Color.primary)
-            }
-            .buttonStyle(.borderless)
-            .help(tr(!column.hidden ? "Hide the side window" : playing ? "Show what plays on the TV" : "Show the side window"))
+            // port: the second window beside the remote (tabs, what plays, widgets), shown or hidden (kept).
+            // A tonal pill with its name, so it doesn't pass for one of the icons: what it hides is there.
+            SideWindowPill(column: column, playing: state.panel == .casting || adb.nowPlaying.isLive)
+                .tourSpot(.side)
             icon("gearshape", "Settings…") { PortServices.shared.openSettings() }
+                .tourSpot(.settings)
         }
         .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 4)
     }
@@ -100,5 +97,43 @@ private struct ConnectView: View {
         }
         .padding(.vertical, 8)
         .frame(width: 360)
+    }
+}
+
+/// Port (as the PC): the second window's button in the panel's header — an icon and "Side" in
+/// the accent's tint; filled while the window is open; hidden while something plays: the tint
+/// a little stronger and a dot.
+struct SideWindowPill: View {
+    @ObservedObject var column: WidgetColumn
+    let playing: Bool
+    @State private var hovering = false
+
+    var body: some View {
+        let open = !column.hidden
+        let badge = !open && playing
+        Button { column.hidden.toggle() } label: {
+            HStack(spacing: 4) {
+                Image(systemName: open ? "sidebar.squares.right" : "sidebar.right").font(.system(size: 11, weight: .semibold))
+                Text(tr("Side")).font(.system(size: 11, weight: .semibold)).lineLimit(1).fixedSize()
+            }
+            .foregroundStyle(open ? Color.white : Color.accentColor)
+            .padding(.horizontal, 8).frame(height: 21)
+            .background(Capsule().fill(open ? Color.accentColor
+                                            : Color.accentColor.opacity(badge ? 0.26 : (hovering ? 0.2 : 0.13))))
+            .overlay(alignment: .topTrailing) {
+                if badge {
+                    Circle().fill(Color.accentColor)
+                        .frame(width: 7, height: 7)
+                        .overlay(Circle().strokeBorder(Color(nsColor: .windowBackgroundColor), lineWidth: 1.5))
+                        .offset(x: 2, y: -2)
+                }
+            }
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.15), value: open)
+        .help(tr(open ? "Hide the side window" : playing ? "Show what plays on the TV" : "Show the side window"))
+        .accessibilityLabel(tr(open ? "Hide the side window" : playing ? "Show what plays on the TV" : "Show the side window"))
     }
 }
