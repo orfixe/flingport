@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- SPDX-License-Identifier: MIT -->
+<component type="desktop-application">
+  <id>io.github.orfixe.flingport</id>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Flingport</name>
+  <summary>Cast to Chromecast / Google TV and control the TV</summary>
+  <summary xml:lang="ru">Трансляция на Chromecast / Google TV и пульт телевизора</summary>
+  <description>
+    <p>
+      A tray app that sends links, files and browser tabs to a Chromecast or Google TV and works as
+      the TV's remote: keys, text input, volume, the TV's apps, and a live picture of the TV screen
+      over ADB. A port of Fling by Damion Rashford and Tatiana, with their permission.
+    </p>
+  </description>
+  <launchable type="desktop-id">flingport.desktop</launchable>
+  <url type="homepage">https://github.com/orfixe/flingport</url>
+  <url type="bugtracker">https://github.com/orfixe/flingport/issues</url>
+  <developer id="io.github.orfixe">
+    <name>orfixe and the Fling port contributors</name>
+  </developer>
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/orfixe/flingport/main/docs/screenshots/hero.png</image>
+    </screenshot>
+  </screenshots>
+  <content_rating type="oars-1.1"/>
+  <provides>
+    <binary>flingport</binary>
+  </provides>
+</component>
