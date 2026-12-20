@@ -4,6 +4,7 @@ by IP that the search doesn't see, a check of one kind that fails. No TV and no 
 Run: python -m unittest discover -s desktop/tests"""
 import os
 import sys
+import threading
 import unittest
 from unittest import mock
 
@@ -99,6 +100,31 @@ class TalksBack(unittest.TestCase):
         self.assertTrue(NT.talks_back("127.0.0.1", (self.serve(b"HTTP/1.0 404 x\r\n\r\n"),), wait=2))
         self.assertFalse(NT.talks_back("127.0.0.1", (self.serve(None),), wait=0.5))
 
+    def test_adbd_answers_its_own_hello(self):
+        """adbd says nothing to a GET; to an ADB CNXN it answers AUTH (no key: no prompt on the TV)."""
+        import socket
+        import threading
+        srv = socket.socket()
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(1)
+        self.addCleanup(srv.close)
+        got = []
+
+        def adbd():
+            c, _ = srv.accept()
+            with c:
+                c.settimeout(3)
+                data = c.recv(64)
+                got.append(data)
+                if data[:4] == b"CNXN" and len(data) >= 24:
+                    c.sendall(b"AUTH" + b"\0" * 20)
+                else:
+                    threading.Event().wait(1.5)
+        threading.Thread(target=adbd, daemon=True).start()
+        with mock.patch.object(NT, "ADB_PORT", srv.getsockname()[1]):
+            self.assertTrue(NT.talks_back("127.0.0.1", (srv.getsockname()[1],), wait=2))
+        self.assertEqual(got[0], NT.adb_hello())
+
     def test_closed_ports(self):
         import socket
         s = socket.socket()
@@ -118,7 +144,7 @@ class AddByIp(Base):
                 mock.patch.object(NT, "arp_nudge", lambda ip, *a, **k: found.get("arp", False)), \
                 mock.patch.object(NT, "talks_back", lambda ip, *a, **k: found.get("talks", False)), \
                 mock.patch.object(A.P, "IS_WIN", found.get("win", A.P.IS_WIN)), \
-                mock.patch.object(NT, "local_ipv4", lambda: ["192.0.2.200"]), \
+                mock.patch.object(NT, "local_ipv4", self._mine), \
                 mock.patch("urllib.request.urlopen", side_effect=OSError("no description")):
             s.last_error = None
             ip = s.add_device_ip(typed)
@@ -133,10 +159,20 @@ class AddByIp(Base):
         self.assertEqual(s.device["ip"], "192.0.2.40")
         self.assertTrue(s.device["manual"])
 
+    def _mine(self):
+        self.asked_on.append(threading.current_thread() is threading.main_thread())
+        return ["192.0.2.200"]
+
+    def setUp(self):
+        super().setUp()
+        self.asked_on = []
+
     def test_this_computers_own_address(self):
         s = self.state()
-        self.assertIsNone(self.add(s, "192.0.2.200"))
-        self.assertIn("самого компьютера", s.last_error)
+        self.assertEqual(self.add(s, "192.0.2.200"), "192.0.2.200")    # checked off the UI thread …
+        self.assertIn("самого компьютера", s.last_error)                # … and said when known
+        self.assertEqual(self.asked_on, [False])                         # gethostbyname_ex can hang on DNS
+        self.assertFalse(any(d["ip"] == "192.0.2.200" for d in s.devices))
 
     def test_a_box_with_only_the_remote(self):
         """An Android TV box without Cast built in: its remote port answers, 8009 doesn't."""

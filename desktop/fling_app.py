@@ -2799,7 +2799,7 @@ class State(QObject):
             return k
         ports = self.caps.get(d["ip"], ())
         if (6466 in ports or 6467 in ports or 5555 in ports or self.atv.paired(d["ip"])
-                or d["ip"] in (self.conf.get("atv_seen") or ())):
+                or d["ip"] in self._atv_seen()):
             return "androidtv"
         model = f"{d.get('model') or ''} {d.get('name') or ''}".lower()
         if any(w in model for w in self._ATV_WORDS):
@@ -2879,14 +2879,15 @@ class State(QObject):
 
     @staticmethod
     def _talk_back(conns, port_of, wait=None):
-        """The ports whose TV said something back to a small HTTP request: an HTTP port answers
-        it, a TLS one answers with an alert. Behind a VPN's TUN a connection alone proves
-        nothing (fling_nettv.tunnelled); an off TV says nothing, and the tunnel only closes."""
+        """The ports whose TV said something back to a small request: an HTTP port answers a
+        GET, a TLS one answers it with an alert, adbd (5555) answers an ADB hello. Behind a VPN's
+        TUN a connection alone proves nothing (fling_nettv.tunnelled); an off TV says nothing,
+        and the tunnel only closes. What is sent: fling_nettv.hello."""
         import select
         heard, waiting = set(), []
         for c in conns:
             try:
-                c.send(b"GET / HTTP/1.0\r\n\r\n")
+                c.send(SV.NT.hello(port_of[c]))
                 waiting.append(c)
             except OSError:
                 pass
@@ -2969,11 +2970,17 @@ class State(QObject):
                 QTimer.singleShot(RECHECK_MS, lambda: self.check_online(force=True))
         self.bg(work, done)
 
+    def _atv_seen(self) -> list[str]:
+        """conf["atv_seen"] as a list of addresses, whatever a damaged fling.json holds: a string
+        would match by substring ("192.0.2.3" in "192.0.2.30") and be remembered char by char."""
+        got = self.conf.get("atv_seen")
+        return [ip for ip in got if isinstance(ip, str) and ip] if isinstance(got, list) else []
+
     def _remember_atv(self, caps):
         """A Cast device whose Android TV remote or ADB answered once is an Android TV from then on:
         a Chromecast with Google TV that is off stays with its remote instead of looking like a
         plain Chromecast until the next check."""
-        seen = [ip for ip in (self.conf.get("atv_seen") or []) if isinstance(ip, str)]
+        seen = self._atv_seen()
         new = [ip for ip, ports in caps.items() if ip not in seen and {6466, 6467, 5555} & set(ports)]
         if new:
             self.conf["atv_seen"] = (seen + new)[-64:]
@@ -3051,13 +3058,12 @@ class State(QObject):
             if not ip:
                 self._set(last_error=why)
                 return None
-            if ip in SV.NT.local_ipv4():
-                self._set(last_error="Это адрес самого компьютера, а не телевизора. IP телевизора — на ТВ: Настройки → Сеть.")
-                return None
 
         def work():
             if via == "tailscale":
                 return TS.probe_tv(ip, name)
+            if ip in SV.NT.local_ipv4():               # a host-name lookup: may take seconds, never on the UI thread
+                raise RuntimeError("Это адрес самого компьютера, а не телевизора. IP телевизора — на ТВ: Настройки → Сеть.")
             # a VPN in TUN mode accepts every connection itself: without the TV's own answer to the
             # home network's question, every check below said "yes", and a Chromecast named by its
             # address was added where there was nothing
@@ -3073,7 +3079,7 @@ class State(QObject):
             own = dict(own, kind="samsung") if own else SV.NT.identify(ip)   # … or an LG, Roku, Philips, Panasonic, Kodi, DLNA
             if own:
                 return dict(own, manual=True)
-            if tun and not SV.NT.talks_back(ip, (8009, 8008, 6466)):
+            if tun and not SV.NT.talks_back(ip, (8009, 8008, 6466, 5555)):   # a box with ADB only too
                 raise vpn
             # Cast (8009), or only the Android TV remote (6466) / ADB (5555): a box without Cast
             # built in is still driven by the remote, and was refused as "port 8009 closed"
