@@ -10917,21 +10917,59 @@ _STEP_WORD = {"ok": "Готово", "run": "Идёт…", "need": "Ждёт ва
               "off": "Не сделано", "skip": "Не нужно"}
 
 
+def paint_check(p: QPainter, r: QRectF, color: QColor, width: float, k: float = 1.0) -> None:
+    """The check mark of the Settings icons ("check"), drawn up to `k` of its length: a stroke
+    that writes itself in when a step becomes done."""
+    if k <= 0:
+        return
+    pts = [QPointF(r.x() + r.width() * fx, r.y() + r.height() * fy) for fx, fy in ((.24, .52), (.42, .7), (.76, .32))]
+    lens = [math.hypot(b.x() - a.x(), b.y() - a.y()) for a, b in zip(pts, pts[1:])]
+    left = min(1.0, k) * sum(lens)
+    pa = QPainterPath(pts[0])
+    for (a, b), n in zip(zip(pts, pts[1:]), lens):
+        if left <= 0:
+            break
+        t = min(1.0, left / n)
+        pa.lineTo(QPointF(a.x() + (b.x() - a.x()) * t, a.y() + (b.y() - a.y()) * t))
+        left -= n
+    pen = QPen(color, width); pen.setCapStyle(Qt.PenCapStyle.RoundCap); pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    p.save(); p.setPen(pen); p.setBrush(Qt.BrushStyle.NoBrush); p.drawPath(pa); p.restore()
+
+
+def _pop(k: float) -> float:
+    """0 → 1 with a small overshoot (ease-out-back) for a mark that pops in."""
+    k = max(0.0, min(1.0, k)) - 1.0
+    return 1.0 + k * k * (2.7 * k + 1.7)
+
+
+def _settle(owner, step, ms: int) -> Tween:
+    """A linear 0…1 for the steps' marks (each part eases itself); with motion off: at 1 at once."""
+    t = Tween(owner, step, 1.0, ms)
+    t.setEasingCurve(QEasingCurve.Type.Linear)
+    return t
+
+
 class StepIcon(QWidget):
     """A step's round icon tinted by its state, with a small mark (✓ ! ✗) or a turning ring
-    (motion off: a still ring and a mark of three dots)."""
+    (motion off: a still ring and a mark of three dots). A new state cross-fades over the old
+    one, its mark pops in, and "done" writes its check in; with motion off it just stands."""
     D = 36
+    CHANGE_MS = 520
 
     def __init__(self, name: str):
         super().__init__()
-        self.name, self.st = name, "off"
+        self.name, self.st, self._was = name, "off", None
         self.setFixedSize(self.D + 4, self.D + 4)
         self._spin = MO.Beat(self, self.update)
+        self._k = _settle(self, lambda _v: self.update(), self.CHANGE_MS)
 
-    def set_state(self, st: str):
+    def set_state(self, st: str, animate: bool = True):
+        """animate=False: the state as it already was (a window that opens), no change to show."""
         if st != self.st:
-            self.st = st
+            self._was, self.st = self.st, st
             self._animate()
+            self._k.to(0.0, now=True)
+            self._k.to(1.0, now=not animate)
             self.update()
 
     def _animate(self):
@@ -10946,19 +10984,32 @@ class StepIcon(QWidget):
 
     def hideEvent(self, e):
         self._spin.stop()                               # no animation for a hidden window
+        self._k.to(1.0, now=True)
         super().hideEvent(e)
 
     def paintEvent(self, e):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        d, st = self.D, self.st
+        k = self._k.v
+        fade = min(1.0, k / 0.45)
+        if fade < 1.0 and self._was is not None:
+            p.setOpacity(1.0 - fade)
+            self._paint(p, self._was, 1.0)
+        p.setOpacity(fade if self._was is not None else 1.0)
+        self._paint(p, self.st, k)
+        p.end()
+
+    def _paint(self, p: QPainter, st: str, k: float):
+        d = self.D
         col = _step_color(st)
         disc = QRectF(1, 1, d, d)
         tint = QColor(col); tint.setAlphaF(0.08 if st in ("off", "skip") else 0.17)
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(tint); p.drawEllipse(disc)
-        k = d * 0.5
-        paint_line_icon(p, self.name, QRectF(1 + (d - k) / 2, 1 + (d - k) / 2, k, k),
+        ik = d * 0.5
+        paint_line_icon(p, self.name, QRectF(1 + (d - ik) / 2, 1 + (d - ik) / 2, ik, ik),
                         col if st not in ("off", "skip") else T.fg_a(0.62), 1.7)
+        b = 15.0
+        dot = QRectF(d + 3 - b, d + 3 - b, b, b)
         if st == "run":
             pen = QPen(col, 2.2); pen.setCapStyle(Qt.PenCapStyle.RoundCap)
             p.setPen(pen); p.setBrush(Qt.BrushStyle.NoBrush)
@@ -10967,30 +11018,69 @@ class StepIcon(QWidget):
                 p.drawArc(ring, int(-(self._spin.t() / 1.1 % 1) * 360 * 16), 110 * 16)
             else:
                 p.drawEllipse(ring)
-                b = 15.0
-                dot = QRectF(d + 3 - b, d + 3 - b, b, b)
                 p.setPen(QPen(T.bg, 2)); p.setBrush(col); p.drawEllipse(dot)
                 MO.paint_dots(p, dot.center(), 3.6, 1.3, QColor("white"), self._spin.lit())
         elif st in ("ok", "need", "fail"):
-            b = 15.0
-            dot = QRectF(d + 3 - b, d + 3 - b, b, b)
-            p.setPen(QPen(T.bg, 2)); p.setBrush(col); p.drawEllipse(dot)
-            mark = {"ok": "check", "need": "exclaim", "fail": "xmark"}[st]
-            paint_line_icon(p, mark, dot.adjusted(2.6, 2.6, -2.6, -2.6), QColor("white"), 2.6)
-        p.end()
+            if st == "ok" and k < 1.0:                    # done: a green flash spreads from the disc
+                ring = QColor(col); ring.setAlphaF(0.45 * (1.0 - k))
+                g = 3.0 * min(1.0, k / 0.6)
+                p.setPen(QPen(ring, 2.0)); p.setBrush(Qt.BrushStyle.NoBrush)
+                p.drawEllipse(disc.adjusted(-g + 1, -g + 1, g - 1, g - 1))
+            sc = _pop(min(1.0, k / 0.55))
+            if sc <= 0.01:
+                return
+            c = dot.center()
+            bb = QRectF(0, 0, b * sc, b * sc); bb.moveCenter(c)
+            p.setPen(QPen(T.bg, 2)); p.setBrush(col); p.drawEllipse(bb)
+            inner = dot.adjusted(2.6, 2.6, -2.6, -2.6)
+            if st == "ok":
+                paint_check(p, inner, QColor("white"), 2.6 * inner.width() / 14,
+                            min(1.0, max(0.0, (k - 0.25) / 0.55)))
+            else:
+                p.save()
+                p.translate(c); p.scale(sc, sc); p.translate(-c)
+                paint_line_icon(p, {"need": "exclaim", "fail": "xmark"}[st], inner, QColor("white"), 2.6)
+                p.restore()
 
 
 class StepsBar(QWidget):
-    """The steps as short coloured segments under the title: progress at a glance."""
+    """The steps as short coloured segments under the title: progress at a glance. A segment's
+    colour blends to its new state; one that runs has a soft light passing along it (motion
+    off: it stands, plain)."""
     def __init__(self):
         super().__init__()
         self.states: list[str] = []
+        self._was: list[str] = []
         self.setFixedHeight(5)
+        self._k = _settle(self, lambda _v: self.update(), 360)
+        self._spin = MO.Beat(self, self.update)
+
+    @staticmethod
+    def _color(st: str) -> QColor:
+        return _step_color(st) if st in ("ok", "run", "need", "fail") else T.fg_a(0.12)
 
     def set_states(self, states: list[str]):
         if states != self.states:
+            self._was = self.states if len(self.states) == len(states) else list(states)
             self.states = list(states)
+            self._k.to(0.0, now=True)
+            self._k.to(1.0)
+            self._animate()
             self.update()
+
+    def _animate(self):
+        if "run" in self.states and self.isVisible():
+            self._spin.go()
+        else:
+            self._spin.stop()
+
+    def showEvent(self, e):
+        self._animate()
+        super().showEvent(e)
+
+    def hideEvent(self, e):
+        self._spin.stop()
+        super().hideEvent(e)
 
     def paintEvent(self, e):
         n = len(self.states)
@@ -11001,10 +11091,63 @@ class StepsBar(QWidget):
         p.setPen(Qt.PenStyle.NoPen)
         gap = 6.0
         w = (self.width() - gap * (n - 1)) / n
+        k = 1.0 - (1.0 - self._k.v) ** 3
         for i, st in enumerate(self.states):
-            c = _step_color(st) if st in ("ok", "run", "need", "fail") else T.fg_a(0.12)
+            new, old = self._color(st), self._color(self._was[i] if i < len(self._was) else st)
+            c = QColor(new) if k >= 1.0 else _blend(old, new, k)
+            seg = QRectF(i * (w + gap), 0, w, self.height())
             p.setBrush(c)
-            p.drawRoundedRect(QRectF(i * (w + gap), 0, w, self.height()), 2.5, 2.5)
+            p.drawRoundedRect(seg, 2.5, 2.5)
+            if st == "run" and self._spin.isActive() and self._spin.moving:
+                x = seg.x() + (self._spin.t() / 1.4 % 1) * (w + 40) - 20
+                g = QLinearGradient(x - 20, 0, x + 20, 0)
+                hi = QColor(255, 255, 255, 0)
+                g.setColorAt(0, hi); g.setColorAt(1, hi)
+                hi = QColor(255, 255, 255, 110); g.setColorAt(0.5, hi)
+                p.save(); p.setClipRect(seg); p.setBrush(g); p.drawRoundedRect(seg, 2.5, 2.5); p.restore()
+        p.end()
+
+
+def _blend(a: QColor, b: QColor, t: float) -> QColor:
+    """a → b at t, alpha too."""
+    c = Theme.mix(a, b, t)
+    c.setAlphaF(a.alphaF() + (b.alphaF() - a.alphaF()) * t)
+    return c
+
+
+class DoneMark(QWidget):
+    """A green check beside "Всё подключено": it pops in and writes itself when the last step
+    becomes done; with motion off it just stands there."""
+    S = 18
+
+    def __init__(self):
+        super().__init__()
+        self.setFixedSize(self.S + 4, self.S + 4)
+        self._k = _settle(self, lambda _v: self.update(), 560)
+        self.done = False
+        self.hide()
+
+    def set_done(self, done: bool, animate: bool = True):
+        if done == self.done:
+            return
+        self.done = done
+        self.setVisible(done)
+        if done:
+            self._k.to(0.0, now=True)
+            self._k.to(1.0, now=not animate)
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        k, s = self._k.v, self.S
+        c = QPointF(self.width() / 2, self.height() / 2)
+        sc = _pop(min(1.0, k / 0.5))
+        if sc > 0.01:
+            r = QRectF(0, 0, s * sc, s * sc); r.moveCenter(c)
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(T.green); p.drawEllipse(r)
+            box = QRectF(0, 0, s, s); box.moveCenter(c)
+            inner = box.adjusted(3.4, 3.4, -3.4, -3.4)
+            paint_check(p, inner, QColor("white"), 2.0, min(1.0, max(0.0, (k - 0.3) / 0.55)))
         p.end()
 
 
@@ -11042,6 +11185,7 @@ class StepCard(QFrame):
     """One step of Connect TV: icon, title and state, what is going on, what to press on the TV
     (numbered), an optional input, and one main action plus quiet extras."""
     MAX_EXTRAS = 3
+    FADE_MS = 240
 
     def __init__(self, icon: str, title: str):
         super().__init__()
@@ -11100,9 +11244,14 @@ class StepCard(QFrame):
                tuple((a[0], a[2] if len(a) > 2 else None) if a else None for a in acts))
         if key == self._key:
             return False
+        was = self._key[0] if self._key else None
         self._key = key
         col = _step_color(st)
-        self.icon.set_state(st)
+        self.icon.set_state(st, animate=was is not None)
+        if was is not None and was != st and self.isVisible():
+            # the new state's words come in softly where they stand (the icon cross-fades itself)
+            for w in (self.pill, self.info, self.help):
+                fade_in(w, self.FADE_MS)
         tint = QColor(col); tint.setAlphaF(0.14 if st not in ("off", "skip") else 0.08)
         self.pill.setStyleSheet(f"color:{Theme.css(col)};background:{Theme.css(tint)};"
                                 "border-radius:9px;padding:0 9px")
@@ -11184,6 +11333,8 @@ class SetupWindow(QWidget):
 
         head = QHBoxLayout(); head.setSpacing(10)
         head.addWidget(h1("Подключение ТВ"), 1)
+        self.done_mark = DoneMark()                     # pops in with "Всё подключено"
+        head.addWidget(self.done_mark, 0, Qt.AlignmentFlag.AlignBottom)
         self.progress = label("", 11.5, T.fg_a(0.55), QFont.Weight.DemiBold)
         head.addWidget(self.progress, 0, Qt.AlignmentFlag.AlignBottom)
         v.addLayout(head)
@@ -11200,6 +11351,7 @@ class SetupWindow(QWidget):
         go_row.addWidget(self.go); go_row.addStretch(1)
         v.addLayout(go_row)
         self._go_key = None
+        self._synced = False              # the first sync shows the states as they are, unanimated
 
         self.find_card = StepCard("tv", "1. Телевизор в сети")
         self.remote_card = StepCard("remote", "2. Пульт")
@@ -11415,6 +11567,8 @@ class SetupWindow(QWidget):
                                   tr("Готово {0} из {1}").format(done, len(states)))
             self.progress.setStyleSheet(f"color:{Theme.css(T.green if done == len(states) else T.fg_a(0.55))};"
                                         "background:transparent")
+            self.done_mark.set_done(done == len(states), animate=self._synced)
+            self._synced = True
             self._fit_later()
 
     def _find_view(self) -> dict:
