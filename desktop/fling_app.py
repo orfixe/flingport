@@ -3372,11 +3372,17 @@ class State(QObject):
     def _adb_key(self, code):
         """Fallback remote over ADB (KEY codes are Android key codes). First the fast way: one
         open control-only scrcpy session per TV (fling_fastkeys), a press is two small messages.
-        Until it is up (it starts on the first ADB key) the press goes as `input keyevent`."""
+        Until it is up (it starts on the first ADB key) the press goes as `input keyevent`.
+        While presses sent that way are still on their way, this one follows them the same way:
+        sent fast, it overtook them (↓ then OK right after the panel opened: OK landed first and
+        opened the item above)."""
         ip = self.ip
         fk = self._fastkeys_for(ip)
-        if fk is not None and fk.press(code):
-            return
+        if fk is not None:
+            if getattr(self, "_adb_queued", 0) > 0:
+                fk.start()                        # keeps the session coming / alive, nothing sent
+            elif fk.press(code):
+                return
         self._adb_key_slow(ip, code)
 
     def _fastkeys_for(self, ip):
