@@ -415,6 +415,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         super.onResume();
         if (blocked) return;
         if (!look.equals(lookNow())) { recreate(); return; }   // back from Settings with a new theme or language
+        if (!editLayout) {                                              // Settings → "Вид панели" changed it
+            RemoteLayout saved = RemoteLayout.parse(prefs.getString("remote_layout", null));
+            if (!saved.toString().equals(lay.toString())) useLayout(saved);
+        }
         resumed = true;
         boolean hap = prefs.getBoolean("haptics", true);
         if (dpadBox != null && (analogBuilt != prefs.getBoolean("analog_pad", false) || hap != Ui.haptics)) {
@@ -4079,7 +4083,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private boolean moveBlock(String id, int dir) {
         if (id.equals("link")) {
             lay.linkAbove = dir < 0;
-            lay.preset = "custom";
+            lay.settle();
         } else if (!lay.move(id, dir)) return false;
         applyLayout();
         View b = id.equals("link") ? linkCard : blocks.get(id);       // keep the moved block in sight
@@ -4241,7 +4245,23 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         applyLayout();
     }
 
-    private static String presetName(String id) {
+    /** A block's name, as its bar while arranging and Settings → "Вид панели" show it. */
+    static String blockName(String id) {
+        switch (id) {
+            case "apps": return L.t("Приложения");
+            case "modes": return L.t("Кнопки · Тачпад · Мышь");
+            case "pad": return L.t("Стрелки");
+            case "volume": return L.t("Громкость");
+            case "custom": return L.t("Свои кнопки");
+            case "sliders": return L.t("Ползунки громкости");
+            case "sleep": return L.t("Таймер сна");
+            case "type": return L.t("Ввод текста");
+            case "link": return L.t("Ссылка");
+            default: return id;
+        }
+    }
+
+    static String presetName(String id) {
         switch (id) {
             case "compact": return L.t("Компактный");
             case "large": return L.t("Крупные кнопки");
@@ -4273,16 +4293,16 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         }
         editPanel.addView(pr, ui.margins(Ui.lp(-1, -2), 6, 0, 6, 4));
         editPanel.addView(choiceRow(L.t("Размер кнопок"), new String[]{"S", "M", "L"}, lay.size,
-                i -> { lay.size = i; openBlock = "pad"; changed(); }));       // the arrows open: the size is seen at once
-        editPanel.addView(choiceRow(L.t("Плиток в ряд"), new String[]{L.t("Авто"), "3", "4"}, lay.cols == 0 ? 0 : lay.cols - 2,
-                i -> { lay.cols = i == 0 ? 0 : i + 2; openBlock = "apps"; changed(); }));
+                i -> { lay.setSize(i); openBlock = "pad"; changed(); }));       // the arrows open: the size is seen at once
+        editPanel.addView(choiceRow(L.t("Плиток в ряд"), new String[]{L.t("Авто"), "3", "4", "5"}, lay.cols == 0 ? 0 : lay.cols - 2,
+                i -> { lay.setCols(RemoteLayout.COLS[i]); openBlock = "apps"; changed(); }));
         TextView hint = ui.text(L.t("Тяните за точки, чтобы переставить. Нажмите на блок, чтобы открыть его."), 12, ui.fgA(0.5f), false);
         editPanel.addView(hint, ui.margins(Ui.lp(-1, -2), 10, 4, 10, 4));
     }
 
     /** An option of the layout changed by hand. */
     private void changed() {
-        lay.preset = "custom";
+        lay.settle();
         useLayout(lay);
     }
 
@@ -4453,15 +4473,17 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         liveKey.setGravity(Gravity.CENTER);
         liveKey.setSingleLine(true);
         liveKey.setMinWidth(ui.dp(48));
-        liveKey.setPadding(ui.dp(12), 0, ui.dp(12), 0);
+        liveKey.setMinHeight(ui.dp(48));
+        liveKey.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
         liveKey.setBackground(new android.graphics.drawable.InsetDrawable(ui.rippleRound(Ui.alpha(ui.red, 0.12f), 18), 0, ui.dp(6), 0, ui.dp(6)));
         liveKey.setContentDescription(L.t("Экран на телефоне"));
         liveKey.setOnClickListener(v -> openLive());
-        headerBox.addView(liveKey, ui.margins(Ui.lp(-2, ui.dp(48)), 0, 0, 2, 0));
+        headerBox.addView(liveKey, ui.margins(Ui.lp(-2, -2), 0, 0, 2, 0));
         irHide.add(liveKey);
         adbOnly.add(liveKey);
         final int in6 = ui.dp(6);                                       // 36 dp to see, 48 dp to touch
         TextView help = ui.text("?", 20, ui.onTonal, true);          // opens the "How to use" guide
+        help.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 20);           // an icon: the font size doesn't grow it out of its circle
         help.setGravity(Gravity.CENTER);
         help.setBackground(new android.graphics.drawable.InsetDrawable(ui.rippleOval(ui.tonal), in6));
         help.setContentDescription(L.t("Как пользоваться"));
