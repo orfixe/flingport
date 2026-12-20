@@ -271,5 +271,19 @@
   },
   "optAskYoutubeHint": {
     "message": "A small “Cast to the TV?” card shows on YouTube's video pages, with the device to pick. Needs access to youtube.com — the browser asks once; page addresses go only to Flingport on this computer."
+  },
+  "pickTv": {
+    "message": "No TV chosen — pick one below."
+  },
+  "embeddedVideo": {
+    "message": "Video from $HOST$ on this page",
+    "placeholders": {
+      "host": {
+        "content": "$1"
+      }
+    }
+  },
+  "noTvHint": {
+    "message": "No TV found yet — make sure it's on and on the same network, then pick “Search again” below."
   }
 }

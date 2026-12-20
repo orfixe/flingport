@@ -9,6 +9,7 @@ const t = (key, ...subs) => api.i18n.getMessage(key, subs) || key;
 
 let st = null;            // last /v1/status
 let probe = null;         // this tab's player (resume point)
+let probed = false;       // the first answer about the tab has come (until then: no "not a web page")
 let volDragging = false;
 let busyCast = false;
 
@@ -76,6 +77,7 @@ function render(s) {
   if (live) {
     if (m.image && $("art").getAttribute("src") !== m.image) $("art").src = m.image;
     if (!m.image) $("art").removeAttribute("src");
+    $("art").parentElement.hidden = !m.image;          // no picture: no empty grey box either
     $("nowTitle").textContent = m.title || t("playing");
     $("nowSub").textContent = m.subtitle || m.app || "";
     const pct = m.elapsed && m.duration ? Math.min(100, (m.elapsed / m.duration) * 100) : 0;
@@ -92,8 +94,8 @@ function render(s) {
   // this tab
   renderTab();
 
-  // volume: the Cast slider (the TV's own remote is in Flingport's panel, not here)
-  $("volRow").hidden = s.cast_volume != null ? !s.cast_volume : false;
+  // volume: the Cast slider, next to what plays (the TV's own remote is in Flingport's panel, not here)
+  $("volRow").hidden = !live || (s.cast_volume != null && !s.cast_volume);
   if (!volDragging) {
     $("volume").value = s.volume ?? 50;
     $("volVal").textContent = s.volume ?? "";
@@ -118,8 +120,12 @@ function render(s) {
 
 function renderTab() {
   const tab = probe && probe.tab;
-  $("tabTitle").textContent = tab ? (tab.title || tab.url) : t("notWebPage");
+  $("tabTitle").textContent = tab ? (tab.title || tab.url) : probed ? t("notWebPage") : "";
   $("tabHost").textContent = tab ? hostOf(tab.url) : "";
+  // the page's only player is another site's (a YouTube video in an article): that video goes
+  const emb = $("tabEmbed");
+  emb.textContent = tab && probe.embedded ? t("embeddedVideo", hostOf(probe.embedded)) : "";
+  emb.hidden = !emb.textContent;
   const btn = $("castTab");
   btn.disabled = !tab || busyCast || !(st && st.device);
   const resume = probe && probe.resume;
@@ -133,7 +139,10 @@ function renderTab() {
   start.disabled = btn.disabled;
   for (const b of $("recentList").children) b.disabled = busyCast || !(st && st.device);
   const why = $("castWhy");
-  why.textContent = !tab ? t("openVideoPage") : (st && !st.catt) ? t("needCatt") : "";
+  why.textContent = !probed ? ""
+    : !tab ? t("openVideoPage")
+    : (st && !st.device) ? (st.scanning ? t("searching") : (st.devices || []).length ? t("pickTv") : t("noTvHint"))
+    : (st && !st.catt) ? t("needCatt") : "";
   why.hidden = !why.textContent;
 }
 
@@ -274,8 +283,10 @@ $("ytOfferNo").addEventListener("click", async () => {
 
 (async () => {
   send("reportTab");
-  probe = await send("probe").catch(() => null);
+  // the app's answer first: reading the page's player may take a couple of seconds on heavy pages
+  const probing = send("probe").catch(() => null).then((p) => { probe = p; probed = true; renderTab(); });
   await tick();
+  await probing;
   loadRecent();
   setInterval(tick, 1000);
   setInterval(async () => { probe = await send("probe").catch(() => probe); renderTab(); }, 4000);
