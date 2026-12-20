@@ -11,7 +11,13 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ## [Unreleased]
 
 ### Added
+- macOS: this Mac as a gateway to the TV over Tailscale (Remote access window): away from home a phone or laptop adds the TV by the Mac's Tailscale address and gets the remote, ADB and Cast without Tailscale on the TV. Listens on the tailnet address only, lets in tailnet devices only; off by default.
+- macOS: power, pause and mute as a row of icons at the top of the menu bar icon's menu, as in the PC's tray menu.
 - Linux: the panel's ⋯ menu has the system-wide TV keys of Windows — remote keys in any app (Ctrl+Alt+Shift with arrows, Enter, Backspace, Home, Page Up/Down, Space, End), the keyboard's media keys and its volume keys — through the desktop's GlobalShortcuts portal (KDE Plasma 6, GNOME 48+). All three are off out of the box; the desktop may ask first and lets you change the keys in its settings; held arrows and volume repeat. Without the portal (or PyGObject) the items are not shown. Tested against a mock portal only.
+
+### Fixed
+- macOS: Del while typing live on a Fire TV no longer counts as failed and stops after the first one.
+- macOS: the build stops on a key written twice in a translation table (it would crash the app at its first lookup).
 
 ## [0.13.2] - 2026-12-21
 
