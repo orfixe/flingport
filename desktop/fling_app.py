@@ -251,6 +251,18 @@ def yt_audio_track(raw, url: str) -> str | None:
         return None
     return tid if vid and vid == youtube_id(url) else None
 
+
+def yt_captions(raw, url: str) -> str | None:
+    """The captions turned on in a YouTube tab, as the extension reports them ({"lang": "ru",
+    "video": <the player's video id>}; only while captions are on) → the BCP-47 language code,
+    or None when they are off or not about the video being cast."""
+    if not isinstance(raw, dict):
+        return None
+    lang, vid = raw.get("lang"), raw.get("video")
+    if not isinstance(lang, str) or len(lang) > 24 or not re.fullmatch(r"[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}", lang):
+        return None
+    return lang if vid and vid == youtube_id(url) else None
+
 def host_of(raw: str | None) -> str:
     if not raw:
         return "—"
@@ -626,13 +638,24 @@ def yt_lounge_command(screen_id: str, command: str, params: dict, timeout: float
                params={"SID": s._sid, "gsessionid": s._gsession_id, "RID": s._rid, "VER": 8, "CVER": 1})
 
 
-def yt_send_audio_track(ip: str, vid: str, track: str, wait: float = 15.0) -> bool:
-    """Ask the YouTube app on the TV for the audio track picked in the browser tab (a dub):
-    setPlaylist carries none, so the TV starts with the video's default one. The command
-    (YouTube's own remote sends the same: setAudioTrack, videoId + audioTrackId) names the
-    video, so it goes out once the TV reports that video, or after `wait` seconds.
+def yt_tab_commands(audio_track: str | None, captions: str | None, vid: str) -> list:
+    """Lounge commands that make the TV's YouTube app play a video the way the browser tab did:
+    the dub (setAudioTrack, videoId + audioTrackId — what YouTube's own remote sends) and the
+    captions language (setSubtitlesTrack, videoId + languageCode — pyytlounge's set_closed_captions)."""
+    cmds = []
+    if audio_track:
+        cmds.append(("setAudioTrack", {"videoId": vid, "audioTrackId": audio_track}))
+    if captions:
+        cmds.append(("setSubtitlesTrack", {"videoId": vid, "languageCode": captions}))
+    return cmds
+
+
+def yt_send_after_start(ip: str, vid: str, cmds: list, wait: float = 15.0) -> bool:
+    """Send lounge commands about `vid` to the YouTube app on the TV: setPlaylist carries no
+    audio track or captions, so the TV starts with the video's defaults. The commands name the
+    video, so they go out once the TV reports that video, or after `wait` seconds.
     False: no Cast connection in this process, or YouTube is not what runs on the TV."""
-    if not CAST.available:
+    if not CAST.available or not cmds:
         return False
     end = time.monotonic() + wait
     while time.monotonic() < end:
@@ -646,8 +669,14 @@ def yt_send_audio_track(ip: str, vid: str, track: str, wait: float = 15.0) -> bo
     screen = CAST.youtube_screen(ip)
     if not screen:
         return False
-    yt_lounge_command(screen, "setAudioTrack", {"videoId": vid, "audioTrackId": track})
+    for name, params in cmds:
+        yt_lounge_command(screen, name, params)
     return True
+
+
+def yt_send_audio_track(ip: str, vid: str, track: str, wait: float = 15.0) -> bool:
+    """Ask the YouTube app on the TV for the audio track picked in the browser tab (a dub)."""
+    return yt_send_after_start(ip, vid, yt_tab_commands(track, None, vid), wait)
 
 _OEMBED: dict = {}
 
@@ -3108,7 +3137,7 @@ class State(QObject):
             QTimer.singleShot(400, lambda: self.refresh(with_tab=False))
         self.bg(lambda: catt_run(["-d", ip, *args], timeout=timeout), done)
 
-    def cast(self, url, notify=False, start=None, title=None, audio_track=None):
+    def cast(self, url, notify=False, start=None, title=None, audio_track=None, captions=None):
         if M.is_unc(url):     # never touch \\host\share: Windows would hand it the login hash (NTLM)
             self._set(last_error=M.UNC_ERROR)
             return
@@ -3145,34 +3174,37 @@ class State(QObject):
             opts += ["-t", str(int(start))]
         if title and kind == "direct":
             opts += ["-l", title[:200]]
-        ip, yid = self.ip, youtube_id(url) if kind == "youtube" and audio_track else None
+        ip, yid = self.ip, youtube_id(url) if kind == "youtube" and (audio_track or captions) else None
         def after():
             self.cast_in_flight = False
             if not self.last_error:
                 self.media.url_started(url, title)
-                if yid:                               # the dub picked in the tab, not the default track
-                    self._yt_audio(ip, yid, audio_track)
+                if yid:          # the dub and captions picked in the tab, not the TV's defaults
+                    self._yt_audio(ip, yid, audio_track, captions)
             if notify:
                 notify_send(self.last_error or f"На ТВ: {url[:100]}")
         self._catt(["cast", *opts, url], timeout=120, after=after)
 
-    def _yt_audio(self, ip, vid, track):
+    def _yt_audio(self, ip, vid, track, captions=None):
+        cmds = yt_tab_commands(track, captions, vid)
+
         def done(sent, e):
             if e:
-                print("youtube audio track:", repr(e), flush=True)
+                print("youtube audio track / captions:", repr(e), flush=True)
             elif not sent:
-                self._yt_audio_linked(vid, track, 8)
-        self.bg(lambda: yt_send_audio_track(ip, vid, track), done)
+                self._yt_audio_linked(vid, cmds, 8)
+        self.bg(lambda: yt_send_after_start(ip, vid, cmds), done)
 
-    def _yt_audio_linked(self, vid, track, tries):
+    def _yt_audio_linked(self, vid, cmds, tries):
         """No Cast connection in this process (catt in its own environment): the YouTube app
-        linked by TV code takes the command, once it says it plays this video."""
+        linked by TV code takes the commands, once it says it plays this video."""
         if not self.yt_here:                          # linked with another TV
             return
         if self.yt.get("video_id") == vid:
-            self.lounge.command("_command", "setAudioTrack", {"videoId": vid, "audioTrackId": track})
+            for name, params in cmds:
+                self.lounge.command("_command", name, params)
         elif tries > 0 and self.lounge.is_linked:
-            QTimer.singleShot(2000, lambda: self._yt_audio_linked(vid, track, tries - 1))
+            QTimer.singleShot(2000, lambda: self._yt_audio_linked(vid, cmds, tries - 1))
 
     def cast_tab(self, notify=False):
         ip = self.ip
@@ -3193,7 +3225,8 @@ class State(QObject):
             if m.get("time") and m.get("duration") and m["duration"] - m["time"] > 10:
                 start = m["time"]
             self.cast(url, notify, start=start, title=tab.get("title"),
-                      audio_track=yt_audio_track(m.get("audio_track"), url))
+                      audio_track=yt_audio_track(m.get("audio_track"), url),
+                      captions=yt_captions(m.get("captions"), url))
         self.bg(lambda: current_tab(self.browser_tab), done)
 
     def cast_clipboard(self, notify=False):
@@ -13186,7 +13219,8 @@ def bridge_handler(state: "State", panel: "Panel"):
             state.cast(url, notify=not panel.isVisible(),
                        start=float(start) if ok_start else None,
                        title=str(body.get("title") or "")[:300] or None,
-                       audio_track=yt_audio_track(body.get("audio_track"), url))
+                       audio_track=yt_audio_track(body.get("audio_track"), url),
+                       captions=yt_captions(body.get("captions"), url))
         elif a == "play_pause":
             state.toggle_play()
         elif a == "seek":
