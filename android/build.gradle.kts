@@ -93,6 +93,16 @@ android {
             // release APKs are signed by build.sh (apksigner, key rotation), not here
             signingConfig = null
         }
+        // F-Droid builds the app from source and signs it with its own key (android/fdroid/,
+        // docs/packages.md): no self-update (the store updates it) and no signer pin, since the
+        // pinned key would refuse F-Droid's. Otherwise the GitHub APK: user widgets, exact alarm.
+        create("fdroid") {
+            dimension = "store"
+            buildConfigField("boolean", "SELF_UPDATE", "false")
+            buildConfigField("boolean", "WIDGET_FILES", "true")
+            buildConfigField("String", "SIGNERS", "\"\"")
+            signingConfig = null
+        }
         create("play") {
             dimension = "store"
             buildConfigField("boolean", "SELF_UPDATE", "false")
@@ -130,6 +140,9 @@ android {
         getByName("play") {
             manifest.srcFile("flavors/play/AndroidManifest.xml")
             java.setSrcDirs(listOf("flavors/play/java"))
+        }
+        getByName("fdroid") {
+            java.setSrcDirs(listOf("flavors/play/java"))    // the Updater without self-update
         }
     }
 
