@@ -36,6 +36,7 @@ S=src/app/fling
     run MotionCheck    $S/MotionRule.java test/MotionCheck.java
     run NetTvCheck     $S/WebOsProto.java $S/NetTvProto.java test/NetTvCheck.java
     run PowerCheck     $S/Power.java $S/ScrcpyProto.java test/PowerCheck.java
+    run SpeakerCheck   $S/SpeakerProto.java tvtool/SpeakerWire.java test/SpeakerCheck.java
     run SamsungCheck   $S/WebOsProto.java $S/SamsungProto.java test/SamsungCheck.java
     run ScrcpyCheck    $S/ScrcpyProto.java test/ScrcpyCheck.java
     run SwitchCheck    $S/Atv.java $S/Cast.java $S/Dial.java $S/Adb.java $S/AppClocks.java $S/LevelWalk.java $S/TypedText.java $S/TvField.java $S/OldTvKeyboard.java \
@@ -49,4 +50,4 @@ S=src/app/fling
 } | tee "$out/result.txt"
 
 awk '/^CHECKS/ { n++; total += $3; if ($4 != "0") bad++ }
-     END { printf "android checks: %d programs, %d checks, %d with failures\n", n, total, bad; exit (n == 20 && bad == 0) ? 0 : 1 }' "$out/result.txt"
+     END { printf "android checks: %d programs, %d checks, %d with failures\n", n, total, bad; exit (n == 21 && bad == 0) ? 0 : 1 }' "$out/result.txt"

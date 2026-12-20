@@ -12,6 +12,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Added
 - Linux: the panel's ⋯ menu has the system-wide TV keys of Windows — remote keys in any app (Ctrl+Alt+Shift with arrows, Enter, Backspace, Home, Page Up/Down, Space, End), the keyboard's media keys and its volume keys — through the desktop's GlobalShortcuts portal (KDE Plasma 6, GNOME 48+). All three are off out of the box; the desktop may ask first and lets you change the keys in its settings; held arrows and volume repeat. Without the portal (or PyGObject) the items are not shown. Tested against a mock portal only.
+- Android: the TV as the phone's speaker (#4) — TV ⋯ → "Phone sound on the TV": music and game sound of the phone (Android 10+) plays on an Android TV with Wi‑Fi debugging; calls, notifications and alarms stay on the phone. Opus (else AAC, else PCM) over ADB to the TV helper, which plays it at the TV's own volume; "Music" keeps up to 250 ms of buffer, "Games" 90 ms. A notification with Stop; optionally the phone's media volume goes to zero meanwhile. Android asks for consent every time; apps that forbid capture stay silent. Not yet tried on a real phone and TV.
 
 ## [0.13.2] - 2026-12-21
 
