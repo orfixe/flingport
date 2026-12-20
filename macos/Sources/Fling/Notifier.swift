@@ -31,7 +31,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     private func post(title: String, body: String, picture: TrackNotice.Picture?) {
         guard let center else { NSLog("Flingport: %@ — %@", title, body); return }
         center.delegate = self
-        let send = {
+        let send: () -> Void = {
             Task { @MainActor in
                 let c = UNMutableNotificationContent()
                 c.title = title
