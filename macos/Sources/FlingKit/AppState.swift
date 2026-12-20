@@ -71,6 +71,8 @@ public final class AppState: ObservableObject {
     private(set) var reportedTVVolume: TVVolume?
     /// Port: what the chosen box last said about its HDMI-CEC bus over ADB (`audioChain`).
     @Published public private(set) var cecVolume: CECVolume?
+    /// Development only: the volume chain the README pictures show (ShotHarness). nil in the app.
+    @Published public var shotAudioChain: AudioChain?
     /// Port: the TV / receiver behind a box over its own network remote (AudioBehindBox.swift).
     lazy var behindBox: BehindBoxVolume = {
         let b = BehindBoxVolume()
