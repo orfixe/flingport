@@ -10068,7 +10068,10 @@ class Panel(QWidget):
         compact = bool(s.conf.get("compact"))
         rows_on = show_remote and not compact
         self.r_starting_box.setVisible(rows_on and p == "starting")
-        self.r_pin.setVisible(rows_on and p in ("pin", "verifying"))
+        pin_on = rows_on and p in ("pin", "verifying")
+        if pin_on != self.r_pin.isVisibleTo(self):
+            self.r_pin.setVisible(pin_on)
+            QTimer.singleShot(0, self._update_keyhook)    # the code field takes the keyboard, the strip goes
         verifying = p == "verifying"
         self.pin_edit.setEnabled(not verifying)
         self.pin_ok.setVisible(not verifying); self.pin_cancel.setVisible(not verifying)
@@ -10549,8 +10552,8 @@ class Panel(QWidget):
         h = getattr(self, "_keyhook", None)
         if h is not None:                              # the "keyboard drives the TV" line before the
             s = self.state                             # first frame: no growing by a line once open
-            self._show_kb_strip(self._kb_mode() != "off" and (s.remote_ready or s.panel == "casting"),
-                                self._kb_mode())
+            self._show_kb_strip(self._kb_mode() != "off" and (s.remote_ready or s.panel == "casting")
+                                and self._visible_field() is None, self._kb_mode())
         self.place()
         # shown see-through for the first layout passes, then placed and revealed: some rows get
         # their real height only once on screen, and the panel would jump by a line or two
