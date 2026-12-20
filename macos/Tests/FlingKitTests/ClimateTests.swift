@@ -410,7 +410,13 @@ private func urlCode(_ text: String) -> ClimateError.Code? {
         p.widgetEvent = { v in events.mutate { $0.append(v as? [String: Any] ?? [:]) } }
         for on in [true, false, true, false] { p.widgetsActive(on) }
         _ = try await p.widgetCall("get", [:])
-        let n = ha.count
+        // a read the open spells started may still be reaching the server: let it land first
+        var n = ha.count
+        for _ in 0..<50 {
+            try await Task.sleep(nanoseconds: 40_000_000)
+            if ha.count == n { break }
+            n = ha.count
+        }
         _ = await hub.get()
         #expect(ha.count == n)                                     // closed: nothing more is read
         p.widgetsActive(true)
