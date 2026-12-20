@@ -23,6 +23,11 @@ enum ShotHarness {
             $0.selectedDevice = $0.devices.first
             $0.apply(tab: nil, status: CastStatus(title: nil, elapsed: nil, duration: nil, volume: 40, muted: false))
             $0.applyTVRemote(paired: true, isOn: true, currentApp: nil)
+            // the box at 9 of 15 in front of a Samsung at 18: one slider, and "Even out" beside the box
+            var f = AudioChain.Facts()
+            f.selfName = "Mi TV Stick 4K"; f.selfLevel = 9; f.selfMax = 15
+            f.tv = true; f.tvName = "Samsung Q80"; f.tvMaker = "Samsung"; f.tvHost = "192.0.2.30"; f.tvLevel = 18
+            $0.shotAudioChain = AudioChain.decide(f)
         }
         PanelLayoutStore.shared.look = KeyLook(style: .tonal, shape: .round)
 
