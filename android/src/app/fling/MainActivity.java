@@ -2694,52 +2694,68 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         HostInput.Result in = HostInput.parse(input);   // "192,168,1,50", spaces, leading zeros; never 127.x
         if (!in.ok()) { showError(L.t(in.error)); return; }
         final String ip = in.host;
-        bg(() -> {
-            String name = ip;
-            // 8009 = Google Cast; 6466 = the Android TV remote (a tailnet may reach only some ports)
-            if (links.probe(ip)) {                         // a Samsung or LG: its own remote, remembered there
-                main.post(() -> {
-                    devices = withManual(lastFound);
-                    for (Discovery.Device d : devices) if (d.host.equals(ip)) { tvPicked = true; selectDevice(d); break; }
-                    DevicePicker.close();
-                    sync();
-                });
-                return;
-            }
-            boolean tv = Tailnet.connectMs(ip, 8009, 3000) >= 0 || Tailnet.connectMs(ip, 6466, 3000) >= 0;
-            // only network debugging answers (a box with its remote service off, a Fire TV): LIVE and
-            // the ADB tools work with it, as with the ones the search finds. Not a proxy that answers
-            // on every port.
-            boolean adbOnly = !tv && Tailnet.connectMs(ip, 5555, 3000) >= 0 && Tailnet.connectMs(ip, 1, 600) < 0;
-            if (!tv && !adbOnly) {
-                main.post(() -> showError(L.f("По адресу %s нет ТВ, которым Flingport умеет управлять.", ip)));
-                return;
-            }
-            if (adbOnly) name = L.t("Устройство с ADB") + " " + ip;
-            if (tv) try {   // the TV's own name from its DIAL device description
-                java.net.HttpURLConnection c = (java.net.HttpURLConnection)
-                        new java.net.URL("http://" + ip + ":8008/ssdp/device-desc.xml").openConnection();
-                c.setConnectTimeout(3000); c.setReadTimeout(3000);
-                String xml;
-                try (java.io.InputStream in = c.getInputStream()) {          // stream closed automatically
-                    xml = new String(Cast.readAll(in), java.nio.charset.StandardCharsets.UTF_8);
-                } finally {
-                    c.disconnect();                                          // release the HTTP connection
-                }
-                java.util.regex.Matcher m = java.util.regex.Pattern.compile("<friendlyName>([^<]+)</friendlyName>").matcher(xml);
-                if (m.find()) name = m.group(1).trim();
-            } catch (Exception ignored) {}   // keep the IP as the name
-            final Discovery.Device d = new Discovery.Device(name, ip, "manual");
-            main.post(() -> {
-                List<Discovery.Device> manual = manualDevices();
-                manual.removeIf(x -> x.host.equals(ip));   // replace an older entry for the same address
-                manual.add(d);
-                saveManual(manual);
-                devices = withManual(devices);              // show it in the list right away
+        for (Discovery.Device d : devices)
+            if (d.host.equals(ip) && !ir.handles(ip)) {            // already a card: that one, not a second copy
+                Diag.log("scan", "add by address: " + ip + " is already listed as " + d.name);
                 tvPicked = true;
                 selectDevice(d);
                 DevicePicker.close();
+                return;
+            }
+        bg(() -> {
+            try { addAt(ip); } catch (RuntimeException e) {         // never leave "Проверяю…" up for good
+                Diag.log("scan", "add " + ip + ": " + e);
+                main.post(() -> showError(L.f("Не удалось проверить %s. Попробуйте ещё раз.", ip)));
+            }
+        });
+    }
+
+    /** addByIp's checks, off the main thread. */
+    private void addAt(final String ip) {
+        String name = ip;
+        // 8009 = Google Cast; 6466 = the Android TV remote (a tailnet may reach only some ports)
+        if (links.probe(ip)) {                         // a Samsung or LG: its own remote, remembered there
+            main.post(() -> {
+                devices = withManual(lastFound);
+                for (Discovery.Device d : devices) if (d.host.equals(ip)) { tvPicked = true; selectDevice(d); break; }
+                DevicePicker.close();
+                sync();
             });
+            return;
+        }
+        boolean tv = Tailnet.connectMs(ip, 8009, 3000) >= 0 || Tailnet.connectMs(ip, 6466, 3000) >= 0;
+        // only network debugging answers (a box with its remote service off, a Fire TV): LIVE and
+        // the ADB tools work with it, as with the ones the search finds. Not a proxy that answers
+        // on every port.
+        boolean adbOnly = !tv && Tailnet.connectMs(ip, 5555, 3000) >= 0 && Tailnet.connectMs(ip, 1, 600) < 0;
+        if (!tv && !adbOnly) {
+            main.post(() -> showError(L.f("По адресу %s нет ТВ, которым Flingport умеет управлять.", ip)));
+            return;
+        }
+        if (adbOnly) name = L.t("Устройство с ADB") + " " + ip;
+        if (tv) try {   // the TV's own name from its DIAL device description
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection)
+                    new java.net.URL("http://" + ip + ":8008/ssdp/device-desc.xml").openConnection();
+            c.setConnectTimeout(3000); c.setReadTimeout(3000);
+            String xml;
+            try (java.io.InputStream in = c.getInputStream()) {          // stream closed automatically
+                xml = new String(Cast.readAll(in), java.nio.charset.StandardCharsets.UTF_8);
+            } finally {
+                c.disconnect();                                          // release the HTTP connection
+            }
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("<friendlyName>([^<]+)</friendlyName>").matcher(xml);
+            if (m.find()) name = m.group(1).trim();
+        } catch (Exception ignored) {}   // keep the IP as the name
+        final Discovery.Device d = new Discovery.Device(name, ip, "manual");
+        main.post(() -> {
+            List<Discovery.Device> manual = manualDevices();
+            manual.removeIf(x -> x.host.equals(ip));   // replace an older entry for the same address
+            manual.add(d);
+            saveManual(manual);
+            devices = withManual(devices);              // show it in the list right away
+            tvPicked = true;
+            selectDevice(d);
+            DevicePicker.close();
         });
     }
 
