@@ -10,6 +10,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed
+- Docs: a step-by-step guide to making a widget (`docs/widgets-guide.md`, RU `widgets-guide.ru.md`) — the first module, trying it in a browser, installing it, settings, the TV, the internet, the look, storage, a complete example, limits, troubleshooting, sharing. Settings → Widgets links to it.
+- macOS: Settings → Widgets is laid out as on the PC — what widgets are; "On the panel" with each widget's own name, ↑ ↓, Set up…, Delete and an on / off switch; Add a zip… / Add a folder… / Find modules…; "Included with Flingport". Climate moved to Settings → General, as on the PC.
+
+
 ## [0.13.3] - 2026-12-21
 
 ### Added
