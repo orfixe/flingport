@@ -298,12 +298,8 @@ class DevicePicker(QWidget):
         self.again.setText("Искать снова")
         self.again.setFont(F.font(12))
         self.again.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.again.setFixedHeight(28)
-        self.again.setStyleSheet(
-            f"QPushButton{{border:1px solid {_css(T.fg_a(0.16))};border-radius:14px;"
-            f"padding:0 12px 0 30px;color:{_css(T.fg)};background:{_css(T.fg_a(0.05))}}}"
-            f"QPushButton:hover{{background:{_css(T.acc_a(0.18))}}}"
-            f"QPushButton:disabled{{color:{_css(T.fg_a(0.45))}}}")
+        self.again.setFixedHeight(F.BTN_H)
+        self.again.setStyleSheet(F.outline_css(pad="padding:0 12px 0 30px;"))
         self.again.clicked.connect(self.search)
         self.spin = Spinner(14)
         self.spin.setParent(self.again)
@@ -364,14 +360,14 @@ class DevicePicker(QWidget):
         self.ip = QLineEdit()
         self.ip.setPlaceholderText("IP-адрес, например 192.168.1.50")
         self.ip.setFont(F.font(12))
-        self.ip.setFixedHeight(30)
+        self.ip.setFixedHeight(F.BTN_H)
         self.ip.setStyleSheet(F.field_css())
         self.ip.returnPressed.connect(self.add_ip)
         ar.addWidget(self.ip, 1)
         self.add = QPushButton()
         self.add.setText("Добавить")
         self.add.setFont(F.font(12, QFont.Weight.DemiBold))
-        self.add.setFixedHeight(30)
+        self.add.setFixedHeight(F.BTN_H)
         self.add.setCursor(Qt.CursorShape.PointingHandCursor)
         self.add.setStyleSheet(
             F.primary_css(pad="padding:0 14px;"))

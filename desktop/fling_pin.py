@@ -106,10 +106,10 @@ class PinnedRemote(QWidget):
         self.head.setCursor(Qt.CursorShape.SizeAllCursor)
         hl = QHBoxLayout(self.head); hl.setContentsMargins(8, 2, 4, 0); hl.setSpacing(4)
         k = lambda n: (lambda: state.tv_key(F.KEY[n]))
-        self.power = F.KeyButton("power", size=24, on=k("power"))
+        self.power = F.PowerKey(size=24, on=k("power"))          # red, as on the panel
         hl.addWidget(self.power)
         hl.addStretch(1)
-        css = (f"QToolButton{{border:none;border-radius:4px;padding:2px}}"
+        css = (f"QToolButton{{border:none;border-radius:6px;padding:2px}}"
                f"QToolButton:hover{{background:{F.Theme.css(T.acc_a(0.2))}}}"
                f"QToolButton:checked{{background:{F.Theme.css(T.acc_a(0.28))}}}")
         self.top = QToolButton()

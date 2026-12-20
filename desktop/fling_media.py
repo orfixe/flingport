@@ -29,6 +29,8 @@ from PyQt6.QtCore import QObject, QPointF, QRectF, QSize, Qt, QTimer
 from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPixmap, QGuiApplication
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QMenu, QPushButton, QSizePolicy, QWidget
 
+import fling_iconfit as FIT
+
 F = None          # the fling_app module (set by fling_app right after its imports)
 
 # ---------------------------------------------------------------- formats
@@ -1461,7 +1463,7 @@ class Media(QObject):
 
 # ---------------------------------------------------------------- UI
 
-def _icon(name: str, size: int = 14, color: QColor | None = None, weight: float = 1.6) -> QIcon:
+def _icon(name: str, size: int = 14, color: QColor | None = None, weight: float = 1.6, _fit=True) -> QIcon:
     """Line icons in the style of fling_app.glyph, for the queue strip."""
     color = color or F.T.fg
     screen = QGuiApplication.primaryScreen()
@@ -1471,6 +1473,9 @@ def _icon(name: str, size: int = 14, color: QColor | None = None, weight: float 
     pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    if _fit:                                 # optically bigger in the same box (fling_iconfit)
+        k = FIT.grow_icon(("media", name, weight), lambda n: _icon(name, n, QColor("black"), weight, _fit=False))
+        FIT.scale_about(p, QRectF(0, 0, size, size), k)
     pen = QPen(color, 1.4 / 18 * size * weight / 1.6)   # fling_app.LINE: the panel's one stroke
     pen.setCapStyle(Qt.PenCapStyle.RoundCap)
     pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)

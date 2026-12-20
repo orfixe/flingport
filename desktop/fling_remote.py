@@ -30,6 +30,7 @@ from PyQt6.QtWidgets import (QApplication, QCheckBox, QGridLayout, QHBoxLayout, 
                              QStyleOptionButton, QVBoxLayout, QWidget)
 
 import fling_fastkeys as FK      # the TV's mouse over the fast-keys session
+import fling_iconfit as FIT       # drawn icons optically bigger inside their boxes
 import fling_tvicons as TI        # names and icons of the TV's apps (the helper on the TV)
 
 F = None          # the fling_app module (bind)
@@ -218,7 +219,7 @@ def _dpr() -> float:
     return scr.devicePixelRatio() if scr else 1.0
 
 
-def icon(name: str, size: int = 16, color: QColor | None = None) -> QIcon:
+def icon(name: str, size: int = 16, color: QColor | None = None, _fit=True) -> QIcon:
     """Small drawn icons this module needs and fling_app doesn't have (crisp at any DPI)."""
     dpr = _dpr() * 2
     pm = QPixmap(int(size * dpr), int(size * dpr))
@@ -226,6 +227,9 @@ def icon(name: str, size: int = 16, color: QColor | None = None) -> QIcon:
     pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    if _fit:                                 # optically bigger in the same box (fling_iconfit)
+        k = FIT.grow_icon(("remote", name), lambda n: icon(name, n, QColor("black"), _fit=False))
+        FIT.scale_about(p, QRectF(0, 0, size, size), k)
     col = QColor(color or F.T.fg)
     s = float(size)
     if name == "more":                               # three dots
@@ -1727,16 +1731,13 @@ class AppGrid(QWidget):
 # ---- modes: arrows · touchpad · numbers · media
 
 def _text_key(text, tip, on, w=None, h=26):
-    """A rounded key with a word on it (the Pill look without an icon)."""
-    b = F.TonalButton(6, "padding:0 8px;")
-    b.setText(text)
+    """A key with a word on it, in the keys' look (the Pill without an icon)."""
+    b = F.KeyPill(text, "padding:0 8px;")
     b.setToolTip(tip or "")
     b.setFont(F.font(11))
     b.setFixedHeight(h)
     if w:
         b.setFixedWidth(w)
-    b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-    b.setCursor(Qt.CursorShape.PointingHandCursor)
     b.clicked.connect(on)
     return b
 
@@ -1750,7 +1751,8 @@ def _color_key(color: str, tip: str, on):
     c = QColor(color)
     hov = QColor(c); hov = hov.lighter(125)
     b.setStyleSheet(f"QPushButton{{border:none;border-radius:7px;background:{c.name()}}}"
-                    f"QPushButton:hover{{background:{hov.name()}}}")
+                    f"QPushButton:hover{{background:{hov.name()}}}"
+                    f"QPushButton:pressed{{background:{c.darker(125).name()}}}")
     b.clicked.connect(on)
     return b
 
