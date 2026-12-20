@@ -10,6 +10,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.13.3] - 2026-12-21
+
 ### Added
 - macOS: this Mac as a gateway to the TV over Tailscale (Remote access window): away from home a phone or laptop adds the TV by the Mac's Tailscale address and gets the remote, ADB and Cast without Tailscale on the TV. Listens on the tailnet address only, lets in tailnet devices only; off by default.
 - macOS: power, pause and mute as a row of icons at the top of the menu bar icon's menu, as in the PC's tray menu.
@@ -26,6 +28,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ### Changed
 - Android: the main screen has no big "Flingport" title and tagline any more (no other Flingport app has them; the name stays in the launcher). The top is one compact row, as on the PC panel and the Mac menu-bar panel: the TV's status dot and name on the left (tap: choose another TV, hold: say how it is connected and check again), LIVE, ? and Settings on the right, each a 48 dp touch target with a spoken name.
 - Android: Settings → "Panel layout" ("Вид панели", as on the PC): a preset (Compact, Classic, Large keys), key size S/M/L, tiles per row (auto, 3, 4 or 5 — 5 is new), the keys' style and shape (moved here from "Remote keys"), and every block of the remote with ↑/↓ and a switch to show or hide it. A preview of the keys follows the size and look. Saved at once in the same layout the pencil on the main screen edits; the main screen takes it on return. A layout changed by hand that equals a preset is named after it again. Out of the box it is exactly the previous layout.
+- Windows, Linux: one look for every switch (theme, language, remote modes, Remote | LIVE, Catalog | Tools, remote access) and every small × / ⋯ button; a focus ring shows only when you move with Tab.
 
 ### Fixed
 - macOS: "Even out" raises only the box it was pressed for; a box chosen in the 1.5 s between no longer jumps to full volume.
@@ -39,10 +42,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - PC: adding a TV by address no longer freezes the panel while the computer looks up its own addresses (a slow DNS made it hang for seconds).
 - PC: a damaged `atv_seen` in fling.json no longer puts TVs in the wrong group or breaks the TV list; it is read only as a list of addresses.
 - Android: when a speaker leaves the network while its speaker group still answers at its address, the TV chooser shows the group instead of keeping the speaker's old name and model.
-
-### Fixed
 - macOS: Del while typing live on a Fire TV no longer counts as failed and stops after the first one.
 - macOS: the build stops on a key written twice in a translation table (it would crash the app at its first lookup).
+- Windows, Linux: in English, the new switches and three buttons showed their Russian text.
 
 ## [0.13.2] - 2026-12-21
 
