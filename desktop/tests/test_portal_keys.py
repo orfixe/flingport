@@ -200,6 +200,38 @@ class PortalKeysTest(unittest.TestCase):
         self.assertEqual(self.pressed, ["up"])
         self.k.stop()                                                     # twice is harmless
 
+    def test_stop_never_waits_for_the_portal_thread(self):
+        self.bind()
+        stuck = []
+        self.bus.post = stuck.append                                      # its thread is busy
+        t = threading.Thread(target=self.k.stop)
+        t.start()
+        t.join(0.5)
+        self.assertFalse(t.is_alive())
+        done = self.k.stop()
+        self.assertFalse(done.is_set())
+        stuck[0]()                                                        # the thread gets to it
+        self.assertTrue(done.is_set())
+        self.assertTrue(self.bus.method("Close"))
+        self.assertTrue(self.bus.closed)
+
+    def test_a_new_session_binds_after_the_old_one_let_go(self):
+        old = threading.Event()
+        bus = FakeBus()
+        k = PK.PortalKeys(COMBOS, print, print, bus_factory=lambda: bus, after=old)
+        t = threading.Thread(target=k.start)                              # _begin runs on the bus thread
+        t.start()
+        t.join(0.3)
+        self.assertEqual(bus.method("CreateSession"), [])
+        old.set()
+        t.join(3)
+        self.assertEqual(len(bus.method("CreateSession")), 1)
+
+    def test_routed_actions_keep_their_ids(self):
+        k = PK.PortalKeys([(0, 0xAF, "sys:vol_up", True)], print, print, bus_factory=FakeBus)
+        self.assertEqual(k.items[0][:2], ("key-vol_up", "XF86AudioRaiseVolume"))
+        self.assertEqual(k.items[0][3], "sys:vol_up")
+
 
 class ProbeTest(unittest.TestCase):
     def setUp(self):
@@ -299,6 +331,41 @@ class LinuxRemoteTest(M.Base):
             bus.emit(PK.IFACE, "Activated", PK.PATH, SESSION, "remote-home", 0, {})
             QTest.qWait(50)
             hk.assert_called_once_with("home")
+
+    def test_volume_keys_keep_one_session_and_follow_the_tv(self):
+        """A TV going on and off (or another TV picked) must not open a new portal session:
+        the desktop may ask the person again each time. The keys are routed by the state."""
+        self.s.conf["tv_volume_keys"] = True
+        self.addCleanup(self.s.conf.pop, "tv_volume_keys", None)
+        ready = [False]
+        for p in (mock.patch.object(type(self.s), "remote_ready", property(lambda _: ready[0])),
+                  mock.patch.object(F.R, "system_volume")):
+            p.start()
+            self.addCleanup(p.stop)
+        self.s.online[TV["ip"]] = False
+        self.rx.restart_hotkeys()
+        k = self.rx._hotkeys
+        self.assertEqual({i for i, *_ in k.items}, {"key-vol_up", "key-vol_down", "key-mute"})
+        n = len(FakeBus.instances)
+        for online, rr in ((True, False), (True, True), (False, False)):
+            self.s.online[TV["ip"]], ready[0] = online, rr
+            self.s.changed.emit()
+        self.assertIs(self.rx._hotkeys, k)
+        self.assertEqual(len(FakeBus.instances), n)
+        self.assertEqual(k.bus.method("Close"), [])
+        with mock.patch.object(F.ACT, "nudge") as nudge, mock.patch.object(F.ACT, "steps") as steps:
+            self.rx.hotkey("sys:vol_up")                                  # no TV takes them: the computer's
+            self.rx.hotkey("sys:mute")
+            self.assertEqual([c.args for c in F.R.system_volume.call_args_list], [("vol_up",), ("mute",)])
+            self.s.online[TV["ip"]] = True                                # Cast only: volume, not mute
+            self.rx.hotkey("sys:vol_down")
+            nudge.return_value.add.assert_called_once_with(-5)
+            self.rx.hotkey("sys:mute")
+            self.assertEqual(F.R.system_volume.call_args_list[-1].args, ("mute",))
+            ready[0] = True
+            self.rx.hotkey("sys:vol_up")
+            steps.return_value.add.assert_called_once_with(1)
+        self.assertEqual(F.R.system_volume.call_count, 3)
 
     def test_refused_says_so(self):
         self.rx._portal_bound(None)
