@@ -101,7 +101,7 @@ public class SettingsActivity extends Activity {
 
         buildLook();
         buildAccent();
-        buildKeyLook();
+        buildPanel();
         buildBehaviour();
         buildYoutube();
         buildWidgets();
@@ -286,30 +286,101 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    // ------------------------------------------------------------ the remote keys' look
+    // ------------------------------------------------------------ the main screen's layout
 
-    /** Style × shape of the remote's keys (the desktop app's "Кнопки" / "Форма"), with the keys
-     *  themselves as the preview: it changes as the choice does, the remote on return. */
-    private void buildKeyLook() {
-        section(L.t("Кнопки пульта"));
-        LinearLayout c = card();
-        FrameLayout preview = new FrameLayout(this);
-        c.addView(preview, Ui.lp(-1, -2));
-        Runnable draw = () -> { preview.removeAllViews(); preview.addView(keyPreview()); };
-        draw.run();
+    /** The PC's "Вид панели": a preset, the keys' size, style and shape, tiles per row, and which
+     *  blocks of the remote show in what order. Saved at once (prefs "remote_layout", the same the
+     *  pencil on the main screen edits); the main screen takes it on return. */
+    private LinearLayout panelBox;
+    private String panelFocus;                                         // after a move: the block's row keeps TalkBack's focus
+
+    private void buildPanel() {
+        section(L.t("Вид панели"));
+        panelBox = card();
+        fillPanel();
+    }
+
+    private void savePanel(RemoteLayout l) {
+        prefs.edit().putString("remote_layout", l.toString()).apply();
+        fillPanel();
+    }
+
+    private void fillPanel() {
+        LinearLayout c = panelBox;
+        c.removeAllViews();
+        final RemoteLayout l = RemoteLayout.parse(prefs.getString("remote_layout", null));
+        c.addView(keyPreview(RemoteLayout.SIZE[l.size]), Ui.lp(-1, -2));
         c.addView(ui.separator());
+        final String[] presets = {"compact", "classic", "large"};
+        String[] pn = new String[presets.length];
+        for (int i = 0; i < presets.length; i++) pn[i] = MainActivity.presetName(presets[i]);
+        c.addView(lookRow(L.t("Шаблон"), pn, java.util.Arrays.asList(presets).indexOf(l.preset),
+                idx -> savePanel(RemoteLayout.preset(presets[idx]))));
+        c.addView(lookRow(L.t("Размер кнопок"), new String[]{"S", "M", "L"}, l.size, idx -> { l.setSize(idx); savePanel(l); }));
+        int ci = 0;
+        for (int i = 0; i < RemoteLayout.COLS.length; i++) if (RemoteLayout.COLS[i] == l.cols) ci = i;
+        c.addView(lookRow(L.t("Плиток в ряд"), new String[]{L.t("Авто"), "3", "4", "5"}, ci,
+                idx -> { l.setCols(RemoteLayout.COLS[idx]); savePanel(l); }));
         String[] styles = {L.t("Тональные"), L.t("Залитые"), L.t("Контур"), L.t("Без фона")};
-        c.addView(lookRow(L.t("Стиль"), styles, java.util.Arrays.asList(Ui.KEY_STYLES).indexOf(ui.keyStyle), idx -> {
+        c.addView(lookRow(L.t("Стиль кнопок"), styles, java.util.Arrays.asList(Ui.KEY_STYLES).indexOf(ui.keyStyle), idx -> {
             ui.keyStyle = Ui.KEY_STYLES[idx];
             prefs.edit().putString("keys_style", ui.keyStyle).apply();
-            draw.run();
+            fillPanel();
         }));
         String[] shapes = {L.t("Круг"), L.t("Скруглённые"), L.t("Квадрат")};
-        c.addView(lookRow(L.t("Форма"), shapes, java.util.Arrays.asList(Ui.KEY_SHAPES).indexOf(ui.keyShape), idx -> {
+        c.addView(lookRow(L.t("Форма кнопок"), shapes, java.util.Arrays.asList(Ui.KEY_SHAPES).indexOf(ui.keyShape), idx -> {
             ui.keyShape = Ui.KEY_SHAPES[idx];
             prefs.edit().putString("keys_shape", ui.keyShape).apply();
-            draw.run();
+            fillPanel();
         }));
+        c.addView(ui.separator());
+        TextView bl = ui.text(L.t("Блоки"), 16, ui.fg, false);
+        c.addView(bl, ui.margins(Ui.lp(-1, -2), 12, 10, 12, 2));
+        for (int i = 0; i < l.order.size(); i++) c.addView(blockRow(l, l.order.get(i), i));
+        c.addView(blockRow(l, "link", -1));
+        TextView hint = ui.text(L.t("Блоки можно перетаскивать и на главном экране: карандаш над пультом."), 13, ui.fgA(0.5f), false);
+        hint.setLineSpacing(0, 1.15f);
+        c.addView(hint, ui.margins(Ui.lp(-1, -2), 12, 6, 12, 8));
+        if (!l.same(new RemoteLayout())) {
+            c.addView(ui.separator());
+            c.addView(ui.row(L.t("Сбросить вид панели"), null, null, false, v -> savePanel(new RemoteLayout())));
+        }
+    }
+
+    /** A block: its name, ↑ ↓ (not for the link card) and shown. */
+    private View blockRow(RemoteLayout l, String id, int at) {
+        String name = MainActivity.blockName(id);
+        boolean shown = !l.hides(id);
+        LinearLayout r = ui.row();
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setMinimumHeight(ui.dp(52));
+        r.setPadding(ui.dp(12), 0, ui.dp(8), 0);
+        TextView t = ui.text(name, 15, shown ? ui.fg : ui.fgA(0.45f), false);
+        t.setMaxLines(2);
+        r.addView(t, Ui.lpW(1));
+        if (at >= 0) {
+            for (int dir = -1; dir <= 1; dir += 2) {
+                final int d = dir;
+                View k = ui.key(d < 0 ? "up" : "down", null, 40, false, v -> {
+                    if (!l.move(id, d)) return;
+                    panelFocus = id + d;
+                    savePanel(l);
+                });
+                k.setContentDescription(L.t(d < 0 ? "Выше" : "Ниже") + ": " + name);
+                boolean can = d < 0 ? at > 0 : at < l.order.size() - 1;
+                k.setEnabled(can);
+                r.addView(k, ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), 4, 0, 0, 0));
+                if (can && (id + d).equals(panelFocus)) {
+                    panelFocus = null;
+                    k.post(() -> k.performAccessibilityAction(android.view.accessibility.AccessibilityNodeInfo.ACTION_ACCESSIBILITY_FOCUS, null));
+                }
+            }
+        }
+        Ui.M3Switch sw = ui.new M3Switch(shown);
+        sw.setContentDescription(name);
+        sw.onChange = () -> { l.setHidden(id, !sw.on); savePanel(l); };
+        r.addView(sw, ui.margins(Ui.lp(-2, -2), 12, 0, 0, 0));
+        return r;
     }
 
     /** A name over a segmented control at the card's width (four words don't fit beside a name). */
@@ -322,28 +393,30 @@ public class SettingsActivity extends Activity {
     }
 
     /** A small remote in the chosen look: power, the ring with OK, volume, Back / Home, a digit. */
-    private View keyPreview() {
+    private View keyPreview(float kf) {
         LinearLayout p = ui.row();
         p.setGravity(Gravity.CENTER);
         p.setPadding(ui.dp(10), ui.dp(14), ui.dp(10), ui.dp(14));
         View.OnClickListener none = v -> {};
+        int sw = getResources().getConfiguration().screenWidthDp;
+        final float ks = sw <= 0 ? kf : Math.min(kf, (sw - 84) / 268f);   // the chosen size, as far as the card is wide
         FrameLayout ring = new FrameLayout(this);
         ring.setBackground(ui.ringFace());
         String[] names = {"up", "left", "right", "down"};
         int[] grav = {Gravity.TOP | Gravity.CENTER_HORIZONTAL, Gravity.START | Gravity.CENTER_VERTICAL,
                 Gravity.END | Gravity.CENTER_VERTICAL, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL};
-        int in = ui.dp(4), a = ui.dp(34);
+        int in = ui.dp(4 * ks), a = ui.dp(34 * ks);
         for (int i = 0; i < 4; i++) {
             FrameLayout.LayoutParams kp = new FrameLayout.LayoutParams(a, a, grav[i]);
             kp.setMargins(in, in, in, in);
-            View k = ui.remoteKey(names[i], null, 34, Ui.K_ARROW, none);
+            View k = ui.remoteKey(names[i], null, 34 * ks, Ui.K_ARROW, none);
             k.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
             ring.addView(k, kp);
         }
-        View ok = ui.remoteKey(null, "OK", 50, Ui.K_MAIN, none);
+        View ok = ui.remoteKey(null, "OK", 50 * ks, Ui.K_MAIN, none);
         ok.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        ring.addView(ok, new FrameLayout.LayoutParams(ui.dp(50), ui.dp(50), Gravity.CENTER));
-        p.addView(ring, Ui.lp(ui.dp(132), ui.dp(132)));
+        ring.addView(ok, new FrameLayout.LayoutParams(ui.dp(50 * ks), ui.dp(50 * ks), Gravity.CENTER));
+        p.addView(ring, Ui.lp(ui.dp(132 * ks), ui.dp(132 * ks)));
 
         LinearLayout side = ui.col();
         side.setGravity(Gravity.CENTER_HORIZONTAL);
@@ -351,9 +424,9 @@ public class SettingsActivity extends Activity {
         top.setGravity(Gravity.CENTER);
         String[][] row1 = {{"power", null}, {"spk_minus", null}, {"spk_plus", null}};
         for (int i = 0; i < row1.length; i++) {
-            View k = ui.remoteKey(row1[i][0], null, 40, i == 0 ? Ui.K_POWER : Ui.K_KEY, none);
+            View k = ui.remoteKey(row1[i][0], null, 40 * ks, i == 0 ? Ui.K_POWER : Ui.K_KEY, none);
             k.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            top.addView(k, ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), i == 0 ? 0 : 8, 0, 0, 0));
+            top.addView(k, ui.margins(Ui.lp(ui.dp(40 * ks), ui.dp(40 * ks)), i == 0 ? 0 : 8, 0, 0, 0));
         }
         side.addView(top);
         LinearLayout wide = ui.row();                                  // Back as under the real ring: a wide named key
@@ -361,20 +434,20 @@ public class SettingsActivity extends Activity {
         wide.setBackground(ui.keyFace(Ui.K_KEY));
         android.widget.ImageView bi = new android.widget.ImageView(this);
         bi.setImageDrawable(new Ui.Glyph("back", ui.keyInk(Ui.K_KEY), 2.0f));
-        wide.addView(bi, Ui.lp(ui.dp(16), ui.dp(16)));
-        TextView bt = ui.text(L.t("Назад"), 13, ui.keyInk(Ui.K_KEY), true);
+        wide.addView(bi, Ui.lp(ui.dp(16 * ks), ui.dp(16 * ks)));
+        TextView bt = ui.text(L.t("Назад"), 13 * Math.min(1f, ks), ui.keyInk(Ui.K_KEY), true);
         bt.setPadding(ui.dp(6), 0, 0, 0);
         bt.setSingleLine(true);
         wide.addView(bt);
         wide.setClickable(true);
         wide.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        side.addView(wide, ui.margins(Ui.lp(ui.dp(136), ui.dp(40)), 0, 10, 0, 0));
+        side.addView(wide, ui.margins(Ui.lp(ui.dp(136 * ks), ui.dp(40 * ks)), 0, 10, 0, 0));
         LinearLayout digits = ui.row();
         digits.setGravity(Gravity.CENTER);
         for (int i = 1; i <= 3; i++) {
-            View k = ui.remoteKey(null, String.valueOf(i), 40, Ui.K_KEY, none);
+            View k = ui.remoteKey(null, String.valueOf(i), 40 * ks, Ui.K_KEY, none);
             k.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            digits.addView(k, ui.margins(Ui.lp(ui.dp(40), ui.dp(40)), i == 1 ? 0 : 8, 0, 0, 0));
+            digits.addView(k, ui.margins(Ui.lp(ui.dp(40 * ks), ui.dp(40 * ks)), i == 1 ? 0 : 8, 0, 0, 0));
         }
         side.addView(digits, ui.margins(Ui.lp(-2, -2), 0, 10, 0, 0));
         p.addView(side, ui.margins(Ui.lp(-2, -2), 16, 0, 0, 0));

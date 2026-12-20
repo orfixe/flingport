@@ -35,7 +35,7 @@ sys.path.insert(0, str(HERE.parent / "tools"))
 import strip_comments  # noqa: E402
 SRC = HERE / "src"
 DIST = HERE / "dist"
-VERSION = "0.13.2"
+VERSION = "0.13.3"
 
 BASE = {
     "manifest_version": 3,
