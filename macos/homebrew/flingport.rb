@@ -18,7 +18,7 @@ cask "flingport" do
     strategy :github_latest
   end
 
-  depends_on macos: ">= :sonoma"
+  depends_on macos: :sonoma
 
   installer script: {
     executable: "/usr/bin/env",
@@ -41,16 +41,16 @@ cask "flingport" do
     "~/Applications/Fling Port.app",
     "~/Library/Application Support/Fling Port",
     "~/Library/Application Support/Fling",
-    "~/Library/Caches/Fling Port",
     "~/Library/Caches/app.orfixe.flingport",
+    "~/Library/Caches/Fling Port",
     "~/Library/HTTPStorages/app.orfixe.flingport",
     "~/Library/HTTPStorages/app.orfixe.flingport.binarycookies",
-    "~/Library/WebKit/app.orfixe.flingport",
-    "~/Library/Saved Application State/app.orfixe.flingport.savedState",
-    "~/Library/Preferences/app.orfixe.flingport.plist",
     "~/Library/Logs/Fling Port",
     "~/Library/Logs/Fling.log",
     "~/Library/Logs/Fling.log.1",
+    "~/Library/Preferences/app.orfixe.flingport.plist",
+    "~/Library/Saved Application State/app.orfixe.flingport.savedState",
+    "~/Library/WebKit/app.orfixe.flingport",
   ]
 
   caveats <<~EOS
