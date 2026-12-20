@@ -29,3 +29,4 @@ The desktop app lives in `desktop/`, not in `linux/`. Linux-only pieces are the 
 - New text needs both languages. Desktop strings are Russian in `desktop/fling_app.py`, English in `EN_PHRASES` in the same file. The guide is `desktop/fling_help.py`. Android pairs go in `L.java` (and `res/values/strings.xml` plus `res/values-ru/strings.xml` for manifest labels). Extension strings go in `extension/src/_locales/en` and `ru`.
 - Try it on a real TV if you touched casting, the remote, or discovery. Play, pause, volume and the d-pad are the minimum.
 - Don't leave a real IP, a TV name, or a home path in code, screenshots or the APK.
+- Run the desktop tests the way CI does: `pip install -r windows/requirements.txt catt`, then in `desktop/` with `QT_QPA_PLATFORM=offscreen`: `python -m unittest discover -s tests`. catt is not in `requirements.txt` (install.ps1 installs it on its own), but the YouTube Lounge tests import its `casttube`.

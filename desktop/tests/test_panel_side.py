@@ -28,6 +28,9 @@ class Side(M.PanelTest):
             p.start()
             self.addCleanup(p.stop)
         self.ws.append(self.panel.side)
+        # catt found or not on this machine (CI installs it, a dev venv may not): without it the
+        # panel is the first setup, which keeps everything in one window
+        self.panel.state.catt_ok = True
         self.panel.state.conf.pop("compact", None)
         self.panel.sync()
 
