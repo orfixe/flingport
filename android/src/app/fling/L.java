@@ -1024,5 +1024,32 @@ final class L {
         e("Файл %s повреждён — переустановите Flingport", "The file %s is damaged — reinstall Flingport");
         e("Файл обновления повреждён", "The update file is damaged");
         e("Файл обновления не от Flingport", "The update file isn't from Flingport");
+        // the TV as the phone's speaker (SpeakerService)
+        e("Звук телефона на ТВ", "Phone sound on the TV");
+        e("Вернуть звук на телефон", "Sound back to the phone");
+        e("Звук вернулся на телефон", "The sound is back on the phone");
+        e("Звук остался на телефоне", "The sound stays on the phone");
+        e("Нужен Android 10 или новее на телефоне.", "This needs Android 10 or newer on the phone.");
+        e("Без звука на телефоне", "Silent phone");
+        e("Громкость музыки на телефоне — в ноль, пока играет ТВ. Если ТВ молчит, выключите.",
+                "The phone's media volume goes to zero while the TV plays. If the TV stays silent, turn this off.");
+        e("Музыка и игры с телефона зазвучат из телевизора. Звонки, уведомления и будильники останутся на телефоне. "
+                        + "Android спросит разрешение на запись или трансляцию — так он даёт доступ к звуку. "
+                        + "Видео на телефоне будет отставать от звука, а приложения, которые запрещают запись звука, на ТВ не слышны.",
+                "Music and games from the phone will play through the TV. Calls, notifications and alarms stay on the phone. "
+                        + "Android will ask to allow recording or casting — that's how it gives access to the sound. "
+                        + "Video on the phone will run behind its sound, and apps that forbid sound recording stay silent on the TV.");
+        e("Музыка", "Music");
+        e("Игры — меньше задержка", "Games — less delay");
+        e("Подключаю звук к ТВ…", "Connecting the sound to the TV…");
+        e("Без доступа к записи звука Android не отдаёт звук музыки и игр.", "Without the audio recording permission Android doesn't give out the sound of music and games.");
+        e("Android не дал записать звук", "Android didn't allow capturing the sound");
+        e("Помощник на ТВ устарел — обновите Flingport", "The helper on the TV is outdated — update Flingport");
+        e("Помощник Flingport на ТВ выключен.", "Flingport's helper on the TV is turned off.");
+        e("ТВ не может играть звук: %s", "The TV can't play the sound: %s");
+        e("Играет на ТВ · %s", "Playing on the TV · %s");
+        e("ТВ закрыл соединение", "The TV closed the connection");
+        e("Звук на ТВ остановлен: %s", "Sound on the TV stopped: %s");
+        e("Звук телефона на «%s»", "Phone sound on “%s”");
     }
 }
