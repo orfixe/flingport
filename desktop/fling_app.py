@@ -2727,7 +2727,9 @@ class State(QObject):
         ports = State._PROBE_PORTS.get(d.get("kind"), State._PROBE_PORTS[None])
         if d.get("kind") in ("kodi", "dlna") and isinstance(d.get("port"), int):
             ports = (d["port"], *ports)                # a renderer's own port, as its description said
-        socks, port_of, open_ = [], {}, set()
+        socks, port_of, open_, live = [], {}, set(), []
+        # a VPN in TUN mode accepts any connection itself: only the TV's own answer counts there
+        tun = SV.NT.tunnelled(d["ip"])
         try:                                         # all ports at once: about 1 s for a TV that's gone
             for port in ports:
                 c = _s.socket(_s.AF_INET, _s.SOCK_STREAM)
@@ -2744,18 +2746,51 @@ class State(QObject):
                 _, w, x = select.select([], socks, socks, max(0.0, end - time.monotonic()))
                 for c in w:
                     if c.getsockopt(_s.SOL_SOCKET, _s.SO_ERROR) == 0:
-                        open_.add(port_of[c])
+                        (live.append(c) if tun else open_.add(port_of[c]))
                 for c in set(w) | set(x):            # answered / refused: done with it
                     if c in socks:
-                        socks.remove(c); c.close()
+                        socks.remove(c)
+                        if c not in live:
+                            c.close()
                 if not w and not x:
                     break
+            if live:
+                open_ |= State._talk_back(live, port_of)
             return bool(open_), tuple(sorted(open_))
         except (OSError, ValueError):
             return False, ()
         finally:
-            for c in socks:
+            for c in socks + live:
                 c.close()
+
+    TALK_S = 2.0                                     # how long a tunnelled TV has to say something
+
+    @staticmethod
+    def _talk_back(conns, port_of, wait=None):
+        """The ports whose TV said something back to a small HTTP request: an HTTP port answers
+        it, a TLS one answers with an alert. Behind a VPN's TUN a connection alone proves
+        nothing (fling_nettv.tunnelled); an off TV says nothing, and the tunnel only closes."""
+        import select
+        heard, waiting = set(), []
+        for c in conns:
+            try:
+                c.send(b"GET / HTTP/1.0\r\n\r\n")
+                waiting.append(c)
+            except OSError:
+                pass
+        end = time.monotonic() + (State.TALK_S if wait is None else wait)
+        while waiting and time.monotonic() < end:
+            r, _, _ = select.select(waiting, [], [], max(0.0, end - time.monotonic()))
+            if not r:
+                break
+            for c in r:
+                waiting.remove(c)
+                try:
+                    if c.recv(1):
+                        heard.add(port_of[c])
+                except OSError:
+                    pass
+        return heard
 
     def _think(self):
         """Small decisions so nobody has to make them: the TV in use stopped answering (two

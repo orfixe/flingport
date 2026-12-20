@@ -548,6 +548,34 @@ def local_ipv4() -> list[str]:
     return out
 
 
+def route_source(ip: str) -> str:
+    """The local address the system would send to `ip` from ("" if it has no route)."""
+    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+    try:
+        s.connect((ip, 9))                    # UDP: nothing is sent, only the route is chosen
+        return s.getsockname()[0]
+    except OSError:
+        return ""
+    finally:
+        s.close()
+
+
+def tunnelled(ip: str, route=route_source, mine=local_ipv4) -> bool:
+    """The TV is on this computer's own home network, but the system sends to it from another
+    address: a VPN in TUN mode (Happ, Clash, sing-box) has taken that traffic in.
+    Such a tunnel accepts every TCP connection itself at once (and answers ping), whether
+    anything answers behind it or not: a check of an off TV said "the TV is online". Past it
+    there is no way (Happ drops what leaves by the network card), so only an answer from the
+    TV itself counts then (State._probe_once)."""
+    if ip.count(".") != 3:
+        return False
+    net = ip.rsplit(".", 1)[0] + "."
+    src = route(ip)
+    if not src or src.startswith(net):
+        return False
+    return any(a.startswith(net) for a in mine())
+
+
 def ssdp_search(sts, timeout: float = 3.0, mx: int = 2) -> list[tuple[str, str]]:
     """An SSDP search for every type in `sts`: [(the answer's text, the address it came from)].
     The question leaves by the system's own choice of network and by every address this
