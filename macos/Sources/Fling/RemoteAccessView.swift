@@ -63,6 +63,7 @@ struct RemoteAccessView: View {
                 card { statusBlock }
                 if let s = model.state?.status { card { peersBlock(s) } }
                 card { addBlock }
+                section("This Mac as a gateway") { card { GatewayBlock(app: app) } }   // port: GatewayUI.swift
                 section("What works away from home") { card { worksBlock } }
                 section("Security") { card { securityBlock } }
                 Text(tr("Flingport only reads the Tailscale status and never changes its settings."))

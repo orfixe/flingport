@@ -7,6 +7,20 @@ import Foundation
 /// the same wording as desktop/fling_tailscale.py. Looked up by tr() after RU.exact.
 enum TailscaleRU {
     static let exact: [String: String] = [
+        // this Mac as a gateway (GatewayUI.swift)
+        "This Mac as a gateway": "Этот Мак как шлюз",
+        "Let my devices on the tailnet reach the TV through this Mac": "Пускать мои устройства из Tailscale к телевизору через этот Мак",
+        "Tailscale on the TV isn't needed then: away from home, a phone or a laptop adds the TV by this Mac's Tailscale address and gets the remote, ADB and Cast.":
+            "Tailscale на телевизоре тогда не нужен: вне дома телефон или ноутбук добавляет ТВ по адресу этого Мака в Tailscale и получает пульт, ADB и Cast.",
+        "No TV at home on the list yet: find or add it first.": "В списке пока нет телевизора из домашней сети: сначала найдите или добавьте его.",
+        "Only this Mac's Tailscale address listens, and only devices on your tailnet may connect. While it leads to a TV, the Mac doesn't fall asleep by itself; with the lid closed or the Mac off, the gateway is off too.":
+            "Слушает только адрес этого Мака в Tailscale, и подключаться могут только ваши устройства из Tailscale. Пока шлюз ведёт к телевизору, Мак не засыпает сам; с закрытой крышкой или выключенным Маком шлюз тоже не работает.",
+        "Tailscale isn't on on this Mac: the gateway waits for its address.": "Tailscale на этом Маке не включён: шлюз ждёт его адрес.",
+        "Away from home, add the TV by this address:": "Вне дома добавьте ТВ по этому адресу:",
+        "taken by another TV here:": "уже занят другим ТВ:",
+        "Connections now:": "Подключений сейчас:",
+        "the port is taken by another program": "порт занят другой программой",
+        "this address isn't on the Mac now": "этого адреса сейчас нет на Маке",
         "Remote access (Tailscale)": "Удалённый доступ (Tailscale)",
         "Remote access (Tailscale)…": "Удалённый доступ (Tailscale)…",
         "TVs on Tailscale…": "ТВ в сети Tailscale…",

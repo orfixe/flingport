@@ -67,7 +67,7 @@ public final class WidgetProxy: @unchecked Sendable {
         let l = try NWListener(using: params)
         return try await withCheckedThrowingContinuation { (done: CheckedContinuation<UInt16, Error>) in
             let answer = Answer(done)
-            queue.async {
+            queue.async { [self] in
                 l.newConnectionHandler = { [weak self] c in
                     if let self { self.accept(c) } else { c.cancel() }
                 }
