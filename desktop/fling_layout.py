@@ -24,6 +24,8 @@ from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPix
 from PyQt6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QPushButton, QToolButton, QVBoxLayout,
                              QWidget)
 
+import fling_iconfit as FIT
+
 F = None          # the fling_app module (bind)
 
 # id → (Russian, English) name in the editor; this order is the default one
@@ -207,7 +209,7 @@ def preset_name(pid: str) -> str:
     return en if F is not None and F.LANG == "en" else ru
 
 
-def _icon(kind: str, size: int, color: QColor) -> QIcon:
+def _icon(kind: str, size: int, color: QColor, _fit=True) -> QIcon:
     """eye · eye_off · up · down, drawn (crisp at any scale)."""
     scr = QGuiApplication.primaryScreen()
     dpr = (scr.devicePixelRatio() if scr else 1.0) * 2
@@ -216,6 +218,9 @@ def _icon(kind: str, size: int, color: QColor) -> QIcon:
     pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    if _fit:                                 # optically bigger in the same box (fling_iconfit)
+        k = FIT.grow_icon(("layout", kind), lambda n: _icon(kind, n, QColor("black"), _fit=False))
+        FIT.scale_about(p, QRectF(0, 0, size, size), k)
     pen = QPen(color, max(1.2, size / 10))
     pen.setCapStyle(Qt.PenCapStyle.RoundCap)
     pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)

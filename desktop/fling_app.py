@@ -72,6 +72,7 @@ import fling_fastkeys as FK          # ADB keys over one open scrcpy control ses
 import fling_keys as KV             # the key vault: what lets Flingport into each TV
 import fling_keys_ui as KUI         # Settings → Keys
 import fling_layout as LY           # the panel layout: block order, hidden blocks, tiles, key size
+import fling_iconfit as FIT         # drawn icons optically bigger inside their boxes
 import fling_pin as PIN             # the pinned remote window
 import fling_side as SIDE           # the second window: casting, widgets, the menu
 import fling_actions as ACT         # what another program may bind to its keys (bridge, `fling do`)
@@ -5160,26 +5161,29 @@ def tinted(ic: QIcon, w: int, h: int, color: QColor, dpr: float) -> QPixmap:
 
 
 def _draw_glyph(name, size=14, color=None, weight=1.7):
-    if name in _SF:
-        try:
-            import sf_icons
-            dpr = QGuiApplication.primaryScreen().devicePixelRatio() if QGuiApplication.primaryScreen() else 1
-            pm = QPixmap(int(size * dpr * 2), int(size * dpr * 2))
-            pm.setDevicePixelRatio(dpr * 2)
-            pm.fill(Qt.GlobalColor.transparent)
-            p = QPainter(pm)
-            p.setRenderHint(QPainter.RenderHint.Antialiasing)
-            sf_icons.draw_icon(p, _SF[name], QRectF(0, 0, size, size), color or T.fg, weight / 1.7 * _SF_K)
-            p.end()
-            return QIcon(pm)
-        except Exception as e:
-            print("sf_icons:", e, flush=True)
     dpr = QGuiApplication.primaryScreen().devicePixelRatio() if QGuiApplication.primaryScreen() else 1
     pm = QPixmap(int(size * dpr * 2), int(size * dpr * 2))
     pm.setDevicePixelRatio(dpr * 2)
     pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    # optically bigger in the same box (fling_iconfit), the line with it
+    k = FIT.grow(("glyph", name, weight), lambda q, n: _paint_glyph(q, name, n, QColor("black"), weight))
+    FIT.scale_about(p, QRectF(0, 0, size, size), k)
+    _paint_glyph(p, name, size, color, weight)
+    p.end()
+    return QIcon(pm)
+
+
+def _paint_glyph(p: QPainter, name, size, color=None, weight=1.7):
+    """Icon `name` at `size` px from (0, 0) with the painter as it is."""
+    if name in _SF:
+        try:
+            import sf_icons
+            sf_icons.draw_icon(p, _SF[name], QRectF(0, 0, size, size), color or T.fg, weight / 1.7 * _SF_K)
+            return
+        except Exception as e:
+            print("sf_icons:", e, flush=True)
     pen = QPen(color or T.fg, line_width(size, weight))
     pen.setCapStyle(Qt.PenCapStyle.RoundCap)
     pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
@@ -5359,8 +5363,6 @@ def _draw_glyph(name, size=14, color=None, weight=1.7):
     elif name == "close":                                    # ✕ drawn: the ✕ character made Windows
         p.drawLine(QPointF(s*.25, s*.25), QPointF(s*.75, s*.75))   # search every font (~150 ms)
         p.drawLine(QPointF(s*.75, s*.25), QPointF(s*.25, s*.75))
-    p.end()
-    return QIcon(pm)
 
 
 def flag_icon(code, w=22, h=15):
@@ -6930,7 +6932,7 @@ class TvScreen(QObject):
                     if mouse == "uhid" else "Щелчки в окне — нажатия на ТВ.")
 
 
-def live_icon(name: str, size: int = 18, color=None) -> QIcon:
+def live_icon(name: str, size: int = 18, color=None, _fit=True) -> QIcon:
     """Line icons for the LIVE toolbar, all drawn the same way (2× for crisp HiDPI)."""
     import math
     dpr = QGuiApplication.primaryScreen().devicePixelRatio() if QGuiApplication.primaryScreen() else 1
@@ -6939,6 +6941,9 @@ def live_icon(name: str, size: int = 18, color=None) -> QIcon:
     pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    if _fit:                                 # optically bigger in the same box (fling_iconfit)
+        k = FIT.grow_icon(("live", name), lambda n: live_icon(name, n, QColor("black"), _fit=False))
+        FIT.scale_about(p, QRectF(0, 0, size, size), k)
     col = QColor(color or T.fg)
     pen = QPen(col, size * 0.085)
     pen.setCapStyle(Qt.PenCapStyle.RoundCap); pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)

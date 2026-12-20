@@ -21,6 +21,7 @@ from PyQt6.QtWidgets import (QAbstractButton, QApplication, QButtonGroup, QFrame
                              QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QScrollArea,
                              QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
+import fling_iconfit as FIT
 import fling_platform as P
 import fling_themes as TH
 import fling_tvaudio as TA
@@ -208,6 +209,16 @@ def icon(name, size=14, color=None, weight=1.6) -> QIcon:
 
 
 def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
+    """Icon `name` in `r`, optically bigger about its middle like every line icon (fling_iconfit)."""
+    k = FIT.grow(("settings", name, weight),
+                 lambda q, n: _paint_icon(q, name, QRectF(0, 0, n, n), QColor("black"), weight))
+    p.save()
+    FIT.scale_about(p, r, k)
+    _paint_icon(p, name, r, color, weight)
+    p.restore()
+
+
+def _paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
     import math
     s = r.width(); x0, y0 = r.x(), r.y()
     c = QPointF(x0 + s / 2, y0 + s / 2)
@@ -220,7 +231,8 @@ def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
         return QPointF(x0 + s * fx, y0 + s * fy)
 
     if name == "gear":
-        # a real cog: one outline (teeth to .41: as big as the round icons beside it, not bigger)
+        # a real cog: one outline (teeth to .41: with fling_iconfit's growth as big as the round
+        # icons beside it, the ? in its circle)
         # 8 trapezoid teeth on a round body, and the hub hole
         teeth, R, r = 8, s * .41, s * .305          # tooth tips / body (root) radius
         tip, root = math.radians(11), math.radians(19)   # half-widths of a tooth at tip / root
