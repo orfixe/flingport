@@ -241,7 +241,7 @@ def youtube_id(raw: str) -> str | None:
 
 def yt_audio_track(raw, url: str) -> str | None:
     """The audio track picked in a YouTube tab, as the extension reports it ({"id": "ru.3",
-    "video": <the player's video id>}; only a track that is not the video's default one) →
+    "video": <the player's video id>}; whenever the video has more than one track) →
     its id, or None when it is not about the video being cast."""
     if not isinstance(raw, dict):
         return None

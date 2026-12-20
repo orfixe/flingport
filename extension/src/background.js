@@ -423,9 +423,11 @@ async function probeTab(tabId) {
   return best;
 }
 
-// YouTube: the audio track picked in the page's player (a dub), when it is not the video's default
-// one — the TV starts with the default unless told. The player's object belongs to the page, so
-// this runs in the page's own world (MAIN), not in the extension's isolated one; it only reads.
+// YouTube: the audio track playing in the page (a dub), whenever the video has more than one. The
+// TV starts with its own pick unless told: YouTube marks as default the track for the viewer's
+// language (a Russian dub for a Russian browser), and a TV set to English picks the original.
+// The player's object belongs to the page, so this runs in the page's own world (MAIN), not in
+// the extension's isolated one; it only reads.
 // Must be self-contained.
 function probeAudioTrack() {
   try {
@@ -434,10 +436,10 @@ function probeAudioTrack() {
     const lang = track && typeof track.getLanguageInfo === "function" ? track.getLanguageInfo() : null;
     if (!lang) return null;
     const id = typeof lang.getId === "function" ? lang.getId() : lang.id;
-    const isDefault = typeof lang.getIsDefault === "function" ? lang.getIsDefault() : lang.isDefault;
+    const all = typeof p.getAvailableAudioTracks === "function" ? p.getAvailableAudioTracks() : null;
     const data = typeof p.getVideoData === "function" ? p.getVideoData() : null;
     const video = data && data.video_id;
-    if (isDefault !== false || typeof id !== "string" || !id || id === "und" || typeof video !== "string") return null;
+    if (!all || all.length < 2 || typeof id !== "string" || !id || id === "und" || typeof video !== "string") return null;
     return { id: id.slice(0, 40), video: video.slice(0, 20) };
   } catch (e) {
     return null;
