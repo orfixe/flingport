@@ -23,6 +23,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Browser extension: "Cast this tab" on a page whose only player is an embedded YouTube, Vimeo, VK, Rutube, Twitch or Dailymotion video casts that video's own page.
 - Browser extension: store texts (EN/RU), the privacy policy and the permissions' reasons in extension/store/; `build.py --source` writes the source package addons.mozilla.org asks for and proves it rebuilds the same bytes.
 
+### Changed
+- macOS: with no page open in the browser, the tab block is one line — "No page open" and the browser as a small menu — instead of a card with a disabled Cast button and a full-width Chrome / Safari switch.
+- macOS: while casting, back 30 s, play / pause and forward 30 s are keys in the remote's look instead of three menu lines.
+
 ### Fixed
 - macOS: "Even out" raises only the box it was pressed for; a box chosen in the 1.5 s between no longer jumps to full volume.
 - macOS: a Cast TV that got a new address from the router is followed by its Cast id (read from its mDNS record), after its network card and before its name; a namesake with another id is not taken for it. macOS asks once for access to the local network.
