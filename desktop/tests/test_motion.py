@@ -290,6 +290,74 @@ class PanelTest(Base):
         self.assertIsNone(p._view_closing)
         self.assertTrue(w.isWindow())
 
+    def test_view_closes_without_a_jump(self):
+        """Back from a window in the panel's place: the panel shrinks with the slide, from the
+        window's size to its own, not to its own size first (and the window in it is not laid out
+        again on every frame)."""
+        p = self.panel
+        self._open()
+        w = QWidget()
+        w.resize(460, 420)
+        QVBoxLayout(w).addWidget(QLabel("x"))
+        p.open_view(w)
+        QTest.qWait(F.WINDOW_MS + 150)
+        big, box = p.geometry(), p._view_box.size()
+        self.assertGreater(big.width(), 400)
+        p.close_view()
+        self.assertEqual(p.geometry(), big)                  # nothing snapped yet
+        QTest.qWait(F.WINDOW_MS // 2)
+        mid = p.geometry()
+        self.assertLess(mid.width(), big.width())            # on its way
+        self.assertEqual(p._view_box.size(), box)
+        QTest.qWait(F.WINDOW_MS + 150)
+        self.assertIsNone(p._view_closing)
+        self.assertFalse(p._view_box.isVisible())
+        self.assertEqual(p.size(), p._fit(p.screen().availableGeometry()))
+        self.assertEqual(p.geometry().bottomRight(), big.bottomRight())
+
+    def test_view_slides_in_and_out_alike(self):
+        p = self.panel
+        self._open()
+        w = QWidget()
+        w.resize(420, 380)
+        p.open_view(w)
+        into = p._view_anim
+        durations = {into.animationAt(i).duration() for i in range(into.animationCount())}
+        curves = {into.animationAt(i).easingCurve().type() for i in range(into.animationCount())}
+        QTest.qWait(F.WINDOW_MS + 100)
+        p.close_view()
+        out = p._view_anim
+        durations |= {out.animationAt(i).duration() for i in range(out.animationCount())}
+        curves |= {out.animationAt(i).easingCurve().type() for i in range(out.animationCount())}
+        self.assertEqual((durations, curves), ({F.WINDOW_MS}, {F.EASE}))
+
+    def test_view_without_motion_is_at_once(self):
+        p = self.panel
+        self._open()
+        self.os = False
+        w = QWidget()
+        w.resize(420, 380)
+        p.open_view(w)
+        self.assertEqual(p._view_box.pos(), F.QPoint(1, 1))
+        p.close_view()
+        self.assertIsNone(p._view_closing)
+        self.assertFalse(p._view_box.isVisible())
+
+    def test_second_window_comes_in_with_the_panel(self):
+        p = self.panel
+        side = p.side
+        p._unrevealed = True                                 # show_panel: before its reveal
+        side.set_shown(True)
+        self.ws.append(side)
+        self.assertFalse(side._fade.running())
+        self.assertLess(side.windowOpacity(), 0.01)
+        side.reveal()
+        self.assertTrue(side._fade.running())
+        side.set_shown(False)
+        p._unrevealed = False
+        side.set_shown(True)                                 # shown later (back from a view): its own fade
+        self.assertTrue(side._fade.running())
+
     def test_glide_never_leaves_the_panel_invisible(self):
         p = self.panel
         self._open()
@@ -303,6 +371,66 @@ class PanelTest(Base):
             p.place()
             QTest.qWait(500)
             self.assertEqual(p.windowOpacity(), 1.0)
+
+
+class SteadyTest(Base):
+    """A running animation goes on to its end when asked for the same end again (a repeated sync):
+    a restart begins the ease-out again, and the motion stalls and lurches."""
+
+    def test_tween_same_end_keeps_running(self):
+        steps = []
+        t = F.Tween(self.show(QWidget()), steps.append, 0.0, ms=300)
+        t.to(1.0)
+        QTest.qWait(120)
+        self.assertTrue(t.running())
+        at = t.currentTime()
+        t.to(1.0)                                            # the same value again
+        self.assertTrue(t.running())
+        self.assertGreaterEqual(t.currentTime(), at)
+        self.assertEqual(t.startValue(), 0.0)
+        t.to(0.0)                                            # a new end: from where it is now
+        self.assertGreater(float(t.startValue()), 0.0)
+        t.to(1.0, now=True)
+        self.assertEqual((t.running(), t.v), (False, 1.0))
+        t.to(0.0)
+        self.os = False                                      # switched off on the way: there at once
+        t.to(0.0)
+        self.assertEqual((t.running(), t.v), (False, 0.0))
+
+    def test_tween_moved_by_hand_restarts(self):
+        t = F.Tween(self.show(QWidget()), lambda v: None, 0.0, ms=300)
+        t.to(1.0)
+        QTest.qWait(60)
+        t.v = 0.0                                            # SlidePill / the cover: from the start again
+        t.to(1.0)
+        self.assertEqual(float(t.startValue()), 0.0)
+        self.assertLess(t.currentTime(), 60)
+
+    def test_progress_bar_not_restarted_by_sync(self):
+        bar = self.show(F.SlimProgress())
+        bar.set_value(0.8)
+        QTest.qWait(150)
+        at = bar._tw.currentTime()
+        bar.set_value(0.8)
+        self.assertGreaterEqual(bar._tw.currentTime(), at)
+
+    def test_pill_same_tab_keeps_sliding(self):
+        m = self.show(F.MiniSeg(["a", "bbbb", "c"], 0, lambda i: None))
+        m._b[2].click()
+        QTest.qWait(60)
+        tw = m._pill.tw
+        self.assertTrue(tw.running())
+        at = tw.currentTime()
+        m._select(2)
+        self.assertTrue(tw.running())
+        self.assertGreaterEqual(tw.currentTime(), at)
+        QTest.qWait(F.ANIM_MS + 100)
+        self.assertEqual(m._pill.geometry(), m._b[2].geometry())
+
+    def test_morph_takes_the_window_time(self):
+        m = F.Morph(QPixmap(), QPixmap(), F.QRect(), F.QRect(), lambda: None)
+        self.ws.append(m)
+        self.assertEqual(m.anim.duration(), F.WINDOW_MS)
 
 
 class SettingTest(Base):

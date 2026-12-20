@@ -299,7 +299,7 @@ class PinnedRemote(QWidget):
             F.P.force_foreground(int(self.winId()))
             self.grid.sync()
             self._save()
-        self._morph = F.Morph(a, b, ra, rb, done, ms=200)
+        self._morph = F.Morph(a, b, ra, rb, done)
         self._morph.start()
 
     def unpin(self):
@@ -314,7 +314,8 @@ class PinnedRemote(QWidget):
         panel.place()
         rb = QRect(panel.pos(), panel.size())
         b = panel.grab()
-        self._morph = F.Morph(a, b, ra, rb, panel.show_panel, ms=200)
+        # the morph's last frame is the panel itself: shown at once, not faded in a second time under it
+        self._morph = F.Morph(a, b, ra, rb, lambda: panel.show_panel(fade=False))
         self._morph.start()
 
     def closeEvent(self, e):                  # Alt+F4: closed, not back into the panel
