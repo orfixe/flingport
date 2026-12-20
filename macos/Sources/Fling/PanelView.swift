@@ -43,6 +43,13 @@ struct PanelView: View {
             && { if case .setupNeeded = state.panel { return false }; return true }()
     }
 
+    /// Port (as the PC's "closed" side window): there is a second window — set up and allowed.
+    /// Then casting, browser tabs and what plays live only there, shown or hidden; the panel keeps
+    /// the remote. Without it (first setup, grants missing) they are on the panel.
+    private var sideExists: Bool {
+        missingGrants.isEmpty && { if case .setupNeeded = state.panel { return false }; return true }()
+    }
+
     /// Port: widgets left in the second window; while one is dragged the window stays, to take it back.
     private var hasColumnWidgets: Bool {
         !panelWidgets.inColumn(widgets.shown).isEmpty || (panelWidgets.dragging && !widgets.shown.isEmpty)
@@ -83,12 +90,12 @@ struct PanelView: View {
                     PanelHeader(state: state)     // port: LIVE, menu, Settings (PanelHeader.swift)
                     let lay = layoutStore.layout
                     // port: the parts this page shows; no line under the last (the footer has one)
-                    let parts = lay.parts.filter { lay.shows($0) && $0 != "widgets" && !($0 == "cast" && widgetColumn) }
+                    let parts = lay.parts.filter { lay.shows($0) && $0 != "widgets" && !($0 == "cast" && sideExists && castInColumn) }
                     PanelWidgetSlot(slot: "top")  // port: widgets dragged into the panel (WidgetsUI.swift)
                     ForEach(parts, id: \.self) { part($0, last: $0 == parts.last) }
                     PanelWidgetSlot(slot: "bottom", also: unseenSlots(parts: parts))
                     // port: what ADB sees playing; connecting is in "Connection…" (PanelHeader.swift)
-                    if !widgetColumn { ADBPlayingInPanel(adb: ADBGlue.shared) }   // else in the column
+                    if !sideExists { ADBPlayingInPanel(adb: ADBGlue.shared) }   // else in the second window, shown or not
                     if state.isSamsungSelected { SamsungRows(state: state) }   // port: Smart View
                     if state.isNetTVSelected { NetTVRows(state: state) }       // port: LG / Roku / Philips / Panasonic
                     TVStatusLine(state: state)    // port: the error with its fix in place (TVStatusUI.swift)

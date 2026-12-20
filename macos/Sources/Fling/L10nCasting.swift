@@ -67,6 +67,7 @@ enum RUCasting {
         "Fold": "Свернуть",
         "Unfold": "Развернуть",
         "Show the side window": "Показать второе окно (вкладки, виджеты)",
+        "Show what plays on the TV": "Показать, что играет на ТВ",
         "Hide the side window": "Скрыть второе окно",
         "Keep the link with a sleeping TV": "Не терять связь со спящим ТВ",
         "The box can be switched on from the computer or a phone. Asleep it uses a little more power.":
