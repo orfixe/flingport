@@ -230,7 +230,7 @@ def icon(name: str, size: int = 16, color: QColor | None = None) -> QIcon:
     s = float(size)
     if name == "more":                               # three dots
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(col)
-        r = s * 0.09
+        r = s * 0.075                                # a dot just over the line icons' stroke
         for x in (0.25, 0.5, 0.75):
             p.drawEllipse(QPointF(s * x, s / 2), r, r)
     elif name == "moon":                             # crescent
