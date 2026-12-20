@@ -222,16 +222,7 @@ struct PanelView: View {
             GlidingProgress(status: state.status)   // port: glides between reports (PanelLookUI.swift)
                 .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 5)
 
-            MenuRow(title: state.status.isPlaying ? "Pause" : "Play", shortcut: "Space") {
-                Task { await state.togglePlayPause() }
-            }
-            // Once paired, plain arrows move on the TV and seeking is ⇧← / ⇧→.
-            MenuRow(title: "Back \(AppState.seekStep)s", shortcut: state.tvPaired ? "⇧←" : "←") {
-                Task { await state.seek(by: -AppState.seekStep) }
-            }
-            MenuRow(title: "Forward \(AppState.seekStep)s", shortcut: state.tvPaired ? "⇧→" : "→") {
-                Task { await state.seek(by: AppState.seekStep) }
-            }
+            CastTransport(state: state)      // port: −30 s, play / pause, +30 s as keys (PanelRows.swift)
 
             VolumeRow(state: state)          // same slot as idle
             PortPanelRows(state: state, casting: true)   // port: the queue strip
