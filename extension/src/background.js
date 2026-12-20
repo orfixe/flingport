@@ -130,6 +130,69 @@ function urlStart(raw) {
   return s && s > 3 ? s : null;
 }
 
+// ------------------------------------------------------------ addresses to send
+
+// Tracking and one-time tokens don't belong in what the TV opens or in the recent list
+// (vimeo.com adds ?turnstile=<token> after its bot check; utm_*, fbclid… come with shared links).
+const JUNK_PARAMS = /^(utm_[a-z]+|fbclid|gclid|yclid|ysclid|mc_[a-z]+|igshid|turnstile)$/i;
+
+function cleanUrl(raw) {
+  let u;
+  try { u = new URL(raw); } catch (e) { return raw; }
+  let changed = false;
+  for (const k of [...u.searchParams.keys()]) {
+    if (JUNK_PARAMS.test(k)) { u.searchParams.delete(k); changed = true; }
+  }
+  return changed ? u.toString() : raw;
+}
+
+// An embedded player's frame address → the video's own page, which the app (yt-dlp, the TV's
+// YouTube app) knows how to play. null: not a player we know.
+function embedPage(raw) {
+  let u;
+  try { u = new URL(raw); } catch (e) { return null; }
+  if (u.protocol !== "https:") return null;
+  const host = u.hostname.toLowerCase().replace(/^www\./, "");
+  const seg = u.pathname.split("/").filter(Boolean);
+  const q = (k) => u.searchParams.get(k) || "";
+  const id = (v) => (/^[\w-]{1,64}$/.test(v) ? v : null);
+  if ((host === "youtube.com" || host === "youtube-nocookie.com") && seg[0] === "embed" && id(seg[1])) {
+    const t = parseClock(q("start"));
+    return `https://www.youtube.com/watch?v=${seg[1]}${t ? `&t=${t}` : ""}`;
+  }
+  if (host === "player.vimeo.com" && seg[0] === "video" && /^\d+$/.test(seg[1] || "")) {
+    const h = q("h");                    // unlisted videos need their hash
+    return `https://vimeo.com/${seg[1]}${/^[0-9a-f]{6,20}$/i.test(h) ? `/${h}` : ""}`;
+  }
+  if ((host === "vk.com" || host === "vkvideo.ru") && seg[0] === "video_ext.php") {
+    const oid = q("oid"), vid = q("id");
+    return /^-?\d+$/.test(oid) && /^\d+$/.test(vid) ? `https://vkvideo.ru/video${oid}_${vid}` : null;
+  }
+  if (host === "rutube.ru" && seg[0] === "play" && seg[1] === "embed" && /^[0-9a-f]{20,40}$/i.test(seg[2] || "")) {
+    return `https://rutube.ru/video/${seg[2]}/`;
+  }
+  if (host === "player.twitch.tv") {
+    const v = q("video").replace(/^v/, "");
+    if (/^\d+$/.test(v)) return `https://www.twitch.tv/videos/${v}`;
+    return /^\w{2,30}$/.test(q("channel")) ? `https://www.twitch.tv/${q("channel")}` : null;
+  }
+  if (host === "dailymotion.com" && seg[0] === "embed" && seg[1] === "video" && id(seg[2])) {
+    return `https://www.dailymotion.com/video/${seg[2]}`;
+  }
+  if (host === "geo.dailymotion.com" && seg[0] === "player" && id(q("video"))) {
+    return `https://www.dailymotion.com/video/${q("video")}`;
+  }
+  if (host === "dzen.ru" && seg[0] === "embed" && id(seg[1])) return `https://dzen.ru/embed/${seg[1]}`;
+  return null;
+}
+
+// What "Cast this tab" sends: the page, or — on a page whose only player is another site's
+// embedded one — that video's own page.
+function castTarget(tab, media) {
+  const page = media && media.embed && !(media.time > 0) ? embedPage(media.embed) : null;
+  return page ? { url: page, embedded: true } : { url: cleanUrl(tab.url), embedded: false };
+}
+
 // ------------------------------------------------------------ active tab → app (so the panel's
 // "Cast this tab" and the system-wide shortcut know what you're looking at)
 
@@ -154,12 +217,13 @@ async function reportActiveTab(force = false) {
   if (!force && key === lastReported) return;
   let media = null;
   try { media = await probeTab(tab.id); } catch (e) { media = null; }   // the tab is reported either way
-  const track = media ? await audioTrack(tab) : null;
+  const yt = media ? await youtubeChoices(tab) : {};
   const r = await fling("/v1/tab", {
     url: tab.url, title: tab.title || "", browser: browserName(),
     media: media ? {
       time: media.time, duration: media.duration, paused: media.paused, ended: media.ended, src: media.src || "",
-      ...(track ? { audio_track: track } : {}),
+      ...(yt.audio_track ? { audio_track: yt.audio_track } : {}),
+      ...(yt.captions ? { captions: yt.captions } : {}),
     } : null,
   });
   if (r.ok) lastReported = key;
@@ -354,14 +418,31 @@ if (api.alarms) {
 // ------------------------------------------------------------ the page's player (resume position, stream URL)
 
 // Runs inside the page (every frame we may access). Must be self-contained.
+// Players found here: a plain <video>/<audio> (Twitch VODs, Vimeo, Rutube, YouTube), one inside an
+// open shadow root (VK Video keeps its player there), and — when the frame has no player of its own —
+// the biggest embedded player from a known video site (a YouTube/Vimeo/VK/Rutube/Twitch/Dailymotion
+// iframe in a blog or news page: its frame is another site's, so its clock can't be read, but its
+// address is what the TV should play instead of the article's).
 function probeMedia() {
   const direct = /\.(mp4|m4v|webm|mkv|mp3|m4a|aac|ogg|oga|wav|flac|m3u8|mpd)(\?|#|$)/i;
+  const all = [];
+  const walk = (root, depth) => {
+    for (const m of root.querySelectorAll("video, audio")) all.push(m);
+    if (depth > 4 || all.length > 50) return;
+    for (const el of root.querySelectorAll("*")) if (el.shadowRoot) walk(el.shadowRoot, depth + 1);
+  };
+  walk(document, 0);
+  // Twitch plays its ads in the video's own element and marks them in the player's overlay
+  const host = location.hostname.replace(/^(www|m)\./, "");
+  const twitchAd = host.endsWith("twitch.tv") &&
+    !!document.querySelector('[data-a-target="video-ad-label"], [data-a-target="video-ad-countdown"]');
   let best = null;
-  for (const m of document.querySelectorAll("video, audio")) {
+  for (const m of all) {
     const video = m.tagName === "VIDEO";
     const area = video ? m.clientWidth * m.clientHeight : 1;
     if (video && area < 1600 && m.paused && !(m.currentTime > 0)) continue;   // thumbnails, hover previews
-    const ad = !!m.closest(".ad-showing, .ad-interrupting");  // YouTube: the ad's clock isn't the video's
+    // YouTube marks the player while an ad plays: the ad's clock isn't the video's
+    const ad = twitchAd || !!m.closest(".ad-showing, .ad-interrupting");
     const dur = Number.isFinite(m.duration) && !ad ? m.duration : 0;
     const time = ad ? 0 : m.currentTime || 0;
     const score = (m.paused ? 0 : 1e9) + (time > 0 ? 1e8 : 0) + area;
@@ -378,6 +459,16 @@ function probeMedia() {
     const meta = document.querySelector('meta[property="og:video:secure_url"], meta[property="og:video:url"], meta[property="og:video"]');
     const u = meta && meta.content;
     if (u && /^https?:/i.test(u) && direct.test(u)) best.src = u;
+  }
+  if (!best && window === window.top) {
+    const known = /^https:\/\/(www\.)?(youtube\.com\/embed\/|youtube-nocookie\.com\/embed\/|player\.vimeo\.com\/video\/|vk\.com\/video_ext\.php|vkvideo\.ru\/video_ext\.php|rutube\.ru\/play\/embed\/|player\.twitch\.tv\/|(geo\.)?dailymotion\.com\/(embed|player)|dzen\.ru\/embed\/)/i;
+    let area = 0;
+    for (const f of document.querySelectorAll("iframe")) {
+      const src = f.src || "";
+      const a = f.clientWidth * f.clientHeight;
+      if (a >= 40000 && a > area && known.test(src)) { area = a; best = { score: 0, time: 0, duration: 0, paused: true,
+        ended: false, video: true, src: "", embed: src.slice(0, 2000) }; }
+    }
   }
   if (best) {
     try {
@@ -423,38 +514,54 @@ async function probeTab(tabId) {
   return best;
 }
 
-// YouTube: the audio track playing in the page (a dub), whenever the video has more than one. The
-// TV starts with its own pick unless told: YouTube marks as default the track for the viewer's
-// language (a Russian dub for a Russian browser), and a TV set to English picks the original.
+// YouTube: how the page plays the video, so the TV plays it the same way —
+// * the audio track (a dub), whenever the video has more than one. The TV starts with its own pick
+//   unless told: YouTube marks as default the track for the viewer's language (a Russian dub for a
+//   Russian browser), and a TV set to English picks the original;
+// * the captions language, only while captions are on (the base track's language: an auto-translation
+//   the TV may not offer, so "en >> ru" goes as "en").
 // The player's object belongs to the page, so this runs in the page's own world (MAIN), not in
 // the extension's isolated one; it only reads.
 // Must be self-contained.
-function probeAudioTrack() {
+function probeYoutubeChoices() {
+  const out = {};
   try {
     const p = document.getElementById("movie_player");
-    const track = p && typeof p.getAudioTrack === "function" ? p.getAudioTrack() : null;
-    const lang = track && typeof track.getLanguageInfo === "function" ? track.getLanguageInfo() : null;
-    if (!lang) return null;
-    const id = typeof lang.getId === "function" ? lang.getId() : lang.id;
-    const all = typeof p.getAvailableAudioTracks === "function" ? p.getAvailableAudioTracks() : null;
-    const data = typeof p.getVideoData === "function" ? p.getVideoData() : null;
+    const data = p && typeof p.getVideoData === "function" ? p.getVideoData() : null;
     const video = data && data.video_id;
-    if (!all || all.length < 2 || typeof id !== "string" || !id || id === "und" || typeof video !== "string") return null;
-    return { id: id.slice(0, 40), video: video.slice(0, 20) };
+    if (typeof video !== "string" || !video) return null;
+    try {
+      const track = typeof p.getAudioTrack === "function" ? p.getAudioTrack() : null;
+      const lang = track && typeof track.getLanguageInfo === "function" ? track.getLanguageInfo() : null;
+      const id = lang ? (typeof lang.getId === "function" ? lang.getId() : lang.id) : null;
+      const all = typeof p.getAvailableAudioTracks === "function" ? p.getAvailableAudioTracks() : null;
+      if (all && all.length > 1 && typeof id === "string" && id && id !== "und") {
+        out.audio_track = { id: id.slice(0, 40), video: video.slice(0, 20) };
+      }
+    } catch (e) { /* no audio tracks API */ }
+    try {
+      const on = typeof p.isSubtitlesOn === "function" ? p.isSubtitlesOn() : true;
+      const cc = on && typeof p.getOption === "function" ? p.getOption("captions", "track") : null;
+      const code = cc && cc.languageCode;
+      if (typeof code === "string" && /^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,8}){0,3}$/.test(code) && code.length <= 24) {
+        out.captions = { lang: code, video: video.slice(0, 20) };
+      }
+    } catch (e) { /* captions module not loaded: they are off */ }
   } catch (e) {
     return null;
   }
+  return out.audio_track || out.captions ? out : null;
 }
 
-async function audioTrack(tab) {
-  if (!ytVideo(tab.url)) return null;
+async function youtubeChoices(tab) {
+  if (!ytVideo(tab.url)) return {};
   try {
     const r = await withTimeout(api.scripting.executeScript({
-      target: { tabId: tab.id }, func: probeAudioTrack, world: "MAIN",
+      target: { tabId: tab.id }, func: probeYoutubeChoices, world: "MAIN",
     }), 1000);
-    return (r && r[0] && r[0].result) || null;
+    return (r && r[0] && r[0].result) || {};
   } catch (e) {
-    return null;                         // no access to the page, or a browser without the MAIN world
+    return {};                           // no access to the page, or a browser without the MAIN world
   }
 }
 
@@ -545,13 +652,18 @@ async function castTab(tab, mode = "auto") {
   let start = null;
   if (mode === "now") start = exactPoint(media) ?? urlStart(tab.url);
   else if (mode === "auto") start = resumePoint(media) ?? (media && media.time > 0 ? null : urlStart(tab.url));
+  const target = castTarget(tab, media);
+  const yt = await youtubeChoices(tab);
   const r = await sendCast({
-    url: tab.url, title: (media && media.title) || tab.title || "",
-    start, media_src: media && media.src ? media.src : "",
-    audio_track: await audioTrack(tab),
+    url: target.url,
+    // an embedded video's title is its own, not the article's: the app finds it
+    title: (media && media.title) || (target.embedded ? "" : tab.title || ""),
+    start: target.embedded && mode !== "start" ? urlStart(target.url) : start,
+    media_src: media && media.src ? media.src : "",
+    audio_track: yt.audio_track || null, captions: yt.captions || null,
   });
   if (r && r.ok && !r.error) {
-    remember(tab.url, tab.title, tab.incognito);
+    remember(target.url, target.embedded ? "" : tab.title, tab.incognito);
     const { pauseAfterCast } = await settings();
     if (pauseAfterCast && media && !media.paused) inject(tab.id, pauseMedia);
   }
@@ -564,6 +676,7 @@ async function castUrl(url, title, incognito) {
     await flash("!", "#ff9f0a", why);
     return { ok: false, error: why };
   }
+  url = cleanUrl(url);
   const r = await sendCast({ url, title: title || "", start: urlStart(url) });
   if (r && r.ok && !r.error) remember(url, title, incognito);
   return r;
@@ -672,8 +785,10 @@ api.runtime.onMessage.addListener((msg, sender, reply) => {
         const tab = await focusedTab();
         if (!tab || !isWeb(tab.url)) return { tab: null };
         const media = await probeTab(tab.id);
+        const target = castTarget(tab, media);
         return {
           tab: { url: tab.url, title: tab.title, incognito: !!tab.incognito },
+          embedded: target.embedded ? target.url : null,
           media, resume: resumePoint(media), now: exactPoint(media), linkStart: urlStart(tab.url),
         };
       }
