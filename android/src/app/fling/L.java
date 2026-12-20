@@ -832,6 +832,14 @@ final class L {
         e("Круг вместо кнопок-стрелок.", "A circle instead of the arrow keys.");
         // Settings → the remote keys' look (the same words as the desktop app)
         e("Кнопки пульта", "Remote keys");
+        // Settings → the main screen's layout (the desktop app's "Вид панели")
+        e("Вид панели", "Panel layout");
+        e("Шаблон", "Preset");
+        e("Блоки", "Blocks");
+        e("Стиль кнопок", "Key style");
+        e("Форма кнопок", "Key shape");
+        e("Сбросить вид панели", "Reset panel layout");
+        e("Блоки можно перетаскивать и на главном экране: карандаш над пультом.", "Blocks can also be dragged on the main screen: the pencil above the remote.");
         e("Стиль", "Style");
         e("Форма", "Shape");
         e("Тональные", "Tonal");

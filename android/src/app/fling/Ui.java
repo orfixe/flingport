@@ -518,7 +518,7 @@ final class Ui {
 
     // ------------------------------------------------------------ the remote keys' look
 
-    /** Settings → "Кнопки пульта": prefs "fling" → "keys_style" / "keys_shape", the same names as
+    /** Settings → "Вид панели": prefs "fling" → "keys_style" / "keys_shape", the same names as
      *  the desktop app's fling.json (the first value is the default, the look up to 0.x). */
     static final String[] KEY_STYLES = {"tonal", "filled", "outline", "ghost"};
     static final String[] KEY_SHAPES = {"round", "squircle", "square"};

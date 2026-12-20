@@ -28,7 +28,7 @@ final class Help {
              "• «Кнопки», «Тачпад» или «Мышь». Кнопки громкости телефона меняют громкость ТВ.\n"
            + "• Плитки открывают приложения ТВ; долгое нажатие — изменить.\n"
            + "• «+» в блоке своих кнопок добавляет кнопку: любую клавишу пульта, приложение, свой текст или громкость на нужный уровень. Долгое нажатие на неё — переименовать, сдвинуть, убрать.\n"
-           + "• Карандаш вверху — «Настроить пульт»: порядок блоков, что скрыть, плиток в ряд, размер кнопок.\n"
+           + "• Карандаш вверху — «Настроить пульт»: порядок блоков, что скрыть, плиток в ряд, размер кнопок. То же — в Настройках → «Вид панели».\n"
            + "• «Таймер сна» выключит ТВ в выбранное время."},
             {"Видео и файлы",
              "• В YouTube или браузере: «Поделиться» → «На телевизор».\n"
@@ -72,7 +72,7 @@ final class Help {
              "• “Buttons”, “Touchpad” or “Mouse”. The phone's volume keys change the TV volume.\n"
            + "• Tiles open the TV's apps; long-press to change them.\n"
            + "• “+” in your own keys block adds a key: any remote key, an app, your text or a set volume level. Long-press it to rename, move or remove.\n"
-           + "• The pencil at the top is “Arrange the remote”: block order, what to hide, tiles per row, key size.\n"
+           + "• The pencil at the top is “Arrange the remote”: block order, what to hide, tiles per row, key size. The same is in Settings → “Panel layout”.\n"
            + "• “Sleep timer” turns the TV off at the chosen time."},
             {"Videos and files",
              "• In YouTube or a browser: Share → “Cast to TV”.\n"
