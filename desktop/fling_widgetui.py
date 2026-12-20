@@ -46,6 +46,7 @@ PERMISSION_TEXT = {
     "climate.set": "Менять температуру на термостате",
 }
 MODULES_URL = "https://modules.magicmirror.builders/"
+GUIDE_URL = "https://github.com/orfixe/flingport/blob/main/docs/widgets-guide{}.md"
 RELEASES_URL = P.PROJECT_URL + "/releases"
 RUNTIME_URL = "https://go.microsoft.com/fwlink/p/?LinkId=2124703"      # Microsoft's small WebView2 installer
 KEEP_MS = 120_000                     # the pages stay loaded this long after the panel closed
@@ -1226,6 +1227,7 @@ class WidgetsPage(QWidget):
         row.addWidget(S.button("Добавить zip…", self._pick_zip, primary=True))
         row.addWidget(S.button("Добавить папку…", self._pick_folder))
         row.addWidget(S.link_button("Найти модули…", MODULES_URL))
+        row.addWidget(S.link_button("Как сделать свой виджет", GUIDE_URL.format(".ru" if F.LANG == "ru" else "")))
         row.addStretch(1)
         v.addLayout(row)
         self.more_title = S.section("В комплекте с Flingport")

@@ -10,11 +10,6 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
-### Changed
-- Docs: a step-by-step guide to making a widget (`docs/widgets-guide.md`, RU `widgets-guide.ru.md`) — the first module, trying it in a browser, installing it, settings, the TV, the internet, the look, storage, a complete example, limits, troubleshooting, sharing. Settings → Widgets links to it.
-- macOS: Settings → Widgets is laid out as on the PC — what widgets are; "On the panel" with each widget's own name, ↑ ↓, Set up…, Delete and an on / off switch; Add a zip… / Add a folder… / Find modules…; "Included with Flingport". Climate moved to Settings → General, as on the PC.
-
-
 ## [0.13.3] - 2026-12-21
 
 ### Added
@@ -33,6 +28,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Browser extension: store texts (EN/RU), the privacy policy and the permissions' reasons in extension/store/; `build.py --source` writes the source package addons.mozilla.org asks for and proves it rebuilds the same bytes.
 
 ### Changed
+- Docs: a step-by-step guide to making a widget (`docs/widgets-guide.md`, RU `widgets-guide.ru.md`) — the first module, trying it in a browser, installing it, settings, the TV, the internet, the look, storage, a complete example, limits, troubleshooting, sharing. Settings → Widgets links to it, on the PC and the Mac.
+- macOS: Settings → Widgets is laid out as on the PC — what widgets are; "On the panel" with each widget's own name, ↑ ↓, Set up…, Delete and an on / off switch; Add a zip… / Add a folder… / Find modules…; "Included with Flingport". Climate moved to Settings → General, as on the PC.
 - macOS: a fresh first run — welcome, find and choose the TV, pair the remote if it needs it, then a three-step tour of the panel (the remote, the second window's button, Settings); every step can be skipped, it shows once, and ⋯ → "Take the tour again" brings it back. Not shown to those updating with a TV already set up.
 - macOS: the second window's button in the panel's header is a tonal pill with its name ("Side" / «Окно») instead of a plain icon: filled while the window is open, with a dot while it is hidden and something plays.
 - macOS: with no page open in the browser, the tab block is one line — "No page open" and the browser as a small menu — instead of a card with a disabled Cast button and a full-width Chrome / Safari switch.

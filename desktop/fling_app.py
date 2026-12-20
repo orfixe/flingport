@@ -3986,6 +3986,7 @@ EN_PHRASES += [   # tray icon state, the start-at-login question
     ("Отключить автозапуск", "Turn off start at login"), ("Оставить", "Keep"),
 ]
 EN_PHRASES += [   # rows that had no English text yet
+    ("Как сделать свой виджет", "How to make your own widget"),
     ("Снимок экрана", "Screenshot"), ("Сделать снимок", "Take screenshot"), ("Как пользоваться", "How to use"),
     ("Подключение…", "Connection…"), ("Flingport — подключение ТВ", "Flingport — Connect TV"),
     ("Flingport — как пользоваться", "Flingport — How to use"),
