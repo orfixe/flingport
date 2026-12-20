@@ -701,6 +701,9 @@ final class L {
         e("Искать снова", "Search again");
         e("Ищу телевизоры…", "Looking for TVs…");
         e("Нажмите, чтобы переключиться.", "Tap to switch.");
+        e("Нажмите, чтобы переключиться; удерживайте, чтобы переименовать.", "Tap to switch, hold to rename.");
+        e("Вернуть название ТВ", "Use the TV's own name");
+        e("Так телевизор будет называться в Flingport на этом телефоне.", "What Flingport calls this TV on this phone.");
         e("Найдено: %d", "Found: %d");
         e("Не в сети", "Offline");
         e("Нужен на телефоне и на ТВ, чтобы управлять телевизором вне дома.", "Needed on the phone and on the TV to control the TV away from home.");

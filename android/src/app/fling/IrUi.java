@@ -170,19 +170,6 @@ final class IrUi {
         }
     }
 
-    /** Renames an IR TV (a long press on its card). */
-    static void rename(Activity a, Ui ui, IrRemote ir, Discovery.Device d, Runnable done) {
-        EditText e = ui.field(d.name, false);
-        e.setText(d.name);
-        e.setSingleLine(true);
-        ui.ask(a, L.t("Название"), null, e, new String[]{L.t("Сохранить"), L.t("Отмена")}, new Runnable[]{() -> {
-            String n = e.getText().toString().trim();
-            if (n.isEmpty()) return;
-            ir.rename(d.host, n);
-            done.run();
-        }, null});
-    }
-
     // ------------------------------------------------------------ the remote's extra keys
 
     /** Channels, play / pause, source, menu and digits: under the remote while an IR TV is on. */
