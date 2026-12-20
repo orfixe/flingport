@@ -4539,7 +4539,10 @@ CARD_R = 12
 PANEL_R = 14                           # the panel and its second window
 
 # One motion for every widget: short, eased out, and none when it is off (fling_motion).
+# ANIM_MS: a widget (a pill, a fade, a knob); WINDOW_MS: a window that grows, shrinks or slides
+# (the panel ↔ LIVE / the pinned remote, a window in the panel's place) — in and out alike.
 ANIM_MS = 160
+WINDOW_MS = 200
 EASE = QEasingCurve.Type.OutCubic
 motion = MO.on                         # () -> bool, asked at each movement: never keep the answer
 
@@ -4559,6 +4562,11 @@ class Tween(QVariantAnimation):
 
     def to(self, b, ms=None, now=False):
         b = float(b)
+        if (not now and self.running() and motion() and abs(float(self.endValue()) - b) < 1e-3
+                and self.v == float(self.currentValue())):
+            # already on its way there (a sync that repeats the same value): a restart would
+            # begin the ease-out again from here, and the motion would stall and lurch
+            return
         self.stop()
         if now or not motion() or abs(self.v - b) < 1e-3:
             self.v = b
@@ -4781,11 +4789,14 @@ class SlidePill(QWidget):
         self.lower()
 
     def go(self, btn, now=False):
+        if btn is self._b and not now:
+            return                     # already there, or on its way: a repeated select must not restart the slide
         old, self._b = self._b, btn
         if old is not None:
             old.removeEventFilter(self)
         btn.installEventFilter(self)
         self._a = QRectF(self.geometry()) if old is not None else QRectF(btn.geometry())
+        self.tw.stop()
         self.tw.v = 0.0
         self.tw.to(1.0, now=now or old is None or not self.isVisible())
 
@@ -7028,7 +7039,7 @@ class Morph(QWidget):
     """The switch between the panel and LIVE: one window that grows (or shrinks) from one
     to the other while their pictures cross-fade — so the two read as one window."""
 
-    def __init__(self, a: QPixmap, b: QPixmap, ra, rb, done, ms=200):
+    def __init__(self, a: QPixmap, b: QPixmap, ra, rb, done, ms=WINDOW_MS):
         super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint |
                          Qt.WindowType.NoDropShadowWindowHint | Qt.WindowType.WindowStaysOnTopHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -7664,7 +7675,7 @@ class LiveWindow(QWidget):
         panel.place()
         rb = QRect(panel.pos(), panel.size())
         b = panel.grab()
-        self._morph = Morph(a, b, ra, rb, lambda: panel.show_panel(fade=False), ms=180)
+        self._morph = Morph(a, b, ra, rb, lambda: panel.show_panel(fade=False))
         self._morph.start()
 
     # --- dragging by the header
@@ -8499,6 +8510,7 @@ class Panel(QWidget):
         self._view_anim = None             # sliding in or out
         self._view_closing = None          # what ends the sliding out
         self._glide = None                 # the height change under way: (box, top) it heads for
+        self._unrevealed = False           # shown, still see-through: the reveal (_reveal) is to come
         self._glider = None                # the window that shows it (PanelGlide), made on first use
         self._shown = None                 # (rows, body height, pad) of the layout the window was last fitted to
         self._pad = 0
@@ -9695,7 +9707,6 @@ class Panel(QWidget):
     def open_view(self, w):
         """Show Flingport window `w` in place of the panel: the panel grows to the window's size
         (right and bottom edges stay), the window slides in; ← or Esc goes back."""
-        from PyQt6.QtCore import QPropertyAnimation, QEasingCurve, QParallelAnimationGroup, QRect, QPoint
         if self._view is w:
             return
         if self._view_closing is not None:           # the last one is still sliding out: let it go now,
@@ -9752,25 +9763,18 @@ class Panel(QWidget):
             self.activateWindow()
             w.setFocus()
             return
-        grp = QParallelAnimationGroup(self)
-        ga = QPropertyAnimation(self, b"geometry"); ga.setDuration(220)
-        ga.setEasingCurve(QEasingCurve.Type.OutCubic); ga.setStartValue(g0); ga.setEndValue(end)
-        ba = QPropertyAnimation(box, b"pos"); ba.setDuration(220)
-        ba.setEasingCurve(QEasingCurve.Type.OutCubic)
-        ba.setStartValue(QPoint(g0.width(), 1)); ba.setEndValue(QPoint(1, 1))
-        grp.addAnimation(ga); grp.addAnimation(ba)
-        self._view_anim = grp
-        grp.start()
+        self._view_anim = self._view_slide(g0, end, QPoint(g0.width(), 1), QPoint(1, 1))
+        self._view_anim.start()
         self.activateWindow()
         w.setFocus()
 
     def close_view(self, animate=True):
-        from PyQt6.QtCore import QPropertyAnimation, QEasingCurve, QPoint
+        """The window slides out to the right while the panel shrinks back to its own box under
+        it — the same move as open_view, backwards, in the same time and easing."""
         w = self._view
         if w is None:
             return
         self._view = None
-        self._widgets_show(self.state.panel != "setup")
         w.removeEventFilter(self)
         box = self._view_box
         if self._view_anim is not None:              # still sliding in: it must not go on resizing the panel
@@ -9792,18 +9796,31 @@ class Panel(QWidget):
                 self.place()
                 self._grab_keys()
         self._view_closing = done
+        # set before the second window comes back: its place() would size the panel at once
+        self._widgets_show(self.state.panel != "setup")
         if not animate or not self.isVisible() or not motion():
             done()
             return
-        a = QPropertyAnimation(box, b"pos", self); a.setDuration(180)
-        a.setEasingCurve(QEasingCurve.Type.InCubic)
-        a.setStartValue(box.pos()); a.setEndValue(QPoint(self.width(), 1))
+        end = self._box()[0]
+        a = self._view_slide(self.geometry(), end, box.pos(), QPoint(end.width(), 1))
         a.finished.connect(done)
         self._view_anim = a
         a.start()
 
+    def _view_slide(self, g0: QRect, g1: QRect, b0: QPoint, b1: QPoint):
+        """The panel from g0 to g1 and the view's box from b0 to b1 (in the panel), together."""
+        from PyQt6.QtCore import QParallelAnimationGroup
+        grp = QParallelAnimationGroup(self)
+        for target, prop, v0, v1 in ((self, b"geometry", g0, g1), (self._view_box, b"pos", b0, b1)):
+            a = QPropertyAnimation(target, prop)
+            a.setDuration(WINDOW_MS); a.setEasingCurve(EASE)
+            a.setStartValue(v0); a.setEndValue(v1)
+            grp.addAnimation(a)
+        return grp
+
     def resizeEvent(self, e):
-        if self._view_box is not None and self._view_box.isVisible():
+        if self._view_box is not None and self._view_box.isVisible() and self._view_closing is None:
+            # (sliding out it keeps its size: the window in it is not laid out again every frame)
             self._view_box.resize(self.width() - 2, self.height() - 2)
         super().resizeEvent(e)
         # With animations off the window was set to the list's size at once, and Qt then gave it
@@ -10219,6 +10236,9 @@ class Panel(QWidget):
                 "err_box", "i_why_box", "suggest_btn")], self._settled)
         self._fade.v = self.windowOpacity()
         self._fade.to(1.0, now=not fade or not self.isVisible())
+        self._unrevealed = False
+        if self.side.isVisible():                       # shown with the panel: it comes in with it
+            self.side.reveal(fade and self.isVisible())
 
     def _settled(self):
         f = getattr(self, "_fade", None)
@@ -10336,6 +10356,24 @@ class Panel(QWidget):
             # window's size. Any change of state asks for a new place; the remote's size set here
             # cut the list on the right and at the bottom. close_view() places the panel again.
             return
+        box, top, q = self._box()
+        if self._view_closing is not None:
+            # a window slides out of the panel's place, and the panel shrinks back to this box
+            # with it (close_view); set here at once, the panel jumped to its size first
+            return
+        size = box.size()
+        now = (self._rows(), self.body.height(), self._pad)
+        if not (q and self._glide_to(box, top, now, q)):
+            self._glide_end(now=True)
+            self.setFixedSize(size)
+            self.move(box.topLeft())
+        self._shown = now
+        if os.environ.get("FLING_DEBUG"):
+            print("place", self.geometry(), q, top, flush=True)
+
+    def _box(self):
+        """(box, top, q): the panel's place on the screen under the mouse — its body fitted to it,
+        the second window stood beside it; the panel itself is not moved here."""
         scr = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
         full, av = scr.geometry(), scr.availableGeometry()
         q = self._glide_step(scr.devicePixelRatio())
@@ -10352,14 +10390,7 @@ class Panel(QWidget):
         box = QRect(QPoint(max(av.left(), x), max(av.top(), y)), size)
         if self._side == "open":                        # away from the taskbar's corner, where the remote is
             self.side.stand(box, av, top, av.left() > full.left())
-        now = (self._rows(), self.body.height(), self._pad)
-        if not (q and self._glide_to(box, top, now, q)):
-            self._glide_end(now=True)
-            self.setFixedSize(size)
-            self.move(box.topLeft())
-        self._shown = now
-        if os.environ.get("FLING_DEBUG"):
-            print("place", full, av, self.geometry(), scr.devicePixelRatio(), flush=True)
+        return box, top, q
 
     # --- the height changes in a glide (PanelGlide)
     def _glide_step(self, dpr: float) -> int:
@@ -10475,6 +10506,7 @@ class Panel(QWidget):
         if getattr(self, "_fade", None) is not None:
             self._fade.stop()
         self.setWindowOpacity(0.0)
+        self._unrevealed = True                          # the second window waits for _reveal too
         self.show()
         self._widgets_show(self._view is None)           # the second window with it
         self.state.warm_keys()
@@ -10562,6 +10594,7 @@ class Panel(QWidget):
             self._view_closing()
         if getattr(self, "_fade", None) is not None:
             self._fade.stop()
+        self._unrevealed = False
         QApplication.instance().removeEventFilter(self)
         self._ungrab_keys()
         if getattr(self, "_keyhook", None):

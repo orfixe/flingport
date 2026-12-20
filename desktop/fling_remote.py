@@ -2013,7 +2013,7 @@ class ModeStack(QWidget):
             old._fade_end()                       # switched away mid-fade: nothing left half-shown
         page = self.pages[mode]
         if save and self.isVisible() and not any(a.graphicsEffect() is not None for a in F._ancestors(page)):
-            F.fade_in(page, 140)                  # the pages are one height: the new one fades in in place
+            F.fade_in(page)                       # the pages are one height: the new one fades in in place
         self._pill.go(self.tabs[mode])
         T, css = F.T, F.Theme.css
         for m, c in self.tabs.items():
