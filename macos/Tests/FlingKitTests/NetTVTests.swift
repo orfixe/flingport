@@ -191,3 +191,18 @@ struct NetTVTests {
         #expect(NetTVProto.mac("00:00:00:00:00:00") == nil && NetTVProto.mac("a8:23:fe") == nil)
     }
 }
+
+@Suite struct NetTVRemoteHintTests {
+    /// Each brand says where it allows a remote (desktop Panel._NET_HELP); DLNA and Fire TV have
+    /// nothing to switch on.
+    @Test func test_each_brand_has_its_own_hint() {
+        #expect(NetTVKind.philips.remoteHint?.contains("5646877223") == true)
+        #expect(NetTVKind.roku.remoteHint?.contains("Control by mobile apps") == true)
+        #expect(NetTVKind.viera.remoteHint?.contains("TV Remote") == true)
+        #expect(NetTVKind.kodi.remoteHint?.contains("HTTP") == true)
+        #expect(NetTVKind.webos.remoteHint?.contains("Accept") == true)
+        #expect(NetTVKind.dlna.remoteHint == nil && NetTVKind.firetv.remoteHint == nil)
+        #expect(Set(NetTVKind.allCases.compactMap(\.remoteHint)).count == 5)
+        #expect(NetTVText.remoteOff("LG") == "LG · the TV answers, its remote is off")
+    }
+}

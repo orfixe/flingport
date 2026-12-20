@@ -29,12 +29,24 @@ enum NetTVRU {
         NetTVText.notAnIP: "Это не похоже на IP-адрес (пример: 192.168.1.50).",
         "Add by IP…": "Добавить по IP…",
         "Forget a TV": "Забыть ТВ",
+        "The TV answers, but its remote didn't connect.": "ТВ отвечает, но пульт не подключился.",
+        "Connect again and choose “Accept” on the TV's screen with the TV's own remote.":
+            "Подключитесь снова и на экране ТВ выберите «Принять» пультом от телевизора.",
+        "On the Roku: Settings → System → Advanced system settings → Control by mobile apps → Network access: Default.":
+            "На Roku: Settings → System → Advanced system settings → Control by mobile apps → Network access: Default.",
+        "On the Philips: while watching TV, type 5646877223 on the TV remote — that turns JointSpace on.":
+            "На Philips: при включённом эфире наберите на пульте ТВ 5646877223 — так включается JointSpace.",
+        "On the TV: Menu → Network → TV Remote App Settings → TV Remote: On.":
+            "На ТВ: Меню → Сеть → Настройки приложения TV Remote → TV Remote: Вкл.",
+        "In Kodi: Settings → Services → Control → “Allow remote control via HTTP”.":
+            "В Kodi: Настройки → Сервисы → Управление → «Разрешить удалённое управление по HTTP».",
         "The TV's IP address (Settings → Network on the TV):": "IP-адрес телевизора (Настройки → Сеть на ТВ):",
     ]
 
     static let patterns: [(NSRegularExpression, String)] = [
         (#"^(LG|Roku|Philips|Panasonic) · not allowed on the TV$"#, "$1 · ТВ не разрешил подключение"),
         (#"^(LG|Roku|Philips|Panasonic) · the TV doesn't answer$"#, "$1 · ТВ не отвечает"),
+        (#"^(LG|Roku|Philips|Panasonic|Kodi) · the TV answers, its remote is off$"#, "$1 · ТВ отвечает, пульт выключен"),
         (#"^No Samsung, LG, Roku, Philips, Panasonic, Kodi, Fire TV or DLNA renderer answers at (.+)\. Google TV and Chromecast are found on the network by themselves\.$"#,
          "По адресу $1 не отвечает ни Samsung, ни LG, Roku, Philips, Panasonic, Kodi, Fire TV или DLNA-плеер. Google TV и Chromecast находятся в сети сами."),
     ].map { (try! NSRegularExpression(pattern: $0.0), $0.1) }

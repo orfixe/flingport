@@ -25,6 +25,19 @@ public enum NetTVKind: String, Codable, CaseIterable, Sendable {
         }
     }
 
+    /// Where the TV allows a remote, said when it refused or its remote didn't connect (desktop
+    /// Panel._NET_HELP): each brand's own path. Nil when there is nothing to switch on.
+    public var remoteHint: String? {
+        switch self {
+        case .webos: return "Connect again and choose “Accept” on the TV's screen with the TV's own remote."
+        case .roku: return "On the Roku: Settings → System → Advanced system settings → Control by mobile apps → Network access: Default."
+        case .philips: return "On the Philips: while watching TV, type 5646877223 on the TV remote — that turns JointSpace on."
+        case .viera: return "On the TV: Menu → Network → TV Remote App Settings → TV Remote: On."
+        case .kodi: return "In Kodi: Settings → Services → Control → “Allow remote control via HTTP”."
+        case .dlna, .firetv: return nil
+        }
+    }
+
     /// The status line while the remote works.
     public var label: String {
         switch self {

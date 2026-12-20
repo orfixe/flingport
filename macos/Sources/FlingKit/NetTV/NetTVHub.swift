@@ -694,6 +694,9 @@ public enum NetTVText {
     public static let pressAllow = "Confirm on the TV screen"
     public static let denied = "The TV refused the connection."
     public static let noAnswer = "The TV doesn't answer — it's off or on another network."
+    /// The TV answers on the network, its remote didn't connect.
+    public static let remoteOffNote = "The TV answers, but its remote didn't connect."
+    public static func remoteOff(_ maker: String) -> String { "\(maker) · the TV answers, its remote is off" }
     public static let refused = "The TV refused the command."
     public static let noText = "This TV doesn't take text over the network."
     public static let noApp = "This app isn't on the TV."

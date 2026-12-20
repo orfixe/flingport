@@ -25,8 +25,23 @@ public extension AppState {
     /// The selected TV is Kodi: live typing sends it the whole field (LiveTyping).
     var netTVTypingSetsWholeField: Bool { selectedNetTV?.kind.textSetsWholeField ?? false }
 
-    /// The status line for the panel, nil for other TVs.
-    var netTVStatus: String? { isNetTVSelected ? netTV?.statusLine : nil }
+    /// The status line for the panel, nil for other TVs. A TV that answers on the network while
+    /// its remote didn't connect is not "doesn't answer": its remote is off (desktop f0575dd).
+    var netTVStatus: String? {
+        guard let tv = selectedNetTV, let hub = netTV else { return nil }
+        if hub.state == .error, tvOnline[tv.ip] == true { return NetTVText.remoteOff(tv.kind.maker) }
+        return hub.statusLine
+    }
+
+    /// Where to allow the remote on this brand of TV, while it refused or its remote is off.
+    var netTVHint: String? {
+        guard let tv = selectedNetTV, let hub = netTV else { return nil }
+        switch hub.state {
+        case .denied: return tv.kind.remoteHint
+        case .error where tvOnline[tv.ip] == true: return tv.kind.remoteHint
+        default: return nil
+        }
+    }
 
     /// The TV's own apps (LG, Roku), as its home screen lists them.
     var netTVApps: [NetTVApp] {
@@ -140,7 +155,9 @@ public extension AppState {
 
     private func netTVMessage(_ line: String?) {
         guard isNetTVSelected else { return }
-        if let line {
+        if var line {
+            // it answers on the network: not "off or on another network" (desktop f0575dd)
+            if line == NetTVText.noAnswer, let ip = selectedDevice?.ip, tvOnline[ip] == true { line = NetTVText.remoteOffNote }
             lastError = line
         } else if let e = lastError, Self.netTVLines.contains(e) {
             lastError = nil
@@ -148,7 +165,7 @@ public extension AppState {
     }
 
     private static let netTVLines: Set<String> = Set([
-        NetTVText.pressAllow, NetTVText.denied, NetTVText.noAnswer, NetTVText.refused, NetTVText.noText,
+        NetTVText.pressAllow, NetTVText.denied, NetTVText.noAnswer, NetTVText.remoteOffNote, NetTVText.refused, NetTVText.noText,
         NetTVText.noApp, NetTVText.noApps, NetTVText.noLinks, NetTVText.noWake, NetTVText.noMAC, "Turning the TV on…",
     ]).union(MediaTVText.all)                             // port: Kodi, DLNA, Fire TV
 }
