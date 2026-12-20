@@ -12,8 +12,13 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Added
 - macOS: Settings → Shortcuts → "The Mac's media and volume keys control the TV", off out of the box. Play/pause, previous, next, volume and mute then go to the chosen TV instead of the Mac; held volume keys repeat. With no TV chosen, or with ⌘ ⌥ ⌃ or ⇧ held, the keys work on the Mac as before. Needs Privacy & Security › Accessibility (the same grant as ⌘⇧C); granted later, it works without a relaunch.
+- macOS: three new key looks in Settings → Panel layout → Keys, as on the PC: Raised (keys a shade above the window on a soft shadow, the D-pad one raised piece), Glass (see-through, a hairline edge, light on the top half) and High contrast (a firm edge in the text colour, OK solid). The looks are picked from samples, four in a row; the D-pad's disc, the word keys and the volume keys follow the look.
+- macOS: "Even out" beside a box below its top: the TV goes down by as much first, then the box to its top, so the room sounds the same and one slider rules; one press does it.
 
 ### Changed
+- macOS: the volume slider gets louder in steps (at most 4 % every 90 ms, about a second from 20 % to 80 %), so a quick drag never blasts the room; quieter still goes at once.
+- macOS: the remote's icons are 1.2× bigger in the same keys.
+- macOS: Russian and English texts proofread as on the PC: «Повтор экрана (AirPlay)…», «щелчок», «значки», "Add the default set", "Optimise…".
 - macOS: typing on the TV with your eyes on the TV, as on the PC. With the remote paired, the panel's typing field opens by itself when a text field opens on the TV, with the TV's text in it, and every letter goes to the TV as it is typed, into the TV's own keyboard (Gboard stays). Text typed on the TV shows in the field; the field goes when the TV's keyboard goes and comes back when it shows again; Esc closes it for that field; ↑ and ↓ are the TV's arrows. The remote connects when the panel opens, so the TV can say a field opened before any key is pressed. Held ⌫ deletes on the TV as it goes. A password the TV sends as text is shown; dots in its place are not taken.
 - macOS: Settings show their sections in a list on the left, in a wider window: seven tabs no longer fitted in a row, in Russian above all.
 
