@@ -134,6 +134,9 @@ struct PanelView: View {
     private func idle(reason: String?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             if portSettings.showTabs {     // port: Settings → Casting browser tabs
+            if state.tab == nil {
+                NoPageRow(state: state)    // port: one line, not a card with a disabled button
+            } else {
             if state.installedBrowsers.count > 1 {
                 SourcePicker(state: state, options: state.installedBrowsers)
             }
@@ -182,6 +185,7 @@ struct PanelView: View {
                     .fixedSize(horizontal: false, vertical: true)
                     .padding(.horizontal, 14).padding(.bottom, 6)
             }
+            }   // port: tab == nil
             }   // port: showTabs
 
             PortPanelRows(state: state)   // port: other browsers, files, slideshow, queue
