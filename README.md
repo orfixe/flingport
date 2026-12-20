@@ -132,7 +132,8 @@ connect everything*. The steps are in [Connecting the TV](#connecting-the-tv).
 - Typing in any language, with your eyes on the TV: when the TV opens a text field, the PC's typing field opens by itself and every letter appears on the TV as you type it, in the keyboard the TV already has. Enter is the TV's Enter. What is typed on the TV itself shows on the computer and the phone.
 - App tiles with the icons from the TV itself. Each TV has its own set: you can pin, reorder and rename tiles.
 - Scenes and a sleep timer.
-- Panel layout: three presets, block order, tiles per row and key size.
+- Panel layout: three presets, block order, tiles per row and key size. Seven key looks (Tonal, Filled, Outline, Ghost, Raised, Glass, High contrast) in three shapes, and the whole interface scaled from 85 to 200 %.
+- One volume slider that is gentle with the room: a click beside the knob moves it by 5 %, louder goes up in steps, quieter at once.
 - Power, pause and mute are also in the tray icon's menu.
 - On Linux the laptop can act as a Bluetooth remote if the network remote isn't paired.
 - *Settings → Keys*: the list of paired TVs, and moving the keys to another computer in a
@@ -165,7 +166,8 @@ connect everything*. The steps are in [Connecting the TV](#connecting-the-tv).
   [Issues](https://github.com/orfixe/flingport/issues) what works and what doesn't.
 
 ### Android TV box on a TV
-- Separate volume sliders for the TV and for the box. Many TVs don't let a box change their volume over
+- One slider for the TV's volume, and the box's own level beside it when the box is quieter than its top:
+  *Even out* lowers the TV once and raises the box. Many TVs don't let a box change their volume over
   HDMI‑CEC, so Flingport talks to the TV over the network. Samsung, LG, Philips, Panasonic, Roku and TVs
   with UPnP are supported.
 - *Optimise TV* switches off the maker's ad and tracking apps. They are not removed, and *Restore all*
@@ -201,7 +203,7 @@ too: ZeroTier, NetBird, WireGuard. See [docs/tailscale.md](docs/tailscale.md).
 | **Real now-playing** (title, artist, artwork, time) via ADB | ✓ | ✓ | ✓ | ✓ |
 | Notification when the TV moves to the next video / track (can be turned off) | ✓ | ✓ | — | — |
 | YouTube "Link with TV code" (live video + position) | ✓ | ✓ | ✓ | — |
-| TV remote: power, app launcher, d-pad, volume, typing | ✓ | ✓ | ✓ | ✓ |
+| TV remote: power, app launcher, d-pad, volume, typing | ✓ | ✓ | ✓ | — ⁸ |
 | Voice search through the microphone | ✓ | ✓ | voice typing: the phone recognises the speech and types it on the TV | — |
 | Laptop as a **Bluetooth LE remote** (HID over GATT) | — ² | ✓ | — | — |
 | One-click **Connect TV** window | ✓ | ✓ | ✓ *First steps* | — |
@@ -237,7 +239,8 @@ too: ZeroTier, NetBird, WireGuard. See [docs/tailscale.md](docs/tailscale.md).
 ³ several shared files play one after another. ⁴ since 0.4.1, not yet tested on many devices.
 ⁵ since 0.5.0; see [docs/smart-view.md](docs/smart-view.md). Mirroring over Wi‑Fi Direct was tested on a
 Samsung hotel TV; the Samsung network remote and DLNA were tested against a protocol simulator, not a real TV yet.
-⁶ since 0.7.9; not yet tried on real sets. ⁷ not yet tried on a phone with an IR emitter.</sub>
+⁶ since 0.7.9; not yet tried on real sets. ⁷ not yet tried on a phone with an IR emitter.
+⁸ since 0.13.2 the remote is in the Flingport panel only, so the extension never takes the keyboard.</sub>
 
 </details>
 
@@ -321,7 +324,8 @@ Works in Chrome, Edge, Brave, Opera, Vivaldi, Yandex Browser and Firefox; the Sa
 tested yet. The Flingport app must be installed.
 
 - A *Cast this tab* button, or *Resume on TV* from the same point if the video is already playing.
-- What is playing, pause, seek, volume and the remote.
+- What is playing, pause, seek and volume. The remote stays in the Flingport panel, so the extension never takes the keyboard or the mouse wheel.
+- The video goes to the TV with the audio track you chose, in any language.
 - Sending a link, video or page from the right-click menu.
 - **Alt+Shift+C** and shortcuts you can assign yourself.
 
