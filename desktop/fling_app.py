@@ -6258,6 +6258,11 @@ class DPadRing(QWidget):
         self._rep = QTimer(self)
         self._rep.setInterval(110)          # same hold-to-repeat as the arrow dots
         self._rep.timeout.connect(lambda: self._held and self._held.pressed.emit())
+        # the wait before the repeat: one timer, stopped on release. A singleShot per press outlived
+        # a quick tap, and on the next tap of the same arrow it started the repeat early: a short
+        # second tap sent its key twice
+        self._delay = QTimer(self, singleShot=True, interval=350)
+        self._delay.timeout.connect(lambda: self._held is not None and self._rep.start())
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def set_scale(self, k: float):
@@ -6290,13 +6295,14 @@ class DPadRing(QWidget):
         self._held = b
         b.setDown(True)
         b.pressed.emit()                     # arrows act on press, like the dots themselves
-        QTimer.singleShot(350, lambda: self._held is b and self._rep.start())
+        self._delay.start()
 
     def _let_go(self):
         if self._held is not None:
             self._held.setDown(False)
             self._held = None
             self._rep.stop()
+            self._delay.stop()
 
     def mouseReleaseEvent(self, e):
         self._let_go()
