@@ -53,7 +53,9 @@ final class MouseView extends LinearLayout {
             showStatus();
             return;
         }
-        if (holding && host.equals(cs.host())) return;
+        // still plugged in on this TV; the channel moved to another TV meanwhile (the keys took
+        // it there first) unplugged the mouse: plugged in again
+        if (holding && host.equals(cs.host()) && cs.holds(this)) return;
         holding = true;
         cs.hold(this, host, 5555);
         cs.plug(this, new byte[][]{ScrcpyProto.uhidCreate(MouseGestures.UHID_ID, 0, 0, "Flingport Mouse", ScrcpyProto.HID_MOUSE),
