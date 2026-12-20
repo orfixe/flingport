@@ -1,0 +1,3 @@
+0.13.1
+- Typing: the phone's field shows what the TV's own text field holds; text typed on the TV appears on the phone; the field empties when the TV's field closes.
+- Text now goes into the keyboard the TV has; Flingport's own TV keyboard is no longer installed (an old copy is removed when ADB connects).
