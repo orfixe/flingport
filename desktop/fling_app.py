@@ -3602,7 +3602,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Не вижу активного приложения", "No foreground app found"),
     ("Закрыл ", "Closed "),
     ("Подключено", "Connected"),
-    ("С ТВ: Беспроводная отладка → «IP-адрес и порт». Клик по Android — запрос ADB.",
+    ("С ТВ: Беспроводная отладка → «IP-адрес и порт». Щелчок по Android — запрос ADB.",
      "From the TV: Wireless debugging → “IP address & port”. Click the Android to request ADB."),
 
     ("и тут появятся настоящие обложка, название и время.", "and the real artwork, title and time will show here."),
@@ -3777,7 +3777,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Уведомлять о смене видео", "Notify when the video changes"), ("Сейчас на ТВ: ", "Now on TV: "), ("Сейчас на ТВ", "Now on TV"), ("Возобновить на ТВ с ", "Resume on TV at "),
     ("Отмена", "Cancel"), ("Отправить скопированную ссылку", "Cast copied link"),
     ("Отправить эту вкладку вместо текущего видео", "Cast this tab instead of the current video"), ("Отправить эту вкладку", "Cast this tab"),
-    ("Не в сети — Flingport не достаёт до этого ТВ", "Offline — Flingport can't reach this TV"),
+    ("Не в сети — Flingport не может связаться с этим ТВ", "Offline — Flingport can't reach this TV"),
     ("Каталог приложений и инструменты", "App catalog and tools"),
     ("Нажмите, чтобы переключить телевизор", "Click to switch TVs"), ("Проверяю связь…", "Checking…"),
     ("Не в сети", "Offline"), ("В сети", "Online"),
@@ -3786,7 +3786,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Отправляю…", "Casting…"), ("Пауза / Играть", "Play / Pause"), ("Пауза", "Pause"),
     ("Предыдущее видео", "Previous video"), ("Следующее видео", "Next video"), ("Пробел", "Space"),
     ("Проверьте код — он действует несколько минут.", "Check the code — it's valid for a few minutes."),
-    ("Один раз свяжите Flingport с ТВ, чтобы открыть приложения, стрелки и ввод текста.",
+    ("Свяжите Flingport с ТВ один раз — заработают приложения, стрелки и ввод текста.",
      "Pair Flingport with the TV once to get apps, arrows and typing."),
     ("Связать с YouTube на ТВ — видеть, что играет", "Link YouTube on the TV — see what's playing"),
     ("Связать с YouTube, чтобы видеть, что играет", "Link YouTube to see what's playing"),
@@ -3798,7 +3798,7 @@ EN_PHRASES = [  # longest first is applied automatically
      "The TV doesn't report what's playing. Link YouTube below — "),
     ("Текст попадёт в активное поле ввода на телевизоре", "Lands in whatever text field is focused on the TV"),
     ("Печатается в поле ввода на телевизоре. Enter — поиск или ввод", "Typed into the field focused on the TV. Enter searches or goes on"),
-    ("Телевизор больше не доверяет этому компьютеру — свяжите его с ТВ заново.",
+    ("Телевизор больше не доверяет этому компьютеру — свяжите Flingport с ТВ заново.",
      "The TV no longer trusts this computer — pair with the TV again."),
     ("Телевизор закрыл соединение.", "The TV closed the connection."),
     ("Телевизор игнорирует паузу по Chromecast (так ведёт себя YouTube на ТВ). ",
@@ -3868,7 +3868,7 @@ EN_PHRASES += [   # Connect TV window, TV menu, screenshots
     (' нет Chromecast / Google TV (порт 8009 закрыт)', ' there is no Chromecast / Google TV (port 8009 is closed)'),
     ('по адресу ', 'at '),
     ('Добавить ТВ: ', 'Add TV: '),
-    ('Набирайте мышкой или с клавиатуры — русская раскладка тоже подойдёт.', 'Click the keys or type — a Russian keyboard layout works too.'),
+    ('Набирайте мышью или с клавиатуры — русская раскладка тоже подойдёт.', 'Click the keys or type — a Russian keyboard layout works too.'),
     ('Flingport — подключение ТВ', 'Flingport — Connect TV'),
     ('Подключение ТВ', 'Connect TV'),
     ('Не проверено — нажмите «Подключить», когда будете у ТВ.', 'Not checked yet — press “Connect” when you are at the TV.'),
@@ -3951,7 +3951,7 @@ EN_PHRASES += [   # Connect TV window, TV menu, screenshots
     ('Подключаюсь к ТВ по ADB…', 'Connecting to the TV over ADB…'),
     ('Подключено: панель видит, что играет на ТВ.', 'Connected: the panel sees what the TV is playing.'),
     ('На экране ТВ появился запрос — нажмите «Разрешить» (лучше с галочкой «Всегда»).', 'The TV is asking for permission — choose “Allow” (ideally with “Always”).'),
-    ('ADB на ТВ выключен. На ТВ: Настройки → Система → О системе → 7 раз нажать «Сборка ОС» → Настройки → Система → Для разработчиков → включить «Отладка по USB» и «Беспроводная отладка». Если ТВ показывает код сопряжения — впишите порт и код ниже.', 'ADB is off on the TV. On the TV: Settings → System → About → tap “Android TV OS build” 7 times → Settings → System → Developer options → turn on “USB debugging” and “Wireless debugging”. If the TV shows a pairing code, enter the port and code below.'),
+    ('ADB на ТВ выключен. На ТВ: Настройки → Система → О системе → 7 раз нажмите «Сборка ОС» → Настройки → Система → Для разработчиков → включите «Отладка по USB» и «Беспроводная отладка». Если ТВ показывает код сопряжения — впишите порт и код ниже.', 'ADB is off on the TV. On the TV: Settings → System → About → tap “Android TV OS build” 7 times → Settings → System → Developer options → turn on “USB debugging” and “Wireless debugging”. If the TV shows a pairing code, enter the port and code below.'),
     ('Беспроводная отладка:', 'Wireless debugging:'),
     ('порт', 'port'),
     ('код из 6 цифр', '6-digit code'),
@@ -4131,7 +4131,7 @@ EN_PHRASES += [   # keyboard captured strip
     ("Пока панель открыта, стрелки, Enter, Пробел, Backspace, Home и +/− управляют ТВ.\nEsc закрывает панель.\nЧтобы печатать в другой программе, нажмите «Отключить»: ТВ останется на кнопках панели. Flingport запомнит выбор.",
      "While the panel is open, the arrows, Enter, Space, Backspace, Home and +/− control the TV.\n"
      "Esc closes the panel.\n"
-     "To type in another app, press “Release”: the TV stays on the panel's buttons. "
+     "To type in another app, press “Disable”: the TV stays on the panel's buttons. "
      "Flingport remembers the choice."),
 ]
 EN_PHRASES += [   # installing an APK on the TV
@@ -4255,7 +4255,7 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("Модель", "Model"), ("Экран", "Screen"), ("Хранилище", "Storage"), ("Адрес", "Address"),
     ("свободно {free} из {total}", "{free} free of {total}"),
     # Optimise TV (fling_tvtweaks.py)
-    ("Flingport — оптимизация ТВ", "Flingport — optimise TV"), ("Оптимизация…", "Clean-up…"),
+    ("Flingport — оптимизация ТВ", "Flingport — optimise TV"), ("Оптимизация…", "Optimise…"),
     ("Оптимизация ТВ", "Optimise TV"), ("Внимание", "Warning"),
     ("Все изменения вы вносите на свой риск. Flingport и его авторы не несут ответственности "
      "за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций.",
@@ -8796,12 +8796,12 @@ class Panel(QWidget):
             b.setFont(font(12, QFont.Weight.DemiBold, mono=True))
             pad.addWidget(b, i // 6, i % 6)
         pl.addLayout(pad)
-        pl.addWidget(label("Набирайте мышкой или с клавиатуры — русская раскладка тоже подойдёт.", 10, T.fg_a(0.45), wrap=True))
+        pl.addWidget(label("Набирайте мышью или с клавиатуры — русская раскладка тоже подойдёт.", 10, T.fg_a(0.45), wrap=True))
         v.addWidget(self.r_pin)
 
         self.r_setup = QWidget()
         sl = QVBoxLayout(self.r_setup); sl.setContentsMargins(0, 0, 0, 4); sl.setSpacing(0)
-        self.r_setup_hint = padded(label("Один раз свяжите Flingport с ТВ, чтобы открыть приложения, стрелки и ввод текста.",
+        self.r_setup_hint = padded(label("Свяжите Flingport с ТВ один раз — заработают приложения, стрелки и ввод текста.",
                                          11, T.fg_a(0.55), wrap=True), 14, 10, 14, 6)
         sl.addWidget(self.r_setup_hint)
         self.r_setup_wake = MenuRow("Включить", icon="power", on=state.wake)
@@ -8842,7 +8842,7 @@ class Panel(QWidget):
         self.r_sv_state = label("", 11.5, T.fg_a(0.75), wrap=True)
         wl.addWidget(padded(self.r_sv_state, 14, 4, 14, 6))
         self.r_sv_setup = MenuRow("Подключение…", icon="tv", on=self.open_setup)
-        self.r_sv_mirror = MenuRow("Зеркалировать экран", icon="play_on_tv",
+        self.r_sv_mirror = MenuRow("Повтор экрана", icon="play_on_tv",
                                    on=lambda: (self.hide(), state.sv.mirror()))
         wl.addWidget(self.r_sv_setup); wl.addWidget(self.r_sv_mirror)
         v.addWidget(self.r_sv_wait)
@@ -8961,7 +8961,7 @@ class Panel(QWidget):
         # Samsung / Miracast: mirroring and the screen layout, right in the panel
         self.sv_box = QWidget()
         sb = QVBoxLayout(self.sv_box); sb.setContentsMargins(0, 0, 0, 0); sb.setSpacing(0)
-        self.sv_mirror = MenuRow("Зеркалировать экран", icon="play_on_tv", accented=True,
+        self.sv_mirror = MenuRow("Повтор экрана", icon="play_on_tv", accented=True,
                                  on=lambda: (self.hide(), state.sv.mirror()))
         sb.addWidget(self.sv_mirror)
         # TV only / extend / duplicate is Windows' own Win+P: Flingport doesn't repeat it
@@ -10150,7 +10150,7 @@ class Panel(QWidget):
         on = s.tv_status(s.device)                     # a real check, not just "a TV is selected"
         col = T.green if on is True else T.red if on is False else T.fg_a(0.4)
         self.dot.setStyleSheet(f"background:{Theme.css(col)};border-radius:3px")
-        tip = ({True: "В сети", False: "Не в сети — Flingport не достаёт до этого ТВ"}.get(on, "Проверяю связь…")
+        tip = ({True: "В сети", False: "Не в сети — Flingport не может связаться с этим ТВ"}.get(on, "Проверяю связь…")
                + "\n" + tr("Нажмите, чтобы переключить телевизор")) if s.device else ""
         self.dev_name.setToolTip(tip); self.dot.setToolTip(tip)
         dup = bool(s.device) and sum(1 for x in s.devices if x["name"] == s.device["name"]) > 1
@@ -12602,7 +12602,7 @@ class Tray(QObject):
         # windows (the log is in Settings → About and `fling log`)
         m.addAction("Подключение…", self.panel.open_setup)
         if SV.is_sv(s.device):
-            m.addAction("Зеркалировать экран", s.sv.mirror)
+            m.addAction("Повтор экрана", s.sv.mirror)
         m.addAction("Инструменты…", lambda: fling_tools.open_window(tab="tools"))
         m.addAction("Настройки…", lambda: open_settings(self.panel))
         m.addAction("Как пользоваться…", lambda: open_help(self.panel))   # guide from the tray menu

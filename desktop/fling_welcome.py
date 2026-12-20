@@ -28,7 +28,7 @@ PAGES = [
       "Open a video in Chrome or Edge and press “Cast this tab”: it continues on the TV from the same "
       "spot. Links, files, folders and photos are sent the same way.")),
     ("remote",
-     ("Пульт в компьютере", "The remote on your computer"),
+     ("Пульт на компьютере", "The remote on your computer"),
      ("Стрелки, громкость, приложения и набор текста — с клавиатуры и мыши. Голосовой поиск — через микрофон. «LIVE» показывает экран ТВ в окне.",
       "Arrows, volume, apps and typing from the keyboard and mouse. Voice search through the mic. "
       "“LIVE” shows the TV's screen in a window.")),
@@ -44,9 +44,9 @@ PAGES = [
       "Flingport picks the resolution so the picture isn't stretched.")),
     ("tray",
      ("Flingport работает в трее", "Flingport runs in the tray"),
-     ("Значок у часов открывает панель. Правый щелчок по нему — быстрые кнопки: питание ТВ, пауза и без звука. В «Настройках» — темы, язык и показ или скрытие элементов.",
+     ("Значок у часов открывает панель. Правый щелчок по нему — быстрые кнопки: питание ТВ, пауза и без звука. В «Настройках» — темы, язык и выбор того, что видно на панели.",
       "The icon by the clock opens the panel. Right-click it for the quick keys: TV power, pause "
-      "and mute. “Settings” has themes, the language and what to show or hide.")),
+      "and mute. “Settings” has themes, the language and what the panel shows.")),
 ]
 
 UI = {

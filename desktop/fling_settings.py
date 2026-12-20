@@ -95,12 +95,12 @@ PHRASES = [
     ("Язык", "Language"),
     ("Flingport перезапустится на выбранном языке.", "Flingport restarts in the chosen language."),
     ("Запускать при входе в систему", "Start at login"),
-    ("Flingport работает в области уведомлений, открывается по клику или Win+Shift+C.",
+    ("Flingport работает в области уведомлений, открывается по щелчку или Win+Shift+C.",
      "Flingport runs in the notification area and opens with a click or Win+Shift+C."),
-    ("Flingport работает в трее, открывается по клику.", "Flingport runs in the tray and opens with a click."),
+    ("Flingport работает в трее, открывается по щелчку.", "Flingport runs in the tray and opens with a click."),
     ("Компактная панель", "Compact panel"),
     ("Уведомлять о связи", "Notify about the connection"),
-    ("Когда выбранный ТВ перестал отвечать или вернулся.", "When the chosen TV stops answering or comes back."),
+    ("Когда выбранный ТВ перестаёт отвечать или снова выходит на связь.", "When the chosen TV stops answering or comes back."),
     ("Отправка вкладок браузера", "Casting browser tabs"),
     ("Кнопка «Отправить эту вкладку» и подсказка про расширение для Chrome и Edge.",
      "The “Cast this tab” button and the hint about the Chrome and Edge extension."),
@@ -1472,12 +1472,12 @@ class SettingsWindow(QWidget):
         box, lay = card()
         self.t_login = toggle_row(
             "Запускать при входе в систему",
-            "Flingport работает в области уведомлений, открывается по клику или Win+Shift+C." if sys.platform == "win32"
-            else "Flingport работает в трее, открывается по клику.",
+            "Flingport работает в области уведомлений, открывается по щелчку или Win+Shift+C." if sys.platform == "win32"
+            else "Flingport работает в трее, открывается по щелчку.",
             F.login_enabled(), lambda on: on != F.login_enabled() and F.toggle_login())
         lay.addWidget(self.t_login)
         lay.addWidget(self._hr())
-        lay.addWidget(toggle_row("Уведомлять о связи", "Когда выбранный ТВ перестал отвечать или вернулся.",
+        lay.addWidget(toggle_row("Уведомлять о связи", "Когда выбранный ТВ перестаёт отвечать или снова выходит на связь.",
                                  bool(self.state.conf.get("notify_tv", True)), self._set_notify_tv))
         lay.addWidget(self._hr())
         lay.addWidget(toggle_row("Компактная панель", "Только то, что играет, громкость и выбор ТВ.",
@@ -1555,7 +1555,7 @@ class SettingsWindow(QWidget):
             self.state.conf.get("kb_capture", True), self._set_kb))
         lay.addWidget(toggle_row(                     # fling_keepawake: the box stays on the network asleep
             "Не терять связь со спящим ТВ",
-            "Приставку можно включить с компьютера или телефона. Во сне она потребляет чуть больше.",
+            "ТВ можно будет включать с компьютера или телефона. Во сне он потребляет чуть больше.",
             self.state.conf.get("tv_keep_net", True), self._set_keep_net))
         v.addWidget(box)
         # an Android TV box plugged into a TV: the TV's own volume (fling_tvaudio)
