@@ -374,15 +374,29 @@ def ui_scale(conf: dict | None = None) -> float:
     return min(2.5, max(0.75, k)) if k == k else 1.0       # k != k: NaN
 
 
+_SCALE_NONE = "none"          # FLING_UI_SCALE_BASE / _SET: "no QT_SCALE_FACTOR" (see _apply_ui_scale)
+
+
 def _apply_ui_scale(env) -> None:
     """QT_SCALE_FACTOR = what the system (or whoever started us) asked for × the user's scale.
     A restarted Flingport inherits this environment, so the value we wrote is remembered
-    (FLING_SCALE_SET) with the one it came from (FLING_SCALE_BASE): seeing our own value
-    again means "start from that base", anything else is a new base and wins."""
+    (FLING_UI_SCALE_SET) with the one it came from (FLING_UI_SCALE_BASE): seeing our own value
+    again means "start from that base", anything else is a new base and wins.
+    "Nothing" is written as _SCALE_NONE, never "": Windows drops an empty variable from the
+    environment a child gets. Up to 0.13.2 it was "" (in FLING_SCALE_BASE / _SET), so on
+    Windows the base got lost and a restart took our own 2 for the system's: 200 % → 85 %
+    gave 170 %, and every later restart (an update's setup too) kept that wrong base."""
+    def read(name):
+        v = env.get(name)
+        return "" if v == _SCALE_NONE else v
     given = env.get("QT_SCALE_FACTOR", "")
-    if "FLING_SCALE_BASE" in env and env.get("FLING_SCALE_SET") == given:
-        given = env["FLING_SCALE_BASE"]
-    env["FLING_SCALE_BASE"] = given
+    old_base, old_set = env.pop("FLING_SCALE_BASE", None), env.pop("FLING_SCALE_SET", None)
+    if read("FLING_UI_SCALE_BASE") is not None:
+        if read("FLING_UI_SCALE_SET") == given:
+            given = read("FLING_UI_SCALE_BASE")
+    elif old_set is not None and old_set == given:      # started by a Flingport ≤ 0.13.2
+        given = "" if IS_WIN else (old_base or "")      # its Windows base can be that wrong one
+    env["FLING_UI_SCALE_BASE"] = given or _SCALE_NONE
     base = given
     if IS_LINUX and env.get("QT_QPA_PLATFORM") == "xcb" and not base:
         base = str(_xwayland_scale())                   # KWin's XWayland scale: match the desktop
@@ -397,7 +411,7 @@ def _apply_ui_scale(env) -> None:
             env["QT_SCALE_FACTOR"] = f"{k:g}"
         else:
             env.pop("QT_SCALE_FACTOR", None)
-    env["FLING_SCALE_SET"] = env.get("QT_SCALE_FACTOR", "")
+    env["FLING_UI_SCALE_SET"] = env.get("QT_SCALE_FACTOR") or _SCALE_NONE
 
 
 def prepare_qt_env() -> None:

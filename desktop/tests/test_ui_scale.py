@@ -94,6 +94,63 @@ class PrepareEnvTest(unittest.TestCase):
         env["QT_SCALE_FACTOR"] = "2"
         self.assertEqual(self._run(1.25, env)["QT_SCALE_FACTOR"], "2.5")
 
+    def test_restart_chain_through_windows_environment(self):
+        # Windows drops a variable whose value is "" from the environment a child gets: the chain
+        # 100 % → 200 % → 85 % lost FLING_SCALE_BASE and the third Flingport ran at 2 × 0.85.
+        def windows(env):
+            return {k: v for k, v in env.items() if v != ""}
+        env = windows(self._run(None))                           # first start: nothing chosen
+        env = windows(self._run(2.0, env))
+        self.assertEqual(env["QT_SCALE_FACTOR"], "2")
+        env = windows(self._run(0.85, env))
+        self.assertEqual(env["QT_SCALE_FACTOR"], "0.85")
+        env = windows(self._run(1.0, env))
+        self.assertNotIn("QT_SCALE_FACTOR", env)
+        env = windows(self._run(1.5, {**env, "QT_SCALE_FACTOR": "2"}))   # a new system value still wins
+        self.assertEqual(env["QT_SCALE_FACTOR"], "3")
+
+    def test_restart_chain_through_real_children(self):
+        # the same through real processes: each Flingport sets its environment like at start,
+        # writes the next scale (Settings) and starts the next one, which inherits that environment
+        import subprocess
+        code = """if 1:
+            import json, os, subprocess, sys
+            code, here, conf, scales = sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4:]
+            sys.path.insert(0, here)
+            import fling_platform as P
+            P.IS_LINUX = False
+            P.CONF = conf
+            P.prepare_qt_env()
+            print(os.environ.get("QT_SCALE_FACTOR", "-"), flush=True)
+            if scales:
+                with open(conf, "w", encoding="utf-8") as f:
+                    json.dump({"ui_scale": float(scales[0])}, f)
+                subprocess.run([sys.executable, "-c", code, code, here, conf, *scales[1:]], timeout=60)
+            """
+        with open(self.conf, "w", encoding="utf-8") as f:
+            json.dump({}, f)
+        env = {k: v for k, v in os.environ.items()
+               if k not in ("QT_SCALE_FACTOR", "FLING_UI_SCALE_BASE", "FLING_UI_SCALE_SET")}
+        out = subprocess.run([sys.executable, "-c", code, code, os.path.join(os.path.dirname(__file__), ".."),
+                              self.conf, "2.0", "0.85", "1.0"],
+                             env=env, capture_output=True, text=True, timeout=120)
+        self.assertEqual(out.stdout.split(), ["-", "2", "0.85", "-"], out.stderr)
+
+    def test_heals_the_environment_of_0_13_2(self):
+        # what 0.13.2 left in a Flingport restarted 100 % → 200 % → 85 % on Windows (and passed on
+        # to its restarts and to an update's setup): its own 2 taken for the system's
+        stuck = {"QT_SCALE_FACTOR": "1.7", "FLING_SCALE_SET": "1.7", "FLING_SCALE_BASE": "2"}
+        with mock.patch.object(P, "IS_WIN", True):
+            env = self._run(0.85, stuck)
+        self.assertEqual(env["QT_SCALE_FACTOR"], "0.85")
+        self.assertNotIn("FLING_SCALE_BASE", env)
+        self.assertNotIn("FLING_SCALE_SET", env)
+        # elsewhere its base was kept right: a real system 2 stays
+        self.assertEqual(self._run(0.85, stuck)["QT_SCALE_FACTOR"], "1.7")
+        # and a value set after it is a new base, as always
+        with mock.patch.object(P, "IS_WIN", True):
+            self.assertEqual(self._run(1.0, {**stuck, "QT_SCALE_FACTOR": "1.5"})["QT_SCALE_FACTOR"], "1.5")
+
     def test_per_screen_list_is_left(self):
         env = self._run(1.5, {"QT_SCALE_FACTOR": "1;2"})
         self.assertEqual(env["QT_SCALE_FACTOR"], "1;2")

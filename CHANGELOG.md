@@ -38,6 +38,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Windows, Linux: one look for every switch (theme, language, remote modes, Remote | LIVE, Catalog | Tools, remote access) and every small × / ⋯ button; a focus ring shows only when you move with Tab.
 
 ### Fixed
+- Windows: Settings → Appearance → scale took effect only the first time: after 200 % and then 85 % Flingport restarted at 170 %, and every later restart (an update too) kept the wrong base. Windows drops an empty variable from a restarted program's environment, so the restarted Flingport lost the note that the 2 was its own and multiplied it. Now written in a way Windows keeps; an environment left by 0.13.2 is recognised and corrected.
 - macOS: casting, the browser tab and what plays stay in the second window when it is hidden, as on the PC, instead of moving onto the panel; the panel keeps the remote. While hidden, its button in the panel's corner lights up when something plays ("Show what plays on the TV"). They are on the panel only before setup and while permissions are missing.
 - macOS: "Even out" raises only the box it was pressed for; a box chosen in the 1.5 s between no longer jumps to full volume.
 - macOS: a Cast TV that got a new address from the router is followed by its Cast id (read from its mDNS record), after its network card and before its name; a namesake with another id is not taken for it. macOS asks once for access to the local network.
