@@ -35,6 +35,8 @@ mkdir -p "$WORK" "$OUT"
 REF="${FLING_REF:-$(cat "$ROOT/macos/UPSTREAM_REF")}"
 git clone --quiet "$UPSTREAM_URL" "$WORK/fling"
 git -C "$WORK/fling" checkout --quiet "$REF"
+# a key written twice in a translation table crashes the app at its first lookup
+python3 "$ROOT/macos/tools/check_dict_keys.py" "$ROOT/macos/Sources"
 cp -R "$ROOT/macos/Sources/." "$WORK/fling/Sources/"
 # port tests for the files above (new test files only)
 [ -d "$ROOT/macos/Tests" ] && cp -R "$ROOT/macos/Tests/." "$WORK/fling/Tests/"
