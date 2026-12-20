@@ -52,8 +52,11 @@ public struct DeviceMemory {
     /// - `mac`: the network card a TV at an address has (TVMACBook), when known. The chosen TV
     ///   under a new address is found by it first, and a TV of the same name whose card is
     ///   another one is not taken for it: two "Samsung TV"s are not told apart by name (PC 4e95b4d).
+    /// - `castID`: the Cast id at an address (its mDNS record), the same way after the card: the
+    ///   first of the two both addresses have decides (PC same_device).
     public static func merge(found: [DeviceInfo]?, known: [DeviceInfo], selected: DeviceInfo?,
-                             alsoSeen: [DeviceInfo] = [], mac: (String) -> String? = { _ in nil })
+                             alsoSeen: [DeviceInfo] = [], mac: (String) -> String? = { _ in nil },
+                             castID: (String) -> String? = { _ in nil })
         -> (devices: [DeviceInfo], selected: DeviceInfo?) {
         guard let found, !found.isEmpty else {
             var devices = known
@@ -68,14 +71,18 @@ public struct DeviceMemory {
         func card(_ ip: String) -> String? {
             mac(ip).map { $0.lowercased().replacingOccurrences(of: "-", with: ":") }.flatMap { $0.isEmpty ? nil : $0 }
         }
-        let selCard = card(sel.ip)
-        if let selCard {
-            let byCard = found.filter { $0.ip != sel.ip && card($0.ip) == selCard }
-            if byCard.count == 1 { return (devices, byCard[0]) }
+        func cast(_ ip: String) -> String? { CastIDBrowse.normalized(castID(ip)) }
+        /// One TV? By what the TVs themselves say; nil when no id is known at both addresses.
+        func same(_ a: String, _ b: String) -> Bool? {
+            if let x = card(a), let y = card(b) { return x == y }
+            if let x = cast(a), let y = cast(b) { return x == y }
+            return nil
         }
+        let byID = found.filter { $0.ip != sel.ip && same(sel.ip, $0.ip) == true }
+        if byID.count == 1 { return (devices, byID[0]) }
         let moved = found.filter {
             $0.name == sel.name && ($0.model.isEmpty || sel.model.isEmpty || $0.model == sel.model)
-                && (selCard == nil || card($0.ip) == nil)          // known to be another card: not it
+                && same(sel.ip, $0.ip) == nil                       // known to be another TV: not it
         }
         if moved.count == 1 { return (devices, moved[0]) }
         if there != nil { return (devices, nil) }

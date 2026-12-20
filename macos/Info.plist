@@ -41,5 +41,12 @@
     </array>
     <key>NSMicrophoneUsageDescription</key>
     <string>Flingport streams your voice to the TV for voice search.</string>
+    <!-- port: each Cast TV's own id from its mDNS record (CastIDs.swift) -->
+    <key>NSBonjourServices</key>
+    <array>
+        <string>_googlecast._tcp</string>
+    </array>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Flingport finds your TVs and boxes on this network and sends them the remote's keys.</string>
 </dict>
 </plist>

@@ -300,16 +300,20 @@ public final class AppState: ObservableObject {
         lastScanTry = Date()
         async let samsungFound = samsungScan()          // port: Samsung TVs over SSDP, in parallel
         async let netFound = netTVScan()                // port: LG / Roku / Philips / Panasonic
+        async let castIDs = CastIDBrowse.find()          // port: each Cast TV's own id, by address
         let castFound = await Task.detached(priority: .userInitiated) { try? catt.scan() }.value
         let samsungList = await samsungFound
         let netList = await netFound
         // nil = the search failed (keeps the known TVs, see below)
         let found: [DeviceInfo]? = (castFound == nil && samsungList.isEmpty && netList.isEmpty)
             ? nil : mergeNetTVs(mergeDevices(cast: castFound ?? [], samsung: samsungList), net: netList)
+        let seenIDs = await castIDs
         guard gen == interactionGeneration else { return }
         let old = selectedDevice
         let merged = DeviceMemory.merge(found: found, known: devices, selected: old, alsoSeen: castFound ?? [],
-                                        mac: { TVMACBook.shared.mac(for: $0) })
+                                        mac: { TVMACBook.shared.mac(for: $0) },
+                                        castID: { ip in seenIDs[ip] ?? CastIDBook.shared.id(for: ip) })
+        CastIDBook.shared.learn(seenIDs)                 // after: the old address's id found the TV
         // The router gave the chosen TV a new address: its pairing goes along (upstream PR #16).
         // A tailnet address stays the TV's own.
         if let old, let new = merged.selected, old.ip != new.ip, !old.isTailnet {
