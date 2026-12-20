@@ -1358,6 +1358,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         main.post(() -> {
             lastFound = new ArrayList<>(list);
             devices = withManual(list);   // discovered TVs + the ones the user added by IP
+            followSelected(list);
             DevicePicker.changed();
             {
                 for (Discovery.Device d : devices) if (d.host.equals(host)) devName = displayName(d);   // refresh shown name
@@ -2533,7 +2534,31 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     // ================================================================ device
 
-    private void selectDevice(Discovery.Device d) { selectHost(d.host, displayName(d)); }
+    private void selectDevice(Discovery.Device d) {
+        selectHost(d.host, displayName(d));
+        if (!d.host.equals(host)) return;
+        if (d.id != null) prefs.edit().putString("host_id", d.id).apply();   // followed when the address changes
+        else prefs.edit().remove("host_id").apply();
+    }
+
+    /** The chosen TV got a new address from the router (DHCP): discovery finds its Cast id at
+     *  another address, and nothing (or another TV) at the old one. The choice follows it. */
+    private void followSelected(List<Discovery.Device> found) {
+        if (host == null || demo || Tailnet.isTailnetHost(host)) return;
+        String id = prefs.getString("host_id", null);
+        Discovery.Device here = null, moved = null;
+        for (Discovery.Device d : found) {
+            if (d.host.equals(host)) here = d;
+            else if (id != null && id.equals(d.id)) moved = d;
+        }
+        if (here != null && (id == null || here.id == null || id.equals(here.id))) {   // still where it was
+            if (id == null && here.id != null) prefs.edit().putString("host_id", here.id).apply();   // chosen before ids were kept
+            return;
+        }
+        if (moved == null) return;
+        Diag.log("scan", "chosen TV moved: " + host + " → " + moved.host);
+        selectDevice(moved);
+    }
 
     /** Counts the chosen TVs: an answer asked for before the last change is dropped. */
     private volatile int tvNo;
@@ -2581,7 +2606,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         devName = name;
         tilesId = name;
         Adb.choose(h);
-        prefs.edit().putString("host", h).putString("name", name).apply();
+        prefs.edit().putString("host", h).putString("name", name).remove("host_id").apply();   // selectDevice sets the id
         buildApps();                                                   // this TV's own tiles
         maybeSetup();
         // (the remote no longer lives in the shade)
@@ -2595,28 +2620,54 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     // ================================================================ several TVs
 
-    /** TVs added by IP are stored as a JSON array [{name, host}] in prefs "manual". */
+    /** TVs added by IP are stored as a JSON array [{name, host, id?}] in prefs "manual" (id: the Cast id). */
     private List<Discovery.Device> manualDevices() {
         List<Discovery.Device> out = new ArrayList<>();
         List<JSONObject> l = Saved.list(prefs.getString("manual", "[]"), "host");
         if (l != null) for (JSONObject o : l)
-            out.add(new Discovery.Device(o.optString("name", o.optString("host")), o.optString("host"), "manual"));   // model "manual" marks them
+            out.add(new Discovery.Device(o.optString("name", o.optString("host")), o.optString("host"), "manual",   // model "manual" marks them
+                    Discovery.castId(o.optString("id", null))));
         return out;
     }
 
     private void saveManual(List<Discovery.Device> list) {
         org.json.JSONArray a = new org.json.JSONArray();
+        java.util.Set<String> hosts = new java.util.HashSet<>();
         for (Discovery.Device d : list) {
-            try { a.put(new org.json.JSONObject().put("name", d.name).put("host", d.host)); } catch (Exception ignored) {}
+            if (!hosts.add(d.host)) continue;                           // one entry per address
+            try {
+                org.json.JSONObject o = new org.json.JSONObject().put("name", d.name).put("host", d.host);
+                if (d.id != null) o.put("id", d.id);
+                a.put(o);
+            } catch (Exception ignored) {}
         }
         prefs.edit().putString("manual", a.toString()).apply();   // survives app restarts
+    }
+
+    /** A TV added by IP whose Cast id discovery now finds at another address (the router gave it
+     *  a new one): its saved address follows, so it isn't listed twice, once offline. */
+    private List<Discovery.Device> followMoved(List<Discovery.Device> manual, List<Discovery.Device> found) {
+        boolean moved = false;
+        for (int k = 0; k < manual.size(); k++) {
+            Discovery.Device m = manual.get(k);
+            if (m.id == null || Tailnet.isTailnetHost(m.host)) continue;   // a tailnet address is for away from home
+            for (Discovery.Device d : found)
+                if (m.id.equals(d.id) && !m.host.equals(d.host)) {
+                    Diag.log("scan", "added TV moved: " + m.host + " → " + d.host);
+                    manual.set(k, new Discovery.Device(m.name, d.host, m.model, m.id));
+                    moved = true;
+                    break;
+                }
+        }
+        if (moved) saveManual(manual);
+        return manual;
     }
 
     /** Discovered TVs first, then manual ones that discovery didn't see (no duplicates by address). */
     private List<Discovery.Device> withManual(List<Discovery.Device> found) {
         List<Discovery.Device> out = new ArrayList<>(found);
         List<Discovery.Device> extra = new ArrayList<>(links.known());   // Samsung / LG TVs seen before
-        extra.addAll(manualDevices());
+        extra.addAll(followMoved(manualDevices(), found));
         extra.addAll(ir.devices());                                    // IR TVs (phones with an emitter)
         for (Discovery.Device m : extra) {
             boolean seen = false;
@@ -2712,7 +2763,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** addByIp's checks, off the main thread. */
     private void addAt(final String ip) {
-        String name = ip;
+        String name = ip, id = null;
         // 8009 = Google Cast; 6466 = the Android TV remote (a tailnet may reach only some ports)
         if (links.probe(ip)) {                         // a Samsung or LG: its own remote, remembered there
             main.post(() -> {
@@ -2745,11 +2796,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             }
             java.util.regex.Matcher m = java.util.regex.Pattern.compile("<friendlyName>([^<]+)</friendlyName>").matcher(xml);
             if (m.find()) name = m.group(1).trim();
+            m = java.util.regex.Pattern.compile("<UDN>([^<]+)</UDN>").matcher(xml);
+            if (m.find()) id = Discovery.castId(m.group(1));            // = mDNS "id": found again after a new address
         } catch (Exception ignored) {}   // keep the IP as the name
-        final Discovery.Device d = new Discovery.Device(name, ip, "manual");
+        final Discovery.Device d = new Discovery.Device(name, ip, "manual", id);
         main.post(() -> {
             List<Discovery.Device> manual = manualDevices();
-            manual.removeIf(x -> x.host.equals(ip));   // replace an older entry for the same address
+            manual.removeIf(x -> x.host.equals(ip)                      // replace an older entry for the same address
+                    || (d.id != null && d.id.equals(x.id)));            // or for the same TV at its old one
             manual.add(d);
             saveManual(manual);
             devices = withManual(devices);              // show it in the list right away
@@ -2771,7 +2825,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 leaveTv();
                 host = null; devName = null;
                 Adb.choose(null);
-                prefs.edit().remove("host").remove("name").apply();
+                prefs.edit().remove("host").remove("name").remove("host_id").apply();
             }
         }
         sync();
