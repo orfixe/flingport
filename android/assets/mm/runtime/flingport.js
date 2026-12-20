@@ -48,6 +48,7 @@ function look (s) {
 	if (s && s.theme) {
 		view.dark = s.theme.dark !== false;
 		if (/^#[0-9a-f]{6}/i.test(s.theme.accent || "")) view.accent = s.theme.accent.slice(0, 7);
+		if (/^#[0-9a-f]{6}$/i.test(s.theme.surface || "")) view.surface = s.theme.surface;
 	}
 	if (s && typeof s.motion === "boolean") view.motion = s.motion;
 	paint();
@@ -55,7 +56,8 @@ function look (s) {
 
 function paint () {
 	const dark = view.dark || view.needsDark, c = dark ? DARK : LIGHT, root = document.documentElement;
-	for (const k in c) root.style.setProperty(k === "background" ? "--color-background" : k === "text" ? "--color-text" : `--color-text-${k}`, c[k]);
+	const bg = !dark && view.surface ? view.surface : c.background;
+	for (const k in c) root.style.setProperty(k === "background" ? "--color-background" : k === "text" ? "--color-text" : `--color-text-${k}`, k === "background" ? bg : c[k]);
 	root.style.setProperty("--color-accent", view.accent);
 	root.style.colorScheme = dark ? "dark" : "light";
 	root.classList.toggle("still", !view.motion);

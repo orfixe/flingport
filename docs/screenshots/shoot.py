@@ -18,6 +18,8 @@ QT_QPA_PLATFORM=offscreen:configfile=\path\screen.json (a drive-less path: the c
 FLING_SHOT_WIDGETS=<folder of shoot_widgets.py's pictures> puts those widgets on the cards (as pictures:
 offscreen Qt has no web view); FLING_SHOT_WIDGET_ORDER=a,b orders them. With FLING_SHOT_BOTH=1 the
 places of the two windows, the corner's button and the widgets go to panel-windows-<lang>.json.
+A widget dragged into the panel, frame by frame (demo widgets, no web view):
+    FLING_SHOT_STAGE=1 python docs/screenshots/shoot.py widget-drag
 The guide: FLING_SHOT_SCALE=1 python docs/screenshots/shoot.py guide (after make_help.py).
 To check other Windows scalings (100–200 %):
     FLING_SHOT_SCALE=1.25 FLING_SHOT_DIR=/tmp/x python docs/screenshots/shoot.py en settings-access"""
@@ -35,7 +37,7 @@ DESKTOP = os.path.join(ROOT, "desktop")
 # By default only the shots that need no staging. panel / settings / tv-chooser / catalog in the
 # README are hand-staged (a tab playing, favourite apps, a paired remote): ask for them by name.
 SHOTS = ("settings-access", "tray")
-MORE = ("panel", "settings", "settings-remote", "tv-chooser", "catalog", "connect", "guide")
+MORE = ("panel", "settings", "settings-remote", "tv-chooser", "catalog", "connect", "guide", "widget-drag")
 
 DEMO_TVS = [
     {"name": "Гостиная", "ip": "192.0.2.20", "model": "Mi TV Stick 4K", "kind": None},
@@ -329,6 +331,9 @@ def child(lang: str, shots: list[str]):
                     return
                 QTimer.singleShot(1200, lambda: (save(w, name), w.hide(), step()))
                 return
+            if name == "widget-drag":
+                widget_drag(app, panel, out, step)
+                return
             if name == "guide":                    # "How to use" (README: FLING_SHOT_SCALE=1, after make_help.py)
                 A.open_help(panel)
                 w = panel._help
@@ -356,6 +361,134 @@ def child(lang: str, shots: list[str]):
     QTimer.singleShot(500, step)
     app.exec()
     os._exit(0)
+
+
+def widget_drag(app, panel, out, step):
+    """Frames of a drag: before, lifted, over a place in the panel, dropped, and on its way back."""
+    from PyQt6.QtCore import QPoint, QPointF, QRect, Qt, QTimer
+    from PyQt6.QtGui import QColor, QFont, QImage, QLinearGradient, QPainter, QPolygonF
+    from PyQt6.QtWidgets import QWidget
+    import fling_app as A
+    import fling_widgetdrag as WD
+    import fling_widgets as W
+    import fling_widgetui as U
+    en = A.LANG == "en"
+    demo = {"weather": (("☀  18°", "Clear · wind 3 m/s") if en else ("☀  18°", "Ясно · ветер 3 м/с")),
+            "MMM-WiFiPassword": (("Guest-Net", "password: sunflower42") if en else ("Guest-Net", "пароль: sunflower42")),
+            "MMM-FlingportClimate": (("21.5°  →  22°", "Living room · heating") if en else ("21.5°  →  22°", "Гостиная · обогрев"))}
+
+    class View(QWidget):
+        def __init__(self, page):
+            super().__init__()
+            self.big, self.small = demo.get(page.record["module"], ("—", ""))
+
+        def start(self): pass
+        def stop(self): pass
+        def run(self, js, done=None): pass
+
+        def paintEvent(self, e):
+            p = QPainter(self)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            p.setPen(A.T.fg)
+            p.setFont(A.font(20, QFont.Weight.DemiBold))
+            p.drawText(QRect(8, 4, self.width() - 16, 36), Qt.AlignmentFlag.AlignVCenter, self.big)
+            p.setPen(A.T.fg_a(0.6))
+            p.setFont(A.font(11.5))
+            p.drawText(QRect(8, 40, self.width() - 16, 22), Qt.AlignmentFlag.AlignVCenter, self.small)
+            p.end()
+
+    class Engine(U.Engine):
+        def problem(self): return None
+        def make_view(self, page): return View(page)
+
+    panel.state.catt_ok = True                     # not the first setup: the remote and its second window
+    panel.state.conf.pop("compact", None)
+    cards = panel.widgets
+    cards.engine = Engine(cards.library)
+    for m in demo:
+        path = next(x for x in W.bundled() if os.path.basename(x) == m)
+        pkg = W.Package(W.read_package(path))
+        cards.library.install(pkg, list(pkg.permissions), [], {"height": 70})
+    for r in cards.library.records:
+        cards.library.update(r["module"], height=70)
+    panel.show_panel()
+    tag = os.environ.get("FLING_SHOT_THEME", "dark")
+    frames = []
+
+    def shot(name, s=None, hand=None):
+        wins = [w for w in (panel, panel.side) if w.isVisible()]
+        box = wins[0].geometry()
+        for w in wins[1:]:
+            box = box.united(w.geometry())
+        if s is not None:
+            box = box.united(s.ghost.geometry().adjusted(14, 14, -14, -14))
+        box = box.adjusted(-40, -40, 40, 40)
+        k = panel.grab().width() / panel.width()
+        img = QImage(round(box.width() * k), round(box.height() * k), QImage.Format.Format_ARGB32_Premultiplied)
+        p = QPainter(img)
+        g = QLinearGradient(0, 0, img.width(), img.height())
+        dark = A.T.dark
+        g.setColorAt(0, QColor("#2b3a55" if dark else "#c9d6ea")); g.setColorAt(1, QColor("#3d2b4f" if dark else "#e6d5ee"))
+        p.fillRect(img.rect(), g)
+        if s is not None:
+            wins.append(s.ghost)
+        for w in wins:
+            pic = w.grab().toImage()
+            pic.setDevicePixelRatio(1)
+            p.drawImage(round((w.x() - box.x()) * k), round((w.y() - box.y()) * k), pic)
+        if hand is not None:
+            x, y = (hand.x() - box.x()) * k, (hand.y() - box.y()) * k
+            arrow = QPolygonF([QPointF(0, 0), QPointF(0, 17), QPointF(4.5, 13), QPointF(8, 20.5), QPointF(10.5, 19.5),
+                               QPointF(7, 12), QPointF(12.5, 12)])
+            p.translate(x, y); p.scale(k, k)
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            p.setPen(QColor("black")); p.setBrush(QColor("white"))
+            p.drawPolygon(arrow)
+        p.end()
+        path = out(f"widget-drag-{len(frames) + 1}-{name}-{tag}")
+        img.save(path)
+        frames.append(path)
+        print("saved", path, flush=True)
+
+    st = {}
+
+    def at(w, x, y):
+        return w.mapToGlobal(QPoint(x, y))
+
+    def s1():
+        shot("before")
+        c = cards.cards["weather"]
+        st["s"] = WD.Session(cards, c, at(c.grip, 12, 12))
+        QTimer.singleShot(400, s2)
+
+    def s2():
+        s = st["s"]
+        g = st["s"].ghost
+        hand = at(cards.cards["weather"].grip, 12, 12) + QPoint(-60, 30)
+        s.move(hand)
+        QTimer.singleShot(300, lambda: (shot("lifted", s, hand), s3()))
+
+    def s3():
+        s = st["s"]
+        t = next(t for t in s.targets if t.where == "after:volume")
+        hand = t.mapToGlobal(t.rect().center())
+        s.move(hand)
+        QTimer.singleShot(350, lambda: (shot("over-panel", s, hand), s.drop(), QTimer.singleShot(600, s4)))
+
+    def s4():
+        shot("dropped")
+        c = cards.cards["weather"]
+        st["s"] = s = WD.Session(cards, c, at(c.grip, 12, 12))
+        QTimer.singleShot(300, lambda: s5(s))
+
+    def s5(s):
+        other = cards.cards["MMM-WiFiPassword"]
+        hand = other.mapToGlobal(QPoint(other.width() // 2, 4))
+        s.move(hand)
+        QTimer.singleShot(350, lambda: (shot("back-to-side", s, hand), s.cancel(),
+                                        QTimer.singleShot(500, lambda: (panel.hide(), step()))))
+
+    QTimer.singleShot(3500, s1)
 
 
 def main():
