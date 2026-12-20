@@ -71,6 +71,43 @@ class Identify(unittest.TestCase):
             self.assertEqual(NT.identify("192.0.2.30"), kodi)
 
 
+class TalksBack(unittest.TestCase):
+    def serve(self, answer: bytes | None):
+        """A local port that answers a request with `answer`, or only accepts and says nothing."""
+        import socket
+        import threading
+        srv = socket.socket()
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(1)
+        self.addCleanup(srv.close)
+
+        def run():
+            try:
+                c, _ = srv.accept()
+            except OSError:
+                return
+            with c:
+                c.recv(64)
+                if answer:
+                    c.sendall(answer)
+                else:
+                    threading.Event().wait(1.5)          # a TUN: the connection taken, nothing behind
+        threading.Thread(target=run, daemon=True).start()
+        return srv.getsockname()[1]
+
+    def test_only_a_reply_counts(self):
+        self.assertTrue(NT.talks_back("127.0.0.1", (self.serve(b"HTTP/1.0 404 x\r\n\r\n"),), wait=2))
+        self.assertFalse(NT.talks_back("127.0.0.1", (self.serve(None),), wait=0.5))
+
+    def test_closed_ports(self):
+        import socket
+        s = socket.socket()
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+        s.close()                                         # nothing listens there now
+        self.assertFalse(NT.talks_back("127.0.0.1", (port,), timeout=0.5, wait=0.5))
+
+
 class AddByIp(Base):
     def add(self, s, typed, **found):
         """add_device_ip with the network as `found` says: samsung / identify / ports / tunnel / arp."""
@@ -79,6 +116,8 @@ class AddByIp(Base):
                 mock.patch.object(NT, "_open", lambda ip, port, timeout=0.6: port in found.get("ports", ())), \
                 mock.patch.object(NT, "tunnelled", lambda ip, *a, **k: found.get("tunnel", False)), \
                 mock.patch.object(NT, "arp_nudge", lambda ip, *a, **k: found.get("arp", False)), \
+                mock.patch.object(NT, "talks_back", lambda ip, *a, **k: found.get("talks", False)), \
+                mock.patch.object(A.P, "IS_WIN", found.get("win", A.P.IS_WIN)), \
                 mock.patch.object(NT, "local_ipv4", lambda: ["192.0.2.200"]), \
                 mock.patch("urllib.request.urlopen", side_effect=OSError("no description")):
             s.last_error = None
@@ -114,11 +153,24 @@ class AddByIp(Base):
         self.assertNotIn("192.0.2.42", [d["ip"] for d in s.devices])
 
     def test_a_vpn_tunnel_doesnt_add_a_phantom(self):
-        """TUN accepts every port: without the TV's own ARP answer nothing is added."""
+        """TUN accepts every port: without the TV's own answer (ARP on Windows, a reply to a
+        request elsewhere) nothing is added."""
+        for win in (True, False):
+            s = self.state()
+            self.add(s, "192.0.2.43", ports=(8009, 6466, 5555, 8060), tunnel=True, win=win)
+            self.assertIn("VPN", s.last_error or "", win)
+            self.assertNotIn("192.0.2.43", [d["ip"] for d in s.devices], win)
+
+    def test_a_tv_behind_a_passing_tun_off_windows(self):
+        """Linux / macOS can't ask ARP (arp_nudge is Windows only): a TV that answers through a TUN
+        passing the home network on (Clash, sing-box "direct") is added, not refused as "VPN"."""
         s = self.state()
-        self.add(s, "192.0.2.43", ports=(8009, 6466, 5555, 8060), tunnel=True)
-        self.assertIn("VPN", s.last_error)
-        self.assertNotIn("192.0.2.43", [d["ip"] for d in s.devices])
+        self.add(s, "192.0.2.44", ports=(8009, 6466, 5555, 8060), tunnel=True, talks=True, win=False)
+        self.assertIsNone(s.last_error)
+        self.assertEqual(s.device["ip"], "192.0.2.44")
+        s = self.state()                                    # Windows still asks the home network first
+        self.add(s, "192.0.2.45", ports=(8009,), tunnel=True, talks=True, win=True)
+        self.assertIn("VPN", s.last_error or "")
 
     def test_the_same_address_again_is_one_line(self):
         s = self.state()
