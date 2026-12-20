@@ -5718,7 +5718,7 @@ class Segmented(QWidget):
         self.setFixedHeight(SEG_H)
         self._b = []
         for i, t in enumerate(items):
-            b = QPushButton(t)
+            b = QPushButton(); b.setText(t)
             b.setFixedHeight(SEG_H - 4)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setFocusPolicy(Qt.FocusPolicy.TabFocus if focus else Qt.FocusPolicy.NoFocus)
@@ -9323,7 +9323,7 @@ class Panel(QWidget):
         prow = QHBoxLayout(); prow.setContentsMargins(14, 5, 8, 3); prow.setSpacing(4)
         prow.addWidget(pair, 1)
         # the remote already works (ADB): the user may say pairing isn't wanted for this TV
-        no = self.r_setup_no = QPushButton("Не нужно")
+        no = self.r_setup_no = QPushButton(); no.setText("Не нужно")
         no.setFont(font(11.5))
         no.setFixedHeight(BTN_H)
         no.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -12778,7 +12778,7 @@ class HelpWindow(QWidget):
         group = QButtonGroup(self); group.setExclusive(True)
         self.stack = QStackedWidget()
         for t in self.topics:
-            b = QPushButton(t["title"].split(" — ")[0])
+            b = QPushButton(); b.setText(t["title"].split(" — ")[0])
             b.setIcon(fling_settings.tile_icon(t["icon"], t["tint"], 20)); b.setIconSize(QSize(20, 20))
             b.setCheckable(True)
             b.setFont(font(12.5))
