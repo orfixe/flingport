@@ -10,12 +10,22 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.13.2] - 2026-12-21
+
 ### Added
+- Windows, Linux: three new key looks — Raised, Glass and High contrast (7:1 at rest in both themes) — picked from samples with a live preview; the volume, keyboard, number and media keys now follow the chosen look and shape.
+- Windows, Linux: interface scale 85–200 % (Settings → Appearance).
+- Windows, Linux: one smart volume slider instead of two: a click beside the knob moves it by 5 %, louder goes in steps, quieter at once; "Even out" lowers the TV once and raises the box to its top.
+- Android: Settings → Remote keys: four styles (tonal, filled, outline, ghost) and three shapes, with a live preview, as on the PC.
+- Packages prepared, not yet published: winget, a Homebrew tap, IzzyOnDroid and an F-Droid draft (docs/packages.md). Every bundled licence text now ships with the Windows setup, the APK and the Mac app.
 - macOS: Settings → Shortcuts → "The Mac's media and volume keys control the TV", off out of the box. Play/pause, previous, next, volume and mute then go to the chosen TV instead of the Mac; held volume keys repeat. With no TV chosen, or with ⌘ ⌥ ⌃ or ⇧ held, the keys work on the Mac as before. Needs Privacy & Security › Accessibility (the same grant as ⌘⇧C); granted later, it works without a relaunch.
 - macOS: three new key looks in Settings → Panel layout → Keys, as on the PC: Raised (keys a shade above the window on a soft shadow, the D-pad one raised piece), Glass (see-through, a hairline edge, light on the top half) and High contrast (a firm edge in the text colour, OK solid). The looks are picked from samples, four in a row; the D-pad's disc, the word keys and the volume keys follow the look.
 - macOS: "Even out" beside a box below its top: the TV goes down by as much first, then the box to its top, so the room sounds the same and one slider rules; one press does it.
 
 ### Changed
+- Windows, Linux: line icons are 1.2× bigger in the same buttons; the panel's and the setup window's animations run the same 200 ms both ways without jumps; texts proofread in Russian and English; outlined buttons share one look with every state.
+- The browser extension no longer has a remote in its popup, so it never takes the keys or the mouse wheel.
+- Comments are stripped from the shipped extension and the Linux installer.
 - macOS: the volume slider gets louder in steps (at most 4 % every 90 ms, about a second from 20 % to 80 %), so a quick drag never blasts the room; quieter still goes at once.
 - macOS: the remote's icons are 1.2× bigger in the same keys.
 - macOS: Russian and English texts proofread as on the PC: «Повтор экрана (AirPlay)…», «щелчок», «значки», "Add the default set", "Optimise…".
@@ -28,6 +38,15 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - The keyboard's source (`android/tvkeyboard`) and its APK are gone from the repository: nothing installs it any more. Each app still takes it off a TV that has it.
 
 ### Fixed
+- Samsung: the remote reconnects by itself with its saved token instead of saying "the TV doesn't answer" until "Try again".
+- Windows, Linux, Android: a VPN in TUN mode no longer makes an off TV "online" (and Android no longer shows every TV offline behind it): only the TV's own answer counts.
+- A Mi Box S no longer leaves the Wi-Fi in its sleep (`mitv_go_suspend`).
+- The browser extension sends the audio track that is playing (any language), not YouTube's default.
+- Windows: "Only the remote's keys" no longer takes the whole keyboard; the pairing code field is never covered by keyboard capture; a key held while a field appeared no longer swallows the next press.
+- Samsung / LG: a press made while the link is coming up is sent once it is up (within 4 s); Android TV drops presses older than 6 s instead of sending them in a burst; ADB keys keep their order.
+- Adding a TV by IP takes commas, spaces and leading zeros; an Android TV without Cast can be added; TVs follow a new DHCP address by MAC or Cast id; an Android TV stays one while it is off.
+- Android: a held key no longer repeats forever when the fast channel changes, and the mouse pad works on a TV whose ADB came up later.
+- Philips: the remote step says how to turn JointSpace on.
 - macOS: a Mi Box S no longer leaves the Wi-Fi in its sleep: keep-awake switches off Xiaomi's suspend under both its names (`mitv_go_suspend` too).
 - macOS: a VPN in TUN mode no longer makes an off TV "online" (or adds a phantom TV by IP): behind such a tunnel only the TV's own answer counts.
 - macOS: a Samsung's remote comes back by itself with its saved token when the TV answers but the remote dropped (standby, a Wi-Fi blip), at most once in 30 s; a press made while its link was down goes once it is back.
