@@ -167,7 +167,10 @@ struct RemoteView: View {
         let lay = layoutStore.layout
         return VStack(alignment: .leading, spacing: 0) {
             // port: the blocks in the order and with the blocks chosen in Settings → Panel
-            ForEach(lay.remoteOrder.filter { lay.shows($0) && state.remoteShows($0) }, id: \.self) { block($0) }   // port: and what this TV can do
+            ForEach(lay.remoteOrder.filter { lay.shows($0) && state.remoteShows($0) }, id: \.self) { b in   // port: and what this TV can do
+                block(b)
+                PanelWidgetSlot(slot: "after:" + b)      // port: widgets dragged here (WidgetsUI.swift)
+            }
         }
         .environment(\.flingKeyScale, CGFloat(lay.keyScale))
     }
