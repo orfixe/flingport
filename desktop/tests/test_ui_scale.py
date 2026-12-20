@@ -1,0 +1,183 @@
+# SPDX-License-Identifier: MIT
+"""The interface scale (conf "ui_scale") → QT_SCALE_FACTOR before Qt loads, and its row in
+Settings → Appearance. Run: python -m unittest discover -s desktop/tests"""
+import json
+import os
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+os.environ.setdefault("FLING_NO_GUARD", "1")
+_HOME = tempfile.mkdtemp(prefix="fling-test-")
+for _k in ("APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
+    os.environ[_k] = _HOME                                   # never the user's fling.json / TVs
+
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import fling_platform as P  # noqa: E402
+
+
+class UiScaleTest(unittest.TestCase):
+    def test_default_and_bounds(self):
+        self.assertEqual(P.ui_scale({}), 1.0)
+        self.assertEqual(P.ui_scale({"ui_scale": 1.25}), 1.25)
+        self.assertEqual(P.ui_scale({"ui_scale": "1.5"}), 1.5)
+        self.assertEqual(P.ui_scale({"ui_scale": 9}), 2.5)
+        self.assertEqual(P.ui_scale({"ui_scale": 0.1}), 0.75)
+        for bad in ("big", None, [], True, float("nan")):
+            self.assertEqual(P.ui_scale({"ui_scale": bad}), 1.0, bad)
+        self.assertEqual(P.ui_scale([]), 1.0)
+
+    def test_offered_scales(self):
+        self.assertIn(1.0, P.UI_SCALES)
+        self.assertEqual(list(P.UI_SCALES), sorted(P.UI_SCALES))
+        self.assertTrue(all(P.ui_scale({"ui_scale": k}) == k for k in P.UI_SCALES))
+
+    def test_reads_the_conf_file(self):
+        with tempfile.TemporaryDirectory() as d:
+            conf = os.path.join(d, "fling.json")
+            with mock.patch.object(P, "CONF", conf):
+                self.assertEqual(P.ui_scale(), 1.0)          # no file yet
+                with open(conf, "w", encoding="utf-8-sig") as f:
+                    json.dump({"ui_scale": 1.5}, f)
+                self.assertEqual(P.ui_scale(), 1.5)
+                with open(conf, "w", encoding="utf-8") as f:
+                    f.write("{broken")
+                self.assertEqual(P.ui_scale(), 1.0)
+
+
+class PrepareEnvTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.conf = os.path.join(self.dir.name, "fling.json")
+        for p in (mock.patch.object(P, "CONF", self.conf), mock.patch.object(P, "IS_LINUX", False),
+                  mock.patch.object(P, "IS_WIN", False)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.addCleanup(self.dir.cleanup)
+
+    def _run(self, scale=None, env=None):
+        if scale is not None:
+            with open(self.conf, "w", encoding="utf-8") as f:
+                json.dump({"ui_scale": scale}, f)
+        with mock.patch.dict(os.environ, env or {}, clear=True):
+            P.prepare_qt_env()
+            return dict(os.environ)
+
+    def test_unset_leaves_qt_alone(self):
+        self.assertNotIn("QT_SCALE_FACTOR", self._run())
+        self.assertNotIn("QT_SCALE_FACTOR", self._run(1.0))
+
+    def test_user_scale(self):
+        self.assertEqual(self._run(1.5)["QT_SCALE_FACTOR"], "1.5")
+
+    def test_multiplies_the_system_value(self):
+        self.assertEqual(self._run(1.5, {"QT_SCALE_FACTOR": "2"})["QT_SCALE_FACTOR"], "3")
+        self.assertEqual(self._run(1.0, {"QT_SCALE_FACTOR": "2"})["QT_SCALE_FACTOR"], "2")
+
+    def test_restart_does_not_compound(self):
+        first = self._run(1.5)
+        again = self._run(1.5, first)               # the restarted Flingport inherits the environment
+        self.assertEqual(again["QT_SCALE_FACTOR"], "1.5")
+        back = self._run(1.0, again)                # and going back to 100 % undoes it
+        self.assertNotIn("QT_SCALE_FACTOR", back)
+        with_system = self._run(1.25, self._run(1.5, {"QT_SCALE_FACTOR": "2"}))
+        self.assertEqual(with_system["QT_SCALE_FACTOR"], "2.5")
+
+    def test_a_new_value_after_ours_wins(self):
+        # a process that ran prepare_qt_env (the test runner) starts a child with its own factor
+        env = self._run(1.0)
+        env["QT_SCALE_FACTOR"] = "1.5"
+        self.assertEqual(self._run(1.0, env)["QT_SCALE_FACTOR"], "1.5")
+        env = self._run(1.25)
+        env["QT_SCALE_FACTOR"] = "2"
+        self.assertEqual(self._run(1.25, env)["QT_SCALE_FACTOR"], "2.5")
+
+    def test_per_screen_list_is_left(self):
+        env = self._run(1.5, {"QT_SCALE_FACTOR": "1;2"})
+        self.assertEqual(env["QT_SCALE_FACTOR"], "1;2")
+
+    def test_linux_xwayland(self):
+        with mock.patch.object(P, "IS_LINUX", True), mock.patch.object(P, "_xwayland_scale", lambda: 2.0):
+            env = self._run(1.25)
+            self.assertEqual(env["QT_SCALE_FACTOR"], "2.5")
+            self.assertEqual(env["QT_FONT_DPI"], "96")
+            self.assertEqual(env["QT_QPA_PLATFORM"], "xcb")
+            self.assertEqual(self._run(1.25, env)["QT_SCALE_FACTOR"], "2.5")   # restarted: still once
+
+
+class SettingsRowTest(unittest.TestCase):
+    """Settings → Appearance → Scale: picked, applied (with a restart) and cancelled like the theme."""
+
+    @classmethod
+    def setUpClass(cls):
+        from PyQt6.QtWidgets import QApplication
+        import fling_app as F
+        import fling_settings as S
+        cls.app = QApplication.instance() or QApplication([])
+        cls.F, cls.S = F, S
+
+    def setUp(self):
+        from PyQt6.QtWidgets import QWidget
+        self.F.T = self.F.Theme(self.app, {"theme": "dark"})
+        self.S.F = self.F
+        w = self.S.SettingsWindow.__new__(self.S.SettingsWindow)
+        QWidget.__init__(w)
+        w.state = mock.Mock(conf={"theme": "dark", "ui_scale": 1.25}, devices=[])
+        self.saved, self.restarts = {}, []
+        w._save = lambda **k: self.saved.update(k)
+        w._restart_into = self.restarts.append
+        self.page = w._page_appearance()
+        self.w = w
+        self.addCleanup(lambda: (self.page.deleteLater(), w.look_bar.deleteLater(), w.deleteLater()))
+
+    def test_offers_the_saved_scale(self):
+        w = self.w
+        self.assertEqual(w.saved["ui_scale"], 1.25)
+        self.assertIn(1.0, w.scales)
+        self.assertIn(1.25, w.scales)
+        self.assertEqual(w.scale_seg._idx, w.scales.index(1.25))
+        self.assertEqual([b.text() for b in w.scale_seg._b], [f"{round(k * 100)}%" for k in w.scales])
+
+    def test_pick_apply_and_cancel(self):
+        w = self.w
+        w.scale_seg._b[w.scales.index(1.0)].click()
+        self.assertEqual(w.pend["ui_scale"], 1.0)
+        self.assertNotEqual(w.pend, w.saved)
+        w._cancel()
+        self.assertEqual(w.pend["ui_scale"], 1.25)
+        self.assertEqual(w.scale_seg._idx, w.scales.index(1.25))
+        w._apply()
+        self.assertEqual((self.saved, self.restarts), ({}, []))   # nothing changed: no restart
+        w.scale_seg._b[w.scales.index(1.0)].click()
+        w._apply()
+        self.assertIsNone(self.saved["ui_scale"])                 # 100 %: the key goes away
+        self.assertEqual(self.restarts, ["appearance"])
+        self.saved.clear()
+        w.scale_seg._b[0].click()
+        w._apply()
+        self.assertEqual(self.saved["ui_scale"], w.scales[0])
+
+    def test_big_scales_only_when_settings_still_fit(self):
+        from PyQt6.QtCore import QRect
+
+        class Screen:
+            def __init__(self, wd, ht):
+                self.r = QRect(0, 0, wd, ht)
+
+            def availableGeometry(self):
+                return self.r
+        w = self.w
+        with mock.patch.object(self.S.QGuiApplication, "primaryScreen", lambda: Screen(1600, 900)):
+            w.saved["ui_scale"] = 1.0
+            self.assertEqual(w._scales(), [0.85, 1.0, 1.1, 1.25, 1.5, 1.75])     # 900 / 2 < 460
+            w.saved["ui_scale"] = 1.3                                             # set by hand: kept
+            self.assertIn(1.3, w._scales())
+        with mock.patch.object(self.S.QGuiApplication, "primaryScreen", lambda: None):
+            w.saved["ui_scale"] = 1.0
+            self.assertEqual(w._scales(), list(P.UI_SCALES))
+
+
+if __name__ == "__main__":
+    unittest.main()
