@@ -2799,7 +2799,7 @@ class State(QObject):
             return k
         ports = self.caps.get(d["ip"], ())
         if (6466 in ports or 6467 in ports or 5555 in ports or self.atv.paired(d["ip"])
-                or d["ip"] in (self.conf.get("atv_seen") or ())):
+                or d["ip"] in self._atv_seen()):
             return "androidtv"
         model = f"{d.get('model') or ''} {d.get('name') or ''}".lower()
         if any(w in model for w in self._ATV_WORDS):
@@ -2970,11 +2970,17 @@ class State(QObject):
                 QTimer.singleShot(RECHECK_MS, lambda: self.check_online(force=True))
         self.bg(work, done)
 
+    def _atv_seen(self) -> list[str]:
+        """conf["atv_seen"] as a list of addresses, whatever a damaged fling.json holds: a string
+        would match by substring ("192.0.2.3" in "192.0.2.30") and be remembered char by char."""
+        got = self.conf.get("atv_seen")
+        return [ip for ip in got if isinstance(ip, str) and ip] if isinstance(got, list) else []
+
     def _remember_atv(self, caps):
         """A Cast device whose Android TV remote or ADB answered once is an Android TV from then on:
         a Chromecast with Google TV that is off stays with its remote instead of looking like a
         plain Chromecast until the next check."""
-        seen = [ip for ip in (self.conf.get("atv_seen") or []) if isinstance(ip, str)]
+        seen = self._atv_seen()
         new = [ip for ip, ports in caps.items() if ip not in seen and {6466, 6467, 5555} & set(ports)]
         if new:
             self.conf["atv_seen"] = (seen + new)[-64:]

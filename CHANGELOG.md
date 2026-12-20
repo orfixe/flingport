@@ -31,6 +31,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Linux: the system-wide volume keys keep one GlobalShortcuts session: a TV going on or off (or another TV picked) no longer opens a new one, which could make the desktop ask again; while no TV takes the keys they change the computer's volume (wpctl or pactl). Closing the session no longer freezes the panel for up to 2.5 s.
 - PC, Android: behind a VPN in TUN mode a TV or box that answers only ADB (port 5555) no longer shows as offline: the check now greets adbd with an ADB hello (it ignored the HTTP request). The hello never makes the TV ask "Allow debugging?".
 - PC: adding a TV by address no longer freezes the panel while the computer looks up its own addresses (a slow DNS made it hang for seconds).
+- PC: a damaged `atv_seen` in fling.json no longer puts TVs in the wrong group or breaks the TV list; it is read only as a list of addresses.
 
 ### Fixed
 - macOS: Del while typing live on a Fire TV no longer counts as failed and stops after the first one.
