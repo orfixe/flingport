@@ -28,6 +28,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Browser extension: no resume point taken from a Twitch ad; Vimeo's one-time `turnstile` token and utm_*/fbclid-style tracking are dropped from cast links.
 - Browser extension: the popup shows the app's state at once instead of a blank window while the page is read; no empty grey box when the video has no picture; the volume sits under the playback keys and shows only while something plays; a disabled Cast button says why (no TV chosen / none found).
 - Browser extension: the Russian description fits the Chrome Web Store's 132 characters; the YouTube card builds its icon without innerHTML; the zips are reproducible (same source, same bytes on any OS).
+- Linux: the system-wide volume keys keep one GlobalShortcuts session: a TV going on or off (or another TV picked) no longer opens a new one, which could make the desktop ask again; while no TV takes the keys they change the computer's volume (wpctl or pactl). Closing the session no longer freezes the panel for up to 2.5 s.
 
 ### Fixed
 - macOS: Del while typing live on a Fire TV no longer counts as failed and stops after the first one.
