@@ -44,6 +44,9 @@ EXT_OUT="$WORK/extension"
 mkdir -p "$EXT_OUT"
 cp -R "$ROOT/extension/." "$EXT_OUT/"
 rm -rf "$EXT_OUT/dist"
+# build.py imports ../tools/strip_comments.py: keep that layout next to the copy
+mkdir -p "$WORK/tools"
+cp "$ROOT/tools/strip_comments.py" "$WORK/tools/"
 python3 "$EXT_OUT/build.py" chrome firefox >/dev/null
 
 (
