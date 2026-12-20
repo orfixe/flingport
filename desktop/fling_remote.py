@@ -246,7 +246,7 @@ def icon(name: str, size: int = 16, color: QColor | None = None) -> QIcon:
     return QIcon(pm)
 
 
-# ---------------------------------------------------------------- favourite apps (per TV)
+# ---- favourite apps (per TV)
 
 def catalog() -> list[dict]:
     return [{"name": n, "link": l, "pkg": p} for n, l, p in F.TV_APPS]
@@ -422,7 +422,7 @@ def parse_launcher_apps(text: str) -> list[str]:
     return pkgs
 
 
-# ---------------------------------------------------------------- controller: power, sleep timer, scenes, hotkeys
+# ---- controller: power, sleep timer, scenes, hotkeys
 
 class Remote(QObject):
     """Lives on State (`state.rx`). No polling: timers run only while a sleep timer or a
@@ -439,7 +439,7 @@ class Remote(QObject):
         self._dim: dict[str, int] = {}   # ip → how far its picture is dimmed
         self._tv_apps: dict[str, list[str] | None] = {}     # ip → installed launcher apps (ADB), None = loading
         self._run = None                 # running scene token
-        self._run_ip = None              # the TV it runs on
+        self._run_ip = None
         self._run_name = ""
         self._hotkeys = None
         state.changed.connect(self._watch_device)
@@ -451,7 +451,6 @@ class Remote(QObject):
         if app is not None:
             app.aboutToQuit.connect(self.stop_hotkeys)
 
-    # --- keys and apps
     def key(self, code: int):
         if self.s.ip:
             self.s.tv_key(code)
@@ -534,13 +533,13 @@ class Remote(QObject):
         def done(pkgs, e):
             self._tv_apps[ip] = pkgs or []
             if e or not pkgs:
-                self._tv_apps.pop(ip, None)      # try again next time
+                self._tv_apps.pop(ip, None)
             on_done(pkgs or [], e)
         self.s.bg(work, done)
         return None
 
-    # --- power. POWER toggles, so it is sent only when the TV itself has just reported the
-    # opposite state over the remote session; otherwise the one-way WAKEUP / SLEEP keys.
+    # POWER toggles, so it is sent only when the TV itself has just reported the opposite state
+    # over the remote session; otherwise the one-way WAKEUP / SLEEP keys.
     def wake_box(self) -> bool:
         """The box doesn't answer (asleep, network off): Wake-on-LAN to it and to the TV it's
         plugged into, then wait for ADB and turn it on properly. False when no MAC is known."""
@@ -612,7 +611,7 @@ class Remote(QObject):
             return False
         return True
 
-    # --- dimming (Fling Agent 7+: a black layer over the picture)
+    # dimming needs Fling Agent 7+: a black layer over the picture
     @property
     def dim_level(self) -> int:
         return self._dim.get(self.s.ip, 0)
@@ -643,7 +642,6 @@ class Remote(QObject):
                 s._set(last_error="Затемнение работает через Fling Agent на ТВ — нужен ADB.")
         s.bg(work, done)
 
-    # --- sleep timer
     @property
     def sleep_left(self) -> float | None:
         return max(0.0, self.sleep_at - time.monotonic()) if self.sleep_at else None
@@ -712,7 +710,6 @@ class Remote(QObject):
             self.set_sleep(None, quiet=True)
             F.notify_send("Таймер сна отменён: выбран другой ТВ.")
 
-    # --- scenes
     def scenes(self) -> list[dict]:
         """The saved scenes that can be read: one damaged scene doesn't take the menu with it."""
         got = self.s.conf.get("scenes")
@@ -860,7 +857,6 @@ class Remote(QObject):
             return tr(f"Таймер сна: {step_num(st, 'min', 30, 1, 1440)} мин")
         return str(do)
 
-    # --- system-wide TV keys (Windows, opt-in)
     def volume_keys_live(self) -> str:
         """Which of the keyboard's volume keys go to the TV now: "" none, "volume", "all" with mute.
         Without a TV that would take them they stay the computer's own."""
@@ -1024,7 +1020,7 @@ def scene_templates(state) -> list[dict]:
     ]
 
 
-# ---------------------------------------------------------------- menus (panel "⋯" and the tray)
+# ---- menus (panel "⋯" and the tray)
 
 DIM_CHOICES = (0, 20, 40, 60, 80)
 
@@ -1136,7 +1132,7 @@ class SleepRow(QWidget):
         cancel.setStyleSheet(
             f"QPushButton{{border:none;border-radius:5px;padding:0 8px;color:{F.Theme.css(F.T.accent)};"
             f"background:{F.Theme.css(F.T.fg_a(0.07))}}}")
-        F.Wash(cancel, F.T.acc_a(0.22), 5)               # eased hover, as on the keys
+        F.Wash(cancel, F.T.acc_a(0.22), 5)
         cancel.clicked.connect(lambda: controller(state).set_sleep(None))
         h.addWidget(moon, 0, Qt.AlignmentFlag.AlignVCenter); h.addWidget(self.text, 1); h.addWidget(cancel)
         v = QVBoxLayout(self); v.setContentsMargins(10, 0, 10, 6); v.addWidget(self.row)
@@ -1151,13 +1147,9 @@ class SleepRow(QWidget):
         self.setVisible(True)
 
 
-# ---------------------------------------------------------------- the favourite-apps grid
-#
-# The tiles above the remote, as on the phone: each TV has its own; with nothing chosen yet they
-# are the apps that TV really has (the well-known ones first); a long press on a tile starts
-# arranging — drag a tile onto another to move it there, ✕ takes it off, "+" adds one from the
-# TV's own list. Names and icons come from Flingport's helper on the TV (fling_tvicons), once the
-# person agreed to it.
+# ---- the favourite-apps grid
+# The tiles above the remote, as on the phone: each TV has its own, by default the apps it really
+# has (well-known first). Names and icons come from Flingport's helper on the TV (fling_tvicons).
 
 AUTO_APPS = 8                      # tiles Flingport makes by itself
 LIST_RETRY_S = 20                  # a failed read of the TV's apps is tried again this much later
@@ -1228,7 +1220,7 @@ class Tile(QPushButton):
         self._moved = False
         self._hold = QTimer(self, singleShot=True, interval=self.HOLD_MS)
         self._hold.timeout.connect(self._held)
-        self._tint = F.Tint(self)                           # painted hover / press, as on the keys
+        self._tint = F.Tint(self)
         self.badge = QPushButton(self)                      # take the tile off: only while arranging
         self.badge.setIcon(F.glyph("close", 8, QColor("white"), 2.2))   # drawn: the ✕ character costs a font search
         self.badge.setIconSize(QSize(8, 8))
@@ -1305,7 +1297,6 @@ class Tile(QPushButton):
         self.badge.move(self.width() - self.badge.width(), 0)
         self._elide()
 
-    # --- a click, a long press, a drag
     def _held(self):
         if self._press is not None:
             self._moved = True                    # no launch on release
@@ -1412,7 +1403,6 @@ class AppGrid(QWidget):
         self._icons_asked: set = set()
         self.sync()
 
-    # --- drawing
     def _build(self, apps):
         while self.grid.count():
             w = self.grid.takeAt(0).widget()
@@ -1471,7 +1461,7 @@ class AppGrid(QWidget):
         """Tiles per row (0: Flingport picks) and the tile height, from the panel layout."""
         if (per_row, tile_h) != (self.per_row, self.tile_h):
             self.per_row, self.tile_h = per_row, tile_h
-            self._key = None                  # build the tiles again
+            self._key = None
             self.sync()
 
     def set_edit(self, on: bool, place=True):
@@ -1487,7 +1477,6 @@ class AppGrid(QWidget):
         if place and self.panel.isVisible():
             QTimer.singleShot(0, self.panel.place)           # the panel grows / shrinks by one line
 
-    # --- what the TV has
     def _read_tv(self):
         """Once per TV and run, over ADB: the TV's launcher apps (with names and icons when the
         helper may run) and every installed package. Nothing chosen yet → Flingport's own tiles;
@@ -1569,7 +1558,6 @@ class AppGrid(QWidget):
         self._listed.discard(self.s.ip)                      # read the TV again, with the helper this time
         self.s.changed.emit()
 
-    # --- arranging
     def _tile_at(self, gpos):
         for ch in self.chips:
             if ch.rect().contains(ch.mapFromGlobal(gpos)):
@@ -1587,7 +1575,7 @@ class AppGrid(QWidget):
             ch.mark()
         apps = fav_apps(self.s)
         if at is not None and at != i and 0 <= i < len(apps) and 0 <= at < len(apps):
-            apps.insert(at, apps.pop(i))                     # the dragged tile takes that place
+            apps.insert(at, apps.pop(i))
             set_fav_apps(self.s, apps)
 
     def _reset(self):
@@ -1736,11 +1724,11 @@ class AppGrid(QWidget):
         m.exec(at)
 
 
-# ---------------------------------------------------------------- modes: arrows · touchpad · numbers · media
+# ---- modes: arrows · touchpad · numbers · media
 
 def _text_key(text, tip, on, w=None, h=26):
     """A rounded key with a word on it (the Pill look without an icon)."""
-    b = F.TonalButton(6, "padding:0 8px;")              # painted: eased hover and press
+    b = F.TonalButton(6, "padding:0 8px;")
     b.setText(text)
     b.setToolTip(tip or "")
     b.setFont(F.font(11))
@@ -1787,7 +1775,6 @@ class MousePad(QWidget):
         self._buttons = 0
         self._fk = None
 
-    # ---- the TV's mouse
     def _send(self, dx=0, dy=0, wheel=0):
         fk = self._fk
         if fk is not None:
@@ -1832,7 +1819,6 @@ class MousePad(QWidget):
         print("mouse: released", flush=True)
         self.update()
 
-    # ---- Qt
     def eventFilter(self, obj, e):
         if self.captured and e.type() == QEvent.Type.KeyPress and e.key() in (Qt.Key.Key_Alt, Qt.Key.Key_Escape):
             self.release()
@@ -2128,7 +2114,7 @@ class ModeStack(QWidget):
         return w
 
 
-# ---------------------------------------------------------------- Numbers mode: the laptop's digit keys type digits
+# ---- Numbers mode: the laptop's digit keys type digits
 
 DIGIT_VK = {**{0x30 + i: str(i) for i in range(10)}, **{0x60 + i: str(i) for i in range(10)}}   # top row, numpad
 
@@ -2155,7 +2141,7 @@ def hook_digit(panel, vk: int) -> bool:
     return False
 
 
-# ---------------------------------------------------------------- scene editor
+# ---- scene editor
 
 def open_scene_editor(state, panel, index, template=None):
     if panel is not None and panel.isVisible():

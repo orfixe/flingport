@@ -168,7 +168,6 @@ class Vault:
         self._seen: dict[str, dict] = {}    # ip → {id name: (value, when)}: what the network says in this run
         self.load()
 
-    # ---- the file
     def load(self) -> bool:
         """Reads the vault. On failure `error` is set and the file is kept as it is."""
         with self.lock:

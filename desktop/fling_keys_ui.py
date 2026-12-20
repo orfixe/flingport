@@ -197,7 +197,6 @@ class KeysPage:
         row.addStretch(1)
         lay.addLayout(row)
         v.addWidget(self.bad)
-        # the TVs
         self.box, lay = S.card()
         lay.addWidget(F.label("Телевизоры", 12.5, weight=QFont.Weight.DemiBold))
         self.hint = S.note("")
@@ -206,7 +205,6 @@ class KeysPage:
         self.list.setSpacing(6)
         lay.addLayout(self.list)
         v.addWidget(self.box)
-        # ADB
         box, lay = S.card()
         row = QHBoxLayout()
         row.setSpacing(10)
@@ -243,7 +241,6 @@ class KeysPage:
         v.addStretch(1)
         self.refresh()
 
-    # ---- what is shown
     def refresh(self):
         F, vault = self.F, KV.VAULT
         vault.name_from(self.state.devices)
@@ -302,7 +299,6 @@ class KeysPage:
         tr = self.F.tr
         return self.F.ask(self.win, tr(title), action, tr(text))
 
-    # ---- forget
     def _forget(self, rec):
         if not self._ask("Забыть этот телевизор?",
                          "Чтобы снова управлять им, нужно будет связать Flingport с ТВ заново.", "Забыть"):
@@ -342,7 +338,6 @@ class KeysPage:
         self.refresh()
         return True
 
-    # ---- export / import
     def export(self):
         d = PassDialog(self.F, self.S, self.win, new=True)
         if d.exec() != QDialog.DialogCode.Accepted:
@@ -382,7 +377,7 @@ class KeysPage:
         def done(content, e):
             code = getattr(e, "code", None)
             if code == "auth":
-                self._open(path, FILE_ERRORS["auth"])             # ask again right there
+                self._open(path, FILE_ERRORS["auth"])
             elif e:
                 self.say(FILE_ERRORS.get(code) or self.F.tr("Не удалось прочитать файл: ") + str(e), bad=True)
             else:

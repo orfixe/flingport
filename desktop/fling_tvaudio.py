@@ -515,7 +515,6 @@ class TvAudio(QObject):
     def _F():
         return SV.F                       # the running fling_app (it may be __main__: never import it again)
 
-    # ---- which TV
     def candidates(self) -> list[dict]:
         """TVs Flingport knows and may use (a Samsung's token, an LG's key, …), every kind, and
         the media renderers found next to the box."""
@@ -628,7 +627,6 @@ class TvAudio(QObject):
     def volume(self) -> dict:
         return {"level": self.level or 0, "max": 100, "muted": self.muted, "tv": (self._tv or {}).get("name")}
 
-    # ---- reading the level
     def _reset(self):
         self.level, self.want, self._tv = None, None, None
         self._stepping = False
@@ -691,7 +689,6 @@ class TvAudio(QObject):
     def _has_token(self, t) -> bool:
         return bool(KV.fetch(KV.store(self.s.conf.get("samsung") or {}, "tokens"), t))
 
-    # ---- the box's own volume
     def box_volume(self) -> dict | None:
         """{"level", "max"} of the box itself: over ADB (the music stream), else what the box
         reports over the remote session. None while the box forwards its volume keys to the TV
@@ -831,10 +828,8 @@ class TvAudio(QObject):
             return
         cands = [c for c in self._fitting() if backend(c["kind"]).can_read]
         ips = [c["ip"] for c in cands]
-        # No known Samsung: nothing to look at. (An empty answer used to start the next look at
-        # once from done() — thousands of threads a second while a box was chosen.)
-        # One known TV that answered needs no look; one that didn't is looked at again (a minute
-        # apart) — else a TV off at the first look stayed "away" until Flingport restarted.
+        # No known Samsung, or one that answered: no look (with none, looking once spun up threads in a
+        # loop). One that didn't answer is looked at again a minute later, so it doesn't stay "away".
         if not ips or (len(ips) < 2 and all(self._reach.get(ip) for ip in ips)):
             return
         self._reach_busy = True
@@ -930,7 +925,6 @@ class TvAudio(QObject):
             raise OSError("no volume in the answer")
         return max(0, min(100, int(r[0]))), bool(r[1])
 
-    # ---- other makers: renderers next to the box, CEC forwarding, the keys in order
     def _scan(self, near):
         """Media renderers in the box's /24 whose volume answers (Sony and other makers with
         no own backend). At most every 5 minutes."""
@@ -1037,7 +1031,6 @@ class TvAudio(QObject):
             self.s.changed.emit()
         self._serial(lambda: walk(be, t, conf, lambda: self.want if gen == self._gen else None), done)
 
-    # ---- the network remote
     def _ensure_remote(self, t) -> bool:
         r = self.remote
         if r.state == "ready" and r.tv and r.tv.get("ip") == t["ip"]:

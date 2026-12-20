@@ -1393,7 +1393,6 @@ class ToolCard(QFrame):
         self.path = _Elided("", 10.5, T.fg_a(0.5), mono=True)
         self.path.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         v.addWidget(self.path)
-        # progress of a running job
         self.prog_box = QWidget()
         pl = QVBoxLayout(self.prog_box); pl.setContentsMargins(0, 4, 0, 0); pl.setSpacing(6)
         self.bar = _F.SlimProgress()
@@ -1409,13 +1408,11 @@ class ToolCard(QFrame):
         self.result = _F.label("", 11, T.fg_a(0.65), wrap=True)
         self.result.hide()
         v.addWidget(self.result)
-        # copies found
         self.copies_title = _F.label("Найдено на компьютере", 11, T.fg_a(0.5), QFont.Weight.DemiBold)
         self.copies_title.setContentsMargins(0, 6, 0, 0)
         v.addWidget(self.copies_title)
         self.copies = QVBoxLayout(); self.copies.setSpacing(2); self.copies.setContentsMargins(0, 0, 0, 0)
         v.addLayout(self.copies)
-        # actions
         self.actions = QHBoxLayout(); self.actions.setSpacing(6); self.actions.setContentsMargins(0, 6, 0, 0)
         v.addLayout(self.actions)
         self.lic = _F.label("", 10.5, T.fg_a(0.45), wrap=True)
@@ -1425,7 +1422,6 @@ class ToolCard(QFrame):
         v.addWidget(self.lic)
         self._job_tick = -1
 
-    # ---- render
     def render(self, copies: list[Copy] | None, rel: Release | None):
         T, tool = _F.T, self.tool
         if tool.tile:
@@ -1445,7 +1441,6 @@ class ToolCard(QFrame):
             else:
                 listed0 = [c for c in copies if c.path]
                 cur = copies[0] if copies and (not tool.dir or not copies[0].path) else                     best(tool.key, copies) or (listed0[0] if listed0 else None)
-        # pill
         _clear(self.pill_box)
         if copies is None:
             pill = None
@@ -1490,7 +1485,6 @@ class ToolCard(QFrame):
         if show:
             for c in listed:
                 self.copies.addWidget(self._copy_row(c, cur))
-        # actions
         _clear(self.actions)
         if tool.installable and not running:
             own = next((c for c in listed if c.owned), None)
@@ -1582,7 +1576,7 @@ class ToolCard(QFrame):
             self.result.setText(job_result(j, self.tool))
             self.result.show()
 
-    # ---- actions
+    # actions
     def _install(self):
         start(self.tool.key, "install")
         self.page.render_all()
@@ -1686,7 +1680,7 @@ class ToolsPage(QWidget):
         self.timer.timeout.connect(self._tick)
         self.render_all()
 
-    # ---- threads → UI (polled: no signals cross threads)
+    # threads → UI (polled: no signals cross threads)
     def background(self, fn, done):
         def go():
             try:

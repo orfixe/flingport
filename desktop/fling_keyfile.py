@@ -99,8 +99,6 @@ def unseal(blob: bytes, passphrase: str) -> dict:
     return clean(content)
 
 
-# ---------------------------------------------------------------- the content
-
 def norm_mac(s) -> str:
     """aa:bb:cc:dd:ee:ff, or "" for anything that isn't one TV's MAC."""
     h = re.sub(r"[^0-9a-f]", "", str(s or "").lower())

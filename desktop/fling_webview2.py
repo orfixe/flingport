@@ -104,8 +104,6 @@ else:
     _FN = ctypes.CFUNCTYPE                     # the module imports anywhere; nothing here runs
 
 
-# ---------------------------------------------------------------- COM: calling
-
 class Ptr:
     """A COM pointer we hold one reference to (own=False: borrowed for the call)."""
 
@@ -160,8 +158,6 @@ class Ptr:
             self.call(2, ())
         self.raw = None
 
-
-# ---------------------------------------------------------------- COM: being called
 
 _ALIVE: dict = {}                              # objects WebView2 holds: kept until their last Release
 
@@ -238,8 +234,6 @@ class _EnvOptions(_Object):
             (get_t, text(args)), put, (get_t, text(lang)), put, (get_t, text(MIN_VERSION)), put,
             (get_t, no), (_FN(c_long, c_void_p, c_int), lambda this, v: S_OK)])
 
-
-# ---------------------------------------------------------------- the runtime
 
 MIN_VERSION = "114.0.1823.32"                  # Core18 / Core22 and profiles are all there
 _LOADER: list = []
@@ -382,7 +376,6 @@ class View:
         core.do("AddScript", (c_wchar_p, c_void_p), self.script, Handler("ScriptAdded", lambda a, b: None).ptr)
         self._apply()
 
-    # --- events
     def _nav(self, sender, args):
         a = Ptr(args, "NavArgs", False)
         ok = False
@@ -431,7 +424,6 @@ class View:
         finally:
             req.release()
 
-    # --- doing
     def navigate(self, url: str):
         self.core.do("Navigate", (c_wchar_p,), url)
 

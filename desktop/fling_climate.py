@@ -73,7 +73,7 @@ class ClimateError(Exception):
         self.code = code
 
 
-# ---------------------------------------------------------------- address and token
+# Address and token
 
 def is_home_ip(text: str) -> bool:
     """A loopback, private, link-local or Tailscale address."""
@@ -132,7 +132,7 @@ def clean_token(text: str) -> str:
     return text
 
 
-# ---------------------------------------------------------------- numbers and states
+# Numbers and states
 
 def num(v):
     """A finite number (Home Assistant sends sensor values as text), else None."""
@@ -243,7 +243,7 @@ def check_change(src: dict, change) -> dict:
     return out
 
 
-# ---------------------------------------------------------------- Home Assistant
+# Home Assistant
 
 class _HomeConnection(http.client.HTTPConnection):
     """Plain http: the name is resolved once, and every address it has must be at home."""
@@ -280,7 +280,6 @@ class HomeAssistant:
     def __repr__(self):
         return "HomeAssistant(…)"                        # a traceback or a log line shows no token
 
-    # -- requests
     def _call(self, method: str, path: str, body=None, limit: int = ONE_STATE):
         u = urlsplit(self.url)
         end = time.monotonic() + self.timeout
@@ -446,7 +445,7 @@ class HomeAssistant:
         self._call("POST", "/api/services/climate/" + service, body)
 
 
-# ---------------------------------------------------------------- settings and the token
+# Settings and the token
 
 def climate_conf(conf: dict) -> dict:
     """conf["climate"] with every field checked: {"thermostats": [{"entity", "name"}], "temperature",
@@ -515,7 +514,7 @@ class ClimateSettings:
         return HomeAssistant(*login, c["thermostats"], c["temperature"], c["humidity"])
 
 
-# ---------------------------------------------------------------- the hub
+# The hub
 
 class ClimateHub:
     """The provider behind flingport.climate.
@@ -546,7 +545,6 @@ class ClimateHub:
         self._turn: dict[tuple, int] = {}
         self._stop: threading.Event | None = None
 
-    # -- the panel
     def opened(self) -> None:
         """The panel is on the screen: read now and every minute until closed()."""
         with self._cv:

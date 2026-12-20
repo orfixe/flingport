@@ -141,7 +141,7 @@ def _css(c: QColor) -> str:
     return F.Theme.css(c)
 
 
-# ---------------------------------------------------------------- addresses
+# Addresses
 
 def _ipv4(s: str) -> bool:
     parts = (s or "").split(".")
@@ -173,7 +173,7 @@ def wants(text: str) -> bool:
     return bool(t) and not t[0].isdigit() and bool(_HOST_RX.fullmatch(t))
 
 
-# ---------------------------------------------------------------- the Tailscale client (read-only)
+# The Tailscale client (read-only)
 
 def find_cli() -> str | None:
     """The `tailscale` command line client, or None. Windows: PATH or Program Files;
@@ -427,7 +427,7 @@ def acl_example(login: str = "") -> str:
             "}\n")
 
 
-# ---------------------------------------------------------------- keep-alive ("the service")
+# Keep-alive ("the service")
 
 class KeepAlive(QObject):
     """While a tailnet TV is selected: ping it now and then, and when the path comes back
@@ -494,7 +494,7 @@ class KeepAlive(QObject):
             came_back = bool(r) and self.online is False
             self.result, self.online = r, bool(r)
             self.misses = 0 if r else self.misses + 1
-            if came_back:                       # the tailnet path is back: wake the remote up
+            if came_back:
                 print("tailscale: path back to", ip, flush=True)
                 try:
                     self.state.atv.connect(ip)
@@ -526,7 +526,6 @@ class KeepAlive(QObject):
             F._ADB_HOST.pop(ip, None)          # the path just came back: the old verdict is stale
         return F.adb_state(ip)
 
-    # --- what the footer shows
     def footer_text(self) -> str:
         if not self.ip:
             return ""
@@ -552,7 +551,7 @@ class KeepAlive(QObject):
         return _tr("Tailscale: прямое соединение с ТВ.")
 
 
-# ---------------------------------------------------------------- UI pieces
+# UI pieces
 
 def _dpr() -> float:
     s = QGuiApplication.primaryScreen()
@@ -742,7 +741,6 @@ class TailnetSection(QWidget):
         state.changed.connect(self._state_changed)
         self._known = self._known_ips()
 
-    # -- data
     def refresh(self):
         if self._loading:
             return
@@ -769,7 +767,6 @@ class TailnetSection(QWidget):
     def add(self, peer):
         add(self.state, peer["ip"], name=peer["host"])
 
-    # -- view
     def _clear(self):
         for lay in (self.rows, self.links):
             while lay.count():
@@ -860,13 +857,13 @@ def _refresh_icon(s: int, color: QColor):
     pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    import fling_settings                 # the same "refresh" line icon as in Settings
+    import fling_settings
     fling_settings.paint_icon(p, "refresh", QRectF(0, 0, s, s), color, 1.6)
     p.end()
     return QIcon(pm)
 
 
-# ---------------------------------------------------------------- Settings page
+# Settings page
 
 def settings_page(win) -> QWidget:
     """Settings → Remote access: this computer's Tailscale, tailnet TVs, what works, security."""
@@ -888,7 +885,7 @@ def settings_page(win) -> QWidget:
     top.addLayout(col, 1)
     lay.addLayout(top)
     sec_tn = TailnetSection(win.state, wide=True, title=False, security=False)
-    top.addWidget(sec_tn.again, 0, Qt.AlignmentFlag.AlignTop)    # refresh beside the card's title
+    top.addWidget(sec_tn.again, 0, Qt.AlignmentFlag.AlignTop)
     sec_tn.head.hide()
     lay.addWidget(sec_tn)
     v.addWidget(box)

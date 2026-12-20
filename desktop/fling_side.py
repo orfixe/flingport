@@ -118,7 +118,6 @@ class SideWindow(QWidget):
         lay = QVBoxLayout(f); lay.setContentsMargins(0, 2, 0, 6); lay.setSpacing(0)
         return f, lay
 
-    # --- size and place
     def want_height(self) -> int:
         lay = self.body.layout()
         lay.activate()

@@ -72,8 +72,6 @@ def origin(name: str) -> str:
     return "https://w" + hashlib.sha256(name.lower().encode()).hexdigest()[:24] + ".invalid"
 
 
-# ---------------------------------------------------------------- packages
-
 _TOO_BIG = "Виджет слишком большой: архив до 5 МБ, распакованный до 20 МБ и 200 файлов."
 _BAD_ZIP = "Это не zip-архив, или он повреждён."
 
@@ -240,7 +238,7 @@ def find_hosts(files: dict[str, bytes], config=None) -> list[str]:
     return [h for h in clean_hosts(got) if h not in ("www.w3.org", "github.com")]
 
 
-# ---- the module's `defaults`, read without running it
+# the module's `defaults`, read without running it
 
 class _Skip(Exception):
     pass
@@ -412,8 +410,6 @@ def parse_config(text: str) -> dict:
         raise WidgetError("Настройки виджета должны быть объектом: { … }.")
     return c
 
-
-# ---------------------------------------------------------------- records
 
 def clean_record(r) -> dict | None:
     """Whatever widgets.json holds → a record with every field sane, or None."""
@@ -596,8 +592,6 @@ def bundled_start(path: str, lang: str) -> dict:
         return {}
 
 
-# ---------------------------------------------------------------- the page's files
-
 _TYPES = {"html": "text/html", "njk": "text/plain", "js": "text/javascript", "mjs": "text/javascript",
           "css": "text/css", "json": "application/json", "svg": "image/svg+xml", "png": "image/png",
           "jpg": "image/jpeg", "jpeg": "image/jpeg", "gif": "image/gif", "webp": "image/webp", "ico": "image/x-icon",
@@ -681,8 +675,6 @@ def respond(record: dict, lib_folder: str, url: str, method: str):
     return None if may_go_out(record, url) else NO
 
 
-# ---------------------------------------------------------------- storage
-
 class Store:
     """flingport.store of one widget: {key: JSON value}, 64 KiB together."""
 
@@ -725,8 +717,6 @@ class Store:
             raise ApiError("failed") from e
         self._d = d
 
-
-# ---------------------------------------------------------------- the API
 
 # flingport.key() names → fling_remote.K; below them Android's own names for the same keys
 KEYS = {**{k.upper(): k for k in (

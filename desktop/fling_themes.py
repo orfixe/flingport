@@ -104,7 +104,6 @@ def resolve(conf: dict, system_dark: bool, system_accent: QColor | None) -> dict
 
 
 # ---------------------------------------------------------------- tonal colours (as on the phone)
-#
 # The keys, chips and sliders take their colours from the accent, in tones like the phone
 # app: a tone is the CIE L* lightness (0 black … 100 white), so two colours whose tones are
 # far apart always read well on each other (tone 30 under tone 90 is a contrast of ~7:1).

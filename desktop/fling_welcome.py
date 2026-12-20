@@ -61,8 +61,6 @@ def _css(c: QColor) -> str:
     return F.Theme.css(c)
 
 
-# ---------------------------------------------------------------- illustrations
-
 class Art(QWidget):
     """A looping drawing for one page; `kind` picks it. Slides in when the page changes.
     Motion off: one telling moment of the loop, still."""
@@ -124,7 +122,6 @@ class Art(QWidget):
         self._timer.start(16 if self._moved else 250)
         super().showEvent(e)
 
-    # ---- drawing helpers
     def _c(self, a=1.0, accent=False):
         T = F.T
         c = QColor(T.accent if accent else T.fg)
@@ -166,7 +163,6 @@ class Art(QWidget):
         getattr(self, "_draw_" + self.kind, self._draw_cast)(p, self.width(), self.height())
         p.end()
 
-    # ---- pages
     def _draw_cast(self, p, W, H):
         lap = self._laptop(p, W * 0.08, H * 0.42, W * 0.3)
         tv = self._tv(p, W * 0.55, H * 0.14, W * 0.38)
@@ -324,8 +320,6 @@ class Art(QWidget):
         p.setPen(QPen(QColor(F.T.bg), 1.2))
         p.drawPath(path)
 
-
-# ---------------------------------------------------------------- the window
 
 class Welcome(QWidget):
     def __init__(self, lang: str | None, ask_language: bool = True):

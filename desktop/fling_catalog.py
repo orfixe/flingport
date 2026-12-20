@@ -67,7 +67,7 @@ PEEK_TTL = 6 * 3600                     # how long a "latest version" answer is 
 CACHE = os.path.join(K.ROOT, ".cache")
 
 
-# ================================================================ APK inspection (no aapt)
+# ---- APK inspection (no aapt)
 
 def _lp(buf: bytes, i: int) -> tuple[bytes, int]:
     """A uint32-length-prefixed field of the APK Signing Block → (bytes, next offset)."""
@@ -143,7 +143,7 @@ def _v1_certs(z: zipfile.ZipFile) -> list[bytes]:
     return out
 
 
-# --- AndroidManifest.xml is binary XML (AXML): read <manifest package versionCode versionName>
+# AndroidManifest.xml is binary XML (AXML): read <manifest package versionCode versionName>
 
 _ATTR_IDS = {0x0101021B: "versionCode", 0x0101021C: "versionName"}
 
@@ -239,7 +239,7 @@ def apk_info(path: str) -> ApkInfo:
                    [hashlib.sha256(c).hexdigest() for c in certs])
 
 
-# ================================================================ HTTPS helpers
+# ---- HTTPS helpers
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *a, **k):
@@ -277,7 +277,7 @@ def _hex64(s: str | None) -> str | None:
     return s if re.fullmatch(r"[0-9a-f]{64}", s) else None
 
 
-# ================================================================ sources
+# ---- sources
 
 class Source:
     """Where an APK comes from. latest(abis) → the newest stable Release for the first of
@@ -384,7 +384,7 @@ class Mirrorbits(Source):
         return Release(ver, url, fname, size, sha256=sha, page=self.page, abi=abi)
 
 
-# --- F-Droid: the signed repository index
+# F-Droid: the signed repository index
 
 FDROID_REPO = "https://f-droid.org/repo"
 # SHA-256 of the F-Droid repository signing certificate (f-droid.org's published fingerprint).
@@ -726,7 +726,7 @@ def short_version(v: str) -> str:
     return m[0] if m else (v or "")
 
 
-# ================================================================ the TV apps
+# ---- the TV apps
 
 @dataclass
 class TvApp:
@@ -962,7 +962,7 @@ add(TvApp(
 ))
 
 
-# ================================================================ PC programs (toolkit tools)
+# ---- PC programs (toolkit tools)
 
 def _ffmpeg_latest() -> Release:
     """FFmpeg-Builds (BtbN), the Windows/Linux builds linked from ffmpeg.org: the newest
@@ -1004,7 +1004,7 @@ K.register(K.Tool(
 ))
 
 
-# ================================================================ the TV (ADB)
+# ---- the TV (ADB)
 
 _STATE: list = []                     # fling_app's State, bound at start
 
@@ -1086,7 +1086,7 @@ def tv_probe(info: TvInfo) -> TvInfo:
     return info
 
 
-# ================================================================ latest versions (display)
+# ---- latest versions (display)
 
 def peek(app: TvApp, abis: list[str], fresh: bool = False) -> Release:
     """The latest version for display, cached for PEEK_TTL (10 minutes after "Refresh").
@@ -1112,7 +1112,7 @@ def peek(app: TvApp, abis: list[str], fresh: bool = False) -> Release:
     return rel
 
 
-# ================================================================ install / remove on the TV
+# ---- install / remove on the TV
 
 _APK_ERRORS = {
     "INSTALL_FAILED_UPDATE_INCOMPATIBLE": "на ТВ уже стоит это приложение с другой подписью (например, из "
@@ -1249,9 +1249,8 @@ def remove(app: TvApp) -> K.Job:
     return K.start(app.job_key, "remove", worker=_remove_worker(app))
 
 
-# ---------------------------------------------------------------- API for other modules
-# (fling_tailscale and friends): the same verified install as the Catalog's button, with
-# progress on the shared job board, so the Tools window shows it too.
+# ---- API for other modules (fling_tailscale and friends): the Catalog's verified install,
+# with progress on the shared job board so the Tools window shows it too
 
 def install_on_tv(key: str, state=None, on_done: Callable[[bool, str], None] | None = None) -> K.Job:
     """Download, verify and install catalog app `key` ("tailscale", "vlc"…) on the chosen
@@ -1274,7 +1273,7 @@ def install_on_tv(key: str, state=None, on_done: Callable[[bool, str], None] | N
     return j
 
 
-# ================================================================ texts
+# ---- texts
 
 EN_PHRASES = [
     ("Разработчик ezMod помогает проекту Flingport", "ezMod's developer helps the Flingport project"),
@@ -1404,7 +1403,7 @@ EN_PHRASES = [
 ]
 
 
-# ================================================================ UI (Qt)
+# ---- UI (Qt)
 
 from PyQt6.QtCore import QSize, Qt, QTimer                                # noqa: E402
 from PyQt6.QtGui import QColor, QFont                                     # noqa: E402
@@ -1535,7 +1534,6 @@ class AppCard(QFrame):
             line = _tr("Узнаю последнюю версию…")
         self.info.setText(F.typo_ru(line))
         self.lic.setText(K.credits_html(app, rel.size if rel else 0))
-        # actions
         K._clear(self.actions)
         can = known and not running
         if not running:
@@ -1647,7 +1645,6 @@ class CatalogPage(QWidget):
         v = QVBoxLayout(self); v.setContentsMargins(18, 6, 18, 16); v.setSpacing(10)
         self.again = F.small_button("Обновить", lambda: self.refresh(fresh=True))
         v.addWidget(F.label("Только из официальных источников. Перед установкой Flingport проверяет контрольную сумму файла и ключ разработчика.", 11.5, T.fg_a(0.6), wrap=True))
-        # the TV strip
         self.strip = QFrame(); self.strip.setObjectName("tvstrip")
         self.strip.setStyleSheet(f"QFrame#tvstrip{{background:{K._css(T.acc_a(0.08))};border-radius:10px}}")
         sh = QHBoxLayout(self.strip); sh.setContentsMargins(12, 8, 10, 8); sh.setSpacing(10)
@@ -1677,7 +1674,6 @@ class CatalogPage(QWidget):
         l.setContentsMargins(2, 4, 0, 0)
         return l
 
-    # ---- threads → UI
     def background(self, fn, done):
         def go():
             try:

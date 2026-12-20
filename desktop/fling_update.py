@@ -34,7 +34,7 @@ from PyQt6.QtCore import QObject, QTimer, pyqtSignal
 
 import fling_platform as P
 
-REPO = "orfixe/flingport"            # was orfixe/flingport: GitHub redirects the old address
+REPO = "orfixe/flingport"
 API = f"https://api.github.com/repos/{REPO}/releases/latest"
 WEB = f"https://github.com/{REPO}"
 DIR = os.path.join(P.DATA, "updates")
@@ -405,10 +405,9 @@ class Updater(QObject):
             return
         print(f"update: installing {v}", flush=True)
         self.notify(F.tr("Обновление до %s, Flingport перезапустится.") % v)
-        # Before the setup: no new background work, the TV remote session closed politely
-        # (a session the TV still holds open makes the new Flingport's first connect fail),
-        # and every helper Fling started stopped — `Fling.exe --catt scan` children used
-        # to crash with "OSError: [Errno 22]" writing to the pipe of the closed Flingport.
+        # Before the setup: stop new background work, close the TV remote session politely
+        # (one the TV still holds makes the new Flingport's first connect fail) and stop every
+        # helper (`--catt scan` children crash writing to the pipe of a closed Flingport).
         P.UPDATING = True
         pause = getattr(self.state, "pause_polling", None)
         if pause:
