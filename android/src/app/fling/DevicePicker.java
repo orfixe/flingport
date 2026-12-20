@@ -309,12 +309,10 @@ final class DevicePicker {
             pool.execute(() -> {
                 Probe p = new Probe();
                 final int wait = Tailnet.isTailnetHost(h) ? 2500 : 1200;
-                if (!Tailnet.isTailnetHost(h) && Tailnet.connectMs(h, NO_PORT, 600) >= 0) {   // a proxy answers everything
-                    main.post(() -> { if (gen == generation) { probes.put(h, p); requestSync(); } });
-                    return;
-                }
+                // a VPN in TUN mode or a proxy accepts every port: only what the TV says back counts
+                final boolean fake = !Tailnet.isTailnetHost(h) && Tailnet.connectMs(h, NO_PORT, 600) >= 0;
                 for (int port : PORTS) {
-                    long ms = Tailnet.connectMs(h, port, wait);
+                    long ms = fake ? Tailnet.talksBackMs(h, port, wait) : Tailnet.connectMs(h, port, wait);
                     if (ms < 0) continue;
                     if (port == 8009) p.cast = true; else if (port == 6466) p.remote = true;
                     else p.adb = true;
@@ -323,7 +321,7 @@ final class DevicePicker {
                 for (TvLink k : links.all()) {
                     if (p.link != null || (own != null && own != k)) continue;
                     for (int port : k.ports()) {             // the first that answers is enough
-                        long ms = Tailnet.connectMs(h, port, wait);
+                        long ms = fake ? Tailnet.talksBackMs(h, port, wait) : Tailnet.connectMs(h, port, wait);
                         if (ms < 0) continue;
                         p.link = k;
                         p.ms = p.ms < 0 ? ms : Math.min(p.ms, ms);
