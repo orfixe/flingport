@@ -43,7 +43,7 @@ abstract class NetTv implements TvLink {
     protected final Listener l;
     private final Consumer<String> claim;
     protected final SharedPreferences prefs;
-    protected final ExecutorService io = Executors.newSingleThreadExecutor();
+    protected final ExecutorService io = Atv.serial("nettv");
     protected static final ExecutorService bg = Executors.newCachedThreadPool();
 
     private volatile Set<String> hosts;                     // known() addresses, read once

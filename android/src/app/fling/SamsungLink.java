@@ -65,7 +65,7 @@ final class SamsungLink implements TvLink {
     }
 
     private static final long VOL_FRESH = 3000;
-    private final ExecutorService volIo = Executors.newSingleThreadExecutor();
+    private final ExecutorService volIo = Atv.serial("samsung-vol");
     private volatile String volHost;
     private volatile int vol = -1;
     private volatile long volAt;
