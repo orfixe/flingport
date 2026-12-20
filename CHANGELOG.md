@@ -28,6 +28,12 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - The keyboard's source (`android/tvkeyboard`) and its APK are gone from the repository: nothing installs it any more. Each app still takes it off a TV that has it.
 
 ### Fixed
+- macOS: a Mi Box S no longer leaves the Wi-Fi in its sleep: keep-awake switches off Xiaomi's suspend under both its names (`mitv_go_suspend` too).
+- macOS: a VPN in TUN mode no longer makes an off TV "online" (or adds a phantom TV by IP): behind such a tunnel only the TV's own answer counts.
+- macOS: a Samsung's remote comes back by itself with its saved token when the TV answers but the remote dropped (standby, a Wi-Fi blip), at most once in 30 s; a press made while its link was down goes once it is back.
+- macOS: an LG, Roku, Philips, Panasonic or Kodi that refused, or answers while its remote is off, says where that brand allows a remote (Philips: the JointSpace code); a TV that answers is no longer "off or on another network".
+- macOS: adding a TV by IP takes commas, spaces and leading zeros, and says why an address can't be a TV's (or is this Mac's own).
+- macOS: no "⌨ esc" badge while the pairing code is asked for; the ADB dot is the accent while it connects, orange only when the TV needs something.
 - macOS: letters typed in the panel no longer go missing on the TV: Google TV numbers its field anew after every letter, and the panel took that for a new field and dropped what was still on its way. The field no longer selects the TV's text when it opens, so the first letter can't wipe it.
 - macOS: a folded widget keeps its page's size, so its lines and buttons don't wrap when it is unfolded.
 
