@@ -34,7 +34,7 @@ enum RemoteRU {
         "Open now: ": "Открыто сейчас: ",
         "Enter a package…": "Указать пакет…",
         "Restore the default set": "Вернуть стандартный набор",
-        "Add the usual set (YouTube, Netflix…)": "Добавить обычный набор (YouTube, Netflix…)",
+        "Add the default set (YouTube, Netflix…)": "Добавить стандартный набор (YouTube, Netflix…)",
         "Home screen": "Главный экран",
         "Add apps to the panel": "Добавить приложения на панель",
         "No more room — remove an app first.": "Мест больше нет — уберите какое-нибудь приложение.",
