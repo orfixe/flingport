@@ -1787,6 +1787,47 @@ def foreground_hwnd() -> int:
     return ctypes.windll.user32.GetForegroundWindow() or 0
 
 
+_NOT_APPS = {"Progman", "WorkerW", "Windows.UI.Core.CoreWindow"}
+
+
+def app_behind() -> int:
+    """Windows: the topmost window of another program a person would type in (visible, not
+    minimised, not a tool window or the desktop / taskbar), or 0. After a tray click the taskbar is
+    in front; this is the program that was in use before it."""
+    if not IS_WIN:
+        return 0
+    import ctypes
+    from ctypes import wintypes
+    u = ctypes.windll.user32
+    found = []
+    buf = ctypes.create_unicode_buffer(64)
+
+    @ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+    def each(h, _):
+        if not u.IsWindowVisible(h) or u.IsIconic(h) or u.GetWindowTextLengthW(h) == 0:
+            return True
+        if u.GetWindowLongW(h, -20) & 0x80:                    # WS_EX_TOOLWINDOW
+            return True
+        pid = wintypes.DWORD()
+        u.GetWindowThreadProcessId(h, ctypes.byref(pid))
+        if pid.value == os.getpid():
+            return True
+        u.GetClassNameW(h, buf, 64)
+        if buf.value in _TRAY_CLASSES or buf.value in _NOT_APPS:
+            return True
+        cloaked = wintypes.DWORD()
+        try:
+            ctypes.windll.dwmapi.DwmGetWindowAttribute(h, 14, ctypes.byref(cloaked), 4)   # DWMWA_CLOAKED
+        except Exception:
+            pass
+        if cloaked.value:
+            return True
+        found.append(h)
+        return False
+    u.EnumWindows(each, 0)
+    return int(found[0]) if found else 0
+
+
 def force_foreground(win_id) -> bool:
     """Windows: make a Flingport window the foreground window so its text fields get the
     keyboard. A tray app isn't allowed to by default; attaching to the current

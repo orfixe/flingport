@@ -9610,9 +9610,17 @@ class Panel(QWidget):
         self.state.tv_key(code)
         return True
 
+    def _keys_stay_behind(self) -> bool:
+        """Windows, "only the remote's keys": the hook takes the remote's keys wherever the focus
+        is, so the panel leaves the keyboard with the program behind it."""
+        return P.IS_WIN and self._kb_mode() == "remote" and getattr(self, "_keyhook", None) is not None
+
     def _grab_keys(self):
         if P.IS_LINUX:                       # the active window gets the keys anyway; a grab would
             return                           # keep them after the user moved to another program
+        if self._keys_stay_behind():
+            self._ungrab_keys()
+            return
         if self.isVisible() and self._view is None and not self._editing() and self._kb_capture():
             try:
                 self.grabKeyboard()
@@ -10829,10 +10837,19 @@ class Panel(QWidget):
         if P.IS_WIN:
             self._fg0 = P.foreground_hwnd()
             self._watch.start()
-        self.activateWindow()
-        self.setFocus(Qt.FocusReason.ActiveWindowFocusReason)
-        # Tray Popup often never becomes the "active" window — grab keys so arrows reach us
-        self._grab_keys()
+        if self._keys_stay_behind():
+            # "only the remote's keys": the hook takes those, every other key types in the program
+            # the person was in, so the panel doesn't take the keyboard (after a tray click the
+            # taskbar is in front: the program under it gets it back)
+            back = self._fg0 if P.foreground_foreign(0) else P.app_behind()
+            if back:
+                P.force_foreground(back)
+                self._fg0 = back
+        else:
+            self.activateWindow()
+            self.setFocus(Qt.FocusReason.ActiveWindowFocusReason)
+            # Tray Popup often never becomes the "active" window — grab keys so arrows reach us
+            self._grab_keys()
         if getattr(self, "_keyhook", None):
             self._keyhook.start()
             self._update_keyhook()

@@ -58,5 +58,34 @@ class Event(unittest.TestCase):
         self.assertEqual(self.got, [(0x51, False)])
 
 
+class RemoteOnlyMode(unittest.TestCase):
+    """"Only the remote's keys": the panel leaves the keyboard with the program behind it
+    (it used to grab the whole keyboard, so every key was taken anyway)."""
+    def panel(self, mode, hook=True):
+        from types import SimpleNamespace
+        from unittest import mock
+        import fling_app as A
+        grabbed = []
+        f = SimpleNamespace(_kb_mode=lambda: mode, _keyhook=object() if hook else None,
+                            isVisible=lambda: True, _view=None, _editing=lambda: False,
+                            _kb_capture=lambda: mode != "off",
+                            grabKeyboard=lambda: grabbed.append(True), releaseKeyboard=lambda: None)
+        f._keys_stay_behind = lambda: A.Panel._keys_stay_behind(f)
+        f._ungrab_keys = lambda: A.Panel._ungrab_keys(f)
+        with mock.patch.object(A.P, "IS_WIN", True), mock.patch.object(A.P, "IS_LINUX", False):
+            stays = A.Panel._keys_stay_behind(f)
+            A.Panel._grab_keys(f)
+        return stays, grabbed
+
+    def test_remote_only_does_not_grab(self):
+        self.assertEqual(self.panel("remote"), (True, []))
+
+    def test_whole_keyboard_still_grabs(self):
+        self.assertEqual(self.panel("all"), (False, [True]))
+
+    def test_without_the_hook_the_panel_keeps_the_keys(self):
+        self.assertEqual(self.panel("remote", hook=False), (False, [True]))
+
+
 if __name__ == "__main__":
     unittest.main()
