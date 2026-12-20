@@ -1,83 +1,104 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-"""The first-run welcome: language first, then a short animated tour, skippable.
+"""The first run: a welcome, then a short guide over the real panel. Every step can be skipped.
 
-Runs before the rest of the UI is built (fling_app.main), so the language picked here
-applies everywhere from the start. Texts carry both languages themselves instead of going
-through tr(), because translation is installed only after this window. Every page has a
-small looping illustration painted with QPainter in the current theme's colours; nothing
-is loaded from disk or the network. Settings → About can replay the tour (`replay`)."""
+1. `Welcome` (before the rest of the UI is built, fling_app.main): the language and «Начать». Its
+   texts carry both languages themselves: translation is installed only after this window.
+2. `Coach` (once the panel is up): a small card beside the panel that walks through
+   - the TV: the real chooser, in the panel's place; the step ends by itself once a TV is chosen;
+   - pairing the remote, if this TV asks for it (the panel's own code field takes the code);
+   - three spots of the panel, each outlined: the remote, the second window's button, Settings.
+   Its texts go through tr() (PHRASES below).
+
+fling.json "first_run_done" (as the Mac's port.firstRunDone): true once the guide ends or is skipped,
+or the welcome is skipped — then it is never shown again by itself; "tour": "pending" between
+«Начать» and that (quit halfway: it goes on at the next start). Help («Пройти знакомство снова») and Settings → About run it again
+(`replay`). Motion: WINDOW_MS fades, none with animations off (fling_motion)."""
 from __future__ import annotations
 
-import math
-
-from PyQt6.QtCore import (QEasingCurve, QEventLoop, QPointF, QPropertyAnimation, QRectF, Qt,
-                          QTimer, QVariantAnimation)
+from PyQt6.QtCore import QEasingCurve, QEventLoop, QPointF, QRect, QRectF, Qt, QTimer, QVariantAnimation
 from PyQt6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
-from PyQt6.QtWidgets import (QGraphicsOpacityEffect, QHBoxLayout, QLabel, QPushButton,
-                             QVBoxLayout, QWidget)
+from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
-F = None          # fling_app, set by run()
+F = None          # fling_app, set by run() / start_tour()
 
-# (illustration, title ru/en, body ru/en)
-PAGES = [
-    ("cast",
-     ("Видео и вкладки — на телевизор", "Videos and tabs, on the TV"),
-     ("Откройте видео в Chrome или Edge и нажмите «Отправить эту вкладку»: оно продолжится на ТВ с того же места. Так же отправляются ссылки, файлы, папки и фото.",
-      "Open a video in Chrome or Edge and press “Cast this tab”: it continues on the TV from the same "
-      "spot. Links, files, folders and photos are sent the same way.")),
-    ("remote",
-     ("Пульт на компьютере", "The remote on your computer"),
-     ("Стрелки, громкость, приложения и набор текста — с клавиатуры и мыши. Голосовой поиск — через микрофон. «LIVE» показывает экран ТВ в окне.",
-      "Arrows, volume, apps and typing from the keyboard and mouse. Voice search through the mic. "
-      "“LIVE” shows the TV's screen in a window.")),
-    ("pair",
-     ("Подключите телевизор один раз", "Connect your TV once"),
-     ("Flingport находит Chromecast и Google TV в этой сети. Для пульта ТВ покажет код — его нужно ввести один раз. Другой ТВ можно добавить по IP или через Tailscale.",
-      "Flingport finds Chromecast and Google TV on this network. For the remote, the TV shows a code — "
-      "type it once. Add another TV by IP or over Tailscale.")),
-    ("mirror",
-     ("Smart View для Samsung", "Smart View for Samsung"),
-     ("Экран компьютера на Samsung по Wi‑Fi Direct, в том числе без общей сети (например, в отеле). Flingport подбирает разрешение ТВ, чтобы изображение не растягивалось.",
-      "Your whole screen on a Samsung over Wi‑Fi Direct, even in a hotel with no shared network. "
-      "Flingport picks the resolution so the picture isn't stretched.")),
-    ("tray",
-     ("Flingport работает в трее", "Flingport runs in the tray"),
-     ("Значок у часов открывает панель. Правый щелчок по нему — быстрые кнопки: питание ТВ, пауза и без звука. В «Настройках» — темы, язык и выбор того, что видно на панели.",
-      "The icon by the clock opens the panel. Right-click it for the quick keys: TV power, pause "
-      "and mute. “Settings” has themes, the language and what the panel shows.")),
-]
-
+# The welcome, before translation is installed: (Russian, English)
 UI = {
-    "skip": ("Пропустить", "Skip"), "next": ("Далее", "Next"), "back": ("Назад", "Back"),
-    "start": ("Начать", "Get started"), "title": ("Добро пожаловать в Flingport", "Welcome to Flingport"),
-    "lang": ("Выберите язык", "Choose your language"),
-    "langsub": ("Его можно сменить потом в Настройках.", "You can change it later in Settings."),
+    "title": ("Добро пожаловать в Flingport", "Welcome to Flingport"),
+    "body": ("Видео и вкладки\u00a0— на телевизор, пульт ТВ\u00a0— на компьютере. Дальше\u00a0— "
+             "несколько коротких шагов.",
+             "Videos and tabs on the TV, the TV's remote on your computer. A few short steps follow."),
+    "lang": ("Язык", "Language"),
+    "start": ("Начать", "Get started"), "skip": ("Пропустить", "Skip"),
 }
+
+# The guide over the panel: key → (title, text). Russian here, English through tr().
+STEPS = {
+    "tv": ("Выберите телевизор",
+           "Flingport ищет телевизоры в этой сети. Выберите свой в списке — или добавьте по IP."),
+    "pair": ("Свяжите пульт",
+             "Один раз: ТВ покажет код из 6 знаков, наберите его в панели. Тогда заработают стрелки, "
+             "приложения и ввод текста."),
+    "remote": ("Пульт — в главном окне",
+               "Стрелки, громкость и приложения ТВ. Пока панель открыта, клавиатура тоже управляет ТВ."),
+    "side": ("Трансляция и виджеты",
+             "Отправка вкладок и файлов, что играет на ТВ, и виджеты — во втором окне. Кнопка «Окно» "
+             "показывает и прячет его."),
+    "settings": ("Настройки",
+                 "Тема, язык, вид панели и клавиши. Рядом «?» — справка, там же можно пройти знакомство снова."),
+}
+PIN_TEXT = "Наберите в панели код с экрана ТВ."
+ACTIONS = {"tv": "Выбрать ТВ", "pair": "Связать"}
+HEADS = {"tv": "Телевизор", "pair": "Пульт"}
+TOUR = ("remote", "side", "settings")
+
+PHRASES = [
+    ("Выберите телевизор", "Choose your TV"),
+    ("Flingport ищет телевизоры в этой сети. Выберите свой в списке — или добавьте по IP.",
+     "Flingport looks for TVs on this network. Pick yours from the list, or add one by IP."),
+    ("Свяжите пульт", "Pair the remote"),
+    ("Один раз: ТВ покажет код из 6 знаков, наберите его в панели. Тогда заработают стрелки, "
+     "приложения и ввод текста.",
+     "Once: the TV shows a 6-character code, type it in the panel. Then the arrows, apps and typing work."),
+    ("Пульт — в главном окне", "The remote is the main window"),
+    ("Стрелки, громкость и приложения ТВ. Пока панель открыта, клавиатура тоже управляет ТВ.",
+     "Arrows, volume and the TV's apps. While the panel is open, the keyboard drives the TV too."),
+    ("Трансляция и виджеты", "Casting and widgets"),
+    ("Отправка вкладок и файлов, что играет на ТВ, и виджеты — во втором окне. Кнопка «Окно» "
+     "показывает и прячет его.",
+     "Casting tabs and files, what plays on the TV, and widgets are in the second window. "
+     "The “Side” button shows and hides it."),
+    ("Тема, язык, вид панели и клавиши. Рядом «?» — справка, там же можно пройти знакомство снова.",
+     "Theme, language, panel layout and keys. The “?” beside it is the guide, where you can take this tour again."),
+    ("Наберите в панели код с экрана ТВ.", "Type the code from the TV's screen in the panel."),
+    ("Выбрать ТВ", "Choose TV"), ("Позже", "Later"), ("Далее", "Next"), ("Телевизор", "TV"), ("Пульт", "Remote"),
+    ("Готово", "Done"), ("Пропустить", "Skip"), ("Пропустить знакомство", "Skip the tour"),
+    ("Пройти знакомство снова", "Take the tour again"),
+]
 
 
 def _css(c: QColor) -> str:
     return F.Theme.css(c)
 
 
+# ---------------------------------------------------------------- the welcome window
+
 class Art(QWidget):
-    """A looping drawing for one page; `kind` picks it. Slides in when the page changes.
+    """A looping drawing: a video flies from the laptop to the TV and plays there.
     Motion off: one telling moment of the loop, still."""
-    STILL = {"cast": 2.5, "remote": 2.4, "pair": 3.6, "mirror": 2.7, "tray": 1.6}
+    STILL = 2.2
 
     def __init__(self):
         super().__init__()
-        self.kind = "cast"
         self.t = 0.0                    # loop time, seconds
-        self.enter = 1.0                # 0 → 1 while the page slides in
-        self.setMinimumHeight(190)
+        self.enter = 1.0                # 0 → 1 as the window comes in
+        self.setFixedHeight(150)
         self._timer = QTimer(self)
         self._timer.timeout.connect(self._tick)
-        self._timer.start(16)
         self._moved = True
         self._anim = QVariantAnimation(self)
-        self._anim.setDuration(520)
+        self._anim.setDuration(F.WINDOW_MS * 2)
         self._anim.setEasingCurve(QEasingCurve.Type.OutCubic)
         self._anim.valueChanged.connect(self._on_enter)
 
@@ -97,236 +118,103 @@ class Art(QWidget):
         self._moved = False
         self._timer.setInterval(250)                     # only to see the switch change
         self._anim.stop()
-        self.enter, self.t = 1.0, self.STILL.get(self.kind, 0.0)
+        self.enter, self.t = 1.0, self.STILL
         self.update()
 
     def _on_enter(self, v):
         self.enter = float(v)
         self.update()
 
-    def show_kind(self, kind: str):
-        self.kind, self.t = kind, 0.0
-        self._anim.stop()
-        if not F.motion():
+    def showEvent(self, e):
+        if F.motion():
+            self._anim.setStartValue(0.0)
+            self._anim.setEndValue(1.0)
+            self._anim.start()
+            self._timer.start(16)
+        else:
             self._still()
-            return
-        self._anim.setStartValue(0.0)
-        self._anim.setEndValue(1.0)
-        self._anim.start()
+            self._timer.start(250)
+        super().showEvent(e)
 
     def hideEvent(self, e):
         self._timer.stop()
         super().hideEvent(e)
 
-    def showEvent(self, e):
-        self._timer.start(16 if self._moved else 250)
-        super().showEvent(e)
-
     def _c(self, a=1.0, accent=False):
-        T = F.T
-        c = QColor(T.accent if accent else T.fg)
+        c = QColor(F.T.accent if accent else F.T.fg)
         c.setAlphaF(max(0.0, min(1.0, a * self.enter)))
         return c
 
-    def _laptop(self, p, x, y, w):
-        h = w * 0.62
-        p.setPen(QPen(self._c(0.75), 2.2))
-        p.setBrush(self._c(0.05))
-        p.drawRoundedRect(QRectF(x, y, w, h), 6, 6)
-        p.drawLine(QPointF(x - w * 0.12, y + h + 6), QPointF(x + w * 1.12, y + h + 6))
-        return QRectF(x + 6, y + 6, w - 12, h - 12)
-
-    def _tv(self, p, x, y, w):
-        h = w * 0.58
-        p.setPen(QPen(self._c(0.85), 2.4))
-        p.setBrush(self._c(0.06))
-        p.drawRoundedRect(QRectF(x, y, w, h), 7, 7)
-        p.drawLine(QPointF(x + w / 2, y + h), QPointF(x + w / 2, y + h + 12))
-        p.drawLine(QPointF(x + w / 2 - 22, y + h + 12), QPointF(x + w / 2 + 22, y + h + 12))
-        return QRectF(x + 7, y + 7, w - 14, h - 14)
-
-    def _play(self, p, c: QPointF, r: float, a=1.0):
+    def _play(self, p, c: QPointF, r: float, color: QColor):
         path = QPainterPath()
         path.moveTo(c.x() - r * 0.45, c.y() - r * 0.6)
         path.lineTo(c.x() + r * 0.65, c.y())
         path.lineTo(c.x() - r * 0.45, c.y() + r * 0.6)
         path.closeSubpath()
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(self._c(a, accent=True))
+        p.setBrush(color)
         p.drawPath(path)
 
     def paintEvent(self, _e):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        slide = (1 - self.enter) * 36
-        p.translate(slide, 0)
-        getattr(self, "_draw_" + self.kind, self._draw_cast)(p, self.width(), self.height())
-        p.end()
-
-    def _draw_cast(self, p, W, H):
-        lap = self._laptop(p, W * 0.08, H * 0.42, W * 0.3)
-        tv = self._tv(p, W * 0.55, H * 0.14, W * 0.38)
+        W, H = self.width(), self.height()
+        p.translate((1 - self.enter) * 24, 0)
+        # the laptop
+        lw = min(W * 0.28, 150)
+        lx, ly, lh = W * 0.5 - lw * 1.45, H * 0.38, lw * 0.62
+        p.setPen(QPen(self._c(0.7), 2.2))
+        p.setBrush(self._c(0.05))
+        p.drawRoundedRect(QRectF(lx, ly, lw, lh), 6, 6)
+        p.drawLine(QPointF(lx - lw * 0.1, ly + lh + 6), QPointF(lx + lw * 1.1, ly + lh + 6))
+        lap = QRectF(lx + 6, ly + 6, lw - 12, lh - 12)
+        # the TV
+        tw = lw * 1.3
+        tx, ty, th = W * 0.5 + lw * 0.2, H * 0.06, tw * 0.58
+        p.setPen(QPen(self._c(0.85), 2.4))
+        p.setBrush(self._c(0.06))
+        p.drawRoundedRect(QRectF(tx, ty, tw, th), 7, 7)
+        p.drawLine(QPointF(tx + tw / 2, ty + th), QPointF(tx + tw / 2, ty + th + 10))
+        p.drawLine(QPointF(tx + tw / 2 - 20, ty + th + 10), QPointF(tx + tw / 2 + 20, ty + th + 10))
+        tv = QRectF(tx + 7, ty + 7, tw - 14, th - 14)
+        white = QColor("white")
+        white.setAlphaF(self.enter)
         k = (self.t % 2.6) / 2.6
-        start = lap.center()
-        end = tv.center()
-        ctrl = QPointF((start.x() + end.x()) / 2, H * 0.02)
+        start, end = lap.center(), tv.center()
+        ctrl = QPointF((start.x() + end.x()) / 2, -H * 0.05)
         if k < 0.7:                                      # the video flies along an arc
-            u = k / 0.7
-            e = 1 - (1 - u) ** 3
+            e = 1 - (1 - k / 0.7) ** 3
             pt = QPointF((1 - e) ** 2 * start.x() + 2 * (1 - e) * e * ctrl.x() + e * e * end.x(),
                          (1 - e) ** 2 * start.y() + 2 * (1 - e) * e * ctrl.y() + e * e * end.y())
-            p.setPen(QPen(self._c(0.18, accent=True), 2, Qt.PenStyle.DashLine))
             path = QPainterPath(start)
             path.quadTo(ctrl, end)
+            p.setPen(QPen(self._c(0.2, accent=True), 2, Qt.PenStyle.DashLine))
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawPath(path)
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(self._c(0.9, accent=True))
-            p.drawRoundedRect(QRectF(pt.x() - 16, pt.y() - 11, 32, 22), 5, 5)
-            self._play_white(p, pt, 7)
-            self._play(p, lap.center(), 12, 0.35)
+            p.setBrush(self._c(0.95, accent=True))
+            p.drawRoundedRect(QRectF(pt.x() - 16, pt.y() - 11, 32, 22), 6, 6)
+            self._play(p, pt, 7, white)
+            self._play(p, lap.center(), 12, self._c(0.35, accent=True))
         else:                                            # it plays on the TV
             u = (k - 0.7) / 0.3
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(self._c(0.25 + 0.5 * u, accent=True))
             p.drawRoundedRect(tv, 4, 4)
-            self._play_white(p, tv.center(), 16)
+            self._play(p, tv.center(), 16, white)
             p.setBrush(self._c(0.7))
             p.drawRect(QRectF(tv.left() + 8, tv.bottom() - 10, (tv.width() - 16) * u, 3))
-
-    def _play_white(self, p, c, r):
-        path = QPainterPath()
-        path.moveTo(c.x() - r * 0.45, c.y() - r * 0.6)
-        path.lineTo(c.x() + r * 0.65, c.y())
-        path.lineTo(c.x() - r * 0.45, c.y() + r * 0.6)
-        path.closeSubpath()
-        p.setPen(Qt.PenStyle.NoPen)
-        w = QColor("white")
-        w.setAlphaF(self.enter)
-        p.setBrush(w)
-        p.drawPath(path)
-
-    def _draw_remote(self, p, W, H):
-        cx, cy, R = W * 0.3, H * 0.52, min(W, H) * 0.3
-        p.setPen(QPen(self._c(0.3), 2))
-        p.setBrush(self._c(0.05))
-        p.drawEllipse(QPointF(cx, cy), R, R)
-        order = ["up", "right", "down", "left", "ok"]
-        lit = order[int(self.t / 0.55) % len(order)]
-        pts = {"up": (0, -1), "right": (1, 0), "down": (0, 1), "left": (-1, 0)}
-        for name, (dx, dy) in pts.items():
-            c = QPointF(cx + dx * R * 0.62, cy + dy * R * 0.62)
-            on = name == lit
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(self._c(0.9 if on else 0.12, accent=on))
-            p.drawEllipse(c, R * 0.2, R * 0.2)
-        p.setBrush(self._c(0.9 if lit == "ok" else 0.15, accent=True))
-        p.drawEllipse(QPointF(cx, cy), R * 0.3, R * 0.3)
-        p.setPen(self._c(1.0) if lit != "ok" else QColor("white"))
-        p.setFont(F.font(13, QFont.Weight.Bold))
-        p.drawText(QRectF(cx - 30, cy - 12, 60, 24), Qt.AlignmentFlag.AlignCenter, "OK")
-        # the TV answers: a cursor moving over tiles
-        tv = self._tv(p, W * 0.6, H * 0.2, W * 0.34)
-        cols, rows = 3, 2
-        tw, th = tv.width() / cols, tv.height() / rows
-        sel = {"up": (1, 0), "right": (2, 1), "down": (1, 1), "left": (0, 1), "ok": (1, 1)}[lit]
-        for i in range(cols):
-            for j in range(rows):
-                r = QRectF(tv.left() + i * tw + 3, tv.top() + j * th + 3, tw - 6, th - 6)
-                on = (i, j) == sel
-                p.setPen(QPen(self._c(0.9, accent=True), 2) if on else Qt.PenStyle.NoPen)
-                p.setBrush(self._c(0.35 if on else 0.1, accent=on))
-                p.drawRoundedRect(r, 3, 3)
-
-    def _draw_pair(self, p, W, H):
-        lap = self._laptop(p, W * 0.1, H * 0.42, W * 0.28)
-        c = lap.center()
-        for i in range(3):                               # search rings
-            k = ((self.t / 1.8) + i / 3) % 1
-            p.setPen(QPen(self._c((1 - k) * 0.6, accent=True), 2))
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            p.drawEllipse(c, 20 + k * W * 0.45, 20 + k * W * 0.45)
-        tv = self._tv(p, W * 0.56, H * 0.14, W * 0.36)
-        k = (self.t % 4.0) / 4.0
-        code = "4F7A2C"
-        shown = int(min(1, max(0, (k - 0.25) / 0.5)) * len(code))
-        p.setPen(self._c(0.9))
-        p.setFont(F.font(20, QFont.Weight.Bold, mono=True))
-        p.drawText(tv, Qt.AlignmentFlag.AlignCenter, " ".join(code[:shown] + "·" * (len(code) - shown)))
-        if k > 0.8:                                      # paired: a check mark
-            p.setPen(QPen(QColor(F.T.green), 4, cap=Qt.PenCapStyle.RoundCap))
-            o = QPointF(tv.right() - 18, tv.top() + 18)
-            p.drawLine(o + QPointF(-8, 0), o + QPointF(-2, 6))
-            p.drawLine(o + QPointF(-2, 6), o + QPointF(9, -7))
-
-    def _draw_mirror(self, p, W, H):
-        lap = self._laptop(p, W * 0.08, H * 0.4, W * 0.3)
-        tv = self._tv(p, W * 0.52, H * 0.1, W * 0.42)
-        k = (self.t % 3.0) / 3.0
-        # the same "desktop" on both: windows sliding in on the laptop, mirrored on the TV
-        for r, a in ((lap, 1.0), (tv, min(1.0, max(0.0, (k - 0.25) / 0.3)))):
-            p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(self._c(0.12 * a, accent=True))
-            p.drawRect(r)
-            p.setBrush(self._c(0.55 * a, accent=True))
-            p.drawRoundedRect(QRectF(r.left() + r.width() * 0.08, r.top() + r.height() * 0.15,
-                                     r.width() * 0.5, r.height() * 0.45), 3, 3)
-            p.setBrush(self._c(0.3 * a))
-            p.drawRoundedRect(QRectF(r.left() + r.width() * 0.5, r.top() + r.height() * 0.5,
-                                     r.width() * 0.4, r.height() * 0.35), 3, 3)
-        # Wi-Fi Direct waves between them
-        mid = QPointF((lap.right() + tv.left()) / 2, (lap.center().y() + tv.center().y()) / 2)
-        for i in range(3):
-            q = ((self.t / 1.2) + i / 3) % 1
-            p.setPen(QPen(self._c((1 - q) * 0.8, accent=True), 2.4, cap=Qt.PenCapStyle.RoundCap))
-            p.setBrush(Qt.BrushStyle.NoBrush)
-            rad = 6 + q * 26
-            p.drawArc(QRectF(mid.x() - rad, mid.y() - rad, rad * 2, rad * 2), -45 * 16, 90 * 16)
-
-    def _draw_tray(self, p, W, H):
-        bar = QRectF(W * 0.08, H * 0.7, W * 0.84, 34)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(self._c(0.1))
-        p.drawRoundedRect(bar, 8, 8)
-        p.setPen(self._c(0.6))
-        p.setFont(F.font(12))
-        p.drawText(bar.adjusted(0, 0, -14, 0), Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, "21:40")
-        icon = QPointF(bar.right() - 80, bar.center().y())
-        bounce = abs(math.sin(self.t * 3)) * 6
-        p.setBrush(self._c(1.0, accent=True))
-        p.drawRoundedRect(QRectF(icon.x() - 11, icon.y() - 11 - bounce * 0.3, 22, 22), 6, 6)
-        self._play_white(p, QPointF(icon.x(), icon.y() - bounce * 0.3), 7)
-        # the panel pops up above the icon
-        k = (self.t % 3.2) / 3.2
-        a = min(1.0, max(0.0, (k - 0.2) / 0.2)) * (1 - max(0.0, (k - 0.85) / 0.15))
-        panel = QRectF(icon.x() - 110, bar.top() - 12 - 120 * a, 140, 120 * a)
-        if a > 0.02:
-            p.setBrush(self._c(0.14 * a + 0.02))
-            p.setPen(QPen(self._c(0.25 * a), 1))
-            p.drawRoundedRect(panel, 10, 10)
-            p.setPen(Qt.PenStyle.NoPen)
-            for i in range(4):
-                p.setBrush(self._c((0.6 if i == 0 else 0.25) * a, accent=i == 0))
-                p.drawRoundedRect(QRectF(panel.left() + 12, panel.top() + 14 + i * 24,
-                                         panel.width() - 24 - (i % 2) * 30, 12), 4, 4)
-        # a pointer coming to the icon
-        ptr = QPointF(icon.x() + 40 - 40 * min(1, k * 5), icon.y() - 40 + 40 * min(1, k * 5))
-        path = QPainterPath(ptr)
-        path.lineTo(ptr + QPointF(0, 18))
-        path.lineTo(ptr + QPointF(5, 13))
-        path.lineTo(ptr + QPointF(12, 13))
-        path.closeSubpath()
-        p.setBrush(self._c(0.95))
-        p.setPen(QPen(QColor(F.T.bg), 1.2))
-        p.drawPath(path)
+        p.end()
 
 
 class Welcome(QWidget):
-    def __init__(self, lang: str | None, ask_language: bool = True):
+    """One page: what Flingport is, the language, «Начать» or «Пропустить»."""
+    W, H = 520, 410
+
+    def __init__(self, lang: str | None):
         super().__init__(None, Qt.WindowType.Window)
         T = F.T
-        self.lang = lang or ("ru" if F.LANG == "ru" else "en")
-        self.page = -1 if ask_language else 0
+        self.lang = lang if lang in ("ru", "en") else ("ru" if F.LANG == "ru" else "en")
         self.result = None
         self._loop: QEventLoop | None = None
         self.setWindowIcon(F.tray_icon())
@@ -334,201 +222,99 @@ class Welcome(QWidget):
         pal.setColor(self.backgroundRole(), T.bg)
         self.setPalette(pal)
         self.setAutoFillBackground(True)
-        self.setFixedSize(620, 520)
+        self.setFixedSize(self.W, self.H)
 
         v = QVBoxLayout(self)
-        v.setContentsMargins(30, 26, 30, 22)
-        v.setSpacing(12)
-        self.content = QWidget()
-        self.fx = QGraphicsOpacityEffect(self.content)
-        self.content.setGraphicsEffect(self.fx)
-        cv = QVBoxLayout(self.content)
-        cv.setContentsMargins(0, 0, 0, 0)
-        cv.setSpacing(12)
-        self.logo = QLabel()                       # the language page: the logo, big and centred
-        self.logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.logo.setStyleSheet("background:transparent")
-        dpr = self.devicePixelRatioF() or 1.0
-        self.logo.setPixmap(F.logo_pixmap(112, dpr=dpr))
-        cv.addWidget(self.logo, 1)
+        v.setContentsMargins(28, 24, 28, 22)
+        v.setSpacing(0)
+        head = QHBoxLayout()
+        head.setSpacing(10)
+        logo = QLabel()
+        logo.setStyleSheet("background:transparent")
+        logo.setPixmap(F.logo_pixmap(30, dpr=self.devicePixelRatioF() or 1.0))
+        head.addWidget(logo)
+        name = QLabel("Flingport")
+        name.setFont(F.font(15, QFont.Weight.DemiBold))
+        name.setStyleSheet(f"color:{_css(T.fg)};background:transparent")
+        head.addWidget(name)
+        head.addStretch(1)
+        self.lang_label = QLabel()
+        self.lang_label.setFont(F.font(12))
+        self.lang_label.setStyleSheet(f"color:{_css(T.fg_a(0.6))};background:transparent")
+        head.addWidget(self.lang_label)
+        # each item in its own language: nothing mixed on one line
+        self.langs = F.Segmented(["Русский", "English"], 0 if self.lang == "ru" else 1,
+                                 lambda i: self._pick_lang(("ru", "en")[i]), focus=True)
+        head.addWidget(self.langs)
+        v.addLayout(head)
+        v.addSpacing(14)
+
         self.art = Art()
-        cv.addWidget(self.art, 1)
+        v.addWidget(self.art)
+        v.addSpacing(16)
         self.title = QLabel()
         self.title.setFont(F.font(22, QFont.Weight.Bold))
         self.title.setStyleSheet(f"color:{_css(T.fg)};background:transparent")
         self.title.setWordWrap(True)
-        cv.addWidget(self.title)
+        v.addWidget(self.title)
+        v.addSpacing(8)
         self.body = QLabel()
         self.body.setFont(F.font(13.5))
         self.body.setStyleSheet(f"color:{_css(T.fg_a(0.75))};background:transparent")
         self.body.setWordWrap(True)
-        self.body.setMinimumHeight(64)
         self.body.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
-        cv.addWidget(self.body)
-        # language choice (page -1)
-        self.langs = QWidget()
-        lh = QHBoxLayout(self.langs)
-        lh.setContentsMargins(0, 4, 0, 0)
-        lh.setSpacing(12)
-        self.lang_btns = {}
-        # each card entirely in its own language — nothing mixed on one line
-        for code, name, sub in (("ru", "Русский", "Продолжить на русском"),
-                                ("en", "English", "Continue in English")):
-            b = QPushButton()
-            b.setFixedHeight(84)
-            b.setCursor(Qt.CursorShape.PointingHandCursor)
-            bl = QVBoxLayout(b)
-            bl.setContentsMargins(12, 10, 12, 10)
-            bl.setSpacing(2)
-            for text, size, weight, alpha in ((name, 17, QFont.Weight.DemiBold, 1.0),
-                                              (sub, 11.5, QFont.Weight.Normal, 0.6)):
-                lab = QLabel(text)
-                lab.setFont(F.font(size, weight))
-                lab.setAlignment(Qt.AlignmentFlag.AlignCenter)
-                lab.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-                lab.setStyleSheet(f"color:{_css(T.fg_a(alpha))};background:transparent")
-                bl.addWidget(lab)
-            b.clicked.connect(lambda _=False, c=code: self._pick_lang(c))
-            self.lang_btns[code] = b
-            lh.addWidget(b, 1)
-        cv.addWidget(self.langs)
-        v.addWidget(self.content, 1)
+        v.addWidget(self.body, 1)
 
         nav = QHBoxLayout()
         nav.setSpacing(8)
-        self.skip = self._flat(self._skip)
+        self.skip = QPushButton()
+        self.skip.setFont(F.font(12.5))
+        self.skip.setFixedHeight(36)
+        self.skip.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.skip.setStyleSheet(f"QPushButton{{border:none;border-radius:{F.BTN_R}px;background:transparent;"
+                                f"color:{_css(T.fg_a(0.65))};padding:0 12px}}"
+                                f"QPushButton:hover{{color:{_css(T.fg)}}}")
+        self.skip.clicked.connect(lambda: self._finish(skipped=True))
         nav.addWidget(self.skip)
         nav.addStretch(1)
-        self.dots = QLabel()
-        self.dots.setStyleSheet("background:transparent")
-        nav.addWidget(self.dots)
-        nav.addStretch(1)
-        self.back = self._flat(self._back)
-        nav.addWidget(self.back)
-        self.next = QPushButton()
-        self.next.setFont(F.font(13, QFont.Weight.DemiBold))
-        self.next.setFixedHeight(36)
-        self.next.setMinimumWidth(120)
-        self.next.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.next.setStyleSheet(F.primary_css(10, "padding:0 18px;"))
-        self.next.clicked.connect(self._next)
-        nav.addWidget(self.next)
+        self.start = QPushButton()
+        self.start.setFont(F.font(13, QFont.Weight.DemiBold))
+        self.start.setFixedHeight(36)
+        self.start.setMinimumWidth(140)
+        self.start.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.start.setStyleSheet(F.primary_css(F.BTN_R + 2, "padding:0 20px;"))
+        self.start.clicked.connect(lambda: self._finish(skipped=False))
+        self.start.setDefault(True)
+        nav.addWidget(self.start)
         v.addLayout(nav)
-        self._show_page(animate=False)
+        self._fill()
 
-    def _flat(self, on):
-        T = F.T
-        b = QPushButton()
-        b.setFont(F.font(12.5))
-        b.setFixedHeight(36)
-        b.setCursor(Qt.CursorShape.PointingHandCursor)
-        b.setStyleSheet(f"QPushButton{{border:none;background:transparent;color:{_css(T.fg_a(0.6))};padding:0 10px}}"
-                        f"QPushButton:hover{{color:{_css(T.fg)}}}")
-        b.clicked.connect(on)
-        return b
-
-    def _s(self, pair) -> str:
+    def _s(self, key) -> str:
+        pair = UI[key]
         return pair[0] if self.lang == "ru" else pair[1]
 
-    def _lang_css(self):
-        T = F.T
-        for code, b in self.lang_btns.items():
-            on = code == self.lang
-            b.setStyleSheet(
-                f"QPushButton{{border:2px solid {_css(T.accent if on else T.fg_a(0.14))};border-radius:14px;"
-                f"background:{_css(T.acc_a(0.14) if on else T.fg_a(0.04))};color:{_css(T.fg)}}}"
-                f"QPushButton:hover{{background:{_css(T.acc_a(0.2))}}}")
-
-    def _show_page(self, animate=True):
-        def fill():
-            lang_page = self.page < 0
-            self.langs.setVisible(lang_page)
-            self.setWindowTitle(self._s(UI["title"]))
-            self.skip.setText(self._s(UI["skip"]))
-            self.back.setText(self._s(UI["back"]))
-            self.back.setVisible(self.page > 0)
-            self.next.setVisible(not lang_page)         # the language cards themselves go on
-            last = self.page == len(PAGES) - 1
-            self.next.setText(self._s(UI["start"] if last else UI["next"]))
-            self.logo.setVisible(lang_page)
-            self.title.setAlignment(Qt.AlignmentFlag.AlignHCenter if lang_page else Qt.AlignmentFlag.AlignLeft)
-            self.body.setAlignment((Qt.AlignmentFlag.AlignHCenter if lang_page else Qt.AlignmentFlag.AlignLeft)
-                                   | Qt.AlignmentFlag.AlignTop)
-            self.body.setVisible(not lang_page)         # no empty gap above the language cards
-            if lang_page:
-                self.art.setVisible(False)
-                self.title.setText("Flingport")             # the same in both languages
-                self.body.setText("")
-                self._lang_css()
-                self.skip.setVisible(False)
-            else:
-                kind, title, body = PAGES[self.page]
-                self.art.setVisible(True)
-                self.art.show_kind(kind)
-                self.title.setText(self._s(title))
-                self.body.setText(self._s(body))
-                self.skip.setVisible(not last)
-            self._dots()
-        if not animate or not F.motion():
-            fill()
-            self.fx.setOpacity(1.0)                      # Qt starts the effect at 0.7
-            return
-        out = QPropertyAnimation(self.fx, b"opacity", self)
-        out.setDuration(140)
-        out.setStartValue(1.0)
-        out.setEndValue(0.0)
-
-        def back_in():
-            fill()
-            a = QPropertyAnimation(self.fx, b"opacity", self)
-            a.setDuration(260)
-            a.setStartValue(0.0)
-            a.setEndValue(1.0)
-            a.setEasingCurve(QEasingCurve.Type.OutCubic)
-            a.start(QPropertyAnimation.DeletionPolicy.DeleteWhenStopped)
-        out.finished.connect(back_in)
-        out.start(QPropertyAnimation.DeletionPolicy.DeleteWhenStopped)
-
-    def _dots(self):
-        T = F.T
-        if self.page < 0:
-            self.dots.setText("")
-            return
-        parts = []
-        for i in range(len(PAGES)):
-            c = _css(T.accent) if i == self.page else _css(T.fg_a(0.25))
-            parts.append(f'<span style="color:{c};font-size:18px">●</span>')
-        self.dots.setText("&nbsp;".join(parts))
+    def _fill(self):
+        self.setWindowTitle(self._s("title"))
+        self.title.setText(self._s("title"))
+        self.body.setText(self._s("body"))
+        self.lang_label.setText(self._s("lang"))
+        self.skip.setText(self._s("skip"))
+        self.start.setText(self._s("start"))
 
     def _pick_lang(self, code):
-        self.lang = code
-        self._lang_css()
-        self.page = 0
-        self._show_page()
-
-    def _next(self):
-        if self.page >= len(PAGES) - 1:
-            self._finish(skipped=False)
+        if code == self.lang:
             return
-        self.page += 1
-        self._show_page()
-
-    def _back(self):
-        if self.page > 0:
-            self.page -= 1
-            self._show_page()
-
-    def _skip(self):
-        self._finish(skipped=True)
+        self.lang = code
+        self._fill()
+        for w in (self.title, self.body):
+            F.fade_in(w, F.WINDOW_MS)
 
     def keyPressEvent(self, e):
         k = e.key()
-        if k in (Qt.Key.Key_Right, Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space) and self.page >= 0:
-            self._next()
-        elif k == Qt.Key.Key_Left:
-            self._back()
-        elif k == Qt.Key.Key_Escape and self.page >= 0:
-            self._skip()
+        if k in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
+            self._finish(skipped=False)
+        elif k == Qt.Key.Key_Escape:
+            self._finish(skipped=True)
         else:
             super().keyPressEvent(e)
 
@@ -553,24 +339,445 @@ class Welcome(QWidget):
 
 
 def needed(conf: dict) -> bool:
-    """First run: no welcome yet on this computer and no TV ever used."""
-    return not conf.get("welcome_done") and not conf.get("device") and not conf.get("devices")
+    """First run: not done yet on this computer and no TV remembered — whoever updates from an older
+    Flingport (TVs in fling.json, or the old welcome seen) is not asked again."""
+    if conf.get("first_run_done") or conf.get("welcome_done"):
+        return False
+    return not conf.get("device") and not conf.get("devices")
 
 
 def run(app_module, conf: dict) -> dict:
-    """Language first, then the tour. Returns {"lang", "skipped"}; the caller saves it."""
+    """The welcome. Returns {"lang", "skipped"}; the caller saves it (and "tour", see `after_welcome`)."""
     global F
     F = app_module
-    w = Welcome(conf.get("lang") if conf.get("lang") in ("ru", "en") else None, ask_language=True)
+    w = Welcome(conf.get("lang"))
     res = w.run()
     w.deleteLater()
     return res
 
 
-def replay(app_module, parent=None):
-    """Settings → About: the tour again, without the language page."""
+def after_welcome(conf: dict, res: dict, version: str) -> dict:
+    """What the welcome leaves in fling.json: the language, and whether the guide over the panel follows."""
+    conf["lang"] = res["lang"]
+    conf["welcome_done"] = version
+    if res.get("skipped"):
+        conf["first_run_done"] = True
+        conf.pop("tour", None)
+    else:
+        conf["tour"] = "pending"
+    return conf
+
+
+# ---------------------------------------------------------------- the guide over the panel
+
+def tour_pending(conf: dict) -> bool:
+    return conf.get("tour") == "pending" and not conf.get("first_run_done")
+
+
+def pair_wanted(state) -> bool:
+    """This TV pairs (Google TV / Android TV) and has not been paired, nor declined."""
+    d = state.device
+    if not d or F.SV.is_sv(d) or state.device_kind(d) == "chromecast" or state.tv_paired:
+        return False
+    return state.ip not in (state.conf.get("pair_not_needed") or [])
+
+
+class Spot(QWidget):
+    """An accent outline round a part of the panel; it fades in (WINDOW_MS), none with motion off.
+    A child of the target's window, over it, letting the mouse through."""
+    PAD = 4
+
+    def __init__(self, host: QWidget):
+        super().__init__(host)
+        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.targets: list = []
+        self.dim = False                           # the tour: the rest of the panel darker
+        self.hole = QRect()
+        self.tw = F.Tween(self, lambda _: self.update(), 0.0, ms=F.WINDOW_MS)
+        self.hide()
+
+    def point(self, targets, dim=False):
+        targets = [t for t in targets if t is not None]
+        if not targets:
+            self.targets = []
+            self.hide()
+            return
+        if targets != self.targets or dim != self.dim:
+            self.dim = dim
+            self.targets = targets
+            self.tw.stop()
+            self.tw.v = 0.0
+            self.follow()
+            self.tw.to(1.0)
+        else:
+            self.follow()
+
+    def box(self) -> QRect | None:
+        host = self.parentWidget()
+        r = QRect()
+        for t in self.targets:
+            try:
+                if t.isVisible() and t.window() is host:
+                    r = r.united(QRect(t.mapTo(host, t.rect().topLeft()), t.size()))
+            except RuntimeError:
+                continue
+        return r if not r.isNull() else None
+
+    def follow(self):
+        r = self.box()
+        if r is None:
+            self.hide()
+            return
+        host = self.parentWidget().rect()
+        hole = r.adjusted(-self.PAD, -self.PAD, self.PAD, self.PAD).intersected(host.adjusted(2, 2, -2, -2))
+        g = host if self.dim else hole
+        self.hole = hole.translated(-g.topLeft())
+        if g != self.geometry():
+            self.setGeometry(g)
+        self.update()
+        if not self.isVisible():
+            self.show()
+        self.raise_()
+
+    def paintEvent(self, e):
+        k = self.tw.v
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        fill = QColor(F.T.accent)
+        fill.setAlphaF(0.10 * k)
+        line = QColor(F.T.accent)
+        line.setAlphaF(k)
+        r = QRectF(self.hole).adjusted(1, 1, -1, -1)
+        rad = min(12.0, r.height() / 2)
+        if self.dim:                               # the panel darker round the part it is about
+            shade = QPainterPath()
+            shade.addRoundedRect(QRectF(self.rect()), F.PANEL_R, F.PANEL_R)
+            cut = QPainterPath()
+            cut.addRoundedRect(r, rad, rad)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(0, 0, 0, round((110 if F.T.dark else 80) * k)))
+            p.drawPath(shade.subtracted(cut))
+        p.setBrush(fill)
+        p.setPen(QPen(line, 2))
+        p.drawRoundedRect(r, rad, rad)
+        p.end()
+
+
+class Coach(QWidget):
+    """The card beside the panel: one step at a time. Hides with the panel and comes back with it."""
+    WIDTH = 304
+    GAP = 12
+
+    def __init__(self, panel, on_done=None):
+        super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint
+                         | Qt.WindowType.WindowStaysOnTopHint | Qt.WindowType.WindowDoesNotAcceptFocus)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
+        self.panel, self.state = panel, panel.state
+        self.on_done = on_done
+        self.ended = None                        # "done" or "skipped"
+        self.plan = (["tv"] if not self.state.device else []) + ["pair", *TOUR]
+        self.i = 0
+        self.spot = Spot(panel)
+        T = F.T
+        self.setFixedWidth(self.WIDTH)
+
+        v = QVBoxLayout(self)
+        v.setContentsMargins(16, 12, 12, 14)
+        v.setSpacing(6)
+        head = QHBoxLayout()
+        head.setSpacing(6)
+        self.count = QLabel()
+        self.count.setFont(F.font(11, QFont.Weight.DemiBold))
+        self.count.setStyleSheet(f"color:{_css(T.accent)};background:transparent")
+        head.addWidget(self.count)
+        head.addStretch(1)
+        self.skip = self._flat(self.skip_all)
+        self.skip.setText("Пропустить")
+        self.skip.setToolTip("Пропустить знакомство")
+        head.addWidget(self.skip)
+        v.addLayout(head)
+        self.content = QWidget()
+        cv = QVBoxLayout(self.content)
+        cv.setContentsMargins(0, 0, 4, 0)
+        cv.setSpacing(6)
+        self.title = F.label("", 15, T.fg, QFont.Weight.Bold, wrap=True)
+        cv.addWidget(self.title)
+        self.body = F.label("", 12.5, T.fg_a(0.78), wrap=True)
+        cv.addWidget(self.body)
+        v.addWidget(self.content)
+        v.addSpacing(6)
+        foot = QHBoxLayout()
+        foot.setContentsMargins(0, 0, 4, 0)
+        foot.setSpacing(6)
+        self.back = self._flat(self.go_back)
+        foot.addWidget(self.back)
+        foot.addStretch(1)
+        self.primary = QPushButton()
+        self.primary.setFont(F.font(12.5, QFont.Weight.DemiBold))
+        self.primary.setFixedHeight(F.BTN_H + 2)
+        self.primary.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.primary.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.primary.setStyleSheet(F.primary_css(F.BTN_R, "padding:0 16px;"))
+        self.primary.clicked.connect(self.act)
+        foot.addWidget(self.primary)
+        v.addLayout(foot)
+
+        self._timer = QTimer(self)                # follows the panel: its place, its size, shown or not
+        self._timer.timeout.connect(self.follow)
+        self._timer.start(120)
+        self.state.changed.connect(self._state_changed)
+        panel.destroyed.connect(self._panel_gone)
+
+    def _panel_gone(self, *_):
+        """The panel went away first (the app quits): stop, quietly, without saving."""
+        self.ended = "gone"
+        self._unhook()
+
+    def _unhook(self):
+        for sig, slot in ((self.state.changed, self._state_changed), (self.panel.destroyed, self._panel_gone)):
+            try:
+                sig.disconnect(slot)
+            except (TypeError, RuntimeError):
+                pass
+        try:
+            self._timer.stop()
+        except RuntimeError:
+            pass
+
+    def _flat(self, on) -> QPushButton:
+        T = F.T
+        b = QPushButton()
+        b.setFont(F.font(12))
+        b.setFixedHeight(F.BTN_H)
+        b.setCursor(Qt.CursorShape.PointingHandCursor)
+        b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        b.setStyleSheet(f"QPushButton{{border:none;border-radius:{F.BTN_R}px;background:transparent;"
+                        f"color:{_css(T.fg_a(0.62))};padding:0 8px}}"
+                        f"QPushButton:hover{{color:{_css(T.fg)};background:{_css(T.fg_a(0.06))}}}")
+        b.clicked.connect(on)
+        return b
+
+    # -- steps
+
+    @property
+    def step(self) -> str | None:
+        return self.plan[self.i] if 0 <= self.i < len(self.plan) else None
+
+    def applies(self, key) -> bool:
+        p = self.panel
+        if key == "tv":
+            return not self.state.device
+        if key == "pair":
+            return pair_wanted(self.state)
+        if key == "side":
+            return p.corner.side.isVisibleTo(p)
+        return True
+
+    def targets(self, key) -> list:
+        p = self.panel
+        if p._view is not None:                    # a window in the panel's place (the TV list): nothing to ring
+            return []
+        if key == "tv":
+            return [getattr(p, "switch", None)]
+        if key == "pair":
+            return [p.r_pin] if p.r_pin.isVisibleTo(p) else [p.r_setup]
+        if key == "remote":
+            blocks = [w for w in (p.b_tv, p.b_modes, p.b_vol) if w.isVisibleTo(p)]
+            return blocks or [p.scroll]
+        if key == "side":
+            return [p.corner.side]
+        if key == "settings":
+            return [p.corner.gear]
+        return []
+
+    def start(self):
+        while self.step is not None and not self.applies(self.step):
+            del self.plan[self.i]
+        if self.step is None:
+            self.end("done")
+            return
+        self.show_step(animate=False)
+
+    def show_step(self, animate=True):
+        key = self.step
+        title, body = STEPS[key]
+        if key == "pair" and self.state.tv_pairing in ("pin", "verifying"):
+            body = PIN_TEXT
+        tour = [k for k in self.plan if k in TOUR]
+        if key in TOUR:
+            n, m = tour.index(key) + 1, len(tour)
+            self.count.setText(f"Step {n} of {m}" if F.LANG == "en" else f"Шаг {n} из {m}")
+        else:
+            self.count.setText(HEADS[key])
+        self.title.setText(F.typo_ru(title))
+        self.body.setText(F.typo_ru(body))
+        last = self.i == len(self.plan) - 1
+        if key in ACTIONS:
+            self.primary.setText(ACTIONS[key])
+            self.back.setText("Позже")
+            self.back.setVisible(True)
+        else:
+            self.primary.setText("Готово" if last else "Далее")
+            self.back.setVisible(False)
+        self.primary.setEnabled(not (key == "pair" and self.state.tv_pairing in ("starting", "pin", "verifying")))
+        self.adjustSize()
+        self.spot.point(self.targets(key), dim=key in TOUR)
+        self.follow()
+        if animate:
+            F.fade_in(self.content, F.WINDOW_MS)
+
+    def act(self):
+        key = self.step
+        if key == "tv":
+            self.panel._picker_toggle(True)        # the real chooser, in the panel's place
+        elif key == "pair":
+            self.state.start_pairing()
+            self.show_step(animate=False)
+        else:
+            self.go_next()
+
+    def go_next(self):
+        self.i += 1
+        while self.step is not None and not self.applies(self.step):
+            del self.plan[self.i]
+        if self.step is None:
+            self.end("done")
+            return
+        self.show_step()
+
+    def go_back(self):
+        """«Позже»: this step stays undone, on to the next."""
+        self.go_next()
+
+    def skip_all(self):
+        self.end("skipped")
+
+    def _state_changed(self):
+        if self.ended:
+            return
+        key = self.step
+        if key == "tv" and self.state.device:
+            # chosen: the chooser goes, the panel is the remote again
+            v = getattr(self.panel, "_devices", None)
+            if v is not None and self.panel._view is v:
+                self.panel.close_view()
+            QTimer.singleShot(F.WINDOW_MS + 100, self._after_tv)
+        elif key == "pair":
+            if self.state.tv_paired:
+                self.go_next()
+            else:
+                self.show_step(animate=False)
+
+    def _after_tv(self):
+        if not self.ended and self.step == "tv":
+            self.go_next()
+
+    def end(self, how: str):
+        if self.ended:
+            return
+        self.ended = how
+        self._unhook()
+        conf = self.state.conf
+        conf["first_run_done"] = True
+        conf.pop("tour", None)
+        F.save_conf(conf)
+        print(f"first run: guide {how}", flush=True)
+        self.spot.hide()
+        self.spot.deleteLater()
+        self.hide()
+        self.deleteLater()
+        if self.on_done is not None:
+            self.on_done(how)
+
+    # -- where it stands
+
+    def follow(self):
+        if self.ended:
+            return
+        try:
+            self._follow()
+        except RuntimeError:                         # a window of it is already gone (quitting)
+            self._panel_gone()
+
+    def _follow(self):
+        p = self.panel
+        if not p.isVisible():
+            if self.isVisible():
+                self.hide()
+            self.spot.hide()
+            return
+        if self.step is not None:
+            self.spot.point(self.targets(self.step), dim=self.step in TOUR)
+        g = self.place_for()
+        if g != self.geometry():
+            self.setGeometry(g)
+        if not self.isVisible():
+            self.show()
+            F.fade_in(self.content, F.WINDOW_MS)
+
+    def place_for(self) -> QRect:
+        p = self.panel
+        box = p.geometry()
+        side = getattr(p, "side", None)
+        if side is not None and side.isVisible():
+            box = box.united(side.geometry())
+        scr = p.screen()
+        av = scr.availableGeometry() if scr is not None else box.adjusted(-2000, -2000, 2000, 2000)
+        w, h = self.WIDTH, self.sizeHint().height()
+        r = self.spot.hole.translated(self.spot.pos()) if self.spot.isVisible() else None
+        cy = p.mapToGlobal(r.center()).y() if r is not None else box.top() + 60
+        y = max(av.top() + 8, min(cy - h // 2, av.bottom() - h - 8))
+        if box.left() - self.GAP - w >= av.left():
+            x = box.left() - self.GAP - w
+        elif box.right() + self.GAP + w <= av.right():
+            x = box.right() + self.GAP
+        else:                                        # no room beside it: over the panel's top
+            x = max(av.left(), box.left() + 8)
+        return QRect(x, y, w, h)
+
+    def paintEvent(self, e):
+        T = F.T
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
+        p.setPen(QPen(T.acc_a(0.45), 1))
+        p.setBrush(T.surface1)
+        p.drawRoundedRect(r, F.CARD_R, F.CARD_R)
+        p.end()
+
+
+def start_tour(app_module, panel, on_done=None) -> Coach:
+    """The guide over the panel, now: the panel is shown first."""
     global F
     F = app_module
-    w = Welcome(F.LANG, ask_language=False)
-    w.show()
-    return w
+    old = getattr(panel, "_coach", None)
+    if old is not None and not old.ended:
+        old.end("skipped")
+    if not panel.isVisible():
+        panel.show_panel()
+    c = panel._coach = Coach(panel, on_done)
+    conf = panel.state.conf
+    conf["tour"] = "pending"                      # quit halfway: it goes on at the next start
+    F.save_conf(conf)
+    c.start()
+    return c
+
+
+def replay(app_module, parent=None):
+    """Help and Settings → About: the guide again, over the panel (the window asking is put away)."""
+    global F
+    F = app_module
+    panel = F.PANEL[0] if F.PANEL else None
+    if panel is None:
+        return None
+    if panel._view is not None:
+        panel.close_view(animate=False)
+    for name in ("_help", "_settings"):
+        w = getattr(panel, name, None)
+        if w is not None and w.isVisible() and w is not parent:
+            w.hide()
+    if parent is not None and parent.isWindow():
+        parent.hide()
+    return start_tour(app_module, panel)
