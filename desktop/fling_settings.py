@@ -83,8 +83,11 @@ PHRASES = [
     ("Наведите на тему, чтобы посмотреть, как будет выглядеть панель.",
      "Hover over a theme to see how the panel will look."),
     ("Применить", "Apply"), ("Отменить", "Cancel"),
-    ("Чтобы применить тему, Flingport перезапустится.",
-     "Flingport restarts to apply the theme; it takes a couple of seconds."),
+    ("Чтобы применить изменения, Flingport перезапустится.",
+     "Flingport restarts to apply the changes; it takes a couple of seconds."),
+    ("Размер панели, кнопок, текста и всех окон Flingport.",
+     "The size of the panel, buttons, text and every Flingport window."),
+    ("Масштаб", "Scale"),
     # the preview's sample content
     ("Лоу-фай для работы и учёбы", "Lo-fi beats to work and study to"),
     ("YouTube · Гостиная", "YouTube · Living room"),   # the TV name alone is not a phrase: real TV names stay as they are
@@ -1070,6 +1073,7 @@ class SettingsWindow(QWidget):
                                                   ("theme_light", "light"), ("accent", "auto"),
                                                   ("amoled", False))}
         self.saved["amoled"] = bool(self.saved["amoled"])
+        self.saved["ui_scale"] = P.ui_scale(c)
         self.custom = c["accent"] if TH.is_custom(c.get("accent")) else \
             (c.get("accent_custom") if TH.is_custom(c.get("accent_custom")) else None)
         self.saved_custom = self.custom
@@ -1150,6 +1154,19 @@ class SettingsWindow(QWidget):
         self.custom_box.setVisible(TH.is_custom(self.pend["accent"]))
         left.addWidget(self.custom_box)
 
+        # the size of everything: the panel, its keys, every other window (applied by a restart)
+        left.addWidget(section("Масштаб"))
+        sw = QWidget()
+        sv = QVBoxLayout(sw); sv.setContentsMargins(2, 0, 0, 0); sv.setSpacing(6)
+        sr = QHBoxLayout(); sr.setContentsMargins(0, 0, 0, 0)
+        self.scales = self._scales()
+        self.scale_seg = F.MiniSeg([f"{round(k * 100)}%" for k in self.scales],
+                                   self.scales.index(self.pend["ui_scale"]), self._pick_scale)
+        sr.addWidget(self.scale_seg); sr.addStretch(1)
+        sv.addLayout(sr)
+        sv.addWidget(note("Размер панели, кнопок, текста и всех окон Flingport."))
+        left.addWidget(sw)
+
         left.addWidget(section("Анимации"))
         left.addWidget(self._motion_row())
         left.addStretch(1)
@@ -1175,7 +1192,7 @@ class SettingsWindow(QWidget):
         bar = QHBoxLayout(self.look_bar); bar.setSpacing(8)
         m = F.PAGE_MARGINS
         bar.setContentsMargins(m[0], 10, m[2], 10)
-        bar.addWidget(note("Чтобы применить тему, Flingport перезапустится.", 11), 1)
+        bar.addWidget(note("Чтобы применить изменения, Flingport перезапустится.", 11), 1)
         self.b_cancel = button("Отмена", self._cancel)
         self.b_apply = button("Применить", self._apply, primary=True)
         F.add_confirm(bar, self.b_apply, self.b_cancel)
@@ -1339,6 +1356,21 @@ class SettingsWindow(QWidget):
         self.pend["amoled"] = bool(on)
         self._refresh_look()
 
+    def _scales(self):
+        """The scales on offer: those at which the Settings window still fits this screen
+        (so there is a way back), and the one in use."""
+        now = self.saved["ui_scale"]
+        scr = QGuiApplication.primaryScreen()
+        av = scr.availableGeometry() if scr else None
+        fits = [k for k in P.UI_SCALES
+                if k <= 1.0 or av is None
+                or (av.width() * now / k >= 720 and av.height() * now / k >= 460)]   # fit_window's least
+        return sorted({*fits, now})
+
+    def _pick_scale(self, i):
+        self.pend["ui_scale"] = self.scales[i]
+        self._refresh_look()
+
     def _hover_theme(self, pid):
         self.hover_theme = pid
         self._refresh_preview()
@@ -1392,6 +1424,7 @@ class SettingsWindow(QWidget):
         if not self.custom:
             self.hex.clear()
         self.custom_box.setVisible(TH.is_custom(self.pend["accent"]))
+        self.scale_seg._select(self.scales.index(self.pend["ui_scale"]))
         self._refresh_look()
 
     def _apply(self):
@@ -1401,6 +1434,8 @@ class SettingsWindow(QWidget):
         pend = dict(self.pend)
         if not pend["amoled"]:
             pend["amoled"] = None
+        if abs(pend["ui_scale"] - 1.0) < 0.001:          # the default: nothing of ours to keep
+            pend["ui_scale"] = None
         self._save(**pend, **extra)
         self._restart_into("appearance")
 
