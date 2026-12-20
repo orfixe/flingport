@@ -2067,10 +2067,13 @@ def make_remotes(conf: dict, save) -> dict:
             if code == 67:
                 return self._request(URI_DELETE, {"count": 1})
             if code == 85:
-                name = "PAUSE" if self._play_pause else "PLAY"
-                self._play_pause = not self._play_pause
-            else:
-                name = WEBOS_KEYS.get(code)
+                # flips only once the press went: one made while the link is down is sent again
+                # when it is back (fling_samsung.Hub._hold), and must still be the same key then
+                ok = self._button("PAUSE" if self._play_pause else "PLAY")
+                if ok:
+                    self._play_pause = not self._play_pause
+                return ok
+            name = WEBOS_KEYS.get(code)
             return self._button(name) if name else True
 
         def text(self, s: str) -> bool:

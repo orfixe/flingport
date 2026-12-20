@@ -57,6 +57,7 @@ WS_PORT_TLS, WS_PORT = 8002, 8001
 DLNA_PORT = 9197
 CHANNEL = "/api/v2/channels/samsung.remote.control"
 LINK_RETRY_S = 30     # the TV answers but its remote is down: one reconnect at most this often (Hub.link_up)
+HELD_S = 4.0          # a key / text pressed while the remote's link was down goes once it is back this soon
 
 BROWSER_APP = "org.tizen.browser"
 
@@ -989,6 +990,7 @@ class Hub(QObject):
         self._pause_next = True          # play / pause is two keys on a Samsung: the next press pauses
         self._off_busy = False           # power_off is asking the TV whether it is on
         self._off_when_ready = None      # (ip, until): turn it off as soon as its link is back
+        self._held: list[tuple] = []     # (ip, "key" | "text", value, when): pressed while the link was down
 
     def _save(self):
         F.save_conf(self.state.conf)
@@ -1104,6 +1106,7 @@ class Hub(QObject):
             self.apps, self._apps_of = [], (d or {}).get("ip")
         self._pause_next = True
         self._off_when_ready = None
+        self._held = []
         self.samsung._tls_retry = False  # the last TV's one retry doesn't cost this TV its own
         self.server.stop()               # the file shared with the previous TV stops being served
         for r in self.net.values():
@@ -1145,8 +1148,11 @@ class Hub(QObject):
     def _on_net(self, r, st):
         if r is not self._net():
             return
+        if st in ("denied", "error"):
+            self._held = []                             # never sent: the line below says why
         if st == "ready":
             self._clear()
+            self._send_held()
         elif st == "waiting":
             self._say("Подтвердите на экране ТВ")
         elif st == "denied":
@@ -1164,8 +1170,11 @@ class Hub(QObject):
             # the sleep timer found the link down and the TV on. Asked again now: a TV that went
             # to standby meanwhile still takes the link, and the key would turn it on
             self.power_off()
+        if st in ("denied", "error"):
+            self._held = []                             # never sent: the line below says why
         if st == "ready":
             self._clear()
+            self._send_held()
         elif st == "waiting":
             self._say("Нажмите «Разрешить» на экране ТВ")
         elif st == "denied":
@@ -1200,6 +1209,7 @@ class Hub(QObject):
             if code == WAKEUP or (code == 26 and r.state in ("off", "error")):
                 self.power_on()
             elif not r.key(code):
+                self._hold("key", code)
                 self._reconnect()
             return
         if code == WAKEUP or (code == 26 and self.samsung.state in ("off", "error")):
@@ -1212,6 +1222,7 @@ class Hub(QObject):
         if not name:
             return
         if not self.samsung.key(name):
+            self._hold("key", code)
             self._reconnect()
         elif int(code) == 85:
             self._pause_next = not self._pause_next
@@ -1221,10 +1232,35 @@ class Hub(QObject):
         r = self._net()
         if r is not None:
             if s and not r.text(s):
+                self._hold("text", s)
                 self._reconnect()
             return
         if s and not self.samsung.text(s):
+            self._hold("text", s)
             self._reconnect()
+
+    def _hold(self, what: str, value):
+        """A key or a text the remote couldn't send: its link was down (the TV dropped it in
+        standby, Wi-Fi blinked). The press starts the reconnect and goes once the link is back,
+        if that is within HELD_S: it used to start the reconnect and vanish, so the first press
+        after every drop did nothing. Power never waits: a toggle that lands late turns the TV
+        back on (or off)."""
+        d = self.device
+        if not d or (what == "key" and int(value) in (26, 223, 224)):
+            return
+        self._held = (self._held + [(d["ip"], what, value, time.monotonic())])[-8:]
+
+    def _send_held(self):
+        """The link is up: what was pressed while it was down goes now, once, in order."""
+        held, self._held = self._held, []
+        ip, now = (self.device or {}).get("ip"), time.monotonic()
+        for at_ip, what, value, at in held:
+            if at_ip != ip or now - at > HELD_S:
+                continue                            # another TV now, or no longer what the person wants
+            if what == "key":
+                self.key(value)
+            else:
+                self.text(value)
 
     def tv_apps(self) -> list[tuple[str, str]]:
         """(name, tile link) of the apps the Samsung says it has, by name; [] until it answers."""

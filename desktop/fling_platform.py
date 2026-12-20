@@ -1407,6 +1407,29 @@ class RemoteKeyHook:
             ctypes.windll.user32.PostThreadMessageW(tid, 0x0012, 0, 0)   # WM_QUIT
             t.join(1)
 
+    def _event(self, vk: int, down: bool, chord, shift) -> bool:
+        """One real (not injected) key event, on the hook thread. True: swallow it. `chord()`:
+        Ctrl / Alt / Win is held; `shift()`: Shift is.
+
+        A key-up always ends its key-down here, also when the hook is off by now (a text field
+        appeared, another window took over, the remote went away while the key was held). Left
+        in `_down`, the next press of that key read as a repeat of the old one, and a repeat of
+        OK / Back / Home / a digit is dropped: that press did nothing at all. The key-up of a
+        key-down we swallowed is swallowed too: the app behind never saw that key go down."""
+        if not down:
+            if vk in self._down:
+                self._down.discard(vk)
+                return True
+            return False
+        if not self.active or chord():
+            return False
+        if vk not in self.keys and not (self.swallow_all and vk not in self.PASS):
+            return False
+        repeat = vk in self._down
+        self._down.add(vk)
+        self.on_key(vk, shift(), repeat)
+        return True
+
     def _loop(self, ready):
         import ctypes
         from ctypes import wintypes
@@ -1435,20 +1458,13 @@ class RemoteKeyHook:
 
         def proc(code, wparam, lparam):
             try:
-                if code == 0 and self.active:
+                if code == 0:
                     kb = ctypes.cast(lparam, ctypes.POINTER(KBDLLHOOKSTRUCT)).contents
-                    vk = kb.vkCode
-                    take = vk in self.keys or (self.swallow_all and vk not in self.PASS)
-                    if take and not kb.flags & LLKHF_INJECTED:
-                        down = wparam in (WM_KEYDOWN, WM_SYSKEYDOWN)
-                        if down and not (held(0x11) or held(0x12) or held(0x5B) or held(0x5C)):
-                            repeat = vk in self._down
-                            self._down.add(vk)
-                            self.on_key(vk, held(0x10), repeat)
-                            return 1                          # swallow: the TV gets it, not the browser
-                        if not down and vk in self._down:
-                            self._down.discard(vk)
-                            return 1
+                    if not kb.flags & LLKHF_INJECTED and self._event(
+                            kb.vkCode, wparam in (WM_KEYDOWN, WM_SYSKEYDOWN),
+                            lambda: held(0x11) or held(0x12) or held(0x5B) or held(0x5C),
+                            lambda: held(0x10)):
+                        return 1                              # swallow: the TV gets it, not the browser
             except Exception as e:
                 print("remote keys:", e, flush=True)
             return user32.CallNextHookEx(None, code, wparam, lparam)
