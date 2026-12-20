@@ -67,7 +67,7 @@ final class TvAudio {
     private final Map<String, TvAudioProto.Cec> cecs = new ConcurrentHashMap<>();   // box → what its HDMI-CEC says
     private final Map<String, Long> triedAt = new ConcurrentHashMap<>();     // box → when it was looked for
     private final Map<String, int[]> scale = new ConcurrentHashMap<>();      // Philips: host → its own min, max
-    private final ExecutorService io = Executors.newSingleThreadExecutor();  // keys, in order
+    private final ExecutorService io = Atv.serial("tv-audio");  // keys, in order
     /** host → {level 0–100, mute 1/0, when read (elapsedRealtime)}: the TV's and the receiver's. */
     private final Map<String, long[]> levels = new ConcurrentHashMap<>();
 
