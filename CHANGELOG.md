@@ -27,6 +27,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Browser extension: store texts (EN/RU), the privacy policy and the permissions' reasons in extension/store/; `build.py --source` writes the source package addons.mozilla.org asks for and proves it rebuilds the same bytes.
 
 ### Changed
+- macOS: a fresh first run — welcome, find and choose the TV, pair the remote if it needs it, then a three-step tour of the panel (the remote, the second window's button, Settings); every step can be skipped, it shows once, and ⋯ → "Take the tour again" brings it back. Not shown to those updating with a TV already set up.
+- macOS: the second window's button in the panel's header is a tonal pill with its name ("Side" / «Окно») instead of a plain icon: filled while the window is open, with a dot while it is hidden and something plays.
 - macOS: with no page open in the browser, the tab block is one line — "No page open" and the browser as a small menu — instead of a card with a disabled Cast button and a full-width Chrome / Safari switch.
 - macOS: while casting, back 30 s, play / pause and forward 30 s are keys in the remote's look instead of three menu lines.
 - macOS: "Add apps to the panel" is drawn in the panel's small text, not the large system size.
