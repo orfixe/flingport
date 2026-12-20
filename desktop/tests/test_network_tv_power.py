@@ -38,10 +38,12 @@ def hub(device, state="ready", net=None):
         launch=lambda aid, typ=2, meta="": calls.append(("launch", aid)) or sam.state == "ready",
         connect_to=lambda d: calls.append(("connect", d["ip"])))
     h = types.SimpleNamespace(device=device, samsung=sam, apps=[], bridge=_Now(), _pause_next=True,
-                              _off_busy=False, _off_when_ready=None,
+                              _off_busy=False, _off_when_ready=None, _held=[],
                               _net=lambda: net, _reconnect=lambda: calls.append(("reconnect",)),
                               _say=lambda t: said.append(t), _clear=lambda: None)
     h._app_for = lambda link: SV.Hub._app_for(h, link)
+    h._hold = lambda what, value: SV.Hub._hold(h, what, value)
+    h._send_held = lambda: SV.Hub._send_held(h)
     return h, keys, said, calls
 
 
