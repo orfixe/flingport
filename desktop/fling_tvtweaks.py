@@ -270,8 +270,8 @@ TWEAKS: list[Tweak] = [
        "Home screen recommendations. On some TVs the home screen rows and notifications depend on it — "
        "the home screen may misbehave without it.", "uad", "atvdt", "cyt-mibox"),
     _t(_A, EXPERT, "com.google.android.katniss", "Google Assistant / voice search",
-       "Голосовой Ассистент и поиск (~230 МБ памяти). Кнопка микрофона и поиск на главном экране перестанут работать.",
-       "Voice Assistant and search (~230 MB). The mic button and home-screen search stop working.",
+       "Google Ассистент и голосовой поиск (~230 МБ памяти). Кнопка микрофона и поиск на главном экране перестанут работать.",
+       "Google Assistant and voice search (~230 MB). The mic button and home-screen search stop working.",
        "uad", "cyt-philips2", "cyt-tcl"),
     _t(_A, EXPERT, "com.google.android.tv", "Live Channels",
        "Приложение «Live Channels». На ТВ с антенной или кабелем не трогайте — может пропасть эфирное ТВ.",
@@ -552,7 +552,7 @@ TWEAKS: list[Tweak] = [
     _t(_P, CAUTION, "io.mimi.sdk.service", "Mimi service",
        "Служба Mimi.", "Mimi's service.", "cyt-philips", "cyt-philips2"),
     _t(_P, CAUTION, "com.phorus.playfi.softap", "Play-Fi helper",
-       "Точка доступа для Play-Fi. Без неё не будет настройки Play-Fi колонок.",
+       "Точка доступа для Play-Fi. Без неё не получится настроить колонки Play-Fi.",
        "Play-Fi soft access point. Play-Fi speaker setup goes away.", "cyt-philips"),
 
     # SHARP

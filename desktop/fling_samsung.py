@@ -72,23 +72,23 @@ PHRASES = [
      "No TVs found on the network or over Wi‑Fi Direct. Turn the TV on and open “Screen Mirroring” on it."),
     ("Найдено телевизоров Samsung: {n}", "Samsung TVs found: {n}"),
     ("Найдено: {n} в сети, {m} по Wi‑Fi Direct", "Found: {n} on the network, {m} over Wi‑Fi Direct"),
-    ("{name} найден по Wi‑Fi Direct: доступно только зеркалирование экрана. Для пульта, приложений и файлов нужна общая сеть с ТВ.",
+    ("{name} найден по Wi‑Fi Direct: доступен только повтор экрана. Для пульта, приложений и файлов нужна общая сеть с ТВ.",
      "{name} was found over Wi‑Fi Direct: only screen mirroring is available. The remote, apps and "
      "files need a shared network with the TV."),
-    ("Зеркалировать экран", "Mirror screen"),
-    ("Остановить зеркалирование", "Stop mirroring"),
+    ("Повтор экрана", "Mirror screen"),
+    ("Остановить повтор экрана", "Stop mirroring"),
     ("Экран компьютера на ТВ по Miracast — как Smart View.",
      "This computer's screen on the TV over Miracast, like Smart View."),
     ("В окне «Трансляция» выберите {name}. Если ТВ спросит разрешение — нажмите «Разрешить» пультом.",
      "In the “Cast” panel, choose {name}. If the TV asks for permission, press “Allow” on its remote."),
     ("Этот компьютер не поддерживает Miracast: нужен Wi‑Fi и драйверы с «Wireless Display». Пульт, приложения и файлы работают и так.",
      "This computer can't do Miracast: it needs Wi‑Fi and drivers with “Wireless Display”. The remote, apps and files work anyway."),
-    ("Для зеркалирования на Linux нужен gnome-network-displays. Установите его из магазина приложений или Flathub.",
+    ("Для повтора экрана на Linux нужен gnome-network-displays. Установите его из магазина приложений или Flathub.",
      "Mirroring on Linux needs gnome-network-displays. Install it from your app store or Flathub."),
     ("Открываю gnome-network-displays — выберите в нём {name}.",
      "Opening gnome-network-displays — choose {name} there."),
     ("Подключаюсь к {name}…", "Connecting to {name}…"),
-    ("Зеркалирование на {name} запущено.", "Mirroring to {name} started."),
+    ("Повтор экрана на {name} запущен.", "Mirroring to {name} started."),
     ("Включить", "Turn on"),
     ("Выключить", "Turn off"),
     ("Источник", "Input"),
@@ -116,7 +116,7 @@ PHRASES = [
     ("ТВ не принял файл: {err}", "The TV didn't accept the file: {err}"),
     ("ТВ не поддерживает DLNA или он выключен.", "The TV doesn't support DLNA or it's off."),
     ("Пауза", "Pause"), ("Играть", "Play"), ("Стоп", "Stop"),
-    ("Miracast · Wi‑Fi Direct — только зеркалирование экрана", "Miracast · Wi‑Fi Direct — screen mirroring only"),
+    ("Miracast · Wi‑Fi Direct — только повтор экрана", "Miracast · Wi‑Fi Direct — screen mirroring only"),
 ("Подключаюсь к ТВ…", "Connecting to the TV…"),
     ("Samsung · ТВ не отвечает", "Samsung · the TV doesn't answer"),
     (" · ТВ не отвечает", " · the TV doesn't answer"),
@@ -132,7 +132,7 @@ PHRASES = [
     ("На этот ТВ можно отправить видео, музыку или фото.", "This TV takes videos, music and photos."),
     ("Это приложение Flingport не знает на Samsung — откройте его пультом.",
      "Flingport doesn't know this app on Samsung — open it with the remote."),
-    ("По Wi‑Fi Direct можно только зеркалировать экран — нажмите «Зеркалировать экран».",
+    ("По Wi‑Fi Direct доступен только повтор экрана — нажмите «Повтор экрана».",
      "Over Wi‑Fi Direct only screen mirroring works — press “Mirror screen”."),
     ("На Samsung можно отправить видео, музыку или фото.", "You can send videos, music or photos to a Samsung."),
     ("Экран ТВ: {w}×{h}, без растяжения.", "The TV's screen: {w}×{h}, not stretched."),
@@ -1041,7 +1041,7 @@ class Hub(QObject):
         if not d:
             return ""
         if is_miracast(d):
-            return "Miracast · Wi‑Fi Direct — только зеркалирование экрана"
+            return "Miracast · Wi‑Fi Direct — только повтор экрана"
         r = self._net()
         if r is not None:
             return NT.status_text(d["kind"], r.state)
@@ -1375,7 +1375,7 @@ class Hub(QObject):
     def cast_url(self, url: str, title: str | None = None):
         d = self.device
         if not d or is_miracast(d):
-            self._say("По Wi‑Fi Direct можно только зеркалировать экран — нажмите «Зеркалировать экран».")
+            self._say("По Wi‑Fi Direct доступен только повтор экрана — нажмите «Повтор экрана».")
             return
         r = self._net()
         if r is not None:
@@ -1401,7 +1401,7 @@ class Hub(QObject):
     def send_files(self, paths):
         d = self.device
         if not d or is_miracast(d):
-            self._say("По Wi‑Fi Direct можно только зеркалировать экран — нажмите «Зеркалировать экран».")
+            self._say("По Wi‑Fi Direct доступен только повтор экрана — нажмите «Повтор экрана».")
             return
         files = [p for p in paths if os.path.isfile(p) and p.lower().endswith(_MEDIA_EXT)]
         r = self._net()
@@ -1487,11 +1487,11 @@ class Hub(QObject):
             how, unit = res
             if how == "started":
                 self._gnd_unit = unit
-                self._say(_t("Зеркалирование на {name} запущено.", name=name))
+                self._say(_t("Повтор экрана на {name} запущен.", name=name))
             elif how == "opened":
                 self._say(_t("Открываю gnome-network-displays — выберите в нём {name}.", name=name))
             else:
-                self._say("Для зеркалирования на Linux нужен gnome-network-displays. "
+                self._say("Для повтора экрана на Linux нужен gnome-network-displays. "
                           "Установите его из магазина приложений или Flathub.")
             self.state.changed.emit()
         self.bridge.run(lambda: mirror_linux(name), done)
