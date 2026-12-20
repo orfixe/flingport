@@ -1127,14 +1127,19 @@ class ATV(QObject):
     def retrying(self, host) -> bool:
         return bool(host) and self._retrying == host
 
-    def _send(self, host, fn, again=False):
-        """`again`: safe to repeat (opening an app): one more connect when the TV didn't answer."""
+    STALE_PRESS = 6.0
+
+    def _send(self, host, fn, again=False, stale=None):
+        """`again`: safe to repeat (opening an app): one more connect when the TV didn't answer.
+        `stale`: a press that waited longer than this for the session is dropped."""
         if self._retrying == host:
             # the connect is waiting to retry: a press queued now would run 12 s late. Not sent,
             # and said so (it used to vanish without a word); the line goes once the TV is back
             print("remote: key dropped, still reconnecting", flush=True)
             self._tell("error", host, self.RECONNECTING)
             return None
+        asked = time.monotonic()
+
         async def run():
             try:
                 await self._connect(host)
@@ -1143,13 +1148,16 @@ class ATV(QObject):
                     raise
                 await asyncio.sleep(1)
                 await self._connect(host)
+            if stale is not None and time.monotonic() - asked > stale:
+                print("remote: stale press dropped", flush=True)
+                return
             fn(self.remote)
         return self._go(run(), host)
 
     RECONNECTING = "Пульт ТВ переподключается — нажмите ещё раз через несколько секунд."
 
     def key(self, host, code):
-        self._send(host, lambda r: r.send_key_command(code))
+        self._send(host, lambda r: r.send_key_command(code), stale=self.STALE_PRESS)
 
     def set_power(self, host, on: bool):
         """Turn the TV on / off. Google TV takes only POWER over this protocol and ignores the
@@ -3473,6 +3481,7 @@ class State(QObject):
         if not hasattr(self, "_adb_keys"):        # made here, so the session's fallback never races it
             self._adb_keys = ThreadPoolExecutor(max_workers=1)
             self._adb_queued = 0
+            self._adb_qlock = threading.Lock()
         self._fk = FK.FastKeys(ip, adb=lambda: _ADB, serial=lambda: _adb_serial(ip),
                                server=lambda: FK.find_server(P.find_scrcpy(), P.run),
                                run=P.run, popen=P.popen,
@@ -3491,9 +3500,11 @@ class State(QObject):
         if not hasattr(self, "_adb_keys"):
             self._adb_keys = ThreadPoolExecutor(max_workers=1)
             self._adb_queued = 0
-        if self._adb_queued > 3:                  # the TV is slower than a held key: drop repeats
-            return
-        self._adb_queued += 1
+            self._adb_qlock = threading.Lock()
+        with self._adb_qlock:                     # the panel adds, the worker takes away: a lost
+            if self._adb_queued > 3:              # update would stop ADB keys for good
+                return                            # the TV is slower than a held key: drop repeats
+            self._adb_queued += 1
 
         def run():
             try:
@@ -3501,7 +3512,8 @@ class State(QObject):
             except Exception as ex:
                 print("adb key:", ex, flush=True)
             finally:
-                self._adb_queued -= 1
+                with self._adb_qlock:
+                    self._adb_queued -= 1
         self._adb_keys.submit(run)
 
     def tv_launch(self, link):

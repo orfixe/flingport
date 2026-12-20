@@ -6,6 +6,7 @@ Run: python -m unittest discover -s desktop/tests"""
 import os
 import sys
 import unittest
+import unittest.mock
 
 sys.path.insert(0, os.path.dirname(__file__))
 from test_tv_switch import Base, TV_A, spin  # noqa: E402
@@ -36,6 +37,24 @@ class Reconnecting(Base):
         s.atv._retrying = IP
         s.tv_typed("abc")
         self.assertTrue(spin(lambda: s.last_error == A.ATV.RECONNECTING))
+
+
+class StalePress(Base):
+    def test_a_press_that_waited_too_long_for_the_session_is_dropped(self):
+        self.pair(IP)
+        s = self.state()
+        with unittest.mock.patch.object(A.ATV, "STALE_PRESS", -1.0):
+            s.tv_key(19)
+            r = self.up(s, IP)
+            spin(lambda: False, 0.1)
+        self.assertEqual(r.keys, [])
+
+    def test_a_fresh_press_goes(self):
+        self.pair(IP)
+        s = self.state()
+        s.tv_key(19)
+        r = self.up(s, IP)
+        self.assertTrue(spin(lambda: r.keys == [19]))
 
 
 if __name__ == "__main__":
