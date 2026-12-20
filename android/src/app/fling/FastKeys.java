@@ -49,9 +49,14 @@ final class FastKeys {
 
     /** on: the remote is on screen, Fast keys are on in Settings and debugging works on this TV. */
     void show(boolean on, String host) {
-        if (on && host != null) cs.hold(this, host, 5555);
-        else { release(); cs.release(this); }
+        if (on && host != null) {
+            if (!host.equals(shownFor)) release();                 // a key held on the last TV goes up there, not later on this one
+            shownFor = host;
+            cs.hold(this, host, 5555);
+        } else { release(); cs.release(this); shownFor = null; }
     }
+
+    private String shownFor;
 
     boolean ready(String host) { return cs.ready(host); }
 
@@ -112,6 +117,17 @@ final class FastKeys {
                 }
                 return false;                                      // the ripple and the click go on
             }
+            int a = e.getActionMasked();
+            if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) {
+                // the press ends the way it began: the channel may have come up or dropped while
+                // the key was down, and a key left down goes on repeating on the TV
+                boolean fastHeld = heldCode == code;
+                if (fastHeld) release();
+                if (held != null) held.up(code);
+                if (!fastHeld && held == null) return false;       // it went as a click: the click ends it
+                v.setPressed(false);
+                return true;
+            }
             if (!cs.ready(hh)) {
                 if (held == null) return false;
                 switch (e.getActionMasked()) {
@@ -120,11 +136,6 @@ final class FastKeys {
                         v.setPressed(true);
                         v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                         held.down(code);
-                        break;
-                    case MotionEvent.ACTION_UP:
-                    case MotionEvent.ACTION_CANCEL:
-                        v.setPressed(false);
-                        held.up(code);
                         break;
                 }
                 return true;
@@ -139,11 +150,6 @@ final class FastKeys {
                     repeats = 0;
                     cs.send(ScrcpyProto.key(ScrcpyProto.KEY_DOWN, code, 0, 0));
                     h.postDelayed(repeat, FIRST_REPEAT_MS);
-                    return true;
-                case MotionEvent.ACTION_UP:
-                case MotionEvent.ACTION_CANCEL:
-                    v.setPressed(false);
-                    if (heldCode == code) release();
                     return true;
             }
             return true;
