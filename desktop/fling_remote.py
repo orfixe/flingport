@@ -459,7 +459,7 @@ class Remote(QObject):
             QTimer.singleShot(0, self.restart_hotkeys)
         app = QApplication.instance()
         if app is not None:
-            app.aboutToQuit.connect(self.stop_hotkeys)
+            app.aboutToQuit.connect(self._quit_hotkeys)
 
     def _keys_wanted(self) -> bool:
         c = self.s.conf
@@ -717,8 +717,10 @@ class Remote(QObject):
             self._run_ip = new
 
     def _watch_device(self):
-        # the keyboard's volume keys are the TV's only while a TV takes them
-        if hotkeys_supported() and self.s.conf.get("tv_volume_keys") is not None \
+        # the keyboard's volume keys are the TV's only while a TV takes them. Windows: register
+        # them again (silent and cheap). Linux: the portal session stays — a new one may make
+        # the desktop ask again — and hotkey() routes the keys by the state instead.
+        if F.P.IS_WIN and hotkeys_supported() and self.s.conf.get("tv_volume_keys") is not None \
                 and self.volume_keys_live() != getattr(self, "_vol_live", ""):
             self.restart_hotkeys()
         if self._run is not None and self.s.ip != self._run_ip:
@@ -897,6 +899,10 @@ class Remote(QObject):
             combos += [(0, 0xB3, "play_pause", False), (0, 0xB0, "next", False),
                        (0, 0xB1, "prev", False), (0, 0xB2, "stop", False)]
         live = self._vol_live = self.volume_keys_live()
+        if not F.P.IS_WIN and self.s.conf.get("tv_volume_keys"):
+            # the portal: bound for good, "sys:" = hotkey() gives them to the computer while no TV takes them
+            return combos + [(0, 0xAF, "sys:vol_up", True), (0, 0xAE, "sys:vol_down", True),
+                             (0, 0xAD, "sys:mute", False)]
         if live:
             combos += [(0, 0xAF, "vol_up", True), (0, 0xAE, "vol_down", True)]
             if live == "all":
@@ -904,7 +910,7 @@ class Remote(QObject):
         return combos
 
     def restart_hotkeys(self):
-        self.stop_hotkeys()
+        gone = self.stop_hotkeys()
         if not hotkeys_supported():
             return
         combos = self.hotkey_combos()
@@ -914,7 +920,7 @@ class Remote(QObject):
         if not F.P.IS_WIN:
             self._hotkeys = PK.PortalKeys(combos, lambda a: emit(lambda: self.hotkey(a)),
                                           lambda missing: emit(lambda: self._portal_bound(missing)),
-                                          describe=hotkey_description)
+                                          describe=hotkey_description, after=gone)
             self._hotkeys.start()
             return
         self._hotkeys = TvHotkeys(combos, lambda a: emit(lambda: self.hotkey(a)))
@@ -930,12 +936,23 @@ class Remote(QObject):
                         + tr(". Их можно назначить в настройках системы."))
 
     def stop_hotkeys(self):
-        if self._hotkeys:
-            self._hotkeys.stop()
-            self._hotkeys = None
+        """The portal's session closes on its own thread; the returned event says when."""
+        k, self._hotkeys = self._hotkeys, None
+        return k.stop() if k else None
+
+    def _quit_hotkeys(self):
+        gone = self.stop_hotkeys()
+        if gone is not None:
+            gone.wait(1)                 # quitting anyway: let the desktop hear the session close
 
     def hotkey(self, action: str):
         s = self.s
+        if action.startswith("sys:"):    # Linux: the keyboard's own volume keys, always bound
+            action = action[4:]
+            live = self.volume_keys_live()
+            if not live or (action == "mute" and live != "all"):
+                system_volume(action)
+                return
         casting = s.panel == "casting"
         if action == "play_pause" and (casting or not s.remote_ready):
             s.toggle_play() if casting else None
@@ -1008,7 +1025,32 @@ def hotkeys_supported() -> bool:
     return F.P.IS_WIN or (F.P.IS_LINUX and PK.known() is True)
 
 
+def system_volume(action: str):
+    """Linux: a volume key the portal took while no TV wants it goes to the computer's sound
+    (PipeWire's wpctl, else PulseAudio's pactl). Never waits for them."""
+    import shutil
+    if shutil.which("wpctl"):
+        sink = "@DEFAULT_AUDIO_SINK@"
+        cmd = {"vol_up": ["wpctl", "set-volume", "-l", "1.0", sink, "5%+"],
+               "vol_down": ["wpctl", "set-volume", sink, "5%-"],
+               "mute": ["wpctl", "set-mute", sink, "toggle"]}.get(action)
+    elif shutil.which("pactl"):
+        sink = "@DEFAULT_SINK@"
+        cmd = {"vol_up": ["pactl", "set-sink-volume", sink, "+5%"],
+               "vol_down": ["pactl", "set-sink-volume", sink, "-5%"],
+               "mute": ["pactl", "set-sink-mute", sink, "toggle"]}.get(action)
+    else:
+        cmd = None
+    if not cmd:
+        return
+    try:
+        subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    except OSError as e:
+        print("system volume:", e, flush=True)
+
+
 def hotkey_description(action: str) -> str:
+    action = action.rsplit(":", 1)[-1]
     label = dict(SCENE_KEYS).get(action, action)
     return tr("Пульт ТВ: ") + tr(label)
 
