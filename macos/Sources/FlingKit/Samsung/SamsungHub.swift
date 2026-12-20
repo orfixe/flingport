@@ -130,6 +130,23 @@ public final class SamsungHub {
         }
     }
 
+    /// The TV answers but its remote is down (standby and back with the network kept, a Wi-Fi blip):
+    /// no "TV is back" ever comes for that, so the remote stayed down until "Try again". Each online
+    /// check that finds it answering brings the remote back, at most once in `linkRetry`, and only
+    /// with a saved token — without one each try would put "Allow?" on the TV again (PC 42f394e).
+    public static let linkRetry: TimeInterval = 30
+    private var lastLinkTry: Date?
+
+    @discardableResult
+    public func linkUpAgain(now: Date = Date()) -> Bool {
+        guard let tv = remote.tv, [.off, .error].contains(remote.state), remote.hasToken else { return false }
+        if let last = lastLinkTry, now.timeIntervalSince(last) < Self.linkRetry { return false }
+        lastLinkTry = now
+        ATVLog.shared.log("samsung", "\(tv.ip) answers, its remote is \(remote.state): reconnecting")
+        remote.connect(tv)
+        return true
+    }
+
     private func reconnect() {
         if let tv = remote.tv, [.off, .error].contains(remote.state) { remote.connect(tv) }
     }

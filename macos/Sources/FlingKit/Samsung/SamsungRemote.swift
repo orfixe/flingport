@@ -51,6 +51,9 @@ public final class SamsungRemote {
     public private(set) var tv: SamsungTV?
     public private(set) var apps: [SamsungApp] = []
     public var onState: ((State) -> Void)?
+
+    /// The current TV already let Flingport in: connecting asks nothing on its screen.
+    public var hasToken: Bool { tv.flatMap { tokens.token(for: $0) }.map { !$0.isEmpty } ?? false }
     public var onApps: (() -> Void)?
 
     private let tokens: SamsungTokenStore
