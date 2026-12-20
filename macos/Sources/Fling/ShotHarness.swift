@@ -1,0 +1,99 @@
+import AppKit
+import SwiftUI
+import FlingKit
+
+/// Port, development only: `Fling --shots <folder>` draws the README's Mac pictures off screen,
+/// on demo data, and quits. Nothing is contacted on purpose (the TVs are on documentation
+/// addresses), no hotkey or media key is taken, and nothing from this Mac shows.
+/// Run it through docs/screenshots/shoot_mac.sh: that gives it its own settings domain, the
+/// language (`-lang ru|en`) and the theme (`FLING_SHOT_THEME=dark|light`).
+enum ShotHarness {
+    @MainActor
+    static func run(into folder: String) {
+        let app = NSApplication.shared
+        app.setActivationPolicy(.prohibited)
+        let dark = ProcessInfo.processInfo.environment["FLING_SHOT_THEME"] != "light"
+        app.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+        let suffix = (Lang.isRussian ? "ru" : "en") + (dark ? "" : "-light")
+        let ru = Lang.isRussian
+
+        let state = PreviewHarness.makeState {
+            $0.devices = [DeviceInfo(ip: "192.0.2.20", name: ru ? "Гостиная" : "Living room", model: "Mi TV Stick 4K"),
+                          DeviceInfo(ip: "192.0.2.30", name: "Samsung Q80 (55)", model: "QE55Q80")]
+            $0.selectedDevice = $0.devices.first
+            $0.apply(tab: nil, status: CastStatus(title: nil, elapsed: nil, duration: nil, volume: 40, muted: false))
+            $0.applyTVRemote(paired: true, isOn: true, currentApp: nil)
+            // the box at 9 of 15 in front of a Samsung at 18: one slider, and "Even out" beside the box
+            var f = AudioChain.Facts()
+            f.selfName = "Mi TV Stick 4K"; f.selfLevel = 9; f.selfMax = 15
+            f.tv = true; f.tvName = "Samsung Q80"; f.tvMaker = "Samsung"; f.tvHost = "192.0.2.30"; f.tvLevel = 18
+            $0.shotAudioChain = AudioChain.decide(f)
+        }
+        PanelLayoutStore.shared.look = KeyLook(style: .tonal, shape: .round)
+
+        save(PanelView(state: state, probesPermissions: false).fixedSize(),
+             "mac-panel-\(suffix)", folder)
+        save(ShortcutsSettings().formStyle(.grouped).frame(width: 560, height: 620),
+             "mac-shortcuts-\(suffix)", folder)
+        save(lookSamples(state).padding(16), "mac-key-styles-\(suffix)", folder)
+        exit(0)
+    }
+
+    /// The remote in each key style, four in a row, each drawn with the store set to it.
+    @MainActor
+    private static func lookSamples(_ state: AppState) -> some View {
+        let shots: [(String, NSImage)] = KeyStyle.allCases.compactMap { style in
+            PanelLayoutStore.shared.look = KeyLook(style: style, shape: .round)
+            let remote = RemoteView(state: state).frame(width: 300).fixedSize(horizontal: false, vertical: true)
+                .background(Color(nsColor: .windowBackgroundColor))
+            guard let rep = draw(remote) else { return nil }
+            let img = NSImage(size: NSSize(width: rep.size.width, height: rep.size.height))
+            img.addRepresentation(rep)
+            return (tr(style.title), img)
+        }
+        PanelLayoutStore.shared.look = KeyLook(style: .tonal, shape: .round)
+        let rows = stride(from: 0, to: shots.count, by: 4).map { Array(shots[$0..<min($0 + 4, shots.count)]) }
+        return VStack(alignment: .leading, spacing: 14) {
+            ForEach(rows.indices, id: \.self) { r in
+                HStack(alignment: .top, spacing: 14) {
+                    ForEach(rows[r].indices, id: \.self) { i in
+                        VStack(spacing: 6) {
+                            Image(nsImage: rows[r][i].1)
+                                .clipShape(RoundedRectangle(cornerRadius: 12))
+                                .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.12)))
+                            Text(verbatim: rows[r][i].0).font(.system(size: 12, weight: .medium))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// Draws the view and writes <name>.png.
+    @MainActor
+    private static func save(_ view: some View, _ name: String, _ folder: String) {
+        guard let rep = draw(view.background(Color(nsColor: .windowBackgroundColor))) else { return }
+        let url = URL(fileURLWithPath: folder).appendingPathComponent("\(name).png")
+        try? rep.representation(using: .png, properties: [:])?.write(to: url)
+        print("\(url.path) \(rep.pixelsWide)x\(rep.pixelsHigh)")
+    }
+
+    /// Draws the view in an off-screen window at the screen's scale.
+    @MainActor
+    private static func draw(_ view: some View) -> NSBitmapImageRep? {
+        let host = NSHostingView(rootView: view)
+        let size = host.fittingSize
+        let window = NSWindow(contentRect: NSRect(x: -10000, y: -10000, width: size.width, height: size.height),
+                              styleMask: [.borderless], backing: .buffered, defer: false)
+        window.appearance = NSApp.appearance
+        window.contentView = host
+        host.frame = NSRect(origin: .zero, size: size)
+        window.orderFrontRegardless()
+        // let SwiftUI lay out and finish its first pass
+        for _ in 0..<5 { RunLoop.main.run(until: Date().addingTimeInterval(0.15)); host.layoutSubtreeIfNeeded() }
+        defer { window.orderOut(nil) }
+        guard let rep = host.bitmapImageRepForCachingDisplay(in: host.bounds) else { return nil }
+        host.cacheDisplay(in: host.bounds, to: rep)
+        return rep
+    }
+}
