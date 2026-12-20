@@ -10183,7 +10183,8 @@ class Panel(QWidget):
         s.tva.box_want = top                        # the note goes at once, not after the box's next read
         self.vol_note.hide()
         s.tva.set_level(max(0, round(tv_now * lvl / top)))
-        QTimer.singleShot(1500, lambda: s.tva.set_box(top))
+        gen = s.tva._gen                            # another box chosen meanwhile: not its volume
+        QTimer.singleShot(1500, lambda: s.tva._gen == gen and s.tva.set_box(top))
 
     def _remote_badge_click(self):
         """Footer remote: connect again with what the TV already allowed, else the setup window."""

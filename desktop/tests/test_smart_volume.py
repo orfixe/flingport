@@ -91,6 +91,25 @@ class EvenOut(unittest.TestCase):
         self.assertEqual([c.args[0] for c in st.tva.set_level.call_args_list], [14])   # 30 * 7 / 15
         self.assertEqual(st.tva.box_want, 15)
 
+    def test_the_box_goes_up_only_if_it_is_still_the_chosen_one(self):
+        """The box is raised 1.5 s after the TV is lowered: another box chosen meanwhile is not
+        set to its maximum."""
+        for switched in (False, True):
+            st = mock.MagicMock()
+            st.tva.box_volume.return_value = {"level": 7, "max": 15}
+            st.tva.active.return_value = True
+            st.tva.want = None
+            st.tva.box_want = None
+            st.tva._gen = 3
+            st.tva.volume.return_value = {"level": 30, "max": 100}
+            me = mock.MagicMock(); me.state = st
+            with mock.patch.object(A.QTimer, "singleShot") as later:
+                A.Panel._even_volume(me)
+            if switched:
+                st.tva._gen = 4                      # TvAudio.switched(): another box
+            later.call_args.args[1]()
+            self.assertEqual(st.tva.set_box.called, not switched, switched)
+
 
 if __name__ == "__main__":
     unittest.main()
