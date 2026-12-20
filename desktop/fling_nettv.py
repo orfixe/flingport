@@ -576,6 +576,28 @@ def tunnelled(ip: str, route=route_source, mine=local_ipv4) -> bool:
     return any(a.startswith(net) for a in mine())
 
 
+def arp_nudge(ip: str, src: str | None = None) -> bool:
+    """Asks the home network itself (ARP, from the network card) whether `ip` is there; True: it is.
+    Windows sends to a neighbour it last found unreachable through another route, a VPN's tunnel
+    among them, and keeps doing so after the TV wakes up. The answer to this question makes the
+    TV reachable for Windows again, so the next connection goes to it directly. Windows only."""
+    import sys
+    if sys.platform != "win32" or ip.count(".") != 3:
+        return False
+    import ctypes
+    import struct
+    net = ip.rsplit(".", 1)[0] + "."
+    src = src or next((a for a in local_ipv4() if a.startswith(net)), None)
+    if not src:
+        return False
+    mac, n = (ctypes.c_ubyte * 6)(), ctypes.c_ulong(6)
+    try:
+        dst_n, src_n = (struct.unpack("<I", socket.inet_aton(a))[0] for a in (ip, src))
+        return ctypes.windll.iphlpapi.SendARP(dst_n, src_n, ctypes.byref(mac), ctypes.byref(n)) == 0 and n.value == 6
+    except (OSError, AttributeError, ValueError):
+        return False
+
+
 def ssdp_search(sts, timeout: float = 3.0, mx: int = 2) -> list[tuple[str, str]]:
     """An SSDP search for every type in `sts`: [(the answer's text, the address it came from)].
     The question leaves by the system's own choice of network and by every address this
