@@ -17,6 +17,11 @@
     <!-- the TV remote in the notification (TvRemoteService): a connected device, over the LAN -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- the TV as the phone's speaker (SpeakerService): music and game sound captured with the person's consent
+         each time (Android 10+), kept going with the screen off; Wi‑Fi without power-save gaps -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
     <!-- the IR remote (IrRemote): phones with an infrared emitter; others never see it -->
     <uses-permission android:name="android.permission.TRANSMIT_IR" />
     <uses-feature android:name="android.hardware.consumerir" android:required="false" />
@@ -153,6 +158,11 @@
             android:name=".TvRemoteService"
             android:exported="false"
             android:foregroundServiceType="connectedDevice" />
+
+        <service
+            android:name=".SpeakerService"
+            android:exported="false"
+            android:foregroundServiceType="mediaProjection|microphone" />
 
         <receiver android:name=".SleepTimer" android:exported="false" />
 

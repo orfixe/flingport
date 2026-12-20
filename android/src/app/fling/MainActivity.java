@@ -108,7 +108,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** Names of the tiles on screen (renamed ones too), for "Now: …". */
     private static final Map<String, String> tileNames = new java.util.concurrent.ConcurrentHashMap<>();
     static final int SEEK = 30;
-    private static final int REQ_MIC = 7, REQ_FILES = 8, REQ_NOTIFY = 9;
+    private static final int REQ_MIC = 7, REQ_FILES = 8, REQ_NOTIFY = 9, REQ_SPEAKER = 10, REQ_SPEAKER_MIC = 11;
 
     private Ui ui;
     /** Set in onDestroy. Cast/Atv/Discovery callbacks keep arriving after that; without
@@ -367,6 +367,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (!Guard.genuine(this)) { blocked = true; Guard.showBlocked(this, ui); return; }   // a repacked APK: no TV
         host = prefs.getString("host", null);
         devName = prefs.getString("name", null);
+        SpeakerService.restoreVolume(this);                         // the phone was muted for the TV when Flingport was killed
         demo = BuildConfig.DEBUG && getIntent() != null && getIntent().getBooleanExtra("demo", false);
         if (demo) { host = "192.0.2.20"; devName = L.t("Гостиная"); reachable = true; tvOn = true; tvApp = "com.google.android.youtube.tv"; }
         tilesId = devName;
@@ -725,6 +726,52 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         try {
             startActivity(new Intent().setClassName(this, "app.fling.GamepadActivity")
                     .putExtra("host", host).putExtra("port", 5555).putExtra("demo", demo));
+        } catch (Exception e) { showError(e.getMessage()); }
+    }
+
+    // ================================================================ the TV as the phone's speaker
+
+    private String speakerHost;
+    private boolean speakerGame;
+
+    /** Music and game sound of the phone on the TV (SpeakerService): what it does, music or games, then
+     *  the microphone permission (Android counts the capture as recording) and the system's consent. */
+    private void speakerAsk(String h) {
+        if (SpeakerService.running) { SpeakerService.stop(this); toast(L.t("Звук вернулся на телефон")); return; }
+        if (!SpeakerService.supported()) { showError(L.t("Нужен Android 10 или новее на телефоне.")); return; }
+        LinearLayout col = ui.col();
+        LinearLayout row = ui.row();
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout names = ui.col();
+        names.addView(ui.text(L.t("Без звука на телефоне"), 14, ui.fg, false));
+        names.addView(ui.text(L.t("Громкость музыки на телефоне — в ноль, пока играет ТВ. Если ТВ молчит, выключите."), 12, ui.fgA(0.55f), false));
+        row.addView(names, Ui.lpW(1));
+        final Ui.M3Switch mute = ui.new M3Switch(prefs.getBoolean("speaker_mute", true));
+        mute.onChange = () -> prefs.edit().putBoolean("speaker_mute", mute.on).apply();
+        row.addView(mute, Ui.lp(-2, -2));
+        col.addView(row, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 0));
+        Runnable music = () -> speakerStart(h, false), game = () -> speakerStart(h, true);
+        ui.ask(this, L.t("Звук телефона на ТВ"),
+                L.t("Музыка и игры с телефона зазвучат из телевизора. Звонки, уведомления и будильники останутся на телефоне. "
+                        + "Android спросит разрешение на запись или трансляцию — так он даёт доступ к звуку. "
+                        + "Видео на телефоне будет отставать от звука, а приложения, которые запрещают запись звука, на ТВ не слышны."),
+                col, new String[]{L.t("Музыка"), L.t("Игры — меньше задержка"), L.t("Отмена")}, new Runnable[]{music, game, null});
+    }
+
+    private void speakerStart(String h, boolean game) {
+        speakerHost = h;
+        speakerGame = game;
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_SPEAKER_MIC);
+            return;
+        }
+        askNotifications();
+        try {
+            android.media.projection.MediaProjectionManager mpm = getSystemService(android.media.projection.MediaProjectionManager.class);
+            Intent i = Build.VERSION.SDK_INT >= 34
+                    ? mpm.createScreenCaptureIntent(android.media.projection.MediaProjectionConfig.createConfigForDefaultDisplay())   // the whole phone, not one app
+                    : mpm.createScreenCaptureIntent();
+            startActivityForResult(i, REQ_SPEAKER);
         } catch (Exception e) { showError(e.getMessage()); }
     }
 
@@ -1804,6 +1851,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (!blocked && req == REQ_SPEAKER) {
+            if (res != RESULT_OK || data == null || speakerHost == null) { toast(L.t("Звук остался на телефоне")); return; }
+            try {
+                SpeakerService.start(this, speakerHost, speakerHost.equals(host) ? devName : null, res, data, speakerGame, prefs.getBoolean("speaker_mute", true));
+                toast(L.t("Подключаю звук к ТВ…"));
+            } catch (Exception e) { showError(e.getMessage()); }
+            return;
+        }
         if (blocked || req != REQ_FILES || res != RESULT_OK || data == null) return;
         ArrayList<Uri> uris = new ArrayList<>();
         if (data.getClipData() != null)
@@ -3357,6 +3412,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         if (blocked || req == REQ_NOTIFY) return;   // without it the playback controls just stay hidden
+        if (req == REQ_SPEAKER_MIC) {
+            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED && speakerHost != null) speakerStart(speakerHost, speakerGame);
+            else showError(L.t("Без доступа к записи звука Android не отдаёт звук музыки и игр."), micFix());
+            return;
+        }
         if (req == REQ_MIC && res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) dictation().start();
         else if (req == REQ_MIC) showError(L.t("Без доступа к микрофону голосовой ввод не работает."), micFix());
     }
@@ -5489,6 +5549,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 if (app != null) {
                     labels.add(L.f("Закрыть «%s»", appName(app)));
                     acts.add(() -> tvShell(h, "am force-stop " + app, L.f("«%s» закрыто", appName(app))));
+                }
+                if (SpeakerService.supported()) {                     // the phone's music and games through the TV (#4)
+                    labels.add(h.equals(SpeakerService.runningHost) ? L.t("Вернуть звук на телефон") : L.t("Звук телефона на ТВ"));
+                    acts.add(() -> speakerAsk(h));
                 }
                 labels.add(L.t("Очистить кэш приложений"));
                 acts.add(() -> clearTvCache(h, info.get("disk_free")));
