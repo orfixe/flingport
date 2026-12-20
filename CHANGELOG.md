@@ -32,6 +32,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - PC, Android: behind a VPN in TUN mode a TV or box that answers only ADB (port 5555) no longer shows as offline: the check now greets adbd with an ADB hello (it ignored the HTTP request). The hello never makes the TV ask "Allow debugging?".
 - PC: adding a TV by address no longer freezes the panel while the computer looks up its own addresses (a slow DNS made it hang for seconds).
 - PC: a damaged `atv_seen` in fling.json no longer puts TVs in the wrong group or breaks the TV list; it is read only as a list of addresses.
+- Android: when a speaker leaves the network while its speaker group still answers at its address, the TV chooser shows the group instead of keeping the speaker's old name and model.
 
 ### Fixed
 - macOS: Del while typing live on a Fire TV no longer counts as failed and stops after the first one.

@@ -15,11 +15,8 @@ import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
-import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashSet;
-import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -58,10 +55,9 @@ final class Discovery {
 
     private final ArrayDeque<NsdServiceInfo> queue = new ArrayDeque<>();
     private boolean resolving;
-    private final Map<String, Device> byHost = new LinkedHashMap<>();
-    private final Map<String, String> hostByService = new LinkedHashMap<>();
+    // the card of each address from the services there (a speaker and its group share one)
+    private final CastBook<Device> book = new CastBook<>(Discovery::same);
     private final Set<String> seen = new HashSet<>();               // services resolved in this search
-    private final Set<String> ownPort = new HashSet<>();            // services on the Cast port: a device itself, not a group
     private int search;                                             // a resolve from an older search doesn't count
     private final Runnable sweep = this::sweep;
 
@@ -124,18 +120,8 @@ final class Discovery {
         List<Device> snapshot;
         synchronized (this) {
             if (discovery == null) return;
-            boolean changed = false;
-            for (Iterator<Map.Entry<String, String>> it = hostByService.entrySet().iterator(); it.hasNext(); ) {
-                Map.Entry<String, String> e = it.next();
-                if (seen.contains(e.getKey())) continue;
-                it.remove();
-                ownPort.remove(e.getKey());
-                if (!hostByService.containsValue(e.getValue()) && byHost.remove(e.getValue()) != null) {
-                    Diag.log("mdns", "gone: " + e.getValue());
-                    changed = true;
-                }
-            }
-            if (!changed) return;
+            if (!book.sweep(seen)) return;
+            Diag.log("mdns", "sweep: " + book.cards().size() + " left");
             snapshot = sorted();
         }
         l.onDevices(snapshot);
@@ -210,42 +196,31 @@ final class Discovery {
             if (from != search) return;                       // started before stop(): another search's result
             String service = i.getServiceName();
             seen.add(service);
-            if (own) ownPort.add(service); else ownPort.remove(service);
-            Device prev = byHost.get(host);
-            String oldHost = hostByService.put(service, host);
-            if (oldHost != null && !oldHost.equals(host) && !hostByService.containsValue(oldHost))
-                byHost.remove(oldHost);                       // the TV got a new address
             // the group of the speaker at this address: the speaker's own card keeps its name
-            if (!own && prev != null && deviceAt(host, service)) return;
-            if (prev != null && prev.name.equals(name) && eq(prev.model, model) && eq(prev.id, id) && oldHost != null) return;
+            if (!book.found(service, host, own, new Device(name, host, model, id))) return;
             Diag.log("mdns", "found: " + name + (model == null ? "" : " (" + model + ")") + " " + host);
-            byHost.put(host, new Device(name, host, model, id));
             snapshot = sorted();
         }
         l.onDevices(snapshot);
     }
 
-    /** Another service than this one is a device of its own (Cast port) at this address. */
-    private boolean deviceAt(String host, String except) {
-        for (Map.Entry<String, String> e : hostByService.entrySet())
-            if (e.getValue().equals(host) && !e.getKey().equals(except) && ownPort.contains(e.getKey())) return true;
-        return false;
+    private static boolean same(Device a, Device b) {
+        return a.host.equals(b.host) && a.name.equals(b.name) && eq(a.model, b.model) && eq(a.id, b.id);
     }
 
     private void lost(String serviceName) {
         List<Device> snapshot;
         synchronized (this) {
-            String host = hostByService.remove(serviceName);
-            ownPort.remove(serviceName);
-            // a speaker group that ends leaves the speaker it answered at in the list
-            if (host == null || hostByService.containsValue(host) || byHost.remove(host) == null) return;
+            // a speaker group that ends leaves the speaker it answered at in the list; a speaker
+            // that goes while its group still answers there leaves the group's card
+            if (!book.lost(serviceName)) return;
             snapshot = sorted();
         }
         l.onDevices(snapshot);
     }
 
     private List<Device> sorted() {
-        List<Device> list = new ArrayList<>(byHost.values());
+        List<Device> list = book.cards();
         list.sort(Comparator.comparing(d -> d.name.toLowerCase()));
         return list;
     }
