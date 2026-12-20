@@ -17,7 +17,9 @@ STAGE="$(mktemp -d)"; trap 'rm -rf "$STAGE"' EXIT
 P="$STAGE/fling-$VER"
 mkdir -p "$P/desktop" "$P/linux"
 cp "$REPO"/desktop/*.py "$P/desktop/"
-python3 "$REPO/tools/strip_comments.py" "$P"/desktop/*.py     # people get the code without the notes
+PY=; for c in python3 python py; do "$c" -c "" >/dev/null 2>&1 && { PY=$c; break; }; done   # Windows: python3 is a Store stub
+[ -n "$PY" ] || { echo "make-run.sh: no Python found" >&2; exit 1; }
+"$PY" "$REPO/tools/strip_comments.py" "$P"/desktop/*.py     # people get the code without the notes
 cp -r "$REPO/desktop/mm"      "$P/desktop/"                 # the widgets' page and the bundled widgets
 cp "$REPO/android/assets/tv-icons.dex" "$P/desktop/"        # names and icons of the TV's apps (the tiles)
 cp "$REPO/android/assets/tv-agent.apk" "$P/desktop/"        # Fling Agent (app.fling.tv) for the TV
