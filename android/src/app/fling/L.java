@@ -809,6 +809,18 @@ final class L {
         e("Только в тёмной теме.", "Dark theme only.");
         e("Аналоговый пульт", "Analog remote");
         e("Круг вместо кнопок-стрелок.", "A circle instead of the arrow keys.");
+        // Settings → the remote keys' look (the same words as the desktop app)
+        e("Кнопки пульта", "Remote keys");
+        e("Стиль", "Style");
+        e("Форма", "Shape");
+        e("Тональные", "Tonal");
+        e("Залитые", "Filled");
+        e("Контур", "Outline");
+        e("Без фона", "No fill");
+        e("Круг", "Round");
+        e("Скруглённые", "Rounded");
+        e("Квадрат", "Square");
+        e("Так будут выглядеть кнопки пульта", "How the remote's keys will look");
         e("Край круга или наклон — стрелки. Центр: касание — OK, удержание — «Назад».", "The edge or a lean is an arrow. The middle: tap for OK, hold for Back.");
         e("Нажмите у края круга или ведите палец: стрелка в ту сторону, чем дальше — тем чаще. В центре касание — OK, удержание — «Назад». Кнопки возвращаются в Настройках.",
                 "Press near the edge or drag: an arrow that way, further means faster repeats. In the middle a tap is OK, a hold is Back. Settings bring the keys back.");
