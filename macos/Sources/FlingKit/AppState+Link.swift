@@ -155,7 +155,8 @@ extension AppState {
     /// else the remote.
     private func liveKey(_ code: Int32) async -> Bool {
         if isFireTVSelected, let hub = netTV, let tv = selectedNetTV {
-            return ((try? await hub.media.key(tv, code)) ?? NetTVText.noAnswer) == nil
+            // nil: the key went; a message or a throw: it didn't (`?? noAnswer` made it never nil)
+            do { return try await hub.media.key(tv, code) == nil } catch { return false }
         }
         if !tvPaired, !isSamsungSelected, !isNetTVSelected, let adbEditKey, await adbEditKey(code) { return true }
         return await pressTVKey(code)
