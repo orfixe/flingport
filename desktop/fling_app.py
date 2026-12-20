@@ -2878,27 +2878,16 @@ class State(QObject):
     TALK_S = 2.0                                     # how long a tunnelled TV has to say something
 
     @staticmethod
-    def adb_hello() -> bytes:
-        """An ADB CNXN packet ("host::"): adbd answers it with AUTH (or CNXN / STLS) and says
-        nothing to HTTP. Only the RSA key that may follow makes the TV ask "Allow debugging?":
-        this alone never does. The checksum is the byte sum: adbd checks it on the first packet."""
-        import struct
-        data = b"host::\0"
-        cnxn = 0x4E584E43
-        return struct.pack("<6I", cnxn, 0x01000000, 256 * 1024, len(data), sum(data),
-                           cnxn ^ 0xFFFFFFFF) + data
-
-    @staticmethod
     def _talk_back(conns, port_of, wait=None):
         """The ports whose TV said something back to a small request: an HTTP port answers a
         GET, a TLS one answers it with an alert, adbd (5555) answers an ADB hello. Behind a VPN's
         TUN a connection alone proves nothing (fling_nettv.tunnelled); an off TV says nothing,
-        and the tunnel only closes."""
+        and the tunnel only closes. What is sent: fling_nettv.hello."""
         import select
         heard, waiting = set(), []
         for c in conns:
             try:
-                c.send(State.adb_hello() if port_of[c] == 5555 else b"GET / HTTP/1.0\r\n\r\n")
+                c.send(SV.NT.hello(port_of[c]))
                 waiting.append(c)
             except OSError:
                 pass
@@ -3085,7 +3074,7 @@ class State(QObject):
             own = dict(own, kind="samsung") if own else SV.NT.identify(ip)   # … or an LG, Roku, Philips, Panasonic, Kodi, DLNA
             if own:
                 return dict(own, manual=True)
-            if tun and not SV.NT.talks_back(ip, (8009, 8008, 6466)):
+            if tun and not SV.NT.talks_back(ip, (8009, 8008, 6466, 5555)):   # a box with ADB only too
                 raise vpn
             # Cast (8009), or only the Android TV remote (6466) / ADB (5555): a box without Cast
             # built in is still driven by the remote, and was refused as "port 8009 closed"

@@ -595,10 +595,30 @@ def tunnelled(ip: str, route=route_source, mine=local_ipv4) -> bool:
     return any(a.startswith(net) for a in mine())
 
 
+ADB_PORT = 5555
+
+
+def adb_hello() -> bytes:
+    """An ADB CNXN packet ("host::"): adbd answers it with AUTH (or CNXN / STLS) and says
+    nothing to HTTP. Only the RSA key that may follow makes the TV ask "Allow debugging?":
+    this alone never does. The checksum is the byte sum: adbd checks it on the first packet."""
+    import struct
+    data = b"host::\0"
+    cnxn = 0x4E584E43
+    return struct.pack("<6I", cnxn, 0x01000000, 256 * 1024, len(data), sum(data),
+                       cnxn ^ 0xFFFFFFFF) + data
+
+
+def hello(port: int) -> bytes:
+    """What makes the device on `port` say something: a GET (an HTTP port answers it, a TLS one
+    sends an alert), an ADB hello to adbd."""
+    return adb_hello() if port == ADB_PORT else b"GET / HTTP/1.0\r\n\r\n"
+
+
 def talks_back(ip: str, ports, timeout: float = 2.0, wait: float = 2.0) -> bool:
-    """Does the device at `ip` say anything back on one of `ports` to a small HTTP request (an
-    HTTP port answers it, a TLS one sends an alert)? Behind a VPN's TUN a connection alone proves
-    nothing (tunnelled): an address with nothing behind it says nothing, the tunnel only closes."""
+    """Does the device at `ip` say anything back on one of `ports` to a small request (hello)?
+    Behind a VPN's TUN a connection alone proves nothing (tunnelled): an address with nothing
+    behind it says nothing, the tunnel only closes."""
     import select
     conns, end = [], None
     try:
@@ -609,7 +629,7 @@ def talks_back(ip: str, ports, timeout: float = 2.0, wait: float = 2.0) -> bool:
                 continue
             conns.append(c)
             try:
-                c.sendall(b"GET / HTTP/1.0\r\n\r\n")
+                c.sendall(hello(port))
             except OSError:
                 conns.remove(c)
                 c.close()
