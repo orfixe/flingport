@@ -7,7 +7,7 @@
     ["YouTube", "com.google.android.youtube.tv"], ["Netflix", "com.netflix.ninja"],
     ["Prime Video", "com.amazon.amazonvideo.livingroom"], ["VLC", "org.videolan.vlc"]].map(([name, pkg]) => ({ name, pkg }));
   const status = {
-    ok: true, catt: true, panel: "idle", volume: 40, cast_volume: false,
+    ok: true, catt: true, panel: "idle", volume: 40, cast_volume: true,   // the Cast slider: as with no paired remote
     device: { name: "Living room", ip: "192.0.2.20" },
     devices: [{ name: "Living room", ip: "192.0.2.20" }, { name: "Bedroom", ip: "100.64.0.21" }],
     remote: { paired: true, ready: true, on: true, app: "YouTube", pkg: "com.google.android.youtube.tv" },
