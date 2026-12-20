@@ -108,7 +108,7 @@ Exec $Py -m PyInstaller --noconfirm --clean --windowed --name Fling `
   --hidden-import fling_typing --hidden-import fling_tvaudio --hidden-import fling_fastkeys `
   --add-binary "$Loader;." --add-data "$(Join-Path $D 'mm');mm" `
   --hidden-import fling_widgets --hidden-import fling_widgetui --hidden-import fling_widgetnet --hidden-import fling_webview2 `
-  --hidden-import fling_tvicons --hidden-import fling_tvtweaks --hidden-import fling_nettv --hidden-import fling_live `
+  --hidden-import fling_tvicons --hidden-import fling_portalkeys --hidden-import fling_tvtweaks --hidden-import fling_nettv --hidden-import fling_live `
   (Join-Path $D 'fling_app.py')
 
 Write-Host '==> extensions' -ForegroundColor Cyan

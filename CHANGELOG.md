@@ -10,6 +10,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added
+- Linux: the panel's ⋯ menu has the system-wide TV keys of Windows — remote keys in any app (Ctrl+Alt+Shift with arrows, Enter, Backspace, Home, Page Up/Down, Space, End), the keyboard's media keys and its volume keys — through the desktop's GlobalShortcuts portal (KDE Plasma 6, GNOME 48+). All three are off out of the box; the desktop may ask first and lets you change the keys in its settings; held arrows and volume repeat. Without the portal (or PyGObject) the items are not shown. Tested against a mock portal only.
+
 ## [0.13.2] - 2026-12-21
 
 ### Added
