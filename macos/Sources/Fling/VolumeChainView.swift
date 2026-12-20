@@ -125,11 +125,7 @@ struct VolumeChainView: View {
     /// the same loudness, one slider from now on, never louder on the way.
     private func evenOut(main: AudioChain.Hop, box: AudioChain.Hop, _ plan: VolumeEvenOut.Plan) {
         evening = true
-        state.setVolume(of: main, to: plan.main)
-        Task { @MainActor in
-            try? await Task.sleep(for: VolumeEvenOut.boxDelay)
-            state.setVolume(of: box, to: plan.box)
-        }
+        Task { @MainActor in await state.evenOut(main: main, box: box, plan) }   // the box only if still chosen
     }
 
     /// A TV behind the box whose level is only read ("Samsung TV: 8"), and "Allow control…"
