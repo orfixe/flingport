@@ -125,7 +125,11 @@ struct RemoteView: View {
     private var keysCaptured: Bool { capture.on && !typeFocused }
     /// Badge shows while the keyboard is captured, and always when capture is off
     /// (so it can be turned back on).
-    private var showBadge: Bool { !typeFocused && (capture.on || !capture.enabled) }
+    /// Not while the pairing code is asked for: the keys go into its field, not to the TV (PC c07e9f9).
+    private var showBadge: Bool {
+        !typeFocused && state.tvPairing != .waitingForPIN && state.tvPairing != .verifying
+            && (capture.on || !capture.enabled)
+    }
 
     /// Quiet switch for the Mac keyboard → TV capture: a small grey "⌨ esc"
     /// beside the power key (click = off), "⌨ off" when it's off (click = on).
