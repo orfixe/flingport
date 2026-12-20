@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Flingport: cast current tab
+Exec=flingport cast-tab
+Icon=flingport
+NoDisplay=true

@@ -10,11 +10,26 @@
 #   fling quit       exit
 #   fling help       how-to-use guide
 #   fling tui ...    terminal controller (fling-tui)
-APP="$HOME/.local/share/fling/fling_app.py"
-PY="$HOME/.local/share/fling/venv/bin/python"
+#
+# linux/install.sh puts this in ~/.local/bin with the app in ~/.local/share/fling. A system package or
+# an AppImage starts it with FLING_APP_DIR / FLING_PYTHON pointing at its own copy, and FLING_LAUNCHER
+# at the command the user runs (/usr/bin/flingport, the .AppImage): Flingport runs that again to
+# restart itself and writes it into its login entry.
+APP_DIR="${FLING_APP_DIR:-$HOME/.local/share/fling}"
+APP="$APP_DIR/fling_app.py"
+PY="${FLING_PYTHON:-$HOME/.local/share/fling/venv/bin/python}"
+SELF="$(readlink -f "$0")"
+if [[ -n ${FLING_APP_DIR:-} ]]; then export FLING_LAUNCHER="${FLING_LAUNCHER:-$SELF}"
+else export FLING_LAUNCHER="$SELF"; fi          # the ~/.local install: this script itself
 case "${1:-}" in
-  tui) shift; exec "$HOME/.local/bin/fling-tui" "$@" ;;
-  -h|--help) sed -n "s/^#   fling/fling/p" "$0"; exit ;;
+  tui) shift
+       tui="$(dirname "$SELF")/fling-tui"; [[ -x $tui ]] || tui="$HOME/.local/bin/fling-tui"
+       exec "$tui" "$@" ;;
+  -h|--help) sed -n "s/^#   fling/fling/p" "$SELF"; exit ;;
 esac
+LOG="$HOME/.cache/fling"          # the app's own log folder (fling_platform.CACHE)
+mkdir -p "$LOG"
+# FLING_FOREGROUND (the AppImage): Python stays this process, the image is unmounted when it ends
+[[ -n ${FLING_FOREGROUND:-} ]] && exec "$PY" "$APP" "${1:-show}" "${@:2}" >>"$LOG/app.log" 2>&1
 # first instance stays in background; later calls just pass the command on
-exec setsid -f "$PY" "$APP" "${1:-show}" "${@:2}" >>"$HOME/.cache/fling/app.log" 2>&1
+exec setsid -f "$PY" "$APP" "${1:-show}" "${@:2}" >>"$LOG/app.log" 2>&1

@@ -1,0 +1,20 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2026 orfixe and the Fling port contributors
+# The AppImage's entry: Flingport's launcher (linux/fling) with the app and the Python inside the
+# image. FLING_LAUNCHER is the .AppImage file itself ($APPIMAGE, set by the AppImage runtime): Flingport
+# runs it again to restart and writes it into its login entry. FLING_FOREGROUND: the image stays
+# mounted only while this process runs, so Python must not be detached from it.
+HERE="$(dirname "$(readlink -f "$0")")"
+export FLING_APP_DIR="$HERE/usr/share/flingport/app"
+export FLING_PYTHON="$HERE/usr/python/bin/python3"
+export FLING_LAUNCHER="${APPIMAGE:-$HERE/AppRun}"
+export FLING_FOREGROUND=1
+export CATT="$HERE/usr/python/bin/catt"
+# the bundled Python (python-build-standalone) with the system's certificates
+if [ -z "${SSL_CERT_FILE:-}" ]; then
+    for f in /etc/ssl/certs/ca-certificates.crt /etc/pki/tls/certs/ca-bundle.crt /etc/ssl/ca-bundle.pem /etc/ssl/cert.pem; do
+        [ -f "$f" ] && { export SSL_CERT_FILE="$f"; break; }
+    done
+fi
+exec "$HERE/usr/bin/fling" "$@"

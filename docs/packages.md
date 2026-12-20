@@ -6,8 +6,8 @@ store or package index is a deliberate, manual step. The licence side of each fo
 [packaging-licenses.md](packaging-licenses.md).
 
 Every package below reuses the files of a GitHub release as they are — the ones `windows/release.ps1`
-signed in `SHA256SUMS.txt` — so a package never carries a build of its own (F-Droid is the one
-exception: it builds from source).
+signed in `SHA256SUMS.txt` — so a package never carries a build of its own (F-Droid and the Linux packages are the
+exceptions: they build from the source tag).
 
 | Format | Status | In the repository | Uses the release file |
 |---|---|---|---|
@@ -18,6 +18,9 @@ exception: it builds from source).
 | **Chrome Web Store / Edge Add-ons / Firefox AMO** | ready to upload | — | `flingport-chrome-<v>.zip`, `flingport-firefox-<v>.zip` |
 | Google Play | existing (flavour `play`) | `android/flavors/play` | `Fling-play.aab` |
 | Docker / GHCR | existing (`docker.yml`) | `linux/Dockerfile` | — |
+| **Linux .deb** | recipe, needs a first real build | `linux/deb/` | builds from the tag |
+| **Linux AppImage** | recipe, needs a first real build | `linux/make-appimage.sh`, `linux/appimage/` | builds from the tag |
+| **AUR** | draft PKGBUILD | `linux/aur/PKGBUILD` | builds from the tag |
 
 ## Filling in the manifests
 
@@ -133,6 +136,98 @@ To publish: build locally with `fdroid build -v -l app.fling` in a checkout of
 `dist/packages/fdroid/`, fix what fails, then open a merge request there. Until the two caveats are
 solved, IzzyOnDroid is the simpler Android store.
 
+## Linux packages (.deb, AppImage, AUR)
+
+The app no longer assumes `linux/install.sh`'s `~/.local` layout. Every launcher exports
+`FLING_LAUNCHER` — its own path: `~/.local/bin/fling`, `/usr/bin/flingport`, or the `.AppImage` file
+(`$APPIMAGE`) — and Flingport runs that command to restart itself and writes it into its login entry
+(`~/.config/autostart/fling.desktop`). Without the variable it falls back to `~/.local/bin/fling` for
+install.sh's copy and to `python fling_app.py` otherwise; a login entry whose program is gone (the
+AppImage moved, the package removed and installed as an AppImage) is rewritten at the next start.
+`linux/fling` takes `FLING_APP_DIR`, `FLING_PYTHON` and `FLING_FOREGROUND` from the package's wrapper.
+
+All three use the same files: `linux/stage-app.sh DIR` collects what the `.run` ships (`desktop/*.py`
+without comments, `bt_remote.py`, `mm/`, `tv-icons.dex`, `tv-agent.apk`, the launchers, the notices)
+plus `linux/flingport.desktop`, `flingport-cast-tab.desktop`, the icons and the AppStream file
+`linux/io.github.orfixe.flingport.metainfo.xml`. The packages' command is `flingport` (the `.run` keeps
+`fling`); both can be installed side by side, they share settings (`~/.config/fling.json`) and data.
+
+Build them on Linux from a Linux checkout (a Windows checkout has CRLF scripts).
+
+What comes from where:
+
+| | Python | PyQt6, lz4 | catt, androidtvremote2, pyytlounge (+ their dependencies) | dbus, gi |
+|---|---|---|---|---|
+| .deb | the distribution's `python3` | Debian packages (Depends) | venv in `/opt/flingport/venv` | Recommends |
+| AppImage | bundled (python-build-standalone) | bundled wheels from PyPI | bundled | system only, optional |
+| AUR | Arch's `python` | Arch packages | venv in `/opt/flingport/venv` | optdepends |
+
+catt, androidtvremote2 and pyytlounge are not in Debian or Fedora, hence the venv. adb and scrcpy are
+never bundled: the system's are used, or Flingport downloads the official builds as it does today.
+
+### .deb
+
+`linux/deb/build-deb.sh [OUT_DIR]` → `dist/flingport_<v>-1_<arch>.deb`:
+`/opt/flingport/{app,bin,venv}`, `/usr/bin/flingport` (`linux/deb/flingport`), the two `.desktop`
+entries, hicolor icons (64, 128), metainfo, `/usr/share/doc/flingport/{copyright,changelog.gz,…}`.
+The venv is created inside the package tree with `--system-site-packages`, everything in
+`linux/requirements.txt` + catt is installed into it (`--reinstall` / `--ignore-installed`, so nothing
+is borrowed from the build machine), then every path to the build folder is rewritten to
+`/opt/flingport/venv` and the build stops if any is left. No `.pyc` in the package: `postinst` compiles
+them, `prerm` removes them. The venv holds compiled modules for one python3 version, so the package
+`Depends: python3 (>= X.Y), python3 (<< X.Y+1)` — build one per distribution release:
+
+```sh
+docker run --rm -v "$PWD":/src -w /src debian:13 sh -c \
+  'apt-get update && apt-get install -y python3 python3-venv dpkg-dev && linux/deb/build-deb.sh'
+docker run --rm -v "$PWD":/src -w /src ubuntu:24.04 sh -c '…same…'
+```
+
+Check before publishing: `lintian dist/flingport_*.deb` (expect warnings about the bundled venv and
+`/opt`), install it on a clean VM (`sudo apt install ./flingport_….deb`), start from the menu, switch
+the theme (restart), turn on "start at login", log out and in. Publish: attach the `.deb` to the GitHub
+release and add it to `SHA256SUMS.txt` before signing. A real apt repository (and Ubuntu PPAs, which
+build from source and can't download from PyPI) is a later step.
+
+### AppImage
+
+`linux/make-appimage.sh [OUT_DIR]` → `dist/Flingport-<v>-<arch>.AppImage` (+ `.zsync`). Needs `uv`
+and network; fetches appimagetool (continuous) unless `APPIMAGETOOL=` or `appimagetool` on PATH;
+`NO_APPIMAGETOOL=1` stops at `dist/Flingport.AppDir` to try it (`dist/Flingport.AppDir/AppRun`).
+Steps: `uv python install` a python-build-standalone CPython ($PYVER, default 3.13) into
+`usr/python` (tests, Tk, IDLE, headers removed), `uv pip install` the requirements + catt + PyQt6 + lz4
+into it, catt's `#!` line made relative, the staged app into `usr/share/flingport/app`, everything
+precompiled. `AppRun` sets `FLING_LAUNCHER=$APPIMAGE` and keeps Python in the foreground
+(`FLING_FOREGROUND`), because the image is unmounted when its first process exits — the launcher's
+usual `setsid -f` would pull the files away from the running app. It also points the bundled Python
+at the system's CA bundle (`SSL_CERT_FILE`, only when unset).
+
+Build it in a container on the oldest base it should run on (PyQt6-Qt6 wheels need glibc 2.28+, recent
+ones 2.35+), e.g. `ubuntu:22.04` with `curl` and uv. The image needs from the system: the graphics
+libraries Qt loads (libEGL, libGL, libxkbcommon, libxcb-cursor0, fontconfig) and, optionally, dbus /
+gi for KDE notifications and the Bluetooth remote. Test on a clean VM of another distribution
+(Fedora, openSUSE), then attach the `.AppImage` and `.zsync` to the release (and `SHA256SUMS.txt`).
+The update information points at `gh-releases-zsync|orfixe|flingport|latest|…`, so AppImageUpdate /
+Gear Lever can update it. Flingport's own update check keeps only announcing new versions on Linux.
+
+### AUR
+
+`linux/aur/PKGBUILD` (draft) builds the tag's source archive into the same `/opt/flingport` layout,
+with Arch's `python-pyqt6` / `python-lz4` and a venv for the rest. To publish: create the AUR
+repository `flingport` (`git clone ssh://aur@aur.archlinux.org/flingport.git`), copy the PKGBUILD,
+set `pkgver`, `updpkgsums`, build in a clean chroot (`extra-x86_64-build` from devtools), `namcap`,
+`makepkg --printsrcinfo > .SRCINFO`, commit both, push. Two things AUR reviewers may raise: build()
+downloads from PyPI (the stricter way is depending on AUR packages for catt / androidtvremote2 /
+pyytlounge where they exist), and the venv must be rebuilt (pkgrel bump) when Arch's python moves to a
+new minor version.
+
+### Still not done for Linux
+
+Flatpak (Flathub wants every Python dependency as a module source, host networking for mDNS, BlueZ
+D-Bus, the Firefox profile and KDE shortcut config — reviewed closely), Snap, .rpm (the .deb recipe
+ports to a spec file the same way: /opt/flingport + venv + Requires on python3-pyqt6), and none of the
+recipes above has been built for real yet.
+
 ## Browser stores
 
 The extension zips of every release are store-ready (Manifest V3; Firefox 128+ with its gecko id).
@@ -154,5 +249,5 @@ The extension zips of every release are store-ready (Manifest V3; Firefox 128+ w
 | **Chocolatey** | Legally fine, but it duplicates winget, every version goes through human moderation, and Chocolatey runs elevated while the setup is per-user (it would install into the admin's profile when that is another account). Worth it only if users ask. |
 | **Microsoft Store** | Needs an Authenticode-signed installer (EXE/MSI submission) or an MSIX package; Flingport has no code-signing certificate. |
 | **homebrew/cask** (main repo), **Mac App Store** | Homebrew's main repository and Apple require a Developer ID signature and notarization; the App Store also requires the sandbox, which rules out running adb, scrcpy and catt. |
-| **Linux: .deb, .rpm, AUR, AppImage, Flatpak, Snap** | No licence problem — everything involved is free software. Technical: the Linux app assumes the per-user install of `linux/install.sh` — it restarts itself and writes its autostart entry as `~/.local/bin/fling` (`fling_platform.py`), keeps catt in `~/.local/share/fling/venv`, and its Python dependencies catt, pychromecast, androidtvremote2 and pyytlounge are not in Debian/Fedora repositories. A system package needs those paths made configurable first (app code); Flatpak also needs host networking for mDNS, D-Bus access to BlueZ, read access to the Firefox profile and KDE's shortcut settings, which Flathub reviews closely. The `.run` and the Docker image cover Linux meanwhile. |
+| **Linux: Flatpak, Snap, .rpm** | No licence problem — everything involved is free software. Flatpak needs host networking for mDNS, D-Bus access to BlueZ, read access to the Firefox profile and KDE's shortcut settings, and every Python dependency as a module source, which Flathub reviews closely; Snap has similar confinement questions; .rpm would follow the .deb recipe. The .deb, AppImage and AUR recipes are above. |
 | **Any channel that would ship Google's platform-tools elsewhere** | See packaging-licenses.md, problem 1: Flingport downloads them from Google for the user instead. |

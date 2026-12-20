@@ -1,0 +1,9 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# The package ships no .pyc (they would carry the build folder's paths): compile them once here,
+# /opt/flingport is not writable for the user who runs Flingport.
+set -e
+if [ "$1" = configure ] && [ -x /opt/flingport/venv/bin/python ]; then
+    /opt/flingport/venv/bin/python -m compileall -q -j 0 /opt/flingport/app /opt/flingport/venv/lib >/dev/null 2>&1 || true
+fi
+exit 0
