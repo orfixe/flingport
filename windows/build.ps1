@@ -7,6 +7,11 @@
   Also builds fling-guard.exe (guard\, Rust) and writes fling.manifest, the list of every
   file with its SHA-256. -Sign signs that list with the release key (asks for its
   password); only a signed list turns the guard's protection on.
+  licenses\ gets the licence file of every bundled Python package (tools\collect_licenses.py).
+
+.PARAMETER NoPlatformTools
+  Leave Google's Android platform-tools (adb) out of the build: their licence does not allow
+  passing them on (docs/packaging-licenses.md). Flingport downloads them from Google when needed.
 
 .PARAMETER Sign
   Sign fling.manifest with fling-sign (the key stays on the maintainer's machine).
@@ -22,7 +27,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-param([switch]$Sign, [switch]$Official)
+param([switch]$Sign, [switch]$Official, [switch]$NoPlatformTools)
 # Windows PowerShell 5.1 started from PowerShell 7 inherits its PSModulePath and then loads PS 7's
 # Microsoft.PowerShell.Archive (Expand-Archive fails: no ExtractToDirectory overload): keep 5.1's own.
 if ($PSVersionTable.PSVersion.Major -lt 6) {
@@ -112,7 +117,13 @@ Exec $Py (Join-Path $Repo 'extension\build.py')
 Write-Host '==> adb' -ForegroundColor Cyan
 $Out = Join-Path $Work 'out\Fling'
 $Adb = Join-Path $Out 'platform-tools\adb.exe'
-if (-not (Test-Path $Adb)) {
+if ($NoPlatformTools) {
+  # Google's platform-tools come under the Android SDK License, which does not allow passing
+  # them on (docs/packaging-licenses.md): this build leaves them out, and Tools / Connection
+  # downloads them from Google for the user the first time ADB is needed.
+  Remove-Item (Join-Path $Out 'platform-tools') -Recurse -Force -ErrorAction SilentlyContinue
+  Write-Host '    left out (-NoPlatformTools): Flingport downloads them from Google when needed' -ForegroundColor Yellow
+} elseif (-not (Test-Path $Adb)) {
   # kept between builds (refreshed weekly) and retried: a moment without network must not stop a release
   $zipAdb = Join-Path $Work 'platform-tools.zip'
   if (-not (Test-Path $zipAdb) -or (Get-Item $zipAdb).LastWriteTime -lt (Get-Date).AddDays(-7)) {
@@ -131,6 +142,13 @@ if (-not (Test-Path $Adb)) {
     }
   }
   Expand-Archive $zipAdb -DestinationPath $Out -Force
+}
+if (-not $NoPlatformTools) {
+  # Flingport runs adb alone: the rest of the zip (fastboot, mke2fs and make_f2fs under GPL-2.0,
+  # sqlite3, etc1tool, hprof-conv) stays out of the setup, and with it a GPL source obligation
+  $keep = 'adb.exe', 'AdbWinApi.dll', 'AdbWinUsbApi.dll', 'NOTICE.txt', 'source.properties'
+  Get-ChildItem (Join-Path $Out 'platform-tools') | Where-Object { $keep -notcontains $_.Name } |
+    Remove-Item -Recurse -Force
 }
 
 # scrcpy (TV screen + mouse) ships inside, so the first "TV screen" needs no download.
@@ -197,6 +215,10 @@ Copy-Item (Join-Path $PSScriptRoot 'install-extension.ps1') $Out -Force
 foreach ($n in 'LICENSE', 'NOTICE', 'CREDITS.md', 'THIRD-PARTY-NOTICES.md') {
   Copy-Item (Join-Path $Repo $n) (Join-Path $Out $n) -Force
 }
+# PyInstaller keeps the licence files of only a few packages: licenses\ gets every bundled
+# package's own (PyQt6 GPL-3.0, Qt LGPL-3.0, zeroconf LGPL-2.1, certifi MPL-2.0, ...) and Python's
+Write-Host '==> licences' -ForegroundColor Cyan
+Exec $Py (Join-Path $Repo 'tools\collect_licenses.py') (Join-Path $Out 'licenses')
 Copy-Item (Join-Path $Repo 'extension\dist\*.zip') $Dist -Force
 
 # `fling` command (on PATH when the setup task is ticked) is part of the signed list

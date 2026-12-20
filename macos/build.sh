@@ -73,6 +73,11 @@ python3 "$EXT_OUT/build.py" chrome firefox >/dev/null
     cp -R "$ROOT/widgets/mm-runtime/$part" "$APP/Contents/Resources/widgets/"
   done
   cp -R "$ROOT/desktop/mm/modules/." "$APP/Contents/Resources/widgets/modules/"
+  # authorship and licences travel with the program, as in the Windows and Linux builds:
+  # the port's MIT licence, the original Fling's Boost licence and the third-party notices
+  mkdir -p "$APP/Contents/Resources/licenses"
+  cp "$ROOT/LICENSE" "$ROOT/NOTICE" "$ROOT/CREDITS.md" "$ROOT/THIRD-PARTY-NOTICES.md" \
+     "$ROOT/macos/LICENSE-fling.txt" "$APP/Contents/Resources/licenses/"
   # Hardened runtime (macOS guard): no code injection through DYLD_* variables, no
   # unsigned libraries, no debugger attach. The entitlements re-allow the microphone
   # (voice search) and Apple Events (browser tab) under it.
