@@ -9895,10 +9895,14 @@ class Panel(QWidget):
         The TV goes down first and the box up after, so the room is never louder on the way."""
         s = self.state
         boxv = s.tva.box_volume()
-        if not boxv or not s.tva.active():
-            return
+        if not boxv or not s.tva.active() or s.tva.box_want is not None:
+            return                                  # one at a time: a second press lowered the TV again
         lvl, top = int(boxv["level"]), int(boxv["max"]) or 15
+        if lvl >= top:
+            return
         tv_now = s.tva.want if s.tva.want is not None else int(s.tva.volume()["level"])
+        s.tva.box_want = top                        # the note goes at once, not after the box's next read
+        self.vol_note.hide()
         s.tva.set_level(max(0, round(tv_now * lvl / top)))
         QTimer.singleShot(1500, lambda: s.tva.set_box(top))
 
@@ -10134,8 +10138,9 @@ class Panel(QWidget):
         self.r_vol.caption(None)
         self.r_vol_box.caption(None)
         note, even = "", False
-        if both and int(boxv["level"]) < int(boxv["max"]):
-            note, even = f"Приставка: {int(boxv['level'])} из {int(boxv['max'])} — звук тише", True
+        box_lvl = s.tva.box_want if s.tva.box_want is not None else int(boxv["level"]) if boxv else 0
+        if both and box_lvl < int(boxv["max"]):
+            note, even = f"Приставка: {box_lvl} из {int(boxv['max'])} — звук тише", True
         elif box_only and s.tva.tv() is not None and s.tva.mode() == "net":
             note = "ТВ не отвечает — ползунок меняет громкость приставки"
         self.vol_note_text.setText(note)
