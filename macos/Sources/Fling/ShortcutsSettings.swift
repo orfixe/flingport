@@ -11,6 +11,7 @@ import FlingKit
 /// says why instead of doing nothing.
 struct ShortcutsSettings: View {
     @ObservedObject private var center = HotkeyCenter.shared
+    @ObservedObject private var mediaKeys = MediaKeyTap.shared
     @State private var recording: String?
     @State private var problems: [String: String] = [:]
     @State private var monitor: Any?
@@ -33,12 +34,35 @@ struct ShortcutsSettings: View {
                     Text(GlobalHotkey.label).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
                 }
             }
+            mediaKeysSection
             Section {
                 ForEach(list) { a in row(a) }
             }
         }
         .formStyle(.grouped)
         .onDisappear { stop() }
+    }
+
+    /// The Mac's media and volume keys on the TV (MediaKeyTap): off out of the box.
+    private var mediaKeysSection: some View {
+        Section {
+            Toggle(tr("The Mac's media and volume keys control the TV"),
+                   isOn: Binding(get: { mediaKeys.enabled }, set: { mediaKeys.setEnabled($0) }))
+            Text(tr("Play/pause, previous, next, volume and mute go to the chosen TV instead of the Mac. With no TV chosen, or with ⌘ ⌥ ⌃ or ⇧ held, they work on the Mac as before."))
+                .font(.system(size: 11)).foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
+            if mediaKeys.enabled && !mediaKeys.trusted {
+                HStack {
+                    Text(tr("Needs Accessibility access to take the keys from the Mac."))
+                        .font(.system(size: 11)).foregroundStyle(.orange)
+                    Spacer()
+                    Button(tr("Allow…")) { ShortcutAccess.request() }
+                }
+            } else if mediaKeys.enabled && !mediaKeys.active {
+                Text(tr("macOS did not let Flingport take the keys. Switch the setting off and on again."))
+                    .font(.system(size: 11)).foregroundStyle(.orange)
+            }
+        }
     }
 
     /// The bridge's own words for its actions (the same as the PC's, and /v1/actions'): the

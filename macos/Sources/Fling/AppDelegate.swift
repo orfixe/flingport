@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         controller = StatusItemController(state: state)
         shortcuts = GlobalShortcuts(state: state)
         HotkeyCenter.shared.apply()          // port: Settings → Shortcuts (HotkeyCenter.swift)
+        MediaKeyTap.shared.start()           // port: the Mac's media keys on the TV, when switched on (MediaKeyTap.swift)
         // Port: extension bridge, ⌃⌥⌘C, file queue, notifications, Settings (PortServices.swift)
         PortServices.shared.start(state: state)
         ADBGlue.install(state: state)       // port: ADB (ADBView.swift)
