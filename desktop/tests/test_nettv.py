@@ -1343,5 +1343,54 @@ class Emulators(_QtCase):
         r.play("http://192.0.2.5:8080/a.mp4", "A", "video/mp4")          # playback is not behind the code
 
 
+class Tunnelled(unittest.TestCase):
+    """A VPN in TUN mode answers every connection (and ping) itself: an off TV looked online."""
+    MINE = staticmethod(lambda: ["198.18.0.1", "192.168.50.248", "172.20.0.1"])
+
+    def test_the_home_network_through_a_tun_is_tunnelled(self):
+        self.assertTrue(NT.tunnelled("192.168.50.121", route=lambda ip: "198.18.0.1", mine=self.MINE))
+
+    def test_the_card_route_is_not(self):
+        self.assertFalse(NT.tunnelled("192.168.50.121", route=lambda ip: "192.168.50.248", mine=self.MINE))
+
+    def test_a_tv_on_another_network_is_not(self):
+        # Tailscale, a gateway: no address of ours there, the route decides
+        self.assertFalse(NT.tunnelled("100.101.5.7", route=lambda ip: "100.64.0.2", mine=self.MINE))
+        self.assertFalse(NT.tunnelled("192.168.50.121", route=lambda ip: "", mine=self.MINE))
+        self.assertFalse(NT.tunnelled("wfd:Room TV", route=lambda ip: "198.18.0.1", mine=self.MINE))
+
+
+class TalkBack(unittest.TestCase):
+    """Behind a TUN only a port that says something back counts as the TV answering."""
+
+    def _pair(self, server_says):
+        import fling_app
+        srv = socket.socket(); srv.bind(("127.0.0.1", 0)); srv.listen(1)
+        c = socket.create_connection(srv.getsockname())
+        conn, _ = srv.accept()
+        srv.close()
+        def serve():
+            try:
+                conn.recv(64)
+                server_says(conn)
+            except OSError:
+                pass
+        threading.Thread(target=serve, daemon=True).start()
+        self.addCleanup(conn.close); self.addCleanup(c.close)
+        return fling_app.State, c
+
+    def test_an_answer_counts(self):
+        State, c = self._pair(lambda s: s.sendall(b"HTTP/1.0 404 x\r\n\r\n"))
+        self.assertEqual(State._talk_back([c], {c: 8008}, wait=2), {8008})
+
+    def test_a_tunnel_that_only_closes_does_not(self):
+        State, c = self._pair(lambda s: s.close())
+        self.assertEqual(State._talk_back([c], {c: 8009}, wait=2), set())
+
+    def test_silence_does_not(self):
+        State, c = self._pair(lambda s: None)
+        self.assertEqual(State._talk_back([c], {c: 6466}, wait=0.3), set())
+
+
 if __name__ == "__main__":
     unittest.main()
