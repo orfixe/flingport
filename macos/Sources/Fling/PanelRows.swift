@@ -367,6 +367,39 @@ struct DeviceFooter: View {
 
 /// Shown whenever more than one supported browser is installed, running or
 /// not, so a browser with no windows open stays reachable.
+/// Port: the browser has no page open — one quiet line, with the browser to read as a small menu
+/// (instead of "No page open" three times, a disabled Cast button and a full-width switch).
+struct NoPageRow: View {
+    @ObservedObject var state: AppState
+
+    var body: some View {
+        HStack(spacing: 7) {
+            Image(systemName: "macwindow").font(.system(size: 11)).foregroundStyle(.tertiary)
+            Text(tr("No page open")).font(.system(size: 11.5)).foregroundStyle(.secondary)
+            Spacer(minLength: 6)
+            let browsers = state.installedBrowsers
+            if browsers.count > 1 {
+                Menu {
+                    ForEach(browsers) { b in
+                        Button { Task { await state.select(browser: b) } } label: {
+                            if state.activeBrowser == b { Label(b.displayName, systemImage: "checkmark") } else { Text(b.displayName) }
+                        }
+                    }
+                } label: {
+                    Text(verbatim: state.activeBrowser?.displayName ?? "")
+                }
+                .menuStyle(.borderlessButton)
+                .font(.system(size: 11.5))
+                .fixedSize()
+                .help(tr("Which browser's tab to cast"))
+            } else if let b = state.activeBrowser ?? browsers.first {
+                Text(verbatim: b.displayName).font(.system(size: 11.5)).foregroundStyle(.tertiary)
+            }
+        }
+        .padding(.horizontal, 14).padding(.vertical, 9)
+    }
+}
+
 struct SourcePicker: View {
     @ObservedObject var state: AppState
     let options: [Browser]
