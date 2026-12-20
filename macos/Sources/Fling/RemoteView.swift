@@ -636,7 +636,8 @@ struct KeyButton: View {
     private func face(_ side: CGFloat) -> some View {
         Group {
             if let symbol {
-                Image(systemName: symbol).font(.system(size: side * 0.36, weight: .semibold))
+                // ×1.2 (as the PC's fling_iconfit): in the same key, the line icons no longer sit lost
+                Image(systemName: symbol).font(.system(size: side * 0.43, weight: .semibold))
             } else {
                 Text(tr(label ?? "")).font(.system(size: side * 0.3, weight: .semibold))
             }
@@ -766,7 +767,7 @@ struct WideKey: View {
             Task { await state.pressTVKey(code) }
         } label: {
             HStack(spacing: h * 0.2) {
-                Image(systemName: symbol).font(.system(size: h * 0.38, weight: .semibold))
+                Image(systemName: symbol).font(.system(size: h * 0.46, weight: .semibold))     // ×1.2
                 Text(tr(label)).font(.system(size: h * 0.4, weight: .semibold)).lineLimit(1)
             }
             // port: Settings → Panel layout → Keys / Shape (PanelLookUI.swift)
