@@ -1,0 +1,22 @@
+{
+  "NETWORK": "Network",
+  "NO_NETWORKS": "This Mac has no saved Wi-Fi networks.",
+  "HIDDEN": "Hidden network",
+  "SHOW": "Show the QR code",
+  "ASKS": "macOS asks for your Mac's password to read the network's password.",
+  "HIDE": "Hide",
+  "PASSWORD": "Password",
+  "SHOW_PASSWORD": "Show the password",
+  "HIDE_PASSWORD": "Hide the password",
+  "WPA": "WPA / WPA2 / WPA3",
+  "WEP": "WEP (old and unsafe)",
+  "nopass": "Open network, no password",
+  "OPEN_NOTE": "No password is saved for it: it is open, or it signs in with an account, which a QR code can't do.",
+  "SCAN": "Point a phone's camera at the code",
+  "cancelled": "Cancelled: the password wasn't read.",
+  "failed": "The password couldn't be read.",
+  "noWiFi": "This Mac has no Wi-Fi.",
+  "unknownKind": "The saved password is neither WPA nor WEP: a QR code can't be made for it.",
+  "LOADING": "Reading the saved networks…",
+  "NOT_HERE": "This widget works only in Flingport for Mac."
+}

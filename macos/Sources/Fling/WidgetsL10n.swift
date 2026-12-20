@@ -62,6 +62,8 @@ enum WidgetsRU {
         "Change the volume": "Менять громкость",
         "Open links and apps on the TV": "Открывать ссылки и приложения на ТВ",
         "See the room temperature": "Видеть температуру в комнате",
+        "See the Wi-Fi networks saved on this Mac and, after you enter your password, their passwords":
+            "Видеть сети Wi-Fi, сохранённые на этом Mac, и — после ввода вашего пароля — их пароли",
         "Change the thermostat": "Управлять термостатом",
         // problems
         "This is not a MagicMirror² module: no file in it calls Module.register.":

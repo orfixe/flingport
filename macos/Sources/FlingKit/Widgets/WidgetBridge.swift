@@ -59,7 +59,12 @@ public final class WidgetBridge {
         "state": .permission(.state), "key": .permission(.keys), "volume": .permission(.volume),
         "launch": .permission(.launch), "climate.get": .permission(.climate),
         "climate.setup": .permission(.climate), "climate.set": .permission(.climateSet),
+        "wifi.networks": .permission(.wifi), "wifi.card": .permission(.wifi),
     ]
+
+    /// Port: is this installed widget Flingport's own Wi-Fi module, file for file as bundled? Set by
+    /// the app (WidgetGlue); without it no widget reaches "wifi", whatever it was allowed.
+    public static var ownWiFiModule: @MainActor (InstalledWidget) -> Bool = { _ in false }
 
     static let maxMessage = 192 * 1024
 
@@ -160,6 +165,13 @@ public final class WidgetBridge {
         guard let p = provider(parts[0]) else {
             if method == "climate.get" { return ["configured": false, "sources": [Any]()] as [String: Any] }
             throw WidgetError(Refusal.notSetUp)
+        }
+        if parts[0] == "wifi" {
+            // the password itself is the answer: never scrubbed (an address-like password would
+            // break the code), and only for the bundled module
+            guard Self.ownWiFiModule(widget) else { throw WidgetError(Refusal.permission) }
+            try limit(&sets)
+            return try await p.widgetCall(parts[1], a.named)
         }
         if parts[1] != "get" { try limit(&sets) }
         return allowed(WidgetScrub.value(try await p.widgetCall(parts[1], a.named)))
