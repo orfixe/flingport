@@ -151,10 +151,9 @@ private struct HopKeyPill: View {
             }
             .frame(maxWidth: .infinity)
             .padding(.vertical, 5)
-            .background(hovering ? Color.accentColor.opacity(0.2) : Color.primary.opacity(0.06),
-                        in: RoundedRectangle(cornerRadius: 5))
+            .modifier(PillFace(hovering: hovering, radius: 5))      // the keys' look (PanelLookUI.swift)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KeyPressStyle())
         .onHover { hovering = $0 }
     }
 }

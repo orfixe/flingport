@@ -257,6 +257,7 @@ private struct NumbersPage: View {
 
 private struct MediaPage: View {
     @ObservedObject var state: AppState
+    @State private var playHover = false
 
     var body: some View {
         VStack(spacing: 10) {
@@ -299,12 +300,10 @@ private struct MediaPage: View {
             }
         } label: {
             Image(systemName: "playpause.fill").font(.system(size: 15, weight: .semibold))
-                .foregroundStyle(Color.accentColor)
-                .frame(width: 44, height: 44)
-                .background(Circle().fill(Color.primary.opacity(0.1)))
-                .contentShape(Circle())
+                .modifier(KeyFace(accented: true, hovering: playHover, width: 44, height: 44))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KeyPressStyle())
+        .onHover { playHover = $0 }
         .help(tr("Play / Pause"))
     }
 }
@@ -329,11 +328,9 @@ struct TextKey: View {
                 .frame(maxWidth: .infinity)
                 .padding(.horizontal, 8)
                 .frame(height: 26)
-                .background(hovering ? Color.accentColor.opacity(0.22) : Color.primary.opacity(0.07),
-                            in: RoundedRectangle(cornerRadius: 6))
-                .contentShape(RoundedRectangle(cornerRadius: 6))
+                .modifier(PillFace(hovering: hovering))      // the keys' look (PanelLookUI.swift)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KeyPressStyle())
         .onHover { hovering = $0 }
         .help(tr(help ?? title))
     }
