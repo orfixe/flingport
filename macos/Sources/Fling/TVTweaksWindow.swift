@@ -5,7 +5,7 @@ import AppKit
 import SwiftUI
 import FlingKit
 
-/// Port (desktop `fling_tvtweaks.TvTweaksWindow`): "Clean-up…" from the ADB block — check the
+/// Port (desktop `fling_tvtweaks.TvTweaksWindow`): "Optimise…" from the ADB block — check the
 /// TV, tick what to switch off (nothing is ticked for you), "Disable selected", "Restore all".
 @MainActor
 enum TVTweaksWindow {

@@ -49,7 +49,7 @@ enum LayoutRU {
         "Medium": "Средние",
         "Large": "Крупные",
         "Default": "По умолчанию",
-        "Tile order: right-click a tile in the panel.": "Порядок плиток — правый клик по плитке в панели.",
+        "Tile order: right-click a tile in the panel.": "Порядок плиток — правый щелчок по плитке в панели.",
         "The ADB and TV-screen blocks, the menu rows and the TV chooser always stay.":
             "Блоки ADB и «Экран ТВ», строки меню и выбор ТВ остаются всегда.",
         "Pin the remote": "Закрепить пульт",
