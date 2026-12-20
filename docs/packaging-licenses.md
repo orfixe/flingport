@@ -80,10 +80,14 @@ publish each package is [packages.md](packages.md).
    certifi, …), Python's own bundled libraries and the VC++ runtime were not listed, nor the Mac app's
    contents. CREDITS.md called platform-tools Apache-2.0. **Fixed** in both files.
 
-6. **`LICENSE` still says "Public release of this port is pending their permission"**, while NOTICE,
+6. **`LICENSE` said "Public release of this port is pending their permission"**, while NOTICE,
    CREDITS.md and the README say the port is made with the authors' permission and the original is
-   BSL-1.0 since 2026-11-26. Not changed here (it is the maintainer's statement), but it should be
-   brought in line before the port is submitted anywhere a reviewer reads the licence.
+   BSL-1.0 since 2026-11-26. **Fixed:** LICENSE now says the port is made and released with their
+   permission.
+
+7. **platform-tools (adb) stays in the Windows setup** — the maintainer's decision (2026-12-20). Only
+   `adb.exe`, its two DLLs and `NOTICE.txt` are shipped; `-NoPlatformTools` remains for a build
+   without it.
 
 ## 2. Per component
 

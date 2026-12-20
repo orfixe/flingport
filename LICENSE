@@ -24,4 +24,5 @@ NOTE: this license covers only the new code of this port (Windows, Linux, Androi
 macOS add-ons, browser extension) in this repository.
 Fling itself — the original macOS app, its idea, design and wording — is the
 work of Damion Rashford (author) and Tatiana (repository owner), see
-CREDITS.md. Public release of this port is pending their permission.
+CREDITS.md. This port is made and released with their permission; the original
+is open under the Boost Software License 1.0 (see NOTICE).
