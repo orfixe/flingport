@@ -24,7 +24,7 @@ enum WidgetsRU {
         "Widget menu": "Меню виджета",
         "The widget wants to connect to the internet": "Виджет хочет подключиться к интернету",
         "Wants to connect to %@: Allow": "Хочет подключиться к %@: разрешить",
-        "Included with Flingport": "Есть во Flingport",
+        "Included with Flingport": "В комплекте с Flingport",
         "Choose a module's zip file or folder": "Выберите zip-файл или папку модуля",
         "Needs a MagicMirror server part, may not work.": "Нужна серверная часть MagicMirror, может не работать.",
         "A widget is a MagicMirror² module: its zip file (GitHub: Code → Download ZIP) or its folder. Flingport is not connected with the MagicMirror² project.":
@@ -33,7 +33,19 @@ enum WidgetsRU {
             "Виджеты не видят ваши файлы, домашнюю сеть и ключи телевизоров и подключаются только к разрешённым вами адресам.",
         "Add %@?": "Добавить %@?",
         "Replace %@?": "Заменить %@?",
-        "Remove %@ with its settings?": "Удалить %@ вместе с настройками?",
+        "Remove the widget “%@” and its data?": "Удалить виджет «%@» вместе с его данными?",
+        // port: Settings → Widgets as on the PC (fling_widgetui.WidgetsPage)
+        "Cards in the second window, beside the remote. MagicMirror² modules fit: a zip file or a folder. Flingport is not connected with the MagicMirror² project.":
+            "Карточки во втором окне, рядом с пультом. Подходят модули MagicMirror²: zip-файл или папка. Flingport не связан с проектом MagicMirror².",
+        "On the panel": "На панели",
+        "Delete": "Удалить",
+        "Add a zip…": "Добавить zip…",
+        "Add a folder…": "Добавить папку…",
+        "Find modules…": "Найти модули…",
+        "How to make your own widget": "Как сделать свой виджет",
+        "The module's folder": "Папка модуля",
+        "Module in a zip": "Модуль в zip",
+        "Set up climate…": "Настроить климат…",
         "This module has a server part (node_helper.js) for a MagicMirror. Flingport never runs it, so the module may not work.":
             "У модуля есть серверная часть (node_helper.js) для MagicMirror. Flingport её не запускает, поэтому модуль может не работать.",
         "It can't control the TV or see what is playing.": "Он не может управлять телевизором и не видит, что играет.",
