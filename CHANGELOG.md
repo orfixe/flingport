@@ -12,6 +12,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Added
 - Linux: the panel's ⋯ menu has the system-wide TV keys of Windows — remote keys in any app (Ctrl+Alt+Shift with arrows, Enter, Backspace, Home, Page Up/Down, Space, End), the keyboard's media keys and its volume keys — through the desktop's GlobalShortcuts portal (KDE Plasma 6, GNOME 48+). All three are off out of the box; the desktop may ask first and lets you change the keys in its settings; held arrows and volume repeat. Without the portal (or PyGObject) the items are not shown. Tested against a mock portal only.
+- Android, for developers: debug builds install beside the release app (package `app.fling.debug`, label "Flingport debug", their own share, install and tile labels) and never offer the release update; android/dev.sh and the hero screenshots use that package. Release builds keep `app.fling`.
 
 ## [0.13.2] - 2026-12-21
 
