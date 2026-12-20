@@ -408,8 +408,12 @@ class DevicePicker(QWidget):
             F.TS.add(self.state, ip, on_ip=lambda real: setattr(self, "_added_ip", real))
             self.hint.setText(F.tr("Проверяю {ip} через Tailscale…").replace("{ip}", ip))
         else:
-            self.state.add_device_ip(ip)
-            self.hint.setText(F.tr("Проверяю {ip}…").replace("{ip}", ip))
+            real = self.state.add_device_ip(ip)
+            if not real:                       # not an address: the reason is shown at once (sync)
+                self.sync()
+                return
+            self._added_ip = real              # as it will be listed: "192.168.1.050" waited for in vain
+            self.hint.setText(F.tr("Проверяю {ip}…").replace("{ip}", real))
         self.hint.setStyleSheet(f"color:{_css(F.T.fg_a(0.6))};background:transparent")
 
     def pick(self, d):

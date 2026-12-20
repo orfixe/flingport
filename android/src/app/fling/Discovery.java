@@ -30,7 +30,17 @@ import java.util.Set;
 final class Discovery {
     static final class Device {
         final String name, host, model;
-        Device(String name, String host, String model) { this.name = name; this.host = host; this.model = model; }
+        /** The Cast id (32 hex digits), or null: the same TV at a new address (DHCP) has the same one. */
+        final String id;
+        Device(String name, String host, String model) { this(name, host, model, null); }
+        Device(String name, String host, String model, String id) { this.name = name; this.host = host; this.model = model; this.id = id; }
+    }
+
+    /** A Cast id as mDNS ("id") or the device description ("uuid:…" with dashes) gives it; null if it isn't one. */
+    static String castId(String v) {
+        if (v == null) return null;
+        String h = v.trim().toLowerCase(java.util.Locale.ROOT).replaceFirst("^uuid:", "").replace("-", "");
+        return h.matches("[0-9a-f]{32}") ? h : null;
     }
 
     interface Listener { void onDevices(List<Device> devices); }
@@ -51,6 +61,7 @@ final class Discovery {
     private final Map<String, Device> byHost = new LinkedHashMap<>();
     private final Map<String, String> hostByService = new LinkedHashMap<>();
     private final Set<String> seen = new HashSet<>();               // services resolved in this search
+    private final Set<String> ownPort = new HashSet<>();            // services on the Cast port: a device itself, not a group
     private int search;                                             // a resolve from an older search doesn't count
     private final Runnable sweep = this::sweep;
 
@@ -118,6 +129,7 @@ final class Discovery {
                 Map.Entry<String, String> e = it.next();
                 if (seen.contains(e.getKey())) continue;
                 it.remove();
+                ownPort.remove(e.getKey());
                 if (!hostByService.containsValue(e.getValue()) && byHost.remove(e.getValue()) != null) {
                     Diag.log("mdns", "gone: " + e.getValue());
                     changed = true;
@@ -190,28 +202,43 @@ final class Discovery {
         if (name == null || name.isEmpty()) name = i.getServiceName();
         String model = attr(attrs, "md");
         // a speaker group answers at one speaker's address with an id of its own, on another port
-        if (i.getPort() == Tls.CAST_PORT) KeyVault.observe(ctx, host, name, "cast", attr(attrs, "id"));
+        boolean own = i.getPort() == Tls.CAST_PORT;
+        if (own) KeyVault.observe(ctx, host, name, "cast", attr(attrs, "id"));
+        String id = own ? castId(attr(attrs, "id")) : null;
         List<Device> snapshot;
         synchronized (this) {
             if (from != search) return;                       // started before stop(): another search's result
-            seen.add(i.getServiceName());
+            String service = i.getServiceName();
+            seen.add(service);
+            if (own) ownPort.add(service); else ownPort.remove(service);
             Device prev = byHost.get(host);
-            String oldHost = hostByService.put(i.getServiceName(), host);
+            String oldHost = hostByService.put(service, host);
             if (oldHost != null && !oldHost.equals(host) && !hostByService.containsValue(oldHost))
                 byHost.remove(oldHost);                       // the TV got a new address
-            if (prev != null && prev.name.equals(name) && eq(prev.model, model) && oldHost != null) return;
+            // the group of the speaker at this address: the speaker's own card keeps its name
+            if (!own && prev != null && deviceAt(host, service)) return;
+            if (prev != null && prev.name.equals(name) && eq(prev.model, model) && eq(prev.id, id) && oldHost != null) return;
             Diag.log("mdns", "found: " + name + (model == null ? "" : " (" + model + ")") + " " + host);
-            byHost.put(host, new Device(name, host, model));
+            byHost.put(host, new Device(name, host, model, id));
             snapshot = sorted();
         }
         l.onDevices(snapshot);
+    }
+
+    /** Another service than this one is a device of its own (Cast port) at this address. */
+    private boolean deviceAt(String host, String except) {
+        for (Map.Entry<String, String> e : hostByService.entrySet())
+            if (e.getValue().equals(host) && !e.getKey().equals(except) && ownPort.contains(e.getKey())) return true;
+        return false;
     }
 
     private void lost(String serviceName) {
         List<Device> snapshot;
         synchronized (this) {
             String host = hostByService.remove(serviceName);
-            if (host == null || byHost.remove(host) == null) return;
+            ownPort.remove(serviceName);
+            // a speaker group that ends leaves the speaker it answered at in the list
+            if (host == null || hostByService.containsValue(host) || byHost.remove(host) == null) return;
             snapshot = sorted();
         }
         l.onDevices(snapshot);
