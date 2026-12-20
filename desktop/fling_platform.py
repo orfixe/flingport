@@ -349,13 +349,62 @@ def _xwayland_scale() -> float:
         return 1.0
 
 
+UI_SCALES = (0.85, 1.0, 1.1, 1.25, 1.5, 1.75, 2.0)     # offered in Settings → Appearance
+
+
+def ui_scale(conf: dict | None = None) -> float:
+    """The interface scale the user chose (conf "ui_scale"): 1.0 unless set, kept within
+    0.75 … 2.5. Read from fling.json when no conf is given: Qt isn't loaded yet then."""
+    if conf is None:
+        try:
+            import json
+            with open(CONF, "rb") as f:
+                conf = json.loads(f.read().decode("utf-8-sig"))
+        except Exception:
+            conf = {}
+    if not isinstance(conf, dict):
+        return 1.0
+    v = conf.get("ui_scale", 1.0)
+    if isinstance(v, bool):
+        return 1.0
+    try:
+        k = float(v)
+    except (TypeError, ValueError):
+        return 1.0
+    return min(2.5, max(0.75, k)) if k == k else 1.0       # k != k: NaN
+
+
+def _apply_ui_scale(env) -> None:
+    """QT_SCALE_FACTOR = what the system (or whoever started us) asked for × the user's scale.
+    A restarted Flingport inherits this environment, so the value we wrote is remembered
+    (FLING_SCALE_SET) with the one it came from (FLING_SCALE_BASE): seeing our own value
+    again means "start from that base", anything else is a new base and wins."""
+    given = env.get("QT_SCALE_FACTOR", "")
+    if "FLING_SCALE_BASE" in env and env.get("FLING_SCALE_SET") == given:
+        given = env["FLING_SCALE_BASE"]
+    env["FLING_SCALE_BASE"] = given
+    base = given
+    if IS_LINUX and env.get("QT_QPA_PLATFORM") == "xcb" and not base:
+        base = str(_xwayland_scale())                   # KWin's XWayland scale: match the desktop
+        env["QT_FONT_DPI"] = "96"
+    try:
+        k = float(base) if base else 1.0
+    except ValueError:
+        k = None                                        # a per-screen list "1;2": leave it as given
+    if k is not None:
+        k *= ui_scale()
+        if base or abs(k - 1.0) > 0.001:                # every window, button and font follows it
+            env["QT_SCALE_FACTOR"] = f"{k:g}"
+        else:
+            env.pop("QT_SCALE_FACTOR", None)
+    env["FLING_SCALE_SET"] = env.get("QT_SCALE_FACTOR", "")
+
+
 def prepare_qt_env() -> None:
     if IS_LINUX:
         os.environ.setdefault("QT_QPA_PLATFORM", "xcb")  # popups need real positioning
-        if os.environ["QT_QPA_PLATFORM"] == "xcb" and "QT_SCALE_FACTOR" not in os.environ:
-            os.environ["QT_SCALE_FACTOR"] = str(_xwayland_scale())
-            os.environ["QT_FONT_DPI"] = "96"
-    elif IS_WIN:
+    _apply_ui_scale(os.environ)
+    if IS_WIN:
         try:   # own taskbar / notification identity instead of "Python"
             import ctypes
             ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(instance("Fling.Fling"))
