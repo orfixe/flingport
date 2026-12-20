@@ -22,6 +22,8 @@ import zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parent / "tools"))
+import strip_comments  # noqa: E402
 SRC = HERE / "src"
 DIST = HERE / "dist"
 VERSION = "0.13.1"
@@ -93,6 +95,8 @@ def build(target: str) -> Path:
     if out.exists():
         shutil.rmtree(out)
     shutil.copytree(SRC, out)
+    if strip_comments.main([str(out)]):                # people get the code without the notes
+        sys.exit("extension: comments could not be removed")
     (out / "manifest.json").write_text(json.dumps(manifest(target), indent=2, ensure_ascii=False) + "\n",
                                        encoding="utf-8")
     z = DIST / f"fling-{target}-{VERSION}.zip"
