@@ -5,9 +5,9 @@ keeps the remote. It opens and closes with the panel; the panel's corner button 
 (fling.json "side_window", on by default)."""
 from __future__ import annotations
 
-from PyQt6.QtCore import QEvent, QRect, QRectF, QSize, Qt, QTimer
+from PyQt6.QtCore import QEvent, QRect, QRectF, Qt, QTimer
 from PyQt6.QtGui import QColor, QFont, QKeySequence, QPainter, QPen, QShortcut
-from PyQt6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QToolButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QFrame, QHBoxLayout, QScrollArea, QVBoxLayout, QWidget
 
 F = None          # the fling_app module (bind)
 
@@ -72,15 +72,7 @@ class SideWindow(QWidget):
         head = QWidget(); head.setFixedHeight(HEAD_H)
         hl = QHBoxLayout(head); hl.setContentsMargins(18, 6, 12, 0); hl.setSpacing(6)
         hl.addWidget(F.label("Трансляция и виджеты", 14, T.fg, QFont.Weight.DemiBold), 1)
-        self.close_btn = QToolButton()
-        self.close_btn.setIcon(F.glyph("close", 12, T.fg_a(0.7), 1.7)); self.close_btn.setIconSize(QSize(12, 12))
-        self.close_btn.setFixedSize(28, 28)
-        self.close_btn.setToolTip("Скрыть трансляцию и виджеты")
-        self.close_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.close_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.close_btn.setStyleSheet("QToolButton{border:none;border-radius:14px;background:transparent}")
-        F.Wash(self.close_btn, T.fg_a(0.1), 14)
-        self.close_btn.clicked.connect(lambda: panel.show_side(False))
+        self.close_btn = F.IconBtn("close", "Скрыть трансляцию и виджеты", lambda: panel.show_side(False))
         hl.addWidget(self.close_btn)
         root.addWidget(head)
 

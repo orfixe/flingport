@@ -202,38 +202,12 @@ class TvCard(QFrame):
             mark.setPixmap(_check_pixmap(20))
             h.addWidget(mark)
         if d.get("manual"):
-            x = QPushButton()
-            x.setFixedSize(24, 24)
-            x.setCursor(Qt.CursorShape.PointingHandCursor)
-            x.setToolTip(F.tr("Убрать из списка"))
-            x.setIcon(_cross_icon(12, T.fg_a(0.6)))
-            x.setIconSize(QSize(12, 12))
-            x.setStyleSheet(f"QPushButton{{border:none;border-radius:12px;background:transparent}}"
-                            f"QPushButton:hover{{background:{_css(T.fg_a(0.12))}}}")
-            x.clicked.connect(self.remove.emit)
+            x = F.IconBtn("close", "Убрать из списка", self.remove.emit, focus=True)
             h.addWidget(x)
 
     def mouseReleaseEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton and self.rect().contains(e.position().toPoint()):
             self.clicked.emit()
-
-
-def _cross_icon(s: int, color: QColor):
-    from PyQt6.QtGui import QPixmap, QGuiApplication, QIcon
-    dpr = QGuiApplication.primaryScreen().devicePixelRatio() if QGuiApplication.primaryScreen() else 1
-    pm = QPixmap(int(s * dpr), int(s * dpr))
-    pm.setDevicePixelRatio(dpr)
-    pm.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pm)
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    pen = QPen(color, 1.7)
-    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-    p.setPen(pen)
-    m = s * 0.2
-    p.drawLine(int(m), int(m), int(s - m), int(s - m))
-    p.drawLine(int(s - m), int(m), int(m), int(s - m))
-    p.end()
-    return QIcon(pm)
 
 
 def _check_pixmap(s: int):

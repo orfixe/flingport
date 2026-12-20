@@ -30,7 +30,7 @@ import shutil
 import socket
 from concurrent.futures import ThreadPoolExecutor
 
-from PyQt6.QtCore import QObject, QSize, Qt, QTimer, QUrl
+from PyQt6.QtCore import QObject, Qt, QTimer, QUrl
 from PyQt6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication
 from PyQt6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
                              QVBoxLayout, QWidget)
@@ -707,15 +707,7 @@ class TailnetSection(QWidget):
         self.title.setVisible(title)
         self.count = F.label("", 10.5, T.fg_a(0.5))
         head.addWidget(self.count)
-        self.again = QPushButton()
-        self.again.setFixedSize(24, 24)
-        self.again.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.again.setToolTip("Обновить")
-        self.again.setIcon(_refresh_icon(13, T.fg_a(0.65)))
-        self.again.setIconSize(QSize(13, 13))
-        self.again.setStyleSheet(f"QPushButton{{border:none;border-radius:12px;background:transparent}}"
-                                 f"QPushButton:hover{{background:{_css(T.fg_a(0.1))}}}")
-        self.again.clicked.connect(self.refresh)
+        self.again = F.IconBtn(_refresh_icon(F.ICON_PX, T.fg_a(0.65)), "Обновить", self.refresh, focus=True)
         head.addWidget(self.again)
         v.addWidget(self.head)
         self.msg = F.label("Проверяю Tailscale…", 11, T.fg_a(0.6), wrap=True)

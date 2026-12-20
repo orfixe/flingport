@@ -18,10 +18,10 @@ import subprocess
 import sys
 from concurrent.futures import ThreadPoolExecutor
 
-from PyQt6.QtCore import QObject, QSize, Qt, QTimer, QUrl
+from PyQt6.QtCore import QObject, Qt, QTimer, QUrl
 from PyQt6.QtGui import QDesktopServices, QFont
 from PyQt6.QtWidgets import (QCheckBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QMenu, QMessageBox,
-                             QPlainTextEdit, QSpinBox, QToolButton, QVBoxLayout, QWidget)
+                             QPlainTextEdit, QSpinBox, QVBoxLayout, QWidget)
 
 import fling_platform as P
 import fling_webview2 as WV2
@@ -587,13 +587,7 @@ class Card(QFrame):
         self.title = F.OneLine(10.5, T.fg_a(0.6), QFont.Weight.DemiBold)
         self.title.setText(title_of(record["module"]))
         head.addWidget(self.title, 1)
-        self.more = QToolButton()
-        self.more.setText("⋯")
-        self.more.setFont(F.font(13, QFont.Weight.Bold))
-        self.more.setFixedSize(26, 20)
-        self.more.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.more.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.more.clicked.connect(self._menu)
+        self.more = F.IconBtn("more", "", self._menu)
         head.addWidget(self.more)
         v.addLayout(head)
         self.box = QVBoxLayout(); self.box.setContentsMargins(0, 0, 0, 0)
@@ -742,11 +736,9 @@ class Card(QFrame):
             self._paint_more()
 
     def _paint_more(self):
-        T, css = F.T, F.Theme.css
+        T = F.T
         want = bool(self.blocked)
-        self.more.setStyleSheet(f"QToolButton{{border:none;border-radius:6px;color:{css(T.accent if want else T.fg_a(0.6))};"
-                                f"background:{css(T.acc_a(0.16)) if want else 'transparent'}}}"
-                                f"QToolButton:hover{{background:{css(T.fg_a(0.09))}}}")
+        self.more.set_icon("more", T.accent if want else None, T.acc_a(0.16) if want else None)
         self.more.setToolTip(F.tr("Хочет подключиться к {h}: разрешить").replace("{h}", self.blocked[0]) if want else "")
 
     def menu(self) -> QMenu:
@@ -1128,15 +1120,8 @@ class WidgetsPage(QWidget):
                 w.deleteLater()
 
     def _tool(self, kind, tip, fn):
-        b = QToolButton()
-        b.setIcon(F.LY._icon(kind, 16, F.T.fg_a(0.75)))
-        b.setIconSize(QSize(16, 16)); b.setFixedSize(28, 26)
-        b.setToolTip(tip)
-        b.setCursor(Qt.CursorShape.PointingHandCursor)
-        b.setStyleSheet(f"QToolButton{{border:none;border-radius:6px;background:transparent}}"
-                        f"QToolButton:hover{{background:{F.Theme.css(F.T.tonal)}}}")
+        b = F.IconBtn(F.LY._icon(kind, F.ICON_PX, F.T.fg_a(0.75)), tip, fn, focus=True)
         sp = b.sizePolicy(); sp.setRetainSizeWhenHidden(True); b.setSizePolicy(sp)
-        b.clicked.connect(fn)
         return b
 
     def fill(self):
