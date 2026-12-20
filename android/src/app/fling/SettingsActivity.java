@@ -623,6 +623,7 @@ public class SettingsActivity extends Activity {
             prefs.edit().putBoolean("setup_shown", false).apply();
             finish();
         }));
+        c.addView(ui.row(L.t("Лицензии открытого ПО"), "clipboard", null, false, v -> Licences.show(this, ui)));
         c.addView(ui.row(L.t("Отчёт для разработчика"), "send", null, false, v -> Diag.report(this)));
         c.addView(ui.row(L.t("Показать подсказки снова"), "refresh", null, false, v -> {
             getSharedPreferences("fling", MODE_PRIVATE).edit().putBoolean("help_seen", false).apply();

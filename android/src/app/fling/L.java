@@ -666,6 +666,18 @@ final class L {
         e("Телефон не уйдёт в спящий режим, пока вы пользуетесь пультом.", "The phone won't go to sleep while you use the remote.");
         e("О приложении", "About");
         e("О проекте", "About the project");
+        // Settings → About → Open-source licences (Licences)
+        e("Лицензии открытого ПО", "Open-source licences");
+        e("Flingport распространяется по лицензии MIT и использует компоненты с открытым кодом. Нажмите на файл, чтобы прочитать его.",
+                "Flingport is released under the MIT licence and uses open-source components. Tap a file to read it.");
+        e("Тексты лицензий не найдены в этой сборке.", "This build has no licence texts.");
+        e("Лицензия Flingport (MIT)", "Flingport's licence (MIT)");
+        e("Уведомление об авторстве", "Attribution notice");
+        e("Авторы и благодарности", "Credits");
+        e("Сторонние компоненты", "Third-party notices");
+        e("Apache 2.0: AndroidX, Material, scrcpy-server", "Apache 2.0: AndroidX, Material, scrcpy-server");
+        e("BSD 3-Clause: корневые сертификаты Cast (openscreen)", "BSD 3-Clause: Cast root certificates (openscreen)");
+        e("Не удалось открыть файл", "Couldn't open the file");
         e("Версия", "Version");
         e("Сообщить о проблеме", "Report a problem");
         e("Проверка раз в сутки, в том числе когда приложение закрыто.", "Checks once a day, also while the app is closed.");
@@ -689,6 +701,9 @@ final class L {
         e("Искать снова", "Search again");
         e("Ищу телевизоры…", "Looking for TVs…");
         e("Нажмите, чтобы переключиться.", "Tap to switch.");
+        e("Нажмите, чтобы переключиться; удерживайте, чтобы переименовать.", "Tap to switch, hold to rename.");
+        e("Вернуть название ТВ", "Use the TV's own name");
+        e("Так телевизор будет называться в Flingport на этом телефоне.", "What Flingport calls this TV on this phone.");
         e("Найдено: %d", "Found: %d");
         e("Не в сети", "Offline");
         e("Нужен на телефоне и на ТВ, чтобы управлять телевизором вне дома.", "Needed on the phone and on the TV to control the TV away from home.");
