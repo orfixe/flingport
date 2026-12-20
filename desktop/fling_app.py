@@ -3030,14 +3030,20 @@ class State(QObject):
             # a VPN in TUN mode accepts every connection itself: without the TV's own answer to the
             # home network's question, every check below said "yes", and a Chromecast named by its
             # address was added where there was nothing
-            if SV.NT.tunnelled(ip) and not SV.NT.arp_nudge(ip):
-                raise RuntimeError(f"По адресу {ip} ТВ не ответил, а связь с домашней сетью идёт через VPN "
-                                   f"(режим TUN). Отключите TUN или добавьте домашнюю сеть в исключения VPN "
-                                   f"и попробуйте снова.")
+            vpn = RuntimeError(f"По адресу {ip} ТВ не ответил, а связь с домашней сетью идёт через VPN "
+                               f"(режим TUN). Отключите TUN или добавьте домашнюю сеть в исключения VPN "
+                               f"и попробуйте снова.")
+            tun = SV.NT.tunnelled(ip) and not SV.NT.arp_nudge(ip)
+            if tun and P.IS_WIN:
+                raise vpn
+            # elsewhere the home network can't be asked (arp_nudge is Windows only), and a TUN that
+            # passes it on (Clash, sing-box "direct") does reach the TV: its own answer decides below
             own = SV.device_info(ip)                   # a TV with its own network remote: no Cast port to ask
             own = dict(own, kind="samsung") if own else SV.NT.identify(ip)   # … or an LG, Roku, Philips, Panasonic, Kodi, DLNA
             if own:
                 return dict(own, manual=True)
+            if tun and not SV.NT.talks_back(ip, (8009, 8008, 6466)):
+                raise vpn
             # Cast (8009), or only the Android TV remote (6466) / ADB (5555): a box without Cast
             # built in is still driven by the remote, and was refused as "port 8009 closed"
             if not any(SV.NT._open(ip, port, 2.0) for port in (8009, 6466, 5555)):
