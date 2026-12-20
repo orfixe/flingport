@@ -649,6 +649,7 @@ class Playing(Base):
         s = self.state()
         s.bg = lambda fn, done=None: done(fn(), None)
         s._scanned = True
+        s.catt_ok = True              # else the panel is the first setup, whatever the TV says
         s.media.observe = lambda st: None
         reads = [dict(self.NOW), OSError("no answer"), dict(self.NOW), OSError(), OSError(), dict(self.NOW)]
 
