@@ -1471,7 +1471,7 @@ def _icon(name: str, size: int = 14, color: QColor | None = None, weight: float 
     pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    pen = QPen(color, weight * size / 14)
+    pen = QPen(color, 1.4 / 18 * size * weight / 1.6)   # fling_app.LINE: the panel's one stroke
     pen.setCapStyle(Qt.PenCapStyle.RoundCap)
     pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
     p.setPen(pen)
