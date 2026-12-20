@@ -1559,7 +1559,7 @@ class SettingsWindow(QWidget):
             "Клавиатура как пульт",
             "Пока панель открыта, стрелки, Enter, Пробел, Backspace, Home и +/− уходят на ТВ. "
             "Esc закрывает панель.",
-            self.state.conf.get("kb_capture", True), self._set_kb))
+            self._kb_on(), self._set_kb))
         lay.addWidget(toggle_row(                     # fling_keepawake: the box stays on the network asleep
             "Не терять связь со спящим ТВ",
             "Приставку можно будет включать с компьютера или телефона. Во сне она потребляет чуть больше.",
@@ -1672,12 +1672,23 @@ class SettingsWindow(QWidget):
             import fling_keepawake as KA
             self.state.bg(lambda: KA.keep(lambda a, t: F.adb_cmd(ip, a, timeout=t), ip))
 
+    def _kb_on(self) -> bool:
+        """The keyboard drives the TV (the panel's "Capture" mode is not "off"). The mode is
+        conf "kb_mode"; "kb_capture" is the older on/off switch, gone once a mode is chosen."""
+        p = self.holder
+        if p is not None and hasattr(p, "_kb_capture"):
+            return p._kb_capture()
+        c = self.state.conf
+        m = c.get("kb_mode")
+        return m != "off" if m in ("all", "remote", "off") else bool(c.get("kb_capture", True))
+
     def _set_kb(self, on):
         p = self.holder
-        if p is not None and hasattr(p, "_toggle_kb_capture") and p._kb_capture() != bool(on):
-            p._toggle_kb_capture()               # also grabs / frees the keys right away
+        if p is not None and hasattr(p, "_set_kb_mode"):
+            if p._kb_capture() != bool(on):
+                p._set_kb_mode("all" if on else "off")   # also grabs / frees the keys right away
         else:
-            self._save(kb_capture=bool(on))
+            self._save(kb_mode="all" if on else "off", kb_capture=None)
 
     def _page_cast(self):
         T = F.T
