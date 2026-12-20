@@ -340,6 +340,45 @@ def _is_ipv4(ip: str) -> bool:
     return len(parts) == 4 and all(p.isdigit() and int(p) <= 255 for p in parts)
 
 
+def parse_ip(text: str) -> tuple[str | None, str | None]:
+    """A TV's address as typed by hand → (address, None) or (None, why not). Spaces go, a comma
+    (the number pad of a Russian keyboard) counts as a dot, and leading zeros go: Windows reads
+    "192.168.001.010" as octal, and the TV at .10 was looked for at .8."""
+    t = (text or "").strip().replace(",", ".").replace(" ", "")
+    parts = t.split(".")
+    if len(parts) != 4 or not all(x.isascii() and x.isdigit() and len(x) <= 3 and int(x) <= 255 for x in parts):
+        return None, "Это не похоже на IP-адрес (пример: 192.168.1.50)."
+    n = [int(x) for x in parts]
+    if n[0] in (0, 127) or n[0] >= 224 or n[3] in (0, 255):
+        return None, "Такого адреса не бывает у телевизора (пример: 192.168.1.50)."
+    return ".".join(map(str, n)), None
+
+
+def same_device(a: dict, b: dict) -> bool | None:
+    """Are two list entries one TV? By what the TV itself says: its network card (MAC) or its
+    Cast id. True / False, or None when neither entry has the same kind of id to compare."""
+    for k in ("mac", "uuid"):
+        x, y = (str((d or {}).get(k) or "").lower().replace("-", ":") for d in (a, b))
+        if x and y:
+            return x == y
+    return None
+
+
+def moved_device(old: dict, found: list[dict]) -> dict | None:
+    """The entry in `found` that is `old` under a new address (the router gave it another one), or
+    None. Its MAC or Cast id first; only without those the same name (and model), and only when one
+    TV has it: two "Samsung TV"s are not told apart by name."""
+    if not old:
+        return None
+    by_id = [d for d in found if d.get("ip") != old.get("ip") and same_device(old, d)]
+    if len(by_id) == 1:
+        return by_id[0]
+    same = [d for d in found if d.get("ip") != old.get("ip") and same_device(old, d) is None
+            and d.get("name") == old.get("name") and d.get("kind") == old.get("kind")
+            and (not d.get("model") or not old.get("model") or d["model"] == old["model"])]
+    return same[0] if len(same) == 1 else None
+
+
 def catt_scan() -> list[dict]:
     out = catt_run(["scan"], timeout=30)
     devs = []
@@ -396,8 +435,11 @@ def cast_scan(known: frozenset = frozenset(), limit: float = 5.0) -> list[dict]:
                     pass
             if info.cast_type != "group":         # a speaker group borrows the address of one of its members
                 KV.VAULT.saw(info.host, {"cast": info.uuid}, info.friendly_name or "")
-            return {"ip": info.host, "name": info.friendly_name or info.host,
-                    "model": f"{maker} {model}"}          # as `catt scan` prints it
+            d = {"ip": info.host, "name": info.friendly_name or info.host,
+                 "model": f"{maker} {model}"}           # as `catt scan` prints it
+            if info.uuid and info.cast_type != "group":
+                d["uuid"] = str(info.uuid)              # the same TV after the router gives it a new address
+            return d
 
         if infos:
             with ThreadPoolExecutor(max_workers=min(8, len(infos))) as ex:
@@ -2604,13 +2646,9 @@ class State(QObject):
                 self.changed.emit()
                 return
             if self.device and self.device["ip"] not in [d["ip"] for d in found]:
-                same = [d for d in found if d["name"] == self.device["name"]
-                        and (not d.get("model") or not self.device.get("model") or d["model"] == self.device["model"])]
-                if len(same) == 1:                     # the same TV under a new address (DHCP)
-                    old, self.device = self.device["ip"], same[0]
-                    rx = getattr(self, "rx", None)
-                    if rx is not None:                 # its sleep timer and scene go on
-                        rx.moved(old, self.ip)
+                same = moved_device(self.device, found)
+                if same:                               # the same TV under a new address (DHCP)
+                    self._moved_to(same)
                 else:
                     # the chosen TV didn't answer this time (asleep, off, a slow mDNS reply): keep
                     # it — its dot shows it offline — instead of quietly switching to another TV
@@ -2645,15 +2683,35 @@ class State(QObject):
             return catt_scan()
         self.bg(search, done)
 
+    def _moved_to(self, d):
+        """The chosen TV answers at another address now (the router gave it a new one)."""
+        old, self.device = self.device["ip"], d
+        print(f"scan: {d.get('name')} moved {old} -> {d['ip']}", flush=True)
+        rx = getattr(self, "rx", None)
+        if rx is not None:                             # its sleep timer and scene go on
+            rx.moved(old, self.ip)
+
     def _merge_sv(self, extra):
         """Samsung / Miracast results join the TV list (Cast results keep their place)."""
         if P.UPDATING:                                 # cut off for the setup: change nothing
             return
         ips = {d["ip"] for d in extra}
-        self.devices = [d for d in self.devices if not SV.is_sv(d) and d["ip"] not in ips] + extra
+        # TVs added by IP stay: the search doesn't see them (that is why they were added), and an
+        # LG or a Roku added so was gone from the list after every search, its line in the menu too
+        self.devices = [d for d in self.devices if (not SV.is_sv(d) or d.get("manual")) and d["ip"] not in ips] + extra
         if not self.device and self.devices:
             self.select_device(self.devices[0])
             return
+        d = self.device
+        if SV.is_sv(d) and not SV.is_miracast(d) and not d.get("manual") and d["ip"] not in ips:
+            moved = moved_device(d, extra)             # a Samsung / LG / Roku with a new address
+            if moved:
+                was = d["ip"]
+                self.device = None                     # select_device: a new TV, its remote starts over
+                self.select_device(moved)
+                rx = getattr(self, "rx", None)
+                if rx is not None:
+                    rx.moved(was, moved["ip"])
         self.conf["devices"] = [d for d in self.devices if not SV.is_miracast(d)]
         save_conf(self.conf)
         self.changed.emit()
@@ -2926,27 +2984,39 @@ class State(QObject):
 
     def add_device_ip(self, ip, via=None, name=None):
         """Add a TV that discovery can't see (other subnet, mDNS blocked) by its IP address.
-        via="tailscale": a tailnet address (fling_tailscale.add) — Cast, remote or ADB answering is enough."""
-        ip = ip.strip()
-        parts = ip.split(".")                      # IPv4: 4 numbers, each 0..255
-        if len(parts) != 4 or not all(x.isascii() and x.isdigit() and int(x) <= 255 for x in parts):
-            self._set(last_error="Это не похоже на IP-адрес (пример: 192.168.1.50).")
-            return
+        via="tailscale": a tailnet address (fling_tailscale.add) — Cast, remote or ADB answering is enough.
+        Returns the address as it will be listed (spaces, commas and leading zeros gone), or None
+        when it isn't one: the chooser waits for that address to appear."""
+        if via == "tailscale":
+            ip = ip.strip()
+        else:
+            ip, why = parse_ip(ip)
+            if not ip:
+                self._set(last_error=why)
+                return None
+            if ip in SV.NT.local_ipv4():
+                self._set(last_error="Это адрес самого компьютера, а не телевизора. IP телевизора — на ТВ: Настройки → Сеть.")
+                return None
+
         def work():
             if via == "tailscale":
                 return TS.probe_tv(ip, name)
+            # a VPN in TUN mode accepts every connection itself: without the TV's own answer to the
+            # home network's question, every check below said "yes", and a Chromecast named by its
+            # address was added where there was nothing
+            if SV.NT.tunnelled(ip) and not SV.NT.arp_nudge(ip):
+                raise RuntimeError(f"По адресу {ip} ТВ не ответил, а связь с домашней сетью идёт через VPN "
+                                   f"(режим TUN). Отключите TUN или добавьте домашнюю сеть в исключения VPN "
+                                   f"и попробуйте снова.")
             own = SV.device_info(ip)                   # a TV with its own network remote: no Cast port to ask
-            own = dict(own, kind="samsung") if own else SV.NT.identify(ip)   # … or an LG, Roku, Philips, Panasonic
+            own = dict(own, kind="samsung") if own else SV.NT.identify(ip)   # … or an LG, Roku, Philips, Panasonic, Kodi, DLNA
             if own:
                 return dict(own, manual=True)
-            import socket as _s
-            c = _s.socket(_s.AF_INET, _s.SOCK_STREAM); c.settimeout(2)  # IPv4 only
-            try:
-                c.connect((ip, 8009))                  # 8009 = Google Cast port
-            except OSError:
-                raise RuntimeError(f"по адресу {ip} нет Chromecast / Google TV (порт 8009 закрыт)")
-            finally:
-                c.close()
+            # Cast (8009), or only the Android TV remote (6466) / ADB (5555): a box without Cast
+            # built in is still driven by the remote, and was refused as "port 8009 closed"
+            if not any(SV.NT._open(ip, port, 2.0) for port in (8009, 6466, 5555)):
+                raise RuntimeError(f"По адресу {ip} не ответил ни один ТВ. Проверьте, что телевизор включён "
+                                   f"и подключён к той же сети, что и компьютер.")
             tv_name = ip
             try:   # the TV's own name from its DIAL device description
                 import urllib.request
@@ -2957,24 +3027,30 @@ class State(QObject):
             except Exception:
                 pass
             return {"ip": ip, "name": tv_name, "model": "", "manual": True}
+
         def done(d, e):
             if e or not d:
-                self._set(last_error=f"Добавить ТВ: {e}")
+                self._set(last_error=str(e) if isinstance(e, RuntimeError) else f"Добавить ТВ: {e}")
                 return
             manual = [x for x in self.conf.get("manual", []) if x["ip"] != ip] + [d]   # replace an older entry
             self.conf["manual"] = manual
-            if ip not in [x["ip"] for x in self.devices]:
-                self.devices = self.devices + [d]
-            self.conf["devices"] = self.devices
+            # the same address again: its line is replaced (what it is may have changed: another
+            # kind, a name), not kept beside the new one; and a chosen TV takes the new description
+            # too — select_device leaves the TV in use as it is
+            self.devices = [x for x in self.devices if x["ip"] != ip] + [d]
+            self.conf["devices"] = [x for x in self.devices if not SV.is_miracast(x)]
             save_conf(self.conf)
+            if self.device and self.device["ip"] == ip:
+                self.device = None
             self.select_device(d)
         self.bg(work, done)                            # network checks run off the UI thread
+        return ip
 
     def forget_device(self, d):
         """Remove a TV that was added by IP (discovered TVs come back on the next search)."""
         self.conf["manual"] = [x for x in self.conf.get("manual", []) if x["ip"] != d["ip"]]
         self.devices = [x for x in self.devices if x["ip"] != d["ip"]]
-        self.conf["devices"] = self.devices
+        self.conf["devices"] = [x for x in self.devices if not SV.is_miracast(x)]
         save_conf(self.conf)
         if self.device and self.device["ip"] == d["ip"]:
             if self.devices:
@@ -3853,6 +3929,15 @@ EN_PHRASES += [   # Connect TV window, TV menu, screenshots
     (' нет Chromecast / Google TV (порт 8009 закрыт)', ' there is no Chromecast / Google TV (port 8009 is closed)'),
     ('по адресу ', 'at '),
     ('Добавить ТВ: ', 'Add TV: '),
+    ('Такого адреса не бывает у телевизора (пример: 192.168.1.50).', "A TV can't have such an address (e.g. 192.168.1.50)."),
+    ('Это адрес самого компьютера, а не телевизора. IP телевизора — на ТВ: Настройки → Сеть.',
+     "That is this computer's own address, not the TV's. The TV's IP is on the TV: Settings → Network."),
+    (' ТВ не ответил, а связь с домашней сетью идёт через VPN (режим TUN). Отключите TUN или добавьте домашнюю сеть в исключения VPN и попробуйте снова.',
+     " the TV didn't answer, and traffic to the home network goes through a VPN (TUN mode). Turn TUN off or exclude the home network in the VPN, then try again."),
+    (' не ответил ни один ТВ. Проверьте, что телевизор включён и подключён к той же сети, что и компьютер.',
+     ' no TV answered. Check that the TV is on and connected to the same network as this computer.'),
+    ('По адресу ', 'At '),
+    ('Ввести логин и пароль…', 'Enter login and password…'),
     ('Набирайте мышью или с клавиатуры — русская раскладка тоже подойдёт.', 'Click the keys or type — a Russian keyboard layout works too.'),
     ('Flingport — подключение ТВ', 'Flingport — Connect TV'),
     ('Подключение ТВ', 'Connect TV'),
@@ -11726,9 +11811,10 @@ class SetupWindow(QWidget):
         tip = self._NET_HELP.get(kind, ())
         if st == "denied":
             if kind == "kodi":
+                # the button asks for them (Kodi's remote opens its login window on a retry)
                 return dict(st="fail", info="Kodi просит логин и пароль веб-сервера.",
                             help_lines=("В Kodi: Настройки → Сервисы → Управление — там имя и пароль.",),
-                            primary=again)
+                            primary=("Ввести логин и пароль…", again[1], "link"))
             return dict(st="fail", info="ТВ не разрешил подключение.",
                         help_lines=(*tip, "Нажмите «Попробовать снова»."), primary=again)
         if s.tv_status(d) is True:                      # it answers, the remote isn't up: not "TV is off"
