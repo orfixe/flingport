@@ -32,7 +32,9 @@ android/app/build/
 
 # Claude Code local state (agent worktrees)
 .claude/
-docs/screenshots/.hero-gif/
+docs/screenshots/.hero-gif/*
+# the Mac's panels for hero.gif are shot on a Mac (shoot_mac_hero.sh) and built on the PC: kept
+!docs/screenshots/.hero-gif/mac/
 
 # Fetched by windows/webview2-loader.ps1
 desktop/WebView2Loader.dll

@@ -36,6 +36,10 @@
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/windows.gif" width="100%" alt="Пульт — основное окно; рядом открывается второе окно с трансляцией и вашими виджетами, кнопка в верхнем ряду пульта открывает и скрывает его">
+</p>
+
+<p align="center">
   <img src="docs/screenshots/extension.gif" width="100%" alt="Расширение для браузера: «Установить» прямо в панели Flingport, затем любая вкладка на ТВ">
 </p>
 
