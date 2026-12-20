@@ -99,6 +99,31 @@ class TalksBack(unittest.TestCase):
         self.assertTrue(NT.talks_back("127.0.0.1", (self.serve(b"HTTP/1.0 404 x\r\n\r\n"),), wait=2))
         self.assertFalse(NT.talks_back("127.0.0.1", (self.serve(None),), wait=0.5))
 
+    def test_adbd_answers_its_own_hello(self):
+        """adbd says nothing to a GET; to an ADB CNXN it answers AUTH (no key: no prompt on the TV)."""
+        import socket
+        import threading
+        srv = socket.socket()
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(1)
+        self.addCleanup(srv.close)
+        got = []
+
+        def adbd():
+            c, _ = srv.accept()
+            with c:
+                c.settimeout(3)
+                data = c.recv(64)
+                got.append(data)
+                if data[:4] == b"CNXN" and len(data) >= 24:
+                    c.sendall(b"AUTH" + b"\0" * 20)
+                else:
+                    threading.Event().wait(1.5)
+        threading.Thread(target=adbd, daemon=True).start()
+        with mock.patch.object(NT, "ADB_PORT", srv.getsockname()[1]):
+            self.assertTrue(NT.talks_back("127.0.0.1", (srv.getsockname()[1],), wait=2))
+        self.assertEqual(got[0], NT.adb_hello())
+
     def test_closed_ports(self):
         import socket
         s = socket.socket()

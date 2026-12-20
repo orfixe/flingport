@@ -1408,6 +1408,7 @@ class TalkBack(unittest.TestCase):
         State, c = self._pair(adbd, keep=got)
         self.assertEqual(State._talk_back([c], {c: 5555}, wait=2), {5555})
         self.assertEqual(got[0][24:], b"host::\0")
+        self.assertEqual(got[0], NT.adb_hello())
         got.clear()
         State, c = self._pair(adbd, keep=got)                   # what was sent before: a GET, silence
         c.send(b"GET / HTTP/1.0\r\n\r\n")
