@@ -18,6 +18,7 @@ struct PanelView: View {
     @ObservedObject private var widgets = WidgetCenter.shared
     @ObservedObject private var column = WidgetColumn.shared
     @ObservedObject private var adb = ADBGlue.shared
+    @ObservedObject private var panelWidgets = PanelWidgetStore.shared
 
     var body: some View {
         if side {
@@ -38,8 +39,22 @@ struct PanelView: View {
     /// back on the remote's page.
     private var widgetColumn: Bool {
         missingGrants.isEmpty && !column.hidden
-            && ((!widgets.shown.isEmpty && layoutStore.layout.shows("widgets")) || adb.nowPlaying.isLive || castInColumn)
+            && ((hasColumnWidgets && layoutStore.layout.shows("widgets")) || adb.nowPlaying.isLive || castInColumn)
             && { if case .setupNeeded = state.panel { return false }; return true }()
+    }
+
+    /// Port: widgets left in the second window; while one is dragged the window stays, to take it back.
+    private var hasColumnWidgets: Bool {
+        !panelWidgets.inColumn(widgets.shown).isEmpty || (panelWidgets.dragging && !widgets.shown.isEmpty)
+    }
+
+    /// Port: the panel's widget places not on screen now (their block hidden, not for this TV,
+    /// the remote not paired, casting in the second window): their widgets show at the bottom.
+    private func unseenSlots(parts: [String]) -> [String] {
+        let lay = layoutStore.layout
+        var out: [String] = parts.contains("cast") ? [] : ["after:cast"]
+        for b in lay.remoteOrder where !(state.tvPaired && lay.shows(b) && state.remoteShows(b)) { out.append("after:" + b) }
+        return out
     }
 
     /// Port: browser tabs and casting go beside the remote, so its page is the remote only.
@@ -69,7 +84,9 @@ struct PanelView: View {
                     let lay = layoutStore.layout
                     // port: the parts this page shows; no line under the last (the footer has one)
                     let parts = lay.parts.filter { lay.shows($0) && $0 != "widgets" && !($0 == "cast" && widgetColumn) }
+                    PanelWidgetSlot(slot: "top")  // port: widgets dragged into the panel (WidgetsUI.swift)
                     ForEach(parts, id: \.self) { part($0, last: $0 == parts.last) }
+                    PanelWidgetSlot(slot: "bottom", also: unseenSlots(parts: parts))
                     // port: what ADB sees playing; connecting is in "Connection…" (PanelHeader.swift)
                     if !widgetColumn { ADBPlayingInPanel(adb: ADBGlue.shared) }   // else in the column
                     if state.isSamsungSelected { SamsungRows(state: state) }   // port: Smart View
@@ -90,6 +107,7 @@ struct PanelView: View {
         switch id {
         case "cast":
             castSection
+            PanelWidgetSlot(slot: "after:cast")
             if !last { Separator() }
         default:
             RemoteView(state: state)

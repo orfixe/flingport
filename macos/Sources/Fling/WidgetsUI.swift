@@ -115,6 +115,21 @@ struct WidgetCards: View {
     /// What plays on the TV, on top: here the remote's page keeps its place when it comes and goes.
     var playing: AnyView? = nil
     @State private var total: CGFloat = 100
+    @ObservedObject private var places = PanelWidgetStore.shared
+    @State private var backTargeted = false
+
+    /// Port: a widget dragged from the panel comes back here.
+    private var backTarget: some View {
+        RoundedRectangle(cornerRadius: 10)
+            .strokeBorder(Color.accentColor.opacity(backTargeted ? 0.9 : 0.45), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+            .frame(height: 44)
+            .overlay(Text(tr("Back to the side window")).font(.system(size: 10.5)).foregroundStyle(Color.accentColor))
+            .dropDestination(for: String.self) { items, _ in
+                guard let id = items.lazy.compactMap(PanelWidgetPlaces.dragged).first else { return false }
+                places.remove(id)
+                return true
+            } isTargeted: { backTargeted = $0 }
+    }
 
     var body: some View {
         ScrollView(.vertical, showsIndicators: total > height) {
@@ -123,9 +138,10 @@ struct WidgetCards: View {
                     playing.background(Color.primary.opacity(0.05))
                         .clipShape(RoundedRectangle(cornerRadius: 12))
                 }
-                ForEach(center.shown) { w in
+                ForEach(PanelWidgetStore.shared.inColumn(center.shown)) { w in
                     WidgetCard(widget: w, runner: center.runner(w), collapsed: column.isCollapsed(w.id))
                 }
+                if places.dragging { backTarget }
             }
             .padding(.horizontal, 10).padding(.vertical, 10)
             .background(GeometryReader { g in Color.clear.preference(key: CardsHeight.self, value: g.size.height) })
@@ -205,10 +221,12 @@ final class WidgetColumn: ObservableObject {
     }
 }
 
-private struct WidgetCard: View {
+struct WidgetCard: View {
     let widget: InstalledWidget
     @ObservedObject var runner: WidgetRunner
     var collapsed = false
+    /// Port: shown in the panel (dragged there), not in the second window.
+    var inPanel = false
     @State private var hovering = false
     /// Addresses to approve, without those a bundled module does well without.
     private var asks: [String] { runner.blocked.filter { !(WidgetGlue.notNeeded[widget.module] ?? []).contains($0) } }
@@ -219,6 +237,7 @@ private struct WidgetCard: View {
             if collapsed {
                 Button { WidgetColumn.shared.toggle(widget.id) } label: {
                     HStack(spacing: 6) {
+                        WidgetGrip(id: widget.id)
                         Image(systemName: "chevron.right").font(.system(size: 9, weight: .semibold))
                         Text(WidgetColumn.title(widget.module)).font(.system(size: 11.5, weight: .medium)).lineLimit(1)
                         Spacer(minLength: 0)
@@ -240,6 +259,7 @@ private struct WidgetCard: View {
                 // always there, dim: the widget's web page takes the hover, so it can't call them up
                 if !collapsed {
                     HStack(spacing: 2) {
+                        WidgetGrip(id: widget.id)
                         Button { WidgetColumn.shared.toggle(widget.id) } label: {
                             Image(systemName: "chevron.up.circle.fill").foregroundStyle(Color.secondary)
                         }
@@ -290,6 +310,12 @@ private struct WidgetCard: View {
             Button(tr("Fold")) { WidgetColumn.shared.toggle(widget.id) }
             Button(tr("Turn off")) { WidgetCenter.shared.setEnabled(widget.id, false) }
             Divider()
+            // port: or dragged by its grip
+            if inPanel {
+                Button(tr("Back to the side window")) { PanelWidgetStore.shared.remove(widget.id) }
+            } else {
+                Button(tr("Move to the panel")) { PanelWidgetStore.shared.place(widget.id, in: "bottom") }
+            }
             Button(tr("Hide the side window")) { WidgetColumn.shared.hidden = true }
             Button(tr("Widget settings…")) { PortServices.shared.openSettings() }
         } label: {
@@ -589,5 +615,97 @@ private struct WidgetEditor: View {
         let newHosts = hosts.filter(allowed.contains)
         if newHosts != widget.hosts { center.setHosts(widget.id, newHosts) }
         done()
+    }
+}
+
+// MARK: - port: widgets dragged into the panel
+
+/// Which widgets stand in the panel and where (PanelWidgetPlaces), and whether one is being
+/// dragged right now: then the panel shows where it can go.
+@MainActor
+final class PanelWidgetStore: ObservableObject {
+    static let shared = PanelWidgetStore()
+    @Published private(set) var places = PanelWidgetPlaces.load()
+    @Published private(set) var dragging = false
+    private var watch: Timer?
+
+    func place(_ id: String, in slot: String, before: String? = nil) {
+        places.place(id, in: slot, before: before); places.save()
+        dragging = false
+    }
+
+    func remove(_ id: String) { places.remove(id); places.save(); dragging = false }
+
+    /// A drag started: the slots open until the mouse button is let go (dropped anywhere).
+    func began() {
+        dragging = true
+        watch?.invalidate()
+        watch = Timer.scheduledTimer(withTimeInterval: 0.25, repeats: true) { [weak self] t in
+            MainActor.assumeIsolated {
+                if NSEvent.pressedMouseButtons == 0 { self?.dragging = false; t.invalidate() }
+            }
+        }
+    }
+
+    /// The widgets shown in the second window: those not in the panel.
+    func inColumn(_ shown: [InstalledWidget]) -> [InstalledWidget] { shown.filter { !places.contains($0.id) } }
+}
+
+/// One place between the panel's blocks: the widgets put there, and while a widget is dragged,
+/// a target to drop it on.
+struct PanelWidgetSlot: View {
+    let slot: String
+    /// Places not on screen now: their widgets show here too (their own place is kept).
+    var also: [String] = []
+    @ObservedObject private var store = PanelWidgetStore.shared
+    @ObservedObject private var center = WidgetCenter.shared
+    @ObservedObject private var column = WidgetColumn.shared
+    @State private var targeted = false
+
+    var body: some View {
+        let ids = ([slot] + also).flatMap { store.places.ids(in: $0) }
+        let widgets = ids.compactMap { id in center.shown.first { $0.id == id } }
+        if !widgets.isEmpty || store.dragging {
+            VStack(spacing: 6) {
+                ForEach(widgets) { w in
+                    WidgetCard(widget: w, runner: center.runner(w), collapsed: column.isCollapsed(w.id), inPanel: true)
+                }
+                if store.dragging {
+                    target
+                }
+            }
+            .padding(.horizontal, 10).padding(.vertical, 5)
+        }
+    }
+
+    private var target: some View {
+        RoundedRectangle(cornerRadius: 8)
+            .strokeBorder(Color.accentColor.opacity(targeted ? 0.9 : 0.45), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+            .background(RoundedRectangle(cornerRadius: 8).fill(Color.accentColor.opacity(targeted ? 0.16 : 0.05)))
+            .frame(height: targeted ? 40 : 24)
+            .overlay(Text(tr("Drop the widget here")).font(.system(size: 10.5)).foregroundStyle(Color.accentColor))
+            .dropDestination(for: String.self) { items, _ in
+                guard let id = items.lazy.compactMap(PanelWidgetPlaces.dragged).first else { return false }
+                store.place(id, in: slot)
+                return true
+            } isTargeted: { targeted = $0 }
+            .animation(.easeOut(duration: 0.12), value: targeted)
+    }
+}
+
+/// The grip a widget is dragged by (its page takes the mouse everywhere else).
+private struct WidgetGrip: View {
+    let id: String
+    var body: some View {
+        Image(systemName: "line.3.horizontal")
+            .font(.system(size: 10, weight: .semibold))
+            .foregroundStyle(Color.secondary)
+            .frame(width: 22, height: 18)
+            .contentShape(Rectangle())
+            .onDrag {
+                PanelWidgetStore.shared.began()
+                return NSItemProvider(object: (PanelWidgetPlaces.dragPrefix + id) as NSString)
+            }
+            .help(tr("Drag to the panel or back to the side window"))
     }
 }
