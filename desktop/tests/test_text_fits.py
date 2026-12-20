@@ -197,7 +197,9 @@ class TextFits(unittest.TestCase):
                 json.dump({"screens": [{"name": "demo", "x": 0, "y": 0, "width": 2560, "height": 1600,
                                         "logicalDpi": 96, "dpr": 1}]}, f)
             out = os.path.join(tmp, "bad.json")
-            env = dict(os.environ, FLING_NO_GUARD="1",
+            # FLING_PROFILE: tmp/Fling/fling.json is the config on every OS; on macOS and Linux
+            # the app ignores XDG_CONFIG_HOME and would read (and write) ~/.config/fling.json
+            env = dict(os.environ, FLING_NO_GUARD="1", FLING_PROFILE=tmp,
                        QT_QPA_PLATFORM="offscreen:configfile=screen.json",   # by name: Qt splits the value at ":"
                        QT_ENABLE_HIGHDPI_SCALING="0", QT_SCALE_FACTOR=scale, PYTHONIOENCODING="utf-8")
             if sys.platform == "win32":
