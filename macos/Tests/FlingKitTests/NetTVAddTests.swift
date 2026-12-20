@@ -38,3 +38,35 @@ struct NetTVAddTests {
         #expect(hub.known.isEmpty)
     }
 }
+
+/// A TV's address as typed by hand (PC parse_ip, 4e95b4d).
+@Suite struct TVAddressTypedTests {
+    @Test func test_typed_forms() {
+        for (typed, want) in [("192.168.1.50", "192.168.1.50"), (" 192.168.1.50 ", "192.168.1.50"),
+                              ("192,168,1,50", "192.168.1.50"), ("192.168.001.010", "192.168.1.10"),
+                              ("10. 0. 0. 7", "10.0.0.7")] {
+            let r = AppState.parseTVAddress(typed)
+            #expect(r.ip == want && r.why == nil, "\(typed)")
+        }
+    }
+
+    @Test func test_not_an_address() {
+        for typed in ["", "192.168.1", "192.168.1.256", "tv.local", "192.168.1.50:8009", "١٩٢.١.١.١", "1.2.3.0004"] {
+            let r = AppState.parseTVAddress(typed)
+            #expect(r.ip == nil && r.why == NetTVText.notAnIP, "\(typed)")
+        }
+    }
+
+    @Test func test_never_a_tvs_address() {
+        for typed in ["0.0.0.0", "127.0.0.1", "239.255.255.250", "192.168.1.255", "192.168.1.0", "255.255.255.255"] {
+            let r = AppState.parseTVAddress(typed)
+            #expect(r.ip == nil && r.why == NetTVText.noSuchTVAddress, "\(typed)")
+        }
+    }
+
+    @Test func test_this_macs_own_address() {
+        let r = AppState.parseTVAddress("192.168.50.248", own: ["127.0.0.1", "192.168.50.248"])
+        #expect(r.ip == nil && r.why == NetTVText.ownAddress)
+        #expect(AppState.parseTVAddress("192.168.50.121", own: ["192.168.50.248"]).ip == "192.168.50.121")
+    }
+}

@@ -21,6 +21,12 @@ struct NetTVRows: View {
                 }
                 .font(.system(size: 10.5)).foregroundStyle(.secondary)
             }
+            if let hint = state.netTVHint {                 // where this brand allows a remote
+                Text(tr(hint))
+                    .font(.system(size: 10.5)).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .textSelection(.enabled)                // Philips' code, the menu path
+            }
             MediaTVRows(state: state)                    // port: Kodi, DLNA, Fire TV
             let apps = state.netTVApps
             if !apps.isEmpty {

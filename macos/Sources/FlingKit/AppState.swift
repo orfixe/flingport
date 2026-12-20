@@ -956,6 +956,8 @@ public final class AppState: ObservableObject {
         let back = selectedDevice.map { tvOnline[$0.ip] == false && shown[$0.ip] == true } ?? false
         if shown != tvOnline { tvOnline = shown }
         if back { remoteBack() }               // port (as on the PC): the remote follows the TV back
+        // a Samsung that answered all along but whose remote dropped: back with its saved token
+        else if let ip = selectedDevice?.ip, results[ip] == true, isSamsungSelected { samsung?.linkUpAgain() }
         // port (as on the PC): after the chosen TV's first miss, the second check comes in ~2 s
         if let ip = selectedDevice?.ip, results[ip] == false, failsInRow[ip] == 1 {
             Task { [weak self] in

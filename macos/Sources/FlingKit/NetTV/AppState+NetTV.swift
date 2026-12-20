@@ -25,8 +25,23 @@ public extension AppState {
     /// The selected TV is Kodi: live typing sends it the whole field (LiveTyping).
     var netTVTypingSetsWholeField: Bool { selectedNetTV?.kind.textSetsWholeField ?? false }
 
-    /// The status line for the panel, nil for other TVs.
-    var netTVStatus: String? { isNetTVSelected ? netTV?.statusLine : nil }
+    /// The status line for the panel, nil for other TVs. A TV that answers on the network while
+    /// its remote didn't connect is not "doesn't answer": its remote is off (desktop f0575dd).
+    var netTVStatus: String? {
+        guard let tv = selectedNetTV, let hub = netTV else { return nil }
+        if hub.state == .error, tvOnline[tv.ip] == true { return NetTVText.remoteOff(tv.kind.maker) }
+        return hub.statusLine
+    }
+
+    /// Where to allow the remote on this brand of TV, while it refused or its remote is off.
+    var netTVHint: String? {
+        guard let tv = selectedNetTV, let hub = netTV else { return nil }
+        switch hub.state {
+        case .denied: return tv.kind.remoteHint
+        case .error where tvOnline[tv.ip] == true: return tv.kind.remoteHint
+        default: return nil
+        }
+    }
 
     /// The TV's own apps (LG, Roku), as its home screen lists them.
     var netTVApps: [NetTVApp] {
@@ -66,8 +81,8 @@ public extension AppState {
     /// "Add TV by IP…" (desktop `add_device_ip`): a Samsung, or an LG / Roku / Philips / Panasonic /
     /// Kodi / Fire TV / DLNA renderer answering at this address, is added and selected. nil when added, else the line to show.
     func addTV(ip raw: String) async -> String? {
-        let ip = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard Self.isIPv4(ip) else { return NetTVText.notAnIP }
+        let parsed = Self.parseTVAddress(raw, own: TVReachability.localIPv4())
+        guard let ip = parsed.ip else { return parsed.why }
         if let tv = await samsung?.add(ip: ip) {
             devices.removeAll { $0.ip == tv.ip }
             devices.append(tv.device)
@@ -76,6 +91,20 @@ public extension AppState {
         }
         if await addNetTV(ip: ip) { return nil }
         return NetTVText.nothingAt(ip)
+    }
+
+    /// A TV's address as typed by hand (PC parse_ip): spaces go, a comma (a Russian keyboard's
+    /// number pad) counts as a dot, leading zeros go ("192.168.001.010" is .10). 0.x, 127.x,
+    /// multicast, .0 / .255 and this Mac's own address are refused with the reason.
+    nonisolated static func parseTVAddress(_ raw: String, own: [String] = []) -> (ip: String?, why: String?) {
+        let t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: " ", with: "")
+        guard isIPv4(t) else { return (nil, NetTVText.notAnIP) }
+        let n = t.split(separator: ".").map { Int($0)! }
+        if n[0] == 0 || n[0] == 127 || n[0] >= 224 || n[3] == 0 || n[3] == 255 { return (nil, NetTVText.noSuchTVAddress) }
+        let ip = n.map(String.init).joined(separator: ".")
+        if own.contains(ip) { return (nil, NetTVText.ownAddress) }
+        return (ip, nil)
     }
 
     /// Four numbers 0–255 with dots (IPv4 only, as on the PC).
@@ -140,7 +169,9 @@ public extension AppState {
 
     private func netTVMessage(_ line: String?) {
         guard isNetTVSelected else { return }
-        if let line {
+        if var line {
+            // it answers on the network: not "off or on another network" (desktop f0575dd)
+            if line == NetTVText.noAnswer, let ip = selectedDevice?.ip, tvOnline[ip] == true { line = NetTVText.remoteOffNote }
             lastError = line
         } else if let e = lastError, Self.netTVLines.contains(e) {
             lastError = nil
@@ -148,7 +179,7 @@ public extension AppState {
     }
 
     private static let netTVLines: Set<String> = Set([
-        NetTVText.pressAllow, NetTVText.denied, NetTVText.noAnswer, NetTVText.refused, NetTVText.noText,
+        NetTVText.pressAllow, NetTVText.denied, NetTVText.noAnswer, NetTVText.remoteOffNote, NetTVText.refused, NetTVText.noText,
         NetTVText.noApp, NetTVText.noApps, NetTVText.noLinks, NetTVText.noWake, NetTVText.noMAC, "Turning the TV on…",
     ]).union(MediaTVText.all)                             // port: Kodi, DLNA, Fire TV
 }

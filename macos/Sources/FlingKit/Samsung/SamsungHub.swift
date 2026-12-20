@@ -89,6 +89,7 @@ public final class SamsungHub {
         playing = false
         pauseNext = true
         offWhenReady = nil
+        held.removeAll()                       // a press for the TV before goes nowhere else
         if let ip, let tv = tv(ip: ip) {
             if remote.tv?.ip != ip || remote.state != .ready { remote.connect(tv) }
         } else {
@@ -112,6 +113,11 @@ public final class SamsungHub {
             }
         }
         switch st {
+        case .ready: sendHeld()
+        case .denied, .error: held.removeAll()
+        default: break
+        }
+        switch st {
         case .ready, .off, .connecting: onMessage?(nil)
         case .waiting: onMessage?(SamsungText.pressAllow)
         case .denied: onMessage?(SamsungText.denied)
@@ -130,6 +136,23 @@ public final class SamsungHub {
         }
     }
 
+    /// The TV answers but its remote is down (standby and back with the network kept, a Wi-Fi blip):
+    /// no "TV is back" ever comes for that, so the remote stayed down until "Try again". Each online
+    /// check that finds it answering brings the remote back, at most once in `linkRetry`, and only
+    /// with a saved token — without one each try would put "Allow?" on the TV again (PC 42f394e).
+    public static let linkRetry: TimeInterval = 30
+    private var lastLinkTry: Date?
+
+    @discardableResult
+    public func linkUpAgain(now: Date = Date()) -> Bool {
+        guard let tv = remote.tv, [.off, .error].contains(remote.state), remote.hasToken else { return false }
+        if let last = lastLinkTry, now.timeIntervalSince(last) < Self.linkRetry { return false }
+        lastLinkTry = now
+        ATVLog.shared.log("samsung", "\(tv.ip) answers, its remote is \(remote.state): reconnecting")
+        remote.connect(tv)
+        return true
+    }
+
     private func reconnect() {
         if let tv = remote.tv, [.off, .error].contains(remote.state) { remote.connect(tv) }
     }
@@ -143,12 +166,44 @@ public final class SamsungHub {
         // KEY_PLAY never pauses: pause and play in turn (as an LG does, and the PC build)
         let name = code == 85 ? (pauseNext ? "KEY_PAUSE" : "KEY_PLAY") : SamsungProtocol.androidKeys[code]
         guard let name else { return }
-        if !remote.key(name) { reconnect() } else if code == 85 { pauseNext.toggle() }
+        if remote.key(name) {
+            if code == 85 { pauseNext.toggle() }
+        } else {
+            if code != 26 && code != 224 { hold(.key(code)) }      // power never waits
+            reconnect()
+        }
     }
 
     public func text(_ s: String) {
         guard !s.isEmpty else { return }
-        if !remote.text(s) { reconnect() }
+        if !remote.text(s) { hold(.text(s)); reconnect() }
+    }
+
+    // MARK: - presses made while the link is down (PC 7a26c67)
+
+    /// A key or text sent while the TV's remote socket was down (standby, a Wi-Fi blink) was
+    /// thrown away while the link came back, so the first press after every drop did nothing. It
+    /// is held now and sent once the link is ready again, in order, only to the same TV and only
+    /// within `holdFor`. A failed or refused link, or another TV chosen, forgets it. Power keys
+    /// never wait: a late toggle would turn the TV back on (they wake it instead, `key`).
+    public static let holdFor: TimeInterval = 4
+    enum Held: Equatable { case key(Int32), text(String) }
+    private(set) var held: [(what: Held, ip: String, at: Date)] = []
+
+    private func hold(_ what: Held) {
+        guard let ip = remote.tv?.ip else { return }
+        held.append((what, ip, Date()))
+    }
+
+    private func sendHeld(now: Date = Date()) {
+        let due = held.filter { $0.ip == remote.tv?.ip && now.timeIntervalSince($0.at) <= Self.holdFor }
+        held.removeAll()
+        for h in due {
+            switch h.what {
+            case .key(let code): key(code)
+            case .text(let s): text(s)
+            }
+        }
     }
 
     /// The apps the TV says it has, as tiles, by name; [] until it answers.

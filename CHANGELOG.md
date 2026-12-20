@@ -12,8 +12,13 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Added
 - macOS: Settings → Shortcuts → "The Mac's media and volume keys control the TV", off out of the box. Play/pause, previous, next, volume and mute then go to the chosen TV instead of the Mac; held volume keys repeat. With no TV chosen, or with ⌘ ⌥ ⌃ or ⇧ held, the keys work on the Mac as before. Needs Privacy & Security › Accessibility (the same grant as ⌘⇧C); granted later, it works without a relaunch.
+- macOS: three new key looks in Settings → Panel layout → Keys, as on the PC: Raised (keys a shade above the window on a soft shadow, the D-pad one raised piece), Glass (see-through, a hairline edge, light on the top half) and High contrast (a firm edge in the text colour, OK solid). The looks are picked from samples, four in a row; the D-pad's disc, the word keys and the volume keys follow the look.
+- macOS: "Even out" beside a box below its top: the TV goes down by as much first, then the box to its top, so the room sounds the same and one slider rules; one press does it.
 
 ### Changed
+- macOS: the volume slider gets louder in steps (at most 4 % every 90 ms, about a second from 20 % to 80 %), so a quick drag never blasts the room; quieter still goes at once.
+- macOS: the remote's icons are 1.2× bigger in the same keys.
+- macOS: Russian and English texts proofread as on the PC: «Повтор экрана (AirPlay)…», «щелчок», «значки», "Add the default set", "Optimise…".
 - macOS: typing on the TV with your eyes on the TV, as on the PC. With the remote paired, the panel's typing field opens by itself when a text field opens on the TV, with the TV's text in it, and every letter goes to the TV as it is typed, into the TV's own keyboard (Gboard stays). Text typed on the TV shows in the field; the field goes when the TV's keyboard goes and comes back when it shows again; Esc closes it for that field; ↑ and ↓ are the TV's arrows. The remote connects when the panel opens, so the TV can say a field opened before any key is pressed. Held ⌫ deletes on the TV as it goes. A password the TV sends as text is shown; dots in its place are not taken.
 - macOS: Settings show their sections in a list on the left, in a wider window: seven tabs no longer fitted in a row, in Russian above all.
 
@@ -23,6 +28,12 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - The keyboard's source (`android/tvkeyboard`) and its APK are gone from the repository: nothing installs it any more. Each app still takes it off a TV that has it.
 
 ### Fixed
+- macOS: a Mi Box S no longer leaves the Wi-Fi in its sleep: keep-awake switches off Xiaomi's suspend under both its names (`mitv_go_suspend` too).
+- macOS: a VPN in TUN mode no longer makes an off TV "online" (or adds a phantom TV by IP): behind such a tunnel only the TV's own answer counts.
+- macOS: a Samsung's remote comes back by itself with its saved token when the TV answers but the remote dropped (standby, a Wi-Fi blip), at most once in 30 s; a press made while its link was down goes once it is back.
+- macOS: an LG, Roku, Philips, Panasonic or Kodi that refused, or answers while its remote is off, says where that brand allows a remote (Philips: the JointSpace code); a TV that answers is no longer "off or on another network".
+- macOS: adding a TV by IP takes commas, spaces and leading zeros, and says why an address can't be a TV's (or is this Mac's own).
+- macOS: no "⌨ esc" badge while the pairing code is asked for; the ADB dot is the accent while it connects, orange only when the TV needs something.
 - macOS: letters typed in the panel no longer go missing on the TV: Google TV numbers its field anew after every letter, and the panel took that for a new field and dropped what was still on its way. The field no longer selects the TV's text when it opens, so the first letter can't wipe it.
 - macOS: a folded widget keeps its page's size, so its lines and buttons don't wrap when it is unfolded.
 

@@ -53,10 +53,8 @@ struct PanelLayoutSettings: View {
                 }
             }
             Section(tr("Keys")) {
-                Picker(tr("Keys"), selection: Binding(get: { store.look.style }, set: { store.look.style = $0 })) {
-                    ForEach(KeyStyle.allCases, id: \.self) { Text(tr($0.title)).tag($0) }
-                }
-                .pickerStyle(.segmented)
+                // seven words no longer fit one segmented control: a sample of each, four in a row
+                KeyStylePicker(look: store.look) { store.look.style = $0 }
                 Picker(tr("Shape"), selection: Binding(get: { store.look.shape }, set: { store.look.shape = $0 })) {
                     ForEach(KeyShape.allCases, id: \.self) { Text(tr($0.title)).tag($0) }
                 }
@@ -178,5 +176,44 @@ private struct PinnedRemoteView: View {
             ScrollView { RemoteView(state: state) }
         }
         .frame(minWidth: 260, minHeight: 300)
+    }
+}
+
+/// Settings → Panel layout → Keys: each look as a small sample (a key and an OK in it, in the
+/// chosen shape) with its name, four in a row (desktop fling_layout.StylePicker).
+struct KeyStylePicker: View {
+    let look: KeyLook
+    let pick: (KeyStyle) -> Void
+    @State private var hovered: KeyStyle?
+
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.fixed(78), spacing: 6), count: 4), alignment: .leading, spacing: 6) {
+            ForEach(KeyStyle.allCases, id: \.self) { style in
+                let sample = KeyLook(style: style, shape: look.shape)
+                let chosen = style == look.style
+                Button { pick(style) } label: {
+                    VStack(spacing: 5) {
+                        HStack(spacing: 6) {
+                            Image(systemName: "chevron.up").font(.system(size: 9, weight: .semibold))
+                                .modifier(KeyFace(width: 22, height: 22, look: sample))
+                            Text("OK").font(.system(size: 8, weight: .semibold))
+                                .modifier(KeyFace(accented: true, width: 22, height: 22, look: sample))
+                        }
+                        Text(tr(style.title)).font(.system(size: 10, weight: chosen ? .semibold : .regular))
+                            .lineLimit(1).minimumScaleFactor(0.75)
+                    }
+                    .frame(width: 78, height: 58)
+                    .background(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color.primary.opacity(hovered == style ? 0.07 : 0.03)))
+                    .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .strokeBorder(chosen ? Color.accentColor : Color.primary.opacity(0.1), lineWidth: chosen ? 2 : 1))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .onHover { hovered = $0 ? style : (hovered == style ? nil : hovered) }
+                .accessibilityLabel(tr(style.title))
+                .accessibilityAddTraits(chosen ? [.isButton, .isSelected] : .isButton)
+            }
+        }
     }
 }
