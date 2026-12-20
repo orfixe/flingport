@@ -70,9 +70,9 @@ enum RUCasting {
         "Hide the side window": "Скрыть второе окно",
         "Keep the link with a sleeping TV": "Не терять связь со спящим ТВ",
         "The box can be switched on from the computer or a phone. Asleep it uses a little more power.":
-            "Приставку можно включить с компьютера или телефона. Во сне она потребляет чуть больше.",
+            "Приставку можно будет включать с компьютера или телефона. Во сне она потребляет чуть больше.",
         "When the chosen TV stops answering or comes back.":
-            "Когда выбранный ТВ перестал отвечать или вернулся.",
+            "Когда выбранный ТВ перестаёт отвечать или снова выходит на связь.",
         "TV “{name}” is reachable": "ТВ «{name}» на связи",
         "TV “{name}” is not responding": "ТВ «{name}» не отвечает",
         "Flingport — {name}": "Flingport — {name}",

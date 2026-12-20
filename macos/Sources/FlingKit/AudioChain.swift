@@ -326,3 +326,41 @@ public enum VolumeStep {
         abs(distance) > Swift.max(12, handle)
     }
 }
+
+/// Port (desktop SlimSlider.gentle): a slider raises the volume in steps — at most 4 % of the
+/// scale every 90 ms, about a second from 20 % to 80 % — so a quick drag to the right never
+/// blasts the room; quieter goes at once.
+public enum VolumeRise {
+    public static let percent = 4
+    public static let interval: Duration = .milliseconds(90)
+
+    /// The next level to send on the way from `sent` to `target` (0…`max`): `target` itself when
+    /// it is not higher, else at most 4 % of the scale (at least one unit) more than `sent`.
+    public static func next(sent: Int, target: Int, max: Int) -> Int {
+        guard target > sent, max > 0 else { return target }
+        let step = Swift.max(1, Int((Double(max) * Double(percent) / 100).rounded()))
+        return Swift.min(target, sent + step)
+    }
+}
+
+/// Port (desktop Panel._even_volume): a box below its top makes everything quieter than its
+/// slider says. "Even out" puts the box to its top and the main device down by as much, so the
+/// room sounds the same and one slider rules from then on. The main device goes down first and
+/// the box up after (`boxDelay`), so the room is never louder on the way.
+public enum VolumeEvenOut {
+    public static let boxDelay: Duration = .milliseconds(1500)
+
+    public struct Plan: Equatable, Sendable {
+        public let main: Int
+        public let box: Int
+    }
+
+    /// Nil when there is nothing to even out: the box at its top or not known, or a main device
+    /// without a level it can be set to. `mainNow`: the level the main device is going to, when
+    /// a change is still on its way.
+    public static func plan(main: AudioChain.Hop, box: AudioChain.Hop, mainNow: Int? = nil) -> Plan? {
+        guard box.kind == .box, box.low, box.via != .none, main.known, !main.fixed, main.via != .none else { return nil }
+        let now = mainNow ?? main.level
+        return Plan(main: Swift.max(0, Int((Double(now) * Double(box.level) / Double(box.max)).rounded())), box: box.max)
+    }
+}

@@ -10,13 +10,16 @@ import CoreGraphics
 
 /// Settings → Panel layout → "Keys": how a remote key is filled.
 public enum KeyStyle: String, CaseIterable, Codable, Sendable {
-    case tonal, filled, outline, ghost
+    case tonal, filled, outline, ghost, soft, glass, contrast
     public var title: String {
         switch self {
         case .tonal: return "Tonal"
         case .filled: return "Filled"
         case .outline: return "Outline"
         case .ghost: return "No fill"
+        case .soft: return "Raised"
+        case .glass: return "Glass"
+        case .contrast: return "High contrast"
         }
     }
 }
@@ -57,22 +60,51 @@ public struct KeyLook: Equatable, Sendable {
     }
 
     /// Colour roles; the view turns them into colours of the current theme.
-    public enum Fill: Equatable, Sendable { case clear, tonal, accentSoft, accent }
-    public enum Ink: Equatable, Sendable { case normal, accent, onAccent }
-    public enum Line: Equatable, Sendable { case none, subtle, accent }
-    public enum Hover: Equatable, Sendable { case faint, tonal, accentSoft, accentLight }
+    /// `raised`: a shade above the window (Raised). `glass` / `accentGlass`: see-through (Glass).
+    /// `window`: the window's own colour, `ink`: the text colour as a fill (High contrast).
+    public enum Fill: Equatable, Sendable { case clear, tonal, accentSoft, accent, raised, glass, accentGlass, window, ink }
+    /// `window`: the window's colour as text, on an `ink` fill.
+    public enum Ink: Equatable, Sendable { case normal, accent, onAccent, window }
+    /// `glass` / `accentGlass`: a hairline edge (Glass). `firm`: the text colour, 2 pt (High contrast).
+    public enum Line: Equatable, Sendable { case none, subtle, accent, glass, accentGlass, firm }
+    /// `lift`: the fill a little toward the text (Raised); `glassLight`: lighter glass;
+    /// `contrast`: the window a little toward the text; `inkSoft`: the text a little toward the window.
+    public enum Hover: Equatable, Sendable { case faint, tonal, accentSoft, accentLight, lift, glassLight, contrast, inkSoft }
+    /// What a style adds to the body: Raised stands on a soft shadow with a lit top edge,
+    /// Glass has light on its top half.
+    public enum Effect: Equatable, Sendable { case flat, raised, glass }
 
     public struct Paint: Equatable, Sendable {
         public let fill: Fill
         public let ink: Ink
         public let line: Line
         public let hover: Hover
+        public let effect: Effect
+
+        public init(fill: Fill, ink: Ink, line: Line, hover: Hover, effect: Effect = .flat) {
+            self.fill = fill; self.ink = ink; self.line = line; self.hover = hover; self.effect = effect
+        }
+
+        /// The outline's width: High contrast's firm 2 pt, an accented key's 2, else 1.25.
+        public func lineWidth(accented: Bool) -> CGFloat { line == .firm || accented ? 2 : 1.25 }
     }
 
-    /// A key at rest. `accented`: OK and the like. `ringArrow`: an arrow of the ring — "Filled"
-    /// keeps the arrows tonal so that OK stands out (as on the PC).
+    /// A key at rest. `accented`: OK and the like. `ringArrow`: an arrow of the ring, which the
+    /// ring itself already marks — "Filled" keeps the arrows tonal, Raised and High contrast flat
+    /// on it, so that OK stands out (as on the PC, fling_app.key_colors).
     public func paint(accented: Bool, ringArrow: Bool = false) -> Paint {
         switch style {
+        case .soft:
+            if accented { return Paint(fill: .accentSoft, ink: .accent, line: .none, hover: .lift, effect: .raised) }
+            if ringArrow { return Paint(fill: .clear, ink: .normal, line: .none, hover: .faint) }
+            return Paint(fill: .raised, ink: .normal, line: .none, hover: .lift, effect: .raised)
+        case .glass:
+            return accented ? Paint(fill: .accentGlass, ink: .normal, line: .accentGlass, hover: .glassLight, effect: .glass)
+                            : Paint(fill: .glass, ink: .normal, line: .glass, hover: .glassLight, effect: .glass)
+        case .contrast:
+            if accented { return Paint(fill: .ink, ink: .window, line: .none, hover: .inkSoft) }
+            return ringArrow ? Paint(fill: .clear, ink: .normal, line: .none, hover: .contrast)
+                             : Paint(fill: .window, ink: .normal, line: .firm, hover: .contrast)
         case .filled where accented || !ringArrow:
             return Paint(fill: .accent, ink: .onAccent, line: .none, hover: .accentLight)
         case .ghost where accented:
@@ -89,6 +121,32 @@ public struct KeyLook: Equatable, Sendable {
 
     /// While pressed (or flashed by the Mac keyboard) every style is the accent itself.
     public static let pressed = Paint(fill: .accent, ink: .onAccent, line: .none, hover: .accentLight)
+
+    /// The pressed key in this look: the accent, but High contrast's keys turn into the text
+    /// colour with the window's as text (its OK still the accent).
+    public func pressedPaint(accented: Bool) -> Paint {
+        style == .contrast && !accented ? Paint(fill: .ink, ink: .window, line: .none, hover: .inkSoft) : Self.pressed
+    }
+
+    /// The D-pad's disc under the arrows, as the PC's DPadRing paints it: none for "No fill",
+    /// an outline for Outline / High contrast, see-through for Glass, one raised piece for Raised.
+    public struct RingPaint: Equatable, Sendable {
+        public let fill: Fill
+        public let line: Line
+        public let lineWidth: CGFloat
+        public let effect: Effect
+    }
+
+    public var ring: RingPaint? {
+        switch style {
+        case .ghost: return nil
+        case .outline: return RingPaint(fill: .clear, line: .subtle, lineWidth: 1.25, effect: .flat)
+        case .contrast: return RingPaint(fill: .clear, line: .firm, lineWidth: 2, effect: .flat)
+        case .glass: return RingPaint(fill: .glass, line: .glass, lineWidth: 1, effect: .glass)
+        case .soft: return RingPaint(fill: .raised, line: .none, lineWidth: 0, effect: .raised)
+        case .tonal, .filled: return RingPaint(fill: .tonal, line: .none, lineWidth: 0, effect: .flat)
+        }
+    }
 
     /// The corner radius for a key `width` × `height`: round is a circle (a capsule when
     /// wide), rounded a squircle-like rounded square, square nearly square corners.

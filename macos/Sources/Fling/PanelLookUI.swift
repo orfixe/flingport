@@ -29,6 +29,8 @@ struct KeyPressStyle: ButtonStyle {
 
 /// A remote key's body: fill, ink, outline and shape from `KeyLook`; the accent while pressed
 /// (or flashed by the Mac keyboard); a little smaller while pressed unless motion is reduced.
+/// Raised stands on a soft shadow that goes as it is pressed in, with a lit top edge; Glass
+/// has light on its top half (desktop fling_app.paint_body). `look`: a sample in Settings.
 struct KeyFace: ViewModifier {
     var accented = false
     var ringArrow = false
@@ -37,62 +39,145 @@ struct KeyFace: ViewModifier {
     var flash = false
     var width: CGFloat
     var height: CGFloat
+    var look: KeyLook? = nil
     @ObservedObject private var store = PanelLayoutStore.shared
     @Environment(\.flingKeyPressed) private var mousePressed
+    @Environment(\.colorScheme) private var scheme
     @ObservedObject private var motion = Motion.shared
 
     static let red = Color(red: 0.898, green: 0.282, blue: 0.302)
 
     func body(content: Content) -> some View {
-        let look = store.look
+        let look = look ?? store.look
         let pressed = flash || mousePressed
-        let paint = pressed ? KeyLook.pressed : look.paint(accented: accented, ringArrow: ringArrow)
+        let paint = pressed ? look.pressedPaint(accented: accented) : look.paint(accented: accented, ringArrow: ringArrow)
         let shape = RoundedRectangle(cornerRadius: look.cornerRadius(width: width, height: height),
                                      style: look.shape == .squircle ? .continuous : .circular)
+        let c = KeyColors(dark: scheme == .dark)
         return content
-            .foregroundStyle(danger && !pressed ? Self.red : ink(paint.ink))
+            .foregroundStyle(danger && !pressed ? Self.red : c.ink(paint.ink))
             .frame(width: width, height: height)
-            .background(shape.fill(danger ? Self.red.opacity(pressed ? 0.4 : hovering ? 0.28 : 0.16)
-                                          : hovering && !pressed ? hover(paint.hover) : fill(paint.fill)))
-            .overlay(shape.strokeBorder(line(paint.line), lineWidth: accented ? 2 : 1.25))
+            .background(KeyBody(shape: shape, effect: danger ? .flat : paint.effect, pressed: pressed, dark: c.dark,
+                                fill: danger ? Self.red.opacity(pressed ? 0.4 : hovering ? 0.28 : 0.16)
+                                             : hovering && !pressed ? c.hover(paint.hover, over: paint.fill) : c.fill(paint.fill)))
+            .overlay(shape.strokeBorder(c.line(paint.line), lineWidth: paint.lineWidth(accented: accented)))
             .contentShape(shape)
             .scaleEffect(KeyLook.pressScale(pressed: pressed, reduceMotion: !motion.on))
             .animation(motion.on ? .easeOut(duration: 0.12) : nil, value: pressed)
             .animation(motion.on ? .easeOut(duration: 0.12) : nil, value: hovering)
     }
+}
 
-    private func fill(_ f: KeyLook.Fill) -> Color {
+/// A key's (or the D-pad disc's) body in `shape` with what its style adds.
+struct KeyBody<S: InsettableShape>: View {
+    let shape: S
+    let effect: KeyLook.Effect
+    var pressed = false
+    let dark: Bool
+    let fill: Color
+
+    var body: some View {
+        let k = (dark ? 1.8 : 1.0) * (pressed ? 0 : 1)        // the shadow goes as the key is pressed in
+        let top = effect == .glass ? (dark ? 0.10 : 0.55) : (dark ? 0.07 : 0.8)
+        let light = LinearGradient(stops: [.init(color: .white.opacity(top * (pressed ? 0.4 : 1)), location: 0),
+                                           .init(color: .white.opacity(0), location: 0.6)],
+                                   startPoint: .top, endPoint: .bottom)
+        return shape.fill(fill)
+            .shadow(color: .black.opacity(effect == .raised ? min(1, 0.12 * k) : 0), radius: 0.8, y: 0.8)
+            .shadow(color: .black.opacity(effect == .raised ? min(1, 0.08 * k) : 0), radius: 2, y: 1.8)
+            .overlay {
+                if effect == .glass {
+                    shape.fill(LinearGradient(stops: [.init(color: .white.opacity(top * 0.5), location: 0),
+                                                      .init(color: .white.opacity(0), location: 0.6)],
+                                              startPoint: .top, endPoint: .bottom))
+                }
+            }
+            .overlay {
+                if effect != .flat { shape.inset(by: 0.5).stroke(light, lineWidth: 1) }     // a lit top edge
+            }
+    }
+}
+
+/// The colour roles of `KeyLook` in the current theme (desktop key_colors, soft_fill, glass_fill).
+struct KeyColors {
+    let dark: Bool
+
+    /// The window behind the panel, as a solid colour (High contrast's keys).
+    var window: Color { Color(nsColor: .windowBackgroundColor) }
+    /// The text colour, solid.
+    var text: Color { dark ? .white : .black }
+
+    func fill(_ f: KeyLook.Fill) -> Color {
         switch f {
         case .clear: return .clear
         case .tonal: return Color.primary.opacity(0.07)
         case .accentSoft: return Color.accentColor.opacity(0.16)
         case .accent: return Color.accentColor
+        case .raised: return dark ? Color.white.opacity(0.10) : Color.white.opacity(0.88)
+        case .glass: return dark ? Color.white.opacity(0.08) : Color.white.opacity(0.59)
+        case .accentGlass: return Color.accentColor.opacity(0.24)
+        case .window: return window
+        case .ink: return text
         }
     }
 
-    private func hover(_ h: KeyLook.Hover) -> Color {
+    func hover(_ h: KeyLook.Hover, over f: KeyLook.Fill) -> Color {
         switch h {
         case .faint: return Color.primary.opacity(0.08)
         case .tonal: return Color.primary.opacity(0.11)
         case .accentSoft: return Color.accentColor.opacity(0.22)
         case .accentLight: return Color.accentColor.opacity(0.82)
+        case .lift: return f == .accentSoft ? Color.accentColor.opacity(0.22) : (dark ? Color.white.opacity(0.16) : Color.white)
+        case .glassLight: return f == .accentGlass ? Color.accentColor.opacity(0.34)
+                                                   : (dark ? Color.white.opacity(0.14) : Color.white.opacity(0.85))
+        case .contrast: return dark ? Color(white: 0.24) : Color(white: 0.84)
+        case .inkSoft: return dark ? Color(white: 0.82) : Color(white: 0.18)
         }
     }
 
-    private func ink(_ i: KeyLook.Ink) -> Color {
+    func ink(_ i: KeyLook.Ink) -> Color {
         switch i {
         case .normal: return .primary
         case .accent: return .accentColor
         case .onAccent: return .white
+        case .window: return window
         }
     }
 
-    private func line(_ l: KeyLook.Line) -> Color {
+    func line(_ l: KeyLook.Line) -> Color {
         switch l {
         case .none: return .clear
         case .subtle: return Color.primary.opacity(0.28)
         case .accent: return .accentColor
+        case .glass: return Color.primary.opacity(dark ? 0.16 : 0.13)
+        case .accentGlass: return Color.accentColor.opacity(0.6)
+        case .firm: return text
         }
+    }
+}
+
+/// A key that is not round (a word, the volume pills): the colours, outline and body of the
+/// keys' look with its own corner radius, so the panel's keys read as one set.
+struct PillFace: ViewModifier {
+    var hovering = false
+    var active = false
+    var radius: CGFloat = 6
+    @ObservedObject private var store = PanelLayoutStore.shared
+    @Environment(\.flingKeyPressed) private var mousePressed
+    @Environment(\.colorScheme) private var scheme
+
+    func body(content: Content) -> some View {
+        let look = store.look
+        let paint = mousePressed ? look.pressedPaint(accented: false) : look.paint(accented: false)
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let c = KeyColors(dark: scheme == .dark)
+        let fill: Color = active ? Color.accentColor.opacity(0.18)
+            : hovering && !mousePressed ? c.hover(paint.hover, over: paint.fill) : c.fill(paint.fill)
+        return content
+            .foregroundStyle(active ? Color.accentColor : c.ink(paint.ink))
+            .background(KeyBody(shape: shape, effect: paint.effect, pressed: mousePressed, dark: c.dark, fill: fill))
+            .overlay(shape.strokeBorder(c.line(paint.line), lineWidth: paint.line == .firm ? 1.5 : 1))
+            .contentShape(shape)
     }
 }
 

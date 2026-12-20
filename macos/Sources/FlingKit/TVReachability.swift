@@ -18,9 +18,14 @@ public enum TVReachability {
 
     public static func isReachable(host: String, ports: [UInt16] = ports,
                                    timeout: TimeInterval = 1.0) async -> Bool {
-        await withTaskGroup(of: Bool.self) { group in
+        // a VPN in TUN mode accepts any connection itself: only the TV's own answer counts there
+        let tun = tunnelled(host)
+        return await withTaskGroup(of: Bool.self) { group in
             for port in ports {
-                group.addTask { await knock(host: host, port: port, timeout: timeout) }
+                group.addTask {
+                    tun ? await talksBack(host: host, port: port, timeout: timeout + talkWait)
+                        : await knock(host: host, port: port, timeout: timeout)
+                }
             }
             for await open in group where open {
                 group.cancelAll()
@@ -42,6 +47,101 @@ public enum TVReachability {
     }
 
     private static let queue = DispatchQueue(label: "fling.port.reachability")
+
+    // MARK: behind a VPN's TUN (PC c0989c2)
+
+    /// How long a tunnelled TV has to say something back.
+    public static let talkWait: TimeInterval = 2.0
+
+    /// The TV is on this Mac's own home network, but the system sends to it from another address:
+    /// a VPN in TUN mode (Happ, Clash, sing-box) has taken that traffic in. Such a tunnel accepts
+    /// every TCP connection itself at once, whether anything answers behind it or not, so an off
+    /// TV looked online; then only an answer from the TV itself counts (`talksBack`).
+    public static func tunnelled(_ ip: String, route: (String) -> String = routeSource,
+                                 mine: () -> [String] = localIPv4) -> Bool {
+        let parts = ip.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 4, parts.allSatisfy({ UInt8($0) != nil }) else { return false }
+        let net = parts.dropLast().joined(separator: ".") + "."
+        let src = route(ip)
+        guard !src.isEmpty, !src.hasPrefix(net) else { return false }
+        return mine().contains { $0.hasPrefix(net) }
+    }
+
+    /// The local address the system would send to `ip` from ("" without a route): a UDP socket
+    /// connected to it, nothing sent.
+    public static func routeSource(_ ip: String) -> String {
+        var dst = sockaddr_in()
+        dst.sin_len = UInt8(MemoryLayout<sockaddr_in>.size)
+        dst.sin_family = sa_family_t(AF_INET)
+        dst.sin_port = in_port_t(9).bigEndian
+        guard inet_pton(AF_INET, ip, &dst.sin_addr) == 1 else { return "" }
+        let fd = socket(AF_INET, SOCK_DGRAM, 0)
+        guard fd >= 0 else { return "" }
+        defer { close(fd) }
+        let ok = withUnsafePointer(to: &dst) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0
+            }
+        }
+        guard ok else { return "" }
+        var me = sockaddr_in()
+        var len = socklen_t(MemoryLayout<sockaddr_in>.size)
+        let got = withUnsafeMutablePointer(to: &me) {
+            $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { getsockname(fd, $0, &len) == 0 }
+        }
+        guard got else { return "" }
+        var buf = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+        guard inet_ntop(AF_INET, &me.sin_addr, &buf, socklen_t(buf.count)) != nil else { return "" }
+        return String(cString: buf)
+    }
+
+    /// This Mac's IPv4 addresses, every interface that is up.
+    public static func localIPv4() -> [String] {
+        var head: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&head) == 0, let first = head else { return [] }
+        defer { freeifaddrs(head) }
+        var out: [String] = []
+        for p in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            guard let a = p.pointee.ifa_addr, a.pointee.sa_family == sa_family_t(AF_INET),
+                  p.pointee.ifa_flags & UInt32(IFF_UP) != 0 else { continue }
+            var buf = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+            a.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { sin in
+                var addr = sin.pointee.sin_addr
+                _ = inet_ntop(AF_INET, &addr, &buf, socklen_t(buf.count))
+            }
+            out.append(String(cString: buf))
+        }
+        return out
+    }
+
+    /// True when the TV says something back on `port` to a small HTTP request: an HTTP port
+    /// answers it, a TLS one sends an alert. A tunnel alone only closes the connection.
+    static func talksBack(host: String, port: UInt16, timeout: TimeInterval) async -> Bool {
+        guard let nwPort = NWEndpoint.Port(rawValue: port) else { return false }
+        let connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: .tcp)
+        let once = Once()
+        return await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
+            let finish: @Sendable (Bool) -> Void = { heard in
+                guard once.claim() else { return }
+                connection.stateUpdateHandler = nil
+                connection.cancel()
+                cont.resume(returning: heard)
+            }
+            connection.stateUpdateHandler = { state in
+                switch state {
+                case .ready:
+                    connection.send(content: Data("GET / HTTP/1.0\r\n\r\n".utf8), completion: .contentProcessed { _ in })
+                    connection.receive(minimumIncompleteLength: 1, maximumLength: 1) { data, _, _, _ in
+                        finish((data?.isEmpty == false))
+                    }
+                case .failed, .waiting, .cancelled: finish(false)
+                default: break
+                }
+            }
+            connection.start(queue: queue)
+            queue.asyncAfter(deadline: .now() + timeout) { finish(false) }
+        }
+    }
 
     static func knock(host: String, port: UInt16, timeout: TimeInterval) async -> Bool {
         guard let nwPort = NWEndpoint.Port(rawValue: port) else { return false }

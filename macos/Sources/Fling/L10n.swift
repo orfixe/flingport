@@ -175,7 +175,7 @@ private enum RU {
         "Voice search": "Голосовой поиск",
         "Stop voice search": "Остановить голосовой поиск",
         "Listening — click the mic again when done.": "Слушаю — нажмите микрофон ещё раз, когда закончите.",
-        "Keyboard — type text (right-click for options)": "Клавиатура — ввод текста (правый клик — настройки)",
+        "Keyboard — type text (right-click for options)": "Клавиатура — ввод текста (правый щелчок — настройки)",
         "Live — letters appear as you type": "Сразу — буквы появляются по мере ввода",
         "✓ Live — letters appear as you type": "✓ Сразу — буквы появляются по мере ввода",
         "Send on Return": "Отправлять по Enter",

@@ -125,7 +125,11 @@ struct RemoteView: View {
     private var keysCaptured: Bool { capture.on && !typeFocused }
     /// Badge shows while the keyboard is captured, and always when capture is off
     /// (so it can be turned back on).
-    private var showBadge: Bool { !typeFocused && (capture.on || !capture.enabled) }
+    /// Not while the pairing code is asked for: the keys go into its field, not to the TV (PC c07e9f9).
+    private var showBadge: Bool {
+        !typeFocused && state.tvPairing != .waitingForPIN && state.tvPairing != .verifying
+            && (capture.on || !capture.enabled)
+    }
 
     /// Quiet switch for the Mac keyboard → TV capture: a small grey "⌨ esc"
     /// beside the power key (click = off), "⌨ off" when it's off (click = on).
@@ -636,7 +640,8 @@ struct KeyButton: View {
     private func face(_ side: CGFloat) -> some View {
         Group {
             if let symbol {
-                Image(systemName: symbol).font(.system(size: side * 0.36, weight: .semibold))
+                // ×1.2 (as the PC's fling_iconfit): in the same key, the line icons no longer sit lost
+                Image(systemName: symbol).font(.system(size: side * 0.43, weight: .semibold))
             } else {
                 Text(tr(label ?? "")).font(.system(size: side * 0.3, weight: .semibold))
             }
@@ -704,13 +709,15 @@ struct ArrowHold: ViewModifier {
 struct DPadRingView: View {
     @ObservedObject var state: AppState
     @Environment(\.flingKeyScale) private var keyScale
+    @Environment(\.colorScheme) private var scheme
+    @ObservedObject private var store = PanelLayoutStore.shared
 
     var body: some View {
         let diameter = 124 * keyScale
         let okRadius = 20 * keyScale
         let r = diameter / 2 - 19 * keyScale   // arrow centres, just inside the rim
         return ZStack {
-            Circle().fill(Color.primary.opacity(0.05))
+            disc
                 .contentShape(Circle())
                 .modifier(ArrowHold(state: state) { p in
                     DPadRing.arrow(at: p, diameter: diameter, okRadius: okRadius)
@@ -732,6 +739,19 @@ struct DPadRingView: View {
         }
         .frame(width: diameter, height: diameter)
     }
+
+    /// The disc in the keys' look (KeyLook.ring): one raised piece for Raised, see-through for
+    /// Glass, an outline for Outline / High contrast, nothing for "No fill".
+    @ViewBuilder private var disc: some View {
+        let c = KeyColors(dark: scheme == .dark)
+        if let ring = store.look.ring {
+            KeyBody(shape: Circle(), effect: ring.effect, dark: c.dark,
+                    fill: ring.fill == .tonal ? Color.primary.opacity(0.05) : c.fill(ring.fill))
+                .overlay(Circle().strokeBorder(c.line(ring.line), lineWidth: ring.lineWidth))
+        } else {
+            Color.clear
+        }
+    }
 }
 
 /// Back / Home under the ring: a capsule with the key's icon and name.
@@ -751,7 +771,7 @@ struct WideKey: View {
             Task { await state.pressTVKey(code) }
         } label: {
             HStack(spacing: h * 0.2) {
-                Image(systemName: symbol).font(.system(size: h * 0.38, weight: .semibold))
+                Image(systemName: symbol).font(.system(size: h * 0.46, weight: .semibold))     // ×1.2
                 Text(tr(label)).font(.system(size: h * 0.4, weight: .semibold)).lineLimit(1)
             }
             // port: Settings → Panel layout → Keys / Shape (PanelLookUI.swift)
@@ -785,11 +805,9 @@ struct KeyPill: View {
                 .font(.system(size: 13))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 5)
-                .background(hovering ? Color.accentColor.opacity(0.2) : Color.primary.opacity(0.06),
-                            in: RoundedRectangle(cornerRadius: 5))
-                .contentShape(Rectangle())
+                .modifier(PillFace(hovering: hovering, radius: 5))      // the keys' look
         }
-        .buttonStyle(.plain)
+        .buttonStyle(KeyPressStyle())
         .help(tr(label))
         .accessibilityLabel(tr(label))
         .onHover { hovering = $0 }

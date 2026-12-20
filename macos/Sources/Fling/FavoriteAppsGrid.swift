@@ -132,7 +132,7 @@ struct FavoriteAppsGrid: View {
                 .disabled(full)
             Divider()
             // port: the usual set, saved as the person's own tiles (shown even before the TV lists its apps)
-            Button(tr("Add the usual set (YouTube, Netflix…)")) {
+            Button(tr("Add the default set (YouTube, Netflix…)")) {
                 extras.setFavorites(apps + FavoriteApps.defaults.filter { !have.contains($0.id) })
             }
             .disabled(full)

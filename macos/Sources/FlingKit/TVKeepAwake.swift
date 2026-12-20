@@ -8,12 +8,18 @@ import Foundation
 /// stop working. While ADB answers these are switched off; again each time ADB comes up, since
 /// some boxes put them back after an update. Each may fail: that is fine. Setting: "tv_keep_net".
 public enum TVKeepAwake {
-    /// The same commands as the PC (checked there on a Mi TV Stick, Android 14).
+    /// Xiaomi's suspend switch by its two names: a Mi TV Stick's, and a Mi Box S's (MiTV-AFKR0,
+    /// Android 14), which with it on left the Wi-Fi ~2 h after the screen went off (PC e23d1c0).
+    public static let suspendKeys = ["sleep_mode_mitv_go_suspend", "mitv_go_suspend"]
+
+    /// The same commands as the PC (checked there on a Mi TV Stick and a Mi Box S, Android 14).
+    /// Each suspend switch is turned off only where it exists and is on.
     public static let commands = [
         "settings put global low_power_standby_enabled 0",
         "settings put global wifi_sleep_policy 2",
-        #"v=$(settings get global sleep_mode_mitv_go_suspend); [ "$v" = "1" ] && settings put global sleep_mode_mitv_go_suspend 0; echo ok"#,
-    ]
+    ] + suspendKeys.map { k in
+        #"v=$(settings get global \#(k)); [ "$v" = "1" ] && settings put global \#(k) 0; echo ok"#
+    }
 
     /// Did the command work? As the PC: exit 0 and no "unknown" / "error" / "exception".
     public static func worked(_ r: ProcessResult) -> Bool {

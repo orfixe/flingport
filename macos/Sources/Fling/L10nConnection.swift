@@ -20,7 +20,7 @@ enum PlainWords {
             "Wake-on-LAN и пробуждение Cast: сработает, если ТВ спит в этой сети",
         "Check again": "Проверить снова",
         "Other TV": "Другой ТВ",
-        "Offline — Flingport can't reach this TV": "Не в сети — Flingport не достаёт до этого ТВ",
+        "Offline — Flingport can't reach this TV": "Не в сети — Flingport не может связаться с этим ТВ",
         "Checking…": "Проверяю связь…",
         "“{a}” is offline — switch to “{b}”": "«{a}» не в сети — переключиться на «{b}»",
         "There's no link on the clipboard.": "В буфере обмена нет ссылки.",

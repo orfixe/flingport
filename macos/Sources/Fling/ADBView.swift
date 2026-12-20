@@ -161,7 +161,7 @@ struct ADBSection: View {
                 MenuRow(title: "Install an APK…", icon: "shippingbox", enabled: !adb.busy) {
                     ADBGlue.chooseAPK()
                 }
-                MenuRow(title: "Clean-up…", icon: "bolt") { TVTweaksWindow.show(state: state) }   // port: TVTweaksWindow.swift
+                MenuRow(title: "Optimise…", icon: "bolt") { TVTweaksWindow.show(state: state) }   // port: TVTweaksWindow.swift
                 MenuRow(title: "Disconnect ADB", icon: "xmark.circle") { Task { await adb.disconnect() } }
             } else if adb.link != .missing {
                 MenuRow(title: manual ? "Hide the by-hand fields" : "By hand: IP and port…") {
@@ -264,7 +264,8 @@ struct ADBSection: View {
     private var dotColor: Color {
         switch adb.link {
         case .connected: return .green
-        case .waitingAllow, .needsCode, .debuggingOff, .working: return .orange
+        case .working: return .accentColor                 // connecting: under way, not a problem (PC 821ed36)
+        case .waitingAllow, .needsCode, .debuggingOff: return .orange    // something to do on the TV
         case .missing, .failed: return .red
         case .unknown: return .secondary
         }
