@@ -79,6 +79,7 @@ public struct GatewaySnapshot: Equatable, Sendable {
     public var host = ""
     public var lines: [Line] = []
     public var clashes: [Clash] = []
+    public init() {}
 }
 
 public final class TailnetGateway: @unchecked Sendable {
