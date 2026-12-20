@@ -4194,6 +4194,11 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
      "On the TV: Settings → General → External Device Manager → Device Connection Manager."),
     ("Найдите Fling в списке и разрешите.", "Find Fling in the list and allow it."),
     ("Нажмите «Попробовать снова».", "Press “Try again”."),
+    ("Выровнять", "Even out"),
+    ("Приставка на максимум, телевизор тише — громкость в комнате не изменится",
+     "The box to full, the TV quieter: the room stays as loud as it is"),
+    ("ТВ не отвечает — ползунок меняет громкость приставки",
+     "The TV doesn't answer: the slider sets the box's volume"),
     (": пульт подключён, кнопки и стрелки работают.", ": the remote is connected, keys and arrows work."),
     ("Подтвердите на экране ТВ пультом от телевизора.", "Confirm on the TV's screen with the TV's own remote."),
     ("Kodi просит логин и пароль веб-сервера.", "Kodi asks for its web server login and password."),
@@ -4326,7 +4331,8 @@ EN_PHRASES += GW.PHRASES + TRAY_PHRASES + KA.PHRASES + AG.PHRASES   # the gatewa
 EN_PHRASES += KUI.PHRASES   # Settings → Keys (fling_keys_ui.py)
 EN_PHRASES += SV.PHRASES   # Smart View for Samsung TVs (fling_samsung.py)
 EN_PHRASES.sort(key=lambda kv: -len(kv[0]))
-EN_REGEX = [(re.compile(r"(\d+) с\b"), r"\1s")]
+EN_REGEX = [(re.compile(r"(\d+) с\b"), r"\1s"),
+            (re.compile(r"Приставка: (\d+) из (\d+) — звук тише"), r"The box: \1 of \2, so it is quieter")]
 R.bind(sys.modules[__name__])     # fling_remote reuses the helpers below and adds its phrases
 LY.bind(sys.modules[__name__])    # the panel layout the person picks (fling_layout)
 PIN.bind(sys.modules[__name__])
@@ -5676,12 +5682,30 @@ class SlimSlider(QSlider):
         b.move(knob.x() - b.width() // 2, knob.y() - b.height() - 6)
         b.show(); b.raise_()
 
+    # gentle: a press off the knob moves one step toward it (a stray click on the far end of a
+    # volume bar is not 100 % at once); only the knob, taken and dragged, follows the pointer
+    gentle = False
+
+    def _on_knob(self, x) -> bool:
+        return abs(x - self.width() * self._frac()) <= 12
+
     def mousePressEvent(self, e):
+        x = e.position().x()
+        if self.gentle and not self._on_knob(x):
+            self._drag = False
+            step = max(1, round((self.maximum() - self.minimum()) * 0.05))
+            here = self.minimum() + self._frac() * (self.maximum() - self.minimum())
+            self.setValue(self.value() + (step if x / max(1, self.width()) * (self.maximum() - self.minimum())
+                                          + self.minimum() > here else -step))
+            self._show_bubble()
+            return
         self._drag = True
-        self._set_from(e.position().x())
+        self._set_from(x)
         self._follow(now=True)                            # also when the click changed nothing
 
     def mouseMoveEvent(self, e):
+        if self.gentle and not self._drag:
+            return
         self._set_from(e.position().x())
 
     def mouseReleaseEvent(self, e):
@@ -6423,6 +6447,10 @@ def tv_volume_known(s: "State"):
     return v if (s.tv_paired and v and v.get("max")) else None
 
 
+RAMP_MS = 90          # a rise in volume goes out a step per this many ms…
+RAMP_UP = 0.04        # …each step at most this share of the scale (≈ 45 % a second)
+
+
 class VolumeRow(QWidget):
     """Volume slider. With the TV reporting its volume over the remote session it shows and
     sets the TV's own level on the TV's scale; otherwise the Cast volume (catt).
@@ -6444,8 +6472,14 @@ class VolumeRow(QWidget):
         self.ic.setStyleSheet("QPushButton{border:none;background:transparent}")
         self.ic.clicked.connect(self._mute)
         self.slider = SlimSlider()
+        self.slider.gentle = True
         self.slider.fmt = self._pct_text                 # the bubble while dragging
         self.slider.valueChanged.connect(self._moved)
+        # louder goes out in small steps (quieter at once): a drag from 20 to 80 is a rise over
+        # about a second, not a jump; `_sent` is what was last asked of the device
+        self._sent, self._target = None, None
+        self._ramp = QTimer(self); self._ramp.setInterval(RAMP_MS)
+        self._ramp.timeout.connect(self._ramp_step)
         self.num = label("50%", 11, T.fg_a(0.75), QFont.Weight.DemiBold)
         self.num.setFont(font(11, QFont.Weight.DemiBold, mono=True))
         self.num.setFixedWidth(48)
@@ -6475,14 +6509,31 @@ class VolumeRow(QWidget):
     def _moved(self, v):
         if self._updating:
             return
+        self.num.setText(self._pct_text(v))
+        self._target = v
+        if self._sent is None or v <= self._sent:        # quieter, or the first move: at once
+            self._ramp.stop()
+            self._send(v)
+        elif not self._ramp.isActive():
+            self._ramp_step()
+            self._ramp.start()
+
+    def _ramp_step(self):
+        if self._target is None or self._sent is None or self._sent >= self._target:
+            self._ramp.stop()
+            return
+        top = self.slider.maximum() or 100
+        step = 1 if self.kind == "box" else max(1, round(top * RAMP_UP))
+        self._send(min(self._target, self._sent + step))
+
+    def _send(self, v):
+        v = max(self.slider.minimum(), min(self.slider.maximum(), int(v)))
+        self._sent = v
         if self.kind == "box":
-            self.num.setText(self._pct_text(v))
             self.state.tva.set_box(v)
         elif self.state.tva.active():
-            self.num.setText(self._pct_text(v))
             self.state.tva.set_level(v)
         elif tv_volume_known(self.state):
-            self.num.setText(self._pct_text(v))
             self.state.set_tv_volume(v)
         else:
             self.state.set_volume(v)
@@ -6508,6 +6559,9 @@ class VolumeRow(QWidget):
         else:
             top, v = 100, s.volume
             muted = v == 0
+        if self._ramp.isActive() or self.slider._drag:
+            return                                       # under the hand: the slider leads
+        self._sent = v                                   # what the device has: the next rise starts here
         self._updating = True
         if self.slider.maximum() != top:
             self.slider.setRange(0, top)
@@ -8910,10 +8964,26 @@ class Panel(QWidget):
         self.r_vol.layout().setContentsMargins(14, 8, 14, 4)
         self.r_vol.hide()
         rl.addWidget(self.r_vol)
-        self.r_vol_box = VolumeRow(state, "box")         # the box's own volume, under the TV's
-        self.r_vol_box.layout().setContentsMargins(14, 0, 14, 4)
+        # one slider: the TV's (r_vol) when it tells its level; the box's (r_vol_box) when it
+        # doesn't (keys for the TV) or it is off. The box's own level otherwise sits under it as
+        # a note, with "Even out" to hand the volume to the TV without the room getting louder.
+        self.r_vol_box = VolumeRow(state, "box")
+        self.r_vol_box.layout().setContentsMargins(14, 8, 14, 4)
         self.r_vol_box.hide()
         rl.addWidget(self.r_vol_box)
+        self.vol_note = QWidget()
+        vn = QHBoxLayout(self.vol_note); vn.setContentsMargins(14, 0, 14, 4); vn.setSpacing(6)
+        self.vol_note_text = label("", 10.5, T.fg_a(0.55))
+        self.vol_even = QToolButton()
+        self.vol_even.setText("Выровнять")
+        self.vol_even.setFont(font(10.5))
+        self.vol_even.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.vol_even.setStyleSheet(f"QToolButton{{border:none;color:{Theme.css(T.accent)};background:transparent}}")
+        self.vol_even.setToolTip("Приставка на максимум, телевизор тише — громкость в комнате не изменится")
+        self.vol_even.clicked.connect(self._even_volume)
+        vn.addWidget(self.vol_note_text, 1); vn.addWidget(self.vol_even)
+        self.vol_note.hide()
+        rl.addWidget(self.vol_note)
         self.vol_keys = QWidget()
         vk = QHBoxLayout(self.vol_keys); vk.setContentsMargins(12, 8, 12, 4); vk.setSpacing(5)
         vd = Pill("spk_minus", " Тише", k("vol_down"), repeat=True)
@@ -9853,6 +9923,18 @@ class Panel(QWidget):
         present(self._devices)
         self._devices.search()
 
+    def _even_volume(self):
+        """The box to its top, the TV down by as much: the same loudness, one slider from now on.
+        The TV goes down first and the box up after, so the room is never louder on the way."""
+        s = self.state
+        boxv = s.tva.box_volume()
+        if not boxv or not s.tva.active():
+            return
+        lvl, top = int(boxv["level"]), int(boxv["max"]) or 15
+        tv_now = s.tva.want if s.tva.want is not None else int(s.tva.volume()["level"])
+        s.tva.set_level(max(0, round(tv_now * lvl / top)))
+        QTimer.singleShot(1500, lambda: s.tva.set_box(top))
+
     def _remote_badge_click(self):
         """Footer remote: connect again with what the TV already allowed, else the setup window."""
         s = self.state
@@ -10078,17 +10160,24 @@ class Panel(QWidget):
         self.modes.sync(bt_only)
         self.r_more.setVisible(not bt_only)
         self.r_sleep.sync()
-        # the TV's own volume as a slider when it reports one; otherwise the − / mute / + keys
+        # one volume slider (see the block above): the TV's when it tells its level, else the box's
         tv_vol = tv_volume_known(s) is not None
+        boxv = s.tva.box_volume()
+        both = tv_vol and s.tva.active() and boxv is not None
+        box_only = not tv_vol and boxv is not None
         self.r_vol.setVisible(tv_vol)
-        both = tv_vol and s.tva.active() and s.tva.box_volume() is not None
-        # a TV that takes − / + but tells no level (Roku): its keys, and the box's own slider
-        box_only = not tv_vol and s.tva.mode() == "keys" and s.tva.box_volume() is not None
-        # each slider under its device's real name: the TV's and the box's
-        self.r_vol.caption(s.tva.volume().get("tv") if both else None)
-        self.r_vol_box.caption((s.device or {}).get("name") if both or box_only else None)
-        self.r_vol_box.setVisible(both or box_only)
-        if both or box_only:
+        self.r_vol_box.setVisible(box_only)
+        self.r_vol.caption(None)
+        self.r_vol_box.caption(None)
+        note, even = "", False
+        if both and int(boxv["level"]) < int(boxv["max"]):
+            note, even = f"Приставка: {int(boxv['level'])} из {int(boxv['max'])} — звук тише", True
+        elif box_only and s.tva.tv() is not None and s.tva.mode() == "net":
+            note = "ТВ не отвечает — ползунок меняет громкость приставки"
+        self.vol_note_text.setText(note)
+        self.vol_even.setVisible(even)
+        self.vol_note.setVisible(bool(note))
+        if box_only:
             self.r_vol_box.sync()
         self.vol_keys.setVisible(not tv_vol)
         if tv_vol:
