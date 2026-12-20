@@ -185,6 +185,7 @@ def child(lang: str, out: str, home: str) -> None:
     os._exit(0)
 
 
+@unittest.skipIf(sys.platform == "darwin", "desktop/ is the Windows and Linux app (macOS has its own); the widths are measured with their fonts")
 class TextFits(unittest.TestCase):
     def run_case(self, lang, scale):
         with tempfile.TemporaryDirectory(prefix="fling-fit-") as tmp:
