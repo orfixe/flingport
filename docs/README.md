@@ -12,6 +12,8 @@ live in the [root README](../README.md).
 | [Architecture](architecture.md) | Desktop app, extension bridge, Android app, where now-playing comes from |
 | [Protocols](protocols.md) | Cast v2, Android TV Remote v2, ADB over TCP, YouTube Lounge, Bluetooth LE HID |
 | [Development](development.md) | Building, checking, testing on a real TV, translations, releases |
+| [Packages](packages.md) | winget, Homebrew tap, F-Droid / IzzyOnDroid, browser stores: what is prepared and how a maintainer submits it |
+| [Packaging licences](packaging-licenses.md) | What each build bundles, under which licence, and what that allows for each package format |
 
 ## In short
 

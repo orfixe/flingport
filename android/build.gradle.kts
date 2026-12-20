@@ -93,6 +93,16 @@ android {
             // release APKs are signed by build.sh (apksigner, key rotation), not here
             signingConfig = null
         }
+        // F-Droid builds the app from source and signs it with its own key (android/fdroid/,
+        // docs/packages.md): no self-update (the store updates it) and no signer pin, since the
+        // pinned key would refuse F-Droid's. Otherwise the GitHub APK: user widgets, exact alarm.
+        create("fdroid") {
+            dimension = "store"
+            buildConfigField("boolean", "SELF_UPDATE", "false")
+            buildConfigField("boolean", "WIDGET_FILES", "true")
+            buildConfigField("String", "SIGNERS", "\"\"")
+            signingConfig = null
+        }
         create("play") {
             dimension = "store"
             buildConfigField("boolean", "SELF_UPDATE", "false")
@@ -131,6 +141,9 @@ android {
             manifest.srcFile("flavors/play/AndroidManifest.xml")
             java.setSrcDirs(listOf("flavors/play/java"))
         }
+        getByName("fdroid") {
+            java.setSrcDirs(listOf("flavors/play/java"))    // the Updater without self-update
+        }
     }
 
     compileOptions {
@@ -158,7 +171,30 @@ abstract class WidgetModules : DefaultTask() {
     }
 }
 val widgetModules = tasks.register<WidgetModules>("widgetModules") { from.set(file("../desktop/mm/modules")) }
-androidComponents { onVariants { it.sources.assets?.addGeneratedSourceDirectory(widgetModules, WidgetModules::into) } }
+
+// The licences travel inside the APK (assets/licenses/): the port's LICENSE, NOTICE, CREDITS and
+// THIRD-PARTY-NOTICES, the Apache-2.0 text (AndroidX, Material, scrcpy-server) and openscreen's
+// BSD licence (the Cast root certificates). One copy in git: the repository's own files.
+abstract class LicenceFiles : DefaultTask() {
+    @get:InputFiles @get:PathSensitive(PathSensitivity.NAME_ONLY) abstract val from: ConfigurableFileCollection
+    @get:OutputDirectory abstract val into: DirectoryProperty
+    @TaskAction fun copy() {
+        val dir = into.get().asFile.resolve("licenses")
+        into.get().asFile.deleteRecursively()
+        dir.mkdirs()
+        from.files.forEach { it.copyTo(dir.resolve(it.name), overwrite = true) }
+    }
+}
+val licenceFiles = tasks.register<LicenceFiles>("licenceFiles") {
+    from.from(file("../LICENSE"), file("../NOTICE"), file("../CREDITS.md"), file("../THIRD-PARTY-NOTICES.md"),
+        fileTree("licenses"))
+}
+androidComponents {
+    onVariants {
+        it.sources.assets?.addGeneratedSourceDirectory(widgetModules, WidgetModules::into)
+        it.sources.assets?.addGeneratedSourceDirectory(licenceFiles, LicenceFiles::into)
+    }
+}
 
 dependencies {
     implementation("androidx.core:core:1.19.1")
