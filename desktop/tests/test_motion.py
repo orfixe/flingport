@@ -216,7 +216,8 @@ class WorkingMarkTest(Base):
     def _frames(self, w, ms, n):
         out = set()
         for _ in range(n):
-            out.add(bytes(w.grab().toImage().constBits().asarray(w.grab().toImage().sizeInBytes())))
+            img = w.grab().toImage()    # kept alive: constBits() of a temporary is freed memory
+            out.add(bytes(img.constBits().asarray(img.sizeInBytes())))
             QTest.qWait(ms)
         return len(out)
 
