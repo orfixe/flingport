@@ -1087,8 +1087,10 @@ class ATV(QObject):
     def _send(self, host, fn, again=False):
         """`again`: safe to repeat (opening an app): one more connect when the TV didn't answer."""
         if self._retrying == host:
-            # the connect is waiting to retry: a press queued now would run 12 s late
+            # the connect is waiting to retry: a press queued now would run 12 s late. Not sent,
+            # and said so (it used to vanish without a word); the line goes once the TV is back
             print("remote: key dropped, still reconnecting", flush=True)
+            self._tell("error", host, self.RECONNECTING)
             return None
         async def run():
             try:
@@ -1100,6 +1102,8 @@ class ATV(QObject):
                 await self._connect(host)
             fn(self.remote)
         return self._go(run(), host)
+
+    RECONNECTING = "Пульт ТВ переподключается — нажмите ещё раз через несколько секунд."
 
     def key(self, host, code):
         self._send(host, lambda r: r.send_key_command(code))
@@ -1229,6 +1233,7 @@ class ATV(QObject):
 
     def _type_go(self, host, change):
         if self._retrying == host:
+            self._tell("error", host, self.RECONNECTING)
             return
         async def run():
             await self._connect(host)
@@ -4058,6 +4063,8 @@ EN_PHRASES += [   # plain-words errors
      "The remote isn't answering: the TV is off or on another network. Flingport reconnects by itself when the TV is back."),
     ("Связь с пультом ТВ прервалась. Flingport подключится заново сам.", "The connection to the TV remote dropped. Flingport reconnects by itself."),
     ("Телевизор не ответил вовремя. Попробуйте ещё раз.", "The TV didn't answer in time. Try again."),
+    ("Пульт ТВ переподключается — нажмите ещё раз через несколько секунд.",
+     "The TV remote is reconnecting — press again in a few seconds."),
     ("Экран ТВ не открылся: ", "The TV screen didn't open: "),
     ("В буфере обмена нет ссылки.", "There's no link on the clipboard."),
     ("Команда ADB не сработала: ", "The ADB command failed: "), ("ТВ не ответил", "the TV didn't answer"),
