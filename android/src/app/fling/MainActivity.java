@@ -252,7 +252,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private View helpView, gearView;
     private View prevKey, nextKey, seekBack, seekFwd, gap1, gap2, hwHint;
     private Ui.Row sleepRow;
-    private TextView notice, subtitleHeader;            // notice: the message line at the bottom
+    private TextView notice;                            // notice: the message line at the bottom
     private LinearLayout noticeBar, noticeActs;         // the line and its repair buttons on the right
     private LinearLayout nowCard, linkCard, tvCard;
     private Ui.Artwork nowArt, linkArt;
@@ -324,6 +324,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private TextView listening;
     private LinearLayout tvRow;
     private TextView liveKey, pathChip;
+    private android.graphics.drawable.Drawable chevron;
 
     // path to the TV (header chip): measured with a TCP connect to the remote port
     private volatile Boolean reachable;     // null until the first probe
@@ -4423,64 +4424,58 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             return Build.VERSION.SDK_INT >= 30 ? WindowInsets.CONSUMED : ins.consumeSystemWindowInsets();
         });
 
-        // header
-        // two lines: "Flingport" with LIVE, ? and Settings beside it; under them, the full width, what it
-        // is and the TV (its dot). No in-app logo: the title lines up with the cards.
-        LinearLayout headerBox = ui.col();
-        headerBox.setPadding(ui.dp(4), ui.dp(6), ui.dp(4), ui.dp(16));
-        LinearLayout header = ui.row();
-        LinearLayout ht = ui.col();
-        TextView title = ui.text("Flingport", 26, ui.fg, true);
-        ht.addView(title);
-        subtitleHeader = ui.text(L.t("Пульт и трансляция на телевизор"), 13, ui.fgA(0.5f), false);
-        subtitleHeader.setPadding(0, ui.dp(2), 0, 0);
-        pathChip = ui.text("", 14, ui.fgA(0.8f), true);                 // ● TV name: green / red / grey
+        // header: one row, as on the PC panel: the TV (its dot and name, a tap chooses another) on
+        // the left, LIVE, ? and Settings on the right. The app's name is only the launcher's.
+        LinearLayout headerBox = ui.row();
+        headerBox.setGravity(Gravity.CENTER_VERTICAL);
+        headerBox.setPadding(0, ui.dp(4), 0, ui.dp(12));
+        tvRow = ui.row();
+        tvRow.setGravity(Gravity.CENTER_VERTICAL);
+        tvRow.setMinimumHeight(ui.dp(48));
+        tvRow.setPadding(ui.dp(6), 0, ui.dp(8), 0);
+        tvRow.setBackground(ui.rippleRound(0, 14));
+        tvRow.setOnClickListener(v -> openPicker());
+        tvRow.setOnLongClickListener(v -> {                             // the dot in words, and a fresh check
+            if (host == null) return false;
+            say(pathLabel());
+            main.removeCallbacks(probe); main.post(probe);
+            return true;
+        });
+        pathChip = ui.text("", 16, ui.fg, true);                        // ● TV name ⌄: green / red / grey
         pathChip.setSingleLine(true);
         pathChip.setEllipsize(TextUtils.TruncateAt.END);
         pathChip.setGravity(Gravity.CENTER_VERTICAL);
         pathChip.setCompoundDrawablePadding(ui.dp(8));
-        pathChip.setPadding(0, ui.dp(4), ui.dp(8), ui.dp(4));
-        LinearLayout.LayoutParams pc = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        pc.topMargin = ui.dp(6);
-        pathChip.setOnClickListener(v -> {                              // the dot in words, and a fresh check
-            if (host == null) return;
-            say(pathLabel());
-            main.removeCallbacks(probe); main.post(probe);
-        });
-        header.addView(ht, Ui.lpW(1));
+        pathChip.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        tvRow.addView(pathChip, Ui.lp(-2, -2));
+        headerBox.addView(tvRow, ui.margins(new LinearLayout.LayoutParams(0, -2, 1f), 0, 0, 8, 0));
         liveKey = ui.text("● LIVE", 13, ui.red, true);                // same name as the desktop's LIVE
         liveKey.setGravity(Gravity.CENTER);
+        liveKey.setSingleLine(true);
+        liveKey.setMinWidth(ui.dp(48));
         liveKey.setPadding(ui.dp(12), 0, ui.dp(12), 0);
-        liveKey.setBackground(ui.rippleRound(Ui.alpha(ui.red, 0.12f), 18));
+        liveKey.setBackground(new android.graphics.drawable.InsetDrawable(ui.rippleRound(Ui.alpha(ui.red, 0.12f), 18), 0, ui.dp(6), 0, ui.dp(6)));
         liveKey.setContentDescription(L.t("Экран на телефоне"));
         liveKey.setOnClickListener(v -> openLive());
-        header.addView(liveKey, ui.margins(Ui.lp(-2, ui.dp(36)), 0, 0, 8, 0));
+        headerBox.addView(liveKey, ui.margins(Ui.lp(-2, ui.dp(48)), 0, 0, 2, 0));
         irHide.add(liveKey);
         adbOnly.add(liveKey);
+        final int in6 = ui.dp(6);                                       // 36 dp to see, 48 dp to touch
         TextView help = ui.text("?", 20, ui.onTonal, true);          // opens the "How to use" guide
         help.setGravity(Gravity.CENTER);
-        help.setBackground(ui.rippleOval(ui.tonal));
+        help.setBackground(new android.graphics.drawable.InsetDrawable(ui.rippleOval(ui.tonal), in6));
         help.setContentDescription(L.t("Как пользоваться"));
         help.setOnClickListener(v -> startTour());
         helpView = help;
-        header.addView(help, new LinearLayout.LayoutParams(ui.dp(36), ui.dp(36)));
-        View gear = ui.key("gear", null, 36, false, v -> startActivity(new Intent(this, SettingsActivity.class)));
+        headerBox.addView(help, Ui.lp(ui.dp(48), ui.dp(48)));
+        View gear = ui.key("gear", null, 48, false, v -> startActivity(new Intent(this, SettingsActivity.class)));
+        View gi = ((FrameLayout) gear).getChildAt(0);
+        gi.getLayoutParams().width = gi.getLayoutParams().height = ui.dp(17);
+        gear.setBackground(new android.graphics.drawable.InsetDrawable(ui.rippleOval(ui.tonal), in6));
         gear.setContentDescription(L.t("Настройки"));
         gearView = gear;
-        header.addView(gear, ui.margins(Ui.lp(ui.dp(36), ui.dp(36)), 8, 0, 0, 0));
-        headerBox.addView(header);
-        headerBox.addView(subtitleHeader);
-        tvRow = ui.row();
-        tvRow.setGravity(Gravity.CENTER_VERTICAL);
-        tvRow.addView(pathChip, Ui.lpW(1));
-        TextView sw = ui.text(L.t("Сменить"), 15, ui.accent, true);
-        sw.setPadding(ui.dp(12), ui.dp(8), ui.dp(4), ui.dp(8));
-        sw.setBackground(ui.rippleRound(0, 10));
-        sw.setOnClickListener(v -> openPicker());
-        tvRow.addView(sw);
-        pc.width = ViewGroup.LayoutParams.MATCH_PARENT;
-        headerBox.addView(tvRow, pc);
-        root.addView(headerBox);
+        headerBox.addView(gear, Ui.lp(ui.dp(48), ui.dp(48)));
+        root.addView(headerBox, Ui.lp(-1, -2));
 
         buildNowCard();
         buildLinkCard();
@@ -5637,7 +5632,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void startTour() {
         List<Tour.Step> steps = new ArrayList<>();
         steps.add(new Tour.Step(tvRow, L.t("Ваш телевизор"),
-                L.t("Flingport находит ТВ в той же сети Wi‑Fi. «Сменить» — другой ТВ или добавить по IP.")));
+                L.t("Flingport находит ТВ в той же сети Wi‑Fi. Нажмите на имя ТВ — другой ТВ или добавить по IP.")));
         steps.add(new Tour.Step(setupBox, L.t("Связать"),
                 L.t("Нажмите, и на ТВ появится код из 6 символов. После этого работают пауза, приложения и стрелки.")));
         steps.add(new Tour.Step(blocks.get("apps"), L.t("Приложения"),
@@ -5725,18 +5720,22 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         final Cast.Status st = view();
         boolean paired = paired();
 
+        if (chevron == null) {
+            chevron = new Ui.Glyph("down", ui.fgA(0.55f), 1.6f);
+            chevron.setBounds(0, 0, ui.dp(14), ui.dp(14));
+        }
         if (host == null) {
             pathChip.setText(L.t("Ищу телевизор в сети…"));
-            pathChip.setCompoundDrawablesRelativeWithIntrinsicBounds(null, null, null, null);
-            pathChip.setContentDescription(null);
+            pathChip.setCompoundDrawablesRelative(null, null, chevron, null);
+            tvRow.setContentDescription(L.t("Ищу телевизор в сети…") + ". " + L.t("Сменить"));
         } else {
             pathChip.setText(nz(devName, host));
             int ls = linkState();
             int dot = ls == LINK_UP ? ui.green : ls == LINK_OFFLINE ? ui.red : ui.fgA(0.3f);
             android.graphics.drawable.GradientDrawable d = ui.oval(dot);
-            d.setSize(ui.dp(10), ui.dp(10));
-            pathChip.setCompoundDrawablesRelativeWithIntrinsicBounds(d, null, null, null);
-            pathChip.setContentDescription(nz(devName, host) + ". " + pathLabel());
+            d.setBounds(0, 0, ui.dp(10), ui.dp(10));
+            pathChip.setCompoundDrawablesRelative(d, null, chevron, null);
+            tvRow.setContentDescription(nz(devName, host) + ". " + pathLabel() + ". " + L.t("Сменить"));
         }
         liveKey.setAlpha(host != null && "ok".equals(Adb.lastState) ? 1f : 0.45f);
 

@@ -134,7 +134,7 @@ final class L {
         e("Готово", "Done");
         e("Полная инструкция", "Full guide");
         e("Ваш телевизор", "Your TV");
-        e("Flingport находит ТВ в той же сети Wi‑Fi. «Сменить» — другой ТВ или добавить по IP.", "Flingport finds TVs on the same Wi‑Fi. “Switch” picks another TV or adds one by IP.");
+        e("Flingport находит ТВ в той же сети Wi‑Fi. Нажмите на имя ТВ — другой ТВ или добавить по IP.", "Flingport finds TVs on the same Wi‑Fi. Tap the TV’s name to pick another TV or add one by IP.");
         e("Нажмите, и на ТВ появится код из 6 символов. После этого работают пауза, приложения и стрелки.", "Tap it and the TV shows a 6‑character code. Then pause, apps and the d‑pad work.");
         e("Пульт", "Remote");
         e("Отправить видео", "Cast a video");
