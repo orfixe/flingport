@@ -62,6 +62,18 @@ extension AppState {
     }
 
     /// A slider of the chain moved, on the hop's own scale.
+    /// "Even out" (PC _even_volume, 4e443ee): the main device down at once, the box to its top
+    /// `delay` later — only if the box it was pressed for is still the chosen one: a box chosen
+    /// in between would jump to full volume.
+    public func evenOut(main: AudioChain.Hop, box: AudioChain.Hop, _ plan: VolumeEvenOut.Plan,
+                        delay: Duration = VolumeEvenOut.boxDelay) async {
+        let pressedFor = selectedDevice?.ip
+        setVolume(of: main, to: plan.main)
+        try? await Task.sleep(for: delay)
+        guard let pressedFor, selectedDevice?.ip == pressedFor else { return }
+        setVolume(of: box, to: plan.box)
+    }
+
     public func setVolume(of hop: AudioChain.Hop, to level: Int) {
         switch hop.via {
         case .device: setTVVolume(level)
