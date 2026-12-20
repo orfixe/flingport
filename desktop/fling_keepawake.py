@@ -29,11 +29,14 @@ IS_WIN = sys.platform == "win32"
 # by default and cuts the network 5 s after the screen goes off (`cmd power` has no switch for it
 # there, the global setting works: dumpsys shows mIsEnabled=false at once); Xiaomi boxes also go
 # into suspend when asleep unless sleep_mode_mitv_go_suspend is 0 — set only where it exists.
+# A Mi Box S (MiTV-AFKR0, Android 14) names that switch mitv_go_suspend: with it on, the box left
+# the Wi-Fi ~2 h after the screen went off (the router: "disassociated due to inactivity").
+_SUSPEND_KEYS = ("sleep_mode_mitv_go_suspend", "mitv_go_suspend")
 KEEP_CMDS = (
     ["shell", "settings", "put", "global", "low_power_standby_enabled", "0"],
     ["shell", "settings", "put", "global", "wifi_sleep_policy", "2"],
-    ["shell", 'v=$(settings get global sleep_mode_mitv_go_suspend); '
-              '[ "$v" = "1" ] && settings put global sleep_mode_mitv_go_suspend 0; echo ok'],
+    *(["shell", f'v=$(settings get global {k}); [ "$v" = "1" ] && settings put global {k} 0; echo ok']
+      for k in _SUSPEND_KEYS),
 )
 WAKE_WAIT = 60.0          # seconds to wait for the box after Wake-on-LAN
 _MAC_RX = re.compile(r"([0-9a-f]{2}(?:[-:][0-9a-f]{2}){5})", re.I)
