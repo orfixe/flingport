@@ -1,0 +1,8 @@
+#!/bin/sh
+# SPDX-License-Identifier: MIT
+# Removes what postinst compiled (dpkg removes only the files it installed).
+set -e
+if [ -d /opt/flingport ]; then
+    find /opt/flingport -depth -type d -name __pycache__ -exec rm -rf {} + 2>/dev/null || true
+fi
+exit 0

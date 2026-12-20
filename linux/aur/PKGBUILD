@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: MIT
+# DRAFT for the AUR (not submitted). Maintainer: orfixe <125304125+orfixe@users.noreply.github.com>
+# Builds Flingport from the release's source tag into /opt/flingport, the same layout as the .deb
+# (linux/deb/build-deb.sh): the app, a venv with the Python packages Arch doesn't have, and
+# /usr/bin/flingport. The venv is tied to the python minor version it was built with: after Arch
+# moves to a new python (3.13 → 3.14) the package must be rebuilt (bump pkgrel).
+# Before publishing: set pkgver, run `updpkgsums` (fills sha256sums), `makepkg -si` in a clean chroot
+# (extra-x86_64-build), `namcap PKGBUILD *.pkg.tar.zst`, `makepkg --printsrcinfo > .SRCINFO`.
+pkgname=flingport
+pkgver=0.13.3
+pkgrel=1
+pkgdesc="Cast to Chromecast / Google TV and control the TV from the tray (port of Fling)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/orfixe/flingport"
+license=('MIT')
+depends=('python' 'python-pyqt6' 'python-lz4' 'bash' 'util-linux')
+makedepends=('python-pip')
+optdepends=('python-dbus: KDE notifications and the Bluetooth remote'
+            'python-gobject: the Bluetooth remote'
+            'android-tools: adb from the system (Flingport can download its own)'
+            'scrcpy: the TV screen on the computer (Flingport can download its own)'
+            'libpulse: parecord, TV sound on the computer'
+            'xorg-xprop: window detection on X11')
+options=('!debug')
+# catt, androidtvremote2 and pyytlounge are pip-installed into the venv in build() (network). The
+# stricter AUR way is depending on their own AUR packages (catt, python-androidtvremote2, ...)
+# where they exist and dropping the venv; then FLING_PYTHON in /usr/bin/flingport becomes /usr/bin/python.
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')     # updpkgsums before publishing
+
+build() {
+    cd "$pkgname-$pkgver"
+    rm -rf "$srcdir/stage" "$srcdir/venv"
+    bash linux/stage-app.sh "$srcdir/stage" >/dev/null
+    python -m venv --system-site-packages "$srcdir/venv"
+    "$srcdir/venv/bin/python" -m pip install -q --disable-pip-version-check --no-compile --ignore-installed \
+        -r linux/requirements.txt catt
+    "$srcdir/venv/bin/python" -m pip uninstall -q -y pip
+    "$srcdir/venv/bin/python" -B -c 'import catt, androidtvremote2, pyytlounge'
+}
+
+package() {
+    cd "$pkgname-$pkgver"
+    local opt="$pkgdir/opt/flingport"
+    install -d "$opt"
+    cp -r "$srcdir/stage/app" "$srcdir/stage/bin" "$opt/"
+    cp -a "$srcdir/venv" "$opt/venv"
+    # the venv was made in $srcdir: point its scripts and pyvenv.cfg at /opt/flingport/venv
+    local f
+    for f in "$opt"/venv/bin/* "$opt/venv/pyvenv.cfg"; do
+        [[ -f $f && ! -L $f ]] && grep -Iq . "$f" && sed -i "s|$srcdir/venv|/opt/flingport/venv|g" "$f"
+    done
+    find "$opt" -depth -type d -name __pycache__ -exec rm -rf {} +
+    if grep -rIl -- "$srcdir" "$opt"; then echo "still pointing at \$srcdir (above)" >&2; return 1; fi
+    python -m compileall -q -j 0 -s "$pkgdir" -p / "$opt/app" "$opt/venv/lib"
+
+    install -Dm755 linux/deb/flingport "$pkgdir/usr/bin/flingport"
+    install -Dm644 "$srcdir/stage/share/flingport.desktop" "$pkgdir/usr/share/applications/flingport.desktop"
+    install -Dm644 "$srcdir/stage/share/flingport-cast-tab.desktop" "$pkgdir/usr/share/applications/flingport-cast-tab.desktop"
+    install -Dm644 "$srcdir/stage/share/io.github.orfixe.flingport.metainfo.xml" \
+                   "$pkgdir/usr/share/metainfo/io.github.orfixe.flingport.metainfo.xml"
+    install -Dm644 "$srcdir/stage/share/flingport-64.png" "$pkgdir/usr/share/icons/hicolor/64x64/apps/flingport.png"
+    install -Dm644 "$srcdir/stage/share/flingport-128.png" "$pkgdir/usr/share/icons/hicolor/128x128/apps/flingport.png"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 NOTICE CREDITS.md THIRD-PARTY-NOTICES.md -t "$pkgdir/usr/share/doc/$pkgname/"
+}

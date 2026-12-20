@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Flingport
+Comment=Cast to Chromecast / Google TV and control the TV
+Comment[ru]=Трансляция на Chromecast / Google TV и пульт телевизора
+Exec=flingport
+Icon=flingport
+Categories=AudioVideo;Video;
+StartupNotify=false
