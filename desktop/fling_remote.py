@@ -9,7 +9,7 @@
   * scenes ("Movie night": turn on the TV → open an app → volume 20 %) — also from the
     panel's ⋯ menu and the command line (`fling scene "Movie night"`);
   * a sleep timer (turn the TV off in N minutes), explicit Turn on / Turn off;
-  * optional system-wide TV keys (Windows RegisterHotKey, off by default).
+  * optional system-wide TV keys (Windows RegisterHotKey; Linux: the desktop portal), off by default.
 
 fling_app.py is a monolith; this module keeps the new remote features out of it and talks
 to it through `F` (the fling_app module, set by `bind()`), so widgets here reuse its
@@ -31,6 +31,7 @@ from PyQt6.QtWidgets import (QApplication, QCheckBox, QGridLayout, QHBoxLayout, 
 
 import fling_fastkeys as FK      # the TV's mouse over the fast-keys session
 import fling_iconfit as FIT       # drawn icons optically bigger inside their boxes
+import fling_portalkeys as PK     # Linux: system-wide keys through the desktop portal
 import fling_tvicons as TI        # names and icons of the TV's apps (the helper on the TV)
 
 F = None          # the fling_app module (bind)
@@ -155,6 +156,10 @@ EN = [
      "The keyboard's volume keys and wheel change the TV's volume while a TV is chosen and answers. "
      "They do not change the computer's volume meanwhile. This applies to every keyboard connected."),
     ("Эти сочетания уже заняты другой программой: ", "These shortcuts are already taken by another app: "),
+    ("Система не дала Flingport сочетания клавиш.", "The system did not give Flingport its shortcuts."),
+    ("Система не назначила эти сочетания: ", "The system did not assign these shortcuts: "),
+    (". Их можно назначить в настройках системы.", ". You can assign them in the system settings."),
+    ("Пульт ТВ: ", "TV remote: "),
     # scenes
     ("Сцены", "Scenes"), ("Новая сцена…", "New scene…"), ("Изменить", "Edit"), ("Сцен пока нет", "No scenes yet"),
     ("Вечер кино", "Movie night"), ("Сцена «", "Scene “"), ("»: ", "”: "), ("» не найдена.", "” not found."),
@@ -448,12 +453,21 @@ class Remote(QObject):
         self._hotkeys = None
         state.changed.connect(self._watch_device)
         self._vol_live = ""
-        if F.P.IS_WIN and (state.conf.get("tv_hotkeys") or state.conf.get("tv_media_keys")
-                           or state.conf.get("tv_volume_keys")):
+        if F.P.IS_LINUX:
+            PK.probe_later(lambda ok: ok and self.s.bridge.call.emit(self._portal_known))
+        elif F.P.IS_WIN and self._keys_wanted():
             QTimer.singleShot(0, self.restart_hotkeys)
         app = QApplication.instance()
         if app is not None:
             app.aboutToQuit.connect(self.stop_hotkeys)
+
+    def _keys_wanted(self) -> bool:
+        c = self.s.conf
+        return bool(c.get("tv_hotkeys") or c.get("tv_media_keys") or c.get("tv_volume_keys"))
+
+    def _portal_known(self):
+        if self._keys_wanted():
+            self.restart_hotkeys()
 
     def key(self, code: int):
         if self.s.ip:
@@ -704,7 +718,7 @@ class Remote(QObject):
 
     def _watch_device(self):
         # the keyboard's volume keys are the TV's only while a TV takes them
-        if F.P.IS_WIN and self.s.conf.get("tv_volume_keys") is not None \
+        if hotkeys_supported() and self.s.conf.get("tv_volume_keys") is not None \
                 and self.volume_keys_live() != getattr(self, "_vol_live", ""):
             self.restart_hotkeys()
         if self._run is not None and self.s.ip != self._run_ip:
@@ -891,15 +905,29 @@ class Remote(QObject):
 
     def restart_hotkeys(self):
         self.stop_hotkeys()
-        if not F.P.IS_WIN:
+        if not hotkeys_supported():
             return
         combos = self.hotkey_combos()
         if not combos:
             return
-        self._hotkeys = TvHotkeys(combos, lambda a: self.s.bridge.call.emit(lambda: self.hotkey(a)))
+        emit = self.s.bridge.call.emit
+        if not F.P.IS_WIN:
+            self._hotkeys = PK.PortalKeys(combos, lambda a: emit(lambda: self.hotkey(a)),
+                                          lambda missing: emit(lambda: self._portal_bound(missing)),
+                                          describe=hotkey_description)
+            self._hotkeys.start()
+            return
+        self._hotkeys = TvHotkeys(combos, lambda a: emit(lambda: self.hotkey(a)))
         failed = self._hotkeys.start()
         if failed:
             self.s._set(last_error=tr("Эти сочетания уже заняты другой программой: ") + ", ".join(failed))
+
+    def _portal_bound(self, missing):
+        if missing is None:
+            self.s._set(last_error=tr("Система не дала Flingport сочетания клавиш."))
+        elif missing:
+            self.s._set(last_error=tr("Система не назначила эти сочетания: ") + ", ".join(missing)
+                        + tr(". Их можно назначить в настройках системы."))
 
     def stop_hotkeys(self):
         if self._hotkeys:
@@ -973,6 +1001,16 @@ class TvHotkeys:
             import ctypes
             ctypes.windll.user32.PostThreadMessageW(self._tid, 0x0012, 0, 0)    # WM_QUIT
             self._thread.join(1)          # its keys are free again before a new set registers them
+
+
+def hotkeys_supported() -> bool:
+    """System-wide TV keys: Windows always, Linux only with the desktop portal for them."""
+    return F.P.IS_WIN or (F.P.IS_LINUX and PK.known() is True)
+
+
+def hotkey_description(action: str) -> str:
+    label = dict(SCENE_KEYS).get(action, action)
+    return tr("Пульт ТВ: ") + tr(label)
 
 
 def controller(state) -> Remote:
@@ -1052,13 +1090,13 @@ def fill_more_menu(m: QMenu, state, panel, tray=False):
         m.addSeparator()
         m.addAction(tr("Включить"), rx.tv_on)
         m.addAction(tr("Выключить"), rx.tv_off)
-    if F.P.IS_WIN:
+    if hotkeys_supported():
         m.addSeparator()
         _hotkey_items(m, state)
 
 
 def _hotkey_items(m: QMenu, state):
-    if F.P.IS_WIN:
+    if hotkeys_supported():
         for key, title, tip in (
                 ("tv_hotkeys", "Клавиши пульта в любой программе",
                  "Ctrl+Alt+Shift и стрелки, Enter, Backspace, Home — пульт; Page Up / Page Down — громкость; "
