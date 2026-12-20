@@ -106,7 +106,7 @@ PHRASES = [
     ("Кнопка «Отправить эту вкладку» и подсказка про расширение для Chrome и Edge.",
      "The “Cast this tab” button and the hint about the Chrome and Edge extension."),
     ("Сборка ", "Build "), ("из исходников", "from source"), ("есть несохранённые изменения", "uncommitted changes"),
-    ("Показать вводный тур", "Show the welcome tour"),
+    ("Пройти знакомство снова", "Take the tour again"),
     ("Только то, что играет, громкость и выбор ТВ.", "Only what's playing, the volume and the TV switcher."),
     ("Как пользоваться", "How to use"), ("Журнал Flingport", "Flingport log"), ("Папка настроек", "Settings folder"),
     # Remote
@@ -1796,7 +1796,7 @@ class SettingsWindow(QWidget):
         bl = F.label(" · ".join(parts), 11, T.fg_a(0.45))
         bl.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         tv.addWidget(bl)
-        tour = button("Показать вводный тур", lambda: setattr(self, "_tour", __import__("fling_welcome").replay(F)))
+        tour = button("Пройти знакомство снова", lambda: __import__("fling_welcome").replay(F, self))
         tour_row = QHBoxLayout(); tour_row.setContentsMargins(0, 6, 0, 0)
         tour_row.addWidget(tour); tour_row.addStretch(1)
         tv.addLayout(tour_row)
