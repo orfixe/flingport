@@ -153,10 +153,21 @@ final class AnalogPad extends View {
         float bx = mode == STICK ? ox + kx : cx, by = mode == STICK ? oy + ky : cy, kr = in * 0.3f;
         double off = Math.hypot(bx - cx, by - cy), lim = in - kr;
         if (off > lim) { bx = cx + (float) ((bx - cx) * lim / off); by = cy + (float) ((by - cy) * lim / off); }
+        // the knob is the OK key: its colours follow Settings → "Кнопки пульта" (a stick stays round)
+        int fill = ui.keyFill(Ui.K_MAIN), line = ui.keyLine(Ui.K_MAIN);
+        if (fill != 0) {
+            p.setStyle(Paint.Style.FILL);
+            p.setColor(fill);
+            c.drawCircle(bx, by, kr, p);
+        }
+        if (line != 0) {
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(ui.dp(2));
+            p.setColor(line);
+            c.drawCircle(bx, by, kr - ui.dp(1), p);
+        }
         p.setStyle(Paint.Style.FILL);
-        p.setColor(ui.primC);
-        c.drawCircle(bx, by, kr, p);
-        p.setColor(ui.onPrimC);
+        p.setColor(ui.keyInk(Ui.K_MAIN));
         p.setTextAlign(Paint.Align.CENTER);
         p.setFakeBoldText(true);
         p.setTextSize(kr * 0.62f);

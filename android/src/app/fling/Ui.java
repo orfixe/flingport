@@ -180,6 +180,8 @@ final class Ui {
         orange = dark ? 0xFFFF9F0A : 0xFFE08600;
         red = dark ? 0xFFFF453A : 0xFFFF3B30;
         hairline = fgA(0.12f);
+        keyStyle = keyStyle(ctx);
+        keyShape = keyShape(ctx);
         if (you) {
             tonal = ctx.getColor(dark ? android.R.color.system_accent2_800 : android.R.color.system_accent2_100);
             onTonal = ctx.getColor(dark ? android.R.color.system_accent2_100 : android.R.color.system_accent2_900);
@@ -484,7 +486,12 @@ final class Ui {
     static boolean haptics = true;
 
     View key(String glyph, String label, float sizeDp, boolean accented, View.OnClickListener on) {
-        FrameLayout f = new FrameLayout(ctx);
+        FrameLayout f = new FrameLayout(ctx) {
+            @Override public void setEnabled(boolean e) {          // disabled: the whole key fades, icon too
+                super.setEnabled(e);
+                setAlpha(e ? 1f : 0.45f);
+            }
+        };
         f.setBackground(rippleOval(accented ? primC : tonal));
         int s = dp(sizeDp);
         f.setLayoutParams(lp(s, s));
@@ -507,6 +514,169 @@ final class Ui {
             @Override public void onViewDetachedFromWindow(View v) {}
         });
         return f;
+    }
+
+    // ------------------------------------------------------------ the remote keys' look
+
+    /** Settings → "Кнопки пульта": prefs "fling" → "keys_style" / "keys_shape", the same names as
+     *  the desktop app's fling.json (the first value is the default, the look up to 0.x). */
+    static final String[] KEY_STYLES = {"tonal", "filled", "outline", "ghost"};
+    static final String[] KEY_SHAPES = {"round", "squircle", "square"};
+    /** What a key is on the remote: its colours follow from it and the style. */
+    static final int K_KEY = 0, K_MAIN = 1, K_ARROW = 2, K_POWER = 3;
+
+    /** The look the remote keys are drawn in; Settings changes them for its live preview. */
+    String keyStyle = KEY_STYLES[0], keyShape = KEY_SHAPES[0];
+
+    static String keyStyle(Context c) {
+        String v = c.getSharedPreferences("fling", Context.MODE_PRIVATE).getString("keys_style", KEY_STYLES[0]);
+        return java.util.Arrays.asList(KEY_STYLES).contains(v) ? v : KEY_STYLES[0];
+    }
+
+    static String keyShape(Context c) {
+        String v = c.getSharedPreferences("fling", Context.MODE_PRIVATE).getString("keys_shape", KEY_SHAPES[0]);
+        return java.util.Arrays.asList(KEY_SHAPES).contains(v) ? v : KEY_SHAPES[0];
+    }
+
+    /** The outline of an outlined key: 3:1 against the card in both themes (non-text contrast). */
+    int keyOutline() { return fgA(dark ? 0.5f : 0.45f); }
+
+    /** A key's fill (0 = none). Filled: every key in the accent but the arrows, which stay tonal
+     *  so OK stands out (as on the desktop). Ghost: only OK keeps a tonal disc to aim at. */
+    int keyFill(int role) {
+        boolean main = role == K_MAIN;
+        if (role == K_POWER) {
+            switch (keyStyle) {
+                case "filled": return red;
+                case "tonal": return alpha(red, dark ? 0.16f : 0.1f);
+                default: return 0;
+            }
+        }
+        switch (keyStyle) {
+            case "filled": return role == K_ARROW ? tonal : accent;
+            case "outline": return 0;
+            case "ghost": return main ? tonal : 0;
+            default: return main ? primC : tonal;
+        }
+    }
+
+    /** The icon / text colour on that fill: the Material 3 "on" pair, or the accent / text colour on none. */
+    int keyInk(int role) {
+        if (role == K_POWER) return "filled".equals(keyStyle) ? 0xFFFFFFFF : red;
+        switch (keyStyle) {
+            case "filled": return role == K_ARROW ? onTonal : onAccent;
+            case "outline": return role == K_MAIN ? accent : fg;
+            case "ghost": return role == K_MAIN ? accent : fg;
+            default: return role == K_MAIN ? onPrimC : onTonal;
+        }
+    }
+
+    /** The outline (0 = none): only the outline style has one, the accent around OK. */
+    int keyLine(int role) {
+        if (!"outline".equals(keyStyle)) return 0;
+        return role == K_MAIN ? accent : role == K_POWER ? alpha(red, 0.7f) : keyOutline();
+    }
+
+    /** A key's body in the chosen shape and style, with the touch ripple clipped to it. */
+    Drawable keyFace(int role) {
+        int fill = keyFill(role), line = keyLine(role);
+        float lw = dp(role == K_MAIN ? 2f : 1.5f);
+        // on the accent itself the accent ripple disappears: the ripple is the key's ink there
+        int rip = "filled".equals(keyStyle) && role != K_ARROW ? alpha(keyInk(role), 0.28f) : accA(0.22f);
+        return Motion.ripple(ctx, rip, new KeyFace(keyShape, fill, line, lw), new KeyFace(keyShape, 0xFFFFFFFF, 0, 0));
+    }
+
+    /** The ring behind the d-pad arrows, in the keys' shape: a faint disc, a line, or nothing. */
+    Drawable ringFace() {
+        switch (keyStyle) {
+            case "ghost": return null;
+            case "outline": return new KeyFace(keyShape, 0, keyOutline(), dp(1.5f));
+            default: return new KeyFace(keyShape, fgA(dark ? 0.06f : 0.05f), 0, 0);
+        }
+    }
+
+    /** A remote key (d-pad, OK, volume, digits, media, power) in the chosen look. The screen's own
+     *  keys (settings, pin, ⋯, back in a header) stay {@link #key}. */
+    View remoteKey(String glyph, String label, float sizeDp, int role, View.OnClickListener on) {
+        View v = key(glyph, label, sizeDp, role == K_MAIN, on);
+        styleKey((FrameLayout) v, glyph, role);
+        return v;
+    }
+
+    /** Repaints a key made by {@link #key} / {@link #remoteKey} in the chosen look. */
+    void styleKey(FrameLayout f, String glyph, int role) {
+        f.setBackground(keyFace(role));
+        int ink = keyInk(role);
+        View c = f.getChildAt(0);
+        if (c instanceof ImageView && glyph != null) {
+            boolean bold = glyph.equals("up") || glyph.equals("down") || glyph.equals("left") || glyph.equals("right") || glyph.equals("back");
+            ((ImageView) c).setImageDrawable(new Glyph(glyph, ink, role == K_POWER ? 1.5f : bold ? 2.0f : 1.3f));
+        } else if (c instanceof TextView) ((TextView) c).setTextColor(ink);
+    }
+
+    /** A key's body: a circle (a capsule when wide), a squircle (|x|⁴+|y|⁴=1; rounded corners
+     *  when wide) or a square with small corners — the desktop's key_path — filled, outlined or both. */
+    static final class KeyFace extends Drawable {
+        private final String shape;
+        private final int fill, line;
+        private final float lw;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path path = new Path();
+        private int alpha = 255;
+
+        KeyFace(String shape, int fill, int line, float lw) {
+            this.shape = shape;
+            this.fill = fill;
+            this.line = line;
+            this.lw = lw;
+        }
+
+        private void shape(RectF r) {
+            path.reset();
+            float w = r.width(), h = r.height(), m = Math.min(w, h);
+            if (shape.equals("squircle") && Math.abs(w - h) < 1) {
+                float cx = r.centerX(), cy = r.centerY();
+                for (int i = 0; i < 72; i++) {
+                    double a = i * Math.PI / 36, c = Math.cos(a), s = Math.sin(a);
+                    float x = (float) (Math.copySign(Math.sqrt(Math.abs(c)), c) * m / 2);
+                    float y = (float) (Math.copySign(Math.sqrt(Math.abs(s)), s) * m / 2);
+                    if (i == 0) path.moveTo(cx + x, cy + y); else path.lineTo(cx + x, cy + y);
+                }
+                path.close();
+            } else {
+                float rad = shape.equals("squircle") ? m * 0.34f : shape.equals("square") ? m * 0.14f : m / 2;
+                path.addRoundRect(r, rad, rad, Path.Direction.CW);
+            }
+        }
+
+        @Override public void draw(Canvas c) {
+            RectF r = new RectF(getBounds());
+            if (Color.alpha(fill) > 0) {
+                shape(r);
+                p.setStyle(Paint.Style.FILL);
+                p.setColor(fill);
+                p.setAlpha(Color.alpha(fill) * alpha / 255);
+                c.drawPath(path, p);
+            }
+            if (Color.alpha(line) > 0 && lw > 0) {
+                r.inset(lw / 2, lw / 2);
+                shape(r);
+                p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(lw);
+                p.setColor(line);
+                p.setAlpha(Color.alpha(line) * alpha / 255);
+                c.drawPath(path, p);
+            }
+        }
+
+        @Override public void getOutline(Outline o) {
+            float m = Math.min(getBounds().width(), getBounds().height());   // the shadow / clip: close enough for a squircle
+            o.setRoundRect(getBounds(), shape.equals("square") ? m * 0.14f : shape.equals("squircle") ? m * 0.34f : m / 2);
+        }
+
+        @Override public void setAlpha(int a) { alpha = a; invalidateSelf(); }
+        @Override public void setColorFilter(ColorFilter cf) { p.setColorFilter(cf); }
+        @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
 
     /** A key drawn smaller than 48 dp takes touches from a 48 dp place around it, as far as its
