@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""YouTube audio track (fling_app): a tab cast with a dub picked in the browser asks the TV's
+"""YouTube audio track and captions (fling_app): a tab cast with a dub picked in the browser asks the TV's
 YouTube app for the same track — the id is checked against the video being cast, and the
 command goes out in the form the YouTube Lounge API takes (setAudioTrack, videoId + audioTrackId).
 Run: python -m unittest discover -s desktop/tests"""
@@ -32,6 +32,33 @@ class TrackFromTabTest(unittest.TestCase):
     def test_only_a_plain_id(self):
         for bad in ("", "und", "ru.3&x=1", "ru 3", "a" * 41, 3, None, ["ru.3"]):
             self.assertIsNone(A.yt_audio_track({"id": bad, "video": "demoVideo01"}, URL), bad)
+
+
+class CaptionsFromTabTest(unittest.TestCase):
+    def test_the_tabs_captions(self):
+        self.assertEqual(A.yt_captions({"lang": "ru", "video": "demoVideo01"}, URL), "ru")
+        self.assertEqual(A.yt_captions({"lang": "zh-Hans", "video": "demoVideo01"}, URL), "zh-Hans")
+        self.assertEqual(A.yt_captions({"lang": "es-419", "video": "demoVideo01"}, URL), "es-419")
+
+    def test_another_video_or_off(self):
+        self.assertIsNone(A.yt_captions({"lang": "ru", "video": "otherVideo2"}, URL))
+        self.assertIsNone(A.yt_captions({"lang": "ru"}, URL))
+        self.assertIsNone(A.yt_captions(None, URL))
+        self.assertIsNone(A.yt_captions({"lang": "ru", "video": "demoVideo01"}, "https://example.com/watch?v=demoVideo01"))
+
+    def test_only_a_language_code(self):
+        for bad in ("", "r", "russian", "ru&x=1", "ru ru", "ru-" + "a" * 30, 3, None, ["ru"]):
+            self.assertIsNone(A.yt_captions({"lang": bad, "video": "demoVideo01"}, URL), bad)
+
+
+class CommandsTest(unittest.TestCase):
+    def test_track_and_captions(self):
+        self.assertEqual(A.yt_tab_commands("ru.3", "en", "demoVideo01"), [
+            ("setAudioTrack", {"videoId": "demoVideo01", "audioTrackId": "ru.3"}),
+            ("setSubtitlesTrack", {"videoId": "demoVideo01", "languageCode": "en"})])
+        self.assertEqual(A.yt_tab_commands(None, "en", "demoVideo01"),
+                         [("setSubtitlesTrack", {"videoId": "demoVideo01", "languageCode": "en"})])
+        self.assertEqual(A.yt_tab_commands(None, None, "demoVideo01"), [])
 
 
 class Reply:
@@ -108,6 +135,21 @@ class SendTest(unittest.TestCase):
         self.assertLessEqual(took, 6.0)
         cmd.assert_called_once()
 
+    def test_track_and_captions_both_sent(self):
+        clock = [0.0]
+        cmds = A.yt_tab_commands("ru.3", "en", "demoVideo01")
+        with mock.patch.object(A, "CAST", FakeCast(["demoVideo01"])), mock.patch.object(A, "yt_lounge_command") as cmd, \
+                mock.patch.object(A.time, "sleep", lambda s: clock.__setitem__(0, clock[0] + s)), \
+                mock.patch.object(A.time, "monotonic", lambda: clock[0]):
+            self.assertTrue(A.yt_send_after_start("192.0.2.10", "demoVideo01", cmds))
+        self.assertEqual([c.args[1] for c in cmd.call_args_list], ["setAudioTrack", "setSubtitlesTrack"])
+        cmd.assert_called_with("demo-screen", "setSubtitlesTrack", {"videoId": "demoVideo01", "languageCode": "en"})
+
+    def test_nothing_to_send(self):
+        with mock.patch.object(A, "CAST", FakeCast(["demoVideo01"])), mock.patch.object(A, "yt_lounge_command") as cmd:
+            self.assertFalse(A.yt_send_after_start("192.0.2.10", "demoVideo01", []))
+        cmd.assert_not_called()
+
     def test_not_sent_when_youtube_is_not_what_runs(self):
         sent, cmd, _ = self.send(FakeCast(["demoVideo01"], screen=None))
         self.assertFalse(sent)
@@ -137,6 +179,12 @@ class CastTabTest(unittest.TestCase):
                               "audio_track": {"id": "ru.3", "video": "demoVideo01"}})
         self.assertEqual(call.kwargs["audio_track"], "ru.3")
 
+    def test_the_tabs_captions_go_with_the_cast(self):
+        call = self.cast_tab({"time": 0, "duration": 600, "src": "",
+                              "captions": {"lang": "de", "video": "demoVideo01"}})
+        self.assertEqual(call.kwargs["captions"], "de")
+        self.assertIsNone(call.kwargs["audio_track"])
+
     def test_no_track_without_a_dub(self):
         self.assertIsNone(self.cast_tab({"time": 0, "duration": 600, "src": ""}).kwargs["audio_track"])
         self.assertIsNone(self.cast_tab(None).kwargs["audio_track"])
@@ -145,7 +193,7 @@ class CastTabTest(unittest.TestCase):
 class AfterCastTest(unittest.TestCase):
     """State.cast: the track is asked for after catt has started the video, on that TV."""
 
-    def cast(self, url, track, error=None):
+    def cast(self, url, track, error=None, captions=None):
         st = types.SimpleNamespace(
             device={"ip": "192.0.2.10", "name": "Demo TV"}, ip="192.0.2.10", cast_in_flight=False,
             last_error=None, media=mock.Mock(), changed=mock.Mock(), _set=mock.Mock(), _yt_audio=mock.Mock())
@@ -156,11 +204,14 @@ class AfterCastTest(unittest.TestCase):
             after()
         st._catt = catt
         with mock.patch.object(A.SV, "is_sv", lambda d: False), mock.patch.object(A.TS, "cast_blocked", lambda d: None):
-            A.State.cast(st, url, audio_track=track)
+            A.State.cast(st, url, audio_track=track, captions=captions)
         return st._yt_audio
 
     def test_asked_after_a_youtube_cast(self):
-        self.cast(URL, "ru.3").assert_called_once_with("192.0.2.10", "demoVideo01", "ru.3")
+        self.cast(URL, "ru.3").assert_called_once_with("192.0.2.10", "demoVideo01", "ru.3", None)
+
+    def test_asked_for_captions_alone(self):
+        self.cast(URL, None, captions="ru").assert_called_once_with("192.0.2.10", "demoVideo01", None, "ru")
 
     def test_not_asked_without_a_track_or_after_a_failure(self):
         self.cast(URL, None).assert_not_called()
