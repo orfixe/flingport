@@ -11,9 +11,10 @@
 are shot; the KDE and Android cards are cut from the current hero.gif / controls.gif (saved to
 .hero-gif/old/ on the first run), with their shadows, and wiped in place.
 
-hero.gif: Windows panel, KDE Plasma panel and Android app side by side, going through the 11
-desktop themes in random order. The phone has no such presets: it takes the nearest of its own
-(light / dark / AMOLED and an accent).
+hero.gif: Windows panel, KDE Plasma panel and Android app side by side (and the Mac's panel when
+.hero-gif/mac/ has it), going through the 11 desktop themes in random order. The phone has no such
+presets: it takes the nearest of its own (light / dark / AMOLED and an accent); so does the Mac
+(light / dark and the nearest system accent, see shoot_mac_hero.sh).
 extension.gif: the panel before the browser extension ("Install") and after, with the popup.
 controls.gif: the PC panel and the phone, mode by mode: which control suits which task.
 
@@ -23,6 +24,7 @@ Sources (all on demo data, nothing is contacted):
             FLING_HERO_WSL_PY: its python with catt and androidtvremote2)
   extension shoot_popup.py (headless Chrome / Edge)
   Android   a debug build on an emulator (FLING_HERO_ADB, default emulator-5554), demo mode
+  macOS     shoot_mac_hero.sh on a Mac (not run from here): .hero-gif/mac/<theme>.png, kept in git
 App tiles get the TV's icons from %LOCALAPPDATA%/Fling/tv-icons when it is there.
 Shots are kept in docs/screenshots/.hero-gif/. Needs Pillow.
 """
@@ -351,31 +353,44 @@ def order():
 
 
 def hero(ids):
-    CW = (330, 330, 320)                      # Windows, KDE, Android
-    GAP, M, MARK, LABEL = 60, 50, 46, 56
+    # the Mac's panels (shoot_mac_hero.sh, on a Mac) make a fourth card when they are there
+    mac = all(os.path.isfile(os.path.join(SHOTS, "mac", pid + ".png")) for pid in ids)
+    CW = (300, 300, 290, 290) if mac else (330, 330, 320)   # Windows, KDE, Android[, macOS]
+    GAP, M, MARK, LABEL = (40 if mac else 60), 50, 46, 56
+    OLD_CW, OLD_GAP, OLD_M = (330, 330, 320), 60, 50          # the layout of the GIF in git (--old-frames)
+    old_xs = [OLD_M + sum(OLD_CW[:i]) + OLD_GAP * i for i in range(len(OLD_CW))]
     cards = {}
     xs = [M + sum(CW[:i]) + GAP * i for i in range(len(CW))]
     for n, pid in enumerate(ids):
-        if OLD:                                # the old GIF has the same layout and order: theme n ends frame 7n+6
-            h0 = Image.open(old_gif("hero.gif")).size[1] - (M + 30 + MARK + 26 + LABEL + 30)
-            cards[pid] = [rounded(QImage(os.path.join(SHOTS, "win", pid + ".png")), CW[0])] + [
-                old_strip("hero.gif", STEPS * n + STEPS - 1, xs[i], M, CW[i], h0) for i in (1, 2)]
+        if OLD:                                # the old GIF has the old layout and order: theme n ends frame 7n+6
+            h0 = Image.open(old_gif("hero.gif")).size[1] - (OLD_M + 30 + MARK + 26 + LABEL + 30)
+            strips = [old_strip("hero.gif", STEPS * n + STEPS - 1, old_xs[i], OLD_M, OLD_CW[i], h0) for i in (1, 2)]
+            # cut where they were, drawn at the new width (card + its 10 px shadow each side)
+            strips = [st if CW[i] == OLD_CW[i] else st.scaledToWidth(
+                round(st.width() * CW[i] / OLD_CW[i]), Qt.TransformationMode.SmoothTransformation)
+                for i, st in zip((1, 2), strips)]
+            cards[pid] = [rounded(QImage(os.path.join(SHOTS, "win", pid + ".png")), CW[0])] + strips
         else:
             cards[pid] = [rounded(QImage(os.path.join(SHOTS, "win", pid + ".png")), CW[0]),
                           rounded(QImage(os.path.join(SHOTS, "kde", pid + ".png")), CW[1]),
                           phone_card(os.path.join(SHOTS, "phone", phone_file(PHONE[pid])), CW[2])]
-    H0 = max(c.height() - (20 if OLD and i else 0) for v in cards.values() for i, c in enumerate(v))
+        if mac:
+            cards[pid].append(rounded(QImage(os.path.join(SHOTS, "mac", pid + ".png")), CW[3]))
+    H0 = max(c.height() - (20 if OLD and i in (1, 2) else 0) for v in cards.values() for i, c in enumerate(v))
     W = sum(CW) + GAP * (len(CW) - 1) + 2 * M
     H = M + H0 + 30 + MARK + 26 + LABEL + 30
     marks = [[mark("windows", "#0078D4", MARK)], [mark("kde", "#1D99F3", MARK)], [mark("android", "#3DDC84", MARK)]]
+    if mac:
+        marks.append([mark("apple", "#f5f5f7", MARK)])
 
     def frame(old, new, t):
         img, p = canvas(W, H)
         line = QColor(TH.PRESETS[new][5])
         for i in range(len(CW)):
             a, b = cards[old][i], cards[new][i]
-            if OLD and i:
-                wipe_strip(p, xs[i] - 10, M + (H0 + 20 - a.height()) // 2, a, b, t * 1.3 - i * 0.1, line)
+            if OLD and i in (1, 2):
+                pad = round(10 * CW[i] / OLD_CW[i])
+                wipe_strip(p, xs[i] - pad, M + (H0 + 20 - a.height()) // 2, a, b, t * 1.3 - i * 0.1, line)
             else:
                 hh = max(a.height(), b.height())
                 y = M + (H0 - hh) // 2

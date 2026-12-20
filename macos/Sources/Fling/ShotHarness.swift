@@ -31,6 +31,11 @@ enum ShotHarness {
         }
         PanelLayoutStore.shared.look = KeyLook(style: .tonal, shape: .round)
 
+        // FLING_SHOT_PANEL=<name>: only the panel, as <name>.png (the README's hero.gif, one per theme)
+        if let only = ProcessInfo.processInfo.environment["FLING_SHOT_PANEL"], !only.isEmpty {
+            save(PanelView(state: state, probesPermissions: false).fixedSize(), only, folder)
+            exit(0)
+        }
         save(PanelView(state: state, probesPermissions: false).fixedSize(),
              "mac-panel-\(suffix)", folder)
         save(ShortcutsSettings().formStyle(.grouped).frame(width: 560, height: 620),
