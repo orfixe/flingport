@@ -306,7 +306,8 @@ public final class AppState: ObservableObject {
             ? nil : mergeNetTVs(mergeDevices(cast: castFound ?? [], samsung: samsungList), net: netList)
         guard gen == interactionGeneration else { return }
         let old = selectedDevice
-        let merged = DeviceMemory.merge(found: found, known: devices, selected: old, alsoSeen: castFound ?? [])
+        let merged = DeviceMemory.merge(found: found, known: devices, selected: old, alsoSeen: castFound ?? [],
+                                        mac: { TVMACBook.shared.mac(for: $0) })
         // The router gave the chosen TV a new address: its pairing goes along (upstream PR #16).
         // A tailnet address stays the TV's own.
         if let old, let new = merged.selected, old.ip != new.ip, !old.isTailnet {

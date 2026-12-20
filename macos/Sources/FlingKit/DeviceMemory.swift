@@ -49,8 +49,11 @@ public struct DeviceMemory {
     ///   chosen one (it would inherit its pairing): nothing is chosen until the user picks
     ///   (upstream PR #16). `alsoSeen`: the same search before its duplicates were dropped —
     ///   a Samsung goes by another name over Cast.
+    /// - `mac`: the network card a TV at an address has (TVMACBook), when known. The chosen TV
+    ///   under a new address is found by it first, and a TV of the same name whose card is
+    ///   another one is not taken for it: two "Samsung TV"s are not told apart by name (PC 4e95b4d).
     public static func merge(found: [DeviceInfo]?, known: [DeviceInfo], selected: DeviceInfo?,
-                             alsoSeen: [DeviceInfo] = [])
+                             alsoSeen: [DeviceInfo] = [], mac: (String) -> String? = { _ in nil })
         -> (devices: [DeviceInfo], selected: DeviceInfo?) {
         guard let found, !found.isEmpty else {
             var devices = known
@@ -62,8 +65,17 @@ public struct DeviceMemory {
         let there = found.first { $0.ip == sel.ip }
         let sameName = (found + alsoSeen).contains { $0.ip == sel.ip && $0.name == sel.name }
         if let there, sameName { return (devices, there) }
+        func card(_ ip: String) -> String? {
+            mac(ip).map { $0.lowercased().replacingOccurrences(of: "-", with: ":") }.flatMap { $0.isEmpty ? nil : $0 }
+        }
+        let selCard = card(sel.ip)
+        if let selCard {
+            let byCard = found.filter { $0.ip != sel.ip && card($0.ip) == selCard }
+            if byCard.count == 1 { return (devices, byCard[0]) }
+        }
         let moved = found.filter {
             $0.name == sel.name && ($0.model.isEmpty || sel.model.isEmpty || $0.model == sel.model)
+                && (selCard == nil || card($0.ip) == nil)          // known to be another card: not it
         }
         if moved.count == 1 { return (devices, moved[0]) }
         if there != nil { return (devices, nil) }
