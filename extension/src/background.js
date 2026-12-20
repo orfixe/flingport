@@ -330,8 +330,17 @@ function ytCard(t) {
   c.className = "c";
   const head = document.createElement("div");
   head.className = "h";
-  head.innerHTML = '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#3d7bfd" stroke-width="2" ' +
-    'stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8"/></svg>';
+  // built node by node: no HTML strings parsed into the page
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  for (const [k, v] of Object.entries({ width: 20, height: 20, viewBox: "0 0 24 24", fill: "none", stroke: "#3d7bfd",
+    "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" })) svg.setAttribute(k, String(v));
+  const rect = document.createElementNS(NS, "rect");
+  for (const [k, v] of Object.entries({ x: 3, y: 5, width: 18, height: 12, rx: 2 })) rect.setAttribute(k, String(v));
+  const stand = document.createElementNS(NS, "path");
+  stand.setAttribute("d", "M8 21h8");
+  svg.append(rect, stand);
+  head.append(svg);
   const title = document.createElement("span");
   title.textContent = t.cast + "?";
   const x = document.createElement("button");

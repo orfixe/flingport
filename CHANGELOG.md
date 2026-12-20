@@ -12,6 +12,15 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Added
 - Linux: the panel's ⋯ menu has the system-wide TV keys of Windows — remote keys in any app (Ctrl+Alt+Shift with arrows, Enter, Backspace, Home, Page Up/Down, Space, End), the keyboard's media keys and its volume keys — through the desktop's GlobalShortcuts portal (KDE Plasma 6, GNOME 48+). All three are off out of the box; the desktop may ask first and lets you change the keys in its settings; held arrows and volume repeat. Without the portal (or PyGObject) the items are not shown. Tested against a mock portal only.
+- Browser extension, PC and macOS: a YouTube tab with captions on is cast with the same captions language: after the cast the TV's YouTube app gets setSubtitlesTrack (videoId + languageCode), next to the dub's setAudioTrack. Checked in a real YouTube page (what the extension reads) and by tests; not tried on a real TV.
+- Browser extension: "Cast this tab" on a page whose only player is an embedded YouTube, Vimeo, VK, Rutube, Twitch or Dailymotion video casts that video's own page.
+- Browser extension: store texts (EN/RU), the privacy policy and the permissions' reasons in extension/store/; `build.py --source` writes the source package addons.mozilla.org asks for and proves it rebuilds the same bytes.
+
+### Fixed
+- Browser extension: VK Video's position is read again (its player sits in a shadow root), so it resumes on the TV where it was.
+- Browser extension: no resume point taken from a Twitch ad; Vimeo's one-time `turnstile` token and utm_*/fbclid-style tracking are dropped from cast links.
+- Browser extension: the popup shows the app's state at once instead of a blank window while the page is read; no empty grey box when the video has no picture; the volume sits under the playback keys and shows only while something plays; a disabled Cast button says why (no TV chosen / none found).
+- Browser extension: the Russian description fits the Chrome Web Store's 132 characters; the YouTube card builds its icon without innerHTML; the zips are reproducible (same source, same bytes on any OS).
 
 ## [0.13.2] - 2026-12-21
 
