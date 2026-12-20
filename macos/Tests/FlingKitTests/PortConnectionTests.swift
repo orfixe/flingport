@@ -740,3 +740,30 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
         #expect(!ATVReconnector.givesUp(after: ATVError.connectionFailed("refused")))      // tried again soon
     }
 }
+
+/// A moved TV is found by its network card before its name (PC 4e95b4d).
+@Suite struct MovedTVByCardTests {
+    let old = DeviceInfo(ip: "192.0.2.5", name: "Samsung TV", model: "")
+    let other = DeviceInfo(ip: "192.0.2.6", name: "Samsung TV", model: "")
+    let it = DeviceInfo(ip: "192.0.2.7", name: "Samsung TV", model: "")
+
+    @Test func byCardOverName() {
+        let cards = ["192.0.2.5": "AA:BB:CC:00:11:22", "192.0.2.6": "aa:bb:cc:99:99:99", "192.0.2.7": "aa-bb-cc-00-11-22"]
+        let r = DeviceMemory.merge(found: [other, it], known: [old], selected: old, mac: { cards[$0] })
+        #expect(r.selected == it)
+    }
+
+    @Test func aNamesakeWithAnotherCardIsNotIt() {
+        let cards = ["192.0.2.5": "aa:bb:cc:00:11:22", "192.0.2.6": "aa:bb:cc:99:99:99"]
+        let r = DeviceMemory.merge(found: [other], known: [old], selected: old, mac: { cards[$0] })
+        #expect(r.selected == old, "stays chosen, shown offline")
+        #expect(r.devices.contains(old))
+    }
+
+    @Test func withoutCardsTheNameStillDecides() {
+        let r = DeviceMemory.merge(found: [it], known: [old], selected: old)
+        #expect(r.selected == it)
+        let cards = ["192.0.2.5": "aa:bb:cc:00:11:22"]          // only the old card known
+        #expect(DeviceMemory.merge(found: [it], known: [old], selected: old, mac: { cards[$0] }).selected == it)
+    }
+}
