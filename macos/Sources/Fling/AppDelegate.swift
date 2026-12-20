@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         ADBGlue.install(state: state)       // port: ADB (ADBView.swift)
         SceneGlue.install(state: state)     // port: scene steps (RemoteMore.swift)
         WidgetGlue.install(state: state)    // port: widgets (WidgetsUI.swift)
+        GatewayController.shared.start(state: state)   // port: this Mac as a gateway to the TV (GatewayUI.swift)
     }
 
     /// Port: an APK opened with Flingport from Finder ("Open With") is installed on the TV.

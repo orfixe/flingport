@@ -11,6 +11,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ## [Unreleased]
 
 ### Added
+- macOS: this Mac as a gateway to the TV over Tailscale (Remote access window): away from home a phone or laptop adds the TV by the Mac's Tailscale address and gets the remote, ADB and Cast without Tailscale on the TV. Listens on the tailnet address only, lets in tailnet devices only; off by default.
+- macOS: power, pause and mute as a row of icons at the top of the menu bar icon's menu, as in the PC's tray menu.
 - Linux: the panel's ⋯ menu has the system-wide TV keys of Windows — remote keys in any app (Ctrl+Alt+Shift with arrows, Enter, Backspace, Home, Page Up/Down, Space, End), the keyboard's media keys and its volume keys — through the desktop's GlobalShortcuts portal (KDE Plasma 6, GNOME 48+). All three are off out of the box; the desktop may ask first and lets you change the keys in its settings; held arrows and volume repeat. Without the portal (or PyGObject) the items are not shown. Tested against a mock portal only.
 - Android, for developers: debug builds install beside the release app (package `app.fling.debug`, label "Flingport debug", their own share, install and tile labels) and never offer the release update; android/dev.sh and the hero screenshots use that package. Release builds keep `app.fling`.
 - Android: Settings → About → "Open-source licences": the licence texts inside the APK (Flingport's MIT licence, NOTICE, credits, third-party notices, Apache 2.0, openscreen's BSD licence and the widget runtime's libraries), each readable and selectable.
@@ -26,6 +28,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Browser extension: no resume point taken from a Twitch ad; Vimeo's one-time `turnstile` token and utm_*/fbclid-style tracking are dropped from cast links.
 - Browser extension: the popup shows the app's state at once instead of a blank window while the page is read; no empty grey box when the video has no picture; the volume sits under the playback keys and shows only while something plays; a disabled Cast button says why (no TV chosen / none found).
 - Browser extension: the Russian description fits the Chrome Web Store's 132 characters; the YouTube card builds its icon without innerHTML; the zips are reproducible (same source, same bytes on any OS).
+
+### Fixed
+- macOS: Del while typing live on a Fire TV no longer counts as failed and stops after the first one.
+- macOS: the build stops on a key written twice in a translation table (it would crash the app at its first lookup).
 
 ## [0.13.2] - 2026-12-21
 

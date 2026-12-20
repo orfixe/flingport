@@ -70,7 +70,7 @@ public final class ShortcutsClimate: ClimateProvider, @unchecked Sendable {
     }
 
     private func run(_ args: [String]) async throws -> ProcessResult {
-        let runner = self.runner
+        nonisolated(unsafe) let runner = self.runner      // only run on this one queue
         return try await withCheckedThrowingContinuation { (cont: CheckedContinuation<ProcessResult, Error>) in
             DispatchQueue.global().async {
                 do {
