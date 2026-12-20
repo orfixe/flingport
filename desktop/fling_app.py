@@ -4305,6 +4305,8 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
      "Press “Try again” and choose “Accept” on the TV's screen with the TV's own remote."),
     ("На Roku: Settings → System → Advanced system settings → Control by mobile apps → Network access: Default.",
      "On the Roku: Settings → System → Advanced system settings → Control by mobile apps → Network access: Default."),
+    ("На Philips: при включённом эфире наберите на пульте ТВ 5646877223 — так включается JointSpace.",
+     "On the Philips: while watching TV, type 5646877223 on the TV remote — that turns JointSpace on."),
     ("На ТВ: Меню → Сеть → Настройки приложения TV Remote → TV Remote: Вкл.",
      "On the TV: Menu → Network → TV Remote App Settings → TV Remote: On."),
     ("В Kodi: Настройки → Сервисы → Управление → «Разрешить удалённое управление по HTTP».",
@@ -11961,6 +11963,7 @@ class SetupWindow(QWidget):
                  "Network access: Default.",),
         "viera": ("На ТВ: Меню → Сеть → Настройки приложения TV Remote → TV Remote: Вкл.",),
         "kodi": ("В Kodi: Настройки → Сервисы → Управление → «Разрешить удалённое управление по HTTP».",),
+        "philips": ("На Philips: при включённом эфире наберите на пульте ТВ 5646877223 — так включается JointSpace.",),
     }
 
     def _net_remote_view(self, d) -> dict:
