@@ -1364,7 +1364,7 @@ class Tunnelled(unittest.TestCase):
 class TalkBack(unittest.TestCase):
     """Behind a TUN only a port that says something back counts as the TV answering."""
 
-    def _pair(self, server_says):
+    def _pair(self, server_says, keep=None):
         import fling_app
         srv = socket.socket(); srv.bind(("127.0.0.1", 0)); srv.listen(1)
         c = socket.create_connection(srv.getsockname())
@@ -1372,7 +1372,9 @@ class TalkBack(unittest.TestCase):
         srv.close()
         def serve():
             try:
-                conn.recv(64)
+                got = conn.recv(64)
+                if keep is not None:
+                    keep.append(got)
                 server_says(conn)
             except OSError:
                 pass
@@ -1391,6 +1393,26 @@ class TalkBack(unittest.TestCase):
     def test_silence_does_not(self):
         State, c = self._pair(lambda s: None)
         self.assertEqual(State._talk_back([c], {c: 6466}, wait=0.3), set())
+
+    def test_adb_gets_an_adb_hello_and_its_auth_counts(self):
+        """adbd says nothing to HTTP: a box that answers only ADB looked off behind a TUN VPN."""
+        import struct
+        got = []
+
+        def adbd(s):
+            if len(got[0]) < 24:
+                return                                 # no full header: adbd keeps waiting, silent
+            cmd, _v, _max, n, crc, magic = struct.unpack("<6I", got[0][:24])
+            if cmd == 0x4E584E43 and magic == cmd ^ 0xFFFFFFFF and crc == sum(got[0][24:24 + n]):
+                s.sendall(struct.pack("<6I", 0x48545541, 1, 0, 20, 0, 0x48545541 ^ 0xFFFFFFFF) + b"\0" * 20)
+        State, c = self._pair(adbd, keep=got)
+        self.assertEqual(State._talk_back([c], {c: 5555}, wait=2), {5555})
+        self.assertEqual(got[0][24:], b"host::\0")
+        self.assertEqual(got[0], NT.adb_hello())
+        got.clear()
+        State, c = self._pair(adbd, keep=got)                   # what was sent before: a GET, silence
+        c.send(b"GET / HTTP/1.0\r\n\r\n")
+        self.assertEqual(State._talk_back([c], {c: 8008}, wait=0.5), set())
 
 
 class WokeBehindTun(unittest.TestCase):

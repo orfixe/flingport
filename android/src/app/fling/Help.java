@@ -21,14 +21,14 @@ final class Help {
            + "• Настройки → «Первые шаги» проведут по подключению. Samsung и LG спросят разрешение на своём экране, Android TV покажет код.\n"
            + "• Отладка по Wi‑Fi (там же, в «Первых шагах») открывает больше: LIVE, снимки, сведения о ТВ, значки приложений на плитках и Fling Agent."},
             {"Телевизоры",
-             "• «Сменить» внизу экрана — список ТВ. «Искать снова» — поиск ещё раз.\n"
+             "• Имя ТВ вверху экрана — список ТВ. «Искать снова» — поиск ещё раз.\n"
            + "• «Добавить по адресу» — если ТВ не нашёлся (адрес — в настройках сети ТВ).\n"
            + "• «Добавить по ИК» — на телефонах с ИК-портом, для ТВ без сети."},
             {"Пульт",
              "• «Кнопки», «Тачпад» или «Мышь». Кнопки громкости телефона меняют громкость ТВ.\n"
            + "• Плитки открывают приложения ТВ; долгое нажатие — изменить.\n"
            + "• «+» в блоке своих кнопок добавляет кнопку: любую клавишу пульта, приложение, свой текст или громкость на нужный уровень. Долгое нажатие на неё — переименовать, сдвинуть, убрать.\n"
-           + "• Карандаш вверху — «Настроить пульт»: порядок блоков, что скрыть, плиток в ряд, размер кнопок.\n"
+           + "• Карандаш вверху — «Настроить пульт»: порядок блоков, что скрыть, плиток в ряд, размер кнопок. То же — в Настройках → «Вид панели».\n"
            + "• «Таймер сна» выключит ТВ в выбранное время."},
             {"Видео и файлы",
              "• В YouTube или браузере: «Поделиться» → «На телевизор».\n"
@@ -65,14 +65,14 @@ final class Help {
            + "• Settings → “First steps” walks you through it. A Samsung or an LG asks for permission on its own screen, an Android TV shows a code.\n"
            + "• Wi‑Fi debugging (also in “First steps”) opens up more: LIVE, screenshots, TV details, app icons on the tiles and Fling Agent."},
             {"TVs",
-             "• “Switch” at the bottom opens the list. “Search again” looks once more.\n"
+             "• The TV’s name at the top opens the list. “Search again” looks once more.\n"
            + "• “Add by address” — when the TV wasn't found (the address is in the TV's network settings).\n"
            + "• “Add by IR” — on phones with an IR emitter, for TVs without a network."},
             {"Remote",
              "• “Buttons”, “Touchpad” or “Mouse”. The phone's volume keys change the TV volume.\n"
            + "• Tiles open the TV's apps; long-press to change them.\n"
            + "• “+” in your own keys block adds a key: any remote key, an app, your text or a set volume level. Long-press it to rename, move or remove.\n"
-           + "• The pencil at the top is “Arrange the remote”: block order, what to hide, tiles per row, key size.\n"
+           + "• The pencil at the top is “Arrange the remote”: block order, what to hide, tiles per row, key size. The same is in Settings → “Panel layout”.\n"
            + "• “Sleep timer” turns the TV off at the chosen time."},
             {"Videos and files",
              "• In YouTube or a browser: Share → “Cast to TV”.\n"

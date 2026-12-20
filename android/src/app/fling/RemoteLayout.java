@@ -32,7 +32,7 @@ final class RemoteLayout {
     final List<String> order = new ArrayList<>(BLOCKS);
     final Set<String> hidden = new LinkedHashSet<>();
     boolean linkAbove;            // the link card above the remote (default: below)
-    int cols;                     // tiles per row: 0 = as before (3 with icons, else 4), 3 or 4
+    int cols;                     // tiles per row: 0 = as before (3 with icons, else 4), 3, 4 or 5
     int size = 1;                 // 0 S, 1 M, 2 L
     String preset = "classic";    // the preset it started from; "custom" once changed by hand
 
@@ -60,14 +60,33 @@ final class RemoteLayout {
         return l;
     }
 
+    /** The choices of "tiles per row", 0 = auto. */
+    static final int[] COLS = {0, 3, 4, 5};
+
     RemoteLayout copy() { return parse(toString()); }
+
+    /** The same arrangement, whatever preset it is named after. */
+    boolean same(RemoteLayout o) {
+        return order.equals(o.order) && hidden.equals(o.hidden) && linkAbove == o.linkAbove && cols == o.cols && size == o.size;
+    }
+
+    /** After a change by hand: the preset it now equals, else "custom". */
+    RemoteLayout settle() {
+        preset = "custom";
+        for (String id : PRESETS) if (same(preset(id))) { preset = id; break; }
+        return this;
+    }
+
+    void setCols(int c) { cols = c >= 3 && c <= 5 ? c : 0; settle(); }
+
+    void setSize(int s) { size = s >= 0 && s < SIZE.length ? s : 1; settle(); }
 
     boolean hides(String id) { return hidden.contains(id); }
 
     void setHidden(String id, boolean h) {
         if (!HIDABLE.contains(id)) return;
         if (h) hidden.add(id); else hidden.remove(id);
-        preset = "custom";
+        settle();
     }
 
     /** Moves a block one place up (-1) or down (+1); false at the ends. */
@@ -76,7 +95,7 @@ final class RemoteLayout {
         if (i < 0 || j < 0 || j >= order.size()) return false;
         order.set(i, order.get(j));
         order.set(j, id);
-        preset = "custom";
+        settle();
         return true;
     }
 
@@ -85,7 +104,7 @@ final class RemoteLayout {
         if (i < 0 || index < 0 || index >= order.size() || i == index) return false;
         order.remove(i);
         order.add(index, id);
-        preset = "custom";
+        settle();
         return true;
     }
 
@@ -121,7 +140,7 @@ final class RemoteLayout {
                     for (String x : v.split(",")) if (HIDABLE.contains(x)) l.hidden.add(x);
                     break;
                 case "link": l.linkAbove = "above".equals(v); break;
-                case "cols": { int c = num(v, 0); l.cols = c == 3 || c == 4 ? c : 0; break; }
+                case "cols": { int c = num(v, 0); l.cols = c >= 3 && c <= 5 ? c : 0; break; }
                 case "size": { int z = num(v, 1); l.size = z >= 0 && z < SIZE.length ? z : 1; break; }
                 case "preset":
                     l.preset = Arrays.asList(PRESETS).contains(v) ? v : "custom";

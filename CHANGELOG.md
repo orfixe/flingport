@@ -23,6 +23,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Browser extension: "Cast this tab" on a page whose only player is an embedded YouTube, Vimeo, VK, Rutube, Twitch or Dailymotion video casts that video's own page.
 - Browser extension: store texts (EN/RU), the privacy policy and the permissions' reasons in extension/store/; `build.py --source` writes the source package addons.mozilla.org asks for and proves it rebuilds the same bytes.
 
+### Changed
+- Android: the main screen has no big "Flingport" title and tagline any more (no other Flingport app has them; the name stays in the launcher). The top is one compact row, as on the PC panel and the Mac menu-bar panel: the TV's status dot and name on the left (tap: choose another TV, hold: say how it is connected and check again), LIVE, ? and Settings on the right, each a 48 dp touch target with a spoken name.
+- Android: Settings → "Panel layout" ("Вид панели", as on the PC): a preset (Compact, Classic, Large keys), key size S/M/L, tiles per row (auto, 3, 4 or 5 — 5 is new), the keys' style and shape (moved here from "Remote keys"), and every block of the remote with ↑/↓ and a switch to show or hide it. A preview of the keys follows the size and look. Saved at once in the same layout the pencil on the main screen edits; the main screen takes it on return. A layout changed by hand that equals a preset is named after it again. Out of the box it is exactly the previous layout.
+
 ### Fixed
 - macOS: "Even out" raises only the box it was pressed for; a box chosen in the 1.5 s between no longer jumps to full volume.
 - macOS: a Cast TV that got a new address from the router is followed by its Cast id (read from its mDNS record), after its network card and before its name; a namesake with another id is not taken for it. macOS asks once for access to the local network.
@@ -30,6 +34,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Browser extension: no resume point taken from a Twitch ad; Vimeo's one-time `turnstile` token and utm_*/fbclid-style tracking are dropped from cast links.
 - Browser extension: the popup shows the app's state at once instead of a blank window while the page is read; no empty grey box when the video has no picture; the volume sits under the playback keys and shows only while something plays; a disabled Cast button says why (no TV chosen / none found).
 - Browser extension: the Russian description fits the Chrome Web Store's 132 characters; the YouTube card builds its icon without innerHTML; the zips are reproducible (same source, same bytes on any OS).
+- Linux: the system-wide volume keys keep one GlobalShortcuts session: a TV going on or off (or another TV picked) no longer opens a new one, which could make the desktop ask again; while no TV takes the keys they change the computer's volume (wpctl or pactl). Closing the session no longer freezes the panel for up to 2.5 s.
+- PC, Android: behind a VPN in TUN mode a TV or box that answers only ADB (port 5555) no longer shows as offline: the check now greets adbd with an ADB hello (it ignored the HTTP request). The hello never makes the TV ask "Allow debugging?".
+- PC: adding a TV by address no longer freezes the panel while the computer looks up its own addresses (a slow DNS made it hang for seconds).
+- PC: a damaged `atv_seen` in fling.json no longer puts TVs in the wrong group or breaks the TV list; it is read only as a list of addresses.
+- Android: when a speaker leaves the network while its speaker group still answers at its address, the TV chooser shows the group instead of keeping the speaker's old name and model.
 
 ### Fixed
 - macOS: Del while typing live on a Fire TV no longer counts as failed and stops after the first one.

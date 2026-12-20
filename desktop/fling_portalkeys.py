@@ -40,7 +40,9 @@ def trigger(mods: int, vk: int) -> str | None:
 
 
 def shortcut_id(mods: int, action: str) -> str:
-    return ("remote-" if mods else "key-") + action
+    """Stable across sessions: the desktop remembers what the person allowed by these ids.
+    A routing prefix on the action ("sys:vol_up") is not part of the id."""
+    return ("remote-" if mods else "key-") + action.rsplit(":", 1)[-1]
 
 
 def shortcuts(combos, describe) -> list[tuple]:
@@ -176,7 +178,7 @@ class PortalKeys:
     on_result(missing): after binding — the names of keys the desktop did not give, or None if
     the person (or the desktop) refused all of them."""
 
-    def __init__(self, combos, on_action, on_result, describe=lambda a: a, bus_factory=None):
+    def __init__(self, combos, on_action, on_result, describe=lambda a: a, bus_factory=None, after=None):
         self.items = shortcuts(combos, describe)
         self.on_action, self.on_result = on_action, on_result
         self._bus_factory = bus_factory
@@ -186,6 +188,8 @@ class PortalKeys:
         self._by_id = {i: (action, repeat) for i, _t, _d, action, repeat in self.items}
         self._held = {}                  # id → [timer, repeats left]
         self._closed = False
+        self._after = after              # the previous session's stop(): bind once it has let go
+        self._stopped = threading.Event()
 
     def start(self) -> bool:
         if not self.items:
@@ -225,6 +229,8 @@ class PortalKeys:
             self.on_result(None)
 
     def _begin(self):
+        if self._after is not None:      # on our own thread: the UI never waits for the old session
+            self._after.wait(1.5)
         if self._closed:
             return
         try:                             # portal 1.19+: who we are, before any other portal call
@@ -322,16 +328,18 @@ class PortalKeys:
                 print("portal keys: close:", e, flush=True)
             self.session = None
         done.set()
-
-    def stop(self):
-        """Closes the session (the desktop lets the keys go) and the thread."""
-        if self.bus is None or self._closed:
-            return
-        self._closed = True
-        done = threading.Event()
-        self.bus.post(lambda: self._end(done))
-        done.wait(1.5)
         try:
-            self.bus.close()
+            self.bus.close()             # from its own thread: the loop ends, nobody joins
         except Exception:
             pass
+
+    def stop(self) -> threading.Event:
+        """Closes the session (the desktop lets the keys go) and the thread, on that thread:
+        the caller does not wait. The event is set once the session is closed."""
+        if self.bus is None or self._closed:
+            if self.bus is None:
+                self._stopped.set()
+            return self._stopped
+        self._closed = True
+        self.bus.post(lambda: self._end(self._stopped))
+        return self._stopped

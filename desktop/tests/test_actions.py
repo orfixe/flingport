@@ -152,6 +152,9 @@ class Actions(M.PanelTest):
             cli("do", "install-apk")
 
     def test_the_keyboards_volume_keys_only_while_a_tv_takes_them(self):
+        p = mock.patch.object(F.P, "IS_WIN", True)      # Windows registers them by the state; Linux: test_portal_keys
+        p.start()
+        self.addCleanup(p.stop)
         rx, s = F.R.controller(self.s), self.s
         vks = lambda: sorted(vk for _, vk, _, _ in rx.hotkey_combos() if vk in (0xAD, 0xAE, 0xAF))   # noqa: E731
         self.assertEqual(vks(), [])                               # off unless switched on

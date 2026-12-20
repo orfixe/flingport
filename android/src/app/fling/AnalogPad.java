@@ -153,7 +153,7 @@ final class AnalogPad extends View {
         float bx = mode == STICK ? ox + kx : cx, by = mode == STICK ? oy + ky : cy, kr = in * 0.3f;
         double off = Math.hypot(bx - cx, by - cy), lim = in - kr;
         if (off > lim) { bx = cx + (float) ((bx - cx) * lim / off); by = cy + (float) ((by - cy) * lim / off); }
-        // the knob is the OK key: its colours follow Settings → "Кнопки пульта" (a stick stays round)
+        // the knob is the OK key: its colours follow Settings → "Вид панели" (a stick stays round)
         int fill = ui.keyFill(Ui.K_MAIN), line = ui.keyLine(Ui.K_MAIN);
         if (fill != 0) {
             p.setStyle(Paint.Style.FILL);
