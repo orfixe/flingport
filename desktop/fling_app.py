@@ -3052,13 +3052,12 @@ class State(QObject):
             if not ip:
                 self._set(last_error=why)
                 return None
-            if ip in SV.NT.local_ipv4():
-                self._set(last_error="Это адрес самого компьютера, а не телевизора. IP телевизора — на ТВ: Настройки → Сеть.")
-                return None
 
         def work():
             if via == "tailscale":
                 return TS.probe_tv(ip, name)
+            if ip in SV.NT.local_ipv4():               # a host-name lookup: may take seconds, never on the UI thread
+                raise RuntimeError("Это адрес самого компьютера, а не телевизора. IP телевизора — на ТВ: Настройки → Сеть.")
             # a VPN in TUN mode accepts every connection itself: without the TV's own answer to the
             # home network's question, every check below said "yes", and a Chromecast named by its
             # address was added where there was nothing
