@@ -113,10 +113,10 @@ EN = [
     ("Перетащите плитку, чтобы переставить", "Drag a tile to move it"),
     ("Щелчок — открыть на ТВ, долгое нажатие — изменить", "Click: open on the TV · long press: arrange"),
     ("По умолчанию", "Default"), ("Изменить плитки", "Arrange tiles"),
-    ("Показывает названия и иконки приложений ТВ.", "Shows the names and icons of the TV's apps."),
+    ("Показывает названия и значки приложений ТВ.", "Shows the names and icons of the TV's apps."),
     ("Fling Agent", "Fling Agent"),
     ("Добавить приложение", "Add an app"),
-    ("Добавить приложения на панель", "Add apps to the panel"), ("Добавить обычный набор", "Add the usual set"),
+    ("Добавить приложения на панель", "Add apps to the panel"), ("Добавить стандартный набор", "Add the default set"),
     ("Все приложения с ТВ уже на плитках", "Every app on the TV has a tile already"),
     # more menu, power, sleep timer
     ("Ещё: сцены, таймер сна, затемнение, включение", "More: scenes, sleep timer, dimming, power"),
@@ -551,7 +551,7 @@ class Remote(QObject):
             return False
         sent = KA.wake(s.conf, ip, s.tva.tv(), NT.wake)
         if not sent:
-            s._set(last_error="Не знаю MAC-адрес приставки — включите её пультом один раз, Flingport его запомнит.")
+            s._set(last_error="Не знаю MAC-адрес ТВ — включите его пультом один раз, Flingport его запомнит.")
             return False
         F.P.notify(tr("Включаю ТВ по сети…"))
 
@@ -1382,7 +1382,7 @@ class AppGrid(QWidget):
         al.setContentsMargins(0, 0, 0, 0)
         al.setSpacing(2)
         q = QLabel(tr("Fling Agent"))
-        q.setToolTip(tr("Показывает названия и иконки приложений ТВ."))
+        q.setToolTip(tr("Показывает названия и значки приложений ТВ."))
         q.setFont(F.font(10))
         q.setStyleSheet(f"color:{F.Theme.css(F.T.fg_a(0.6))};background:transparent")
         al.addWidget(q, 1)
@@ -1716,7 +1716,7 @@ class AppGrid(QWidget):
         usual = [c for c in usual_set(s) if c["pkg"] not in have]
         if usual and not full:
             m.addSeparator()
-            m.addAction(tr("Добавить обычный набор") + " (" + ", ".join(c["name"] for c in usual[:2]) + "…)",
+            m.addAction(tr("Добавить стандартный набор") + " (" + ", ".join(c["name"] for c in usual[:2]) + "…)",
                         lambda: set_fav_apps(s, (apps + usual)[:MAX_APPS]))
         if not self.edit and apps:
             m.addSeparator()
