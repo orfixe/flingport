@@ -5095,6 +5095,9 @@ _SF = {"up": "chevron.up", "down": "chevron.down", "left": "chevron.left", "righ
        "tv": "tv", "mic_fill": "mic.fill"}
 
 
+_ARROWS = ("up", "down", "left", "right")
+
+
 def home_path(s: float) -> QPainterPath:
     """Home: a roof over walls with a door opening, on an 18 px grid. Wide enough that
     the door never merges with the walls at 100 % (the SF house turned into a blot)."""
@@ -5190,11 +5193,14 @@ def _draw_glyph(name, size=14, color=None, weight=1.7):
         p.setPen(QPen(pen.color(), 1.4 * s / 18, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
                       Qt.PenJoinStyle.RoundJoin))
         p.drawPath(home_path(s))
-    elif name == "back":
-        pa = QPainterPath(); pa.moveTo(s*.3, s*.38); pa.lineTo(s*.62, s*.38)
-        pa.arcTo(QRectF(s*.44, s*.38, s*.36, s*.36), 90, -180); pa.lineTo(s*.4, s*.74)
+    elif name == "back":                            # Home's line and grid: they sit side by side
+        p.setPen(QPen(pen.color(), 1.4 * s / 18, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
+                      Qt.PenJoinStyle.RoundJoin))
+        k = s / 18
+        pa = QPainterPath(); pa.moveTo(3 * k, 7 * k); pa.lineTo(11 * k, 7 * k)
+        pa.arcTo(QRectF(7.5 * k, 7 * k, 7.5 * k, 7.5 * k), 90, -180); pa.lineTo(6 * k, 14.5 * k)
+        pa.moveTo(6.5 * k, 3.5 * k); pa.lineTo(3 * k, 7 * k); pa.lineTo(6.5 * k, 10.5 * k)
         p.drawPath(pa)
-        path((s*.42, s*.24), (s*.28, s*.38), (s*.42, s*.52))
     elif name in ("spk", "spk_minus", "spk_plus", "spk_slash", "spk_wave"):
         path((s*.14, s*.4), (s*.3, s*.4), (s*.5, s*.22), (s*.5, s*.78), (s*.3, s*.6), (s*.14, s*.6), close=True)
         p.setBrush(Qt.BrushStyle.NoBrush)
@@ -6069,6 +6075,7 @@ class KeyButton(QPushButton):
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.accented = accented
         self._tint = Tint(self)
+        self._glyph = glyph_name
         if glyph_name:
             self.setIcon(glyph(glyph_name, 16, T.fg, 2.0))
         else:
@@ -6096,7 +6103,8 @@ class KeyButton(QPushButton):
         if self.text():
             self.setFont(font(size * .3, QFont.Weight.DemiBold))
         else:
-            self.setIconSize(QSize(int(size * .5), int(size * .5)))
+            k = .7 if self._glyph in _ARROWS else .5    # a chevron is thin: at half the key it got lost
+            self.setIconSize(QSize(int(size * k), int(size * k)))
 
     def colors(self) -> tuple[QColor, QColor, QColor | None]:
         """(fill, text, outline) for the key's state right now, in T.key_style."""
