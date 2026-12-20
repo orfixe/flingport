@@ -21,6 +21,7 @@ from PyQt6.QtWidgets import (QAbstractButton, QApplication, QButtonGroup, QFrame
                              QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QScrollArea,
                              QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
+import fling_iconfit as FIT
 import fling_platform as P
 import fling_themes as TH
 import fling_tvaudio as TA
@@ -208,6 +209,16 @@ def icon(name, size=14, color=None, weight=1.6) -> QIcon:
 
 
 def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
+    """Icon `name` in `r`, optically bigger about its middle like every line icon (fling_iconfit)."""
+    k = FIT.grow(("settings", name, weight),
+                 lambda q, n: _paint_icon(q, name, QRectF(0, 0, n, n), QColor("black"), weight))
+    p.save()
+    FIT.scale_about(p, r, k)
+    _paint_icon(p, name, r, color, weight)
+    p.restore()
+
+
+def _paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
     import math
     s = r.width(); x0, y0 = r.x(), r.y()
     c = QPointF(x0 + s / 2, y0 + s / 2)
@@ -220,7 +231,8 @@ def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
         return QPointF(x0 + s * fx, y0 + s * fy)
 
     if name == "gear":
-        # a real cog: one outline (teeth to .41: as big as the round icons beside it, not bigger)
+        # a real cog: one outline (teeth to .41: with fling_iconfit's growth as big as the round
+        # icons beside it, the ? in its circle)
         # 8 trapezoid teeth on a round body, and the hub hole
         teeth, R, r = 8, s * .41, s * .305          # tooth tips / body (root) radius
         tip, root = math.radians(11), math.radians(19)   # half-widths of a tooth at tip / root
@@ -1258,11 +1270,8 @@ class SettingsWindow(QWidget):
         b.setCursor(Qt.CursorShape.PointingHandCursor)
         b.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextOnly)
-        b.setStyleSheet(
-            f"QToolButton{{border:1px solid {_css(T.fg_a(0.16))};border-radius:6px;padding:0 22px 0 9px;"
-            f"background:{_css(T.fg_a(0.05))};color:{_css(T.fg)};text-align:left}}"
-            f"QToolButton:hover{{background:{_css(T.acc_a(0.2))}}}"
-            "QToolButton::menu-indicator{image:none;width:0}")
+        b.setStyleSheet(F.outline_css(6, "padding:0 22px 0 9px;", "QToolButton", extra="text-align:left")
+                        + "QToolButton::menu-indicator{image:none;width:0}")
         chev = QLabel(b); chev.setPixmap(icon("chevron", 12, T.fg_a(0.6)).pixmap(QSize(12, 12)))
         chev.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         b._chev = chev
@@ -1453,14 +1462,12 @@ class SettingsWindow(QWidget):
             b.setText("  " + title)     # each language in its own name, never translated
             b.setIcon(F.flag_icon(code, 18, 12)); b.setIconSize(QSize(18, 12))
             b.setFont(F.font(12, QFont.Weight.DemiBold if code == F.LANG else QFont.Weight.Normal))
-            b.setFixedHeight(28)
+            b.setFixedHeight(F.BTN_H)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             on = code == F.LANG
-            b.setStyleSheet(
-                f"QPushButton{{border:1px solid {_css(T.accent if on else T.fg_a(0.16))};border-radius:7px;"
-                f"padding:0 12px;background:{_css(T.acc_a(0.16) if on else T.fg_a(0.05))};"
-                f"color:{_css(T.accent if on else T.fg)}}}"
-                f"QPushButton:hover{{background:{_css(T.acc_a(0.2))}}}")
+            b.setStyleSheet(F.outline_css(pad="padding:0 12px;") + (      # the chosen one: in the accent
+                f"QPushButton{{background:{_css(T.acc_a(0.16))};border-color:{_css(T.accent)};"
+                f"color:{_css(T.accent)}}}" if on else ""))
             if not on:
                 b.clicked.connect(lambda _=False, c=code: self._set_lang(c))
             row.addWidget(b)

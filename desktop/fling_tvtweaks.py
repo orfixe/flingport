@@ -1149,18 +1149,18 @@ def _make_window_class():
         def _button(self, text, icon, on, danger=False):
             F, T = _F, _F.T
             b = QPushButton(); b.setText(_tr(text))
-            b.setFixedHeight(32); b.setFont(F.font(12, QFont.Weight.DemiBold))
+            b.setFixedHeight(F.BTN_H); b.setFont(F.font(12, QFont.Weight.DemiBold))
             b.setIcon(F.line_icon(icon, 14, QColor_white() if danger else T.fg_a(0.8)))
             b.setIconSize(QSize(14, 14))
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             if danger:
-                b.setStyleSheet(f"QPushButton{{border:none;border-radius:8px;padding:0 16px;"
+                b.setStyleSheet(f"QPushButton{{border:none;border-radius:{F.BTN_R}px;padding:0 16px;"
                                 f"background:{F.Theme.css(T.red)};color:white}}"
                                 f"QPushButton:hover{{background:{F.Theme.css(_alpha(T.red, 0.85))}}}"
+                                f"QPushButton:pressed{{background:{F.Theme.css(_alpha(T.red, 0.7))}}}"
                                 f"QPushButton:disabled{{background:{F.Theme.css(_alpha(T.red, 0.3))}}}")
             else:
-                b.setStyleSheet(F.small_button_css().replace("border-radius:5px", "border-radius:8px")
-                                + "QPushButton{padding:0 14px}")
+                b.setStyleSheet(F.secondary_css())
             b.clicked.connect(on)
             return b
 

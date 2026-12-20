@@ -126,6 +126,19 @@ class LayoutTest(unittest.TestCase):
         LY.store_look(c, {"keys_style": "tonal", "keys_shape": "square"})
         self.assertEqual(c, {"keys_shape": "square"})
 
+    def test_new_key_styles(self):
+        self.assertEqual(next(iter(LY.STYLES)), "tonal")              # the default stays first
+        for st in ("soft", "glass", "contrast"):
+            ru, en = LY.STYLES[st]
+            self.assertTrue(ru and en and ru != en)
+            self.assertIn((ru, en), LY.PHRASES)
+            c = {}
+            LY.store_look(c, {"keys_style": st, "keys_shape": "squircle"})       # saved and read back
+            self.assertEqual(c, {"keys_style": st, "keys_shape": "squircle"})
+            self.assertEqual(LY.look(c), {"keys_style": st, "keys_shape": "squircle"})
+        for bad in ("Soft", "neumorph", "", None, 1, ["glass"]):
+            self.assertEqual(LY.look({"keys_style": bad})["keys_style"], "tonal")
+
 
 if __name__ == "__main__":
     unittest.main()

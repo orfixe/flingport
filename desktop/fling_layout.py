@@ -24,6 +24,8 @@ from PyQt6.QtGui import QColor, QFont, QIcon, QPainter, QPainterPath, QPen, QPix
 from PyQt6.QtWidgets import (QApplication, QFrame, QGridLayout, QHBoxLayout, QPushButton, QToolButton, QVBoxLayout,
                              QWidget)
 
+import fling_iconfit as FIT
+
 F = None          # the fling_app module (bind)
 
 # id → (Russian, English) name in the editor; this order is the default one
@@ -153,7 +155,9 @@ def ring_scale(lay: dict) -> float:
 
 # the keys' look: fling.json "keys_style", "keys_shape" (the first value is the default)
 STYLES = {"tonal": ("Тональные", "Tonal"), "filled": ("Залитые", "Filled"),
-          "outline": ("Контур", "Outline"), "ghost": ("Без фона", "No fill")}
+          "outline": ("Контур", "Outline"), "ghost": ("Без фона", "No fill"),
+          "soft": ("Объёмные", "Raised"), "glass": ("Стекло", "Glass"),
+          "contrast": ("Контрастные", "High contrast")}
 SHAPES = {"round": ("Круг", "Round"), "squircle": ("Скруглённые", "Rounded"),
           "square": ("Квадрат", "Square")}
 
@@ -207,7 +211,7 @@ def preset_name(pid: str) -> str:
     return en if F is not None and F.LANG == "en" else ru
 
 
-def _icon(kind: str, size: int, color: QColor) -> QIcon:
+def _icon(kind: str, size: int, color: QColor, _fit=True) -> QIcon:
     """eye · eye_off · up · down, drawn (crisp at any scale)."""
     scr = QGuiApplication.primaryScreen()
     dpr = (scr.devicePixelRatio() if scr else 1.0) * 2
@@ -216,6 +220,9 @@ def _icon(kind: str, size: int, color: QColor) -> QIcon:
     pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    if _fit:                                 # optically bigger in the same box (fling_iconfit)
+        k = FIT.grow_icon(("layout", kind), lambda n: _icon(kind, n, QColor("black"), _fit=False))
+        FIT.scale_about(p, QRectF(0, 0, size, size), k)
     pen = QPen(color, max(1.2, size / 10))
     pen.setCapStyle(Qt.PenCapStyle.RoundCap)
     pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
@@ -304,6 +311,92 @@ class PanelShot(QWidget):
         p.end()
 
 
+class StylePicker(QWidget):
+    """The keys' look as small samples, one per style (a key and an OK in it, in the chosen
+    shape), four in a row: seven words in one segmented control no longer fit the page."""
+    COLS, TW, TH = 4, 76, 60
+
+    def __init__(self, selected: int, on):
+        super().__init__()
+        self._on, self._idx, self._hover = on, selected, -1
+        self._tw = [None] * len(STYLES)
+        rows = (len(STYLES) + self.COLS - 1) // self.COLS
+        self.setFixedSize(self.COLS * (self.TW + 6) - 6, rows * (self.TH + 6) - 6)
+        self.setMouseTracking(True)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setToolTip("")
+
+    def _rect(self, i) -> QRectF:
+        return QRectF(i % self.COLS * (self.TW + 6), i // self.COLS * (self.TH + 6), self.TW, self.TH)
+
+    def _at(self, pos):
+        for i in range(len(STYLES)):
+            if self._rect(i).contains(pos):
+                return i
+        return -1
+
+    def _select(self, idx):
+        self._idx = idx
+        self.update()
+
+    def mouseMoveEvent(self, e):
+        i = self._at(e.position())
+        if i != self._hover:
+            self._hover = i
+            self.update()
+
+    def leaveEvent(self, e):
+        self._hover = -1
+        self.update()
+
+    def mouseReleaseEvent(self, e):
+        i = self._at(e.position())
+        if e.button() == Qt.MouseButton.LeftButton and i >= 0:
+            self._select(i)
+            self._on(i)
+
+    def paintEvent(self, e):
+        T = F.T
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        keep = T.key_style
+        try:
+            for i, (st, (ru, _)) in enumerate(STYLES.items()):
+                r = self._rect(i)
+                on, hov = i == self._idx, i == self._hover
+                p.setPen(QPen(T.accent, 2) if on else QPen(T.fg_a(0.10), 1))
+                p.setBrush(T.surface1 if not hov or on else F.Theme.mix(T.surface1, T.fg, 0.06))
+                p.drawRoundedRect(r.adjusted(1, 1, -1, -1), 10, 10)
+                T.key_style = st
+                k = QRectF(0, 0, 24, 24)
+                for j, acc in enumerate((False, True)):
+                    k.moveTo(r.center().x() - 27 + j * 30, r.top() + 8)
+                    bg, fg, _, _, _, line = F.key_colors(acc)
+                    p.save()
+                    F.paint_body(p, k, bg, line, F.key_line(acc))
+                    p.restore()
+                    p.setPen(fg)
+                    p.setFont(F.font(8.5, QFont.Weight.DemiBold))
+                    p.drawText(k, Qt.AlignmentFlag.AlignCenter, "OK" if acc else "A")
+                T.key_style = keep
+                p.setPen(T.fg if on else T.fg_a(0.7))
+                p.setFont(F.font(10.5, QFont.Weight.DemiBold if on else QFont.Weight.Normal))
+                p.drawText(QRectF(r.left() + 2, r.top() + 36, r.width() - 4, 20),
+                           Qt.AlignmentFlag.AlignCenter, F.tr(ru))
+        finally:
+            T.key_style = keep
+        p.end()
+
+    def event(self, e):
+        if e.type() == QEvent.Type.ToolTip:
+            i = self._at(e.position() if hasattr(e, "position") else QPointF(e.pos()))
+            if i >= 0:
+                from PyQt6.QtWidgets import QToolTip
+                QToolTip.showText(e.globalPos(), F.tr(list(STYLES.values())[i][0]), self)
+            return True
+        return super().event(e)
+
+
 class LayoutPage(QWidget):
     """Settings → Panel layout. Each change is saved and shown on the panel at once;
     «Шаг назад» steps back one change, «Вернуть как было» restores the layout the page was
@@ -357,9 +450,9 @@ class LayoutPage(QWidget):
                              lambda i: self._set({**self.lay, "pad": PADS[i], "preset": None}))
         g.addWidget(self.pad, 2, 1, Qt.AlignmentFlag.AlignLeft)
         lk = look(state.conf)
-        g.addWidget(F.label("Кнопки", 12, T.fg_a(0.75)), 3, 0)
-        self.style = F.MiniSeg([F.tr(ru) for ru, _ in STYLES.values()], list(STYLES).index(lk["keys_style"]),
-                               lambda i: self._look("keys_style", list(STYLES)[i]))
+        g.addWidget(F.label("Кнопки", 12, T.fg_a(0.75)), 3, 0, Qt.AlignmentFlag.AlignTop)
+        self.style = StylePicker(list(STYLES).index(lk["keys_style"]),
+                                 lambda i: self._look("keys_style", list(STYLES)[i]))
         g.addWidget(self.style, 3, 1, Qt.AlignmentFlag.AlignLeft)
         g.addWidget(F.label("Форма", 12, T.fg_a(0.75)), 4, 0)
         self.shape = F.MiniSeg([F.tr(ru) for ru, _ in SHAPES.values()], list(SHAPES).index(lk["keys_shape"]),
@@ -484,8 +577,9 @@ class LayoutPage(QWidget):
         F.T.key_style, F.T.key_shape = lk["keys_style"], lk["keys_shape"]
         self.b_default.setEnabled(not same(self.lay, preset(DEFAULT)) or look(c) != look({}))
         for w in QApplication.allWidgets():
-            if isinstance(w, (F.KeyButton, F.DPadRing)):
+            if isinstance(w, (F.KeyButton, F.DPadRing, F.KeyPill)):
                 w.update()
+        self.style.update()                  # its samples are drawn in the chosen shape
         QTimer.singleShot(0, self.shot.refresh)
 
     def default(self):

@@ -72,6 +72,7 @@ import fling_fastkeys as FK          # ADB keys over one open scrcpy control ses
 import fling_keys as KV             # the key vault: what lets Flingport into each TV
 import fling_keys_ui as KUI         # Settings → Keys
 import fling_layout as LY           # the panel layout: block order, hidden blocks, tiles, key size
+import fling_iconfit as FIT         # drawn icons optically bigger inside their boxes
 import fling_pin as PIN             # the pinned remote window
 import fling_side as SIDE           # the second window: casting, widgets, the menu
 import fling_actions as ACT         # what another program may bind to its keys (bridge, `fling do`)
@@ -4910,6 +4911,21 @@ def secondary_css(radius=BTN_R, pad="padding:0 14px;") -> str:
     return tonal_css(radius, pad)
 
 
+def outline_css(radius=BTN_R, pad="padding:0 14px;", sel="QPushButton", color=None, extra="") -> str:
+    """A quiet button with an edge (beside a primary one, a grid of tools, a choice of modes): the
+    outline key's look, with every state; checked = chosen. `color`: its text (red for a risky one)."""
+    c = Theme.css
+    fg = color or T.fg
+    return (f"{sel}{{border:1px solid {c(T.fg_a(0.15))};border-radius:{radius}px;{pad}"
+            f"background:{c(T.fg_a(0.04))};"
+            f"color:{c(fg)};{extra}}}"
+            f"{sel}:hover{{background:{c(T.acc_a(0.14))};border-color:{c(T.acc_a(0.45))}}}"
+            f"{sel}:pressed{{background:{c(T.primary_container)};color:{c(T.on_primary_container)};"
+            f"border-color:{c(T.primary_container)}}}"
+            f"{sel}:checked{{background:{c(T.primary)};color:{c(T.on_primary)};border-color:{c(T.primary)}}}"
+            f"{sel}:disabled{{color:{c(T.fg_a(0.38))};border-color:{c(T.fg_a(0.12))}}}")
+
+
 def confirm_first() -> bool:
     """The confirming button before Cancel (Windows, KDE) or after it (GNOME, macOS): the order
     QDialogButtonBox and QMessageBox use on this system."""
@@ -5245,26 +5261,29 @@ def tinted(ic: QIcon, w: int, h: int, color: QColor, dpr: float) -> QPixmap:
 
 
 def _draw_glyph(name, size=14, color=None, weight=1.7):
-    if name in _SF:
-        try:
-            import sf_icons
-            dpr = QGuiApplication.primaryScreen().devicePixelRatio() if QGuiApplication.primaryScreen() else 1
-            pm = QPixmap(int(size * dpr * 2), int(size * dpr * 2))
-            pm.setDevicePixelRatio(dpr * 2)
-            pm.fill(Qt.GlobalColor.transparent)
-            p = QPainter(pm)
-            p.setRenderHint(QPainter.RenderHint.Antialiasing)
-            sf_icons.draw_icon(p, _SF[name], QRectF(0, 0, size, size), color or T.fg, weight / 1.7 * _SF_K)
-            p.end()
-            return QIcon(pm)
-        except Exception as e:
-            print("sf_icons:", e, flush=True)
     dpr = QGuiApplication.primaryScreen().devicePixelRatio() if QGuiApplication.primaryScreen() else 1
     pm = QPixmap(int(size * dpr * 2), int(size * dpr * 2))
     pm.setDevicePixelRatio(dpr * 2)
     pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    # optically bigger in the same box (fling_iconfit), the line with it
+    k = FIT.grow(("glyph", name, weight), lambda q, n: _paint_glyph(q, name, n, QColor("black"), weight))
+    FIT.scale_about(p, QRectF(0, 0, size, size), k)
+    _paint_glyph(p, name, size, color, weight)
+    p.end()
+    return QIcon(pm)
+
+
+def _paint_glyph(p: QPainter, name, size, color=None, weight=1.7):
+    """Icon `name` at `size` px from (0, 0) with the painter as it is."""
+    if name in _SF:
+        try:
+            import sf_icons
+            sf_icons.draw_icon(p, _SF[name], QRectF(0, 0, size, size), color or T.fg, weight / 1.7 * _SF_K)
+            return
+        except Exception as e:
+            print("sf_icons:", e, flush=True)
     pen = QPen(color or T.fg, line_width(size, weight))
     pen.setCapStyle(Qt.PenCapStyle.RoundCap)
     pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
@@ -5444,8 +5463,6 @@ def _draw_glyph(name, size=14, color=None, weight=1.7):
     elif name == "close":                                    # ✕ drawn: the ✕ character made Windows
         p.drawLine(QPointF(s*.25, s*.25), QPointF(s*.75, s*.75))   # search every font (~150 ms)
         p.drawLine(QPointF(s*.75, s*.25), QPointF(s*.25, s*.75))
-    p.end()
-    return QIcon(pm)
 
 
 def flag_icon(code, w=22, h=15):
@@ -5489,7 +5506,7 @@ class CornerBar(QWidget):
         self.compact.setIconSize(QSize(14, 14))
         self.compact.setCursor(Qt.CursorShape.PointingHandCursor)
         self.compact.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.compact.setStyleSheet("QToolButton{border:none;border-radius:4px;padding:2px}")
+        self.compact.setStyleSheet("QToolButton{border:none;border-radius:6px;padding:2px}")
         self.compact.clicked.connect(panel.toggle_compact)
         self.side = QToolButton()                       # the second window: casting, widgets, the menu
         self.side.setIconSize(QSize(15, 15))
@@ -5514,7 +5531,7 @@ class CornerBar(QWidget):
         self.gear.clicked.connect(lambda: open_settings(panel))
         for b in (self.side, self.help, self.gear, self.compact):
             b.setFixedSize(26, 26)
-            Wash(b, T.acc_a(0.2), 4)                    # hover fades in, as on the keys below
+            Wash(b, T.acc_a(0.2), 6)                    # hover fades in, as on the keys below
             lay.addWidget(b)
 
     def sync(self, compact, side="off", playing=False):
@@ -6136,13 +6153,107 @@ def key_path(r: QRectF) -> QPainterPath:
         path.addPolygon(QPolygonF(pts))
         path.closeSubpath()
         path.translate(r.center())
-    elif shape == "squircle":
-        path.addRoundedRect(r, m * .34, m * .34)
-    elif shape == "square":
-        path.addRoundedRect(r, m * .14, m * .14)
     else:
-        path.addRoundedRect(r, m / 2, m / 2)
+        path.addRoundedRect(r, key_radius(m), key_radius(m))
     return path
+
+
+def key_radius(h: float) -> float:
+    """The corner radius of a key `h` px high in T.key_shape (for a style sheet beside the keys)."""
+    return h * {"squircle": .34, "square": .14}.get(T.key_shape, .5)
+
+
+def key_line(acc: bool = False) -> float:
+    """The outline's width in T.key_style: contrast draws a firm 2 px edge, glass a hairline."""
+    st = T.key_style
+    return 2.0 if st == "contrast" else 1.0 if st == "glass" else 2.5 if acc else 1.5
+
+
+def key_colors(acc: bool = False, quiet: bool = False):
+    """A key's colours at rest in T.key_style: (fill, text, hover fill, pressed fill, pressed text,
+    outline or None). `quiet`: an arrow on the pad's ring, which the ring itself already marks
+    (filled / soft / contrast keep it flat there, so OK stands out)."""
+    st, clear, line = T.key_style, QColor(0, 0, 0, 0), None
+    down, on_down = T.primary, T.on_primary
+    if st == "filled" and not (quiet and not acc):
+        bg, fg = T.primary, T.on_primary
+        hv, down = Theme.mix(bg, fg, 0.12), Theme.mix(bg, fg, 0.28)
+    elif st == "ghost" and acc:
+        bg, fg, hv = T.tonal, T.primary, T.tonal_hover
+    elif st in ("outline", "ghost"):
+        bg, fg = clear, (T.primary if acc else T.fg)
+        hv = T.fg_a(0.08) if st == "outline" else T.tonal
+        if st == "outline":
+            line = T.primary if acc else T.outline
+    elif st == "soft":
+        if acc:
+            bg, fg = T.primary_container, T.on_primary_container
+        elif quiet:
+            bg, fg = clear, T.fg
+        else:
+            bg, fg = soft_fill(), T.fg
+        hv = Theme.mix(bg, fg, 0.08) if bg.alpha() else T.fg_a(0.08)
+    elif st == "glass":
+        if acc:
+            bg, fg, line = T.acc_a(0.24), T.fg, T.acc_a(0.6)
+        else:
+            bg, fg, line = glass_fill(), T.fg, T.fg_a(0.16 if T.dark else 0.13)
+        hv = _lerp(bg, T.fg_a(0.16), 0.6) if T.dark else _lerp(bg, QColor(255, 255, 255, 235), 0.7)
+    elif st == "contrast":
+        down, on_down = T.fg, T.bg
+        if acc:
+            bg, fg = T.fg, T.bg
+            hv, down, on_down = Theme.mix(T.fg, T.bg, 0.18), T.primary, T.on_primary
+        else:
+            bg, fg = (clear if quiet else T.bg), T.fg
+            line = None if quiet else T.fg
+            hv = Theme.mix(T.bg, T.fg, 0.16)
+    else:
+        bg, fg = (T.primary_container, T.on_primary_container) if acc else (T.tonal, T.on_tonal)
+        hv = Theme.mix(bg, fg, 0.10) if acc else T.tonal_hover
+    return bg, fg, hv, down, on_down, line
+
+
+def soft_fill() -> QColor:
+    """Soft keys stand a little above the window: a shade lighter than it (white in the light theme)."""
+    return Theme.mix(T.surface2, QColor("white"), 0.05) if T.dark else Theme.mix(T.bg, QColor("white"), 0.85)
+
+
+def glass_fill() -> QColor:
+    return QColor(255, 255, 255, 20) if T.dark else QColor(255, 255, 255, 150)
+
+
+def paint_body(p: QPainter, r: QRectF, bg: QColor, line: QColor | None, lw: float = 1.5, prs: float = 0.0,
+               st: str | None = None):
+    """A key's (or the pad ring's) body in `r`, T.key_shape, with what its style adds: soft
+    stands on a soft shadow that goes as it is pressed in, glass has light on its top half."""
+    st = st or T.key_style
+    filled = bg.alpha() > 0
+    if st == "soft" and filled:
+        r = r.adjusted(1, 0.5, -1, -2.5)                 # room for the shadow inside the widget
+        p.setPen(Qt.PenStyle.NoPen)
+        k = (1.8 if T.dark else 1.0) * (1 - prs)
+        for dy, grow, a in ((2.2, 1.2, 0.05), (1.5, 0.6, 0.08), (0.8, 0.0, 0.12)):
+            if k > 0:
+                p.setBrush(QColor(0, 0, 0, round(255 * min(1.0, a * k))))
+                p.drawPath(key_path(r.adjusted(-grow, -grow + dy, grow, grow + dy)))
+    if line is not None and line.alpha() > 0:
+        r = r.adjusted(lw / 2, lw / 2, -lw / 2, -lw / 2)
+    path = key_path(r)
+    p.setPen(QPen(line, lw) if line is not None and line.alpha() > 0 else Qt.PenStyle.NoPen)
+    p.setBrush(bg if filled else Qt.BrushStyle.NoBrush)
+    p.drawPath(path)
+    if filled and st in ("soft", "glass"):
+        g = QLinearGradient(r.topLeft(), QPointF(r.left(), r.top() + r.height() * 0.6))
+        top = (0.10 if st == "glass" else 0.07) if T.dark else (0.55 if st == "glass" else 0.8)
+        g.setColorAt(0, QColor(255, 255, 255, round(255 * top * (1 - 0.6 * prs))))
+        g.setColorAt(1, QColor(255, 255, 255, 0))
+        p.setPen(QPen(g, 1.0)); p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawPath(key_path(r.adjusted(0.5, 0.5, -0.5, -0.5)))     # a lit top edge
+        if st == "glass":
+            g.setColorAt(0, QColor(255, 255, 255, round(255 * top * 0.5)))
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(g)
+            p.drawPath(path)
 
 
 def paint_key(p: QPainter, w: QWidget, bg: QColor, line: QColor | None, prs: float = 0.0, lw: float = 1.5):
@@ -6151,12 +6262,21 @@ def paint_key(p: QPainter, w: QWidget, bg: QColor, line: QColor | None, prs: flo
     if prs > 0 and motion():
         k = 1 - 0.06 * prs
         p.translate(r.center()); p.scale(k, k); p.translate(-r.center())
-    if line is not None and line.alpha() > 0:
-        r = r.adjusted(lw / 2, lw / 2, -lw / 2, -lw / 2)
-    path = key_path(r)
-    p.setPen(QPen(line, lw) if line is not None and line.alpha() > 0 else Qt.PenStyle.NoPen)
-    p.setBrush(bg if bg.alpha() > 0 else Qt.BrushStyle.NoBrush)
-    p.drawPath(path)
+    paint_body(p, r, bg, line, lw, prs)
+
+
+def state_colors(w, bg, fg, hv, down, on_down, line):
+    """The key's rest colours moved to hover and press, as its Tint stands now."""
+    if w.isDown() or w.isChecked():
+        return down, on_down, None
+    t = w._tint
+    if t.hov > 0 and w.isEnabled():
+        bg = _lerp(bg, hv, t.hov)
+    if t.prs > 0:
+        bg, fg = _lerp(bg, down, t.prs), _lerp(fg, on_down, t.prs)
+        if line is not None:
+            line = _lerp(line, QColor(0, 0, 0, 0), t.prs)
+    return bg, fg, line
 
 
 class KeyButton(QPushButton):
@@ -6207,33 +6327,7 @@ class KeyButton(QPushButton):
 
     def colors(self) -> tuple[QColor, QColor, QColor | None]:
         """(fill, text, outline) for the key's state right now, in T.key_style."""
-        st, acc = T.key_style, self.accented
-        clear = QColor(0, 0, 0, 0)
-        line = None
-        if st == "filled" and (acc or not isinstance(self.parent(), DPadRing)):   # arrows: tonal, OK stands out
-            bg, fg = T.primary, T.on_primary
-            hv, down = Theme.mix(bg, fg, 0.12), Theme.mix(bg, fg, 0.28)
-        elif st == "ghost" and acc:
-            bg, fg, hv, down = T.tonal, T.primary, T.tonal_hover, T.primary
-        elif st in ("outline", "ghost"):
-            bg, fg = clear, (T.primary if acc else T.fg)
-            hv, down = (T.fg_a(0.08) if st == "outline" else T.tonal), T.primary
-            if st == "outline":
-                line = T.primary if acc else T.outline
-        else:
-            bg, fg = (T.primary_container, T.on_primary_container) if acc else (T.tonal, T.on_tonal)
-            hv, down = (Theme.mix(bg, fg, 0.10) if acc else T.tonal_hover), T.primary
-        on_down = T.on_primary
-        if self.isDown() or self.isChecked():
-            return down, on_down, None
-        t = self._tint
-        if t.hov > 0 and self.isEnabled():
-            bg = _lerp(bg, hv, t.hov)
-        if t.prs > 0:
-            bg, fg = _lerp(bg, down, t.prs), _lerp(fg, on_down, t.prs)
-            if line is not None:
-                line = _lerp(line, clear, t.prs)
-        return bg, fg, line
+        return state_colors(self, *key_colors(self.accented, isinstance(self.parent(), DPadRing)))
 
     def setDown(self, down):
         super().setDown(down)
@@ -6245,7 +6339,7 @@ class KeyButton(QPushButton):
         if not self.isEnabled():
             p.setOpacity(0.45)
         bg, fg, line = self.colors()
-        paint_key(p, self, bg, line, self._tint.prs, 2.5 if self.accented else 1.5)
+        paint_key(p, self, bg, line, self._tint.prs, key_line(self.accented))
         ic = self.icon()
         if not ic.isNull():
             sz = self.iconSize()
@@ -6270,14 +6364,18 @@ class PowerKey(KeyButton):
         if self.isDown():
             return self.RED, QColor("white"), None
         st, h = T.key_style, self._tint.hov               # hover eased, like its neighbours
+        red = lambda a: QColor(self.RED.red(), self.RED.green(), self.RED.blue(), round(255 * a))
         if st == "filled":
             return Theme.mix(self.RED, Theme.mix(self.RED, QColor("white"), 0.12), h), QColor("white"), None
-        bg = QColor(self.RED)
+        if st == "soft":
+            return _lerp(soft_fill(), Theme.mix(soft_fill(), self.RED, 0.14), h), self.RED, None
+        if st == "glass":
+            return red(0.12 + 0.10 * h), self.RED, red(0.5)
+        if st == "contrast":
+            return _lerp(T.bg, red(0.22), h), self.RED, self.RED
         if st == "tonal":
-            bg.setAlphaF(0.16 + 0.10 * h)
-        else:
-            bg.setAlphaF(0.12 * h)
-        return bg, self.RED, (self.RED if st == "outline" else None)
+            return red(0.16 + 0.10 * h), self.RED, None
+        return red(0.12 * h), self.RED, (self.RED if st == "outline" else None)
 
 
 class WideKey(KeyButton):
@@ -6301,7 +6399,7 @@ class WideKey(KeyButton):
         if not self.isEnabled():
             p.setOpacity(0.45)
         bg, fg, line = self.colors()
-        paint_key(p, self, bg, line, self._tint.prs)
+        paint_key(p, self, bg, line, self._tint.prs, key_line())
         p.setFont(self.font())
         sz = self.iconSize()
         tw = p.fontMetrics().horizontalAdvance(self.text())
@@ -6385,12 +6483,17 @@ class DPadRing(QWidget):
         if st == "ghost":
             return
         r = QRectF(self.rect())
+        clear = QColor(0, 0, 0, 0)
         if st == "outline":
-            p.setPen(QPen(T.outline, 1.5)); p.setBrush(Qt.BrushStyle.NoBrush)
-            r = r.adjusted(.75, .75, -.75, -.75)
+            paint_body(p, r, clear, T.outline, 1.5)
+        elif st == "contrast":
+            paint_body(p, r, clear, T.fg, 2.0)
+        elif st == "glass":
+            paint_body(p, r, T.fg_a(0.04) if T.dark else QColor(255, 255, 255, 90), T.fg_a(0.10), 1.0)
+        elif st == "soft":
+            paint_body(p, r, soft_fill(), None)
         else:
-            p.setPen(Qt.PenStyle.NoPen); p.setBrush(T.surface1)
-        p.drawPath(key_path(r))
+            paint_body(p, r, T.surface1, None, st="tonal")
 
 
 def build_dpad(key):
@@ -6433,19 +6536,52 @@ def key_bar(*keys):
     return w
 
 
-class Pill(TonalButton):
-    def __init__(self, glyph_name, text, on, repeat=False):
-        super().__init__(8)
+class KeyPill(TonalButton):
+    """A key with a word (and an icon) on it, in the keys' look (T.key_style, T.key_shape) like
+    Back and Home: the volume keys, Keyboard, the remote's word keys. A capsule when the keys are
+    round. A style sheet of the caller's own (the red microphone) still draws instead."""
+    def __init__(self, text="", pad="padding:0 10px;"):
+        super().__init__(8, pad)
         self.setText(text)
-        icons = glyph(glyph_name, 14, T.on_tonal), glyph(glyph_name, 14, T.on_primary)
-        self.setIcon(icons[0])
-        self.pressed.connect(lambda: self.setIcon(icons[1]))     # the icon follows the text colour
-        self.released.connect(lambda: self.setIcon(icons[0]))
-        self.setIconSize(QSize(13, 13))
-        self.setFont(font(11))
-        self.setFixedHeight(25)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
+
+    def paintEvent(self, e):
+        if not self._own:
+            return QPushButton.paintEvent(self, e)
+        bg, fg, line = state_colors(self, *key_colors(self.accent))
+        if not self.isEnabled():
+            fg = QColor(fg); fg.setAlphaF(fg.alphaF() * 0.4)
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.save()
+        paint_key(p, self, bg, line, self._tint.prs, key_line(self.accent))
+        p.restore()
+        opt = QStyleOptionButton()
+        self.initStyleOption(opt)
+        opt.palette.setColor(QPalette.ColorRole.ButtonText, fg)
+        if not opt.icon.isNull():
+            sz = opt.iconSize
+            opt.icon = QIcon(tinted(opt.icon, sz.width(), sz.height(), fg, self.devicePixelRatioF()))
+        self.style().drawControl(QStyle.ControlElement.CE_PushButton, opt, p, self)
+        if self.hasFocus() and opt.state & QStyle.StateFlag.State_KeyboardFocusChange:
+            p.setPen(QPen(T.accent, 1.5)); p.setBrush(Qt.BrushStyle.NoBrush)
+            p.drawPath(key_path(QRectF(self.rect()).adjusted(1, 1, -1, -1)))
+        p.end()
+
+    def hideEvent(self, e):
+        if self.isDown():                    # hidden while held: no release comes, the repeat went on
+            self.setDown(False)
+        super().hideEvent(e)
+
+
+class Pill(KeyPill):
+    def __init__(self, glyph_name, text, on, repeat=False):
+        super().__init__(text)
+        self.setIcon(glyph(glyph_name, 16, T.on_tonal))      # repainted in the key's text colour
+        self.setIconSize(QSize(15, 15))
+        self.setFont(font(11))
+        self.setFixedHeight(26)
         if repeat:
             self.setAutoRepeat(True)
             self.setAutoRepeatDelay(350)
@@ -6453,13 +6589,6 @@ class Pill(TonalButton):
             self.pressed.connect(on)
         else:
             self.clicked.connect(on)
-        self._icons = icons
-
-    def hideEvent(self, e):
-        if self.isDown():
-            self.setDown(False)
-            self.setIcon(self._icons[0])
-        super().hideEvent(e)
 
 
 class Chip(TonalButton):
@@ -7015,7 +7144,7 @@ class TvScreen(QObject):
                     if mouse == "uhid" else "Щелчки в окне — нажатия на ТВ.")
 
 
-def live_icon(name: str, size: int = 18, color=None) -> QIcon:
+def live_icon(name: str, size: int = 18, color=None, _fit=True) -> QIcon:
     """Line icons for the LIVE toolbar, all drawn the same way (2× for crisp HiDPI)."""
     import math
     dpr = QGuiApplication.primaryScreen().devicePixelRatio() if QGuiApplication.primaryScreen() else 1
@@ -7024,6 +7153,9 @@ def live_icon(name: str, size: int = 18, color=None) -> QIcon:
     pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    if _fit:                                 # optically bigger in the same box (fling_iconfit)
+        k = FIT.grow_icon(("live", name), lambda n: live_icon(name, n, QColor("black"), _fit=False))
+        FIT.scale_about(p, QRectF(0, 0, size, size), k)
     col = QColor(color or T.fg)
     pen = QPen(col, size * 0.085)
     pen.setCapStyle(Qt.PenCapStyle.RoundCap); pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
@@ -7141,8 +7273,7 @@ class SectionSwitch(QWidget):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             on = key == current
-            red = "#ff453a"
-            col = (T.fg if on else T.fg_a(0.55)) if key == "remote" else (QColor(red) if on else T.fg_a(0.55))
+            col = (T.fg if on else T.fg_a(0.55)) if key == "remote" else (T.red if on else T.fg_a(0.55))
             b.setStyleSheet(
                 f"QToolButton{{border:none;border-radius:7px;padding:0 10px;color:{Theme.css(col)};"
                 f"background:{Theme.css(T.bg) if on else 'transparent'}}}"
@@ -8878,7 +9009,8 @@ class Panel(QWidget):
         ext.setFixedHeight(24)
         ext.setCursor(Qt.CursorShape.PointingHandCursor)
         ext.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        ext.setStyleSheet(f"QToolButton{{border:none;padding:0;color:{Theme.css(T.accent)};background:transparent}}")
+        ext.setStyleSheet(f"QToolButton{{border:none;padding:0 6px;color:{Theme.css(T.accent)};background:transparent}}")
+        Wash(ext, T.acc_a(0.12), 6)
         ext.clicked.connect(lambda: install_extension(self, state))
         eh.addWidget(ext)
         eh.addStretch(1)
@@ -9033,7 +9165,9 @@ class Panel(QWidget):
         self.vol_even.setText("Выровнять")
         self.vol_even.setFont(font(10.5))
         self.vol_even.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.vol_even.setStyleSheet(f"QToolButton{{border:none;color:{Theme.css(T.accent)};background:transparent}}")
+        self.vol_even.setStyleSheet(f"QToolButton{{border:none;padding:0 6px;color:{Theme.css(T.accent)};"
+                                    "background:transparent}")
+        Wash(self.vol_even, T.acc_a(0.12), 6)
         self.vol_even.setToolTip("Приставка на максимум, телевизор тише — громкость в комнате не изменится")
         self.vol_even.clicked.connect(self._even_volume)
         vn.addWidget(self.vol_note_text, 1); vn.addWidget(self.vol_even)
@@ -9133,8 +9267,9 @@ class Panel(QWidget):
         self.switch.setFont(font(11))
         self.switch.setFixedHeight(24)
         self.switch.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.switch.setStyleSheet(f"QToolButton{{border:none;color:{Theme.css(T.accent)};background:transparent}}"
-                                  "QToolButton::menu-indicator{image:none}")
+        self.switch.setStyleSheet(f"QToolButton{{border:none;padding:0 3px;color:{Theme.css(T.accent)};"
+                                  "background:transparent}QToolButton::menu-indicator{image:none}")
+        Wash(self.switch, T.acc_a(0.12), 6)
         # the TV chooser window: searches at once, with an animation and a card per TV
         # clicked passes checked=False, which _picker_toggle reads as "close".
         self.switch.clicked.connect(lambda: self._picker_toggle())
@@ -10265,7 +10400,8 @@ class Panel(QWidget):
                 self._mic_on = on
                 bg = QColor(T.red); bg.setAlphaF(0.15)
                 if on:
-                    self.mic.setStyleSheet(f"QPushButton{{border:none;border-radius:8px;color:{Theme.css(T.red)};"
+                    self.mic.setStyleSheet(f"QPushButton{{border:none;border-radius:{key_radius(self.mic.height()):.0f}px;"
+                                           f"color:{Theme.css(T.red)};"
                                            f"background:{Theme.css(bg)}}}")
                 else:
                     self.mic.set_accent(False)           # back to the painted tonal pill
@@ -10938,7 +11074,7 @@ class AdbBadge(QWidget):
         self.btn.setFixedSize(size + 6, size + 6)
         self.btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.btn.setStyleSheet("QToolButton{border:none;border-radius:5px;padding:2px;background:transparent}"
+        self.btn.setStyleSheet("QToolButton{border:none;border-radius:6px;padding:2px;background:transparent}"
                                f"QToolButton:hover{{background:{Theme.css(T.fg_a(0.08))}}}")
         self.btn.clicked.connect(self.clicked.emit)
         lay.addWidget(self.btn, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -11393,7 +11529,7 @@ class StepCard(QFrame):
         for i in range(1 + self.MAX_EXTRAS):
             b = QPushButton()
             b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.setFixedHeight(28 if i == 0 else 26)
+            b.setFixedHeight(BTN_H if i == 0 else 24)
             b.setFont(font(12 if i == 0 else 11.5, QFont.Weight.DemiBold if i == 0 else QFont.Weight.Normal))
             b.setIconSize(QSize(14, 14))
             b.clicked.connect(lambda _=False, i=i: self._fns[i] and self._fns[i]())
@@ -11514,7 +11650,7 @@ class SetupWindow(QWidget):
         v.addWidget(self.bar)
         # one button that says what it does: "Find a TV" or "Connect “Living room”" (sync)
         self.go = QPushButton()
-        self.go.setFixedHeight(32); self.go.setFont(font(12, QFont.Weight.DemiBold))
+        self.go.setFixedHeight(BTN_H); self.go.setFont(font(12, QFont.Weight.DemiBold))
         self.go.setIconSize(QSize(15, 15))
         self.go.setCursor(Qt.CursorShape.PointingHandCursor)
         self.go.setStyleSheet(primary_css())
@@ -11612,10 +11748,8 @@ class SetupWindow(QWidget):
             b.setFixedHeight(32)
             b.setFont(font(11.5))
             b.setCursor(Qt.CursorShape.PointingHandCursor)
-            b.setStyleSheet(
-                f"QToolButton{{border:1px solid {Theme.css(T.fg_a(0.1))};border-radius:8px;padding:0 8px;"
-                f"background:{Theme.css(T.fg_a(0.04))};color:{Theme.css(T.red if danger else T.fg)};text-align:left}}"
-                f"QToolButton:hover{{background:{Theme.css(T.acc_a(0.16))};border-color:{Theme.css(T.acc_a(0.4))}}}")
+            b.setStyleSheet(outline_css(pad="padding:0 8px;", sel="QToolButton", color=T.red if danger else None,
+                                        extra="text-align:left"))
             b.clicked.connect(lambda _=False, a=act: self._adb_tool(a))
             grid.addWidget(b, i // 3, i % 3)
         for c in range(3):
@@ -11712,18 +11846,13 @@ class SetupWindow(QWidget):
                 short = name if len(name) <= 24 else name[:23] + "…"
                 self.go.setText(tr("Подключить «%s»") % short)
                 self.go.setIcon(line_icon("bolt", 15, T.accent))
-                self.go.setStyleSheet(
-                    f"QPushButton{{border:1px solid {Theme.css(T.fg_a(0.2))};border-radius:8px;padding:0 14px;"
-                    f"background:{Theme.css(T.fg_a(0.05))};color:{Theme.css(T.fg)}}}"
-                    f"QPushButton:hover{{background:{Theme.css(T.acc_a(0.14))};"
-                    f"border-color:{Theme.css(T.acc_a(0.5))}}}")
+                self.go.setStyleSheet(outline_css())
                 self.go.setToolTip(tr("Свяжет пульт и включит ADB для этого ТВ. Что нажать на ТВ, "
                                       "написано в шагах ниже."))
             else:
                 self.go.setText(tr("Найти телевизор"))   # the only thing to do: the blue button
                 self.go.setIcon(line_icon("search", 15, T.on_primary))
-                self.go.setStyleSheet(_primary_css().replace("border-radius:6px", "border-radius:8px")
-                                      + "QPushButton{padding:0 16px}")
+                self.go.setStyleSheet(primary_css())
                 self.go.setToolTip(tr("Ищет телевизоры в этой сети."))
             # no TV yet: step 1's own "Find TV" is the one button; all done: nothing to press
             self.go.setVisible(bool(s.device) and not all_ok)
