@@ -61,6 +61,8 @@ final class DevicePicker {
         void addByAddress(String text);                 // checks it, names it, saves it, selects it
         void addAdbOnly(String host, String name);      // a device that only answers ADB
         void forget(Discovery.Device d);
+        boolean renamed(Discovery.Device d);            // has a name given here ("Reset" takes it back)
+        void rename(Discovery.Device d, String name);   // empty: back to the TV's own name
         void rescan();                                  // restart mDNS + SSDP
         void tailscaleHelp();                           // install / open Tailscale
         IrRemote ir();                                  // the phone's IR emitter (IR TVs only when it has one)
@@ -433,7 +435,7 @@ final class DevicePicker {
         searchTitle.setText(s ? L.t("Ищу телевизоры…") : L.f("Найдено: %d", found + countAdb(listed)));
         searchHint.setText(s ? L.t("Wi‑Fi, ADB и Tailscale · обычно до 10 секунд.")
                              : found + countAdb(listed) == 0 ? L.t("Ниже — что проверить.")
-                             : L.t("Нажмите, чтобы переключиться."));
+                             : L.t("Нажмите, чтобы переключиться; удерживайте, чтобы переименовать."));
 
         homeList.removeAllViews();
         for (Discovery.Device d : home) homeList.addView(card(d), ui.margins(Ui.lp(-1, -2), 0, 0, 0, 8));
@@ -560,8 +562,34 @@ final class DevicePicker {
             if (adbOnlyDev) host.addAdbOnly(d.host, d.name); else host.select(d);
             dlg.dismiss();
         });
+        if (!adbOnlyDev) c.setOnLongClickListener(v -> { rename(d); return true; });   // a found ADB device: once added
         c.setForeground(ui.rippleRound(0, 14));
         return c;
+    }
+
+    /** Long press on a card: the TV's name in Flingport (any TV, kept on this phone). */
+    private void rename(Discovery.Device d) {
+        EditText e = ui.field(d.name, false);
+        e.setText(d.name);
+        e.setSingleLine(true);
+        e.setSelectAllOnFocus(true);
+        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        boolean back = host.renamed(d);
+        List<String> labels = new ArrayList<>();
+        List<Runnable> acts = new ArrayList<>();
+        labels.add(L.t("Сохранить"));
+        acts.add(() -> {
+            String n = e.getText().toString().trim();
+            if (!n.isEmpty()) { host.rename(d, n); sync(); }
+        });
+        if (back) {
+            labels.add(L.t("Вернуть название ТВ"));
+            acts.add(() -> { host.rename(d, ""); sync(); });
+        }
+        labels.add(L.t("Отмена"));
+        acts.add(null);
+        ui.ask(a, L.t("Название"), L.t("Так телевизор будет называться в Flingport на этом телефоне."), e,
+                labels.toArray(new String[0]), acts.toArray(new Runnable[0]));
     }
 
     /** An IR TV: its name and code set; tap to choose, long press to rename, ✕ to forget. */
@@ -598,7 +626,7 @@ final class DevicePicker {
         r.addView(x, Ui.lp(ui.dp(36), ui.dp(36)));
         c.addView(r);
         c.setOnClickListener(v -> { host.select(d); dlg.dismiss(); });
-        c.setOnLongClickListener(v -> { IrUi.rename(a, ui, host.ir(), d, () -> { host.irChanged(null); sync(); }); return true; });
+        c.setOnLongClickListener(v -> { rename(d); return true; });   // its tiles follow the name (Host.rename)
         c.setForeground(ui.rippleRound(0, 14));
         return c;
     }

@@ -2676,7 +2676,74 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             for (Discovery.Device d : out) if (d.host.equals(m.host)) seen = true;
             if (!seen) out.add(m);
         }
+        return withNames(out);
+    }
+
+    // ---------------------------------------------------------------- names given in the chooser
+
+    /** Names the person gave TVs in the chooser (prefs "tv_names", {key: name}), over what the TV
+     *  calls itself. Key: the Cast id when there is one (it survives a new address), else the
+     *  address. IR TVs keep their name in IrRemote. */
+    private static final String NAMES = "tv_names";
+
+    private static String nameKey(Discovery.Device d) { return d.id != null ? "id:" + d.id : "host:" + d.host; }
+
+    private org.json.JSONObject names() {
+        try { return new org.json.JSONObject(prefs.getString(NAMES, "{}")); } catch (Exception e) { return new org.json.JSONObject(); }
+    }
+
+    private List<Discovery.Device> withNames(List<Discovery.Device> list) {
+        org.json.JSONObject n = names();
+        if (n.length() == 0) return list;
+        List<Discovery.Device> out = new ArrayList<>(list.size());
+        for (Discovery.Device d : list) {
+            String given = ir.handles(d.host) ? "" : n.optString(nameKey(d), "");
+            out.add(given.isEmpty() || given.equals(d.name) ? d : new Discovery.Device(given, d.host, d.model, d.id));
+        }
         return out;
+    }
+
+    /** The TV has a name given in the chooser (one that "Reset" takes back). */
+    private boolean renamed(Discovery.Device d) { return !ir.handles(d.host) && names().has(nameKey(d)); }
+
+    /** A TV renamed in the chooser (empty: back to its own name). Its tiles move with the name,
+     *  and the header shows the new one at once. */
+    private void renameTv(Discovery.Device d, String name) {
+        String was = d.host.equals(host) && tilesId != null ? tilesId : displayName(d);   // the name its tiles are under
+        name = name == null ? "" : name.trim();
+        if (name.length() > 60) name = name.substring(0, 60);
+        if (ir.handles(d.host)) {
+            if (name.isEmpty()) return;                                  // an IR TV has no other name to go back to
+            ir.rename(d.host, name);
+        } else {
+            org.json.JSONObject n = names();
+            try { if (name.isEmpty()) n.remove(nameKey(d)); else n.put(nameKey(d), name); } catch (Exception ignored) {}
+            prefs.edit().putString(NAMES, n.toString()).apply();
+        }
+        Diag.log("scan", "renamed " + d.host);
+        devices = withManual(lastFound);
+        for (Discovery.Device x : devices) if (x.host.equals(d.host)) {
+            String now = displayName(x);
+            moveTiles(was, now);
+            if (x.host.equals(host)) {
+                devName = now;
+                tilesId = now;
+                prefs.edit().putString("name", now).apply();
+            }
+        }
+        DevicePicker.changed();
+        sync();
+    }
+
+    /** The TV's own tiles and "seen" apps are kept under its name: they follow a rename. */
+    private void moveTiles(String from, String to) {
+        if (from == null || to == null || from.equals(to)) return;
+        SharedPreferences.Editor e = prefs.edit();
+        for (String k : new String[]{"apps:", "seen:"}) {
+            String v = prefs.getString(k + from, null);
+            if (v != null && !prefs.contains(k + to)) e.putString(k + to, v).remove(k + from);
+        }
+        e.apply();
     }
 
     private boolean isManual(Discovery.Device d) { return "manual".equals(d.model) || IrRemote.MODEL.equals(d.model); }
@@ -2714,6 +2781,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 selectDevice(d);
             }
             public void forget(Discovery.Device d) { forgetManual(d); }
+            public boolean renamed(Discovery.Device d) { return MainActivity.this.renamed(d); }
+            public void rename(Discovery.Device d, String name) { renameTv(d, name); }
             public void rescan() {
                 discovery.stop(); discovery.start();
                 links.discover(() -> main.post(() -> onDevices(lastFound)));
