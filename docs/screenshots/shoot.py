@@ -11,6 +11,11 @@ contacted on purpose (they don't exist), and the gateway is shown on a demo tail
 Shots are taken at device pixel ratio 2. FLING_SHOT_THEME=light gives the light theme (the KDE shot:
 run it on Linux with QT_QPA_PLATFORMTHEME=kde). The README's panel, with its second window:
     FLING_SHOT_STAGE=1 FLING_SHOT_BOTH=1 python docs/screenshots/shoot.py panel
+Windows taller than the screen are cut to it (at 2x, a 1080p screen): shoot settings, tv-chooser and
+catalog on a big virtual screen, QT_QPA_FONTDIR=C:\Windows\Fonts and
+QT_QPA_PLATFORM=offscreen:configfile=\path\screen.json (a drive-less path: the colon would split it), with
+    {"screens": [{"name": "shot", "x": 0, "y": 0, "width": 3840, "height": 2400, "logicalDpi": 96, "dpr": 1}]}
+The guide: FLING_SHOT_SCALE=1 python docs/screenshots/shoot.py guide (after make_help.py).
 To check other Windows scalings (100–200 %):
     FLING_SHOT_SCALE=1.25 FLING_SHOT_DIR=/tmp/x python docs/screenshots/shoot.py en settings-access"""
 from __future__ import annotations
@@ -27,7 +32,7 @@ DESKTOP = os.path.join(ROOT, "desktop")
 # By default only the shots that need no staging. panel / settings / tv-chooser / catalog in the
 # README are hand-staged (a tab playing, favourite apps, a paired remote): ask for them by name.
 SHOTS = ("settings-access", "tray")
-MORE = ("panel", "settings", "settings-remote", "tv-chooser", "catalog", "connect")
+MORE = ("panel", "settings", "settings-remote", "tv-chooser", "catalog", "connect", "guide")
 
 DEMO_TVS = [
     {"name": "Гостиная", "ip": "192.0.2.20", "model": "Mi TV Stick 4K", "kind": None},
@@ -39,7 +44,8 @@ DEMO_TVS = [
 ICON_APPS = {"com.google.android.youtube.tv": "YouTube", "com.netflix.ninja": "Netflix",
              "com.amazon.amazonvideo.livingroom": "Prime Video", "com.google.android.youtube.tvmusic": "YouTube Music",
              "org.videolan.vlc": "VLC", "com.valvesoftware.steamlink": "Steam Link",
-             "com.nvidia.geforcenow": "GeForce NOW", "com.google.android.videos": "Google TV"}
+             "com.nvidia.geforcenow": "GeForce NOW", "com.google.android.videos": "Google TV",
+             "com.plexapp.android": "Plex", "com.limelight": "Moonlight"}
 DEMO_TVS_EN = [dict(d, name={"Гостиная": "Living room", "Спальня": "Bedroom"}.get(d["name"], d["name"]))
                for d in DEMO_TVS]
 
@@ -188,11 +194,15 @@ def child(lang: str, shots: list[str]):
     def save(w, name):
         (both() if w is panel and os.environ.get("FLING_SHOT_BOTH") == "1" else w.grab()).save(out(name))
         if name == "panel" and os.environ.get("FLING_SHOT_NOEXT") == "1":   # where "Install" is, for make_hero_gif
-            r = panel.i_ext.geometry()
-            r.moveTopLeft(panel.i_ext.mapTo(panel, r.topLeft() - r.topLeft()))
-            k = w.grab().width() / w.width()
+            # "Install" is in the second window: [x, y, w, h] of it, then of that window, in the picture
+            wins = [x for x in (panel, panel.side) if x.isVisible()] if os.environ.get("FLING_SHOT_BOTH") == "1" else [panel]
+            ox, oy = min(x.geometry().x() for x in wins), min(x.geometry().y() for x in wins)
+            k = panel.grab().width() / panel.width()
+            g = panel.i_ext.mapToGlobal(panel.i_ext.rect().topLeft())
+            sg = panel.side.geometry()
             with open(out("panel-install").replace(".png", ".json"), "w") as f:
-                json.dump([round(v * k) for v in (r.x(), r.y(), r.width(), r.height())], f)
+                json.dump([round(v * k) for v in (g.x() - ox, g.y() - oy, panel.i_ext.width(), panel.i_ext.height(),
+                                                  sg.x() - ox, sg.y() - oy, sg.width(), sg.height())], f)
         print("saved", out(name), flush=True)
 
     def step():
@@ -209,6 +219,10 @@ def child(lang: str, shots: list[str]):
                 QTimer.singleShot(wait, lambda: (save(panel, "panel"), panel.hide(), step()))
                 return
             if name.startswith("settings"):
+                if name == "settings-remote" and os.environ.get("FLING_SHOT_STAGE") == "1":
+                    state.tv_health = {state.device["ip"]: {"problems": [], "source": "app"}}   # "Fling Agent ✓"
+                    state.tva.tv = lambda: {"name": "Samsung Q80 (55)", "kind": "samsung", "ip": "192.0.2.30"}
+                    state.tva.mode = lambda: "net"
                 page = {"settings": "appearance", "settings-remote": "remote",
                         "settings-access": "tailscale"}[name]
                 A.open_settings(panel, page)
@@ -232,11 +246,26 @@ def child(lang: str, shots: list[str]):
                 D.open_picker(A, panel, search=False)
                 w = getattr(panel, "_picker", None) or next(
                     x for x in app.topLevelWidgets() if x.isVisible() and x is not panel)
-                QTimer.singleShot(1200, lambda: (save(w, name), w.hide(), step()))
+                for sec in w.findChildren(TS.TailnetSection):   # without a search it waits for "Refresh"
+                    sec.refresh()
+                QTimer.singleShot(3000, lambda: (save(w, name), w.hide(), step()))
                 return
             if name == "catalog":
                 import fling_tools
+                if os.environ.get("FLING_SHOT_STAGE") == "1":   # a demo TV on ADB and demo versions: no network
+                    import fling_catalog as CAT
+                    tv = state.device
+                    CAT.tv_basic = lambda: CAT.TvInfo(tv["ip"], tv["name"], True)
+                    CAT.tv_probe = lambda info: CAT.TvInfo(info.ip, info.name, True, ["armeabi-v7a"], "14", 34,
+                                                           {"com.limelight": "12.1"})
+                    demo = {"vlc": ("3.7.1", 45), "kodi": ("21.3", 65), "jellyfin": ("0.20.1", 29),
+                            "moonlight": ("12.2", 11)}
+                    CAT.peek = lambda app, abis, fresh=False: fling_tools.Release(
+                        demo.get(app.key, ("1.0", 20))[0], "https://example.com/" + app.key + ".apk",
+                        app.key + ".apk", demo.get(app.key, ("1.0", 20))[1] << 20, abi="armeabi-v7a")
                 w = fling_tools.open_window(tab="catalog")
+                if os.environ.get("FLING_SHOT_STAGE") == "1":
+                    w.resize(540, 860)
                 card = os.environ.get("FLING_SHOT_CARD")   # one app's card (catalog-<key>-<lang>.png)
                 if card:
                     import fling_catalog as CAT
@@ -248,6 +277,12 @@ def child(lang: str, shots: list[str]):
                         w.hide(); step()
                     QTimer.singleShot(1500, one)
                     return
+                QTimer.singleShot(1200, lambda: (save(w, name), w.hide(), step()))
+                return
+            if name == "guide":                    # "How to use" (README: FLING_SHOT_SCALE=1, after make_help.py)
+                A.open_help(panel)
+                w = panel._help
+                w.resize(864, 640)
                 QTimer.singleShot(1200, lambda: (save(w, name), w.hide(), step()))
                 return
             if name == "tray":
