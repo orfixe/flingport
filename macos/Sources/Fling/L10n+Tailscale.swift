@@ -19,7 +19,6 @@ enum TailscaleRU {
         "Away from home, add the TV by this address:": "Вне дома добавьте ТВ по этому адресу:",
         "taken by another TV here:": "уже занят другим ТВ:",
         "Connections now:": "Подключений сейчас:",
-        "Copied": "Скопировано",
         "the port is taken by another program": "порт занят другой программой",
         "this address isn't on the Mac now": "этого адреса сейчас нет на Маке",
         "Remote access (Tailscale)": "Удалённый доступ (Tailscale)",
