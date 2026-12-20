@@ -1435,7 +1435,7 @@ class AppGrid(QWidget):
         v.addLayout(self.grid)
 
         def link(text, on, accent=False):
-            b = QPushButton(text)
+            b = QPushButton(); b.setText(text)
             b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setFont(F.font(10.5, QFont.Weight.DemiBold if accent else QFont.Weight.Normal))
