@@ -146,6 +146,7 @@ struct FavoriteAppsGrid: View {
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
+        .controlSize(.small)                 // the menu ignores the label's font: this sizes it
         // the borderless menu drops a label's background, so the chip sits behind it
         .frame(maxWidth: .infinity)
         .padding(.vertical, empty ? 7 : 3)
