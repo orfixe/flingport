@@ -503,7 +503,10 @@ class AppLink:
         self.s, self.card = state, card
 
     def look(self) -> dict:
-        return {"lang": F.LANG, "theme": {"dark": bool(F.T.dark), "accent": F.T.accent.name()}, "motion": bool(F.motion())}
+        theme = {"dark": bool(F.T.dark), "accent": F.T.accent.name()}
+        if not F.T.dark:
+            theme["surface"] = card_bg()             # the page and its card are one surface
+        return {"lang": F.LANG, "theme": theme, "motion": bool(F.motion())}
 
     def state(self) -> dict:
         s = self.s
@@ -563,6 +566,11 @@ class AppLink:
 _WORKERS = ThreadPoolExecutor(max_workers=3, thread_name_prefix="widget")
 
 
+def card_bg() -> str:
+    """A widget card's colour, the page's too: the runtime's dark one, the cards' surface in light."""
+    return "#1d1c20" if F.T.dark else F.T.surface1.name()
+
+
 def s_ready(s) -> bool:
     return bool(s.device and s.remote_ready)
 
@@ -583,7 +591,7 @@ class Card(QFrame):
         self._pings = 0
         self.setObjectName("wcard")
         # the runtime's own background (mm-runtime, flingport.js): the page and its frame are one card
-        self.setStyleSheet(f"QFrame#wcard{{background:{'#1d1c20' if T.dark else '#f7f5fa'};border-radius:{F.CARD_R}px}}")
+        self.setStyleSheet(f"QFrame#wcard{{background:{card_bg()};border-radius:{F.CARD_R}px}}")
         v = QVBoxLayout(self); v.setContentsMargins(8, 4, 8, 8); v.setSpacing(2)
         head = QHBoxLayout(); head.setContentsMargins(4, 0, 0, 0); head.setSpacing(4)
         self.title = F.OneLine(10.5, T.fg_a(0.6), QFont.Weight.DemiBold)
