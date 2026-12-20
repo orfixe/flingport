@@ -15,6 +15,7 @@ publish each package is [packages.md](packages.md).
 | Windows setup (`Flingport-Setup-<v>.exe`) | **OK, with one open problem** | GPL-3.0 as a whole (PyQt6); licence texts in `licenses\` (added here); **Google's platform-tools inside: not licensed for redistribution** (see 1) |
 | winget (links to the same setup) | OK as far as the setup is | the same; winget only points at the GitHub asset |
 | Linux `.run` | OK | ships only the port's own code (MIT) and the two TV helpers built from it |
+| Linux .deb / AppImage / AUR (recipes) | OK | they redistribute PyPI packages (catt, pychromecast, zeroconf, androidtvremote2, protobuf, cryptography, pyytlounge, …: MIT / Apache-2.0 / BSD / LGPL-2.1 for zeroconf) with their licence files in `*.dist-info`; the AppImage also CPython (PSF) and PyQt6 + Qt (GPL-3.0 / LGPL-3.0: the image as a whole is then GPL-3.0, like the Windows setup) |
 | Docker image (ghcr.io) | OK | Debian/Python base image: their sources are Debian's and python.org's |
 | macOS `Flingport-<v>-mac.zip` / `Flingport.app.zip` | OK | BSL-1.0 (original Fling) + MIT; licence texts now inside the app (added here) |
 | Homebrew tap | OK | points at the same zip |

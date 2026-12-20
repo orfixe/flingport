@@ -661,6 +661,31 @@ def on_battery() -> bool:
 
 # ---- launching Flingport itself
 
+# The launcher script that started this Flingport puts its own path here (linux/fling, the .deb's
+# /usr/bin/flingport, the AppImage's AppRun with $APPIMAGE). Restart and the login entry run that
+# again, so a system package or an AppImage restarts itself, not a ~/.local install that may not exist.
+LAUNCHER_ENV = "FLING_LAUNCHER"
+LEGACY_LAUNCHER = os.path.join(HOME, ".local", "bin", "fling")      # linux/install.sh's, before FLING_LAUNCHER
+
+
+def _runnable(path: str) -> bool:
+    return bool(path) and os.path.isfile(path) and os.access(path, os.X_OK)
+
+
+def launcher() -> list[str]:
+    """The command (without arguments) that starts this Flingport on Linux / macOS from source:
+    $FLING_LAUNCHER; else ~/.local/bin/fling when this is linux/install.sh's copy (a launcher from
+    before FLING_LAUNCHER started it); else this Python with this script."""
+    env = os.environ.get(LAUNCHER_ENV, "")
+    if _runnable(env):
+        return [os.path.abspath(env)]
+    script = os.path.abspath(sys.argv[0]) if sys.argv and sys.argv[0] else ""
+    installed = os.path.join(HOME, ".local", "share", "fling")
+    if script and os.path.dirname(script) == installed and _runnable(LEGACY_LAUNCHER):
+        return [LEGACY_LAUNCHER]
+    return [sys.executable, script] if script else [sys.executable]
+
+
 def self_command(*args: str) -> list[str]:
     """Command line that starts Flingport with these arguments (for autostart / restart)."""
     if FROZEN:
@@ -676,15 +701,22 @@ def self_command(*args: str) -> list[str]:
             if os.path.exists(w):
                 return [w, script, *args]
         return [py, script, *args]
-    return [os.path.join(HOME, ".local", "bin", "fling"), *args]
+    return [*launcher(), *args]
+
+
+def restart_command(pid: int | str) -> list[str]:
+    """Linux: a shell that waits (up to 15 s) for Flingport `pid` to exit, then starts it again."""
+    import shlex
+    start = shlex.join(self_command("show"))
+    return ["bash", "-c", f"for i in $(seq 75); do kill -0 {int(pid)} 2>/dev/null || break; sleep 0.2; done; "
+                          f"exec {start}"]
 
 
 def restart_app() -> None:
     """Start a fresh Flingport that waits for this one to exit (theme / language switch)."""
     pid = str(os.getpid())
     if IS_LINUX and not PROFILE:
-        popen(["bash", "-c", f"for i in $(seq 75); do kill -0 {pid} 2>/dev/null || break; sleep 0.2; done; "
-                             f"exec {HOME}/.local/bin/fling show"], start_new_session=True)
+        popen(restart_command(pid), start_new_session=True)
         return
     flags = 0x00000008 | 0x00000200 if IS_WIN else 0      # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP
     subprocess.Popen(self_command("--after-restart", pid, "show"), creationflags=flags, close_fds=True)
@@ -1116,10 +1148,40 @@ _RUN_KEY = r"Software\Microsoft\Windows\CurrentVersion\Run"
 LOGIN_ARG = "--login"           # in the login entry's command: start after the other startup programs
 
 
+def desktop_exec(args: list[str]) -> str:
+    """A desktop entry's Exec= value for this command line (quoted as the freedesktop spec asks)."""
+    out = []
+    for a in args:
+        a = a.replace("%", "%%")
+        if a and not any(c in a for c in ' \t\n"\'\\><~|&;$*?#()`'):
+            out.append(a)
+        else:
+            out.append('"' + "".join("\\" + c if c in '"`$\\' else c for c in a) + '"')
+    return " ".join(out).replace("\\", "\\\\")       # then the string escape of every key's value
+
+
 def _login_desktop() -> str:
     return ("[Desktop Entry]\nType=Application\nName=Flingport\n"
-            f"Exec={HOME}/.local/bin/fling show {LOGIN_ARG}\nIcon=video-display\n"
+            f"Exec={desktop_exec(self_command('show', LOGIN_ARG))}\nIcon=video-display\n"
             "X-KDE-autostart-after=panel\nX-KDE-autostart-phase=2\n")
+
+
+def _entry_program(text: str) -> str:
+    """The program of a desktop entry's Exec= line ("" when there is none): desktop_exec read back."""
+    for line in text.splitlines():
+        if not line.startswith("Exec="):
+            continue
+        v = line[5:].replace("\\\\", "\\").lstrip()        # the string escape first
+        if not v.startswith('"'):
+            return v.split()[0].replace("%%", "%") if v.strip() else ""
+        out, i = [], 1
+        while i < len(v) and v[i] != '"':
+            if v[i] == "\\" and i + 1 < len(v):
+                i += 1
+            out.append(v[i])
+            i += 1
+        return "".join(out).replace("%%", "%")
+    return ""
 
 
 def login_enabled() -> bool:
@@ -1171,7 +1233,9 @@ def login_entry_upgrade() -> None:
         elif os.path.exists(AUTOSTART):
             with open(AUTOSTART) as f:
                 old = f.read()
-            if LOGIN_ARG not in old:
+            # no LOGIN_ARG yet (an entry from before it), or its program is gone (the ~/.local
+            # install was replaced by a package or an AppImage that moved): this Flingport's own
+            if LOGIN_ARG not in old or not _runnable(_entry_program(old)):
                 with open(AUTOSTART, "w") as f:
                     f.write(_login_desktop())
     except OSError:
