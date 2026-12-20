@@ -76,5 +76,21 @@ class Ramp(unittest.TestCase):
         self.assertLessEqual(max(c.args[0] for c in st.tva.set_level.call_args_list), 100)
 
 
+class EvenOut(unittest.TestCase):
+    def test_a_second_press_does_not_lower_the_tv_again(self):
+        st = mock.MagicMock()
+        st.tva.box_volume.return_value = {"level": 7, "max": 15}
+        st.tva.active.return_value = True
+        st.tva.want = None
+        st.tva.box_want = None
+        st.tva.volume.return_value = {"level": 30, "max": 100}
+        me = mock.MagicMock(); me.state = st
+        with mock.patch.object(A.QTimer, "singleShot"):
+            A.Panel._even_volume(me)
+            A.Panel._even_volume(me)
+        self.assertEqual([c.args[0] for c in st.tva.set_level.call_args_list], [14])   # 30 * 7 / 15
+        self.assertEqual(st.tva.box_want, 15)
+
+
 if __name__ == "__main__":
     unittest.main()
