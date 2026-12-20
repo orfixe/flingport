@@ -2684,6 +2684,26 @@ class State(QObject):
     _ATV_WORDS = ("google tv", "android tv", "mitv", "mi tv", "bravia", "shield", "tcl", "hisense",
                   "philips", "sharp", "realme", "oneplus", "xiaomi", "sber", "yandex", "haier", "tv box")
 
+    def remote_link(self) -> str | None:
+        """The chosen TV's remote, as the footer shows it for every kind of TV: off, run (connecting),
+        need (the TV waits: "Allow?" or a code), ok, err (refused). None: this TV has no remote
+        (Miracast, a DLNA player, a Chromecast without Google TV)."""
+        d = self.device
+        if not d or d.get("kind") in ("miracast", "dlna"):
+            return None
+        if SV.is_sv(d):
+            return {"ready": "ok", "connecting": "run", "waiting": "need",
+                    "denied": "err"}.get(self.sv.remote.state, "off")
+        if self.device_kind(d) == "chromecast" and not self.tv_paired:
+            return None
+        if self.tv_pairing in ("starting", "verifying") or self.atv.retrying(self.ip):
+            return "run"
+        if self.tv_pairing == "pin":
+            return "need"
+        if not self.tv_paired:
+            return "err" if self.atv.forgotten(self.ip) else "off"
+        return "ok" if self.atv.connected and self.atv.host == self.ip else "off"
+
     def device_kind(self, d) -> str:
         k = d.get("kind")
         if k in ("samsung", "miracast") or k in SV.NT.KINDS:
@@ -3550,6 +3570,11 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Домой  (Home / H)", "Home  (Home / H)"),
     ("ADB неактивен", "ADB inactive"),
     ("ADB неактивен — нажмите, чтобы подключить", "ADB inactive — click to connect"),
+    ("Пульт не подключён — нажмите, чтобы подключить", "The remote isn't connected — click to connect"),
+    ("Подключаю пульт…", "Connecting the remote…"),
+    ("Телевизор ждёт: подтвердите на экране ТВ или впишите код", "The TV is waiting: confirm on its screen or enter the code"),
+    ("Пульт подключён", "The remote is connected"),
+    ("Телевизор не пускает пульт — нажмите, чтобы связать заново", "The TV refuses the remote — click to pair again"),
     ("Подключаюсь к ТВ по ADB…", "Connecting to the TV over ADB…"),
     ("ADB подключён — нажмите, чтобы проверить снова", "ADB connected — click to check again"),
     ("Ошибка ADB — нажмите, чтобы повторить", "ADB error — click to retry"),
@@ -4074,11 +4099,11 @@ EN_PHRASES += [   # the TV list by kind, and the switch suggestion
 ]
 
 EN_PHRASES += [   # keyboard capture modes and the key guide
-    ("⌨  Клавиатура — пульт · Esc — выход · F1 — справка", "⌨  Keyboard is the remote · Esc closes · F1 help"),
-    ("⌨  Только клавиши пульта, прочие — у ПК", "⌨  Remote keys only, the rest stay with the PC"),
-    ("⌨  Клавиатура — пульт · Esc — выход", "⌨  Keyboard is the remote · Esc closes"),
-    ("⌨  Клавиатура — пульт", "⌨  Keyboard is the remote"),
-    ("⌨  Только клавиши пульта", "⌨  Remote keys only"),
+    ("Клавиатура — пульт · Esc — выход · F1 — справка", "Keyboard is the remote · Esc closes · F1 help"),
+    ("Только клавиши пульта, прочие — у ПК", "Remote keys only, the rest stay with the PC"),
+    ("Клавиатура — пульт · Esc — выход", "Keyboard is the remote · Esc closes"),
+    ("Клавиатура — пульт", "Keyboard is the remote"),
+    ("Только клавиши пульта", "Remote keys only"),
     ("Вся клавиатура", "The whole keyboard"), ("Только клавиши пульта", "Only the remote's keys"),
     ("Не захватывать клавиатуру", "Don't capture the keyboard"), ("Не захватывать", "Don't capture"),
     ("Какие клавиши что делают", "Which key does what"), ("Захват", "Capture"),
@@ -4093,8 +4118,8 @@ EN_PHRASES += [   # keyboard capture modes and the key guide
      "While the panel is open, the keyboard drives the TV: arrows or WASD, Enter, Space, Backspace, H, +/−. Esc closes the panel. F1 for help.\n“Capture”: the whole keyboard, only the remote's keys, or none. Flingport remembers the choice."),
 ]
 EN_PHRASES += [   # keyboard captured strip
-    ("⌨  Клавиатура захвачена, Esc — выход", "⌨  Keyboard captured, Esc to exit"),
-    ("⌨  Клавиатура свободна", "⌨  Keyboard is free"),
+    ("Клавиатура захвачена, Esc — выход", "Keyboard captured, Esc to exit"),
+    ("Клавиатура свободна", "Keyboard is free"),
     ("Оформление", "Appearance"), ("Как в системе", "Match system"), ("Тёмное", "Dark"),
     ("Светлое", "Light"), ("Цвет акцента", "Accent colour"), ("Системный", "System"),
     ("Синий", "Blue"), ("Фиолетовый", "Purple"), ("Зелёный", "Green"), ("Оранжевый", "Orange"),
@@ -4167,6 +4192,22 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
      "On the TV: Settings → General → External Device Manager → Device Connection Manager."),
     ("Найдите Fling в списке и разрешите.", "Find Fling in the list and allow it."),
     ("Нажмите «Попробовать снова».", "Press “Try again”."),
+    (": пульт подключён, кнопки и стрелки работают.", ": the remote is connected, keys and arrows work."),
+    ("Подтвердите на экране ТВ пультом от телевизора.", "Confirm on the TV's screen with the TV's own remote."),
+    ("Kodi просит логин и пароль веб-сервера.", "Kodi asks for its web server login and password."),
+    ("В Kodi: Настройки → Сервисы → Управление — там имя и пароль.",
+     "In Kodi: Settings → Services → Control — the user name and password are there."),
+    ("ТВ в сети, но пульт не подключился.", "The TV is online, but the remote didn't connect."),
+    ("Нажмите «Попробовать снова» и на экране ТВ выберите «Принять» пультом от телевизора.",
+     "Press “Try again” and choose “Accept” on the TV's screen with the TV's own remote."),
+    ("На Roku: Settings → System → Advanced system settings → Control by mobile apps → Network access: Default.",
+     "On the Roku: Settings → System → Advanced system settings → Control by mobile apps → Network access: Default."),
+    ("На ТВ: Меню → Сеть → Настройки приложения TV Remote → TV Remote: Вкл.",
+     "On the TV: Menu → Network → TV Remote App Settings → TV Remote: On."),
+    ("В Kodi: Настройки → Сервисы → Управление → «Разрешить удалённое управление по HTTP».",
+     "In Kodi: Settings → Services → Control → “Allow remote control via HTTP”."),
+    ("На ТВ: Настройки → Общие → Диспетчер внешних устройств → Диспетчер подключения устройств: разрешите Fling.",
+     "On the TV: Settings → General → External Device Manager → Device Connection Manager: allow Fling."),
     ("Проверяю код…", "Checking the code…"),
     ("Телевизор показал код из 6 символов — впишите его сюда:", "The TV shows a 6-character code — type it here:"),
     ("Буквы A–F и цифры; русская раскладка тоже подойдёт.", "Letters A–F and digits; a Russian layout works too."),
@@ -8502,6 +8543,10 @@ class Panel(QWidget):
         kr = QHBoxLayout(self.kb_row); kr.setContentsMargins(8, 3, 4, 3); kr.setSpacing(6)
         # one line in every language: a strip that wrapped made the panel a row taller, and the
         # "that key does nothing" hint (longer) made it jump for three seconds
+        self.kb_icon = QLabel()
+        self.kb_icon.setFixedSize(16, 16)
+        self.kb_icon.setStyleSheet("background:transparent")
+        kr.addWidget(self.kb_icon, 0, Qt.AlignmentFlag.AlignVCenter)
         self.kb_strip = OneLine(10.5, T.accent, QFont.Weight.DemiBold)
         kr.addWidget(self.kb_strip, 1)
         self.kb_toggle = QPushButton()
@@ -8938,6 +8983,8 @@ class Panel(QWidget):
         self.dot.mousePressEvent = lambda e: self._tv_menu()
         self.adb_badge = AdbBadge(18, compact=True)
         self.adb_badge.clicked.connect(self._adb_badge_click)
+        self.remote_badge = AdbBadge(18, compact=True, icon="remote", tips=REMOTE_TIPS)
+        self.remote_badge.clicked.connect(self._remote_badge_click)
         self.switch = QToolButton()
         self.switch.setText("Выбрать")
         self.switch.setFont(font(11))
@@ -8953,6 +9000,7 @@ class Panel(QWidget):
         ft.addWidget(self.dot)
         ft.addWidget(self.dev_name, 1)
         ft.addWidget(self.ts_note)
+        ft.addWidget(self.remote_badge, 0, Qt.AlignmentFlag.AlignVCenter)
         ft.addWidget(self.adb_badge, 0, Qt.AlignmentFlag.AlignVCenter)
         # the Catalog of TV apps and the tools (adb, scrcpy), one click from the footer
         self.tools_btn = QToolButton()
@@ -9132,10 +9180,10 @@ class Panel(QWidget):
 
     # one line of the panel beside the "Capture" button: the longest wording that fits whole at
     # this size of the keys, in both languages (the row's tooltip has all of it)
-    _KB_TEXT = {"all": ("⌨  Клавиатура — пульт · Esc — выход · F1 — справка",
-                        "⌨  Клавиатура — пульт · Esc — выход", "⌨  Клавиатура — пульт"),
-                "remote": ("⌨  Только клавиши пульта, прочие — у ПК", "⌨  Remote keys only, the rest stay with the PC"),
-                "off": ("⌨  Клавиатура свободна",)}
+    _KB_TEXT = {"all": ("Клавиатура — пульт · Esc — выход · F1 — справка",
+                        "Клавиатура — пульт · Esc — выход", "Клавиатура — пульт"),
+                "remote": ("Только клавиши пульта, прочие — у ПК", "Только клавиши пульта"),
+                "off": ("Клавиатура свободна",)}
 
     def _show_kb_strip(self, on: bool, mode="all"):
         strip, box = getattr(self, "kb_strip", None), getattr(self, "kb_box", None)
@@ -9153,6 +9201,7 @@ class Panel(QWidget):
             self._kb_style = mode
             col = T.accent if capture else T.fg_a(0.55)
             strip.setStyleSheet(f"color:{Theme.css(col)};background:transparent")
+            self.kb_icon.setPixmap(glyph("keyboard", 16, col).pixmap(QSize(16, 16), self.kb_icon.devicePixelRatioF()))
             self.kb_row.setStyleSheet(
                 f"QWidget#kbrow{{background:{Theme.css(T.acc_a(0.12) if capture else T.fg_a(0.05))};"
                 "border-radius:6px}")
@@ -9781,6 +9830,17 @@ class Panel(QWidget):
         present(self._devices)
         self._devices.search()
 
+    def _remote_badge_click(self):
+        """Footer remote: connect again with what the TV already allowed, else the setup window."""
+        s = self.state
+        link = s.remote_link()
+        if link in ("off", "err") and SV.is_sv(s.device) and s.sv.remote.state != "denied":
+            s.sv.link_up()
+        elif link == "off" and not SV.is_sv(s.device) and s.tv_paired:
+            s.atv.connect(s.ip)
+        elif link != "ok":
+            self.open_setup()
+
     def _adb_badge_click(self):
         """Footer Android: connect if off, otherwise its keys open right in the panel."""
         if self.state.adb_ok():
@@ -10105,6 +10165,10 @@ class Panel(QWidget):
             self.dot.setStyleSheet(f"background:{Theme.css(T.orange)};border-radius:3px")
         self.switch.setVisible(True)                   # always available: rescan / add by IP even with one TV
         self.switch.setText("Выбрать")                 # short: the TV's name is right next to it
+        link = s.remote_link()
+        self.remote_badge.setVisible(link is not None)
+        if link is not None and self.remote_badge._state != link:
+            self.remote_badge.set_state(link)
         # Keep the footer Android in sync (don't restart the Connected! animation every tick)
         if getattr(self, "adb_badge", None):
             self.adb_badge.setVisible(not SV.is_sv(s.device))   # no ADB on Samsung / Miracast
@@ -10663,17 +10727,28 @@ def _adb_missing_html() -> str:
     return fling_tools.missing_adb_html()
 
 
+REMOTE_TIPS = {
+    "off": "Пульт не подключён — нажмите, чтобы подключить",
+    "run": "Подключаю пульт…",
+    "need": "Телевизор ждёт: подтвердите на экране ТВ или впишите код",
+    "ok": "Пульт подключён",
+    "err": "Телевизор не пускает пульт — нажмите, чтобы связать заново",
+}
+
+
 class AdbBadge(QWidget):
-    """A small Android: grey while ADB is off, turning ring while it connects, green when
+    """A small icon for a link to the TV (ADB by default, or the remote): grey while off, a
+    turning ring while it connects, orange while the TV waits for the user, green when
     connected, red on an error. Click to (re)connect.
 
     compact=True → icon only (panel footer); full mode shows status text beside it.
     """
     clicked = pyqtSignal()
 
-    def __init__(self, size=22, compact=False, parent=None):
+    def __init__(self, size=22, compact=False, parent=None, icon="android", tips=None):
         super().__init__(parent)
-        self._state = "off"          # off | run | ok | err
+        self._state = "off"          # off | run | need | ok | err
+        self._icon, self._tips = icon, tips
         self._size = size
         self._compact = compact
         lay = QHBoxLayout(self); lay.setContentsMargins(0, 0, 0, 0); lay.setSpacing(6)
@@ -10710,7 +10785,7 @@ class AdbBadge(QWidget):
         self._state = st
         self._animate()
         self._draw()
-        tips = {
+        tips = self._tips or {
             "off": "ADB неактивен — нажмите, чтобы подключить",
             "run": "Подключаюсь к ТВ по ADB…",
             "ok": "ADB подключён — нажмите, чтобы проверить снова",
@@ -10759,7 +10834,7 @@ class AdbBadge(QWidget):
 
     def _draw(self):
         st, s = self._state, self._size
-        color = {"run": T.accent, "ok": T.green, "err": T.red}.get(st, T.fg_a(0.5))
+        color = {"run": T.accent, "need": T.orange, "ok": T.green, "err": T.red}.get(st, T.fg_a(0.5))
         k = self.devicePixelRatioF() or 1.0
         pm = QPixmap(int(s * k), int(s * k)); pm.setDevicePixelRatio(k)
         pm.fill(Qt.GlobalColor.transparent)
@@ -10767,7 +10842,7 @@ class AdbBadge(QWidget):
         box = QRectF(0, 0, s, s)
         if st == "run":                                   # the robot inside a turning ring
             inner = s * 0.62
-            glyph("android", int(inner), color).paint(p, QRectF((s - inner) / 2, (s - inner) / 2, inner, inner).toRect())
+            paint_line_icon(p, self._icon, QRectF((s - inner) / 2, (s - inner) / 2, inner, inner), color)
             ring = box.adjusted(1.2, 1.2, -1.2, -1.2)
             faint = QColor(color); faint.setAlphaF(0.22)
             pen = QPen(faint, 1.8); p.setPen(pen); p.setBrush(Qt.BrushStyle.NoBrush); p.drawEllipse(ring)
@@ -10777,7 +10852,7 @@ class AdbBadge(QWidget):
             else:                                         # motion off: a still ring, dots lit in turn
                 MO.paint_dots(p, QPointF(s / 2, s - 2.2), 3.4, 1.1, color, self._spin.lit())
         else:
-            glyph("android", s, color).paint(p, box.toRect())
+            paint_line_icon(p, self._icon, box.adjusted(1, 1, -1, -1) if self._icon != "android" else box, color)
         p.end()
         self.btn.setIcon(QIcon(pm))
         self.btn.setIconSize(QSize(s, s))
@@ -11360,23 +11435,8 @@ class SetupWindow(QWidget):
             return dict(st="off", info="Сначала выберите телевизор.")
         if SV.is_miracast(s.device):
             return dict(st="skip", info="Miracast — только повтор экрана, пульт и ADB здесь не нужны.")
-        if SV.is_sv(s.device):                          # Samsung: its own remote, "Allow" on the TV
-            again = ("Попробовать снова", lambda: s.sv.remote.connect_to(s.device), "refresh")
-            st = s.sv.remote.state
-            if st == "ready":
-                return dict(st="ok", info="Samsung: кнопки, стрелки и ввод текста работают.")
-            if st == "connecting":
-                return dict(st="run", info="Подключаюсь к ТВ…")
-            if st == "waiting":
-                return dict(st="need", info="Телевизор спрашивает, пустить ли Flingport.",
-                            help_lines=("Нажмите «Разрешить» на экране ТВ пультом от телевизора.",))
-            if st == "denied":
-                return dict(st="fail", info="ТВ не разрешил подключение.",
-                            help_lines=("На ТВ: Настройки → Общие → Диспетчер внешних устройств → "
-                                        "Диспетчер подключения устройств.",
-                                        "Найдите Fling в списке и разрешите.", "Нажмите «Попробовать снова»."),
-                            primary=again)
-            return dict(st="fail", info="ТВ не отвечает — он выключен или в другой сети.", primary=again)
+        if SV.is_sv(s.device):                          # Samsung, LG, Roku, Philips, Panasonic, Kodi
+            return self._net_remote_view(s.device)
         p = s.tv_pairing
         if s.tv_paired:
             return dict(st="ok", info="Связан: кнопки приложений, стрелки, пауза, ввод текста.",
@@ -11398,6 +11458,44 @@ class SetupWindow(QWidget):
         return dict(st="off", info="Не связан. Пульт — это стрелки, кнопки приложений и ввод текста с компьютера.",
                     help_lines=("Нажмите «Связать» — на экране ТВ появится код, впишите его здесь.",),
                     primary=("Связать", s.start_pairing, "chain"))
+
+    # what each network remote needs, in the TV's own words (fling_nettv, fling_samsung)
+    _NET_HELP = {
+        "samsung": ("На ТВ: Настройки → Общие → Диспетчер внешних устройств → "
+                    "Диспетчер подключения устройств: разрешите Fling.",),
+        "webos": ("Нажмите «Попробовать снова» и на экране ТВ выберите «Принять» пультом от телевизора.",),
+        "roku": ("На Roku: Settings → System → Advanced system settings → Control by mobile apps → "
+                 "Network access: Default.",),
+        "viera": ("На ТВ: Меню → Сеть → Настройки приложения TV Remote → TV Remote: Вкл.",),
+        "kodi": ("В Kodi: Настройки → Сервисы → Управление → «Разрешить удалённое управление по HTTP».",),
+    }
+
+    def _net_remote_view(self, d) -> dict:
+        s = self.state
+        kind = d.get("kind")
+        name = "Samsung" if kind == "samsung" else SV.NT.KINDS.get(kind, "ТВ")
+        again = ("Попробовать снова", lambda: s.sv.remote.connect_to(d), "refresh")
+        st = s.sv.remote.state
+        if st == "ready":
+            return dict(st="ok", info=f"{name}: пульт подключён, кнопки и стрелки работают.")
+        if st == "connecting":
+            return dict(st="run", info="Подключаюсь к ТВ…")
+        if st == "waiting":
+            return dict(st="need", info="Телевизор спрашивает, пустить ли Flingport.",
+                        help_lines=("Подтвердите на экране ТВ пультом от телевизора.",))
+        tip = self._NET_HELP.get(kind, ())
+        if st == "denied":
+            if kind == "kodi":
+                return dict(st="fail", info="Kodi просит логин и пароль веб-сервера.",
+                            help_lines=("В Kodi: Настройки → Сервисы → Управление — там имя и пароль.",),
+                            primary=again)
+            return dict(st="fail", info="ТВ не разрешил подключение.",
+                        help_lines=(*tip, "Нажмите «Попробовать снова»."), primary=again)
+        if s.tv_status(d) is True:                      # it answers, the remote isn't up: not "TV is off"
+            return dict(st="fail", info="ТВ в сети, но пульт не подключился.",
+                        help_lines=(*(() if kind in ("samsung", "webos") else tip),
+                                    "Нажмите «Попробовать снова»."), primary=again)
+        return dict(st="fail", info="ТВ не отвечает — он выключен или в другой сети.", primary=again)
 
     def _adb_view(self) -> dict:
         s = self.state
