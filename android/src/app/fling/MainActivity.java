@@ -350,7 +350,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private String lookNow() {   // + Settings → Keys: a reset key rebuilds the screen, its sessions reconnect
         return Ui.theme(this) + "|" + Ui.amoled(this) + "|" + Ui.accentId(this) + "|" + L.lang(this)
-                + "|" + getSharedPreferences("fling", MODE_PRIVATE).getInt("keys_epoch", 0);
+                + "|" + getSharedPreferences("fling", MODE_PRIVATE).getInt("keys_epoch", 0)
+                + "|" + Ui.keyStyle(this) + "|" + Ui.keyShape(this);       // Settings → the remote keys' look
     }
 
     @Override protected void onCreate(Bundle b) {
@@ -1050,7 +1051,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         r.setGravity(Gravity.CENTER_VERTICAL);
         col.addView(r, Ui.lp(-1, ViewGroup.LayoutParams.WRAP_CONTENT));
         if (mute) {                                                 // the main line replaces the − 🔇 + keys: it keeps mute
-            View m = ui.key("spk_slash", null, 44, false, v -> { v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); tvKey(Atv.MUTE); });
+            View m = ui.remoteKey("spk_slash", null, 44, Ui.K_KEY, v -> { v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); tvKey(Atv.MUTE); });
             m.setContentDescription(L.t("Без звука"));
             volHold(m, Atv.MUTE);
             r.addView(m, ui.margins(Ui.lp(ui.dp(44), ui.dp(44)), 0, 0, 10, 0));
@@ -3195,12 +3196,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 final int idx = i;
                 final CustomKeys.Key k = custom.keys.get(i);
                 String word = k.icon.isEmpty() ? shortWord(k) : null;
-                key = ui.key(k.icon.isEmpty() ? null : k.icon, word, ks, false, v -> { if (editLayout) customMenu(v, idx); else runCustom(k); });
+                key = ui.remoteKey(k.icon.isEmpty() ? null : k.icon, word, ks, Ui.K_KEY, v -> { if (editLayout) customMenu(v, idx); else runCustom(k); });
                 key.setOnLongClickListener(v -> { customMenu(v, idx); return true; });
                 key.setContentDescription(k.label);
                 name = ui.text(k.label, 12, ui.fgA(0.7f), false);
             } else {
-                key = ui.key(null, "+", ks, false, v -> addCustom());
+                key = ui.remoteKey(null, "+", ks, Ui.K_KEY, v -> addCustom());
                 ((TextView) ((FrameLayout) key).getChildAt(0)).setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, ks * 0.42f);
                 key.setContentDescription(L.t("Добавить кнопку"));
                 name = ui.text(L.t("Добавить"), 12, ui.fgA(0.5f), false);
@@ -3546,9 +3547,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         LinearLayout row = ui.row();
         row.setGravity(Gravity.CENTER);
         row.setPadding(0, ui.dp(10), 0, 0);
-        View back = fast.hold(ui.key("back", null, 50 * kf, false, v -> tvKey(Atv.BACK)), Atv.BACK, () -> host);
+        View back = fast.hold(ui.remoteKey("back", null, 50 * kf, Ui.K_KEY, v -> tvKey(Atv.BACK)), Atv.BACK, () -> host);
         back.setContentDescription(L.t("Назад"));
-        View home = fast.hold(ui.key("home", null, 50 * kf, false, v -> tvKey(Atv.HOME)), Atv.HOME, () -> host);
+        View home = fast.hold(ui.remoteKey("home", null, 50 * kf, Ui.K_KEY, v -> tvKey(Atv.HOME)), Atv.HOME, () -> host);
         home.setContentDescription(L.t("Домой"));
         row.addView(back);
         row.addView(new View(this), Ui.lp(ui.dp(96 * kf), 1));
@@ -3575,7 +3576,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         LinearLayout top = ui.row();
         top.setGravity(Gravity.CENTER);
         FrameLayout r = new FrameLayout(this);
-        r.setBackground(ui.oval(ui.fgA(ui.dark ? 0.06f : 0.05f)));
+        r.setBackground(ui.ringFace());
         String[] names = {"up", "left", "right", "down"};
         String[] says = {L.t("Вверх"), L.t("Влево"), L.t("Вправо"), L.t("Вниз")};
         int[] codes = {Atv.UP, Atv.LEFT, Atv.RIGHT, Atv.DOWN};
@@ -3585,16 +3586,16 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             final int code = codes[i];
             FrameLayout.LayoutParams kp = new FrameLayout.LayoutParams(arrow, arrow, grav[i]);
             kp.setMargins(in, in, in, in);
-            View arrowKey = ui.key(names[i], null, 54 * kf, false, v -> tvKey(code));
+            View arrowKey = ui.remoteKey(names[i], null, 54 * kf, Ui.K_ARROW, v -> tvKey(code));
             arrowKey.setContentDescription(says[i]);
             r.addView(fast.hold(arrowKey, code, () -> host), kp);
         }
-        r.addView(fast.hold(ui.key(null, "OK", 78 * kf, true, v -> tvKey(Atv.OK)), Atv.OK, () -> host),
+        r.addView(fast.hold(ui.remoteKey(null, "OK", 78 * kf, Ui.K_MAIN, v -> tvKey(Atv.OK)), Atv.OK, () -> host),
                 new FrameLayout.LayoutParams(ok, ok, Gravity.CENTER));
         top.addView(r, Ui.lp(ring, ring));
         if (side) {
             LinearLayout rock = ui.col();
-            rock.setBackground(ui.round(ui.tonal, 29 * kf));
+            rock.setBackground(ui.keyFace(Ui.K_KEY));
             rock.setClipToOutline(true);
             rock.addView(rockKey("spk_plus", "Громче", Atv.VOL_UP, kf), new LinearLayout.LayoutParams(-1, 0, 1));
             View line = new View(this);
@@ -3616,7 +3617,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         hp.setMargins(ui.dp(8 * kf), 0, 0, 0);
         low.addView(wideKey("home", "Домой", Atv.HOME, kf), hp);
         if (side) {
-            View mute = ui.key("spk_slash", null, 48 * kf, false, v -> { v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); tvKey(Atv.MUTE); });
+            View mute = ui.remoteKey("spk_slash", null, 48 * kf, Ui.K_KEY, v -> { v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); tvKey(Atv.MUTE); });
             mute.setContentDescription(L.t("Без звука"));
             volHold(mute, Atv.MUTE);
             FrameLayout box = new FrameLayout(this);                  // under the rocker, on its axis
@@ -3644,7 +3645,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         FrameLayout f = new FrameLayout(this);
         f.setBackground(ui.rippleRound(0x00000000, 0));
         ImageView i = new ImageView(this);
-        i.setImageDrawable(new Ui.Glyph(glyph, ui.onTonal, 1.3f));
+        i.setImageDrawable(new Ui.Glyph(glyph, ui.keyInk(Ui.K_KEY), 1.3f));
         int is = ui.dp(26 * kf);
         f.addView(i, new FrameLayout.LayoutParams(is, is, Gravity.CENTER));
         f.setClickable(true);
@@ -3658,12 +3659,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private View wideKey(String glyph, String name, int code, float kf) {
         LinearLayout k = ui.row();
         k.setGravity(Gravity.CENTER);
-        k.setBackground(ui.rippleRound(ui.tonal, 24 * kf));
+        k.setBackground(ui.keyFace(Ui.K_KEY));
         ImageView i = new ImageView(this);
-        i.setImageDrawable(new Ui.Glyph(glyph, ui.onTonal, glyph.equals("back") ? 2.0f : 1.3f));
+        i.setImageDrawable(new Ui.Glyph(glyph, ui.keyInk(Ui.K_KEY), glyph.equals("back") ? 2.0f : 1.3f));
         int is = ui.dp(20 * kf);
         k.addView(i, Ui.lp(is, is));
-        TextView t = ui.text(L.t(name), 14 * Math.min(1f, kf), ui.onTonal, true);
+        TextView t = ui.text(L.t(name), 14 * Math.min(1f, kf), ui.keyInk(Ui.K_KEY), true);
         t.setSingleLine(true);
         t.setPadding(ui.dp(7 * kf), 0, 0, 0);
         k.addView(t);
@@ -3682,7 +3683,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         int[] codes = {Atv.VOL_DOWN, Atv.MUTE, Atv.VOL_UP};
         for (int i = 0; i < 3; i++) {
             final int code = codes[i];
-            View k = ui.key(vol[i][0], null, 56 * kf, false, v -> { v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); tvKey(code); });
+            View k = ui.remoteKey(vol[i][0], null, 56 * kf, Ui.K_KEY, v -> { v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); tvKey(code); });
             k.setContentDescription(L.t(vol[i][1]));
             volHold(k, code);
             LinearLayout.LayoutParams kp = Ui.lp(ui.dp(56 * kf), ui.dp(56 * kf));
@@ -4167,18 +4168,18 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         LinearLayout ctl = ui.row();
         ctl.setGravity(Gravity.CENTER);
         ctl.setPadding(0, ui.dp(10), 0, ui.dp(6));
-        View back = seekBack = ui.key("back30", null, 50, false, v -> seek(-SEEK));
-        playKey = (FrameLayout) ui.key("pause", null, 64, true, v -> togglePlay());
+        View back = seekBack = ui.remoteKey("back30", null, 50, Ui.K_KEY, v -> seek(-SEEK));
+        playKey = (FrameLayout) ui.remoteKey("pause", null, 64, Ui.K_MAIN, v -> togglePlay());
         playIcon = (ImageView) playKey.getChildAt(0);
-        View fwd = seekFwd = ui.key("fwd30", null, 50, false, v -> seek(SEEK));
+        View fwd = seekFwd = ui.remoteKey("fwd30", null, 50, Ui.K_KEY, v -> seek(SEEK));
         // previous / next: only for a queue of phone files
-        prevKey = ui.key("prev", null, 42, false, v -> {
+        prevKey = ui.remoteKey("prev", null, 42, Ui.K_KEY, v -> {
             if (inQueue()) cast.queueJump(-1);
             else if (ytOnTv(view()) && ytExact()) ytDo(() -> yt.previous());
             else tvKey(Atv.PREV);
         });
         prevKey.setContentDescription(L.t("Предыдущий"));
-        nextKey = ui.key("next", null, 42, false, v -> {
+        nextKey = ui.remoteKey("next", null, 42, Ui.K_KEY, v -> {
             if (inQueue()) cast.queueJump(1);
             else if (ytOnTv(view()) && ytExact()) ytDo(() -> yt.next());
             else tvKey(Atv.NEXT);
@@ -4403,8 +4404,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         keys.addView(more, ui.margins(Ui.lp(ui.dp(hk), ui.dp(hk)), 0, 0, 8, 0));
         // power: a gap from the other keys and its own colour, so a thumb after "⋯" doesn't turn the TV off
         FrameLayout power = (FrameLayout) ui.key("power", null, hk, false, v -> tvKey(Atv.POWER));
-        ((ImageView) power.getChildAt(0)).setImageDrawable(new Ui.Glyph("power", ui.red, 1.5f));
-        power.setBackground(ui.rippleOval(Ui.alpha(ui.red, ui.dark ? 0.16f : 0.1f)));
+        ui.styleKey(power, "power", Ui.K_POWER);                     // red in every look
         power.setContentDescription(L.t("Питание"));
         keys.addView(ir.hold(power, Atv.POWER, () -> host), ui.margins(Ui.lp(ui.dp(hk), ui.dp(hk)), narrow() ? 4 : 10, 0, 0, 0));
         // a narrow screen with a large font has no room for "НА ТЕЛЕВИЗОРЕ" beside four keys: they go under it.
@@ -4579,7 +4579,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         tr.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(8));
         String[][] dl = {{"play", "Play", "Воспроизвести"}, {"pause", "Pause", "Пауза"}, {"stop", "Stop", "Стоп"}};
         for (String[] d : dl) {
-            View k = ui.key(d[0], null, 48, false, v -> sam.transport(host, d[1]));
+            View k = ui.remoteKey(d[0], null, 48, Ui.K_KEY, v -> sam.transport(host, d[1]));
             k.setContentDescription(L.t(d[2]));
             tr.addView(k, ui.margins(Ui.lp(ui.dp(48), ui.dp(48)), 12, 0, 12, 0));
         }
@@ -5401,7 +5401,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             updateTimes();
             boolean stuck = st.stuck();
             String icon = stuck ? (paired ? "pause" : "pause") : st.playing() ? "pause" : "play";
-            playIcon.setImageDrawable(new Ui.Glyph(icon, ui.accent, 2.0f));
+            playIcon.setImageDrawable(new Ui.Glyph(icon, "tonal".equals(ui.keyStyle) ? ui.accent : ui.keyInk(Ui.K_MAIN), 2.0f));
             nowHint.setText(stuck && !paired ? L.t("ТВ не принимает команды по Chromecast для этого видео. Нажмите «Связать» ниже — пауза и перемотка будут работать как кнопки пульта.") : "");
             nowHint.setVisibility(stuck && !paired ? View.VISIBLE : View.GONE);
             if (volPending < 0) {

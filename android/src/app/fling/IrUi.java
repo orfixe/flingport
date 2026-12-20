@@ -199,10 +199,10 @@ final class IrUi {
             setPadding(0, ui.dp(10), 0, ui.dp(4));
             LinearLayout r1 = ui.row();
             r1.setGravity(Gravity.CENTER);
-            add(r1, ui, ui.key(null, "CH−", 48 * kf, false, null), Atv.CH_DOWN, host, 48 * kf, L.t("Канал −"));
-            add(r1, ui, ui.key(null, "CH+", 48 * kf, false, null), Atv.CH_UP, host, 48 * kf, L.t("Канал +"));
-            add(r1, ui, ui.key("play", null, 48 * kf, false, null), android.view.KeyEvent.KEYCODE_MEDIA_PLAY, host, 48 * kf, L.t("Воспроизвести"));
-            add(r1, ui, ui.key("pause", null, 48 * kf, false, null), android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, host, 48 * kf, L.t("Пауза"));
+            add(r1, ui, ui.remoteKey(null, "CH−", 48 * kf, Ui.K_KEY, null), Atv.CH_DOWN, host, 48 * kf, L.t("Канал −"));
+            add(r1, ui, ui.remoteKey(null, "CH+", 48 * kf, Ui.K_KEY, null), Atv.CH_UP, host, 48 * kf, L.t("Канал +"));
+            add(r1, ui, ui.remoteKey("play", null, 48 * kf, Ui.K_KEY, null), android.view.KeyEvent.KEYCODE_MEDIA_PLAY, host, 48 * kf, L.t("Воспроизвести"));
+            add(r1, ui, ui.remoteKey("pause", null, 48 * kf, Ui.K_KEY, null), android.view.KeyEvent.KEYCODE_MEDIA_PAUSE, host, 48 * kf, L.t("Пауза"));
             addView(r1);
             LinearLayout r2 = ui.row();
             r2.setGravity(Gravity.CENTER);
@@ -216,7 +216,7 @@ final class IrUi {
                 r.setPadding(0, ui.dp(6), 0, 0);
                 for (int i = 1; i <= 5; i++) {
                     int dgt = (row * 5 + i) % 10;
-                    add(r, ui, ui.key(null, String.valueOf(dgt), 44 * kf, false, null), Atv.digit(dgt), host, 44 * kf, String.valueOf(dgt));
+                    add(r, ui, ui.remoteKey(null, String.valueOf(dgt), 44 * kf, Ui.K_KEY, null), Atv.digit(dgt), host, 44 * kf, String.valueOf(dgt));
                 }
                 addView(r);
             }
