@@ -15,6 +15,9 @@ struct VolumeChainView: View {
     @ObservedObject var state: AppState
     /// The person opened / closed the others' line; nil: `AudioChain.autoOpen` decides.
     @State private var othersOpen: Bool?
+    /// "Even out" was pressed and the box is on its way to its top: once only (a second press
+    /// would lower the main device again from the box's old level).
+    @State private var evening = false
 
     var body: some View {
         let chain = state.audioChain
@@ -37,7 +40,8 @@ struct VolumeChainView: View {
                 if !chain.others.isEmpty { others(chain) }
             }
         }
-        .onReceive(state.$selectedDevice.map { $0?.ip }.removeDuplicates()) { _ in othersOpen = nil }
+        .onReceive(state.$selectedDevice.map { $0?.ip }.removeDuplicates()) { _ in othersOpen = nil; evening = false }
+        .onChange(of: chain.hop(.box)?.low ?? false) { _, low in if !low { evening = false } }
         // a TV / receiver behind the box over its own network remote: its level, read while shown
         .task(id: chain.hops.compactMap(\.host).joined(separator: ",")) {
             guard chain.hops.contains(where: { $0.host != nil }) else { return }
@@ -82,28 +86,49 @@ struct VolumeChainView: View {
             if hop.readOnly {
                 readOnlyRow(hop)
             } else {
-            Button {
-                animate(.easeOut(duration: 0.15)) { othersOpen = !open }
-            } label: {
-                HStack(spacing: 4) {
-                    Image(systemName: "chevron.right")
-                        .font(.system(size: 8, weight: .semibold))
-                        .rotationEffect(.degrees(open ? 90 : 0))
-                    Text(verbatim: VolumeText.line(hop))
-                        .font(.system(size: 10.5).monospacedDigit())
-                        .lineLimit(1)
-                    Spacer(minLength: 0)
+            HStack(spacing: 6) {
+                Button {
+                    animate(.easeOut(duration: 0.15)) { othersOpen = !open }
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 8, weight: .semibold))
+                            .rotationEffect(.degrees(open ? 90 : 0))
+                        Text(verbatim: VolumeText.line(hop))
+                            .font(.system(size: 10.5).monospacedDigit())
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(.secondary)
+                    .contentShape(Rectangle())
                 }
-                .foregroundStyle(.secondary)
-                .contentShape(Rectangle())
+                .buttonStyle(.plain)
+                .accessibilityValue(open ? VolumeText.shown : VolumeText.hidden)
+                if !evening, let main = chain.main,
+                   let plan = VolumeEvenOut.plan(main: main, box: hop,
+                                                 mainNow: main.via == .device ? state.tvVolumeTarget : nil) {
+                    Button(VolumeText.evenOut) { evenOut(main: main, box: hop, plan) }
+                        .buttonStyle(.link)
+                        .font(.system(size: 10.5))
+                        .help(VolumeText.evenOutHelp(hop))
+                }
             }
-            .buttonStyle(.plain)
-            .accessibilityValue(open ? VolumeText.shown : VolumeText.hidden)
             .padding(.horizontal, 14).padding(.top, 6)
             if open, hop.known {
                 HopSliderRow(state: state, hop: hop)
             }
             }
+        }
+    }
+
+    /// The main device down by as much as the box is below its top, then the box to its top:
+    /// the same loudness, one slider from now on, never louder on the way.
+    private func evenOut(main: AudioChain.Hop, box: AudioChain.Hop, _ plan: VolumeEvenOut.Plan) {
+        evening = true
+        state.setVolume(of: main, to: plan.main)
+        Task { @MainActor in
+            try? await Task.sleep(for: VolumeEvenOut.boxDelay)
+            state.setVolume(of: box, to: plan.box)
         }
     }
 
@@ -163,6 +188,7 @@ private struct HopSliderRow: View {
     @ObservedObject var state: AppState
     let hop: AudioChain.Hop
     @State private var dragValue: Int?
+    @StateObject private var rise = GentleRise()
 
     private var muted: Bool { state.isMuted(hop) }
     private var shown: Int { dragValue ?? (hop.via == .device ? state.tvVolumeTarget : nil) ?? hop.level }
@@ -186,10 +212,10 @@ private struct HopSliderRow: View {
             StepSlider(value: shown, max: hop.max, name: VolumeText.title(hop),
                        label: { "\(pct($0))%" },
                        onChange: { v in
-                           dragValue = v
-                           state.setVolume(of: hop, to: v)
+                           dragValue = v                  // the knob follows the hand; the device gets louder in steps
+                           rise.go(to: v, from: hop.level, max: hop.max) { [state, hop] in state.setVolume(of: hop, to: $0) }
                        },
-                       onEnd: { dragValue = nil })
+                       onEnd: { rise.end { dragValue = nil } })
                 .opacity(muted ? 0.45 : 1)
 
             Text(verbatim: "\(pct(shown))%")
@@ -200,6 +226,58 @@ private struct HopSliderRow: View {
         }
         .help(VolumeText.title(hop))
         .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 4)
+    }
+}
+
+/// A slider's level on its way to the device: quieter at once, louder at most 4 % every 90 ms
+/// (VolumeRise), so a quick drag to the right never blasts the room.
+@MainActor
+final class GentleRise: ObservableObject {
+    private var target = 0
+    private var sent: Int?
+    private var task: Task<Void, Never>?
+    private var whenDone: (() -> Void)?
+
+    /// `from`: the device's level when nothing was sent yet in this drag.
+    func go(to v: Int, from current: Int, max: Int, send: @escaping (Int) -> Void) {
+        target = v
+        whenDone = nil
+        let base = sent ?? current
+        if v <= base {
+            task?.cancel(); task = nil
+            sent = v
+            send(v)
+            return
+        }
+        sent = base
+        guard task == nil else { return }               // the running rise takes the new target
+        task = Task { [weak self] in
+            while let self, !Task.isCancelled {
+                let s = self.sent ?? base
+                let n = VolumeRise.next(sent: s, target: self.target, max: max)
+                guard n != s else { break }
+                self.sent = n
+                send(n)
+                guard n < self.target else { break }
+                try? await Task.sleep(for: VolumeRise.interval)
+            }
+            guard let self, !Task.isCancelled else { return }
+            self.task = nil
+            self.finish()
+        }
+    }
+
+    /// The hand let go: `done` once the level is there (the knob stays on it until then).
+    func end(_ done: @escaping () -> Void) {
+        whenDone = done
+        if task == nil { finish() }
+    }
+
+    private func finish() {
+        guard let done = whenDone else { return }
+        whenDone = nil
+        sent = nil
+        done()
     }
 }
 
@@ -358,6 +436,13 @@ enum VolumeText {
     }
 
     /// "<box> volume: 15 of 15".
+    static var evenOut: String { ru ? "Выровнять" : "Even out" }
+
+    static func evenOutHelp(_ hop: AudioChain.Hop) -> String {
+        ru ? "\(title(hop)) не на максимуме, поэтому звук тише. Выровнять: \(title(hop)) на максимум, а главная громкость тише на столько же — громкость в комнате не изменится."
+           : "\(title(hop)) is below its top, so it is quieter. Even out: \(title(hop)) to its top and the main volume down by as much — the room sounds the same."
+    }
+
     static func line(_ hop: AudioChain.Hop) -> String {
         let n = title(hop)
         guard hop.known else { return ru ? "Громкость: \(n)" : "\(n) volume" }
