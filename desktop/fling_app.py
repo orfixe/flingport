@@ -5097,6 +5097,19 @@ _SF = {"up": "chevron.up", "down": "chevron.down", "left": "chevron.left", "righ
 
 _ARROWS = ("up", "down", "left", "right")
 
+# One stroke for every line icon: Home's, 1.4 px on an 18 px icon, i.e. the line is LINE x the
+# size the icon is drawn at. `weight` in glyph() is relative to its default 1.7 (1.7 = this
+# stroke), so all the panel's icons share one weight instead of 1.1-2.3 px picked one by one.
+LINE = 1.4 / 18
+_SF_K = LINE * 24 / 1.8           # sf_icons draws a 1.8 px line on its 24 px grid at weight 1
+# The D-pad chevrons stay as tuned (bigger and a touch heavier: a thin chevron got lost)
+ARROW_WEIGHT = 2.0 * 1.1 / _SF_K
+
+
+def line_width(size: float, weight: float = 1.7) -> float:
+    """The line icons' stroke at `size` px (weight 1.7 = the standard one)."""
+    return LINE * size * weight / 1.7
+
 
 def home_path(s: float) -> QPainterPath:
     """Home: a roof over walls with a door opening, on an 18 px grid. Wide enough that
@@ -5154,7 +5167,7 @@ def _draw_glyph(name, size=14, color=None, weight=1.7):
             pm.fill(Qt.GlobalColor.transparent)
             p = QPainter(pm)
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
-            sf_icons.draw_icon(p, _SF[name], QRectF(0, 0, size, size), color or T.fg, weight / 1.7 * 1.1)
+            sf_icons.draw_icon(p, _SF[name], QRectF(0, 0, size, size), color or T.fg, weight / 1.7 * _SF_K)
             p.end()
             return QIcon(pm)
         except Exception as e:
@@ -5165,7 +5178,7 @@ def _draw_glyph(name, size=14, color=None, weight=1.7):
     pm.fill(Qt.GlobalColor.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    pen = QPen(color or T.fg, weight * size / 14)
+    pen = QPen(color or T.fg, line_width(size, weight))
     pen.setCapStyle(Qt.PenCapStyle.RoundCap)
     pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
     p.setPen(pen)
@@ -5189,13 +5202,9 @@ def _draw_glyph(name, size=14, color=None, weight=1.7):
     elif name == "power":
         p.drawArc(QRectF(s*.2, s*.22, s*.6, s*.6), 120 * 16, 300 * 16)
         p.drawLine(QPoint(int(c), int(s*.14)), QPoint(int(c), int(s*.5)))
-    elif name == "home":
-        p.setPen(QPen(pen.color(), 1.4 * s / 18, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
-                      Qt.PenJoinStyle.RoundJoin))
+    elif name == "home":                            # the reference: LINE is its stroke
         p.drawPath(home_path(s))
     elif name == "back":                            # Home's line and grid: they sit side by side
-        p.setPen(QPen(pen.color(), 1.4 * s / 18, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
-                      Qt.PenJoinStyle.RoundJoin))
         k = s / 18
         pa = QPainterPath(); pa.moveTo(3 * k, 7 * k); pa.lineTo(11 * k, 7 * k)
         pa.arcTo(QRectF(7.5 * k, 7 * k, 7.5 * k, 7.5 * k), 90, -180); pa.lineTo(6 * k, 14.5 * k)
@@ -5226,13 +5235,10 @@ def _draw_glyph(name, size=14, color=None, weight=1.7):
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(color or T.fg)
         p.drawEllipse(QRectF(s*.15, s*.15, s*.7, s*.7))
     elif name == "keyboard":
-        # Keyboard — opens the “type on TV” field. Drawn on a 20 px grid in whole pixels
-        # (1 px outline, 2 px keys 2 px apart, a space bar) so it stays crisp at 100 %:
-        # smaller anti-aliased keys merged into one white block.
+        # Keyboard — opens the “type on TV” field. Keys on a 20 px grid in whole pixels
+        # (2 px keys 2 px apart, a space bar) so they stay crisp at 100 %: smaller anti-aliased
+        # keys merged into one white block. The outline is the common line (it was 1 px: thinner).
         k = s / 20
-        thin = QPen(color or T.fg, 1.0 * k)
-        thin.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-        p.setPen(thin)
         p.drawRoundedRect(QRectF(2.5 * k, 5.5 * k, 15 * k, 10 * k), 2 * k, 2 * k)
         p.save()
         p.setPen(Qt.PenStyle.NoPen)
@@ -5262,7 +5268,8 @@ def _draw_glyph(name, size=14, color=None, weight=1.7):
         pa.arcTo(QRectF(s*.38, s*.26, s*.24, s*.22), 180, -270)  # the hook of the "?"
         pa.lineTo(c, s*.6)
         p.drawPath(pa)
-        p.drawPoint(QPoint(int(c), int(s*.72)))              # the dot
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(pen.color())  # the dot
+        p.drawEllipse(QPointF(c, s*.72), pen.widthF() * .7, pen.widthF() * .7)
     elif name == "apps":                                     # Catalog & tools: four tiles
         for x0, y0 in ((.14, .14), (.56, .14), (.14, .56), (.56, .56)):
             p.drawRoundedRect(QRectF(s*x0, s*y0, s*.3, s*.3), s*.08, s*.08)
@@ -5309,35 +5316,25 @@ def _draw_glyph(name, size=14, color=None, weight=1.7):
     elif name == "compact":                                  # arrows pointing inwards
         path((s*.18, s*.4), (s*.4, s*.4), (s*.4, s*.18))
         path((s*.82, s*.6), (s*.6, s*.6), (s*.6, s*.82))
-        path((s*.12, s*.12), (s*.4, s*.4)); path((s*.88, s*.88), (s*.6, s*.6))
+        path((s*.16, s*.16), (s*.4, s*.4)); path((s*.84, s*.84), (s*.6, s*.6))   # inside Home's 2-16 of 18
     elif name == "windows2":                                 # two windows side by side
         p.drawRoundedRect(QRectF(s*.08, s*.2, s*.48, s*.6), s*.12, s*.12)
         p.drawRoundedRect(QRectF(s*.68, s*.2, s*.24, s*.6), s*.1, s*.1)
     elif name == "expand":                                   # arrows pointing outwards
-        path((s*.14, s*.36), (s*.14, s*.14), (s*.36, s*.14))
-        path((s*.86, s*.64), (s*.86, s*.86), (s*.64, s*.86))
-        path((s*.14, s*.14), (s*.42, s*.42)); path((s*.86, s*.86), (s*.58, s*.58))
-    elif name == "android":                                  # tiny Android robot (ADB status)
-        # head
-        p.setBrush(color or T.fg); p.setPen(Qt.PenStyle.NoPen)
-        p.drawRoundedRect(QRectF(s*.28, s*.30, s*.44, s*.36), s*.1, s*.1)
-        # antennae
-        pen = QPen(color or T.fg, max(1.2, weight * size / 18))
-        pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-        p.setPen(pen); p.setBrush(Qt.BrushStyle.NoBrush)
-        p.drawLine(QPoint(int(s*.38), int(s*.30)), QPoint(int(s*.28), int(s*.16)))
-        p.drawLine(QPoint(int(s*.62), int(s*.30)), QPoint(int(s*.72), int(s*.16)))
-        # eyes
-        p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(T.bg if T else QColor(255, 255, 255)))
-        p.drawEllipse(QRectF(s*.36, s*.40, s*.08, s*.08))
-        p.drawEllipse(QRectF(s*.56, s*.40, s*.08, s*.08))
-        # body + arms + legs
-        p.setBrush(color or T.fg)
-        p.drawRoundedRect(QRectF(s*.30, s*.66, s*.40, s*.22), s*.06, s*.06)
-        p.drawRoundedRect(QRectF(s*.14, s*.68, s*.12, s*.14), s*.04, s*.04)
-        p.drawRoundedRect(QRectF(s*.74, s*.68, s*.12, s*.14), s*.04, s*.04)
-        p.drawRoundedRect(QRectF(s*.34, s*.86, s*.12, s*.10), s*.04, s*.04)
-        p.drawRoundedRect(QRectF(s*.54, s*.86, s*.12, s*.10), s*.04, s*.04)
+        path((s*.16, s*.37), (s*.16, s*.16), (s*.37, s*.16))
+        path((s*.84, s*.63), (s*.84, s*.84), (s*.63, s*.84))
+        path((s*.16, s*.16), (s*.42, s*.42)); path((s*.84, s*.84), (s*.58, s*.58))
+    elif name == "android":                                  # Android robot (ADB status), in line
+        k = s / 18                                           # like its neighbour, the remote
+        head = QPainterPath(); head.moveTo(3.6 * k, 9.2 * k)
+        head.arcTo(QRectF(3.6 * k, 4.4 * k, 10.8 * k, 9.6 * k), 180, -180); head.closeSubpath()
+        p.drawPath(head)
+        p.drawLine(QPointF(6.3 * k, 5.4 * k), QPointF(5.1 * k, 3.2 * k))      # antennae
+        p.drawLine(QPointF(11.7 * k, 5.4 * k), QPointF(12.9 * k, 3.2 * k))
+        p.drawRoundedRect(QRectF(3.6 * k, 10.8 * k, 10.8 * k, 4.6 * k), 1.6 * k, 1.6 * k)  # body
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(pen.color())                   # eyes
+        p.drawEllipse(QPointF(7 * k, 7.4 * k), .85 * k, .85 * k)
+        p.drawEllipse(QPointF(11 * k, 7.4 * k), .85 * k, .85 * k)
     elif name == "tv_plus":                                  # a TV with a plus: connect to a TV
         p.drawRoundedRect(QRectF(s*.08, s*.18, s*.66, s*.48), s*.07, s*.07)
         p.drawLine(QPoint(int(s*.26), int(s*.82)), QPoint(int(s*.56), int(s*.82)))
@@ -5348,8 +5345,7 @@ def _draw_glyph(name, size=14, color=None, weight=1.7):
         p.drawLine(QPoint(int(s*.32), int(s*.86)), QPoint(int(s*.68), int(s*.86)))
     elif name == "clip":                                     # paperclip: pin the remote
         p.translate(c, c); p.rotate(40); p.scale(.84, .84); p.translate(-c, -c)
-        p.setPen(QPen(pen.color(), 1.5 * s / 14, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
-                      Qt.PenJoinStyle.RoundJoin))
+        pen.setWidthF(pen.widthF() / .84); p.setPen(pen)     # drawn scaled: the same line on screen
         pa = QPainterPath(); pa.moveTo(s*.58, s*.36); pa.lineTo(s*.58, s*.70)
         pa.arcTo(QRectF(s*.42, s*.62, s*.16, s*.16), 0, -180); pa.lineTo(s*.42, s*.24)
         pa.arcTo(QRectF(s*.42, s*.075, s*.33, s*.33), 180, -180); pa.lineTo(s*.75, s*.72)
@@ -6077,7 +6073,7 @@ class KeyButton(QPushButton):
         self._tint = Tint(self)
         self._glyph = glyph_name
         if glyph_name:
-            self.setIcon(glyph(glyph_name, 16, T.fg, 2.0))
+            self.setIcon(glyph(glyph_name, 16, T.fg, ARROW_WEIGHT if glyph_name in _ARROWS else 1.7))
         else:
             self.setText(text)
         self.set_scale(1.0)
@@ -6508,7 +6504,7 @@ class VolumeRow(QWidget):
             self.slider.setValue(v)
         self._updating = False
         self.num.setText(self._pct_text(v))
-        self.ic.setIcon(glyph("spk_slash" if muted else "spk_wave", 18, T.fg_a(0.6), 1.3))
+        self.ic.setIcon(glyph("spk_slash" if muted else "spk_wave", 18, T.fg_a(0.6)))
         self.ic.setCursor(Qt.CursorShape.PointingHandCursor if tv else Qt.CursorShape.ArrowCursor)
         self.ic.setToolTip("Звук ТВ: щёлкните, чтобы выключить / включить" if tv else "")
         if self.kind == "box":
@@ -8716,7 +8712,7 @@ class Panel(QWidget):
         th.addWidget(self.i_title, 1)
         # always reachable: not everyone casts browser tabs (Settings → General brings it back)
         self.i_tabs_x = QToolButton()
-        self.i_tabs_x.setIcon(glyph("close", 10, T.fg_a(0.5), 1.6))
+        self.i_tabs_x.setIcon(glyph("close", 10, T.fg_a(0.5)))
         self.i_tabs_x.setIconSize(QSize(10, 10))
         self.i_tabs_x.setCursor(Qt.CursorShape.PointingHandCursor)
         self.i_tabs_x.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -10862,7 +10858,7 @@ class AdbBadge(QWidget):
             else:                                         # motion off: a still ring, dots lit in turn
                 MO.paint_dots(p, QPointF(s / 2, s - 2.2), 3.4, 1.1, color, self._spin.lit())
         else:
-            paint_line_icon(p, self._icon, box.adjusted(1, 1, -1, -1) if self._icon != "android" else box, color)
+            paint_line_icon(p, self._icon, box.adjusted(1, 1, -1, -1), color)   # one size for both badges
         p.end()
         self.btn.setIcon(QIcon(pm))
         self.btn.setIconSize(QSize(s, s))
@@ -11039,7 +11035,7 @@ class StepIcon(QWidget):
             else:
                 p.save()
                 p.translate(c); p.scale(sc, sc); p.translate(-c)
-                paint_line_icon(p, {"need": "exclaim", "fail": "xmark"}[st], inner, QColor("white"), 2.6)
+                paint_line_icon(p, {"need": "exclaim", "fail": "xmark"}[st], inner, QColor("white"), 3.8)   # a bold mark on the small dot
                 p.restore()
 
 

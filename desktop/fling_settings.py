@@ -211,7 +211,8 @@ def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
     import math
     s = r.width(); x0, y0 = r.x(), r.y()
     c = QPointF(x0 + s / 2, y0 + s / 2)
-    pen = QPen(color, weight * s / 14); pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    # Home's stroke (fling_app.LINE: 1.4 px at 18 px) for every line icon; weight 1.6 = that line
+    pen = QPen(color, 1.4 / 18 * s * weight / 1.6); pen.setCapStyle(Qt.PenCapStyle.RoundCap)
     pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
     p.save(); p.setPen(pen); p.setBrush(Qt.BrushStyle.NoBrush)
 
@@ -219,8 +220,9 @@ def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
         return QPointF(x0 + s * fx, y0 + s * fy)
 
     if name == "gear":
-        # a real cog: one outline with 8 trapezoid teeth on a round body, and the hub hole
-        teeth, R, r = 8, s * .45, s * .335          # tooth tips / body (root) radius
+        # a real cog: one outline (teeth to .41: as big as the round icons beside it, not bigger)
+        # 8 trapezoid teeth on a round body, and the hub hole
+        teeth, R, r = 8, s * .41, s * .305          # tooth tips / body (root) radius
         tip, root = math.radians(11), math.radians(19)   # half-widths of a tooth at tip / root
         pt = lambda ang, rad: QPointF(c.x() + math.cos(ang) * rad, c.y() + math.sin(ang) * rad)
         cog = QPainterPath()
@@ -237,7 +239,7 @@ def paint_icon(p: QPainter, name, r: QRectF, color: QColor, weight=1.6):
                 cog.lineTo(pt(a + root + (nxt - a - root) * k / 4, r))
         cog.closeSubpath()
         p.drawPath(cog)
-        p.drawEllipse(c, s * .13, s * .13)
+        p.drawEllipse(c, s * .12, s * .12)
     elif name == "palette":
         pa = QPainterPath()
         pa.moveTo(at(.5, .1))
