@@ -65,7 +65,8 @@ section { padding: 0 14px; }
 .row.sub { font-size: 11.5px; min-height: 22px; color: var(--muted); }
 .row.sub svg { width: 13px; height: 13px; margin: 0 1px; }
 #tabBox { padding: 0; }
-#tabBox > .title, #tabBox > .muted { padding: 0 14px; }
+#tabBox > .title, #tabBox > .muted, #tabBox > .embed { padding: 0 14px; }
+#tabBox > .embed { color: var(--accent); margin: -2px 0 4px; }
 #tabBox > .muted { margin-bottom: 4px; }
 kbd { font: 11px system-ui, sans-serif; color: var(--muted); }
 
@@ -77,7 +78,7 @@ kbd { font: 11px system-ui, sans-serif; color: var(--muted); }
 .key.accent { background: var(--accent); color: #fff; }
 .key.ok { width: 42px; height: 42px; font-weight: 700; font-size: 12px; }
 
-.vol { display: flex; align-items: center; gap: 8px; padding: 6px 14px 2px; }
+.vol { display: flex; align-items: center; gap: 8px; padding: 0 14px 8px; }
 .vol svg { color: var(--muted); }
 .vol input { flex: 1; accent-color: var(--accent); }
 #volVal { width: 26px; text-align: right; }

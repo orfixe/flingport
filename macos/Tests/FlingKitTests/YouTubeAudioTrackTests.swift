@@ -5,8 +5,8 @@ import Testing
 import Foundation
 @testable import FlingKit
 
-/// Port: the YouTube audio track picked in the browser tab (desktop `yt_audio_track`,
-/// `yt_send_audio_track`), against a scripted TV / YouTube — no network.
+/// Port: the YouTube audio track and captions picked in the browser tab (desktop `yt_audio_track`,
+/// `yt_captions`, `yt_send_after_start`), against a scripted TV / YouTube — no network.
 struct YouTubeAudioTrackTests {
     let url = "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=30"
 
@@ -115,6 +115,55 @@ struct YouTubeAudioTrackTests {
         #expect(urls.last?.contains("SID=SID-ABC") == true)
         let token = await log.requests.first { $0.url!.absoluteString.contains("get_lounge_token_batch") }
         #expect(String(decoding: token?.httpBody ?? Data(), as: UTF8.self) == "screen_ids=demo-screen-123")
+    }
+
+    @Test func picksOnlyTheCastVideosCaptions() {
+        #expect(YouTubeCaptions.pick(["lang": "en", "video": "dQw4w9WgXcQ"], url: url) == "en")
+        #expect(YouTubeCaptions.pick(["lang": "zh-Hans", "video": "dQw4w9WgXcQ"], url: url) == "zh-Hans")
+        #expect(YouTubeCaptions.pick(["lang": "es-419", "video": "dQw4w9WgXcQ"], url: url) == "es-419")
+        #expect(YouTubeCaptions.pick(["lang": "en", "video": "other00000"], url: url) == nil)
+        #expect(YouTubeCaptions.pick(["lang": "en"], url: url) == nil)
+        #expect(YouTubeCaptions.pick(nil, url: url) == nil)
+        for bad in ["", "e", "english", "en&x=1", "en ", "en-", "en-" + String(repeating: "a", count: 9), "ру", "en\n"] {
+            #expect(YouTubeCaptions.pick(["lang": bad, "video": "dQw4w9WgXcQ"], url: url) == nil)
+        }
+        let now = Date()
+        #expect(YouTubeCaptions.fromReport(lang: "de", reportURL: "https://youtu.be/dQw4w9WgXcQ",
+                                           reportedAt: now.addingTimeInterval(-30), castURL: url, now: now) == "de")
+        #expect(YouTubeCaptions.fromReport(lang: "de", reportURL: "https://youtu.be/other000000",
+                                           reportedAt: now, castURL: url, now: now) == nil)
+    }
+
+    @Test func tabCommandsAndCaptionsRequest() throws {
+        let both = YouTubeLounge.tabCommands(video: "dQw4w9WgXcQ", track: "ru.3", captions: "en")
+        #expect(both.map(\.name) == ["setAudioTrack", "setSubtitlesTrack"])
+        #expect(YouTubeLounge.tabCommands(video: "v", track: nil, captions: nil).isEmpty)
+        #expect(YouTubeLounge.tabCommands(video: "v", track: "und", captions: "x y").isEmpty)
+        let r = YouTubeLounge.commandRequest(token: "T", sid: "S", gsession: "G", command: both[1].name,
+                                             params: both[1].pairs, rid: 3)
+        #expect(String(decoding: r.httpBody ?? Data(), as: UTF8.self)
+                == "count=1&req0__sc=setSubtitlesTrack&req0_videoId=dQw4w9WgXcQ&req0_languageCode=en")
+        #expect(r.url?.absoluteString.contains("RID=3") == true)
+    }
+
+    @Test func sendsTrackAndCaptionsInOneSession() async {
+        let log = Log()
+        let fetch: YouTubeLounge.Fetch = { req in
+            await log.add(req)
+            let u = req.url!.absoluteString
+            if u.contains(":8008/apps/YouTube") {
+                return (Data("<service><state>running</state><additionalData><screenId>demo-screen-123</screenId></additionalData></service>".utf8), 200)
+            }
+            if u.contains("get_lounge_token_batch") { return (Data(#"{"screens":[{"loungeToken":"TOKEN-1"}]}"#.utf8), 200) }
+            if u.contains("RID=1") { return (Data(#"[[0,["c","SID-ABC","",8]],[1,["S","GSESS-1"]]]"#.utf8), 200) }
+            return (Data(), 200)
+        }
+        let cmds = YouTubeLounge.tabCommands(video: "dQw4w9WgXcQ", track: "ru.3", captions: "en")
+        #expect(await YouTubeLounge.send(host: "192.0.2.10", commands: cmds, fetch: fetch, sleep: { _ in }) == .sent)
+        let bodies = await log.requests.map { String(decoding: $0.httpBody ?? Data(), as: UTF8.self) }
+        #expect(bodies.filter { $0.contains("req0__sc=") }.map { $0.contains("setAudioTrack") ? "a" : "c" } == ["a", "c"])
+        #expect(await log.count("get_lounge_token_batch") == 1)                  // one token, one bind
+        #expect(await YouTubeLounge.send(host: "192.0.2.10", commands: [], fetch: fetch, sleep: { _ in }) == .failed("bad input"))
     }
 
     @Test func givesUpWhenYouTubeNeverRuns() async {

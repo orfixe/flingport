@@ -2,7 +2,9 @@
 """The browser extension's popup on demo data, light or dark, through headless Chrome / Edge.
 
     python docs/screenshots/shoot_popup.py light out.png
-    python docs/screenshots/shoot_popup.py dark out.png
+    python docs/screenshots/shoot_popup.py dark out.png [state] [en|ru]
+
+state: idle (default), casting, resume, embedded, volume, offline, nodevice, nocatt — see popup_demo.js.
 
 The popup runs as a plain page with popup_demo.js in place of the browser's API; a throwaway
 profile, nothing is contacted. Saved at 2x, cut to the popup's height."""
@@ -20,12 +22,12 @@ BROWSERS = [r"C:\Program Files\Google\Chrome\Application\chrome.exe",
             "/usr/bin/google-chrome", "/usr/bin/chromium"]
 
 
-def shoot(scheme: str, out: str):
+def shoot(scheme: str, out: str, state: str = "idle", lang: str = "en"):
     with tempfile.TemporaryDirectory(prefix="fling-popup-") as tmp:
         page = os.path.join(tmp, "src")
         shutil.copytree(SRC, page)
         shutil.copy(os.path.join(HERE, "popup_demo.js"), page)
-        with open(os.path.join(SRC, "_locales", "en", "messages.json"), encoding="utf-8") as f:
+        with open(os.path.join(SRC, "_locales", lang, "messages.json"), encoding="utf-8") as f:
             msgs = json.load(f)
         with open(os.path.join(page, "popup.html"), encoding="utf-8") as f:
             html = f.read()
@@ -40,7 +42,7 @@ def shoot(scheme: str, out: str):
                         f"--user-data-dir={os.path.join(tmp, 'profile')}", "--allow-file-access-from-files",
                         "--force-device-scale-factor=2", "--window-size=320,1000", "--virtual-time-budget=3000",
                         f"--blink-settings=preferredColorScheme={0 if scheme == 'dark' else 1}",
-                        f"--screenshot={raw}", "file:///" + os.path.join(page, "demo.html").replace("\\", "/")],
+                        f"--screenshot={raw}", "file:///" + os.path.join(page, "demo.html").replace("\\", "/") + "#" + state],
                        check=True, capture_output=True, timeout=60)
         from PyQt6.QtGui import QImage
         img = QImage(raw)
@@ -52,4 +54,4 @@ def shoot(scheme: str, out: str):
 
 
 if __name__ == "__main__":
-    shoot(sys.argv[1], sys.argv[2])
+    shoot(*sys.argv[1:5])

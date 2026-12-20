@@ -17,6 +17,15 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: any TV can be renamed in the TV chooser (hold its card), not only IR TVs; the name is kept on the phone, follows a Cast TV to a new address, takes the TV's tiles along and can be reset to the TV's own.
 - Android: a TV added by address that has no Cast id (one that answers only ADB) follows a new address from the router, as Cast TVs already did: Flingport learns its serial number and MAC once over ADB and finds it again in the phone's neighbour table (Android up to 9) or among the devices with network debugging on the Wi‑Fi (when the chosen TV stops answering, and in the chooser's search). Devices are only asked with a key they already allowed, so no other device shows "Allow debugging?". IR TVs have no address and need nothing.
 - Android: the TV as the phone's speaker (#4) — TV ⋯ → "Phone sound on the TV": music and game sound of the phone (Android 10+) plays on an Android TV with Wi‑Fi debugging; calls, notifications and alarms stay on the phone. Opus (else AAC, else PCM) over ADB to the TV helper, which plays it at the TV's own volume; "Music" keeps up to 250 ms of buffer, "Games" 90 ms. A notification with Stop; optionally the phone's media volume goes to zero meanwhile. Android asks for consent every time; apps that forbid capture stay silent. Not yet tried on a real phone and TV.
+- Browser extension, PC and macOS: a YouTube tab with captions on is cast with the same captions language: after the cast the TV's YouTube app gets setSubtitlesTrack (videoId + languageCode), next to the dub's setAudioTrack. Checked in a real YouTube page (what the extension reads) and by tests; not tried on a real TV.
+- Browser extension: "Cast this tab" on a page whose only player is an embedded YouTube, Vimeo, VK, Rutube, Twitch or Dailymotion video casts that video's own page.
+- Browser extension: store texts (EN/RU), the privacy policy and the permissions' reasons in extension/store/; `build.py --source` writes the source package addons.mozilla.org asks for and proves it rebuilds the same bytes.
+
+### Fixed
+- Browser extension: VK Video's position is read again (its player sits in a shadow root), so it resumes on the TV where it was.
+- Browser extension: no resume point taken from a Twitch ad; Vimeo's one-time `turnstile` token and utm_*/fbclid-style tracking are dropped from cast links.
+- Browser extension: the popup shows the app's state at once instead of a blank window while the page is read; no empty grey box when the video has no picture; the volume sits under the playback keys and shows only while something plays; a disabled Cast button says why (no TV chosen / none found).
+- Browser extension: the Russian description fits the Chrome Web Store's 132 characters; the YouTube card builds its icon without innerHTML; the zips are reproducible (same source, same bytes on any OS).
 
 ## [0.13.2] - 2026-12-21
 
