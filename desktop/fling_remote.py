@@ -1990,24 +1990,10 @@ class ModeStack(QWidget):
         # a segmented control, so it doesn't read as one more row of app chips
         self.tabs_box = QWidget()
         ol = QHBoxLayout(self.tabs_box); ol.setContentsMargins(12, 4, 12, 0); ol.setSpacing(0)
-        seg = QWidget()
-        seg.setObjectName("modeseg")
-        seg.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-        seg.setStyleSheet(f"QWidget#modeseg{{background:{F.Theme.css(F.T.surface2)};border-radius:8px}}")
-        tl = QHBoxLayout(seg); tl.setContentsMargins(2, 2, 2, 2); tl.setSpacing(2)
-        self.tabs = {}
-        for mode, title in MODES:
-            c = QPushButton()
-            c.setText(title)
-            c.setFixedHeight(20)
-            c.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-            c.setCursor(Qt.CursorShape.PointingHandCursor)
-            c.clicked.connect(lambda _=False, m=mode: self.set_mode(m))
-            F.Wash(c, F.T.tonal, 5, when=lambda m=mode: m != self.mode)   # not over the selected one's pill
-            self.tabs[mode] = c
-            tl.addWidget(c, 1)
-        self._pill = F.SlidePill(seg, F.T.primary_container, 5)
-        ol.addWidget(seg)
+        self.seg = F.Segmented([t for _, t in MODES], -1, lambda i: self.set_mode(MODES[i][0]),
+                               stretch=True, follow=False)
+        self.tabs = {m: b for (m, _), b in zip(MODES, self.seg._b)}
+        ol.addWidget(self.seg)
         v.addWidget(self.tabs_box)
         self.stack = QStackedWidget()
         v.addWidget(self.stack)
@@ -2065,15 +2051,7 @@ class ModeStack(QWidget):
         page = self.pages[mode]
         if save and self.isVisible() and not any(a.graphicsEffect() is not None for a in F._ancestors(page)):
             F.fade_in(page)                       # the pages are one height: the new one fades in in place
-        self._pill.go(self.tabs[mode])
-        T, css = F.T, F.Theme.css
-        for m, c in self.tabs.items():
-            on = m == mode
-            c.setFont(F.font(10.5, QFont.Weight.DemiBold if on else QFont.Weight.Normal))
-            c.setStyleSheet(
-                f"QPushButton{{border:none;border-radius:5px;padding:0 6px;"
-                f"background:{css(QColor(0, 0, 0, 0))};"
-                f"color:{css(T.on_primary_container if on else T.fg_a(0.75))}}}")
+        self.seg.select([m for m, _ in MODES].index(mode))
         if save and self.s.conf.get("remote_pad") != mode:
             self.s.conf["remote_pad"] = mode
             if self.s.conf.get("remote_mode") in self.pages:   # the old shared key: a tab, not access
