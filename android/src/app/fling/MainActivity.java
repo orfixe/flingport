@@ -3946,23 +3946,15 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         dp.setPadding(0, ui.dp(8), 0, ui.dp(8));
         LinearLayout top = ui.row();
         top.setGravity(Gravity.CENTER);
-        FrameLayout r = new FrameLayout(this);
-        r.setBackground(ui.ringFace());
-        String[] names = {"up", "left", "right", "down"};
-        String[] says = {L.t("Вверх"), L.t("Влево"), L.t("Вправо"), L.t("Вниз")};
-        int[] codes = {Atv.UP, Atv.LEFT, Atv.RIGHT, Atv.DOWN};
-        int[] grav = {Gravity.TOP | Gravity.CENTER_HORIZONTAL, Gravity.START | Gravity.CENTER_VERTICAL,
-                Gravity.END | Gravity.CENTER_VERTICAL, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL};
-        for (int i = 0; i < 4; i++) {
-            final int code = codes[i];
-            FrameLayout.LayoutParams kp = new FrameLayout.LayoutParams(arrow, arrow, grav[i]);
-            kp.setMargins(in, in, in, in);
-            View arrowKey = ui.remoteKey(names[i], null, 54 * kf, Ui.K_ARROW, v -> tvKey(code));
-            arrowKey.setContentDescription(says[i]);
-            r.addView(fast.hold(arrowKey, code, () -> host), kp);
+        // one piece, as on a TV remote: the arrows are chevrons on the ring and its whole quarter is the key
+        DpadRing r = new DpadRing(this, ui, kf);
+        String[] says = {L.t("Вверх"), L.t("Вправо"), L.t("Вниз"), L.t("Влево")};
+        int[] codes = {Atv.UP, Atv.RIGHT, Atv.DOWN, Atv.LEFT};
+        for (int q = 0; q < 4; q++) {
+            final int code = codes[q];
+            fast.hold(r.arrow(q, arrow, in, says[q], v -> tvKey(code)), code, () -> host);
         }
-        r.addView(fast.hold(ui.remoteKey(null, "OK", 78 * kf, Ui.K_MAIN, v -> tvKey(Atv.OK)), Atv.OK, () -> host),
-                new FrameLayout.LayoutParams(ok, ok, Gravity.CENTER));
+        r.ok(fast.hold(ui.remoteKey(null, "OK", 78 * kf, Ui.K_MAIN, v -> tvKey(Atv.OK)), Atv.OK, () -> host), ok);
         top.addView(r, Ui.lp(ring, ring));
         if (side) {
             LinearLayout rock = ui.col();

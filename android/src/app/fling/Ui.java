@@ -586,10 +586,11 @@ final class Ui {
         return Motion.ripple(ctx, rip, new KeyFace(keyShape, fill, line, lw), new KeyFace(keyShape, 0xFFFFFFFF, 0, 0));
     }
 
-    /** The ring behind the d-pad arrows, in the keys' shape: a faint disc, a line, or nothing. */
+    /** The ring behind the d-pad arrows, in the keys' shape: a soft disc, a line, or for "ghost" a
+     *  faint disc (the lit quarters need something to sit on). */
     Drawable ringFace() {
         switch (keyStyle) {
-            case "ghost": return null;
+            case "ghost": return new KeyFace(keyShape, fgA(0.04f), 0, 0);
             case "outline": return new KeyFace(keyShape, 0, keyOutline(), dp(1.5f));
             default: return new KeyFace(keyShape, fgA(dark ? 0.06f : 0.05f), 0, 0);
         }
@@ -631,7 +632,10 @@ final class Ui {
             this.lw = lw;
         }
 
-        private void shape(RectF r) {
+        private void shape(RectF r) { outline(path, shape, r); }
+
+        /** The key's outline in `shape` within `r`, into `path` (the d-pad ring cuts its quarters with it). */
+        static void outline(Path path, String shape, RectF r) {
             path.reset();
             float w = r.width(), h = r.height(), m = Math.min(w, h);
             if (shape.equals("squircle") && Math.abs(w - h) < 1) {

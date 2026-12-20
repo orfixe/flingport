@@ -18,6 +18,8 @@ QT_QPA_PLATFORM=offscreen:configfile=\path\screen.json (a drive-less path: the c
 FLING_SHOT_WIDGETS=<folder of shoot_widgets.py's pictures> puts those widgets on the cards (as pictures:
 offscreen Qt has no web view); FLING_SHOT_WIDGET_ORDER=a,b orders them. With FLING_SHOT_BOTH=1 the
 places of the two windows, the corner's button and the widgets go to panel-windows-<lang>.json.
+FLING_SHOT_KEYS / FLING_SHOT_SHAPE: the key look and shape (keys_style / keys_shape); FLING_SHOT_RING=hover:up,down:right
+lights quarters of the d-pad ring as the mouse and a press would.
 The guide: FLING_SHOT_SCALE=1 python docs/screenshots/shoot.py guide (after make_help.py).
 To check other Windows scalings (100–200 %):
     FLING_SHOT_SCALE=1.25 FLING_SHOT_DIR=/tmp/x python docs/screenshots/shoot.py en settings-access"""
@@ -28,6 +30,7 @@ import os
 import subprocess
 import sys
 import tempfile
+import time
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -61,7 +64,9 @@ def conf_for(lang: str) -> dict:
                         "extra": [{"listen": 15555, "tv": "192.0.2.21", "port": 5555}]},
             "gateway_advanced": os.environ.get("FLING_SHOT_ADVANCED") == "1",
             "check_updates": False, "notify_track": True,
-            "remote_pad": os.environ.get("FLING_SHOT_PAD", "dpad")}
+            "remote_pad": os.environ.get("FLING_SHOT_PAD", "dpad"),
+            **{k: os.environ[e] for k, e in (("keys_style", "FLING_SHOT_KEYS"), ("keys_shape", "FLING_SHOT_SHAPE"))
+               if os.environ.get(e)}}
 
 
 def child(lang: str, shots: list[str]):
@@ -255,6 +260,20 @@ def child(lang: str, shots: list[str]):
                                                   sg.x() - ox, sg.y() - oy, sg.width(), sg.height())], f)
         print("saved", out(name), flush=True)
 
+    def ring_state():
+        """FLING_SHOT_RING=hover:up,down:right — the d-pad ring's quarters lit as by the mouse / a press."""
+        for item in filter(None, os.environ.get("FLING_SHOT_RING", "").split(",")):
+            how, arrow = item.split(":")
+            for ring in panel.findChildren(A.DPadRing):
+                if how == "hover":
+                    ring._set_hover(arrow)
+                else:
+                    ring._arrows[arrow].setDown(True)
+        if os.environ.get("FLING_SHOT_RING"):
+            end = time.monotonic() + 0.4                  # past the easing
+            while time.monotonic() < end:
+                app.processEvents()
+
     def step():
         if not queue:
             app.quit()
@@ -266,7 +285,7 @@ def child(lang: str, shots: list[str]):
                 wait = 3500 if os.environ.get("FLING_SHOT_STAGE") == "1" else 900   # past the "Connected" flash
                 if os.environ.get("FLING_SHOT_CASTING") == "1":
                     wait = 7000                            # and the cover has come
-                QTimer.singleShot(wait, lambda: (save(panel, "panel"), panel.hide(), step()))
+                QTimer.singleShot(wait, lambda: (ring_state(), save(panel, "panel"), panel.hide(), step()))
                 return
             if name.startswith("settings"):
                 if name == "settings-remote" and os.environ.get("FLING_SHOT_STAGE") == "1":
