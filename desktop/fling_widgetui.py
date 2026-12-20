@@ -25,6 +25,8 @@ from PyQt6.QtWidgets import (QCheckBox, QDialog, QFileDialog, QFrame, QHBoxLayou
 
 import fling_platform as P
 import fling_webview2 as WV2
+import fling_widgetdrag as WD
+import fling_widgetplaces as WP
 import fling_widgetnet as NET
 import fling_widgets as W
 
@@ -587,6 +589,8 @@ class Card(QFrame):
         self.title = F.OneLine(10.5, T.fg_a(0.6), QFont.Weight.DemiBold)
         self.title.setText(title_of(record["module"]))
         head.addWidget(self.title, 1)
+        self.grip = WD.make_grip(self)
+        head.addWidget(self.grip)
         self.more = F.IconBtn("more", "", self._menu)
         head.addWidget(self.more)
         v.addLayout(head)
@@ -753,6 +757,15 @@ class Card(QFrame):
         m.addAction("Загрузить виджет заново", self.restart)
         m.addAction("Настроить…", lambda: self.cards.open_setup(name))
         m.addAction("Выключить виджет", lambda: lib.update(name, enabled=False))
+        m.addSeparator()
+        c = self.cards
+        if c.in_panel(name):
+            m.addAction("Вернуть во второе окно", lambda: c.to_side(name))
+        elif c.panel is not None:
+            m.addAction("Перенести в панель", lambda: c.to_panel(name, "bottom"))
+        for text, d in (("Выше", -1), ("Ниже", 1)):
+            a = m.addAction(text, lambda d=d: c.step(name, d))
+            a.setEnabled(c.can_step(name, d))
         return m
 
     def _menu(self):
@@ -783,6 +796,7 @@ class Cards(QWidget):
         self.library = library or W.Library()
         self.engine = engine                          # made with the first card
         self.cards: dict[str, Card] = {}
+        self.places = WP.Places.load(getattr(state, "conf", None) or {})
         self.open = False
         self.lay = QVBoxLayout(self); self.lay.setContentsMargins(10, 6, 10, 6); self.lay.setSpacing(6)
         self._push = QTimer(self, singleShot=True, interval=250)
@@ -842,15 +856,17 @@ class Cards(QWidget):
             self.lay.removeWidget(c)
             c.hide()
             c.deleteLater()
-        for i, (name, r) in enumerate(on.items()):
+        for name, r in on.items():
             if name not in self.cards:
                 self.cards[name] = Card(self, r)
-            if self.lay.indexOf(self.cards[name]) != i:
-                self.lay.insertWidget(i, self.cards[name])
             self.cards[name].show()
-            if self.open:
-                self.cards[name].start()
-        self.show_if(self.want)
+        if self.places.keep_only(on) and isinstance(getattr(self.state, "conf", None), dict):
+            self._store()
+        self.place()
+        if self.open:
+            for c in self.cards.values():
+                c.start()
+        self._eval()
         self._providers()
         if not on and self.engine is not None:
             self.engine.idle()
@@ -859,7 +875,104 @@ class Cards(QWidget):
 
     def show_if(self, want: bool):
         self.want = want
-        self.setVisible(bool(want and self.cards))
+        self.setVisible(bool(want and self.side_names()) or WD.active())
+        for h in self._hosts().values():
+            h.refresh(want)
+        self._eval()
+
+    # --- where each card stands: the second window, or a place in the panel (fling_widgetplaces)
+    def _hosts(self) -> dict:
+        return getattr(self.panel, "slot_hosts", None) or {}
+
+    def in_panel(self, name: str) -> bool:
+        return bool(self._hosts()) and name in self.places
+
+    def side_names(self) -> list[str]:
+        return [r["module"] for r in self.library.records if r["module"] in self.cards and not self.in_panel(r["module"])]
+
+    def _on_screen(self) -> set:
+        return self.panel.slots_on_screen() if self._hosts() else set()
+
+    def place(self):
+        """Each card into its place; one that changes windows loads its page again there."""
+        if WD.active():
+            return
+        hosts = self._hosts()
+        moves = []
+        if hosts:
+            for slot, ids in self.places.shown(self._on_screen()).items():
+                for i, name in enumerate(n for n in ids if n in self.cards):
+                    moves.append((self.cards[name], hosts[slot].lay, i))
+        for i, name in enumerate(self.side_names()):
+            moves.append((self.cards[name], self.lay, i))
+        for c, lay, i in moves:
+            if lay.indexOf(c) == i:
+                continue
+            was = c.window()
+            lay.insertWidget(i, c)
+            c.show()
+            if c.window() is not was and c.view is not None:
+                c.stop()
+                if self.open:
+                    c.start()
+        self.setVisible(bool(self.want and self.side_names()))
+        for h in hosts.values():
+            h.refresh(self.want)
+
+    def _store(self):
+        self.places.save(self.state.conf)
+        F.save_conf(self.state.conf)
+
+    def to_panel(self, name: str, slot: str = "bottom", before: str | None = None, place=True):
+        self.places.place(name, slot, before)
+        self._store()
+        if place:
+            self.place()
+        self._eval()
+
+    def to_side(self, name: str, before: str | None = None, last=False, place=True):
+        """Back to the second window: before `before` there (or `last`), else where it was."""
+        self.places.remove(name)
+        self._store()
+        if before is not None or last:
+            self.library.put_before(name, before)       # its listeners place the cards
+        elif place:
+            self.place()
+
+    def _side_step(self, name, d):
+        side = self.side_names()
+        i = side.index(name) if name in side else -1
+        j = i + d
+        if i < 0 or not 0 <= j < len(side):
+            return None
+        rest = [n for n in side if n != name]
+        return rest[j] if j < len(rest) else ""
+
+    def can_step(self, name: str, d: int) -> bool:
+        if self.in_panel(name):
+            trial = WP.Places(self.places.entries)
+            return trial.step(name, d, self._on_screen(), set(self.cards))
+        return self._side_step(name, d) is not None
+
+    def step(self, name: str, d: int):
+        """⋯ → Up / Down."""
+        if self.in_panel(name):
+            if self.places.step(name, d, self._on_screen(), set(self.cards)):
+                self._store()
+                self.place()
+            return
+        to = self._side_step(name, d)
+        if to is not None:
+            self.library.put_before(name, to or None)
+
+    def _eval(self):
+        """The pages run while the cards are on screen: in the second window, or in the panel."""
+        p = self.panel
+        on = self.isVisible() or bool(p is not None and p.isVisible() and any(self.in_panel(n) for n in self.cards))
+        if on and not self.open:
+            self._opened()
+        elif not on and self.open:
+            self._closed()
 
     def reload(self, name: str):
         c = self.cards.get(name)
@@ -869,8 +982,13 @@ class Cards(QWidget):
     # --- the panel
     def showEvent(self, e):
         super().showEvent(e)
-        if self.open:
-            return
+        self._eval()
+
+    def hideEvent(self, e):
+        super().hideEvent(e)
+        self._eval()
+
+    def _opened(self):
         self.open = True
         self._rest.stop()
         self._ping.start()
@@ -881,10 +999,7 @@ class Cards(QWidget):
         self.push()
         self._providers()
 
-    def hideEvent(self, e):
-        super().hideEvent(e)
-        if not self.open:
-            return
+    def _closed(self):
         self.open = False
         self._ping.stop()
         self._rest.start()
