@@ -80,6 +80,28 @@ final class Tailnet {
         } catch (Exception e) { return -1; }
     }
 
+    /** A port no real device listens on: when it "answers", something on the way (a VPN in TUN
+     *  mode, a proxy) accepts every connection itself. Blocking. */
+    static boolean fakesConnects(String host) {
+        return !isTailnetHost(host) && connectMs(host, 1, 600) >= 0;
+    }
+
+    /** Like connectMs, but counts only when the device itself says something back to a small HTTP
+     *  request within 2 s (an HTTP port answers it, a TLS one sends an alert). Behind a VPN that
+     *  accepts every connection, a connect alone proves nothing: an off TV says nothing. */
+    static long talksBackMs(String host, int port, int timeoutMs) {
+        try (Socket s = new Socket()) {
+            InetAddress a = InetAddress.getByName(host);
+            long t0 = System.nanoTime();
+            s.connect(new InetSocketAddress(a, port), timeoutMs);
+            s.setSoTimeout(2000);
+            s.getOutputStream().write("GET / HTTP/1.0\r\n\r\n".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+            s.getOutputStream().flush();
+            if (s.getInputStream().read() < 0) return -1;
+            return Math.max(1, (System.nanoTime() - t0) / 1_000_000);
+        } catch (Exception e) { return -1; }
+    }
+
     /** Play Store page of the official app, or the download page when there is no store. */
     static void openStore(Activity a) {
         try {
