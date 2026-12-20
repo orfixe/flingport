@@ -12,6 +12,11 @@ struct ContextMenuBuilder {
 
         let casting = state.panel == .casting
         let castable = state.panel == .idleCastable || casting
+        // port: power, pause, mute first, as icons (QuickKeysMenu.swift)
+        if let keys = QuickKeysMenu.item(state: state) {
+            menu.addItem(keys)
+            menu.addItem(.separator())
+        }
 
         menu.addItem(action(casting ? "Cast this tab instead" : "Cast this tab",
                             key: "C", modifiers: [.command, .shift],
