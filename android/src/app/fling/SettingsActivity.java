@@ -400,22 +400,16 @@ public class SettingsActivity extends Activity {
         View.OnClickListener none = v -> {};
         int sw = getResources().getConfiguration().screenWidthDp;
         final float ks = sw <= 0 ? kf : Math.min(kf, (sw - 84) / 268f);   // the chosen size, as far as the card is wide
-        FrameLayout ring = new FrameLayout(this);
-        ring.setBackground(ui.ringFace());
-        String[] names = {"up", "left", "right", "down"};
-        int[] grav = {Gravity.TOP | Gravity.CENTER_HORIZONTAL, Gravity.START | Gravity.CENTER_VERTICAL,
-                Gravity.END | Gravity.CENTER_VERTICAL, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL};
+        DpadRing ring = new DpadRing(this, ui, ks);                     // the remote's own ring, smaller
         int in = ui.dp(4 * ks), a = ui.dp(34 * ks);
-        for (int i = 0; i < 4; i++) {
-            FrameLayout.LayoutParams kp = new FrameLayout.LayoutParams(a, a, grav[i]);
-            kp.setMargins(in, in, in, in);
-            View k = ui.remoteKey(names[i], null, 34 * ks, Ui.K_ARROW, none);
+        for (int q = 0; q < 4; q++) {
+            View k = ring.arrow(q, a, in, "", none);
             k.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-            ring.addView(k, kp);
+            k.setFocusable(false);
         }
         View ok = ui.remoteKey(null, "OK", 50 * ks, Ui.K_MAIN, none);
         ok.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
-        ring.addView(ok, new FrameLayout.LayoutParams(ui.dp(50 * ks), ui.dp(50 * ks), Gravity.CENTER));
+        ring.ok(ok, ui.dp(50 * ks));
         p.addView(ring, Ui.lp(ui.dp(132 * ks), ui.dp(132 * ks)));
 
         LinearLayout side = ui.col();

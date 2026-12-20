@@ -10,6 +10,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed
+- Windows / Linux and Android: the arrows are one ring, like a TV remote's (as on the Mac): chevrons on the disc instead of four round keys on it, OK still the circle in the middle. Each quarter of the ring is its arrow, edge to edge; the quarter under the mouse lights up, the one pressed (mouse, touch, or on the PC the same key on the keyboard) takes the accent — in high contrast it fills solid. The ring keeps the key look (fill, outline, raised, glass, high contrast) and shape; with the "No fill" look it is a faint disc instead of nothing, so the quarters sit on something. Tooltips (PC), TalkBack names per arrow and focus by keyboard (Android), and the hold-to-repeat stay as they were. Settings → panel look on Android previews the same ring.
+
 ## [0.13.3] - 2026-12-21
 
 ### Added

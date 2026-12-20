@@ -6563,6 +6563,7 @@ class KeyButton(QPushButton):
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.accented = accented
+        self.on_ring = False                 # an arrow of a DPadRing: the ring draws it and takes its presses
         self._tint = Tint(self)
         self._glyph = glyph_name
         if glyph_name:
@@ -6602,8 +6603,12 @@ class KeyButton(QPushButton):
     def setDown(self, down):
         super().setDown(down)
         self._tint.press(down)
+        if self.on_ring:
+            self.parent().arrow_down(self, down)
 
     def paintEvent(self, e):
+        if self.on_ring:                     # its quarter of the ring is drawn by the ring
+            return
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         if not self.isEnabled():
@@ -6683,16 +6688,43 @@ class WideKey(KeyButton):
         p.end()
 
 
+def ring_quarter(dx: float, dy: float, inner: float, outer: float | None = None) -> str | None:
+    """The arrow whose quarter of the ring holds the point (dx, dy) from the ring's centre: each is
+    a 90° sector, "up" from -135° to -45° (y grows down), and so on clockwise. None inside OK
+    (`inner`) or past the rim (`outer`, when given)."""
+    d2 = dx * dx + dy * dy
+    if d2 < inner * inner or (outer is not None and d2 > outer * outer):
+        return None
+    if abs(dx) > abs(dy):
+        return "right" if dx > 0 else "left"
+    return "down" if dy > 0 else "up"
+
+
 class DPadRing(QWidget):
-    """Round pad like a physical remote: ↑ ↓ ← → sit on one ring around OK, all at the
-    same distance from it."""
+    """Round pad like a physical remote: one ring around OK, the arrows chevrons on it. Anywhere
+    in a quarter of the ring is that arrow; the quarter under the mouse lights up, the one held
+    (mouse, or the same key from the keyboard) takes the accent. The four arrows stay KeyButtons
+    under the chevrons — tooltips, the keyboard's flash, the accessible names — but the ring
+    draws them and takes their presses."""
+    ANGLE = {"up": -90.0, "right": 0.0, "down": 90.0, "left": 180.0}
+    GAP = 2.5                                  # degrees left blank on each side of a quarter
+
     def __init__(self, up, down, left, right, ok, diameter=140):
         super().__init__()
         self.base = diameter
+        self._k = 1.0
         self._keys = ((up, 0, -1), (down, 0, 1), (left, -1, 0), (right, 1, 0), (ok, 0, 0))
         for b, _, _ in self._keys:
             b.setParent(self)
         self._arrows = {"up": up, "down": down, "left": left, "right": right}
+        self._name = {id(b): n for n, b in self._arrows.items()}
+        for b in self._arrows.values():
+            b.on_ring = True
+            b.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        step = lambda _: self.update()
+        self._hov = {n: Tween(self, step, ms=120) for n in self._arrows}
+        self._prs = {n: Tween(self, step, ms=180) for n in self._arrows}
+        self._hover = None
         self.set_scale(1.0)
         self._held = None
         self._rep = QTimer(self)
@@ -6703,30 +6735,69 @@ class DPadRing(QWidget):
         # second tap sent its key twice
         self._delay = QTimer(self, singleShot=True, interval=350)
         self._delay.timeout.connect(lambda: self._held is not None and self._rep.start())
+        self.setMouseTracking(True)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def set_scale(self, k: float):
         """The ring and its keys at `k` times their size (key size S / M / L)."""
+        self._k = k
         d = round(self.base * k)
         self.setFixedSize(d, d)
         c = d / 2
         for b, _, _ in self._keys:
             b.set_scale(k)
-        r = c - 5 - self._arrows["up"].width() / 2          # arrow centres, just inside the rim
+        r = self._arrow_r()
         for b, dx, dy in self._keys:
             b.move(round(c + dx * r - b.width() / 2), round(c + dy * r - b.height() / 2))
         self._ok_r = self._keys[-1][0].width() / 2
 
+    def _arrow_r(self) -> float:
+        """The chevrons' distance from the centre: in the middle of the band between OK and the rim."""
+        return self.width() / 2 - 22 * self._k
+
     def _sector(self, pos):
-        """Like a real d-pad, the whole quarter of the ring is the key, not just the dot."""
+        """Like a real d-pad, the whole quarter of the ring is the key, not just the chevron."""
+        if not key_path(QRectF(self.rect())).contains(QPointF(pos)):
+            return None                         # a square ring's corners are in it, a round one's not
         c = self.width() / 2
-        dx, dy = pos.x() - c, pos.y() - c
-        d2 = dx * dx + dy * dy
-        if d2 > c * c or d2 < self._ok_r ** 2:
-            return None
-        if abs(dx) > abs(dy):
-            return self._arrows["right" if dx > 0 else "left"]
-        return self._arrows["down" if dy > 0 else "up"]
+        name = ring_quarter(pos.x() - c, pos.y() - c, self._ok_r)
+        return self._arrows[name] if name else None
+
+    def arrow_down(self, b, down):
+        """An arrow went down or up (the mouse here, or its key on the keyboard): its quarter lights."""
+        n = self._name.get(id(b))
+        if n:
+            self._prs[n].to(1.0 if down else 0.0, now=down)
+
+    def _set_hover(self, name):
+        if name == self._hover:
+            return
+        if self._hover:
+            self._hov[self._hover].to(0.0)
+        self._hover = name
+        if name:
+            self._hov[name].to(1.0)
+
+    def mouseMoveEvent(self, e):
+        b = self._sector(e.position())
+        self._set_hover(self._name.get(id(b)) if b is not None else None)
+        super().mouseMoveEvent(e)
+
+    def leaveEvent(self, e):
+        self._set_hover(None)
+        super().leaveEvent(e)
+
+    def event(self, e):
+        if e.type() == QEvent.Type.ToolTip:       # each quarter is its arrow's own tooltip
+            from PyQt6.QtWidgets import QToolTip
+            b = self._sector(QPointF(e.pos()))
+            if b is not None and b.toolTip():
+                QToolTip.showText(e.globalPos(), b.toolTip(), self)
+            else:
+                QToolTip.hideText()
+                e.ignore()
+            return True
+        return super().event(e)
 
     def mousePressEvent(self, e):
         b = self._sector(e.position())
@@ -6750,17 +6821,38 @@ class DPadRing(QWidget):
 
     def hideEvent(self, e):
         self._let_go()
+        self._set_hover(None)
         super().hideEvent(e)
 
-    def paintEvent(self, e):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        st = T.key_style
-        if st == "ghost":
-            return
+    def quarter_path(self, name: str) -> QPainterPath:
+        """The quarter around the arrow's angle, from just outside OK to just inside the rim, in
+        the ring's shape, with GAP degrees left on each side."""
+        k = self._k
         r = QRectF(self.rect())
+        c = r.center()
+        inner = self._ok_r + 4 * k
+        outer = r.width()                       # far past the rim: the ring's shape cuts it
+        a0, a1 = self.ANGLE[name] - 45 + self.GAP, self.ANGLE[name] + 45 - self.GAP
+        n = 24
+        pts = []
+        for rad, rng in ((outer, range(n + 1)), (inner, range(n, -1, -1))):
+            for i in rng:
+                t = math.radians(a0 + (a1 - a0) * i / n)
+                pts.append(QPointF(c.x() + rad * math.cos(t), c.y() + rad * math.sin(t)))
+        wedge = QPainterPath()
+        wedge.addPolygon(QPolygonF(pts))
+        wedge.closeSubpath()
+        pad = 3 * k
+        return wedge.intersected(key_path(r.adjusted(pad, pad, -pad, -pad)))
+
+    def _body(self, p, r):
+        """The ring in the keys' look: tonal / filled a soft disc, soft raised, glass see-through,
+        outline / contrast a line, "no fill" a faint disc (the quarters need something to sit on)."""
+        st = T.key_style
         clear = QColor(0, 0, 0, 0)
-        if st == "outline":
+        if st == "ghost":
+            paint_body(p, r, T.fg_a(0.04), None, st="tonal")
+        elif st == "outline":
             paint_body(p, r, clear, T.outline, 1.5)
         elif st == "contrast":
             paint_body(p, r, clear, T.fg, 2.0)
@@ -6770,6 +6862,45 @@ class DPadRing(QWidget):
             paint_body(p, r, soft_fill(), None)
         else:
             paint_body(p, r, T.surface1, None, st="tonal")
+
+    def quarter_colors(self, name: str) -> tuple[QColor, QColor]:
+        """(the quarter's fill, the chevron's colour) as its hover and press stand now. High
+        contrast presses in solid text colour, as its keys do; the rest take the accent at 28 %."""
+        hov, prs = self._hov[name].v, self._prs[name].v
+        if not self.isEnabled():
+            hov = 0.0
+        hi = T.key_style == "contrast"
+        fill = T.fg_a((0.14 if hi else 0.07) * hov)
+        ink = T.fg if hi else _lerp(T.fg_a(0.66), T.fg, hov)
+        if prs > 0:
+            fill = _lerp(fill, T.fg if hi else T.acc_a(0.28), prs)
+            ink = _lerp(ink, T.bg if hi else T.primary, prs)
+        return fill, ink
+
+    def paintEvent(self, e):
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        if not self.isEnabled():
+            p.setOpacity(0.45)
+        self._body(p, QRectF(self.rect()))
+        c = self.width() / 2
+        r = self._arrow_r()
+        dpr = self.devicePixelRatioF()
+        for name, b in self._arrows.items():
+            fill, ink = self.quarter_colors(name)
+            if fill.alpha() > 0:
+                p.setPen(Qt.PenStyle.NoPen)
+                p.setBrush(fill)
+                p.drawPath(self.quarter_path(name))
+            s = b.iconSize().width()
+            if motion():
+                s = round(s * (1 - 0.12 * self._prs[name].v))       # pressed in, a little
+            pm = tinted(b.icon(), s, s, ink, dpr)
+            w = pm.width() / pm.devicePixelRatio()
+            h = pm.height() / pm.devicePixelRatio()
+            t = math.radians(self.ANGLE[name])
+            p.drawPixmap(QPointF(c + r * math.cos(t) - w / 2, c + r * math.sin(t) - h / 2), pm)
+        p.end()
 
 
 def build_dpad(key):
