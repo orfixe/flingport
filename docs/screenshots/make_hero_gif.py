@@ -17,6 +17,11 @@ presets: it takes the nearest of its own (light / dark / AMOLED and an accent); 
 (light / dark and the nearest system accent, see shoot_mac_hero.sh).
 extension.gif: the panel before the browser extension ("Install") and after, with the popup.
 controls.gif: the PC panel and the phone, mode by mode: which control suits which task.
+windows.gif: the remote is the main window; the second one (casting, widgets) comes out beside it,
+and the panel's corner button hides it. The widgets are pictures from shoot_widgets.py.
+Only some of them: name them, e.g. `make_hero_gif.py --old-frames hero windows`.
+Offscreen (QT_QPA_PLATFORM=offscreen:configfile=..., see shoot.py) the screen must be wide enough for
+two windows, or the second one stays under the remote.
 
 Sources (all on demo data, nothing is contacted):
   Windows   shoot.py here
@@ -58,6 +63,7 @@ STAGE = QColor("#1f2147")
 RADIUS = 16
 STEP_MS, STEPS = 40, 7
 SEED = 7
+WIDGETS = ["MMM-FlingportKeys", "MMM-FlingportFavorites"]   # windows.gif: the widgets in the second window
 
 # the phone's nearest look for each desktop preset: (theme, amoled, accent)
 PHONE = {"dark": ("dark", False, "blue"), "midnight": ("dark", False, "blue"), "oled": ("dark", True, "blue"),
@@ -93,18 +99,22 @@ def phone_file(look):
 
 # ------------------------------------------------------------------ shooting
 
-def shoot_pc(theme, pad, out, noext=False, both=False):
+def shoot_pc(theme, pad, out, noext=False, both=False, widgets=None):
     with tempfile.TemporaryDirectory() as tmp:
         env = dict(os.environ, FLING_SHOT_DIR=tmp, FLING_SHOT_THEME=theme, FLING_SHOT_ACCENT="theme",
                    FLING_SHOT_STAGE="1", FLING_SHOT_PAD=pad, FLING_SHOT_NOEXT="1" if noext else "",
                    FLING_SHOT_BOTH="1" if both else "")
         if os.path.isdir(ICONS):
             env["FLING_SHOT_ICONS"] = ICONS
+        if widgets:
+            env.update(FLING_SHOT_WIDGETS=widgets, FLING_SHOT_WIDGET_ORDER=",".join(WIDGETS))
         subprocess.run([sys.executable, os.path.join(HERE, "shoot.py"), "en", "panel"], env=env, check=True,
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         shutil.copy(os.path.join(tmp, "panel-en.png"), out)
         if noext:
             shutil.copy(os.path.join(tmp, "panel-install-en.json"), out.replace(".png", ".json"))
+        if both:
+            shutil.copy(os.path.join(tmp, "panel-windows-en.json"), out.replace(".png", "-windows.json"))
 
 
 def wsl_path(p):
@@ -193,6 +203,10 @@ def shoot_all(ids):
     for look in sorted(set(PHONE.values()) if not OLD else ()):
         print("phone", look, flush=True)
         shoot_phone(*look, 0, path("phone", phone_file(look)))
+    import shoot_widgets                                  # windows.gif: both windows, two widgets on the left
+    pages = os.path.dirname(path("widgets", "x"))
+    shoot_widgets.shoot(pages, 280, "dark", TH.PRESETS["dark"][5], WIDGETS)
+    shoot_pc("dark", "dpad", path("two", "both.png"), both=True, widgets=pages)
     shoot_pc("dark", "dpad", path("ctl", "pc-noext.png"), noext=True, both=True)   # the tab block is in the
     shoot_pc("dark", "dpad", path("ctl", "pc-ext.png"), both=True)                 # second window
     for dev, mode, *_ in CONTROLS:
@@ -286,8 +300,13 @@ def to_pil(img):
     return Image.frombuffer("RGB", (img.width(), img.height()), bytes(ptr), "raw", "RGB", img.bytesPerLine(), 1)
 
 
-def save_gif(frames, delays, name):
-    pil = [to_pil(f).quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE) for f in frames]
+def save_gif(frames, delays, name, palette_of=None):
+    """palette_of: the index of a frame whose palette all frames share (smaller: frames differ less)."""
+    if palette_of is not None:
+        pal = to_pil(frames[palette_of]).quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+        pil = [to_pil(f).quantize(palette=pal, dither=Image.Dither.NONE) for f in frames]
+    else:
+        pil = [to_pil(f).quantize(colors=256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE) for f in frames]
     out = os.path.join(HERE, name)
     pil[0].save(out, save_all=True, append_images=pil[1:], duration=delays, loop=0, optimize=True)
     print(out, len(pil), "frames", os.path.getsize(out) // 1024, "KB", flush=True)
@@ -591,18 +610,122 @@ def extension():
     save_gif(frames, delays, "extension.gif")
 
 
+# ------------------------------------------------------------------ windows.gif
+
+WIN_STEPS = ["The remote is the main window",
+             "A second window opens beside it: casting and your widgets",
+             "Open or hide it with this button"]
+
+
+def windows():
+    """The remote alone, then the second window coming out from beside it, then the button that hides it."""
+    RW, SW, GAP, M, CAP, LAB, W = 380, 330, 50, 50, 64, 40, 1060
+    src = QImage(path("two", "both.png"))
+    with open(path("two", "both-windows.json")) as f:
+        geo = json.load(f)
+    px, py, pw, ph = geo["panel"]
+    sx0, sy0, sw0, sh0 = geo["side"]
+    remote, side = rounded(src, RW, geo["panel"]), rounded(src, SW, geo["side"])
+    kr, ks = RW / pw, SW / sw0
+    H0 = remote.height()
+    y0 = M + CAP + 24
+    H = y0 + H0 + 26 + LAB + M
+    x_alone = (W - RW) // 2
+    x_side = (W - (SW + GAP + RW)) // 2
+    x_rem = x_side + SW + GAP
+    side_y = y0 + (H0 - side.height()) // 2
+    accent = QColor(TH.PRESETS["dark"][5])
+    bx, by, bw, bh = geo["button"]
+    wx, wy, ww, wh = geo["widgets"]
+
+    def ring(p, rect, pulse, radius):
+        c = QColor(accent)
+        c.setAlpha(int(110 + 145 * pulse))
+        p.setPen(QPen(c, 3))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRoundedRect(rect, radius, radius)
+
+    def label(p, x, w, text, alpha, bold):
+        p.setFont(font(20, bold))
+        p.setPen(QColor(255, 255, 255, int(alpha)))
+        p.drawText(QRectF(x - 40, y0 + H0 + 26, w + 80, LAB), Qt.AlignmentFlag.AlignCenter, text)
+
+    def frame(step, shown, dim, pulse=1.0, ringed=None):
+        """shown: how far the second window is out (0 behind the remote, 1 beside it); dim: its opacity."""
+        img, p = canvas(W, H)
+        rx = round(x_alone + (x_rem - x_alone) * ease(shown) if shown < 1 else x_rem)
+        sx = round(rx - (SW + GAP) * ease(shown) if shown < 1 else x_side)
+        if shown > 0:
+            p.setOpacity(min(1.0, shown * 1.6) * dim)
+            shadow(p, sx, side_y, SW, side.height())
+            p.drawImage(sx, side_y, side)
+            p.setOpacity(1)
+            label(p, sx, SW, "Second window", 200 * min(1.0, shown * 1.6) * dim, False)
+            if ringed == "widgets":
+                ring(p, QRectF(sx + (wx - sx0) * ks - 6, side_y + (wy - sy0) * ks - 6, ww * ks + 12, wh * ks + 12),
+                     pulse, 14)
+        shadow(p, rx, y0, RW, H0)
+        p.drawImage(rx, y0, remote)
+        label(p, rx, RW, "The remote: the main window", 255, True)
+        if ringed == "button":
+            cx, cy = rx + (bx - px + bw / 2) * kr, y0 + (by - py + bh / 2) * kr
+            r = max(bw, bh) * kr / 2 + 5
+            ring(p, QRectF(cx - r, cy - r, 2 * r, 2 * r), pulse, r)
+        p.setFont(font(26, True))
+        p.setPen(QColor("#ffffff"))
+        p.drawText(QRectF(M, M, W - 2 * M, CAP), Qt.AlignmentFlag.AlignCenter, f"{step + 1}.  {WIN_STEPS[step]}")
+        p.end()
+        return img
+
+    frames, delays = [], []
+
+    def add(img, ms):
+        frames.append(img)
+        delays.append(ms)
+
+    n = 6
+    add(frame(0, 0, 1), 1800)                                   # 1: the remote alone
+    for s in range(1, n + 1):                                   # 2: it comes out beside it
+        add(frame(1, s / n, 1), STEP_MS)
+    for pulse in (0.2, 1.0, 0.2):
+        add(frame(1, 1, 1, pulse, "widgets"), 550)
+    for s in range(1, n + 1):                                   # 3: the button; the window dims
+        add(frame(2, 1, 1 - 0.5 * s / n, 1.0, "button"), STEP_MS)
+    for pulse in (0.2, 1.0):
+        add(frame(2, 1, 0.5, pulse, "button"), 500)
+    for s in range(1, n + 1):                                   # hidden with it...
+        add(frame(2, 1 - s / n, 0.5, 1.0, "button"), STEP_MS)
+    add(frame(2, 0, 0.5, 1.0, "button"), 900)
+    for s in range(1, n + 1):                                   # ...and back
+        add(frame(2, s / n, 0.5, 1.0, "button"), STEP_MS)
+    for pulse in (0.2, 1.0):
+        add(frame(2, 1, 0.5, pulse, "button"), 500)
+    for s in range(1, n + 1):                                   # round again: back behind the remote
+        add(frame(0 if s > n // 2 else 2, 1 - s / n, 0.5), STEP_MS)
+    save_gif(frames, delays, "windows.gif", palette_of=9)
+
+
+TARGETS = {"hero", "extension", "controls", "windows"}
+
+
 def main():
     app = QApplication(sys.argv)   # noqa: F841
     sys.path.insert(0, HERE)
     ids = order()
+    want = {a for a in sys.argv[1:] if a in TARGETS} or TARGETS   # e.g. `--old-frames hero windows`
     if OLD:
         for name in ("hero.gif", "controls.gif"):
             old_gif(name)
     if "--reuse" not in sys.argv:
         shoot_all(ids)
-    hero(ids)
-    extension()
-    controls()
+    if "hero" in want:
+        hero(ids)
+    if "extension" in want:
+        extension()
+    if "controls" in want:
+        controls()
+    if "windows" in want:
+        windows()
 
 
 if __name__ == "__main__":

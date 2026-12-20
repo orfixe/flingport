@@ -36,6 +36,10 @@
 </p>
 
 <p align="center">
+  <img src="docs/screenshots/windows.gif" width="100%" alt="The remote is the main window; a second window with casting and your widgets opens beside it, and a button in the remote's top row opens or hides it">
+</p>
+
+<p align="center">
   <img src="docs/screenshots/extension.gif" width="100%" alt="The browser extension: Install from the Flingport panel, then cast any tab">
 </p>
 
