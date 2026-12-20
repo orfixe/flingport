@@ -2739,7 +2739,7 @@ class State(QObject):
         return State._probe_once(d, mira_seen) if r[0] is False else r
 
     @staticmethod
-    def _probe_once(d, mira_seen):
+    def _probe_once(d, mira_seen, _again=False):
         if SV.is_miracast(d):                       # Wi-Fi Direct: only a search can see it
             seen = mira_seen.get(d["name"])
             return (True if seen and time.monotonic() - seen < 300 else None), ()
@@ -2776,6 +2776,8 @@ class State(QObject):
                     break
             if live:
                 open_ |= State._talk_back(live, port_of)
+            if tun and not open_ and not _again and SV.NT.arp_nudge(d["ip"]):
+                return State._probe_once(d, mira_seen, _again=True)   # it answered: now by the card
             return bool(open_), tuple(sorted(open_))
         except (OSError, ValueError):
             return False, ()

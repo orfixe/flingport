@@ -17,6 +17,7 @@ import sys
 import threading
 import time
 import unittest
+import unittest.mock
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -1390,6 +1391,37 @@ class TalkBack(unittest.TestCase):
     def test_silence_does_not(self):
         State, c = self._pair(lambda s: None)
         self.assertEqual(State._talk_back([c], {c: 6466}, wait=0.3), set())
+
+
+class WokeBehindTun(unittest.TestCase):
+    """A TV that was unreachable stays "behind the tunnel" for Windows after it wakes up: the check
+    asks the home network (ARP) and, when the TV answers there, checks it again directly."""
+
+    def test_an_arp_answer_gets_a_second_direct_look(self):
+        import fling_app
+        srv = socket.socket(); srv.bind(("127.0.0.1", 0)); srv.listen(4)
+        self.addCleanup(srv.close)
+        port = srv.getsockname()[1]
+        d = {"ip": "127.0.0.1", "name": "TV", "kind": "kodi", "port": port}
+        tun = iter([True, False])
+        with unittest.mock.patch.object(NT, "tunnelled", lambda ip: next(tun)), \
+                unittest.mock.patch.object(NT, "arp_nudge", lambda ip: True), \
+                unittest.mock.patch.object(fling_app.State, "TALK_S", 0.2), \
+                unittest.mock.patch.dict(fling_app.State._PROBE_PORTS, {"kodi": ()}):
+            on, ports = fling_app.State._probe_once(d, {})
+        self.assertTrue(on)
+        self.assertIn(port, ports)
+
+    def test_no_arp_answer_stays_off(self):
+        import fling_app
+        srv = socket.socket(); srv.bind(("127.0.0.1", 0)); srv.listen(4)
+        self.addCleanup(srv.close)
+        d = {"ip": "127.0.0.1", "name": "TV", "kind": "kodi", "port": srv.getsockname()[1]}
+        with unittest.mock.patch.object(NT, "tunnelled", lambda ip: True), \
+                unittest.mock.patch.object(NT, "arp_nudge", lambda ip: False), \
+                unittest.mock.patch.object(fling_app.State, "TALK_S", 0.2), \
+                unittest.mock.patch.dict(fling_app.State._PROBE_PORTS, {"kodi": ()}):
+            self.assertEqual(fling_app.State._probe_once(d, {}), (False, ()))
 
 
 if __name__ == "__main__":
