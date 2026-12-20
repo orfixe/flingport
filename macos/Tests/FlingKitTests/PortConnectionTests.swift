@@ -767,3 +767,48 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
         #expect(DeviceMemory.merge(found: [it], known: [old], selected: old, mac: { cards[$0] }).selected == it)
     }
 }
+
+/// A moved Cast TV is found by its Cast id (the mDNS record's id=), after the card (PC same_device).
+@Suite struct MovedTVByCastIDTests {
+    let old = DeviceInfo(ip: "192.0.2.5", name: "Living room TV", model: "")
+    let other = DeviceInfo(ip: "192.0.2.6", name: "Living room TV", model: "")
+    let it = DeviceInfo(ip: "192.0.2.7", name: "Living room TV", model: "")
+
+    @Test func byCastIDOverName() {
+        let ids = ["192.0.2.5": "0a1b2c3d4e5f60718293a4b5c6d7e8f9", "192.0.2.6": "ffffffffffffffffffffffffffffffff",
+                   "192.0.2.7": "0A1B2C3D-4E5F-6071-8293-A4B5C6D7E8F9"]
+        let r = DeviceMemory.merge(found: [other, it], known: [old], selected: old, castID: { ids[$0] })
+        #expect(r.selected == it)
+    }
+
+    @Test func aNamesakeWithAnotherCastIDIsNotIt() {
+        let ids = ["192.0.2.5": "0a1b2c3d4e5f60718293a4b5c6d7e8f9", "192.0.2.6": "ffffffffffffffffffffffffffffffff"]
+        let r = DeviceMemory.merge(found: [other], known: [old], selected: old, castID: { ids[$0] })
+        #expect(r.selected == old)
+    }
+
+    @Test func theCardDecidesFirst() {
+        let cards = ["192.0.2.5": "aa:bb:cc:00:11:22", "192.0.2.7": "aa:bb:cc:00:11:22"]
+        let ids = ["192.0.2.5": "0a1b2c3d4e5f60718293a4b5c6d7e8f9", "192.0.2.7": "ffffffffffffffffffffffffffffffff"]
+        let r = DeviceMemory.merge(found: [it], known: [old], selected: old,
+                                   mac: { cards[$0] }, castID: { ids[$0] })
+        #expect(r.selected == it)
+    }
+
+    @Test func idsAreReadAsTheyComeAndBadOnesDropped() {
+        #expect(CastIDBrowse.normalized("0A1B2C3D-4E5F-6071-8293-A4B5C6D7E8F9") == "0a1b2c3d4e5f60718293a4b5c6d7e8f9")
+        #expect(CastIDBrowse.normalized("") == nil)
+        #expect(CastIDBrowse.normalized("Living room") == nil)
+        #expect(CastIDBrowse.normalized(nil) == nil)
+    }
+
+    @Test func theBookKeepsOneAddressPerID() {
+        let d = UserDefaults(suiteName: "castid-\(UUID().uuidString)")!
+        let book = CastIDBook(defaults: d)
+        book.learn(["192.0.2.5": "a1b2c3d4e5f6", "192.0.2.6": "b1b2c3d4e5f6"])
+        book.learn(["192.0.2.7": "a1b2c3d4e5f6"])                 // the first TV moved
+        #expect(book.id(for: "192.0.2.5") == nil)
+        #expect(book.id(for: "192.0.2.7") == "a1b2c3d4e5f6")
+        #expect(book.id(for: "192.0.2.6") == "b1b2c3d4e5f6")
+    }
+}
