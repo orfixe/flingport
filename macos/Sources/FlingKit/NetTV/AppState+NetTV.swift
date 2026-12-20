@@ -81,8 +81,8 @@ public extension AppState {
     /// "Add TV by IP…" (desktop `add_device_ip`): a Samsung, or an LG / Roku / Philips / Panasonic /
     /// Kodi / Fire TV / DLNA renderer answering at this address, is added and selected. nil when added, else the line to show.
     func addTV(ip raw: String) async -> String? {
-        let ip = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard Self.isIPv4(ip) else { return NetTVText.notAnIP }
+        let parsed = Self.parseTVAddress(raw, own: TVReachability.localIPv4())
+        guard let ip = parsed.ip else { return parsed.why }
         if let tv = await samsung?.add(ip: ip) {
             devices.removeAll { $0.ip == tv.ip }
             devices.append(tv.device)
@@ -91,6 +91,20 @@ public extension AppState {
         }
         if await addNetTV(ip: ip) { return nil }
         return NetTVText.nothingAt(ip)
+    }
+
+    /// A TV's address as typed by hand (PC parse_ip): spaces go, a comma (a Russian keyboard's
+    /// number pad) counts as a dot, leading zeros go ("192.168.001.010" is .10). 0.x, 127.x,
+    /// multicast, .0 / .255 and this Mac's own address are refused with the reason.
+    nonisolated static func parseTVAddress(_ raw: String, own: [String] = []) -> (ip: String?, why: String?) {
+        let t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: " ", with: "")
+        guard isIPv4(t) else { return (nil, NetTVText.notAnIP) }
+        let n = t.split(separator: ".").map { Int($0)! }
+        if n[0] == 0 || n[0] == 127 || n[0] >= 224 || n[3] == 0 || n[3] == 255 { return (nil, NetTVText.noSuchTVAddress) }
+        let ip = n.map(String.init).joined(separator: ".")
+        if own.contains(ip) { return (nil, NetTVText.ownAddress) }
+        return (ip, nil)
     }
 
     /// Four numbers 0–255 with dots (IPv4 only, as on the PC).
