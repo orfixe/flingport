@@ -10,6 +10,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added
+- macOS: Settings → Shortcuts → "The Mac's media and volume keys control the TV", off out of the box. Play/pause, previous, next, volume and mute then go to the chosen TV instead of the Mac; held volume keys repeat. With no TV chosen, or with ⌘ ⌥ ⌃ or ⇧ held, the keys work on the Mac as before. Needs Privacy & Security › Accessibility (the same grant as ⌘⇧C); granted later, it works without a relaunch.
+
 ### Changed
 - macOS: typing on the TV with your eyes on the TV, as on the PC. With the remote paired, the panel's typing field opens by itself when a text field opens on the TV, with the TV's text in it, and every letter goes to the TV as it is typed, into the TV's own keyboard (Gboard stays). Text typed on the TV shows in the field; the field goes when the TV's keyboard goes and comes back when it shows again; Esc closes it for that field; ↑ and ↓ are the TV's arrows. The remote connects when the panel opens, so the TV can say a field opened before any key is pressed. Held ⌫ deletes on the TV as it goes. A password the TV sends as text is shown; dots in its place are not taken.
 - macOS: Settings show their sections in a list on the left, in a wider window: seven tabs no longer fitted in a row, in Russian above all.

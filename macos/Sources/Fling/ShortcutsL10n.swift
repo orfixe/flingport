@@ -21,6 +21,13 @@ enum ShortcutsRU {
             "{c} is taken: {who}.": "{c} уже занято: {who}.",
             "{c} is already set for “{a}”.": "{c} уже назначено на «{a}».",
             "Scene: ": "Сцена: ",
+            "The Mac's media and volume keys control the TV": "Медиаклавиши и громкость Мака управляют телевизором",
+            "Play/pause, previous, next, volume and mute go to the chosen TV instead of the Mac. With no TV chosen, or with ⌘ ⌥ ⌃ or ⇧ held, they work on the Mac as before.":
+                "Пауза, предыдущее, следующее, громкость и «без звука» уходят на выбранный телевизор, а не на Мак. Если телевизор не выбран или зажата ⌘ ⌥ ⌃ или ⇧, клавиши работают на Маке как обычно.",
+            "Needs Accessibility access to take the keys from the Mac.": "Чтобы забирать клавиши у Мака, нужен «Универсальный доступ».",
+            "Allow…": "Разрешить…",
+            "macOS did not let Flingport take the keys. Switch the setting off and on again.":
+                "macOS не дала Flingport забрать клавиши. Выключите и снова включите настройку.",
             "Find TVs": "Найти ТВ",
             "Flingport: cast the current tab": "Flingport: отправить текущую вкладку",
             "macOS: screenshot": "macOS: снимок экрана",
