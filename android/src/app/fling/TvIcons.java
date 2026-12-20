@@ -181,11 +181,7 @@ final class TvIcons {
         if (!allowed(c)) throw new java.io.IOException("the TV helper is off");
         byte[] dex = asset(c);
         try (AdbLink link = AdbLink.open(adb, host, 5555)) {
-            if (!CHECKED.contains(host)) {                         // once per run and TV: then it is known good
-                String have = "";
-                try { have = link.shell("sha256sum " + DEVICE_PATH + " 2>/dev/null", 5000).trim(); } catch (Exception ignored) {}
-                if (!have.startsWith(sha256(dex))) link.push(dex, DEVICE_PATH, 0100644);
-            }
+            if (!CHECKED.contains(host)) push(link, dex);          // once per run and TV: then it is known good
             String out = link.shell("CLASSPATH=" + DEVICE_PATH + " app_process / app.fling.tv.Icons " + args, timeoutMs);
             if (CHECKED.contains(host) && (out.contains("ClassNotFoundException") || out.contains("inaccessible or not found"))) {
                 link.push(dex, DEVICE_PATH, 0100644);              // the file went away meanwhile: again
@@ -197,6 +193,21 @@ final class TvIcons {
     }
 
     private static final java.util.Set<String> CHECKED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private static void push(AdbLink link, byte[] dex) throws Exception {
+        String have = "";
+        try { have = link.shell("sha256sum " + DEVICE_PATH + " 2>/dev/null", 5000).trim(); } catch (Exception ignored) {}
+        if (!have.startsWith(sha256(dex))) link.push(dex, DEVICE_PATH, 0100644);
+    }
+
+    /** The shell command that runs another of the helper's programs (Speaker, …) over this link,
+     *  after putting the helper on the TV when it holds another version. `args`: checked by the caller. */
+    static String helper(Context c, AdbLink link, String host, String cls, String args) throws Exception {
+        if (!allowed(c)) throw new java.io.IOException(L.t("Помощник Flingport на ТВ выключен."));
+        push(link, asset(c));                                      // always: a file from an older Flingport has no Speaker
+        CHECKED.add(host);
+        return "CLASSPATH=" + DEVICE_PATH + " app_process / app.fling.tv." + cls + " " + args;
+    }
 
     /** "pkg TAB label TAB png" lines → files and names; the packages that came with an icon. */
     private static List<String> save(Context c, String out, List<String> only) throws Exception {
