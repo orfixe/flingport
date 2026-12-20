@@ -61,7 +61,7 @@ public class CastService extends Service implements Cast.Listener {
      *  session that tells nothing about itself (YouTube started on the TV) is shown as this app. */
     static volatile String tvApp;
     /** Debug builds only: one made-up status for layout work, no TV
-     *  (`am start-foreground-service -n app.fling/.CastService -a app.fling.DEMO --es title … --es sub … --es app … --ez stuck true`). */
+     *  (`am start-foreground-service -n app.fling.debug/app.fling.CastService -a app.fling.DEMO --es title … --es sub … --es app … --ez stuck true`). */
     private static final String ACTION_DEMO = "app.fling.DEMO";
     private boolean demo;
 

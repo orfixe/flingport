@@ -117,6 +117,11 @@ android {
     buildTypes {
         getByName("debug") {
             signingConfig = signingConfigs.getByName("legacy")
+            // beside the release app on one phone: its own package, data and launcher label
+            // (debug/res: "Flingport debug"). Release keeps applicationId "app.fling" untouched.
+            applicationIdSuffix = ".debug"
+            // no self-update: the release APK is another package and would not install over it
+            buildConfigField("boolean", "SELF_UPDATE", "false")
         }
         getByName("release") {
             isMinifyEnabled = true
@@ -132,6 +137,9 @@ android {
             java.setSrcDirs(listOf("src"))
             res.setSrcDirs(listOf("res"))
             assets.setSrcDirs(listOf("assets"))     // tv-icons.dex (tvtool/build.sh)
+        }
+        getByName("debug") {
+            res.setSrcDirs(listOf("debug/res"))         // app_name "Flingport debug"
         }
         getByName("github") {
             manifest.srcFile("flavors/github/AndroidManifest.xml")

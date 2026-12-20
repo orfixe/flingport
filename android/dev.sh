@@ -8,11 +8,11 @@ cd "$(dirname "$0")"
 export ANDROID_HOME="${ANDROID_HOME:-$LOCALAPPDATA/Android/Sdk}"
 export JAVA_HOME="${JAVA_HOME:-$LOCALAPPDATA/Android/jdk-17.0.21.1+2}"
 ADB="$ANDROID_HOME/platform-tools/adb"
-PKG=app.fling
+PKG=app.fling.debug      # debug builds install beside the release app (applicationIdSuffix ".debug")
 
 ./gradlew -q assembleGithubDebug
 "$ADB" install -r build/outputs/apk/github/debug/fling-android-github-debug.apk
-"$ADB" shell am start -n "$PKG/.MainActivity"
+"$ADB" shell am start -n "$PKG/app.fling.MainActivity"
 
 if [ "${1:-}" = --logs ]; then
     for _ in 1 2 3 4 5 6 7 8 9 10; do

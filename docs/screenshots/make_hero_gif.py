@@ -143,15 +143,18 @@ def phone_prefs(theme, amoled, accent, pad):
 _icons_pushed = False
 
 
+PKG = "app.fling.debug"   # the debug build (applicationIdSuffix ".debug"): demo mode is debug-only
+
+
 def shoot_phone(theme, amoled, accent, pad, out):
     global _icons_pushed
     have, prefs = phone_prefs(theme, amoled, accent, pad)
-    adb("shell", "am", "force-stop", "app.fling")
+    adb("shell", "am", "force-stop", PKG)
     if not _icons_pushed:
-        adb("shell", "run-as", "app.fling", "mkdir", "-p", "files/tv-icons")
+        adb("shell", "run-as", PKG, "mkdir", "-p", "files/tv-icons")
         for p in have:
             adb("push", os.path.join(ICONS, p + ".png"), f"/data/local/tmp/{p}.png")
-            adb("shell", f"run-as app.fling cp /data/local/tmp/{p}.png files/tv-icons/{p}.png")
+            adb("shell", f"run-as {PKG} cp /data/local/tmp/{p}.png files/tv-icons/{p}.png")
         _icons_pushed = True
     with tempfile.TemporaryDirectory() as tmp:
         for name, text in prefs.items():
@@ -159,8 +162,8 @@ def shoot_phone(theme, amoled, accent, pad, out):
             with open(f, "w", encoding="utf-8") as fh:
                 fh.write(text)
             adb("push", f, f"/data/local/tmp/{name}.xml")
-            adb("shell", f"run-as app.fling cp /data/local/tmp/{name}.xml shared_prefs/{name}.xml")
-    adb("shell", "am", "start", "-n", "app.fling/.MainActivity", "--ez", "demo", "true")
+            adb("shell", f"run-as {PKG} cp /data/local/tmp/{name}.xml shared_prefs/{name}.xml")
+    adb("shell", "am", "start", "-n", f"{PKG}/app.fling.MainActivity", "--ez", "demo", "true")
     time.sleep(4)
     with open(out, "wb") as f:
         f.write(adb("exec-out", "screencap", "-p"))
