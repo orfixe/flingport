@@ -47,6 +47,7 @@ class WaitLoginQuiet(unittest.TestCase):
         c = Clock()
         self.assertEqual(P.wait_login_quiet(least=15, most=120, load=loads(c, [], None), clock=c), 15)
 
+    @unittest.skipIf(sys.platform == "darwin", "no processor counters on macOS: the login start is Windows / Linux")
     def test_cpu_load_reads(self):
         v = P.cpu_load(0.2)
         self.assertIsNotNone(v)
