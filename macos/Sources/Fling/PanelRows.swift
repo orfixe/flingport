@@ -367,6 +367,44 @@ struct DeviceFooter: View {
 
 /// Shown whenever more than one supported browser is installed, running or
 /// not, so a browser with no windows open stays reachable.
+/// Port: what plays from the cast, as three keys in the remote's look instead of three menu lines:
+/// back 30 s, play / pause (the accented one), forward 30 s. The keyboard shortcuts are in the tooltips.
+struct CastTransport: View {
+    @ObservedObject var state: AppState
+    @State private var hover: Int?
+
+    var body: some View {
+        // once paired, plain arrows move on the TV and seeking is ⇧← / ⇧→
+        let back = state.tvPaired ? "⇧←" : "←", fwd = state.tvPaired ? "⇧→" : "→"
+        HStack(spacing: 14) {
+            key(0, "gobackward.\(AppState.seekStep)", tr("Back \(AppState.seekStep)s") + "  " + back, size: 38) {
+                await state.seek(by: -AppState.seekStep)
+            }
+            key(1, state.status.isPlaying ? "pause.fill" : "play.fill",
+                tr(state.status.isPlaying ? "Pause" : "Play") + "  Space", size: 46, accented: true) {
+                await state.togglePlayPause()
+            }
+            key(2, "goforward.\(AppState.seekStep)", tr("Forward \(AppState.seekStep)s") + "  " + fwd, size: 38) {
+                await state.seek(by: AppState.seekStep)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 6)
+    }
+
+    private func key(_ id: Int, _ symbol: String, _ tip: String, size: CGFloat, accented: Bool = false,
+                     _ action: @escaping @MainActor () async -> Void) -> some View {
+        Button { Task { await action() } } label: {
+            Image(systemName: symbol).font(.system(size: size * 0.38, weight: .semibold))
+                .modifier(KeyFace(accented: accented, hovering: hover == id, width: size, height: size))
+        }
+        .buttonStyle(KeyPressStyle())
+        .onHover { hover = $0 ? id : (hover == id ? nil : hover) }
+        .help(tip)
+        .accessibilityLabel(tip)
+    }
+}
+
 /// Port: the browser has no page open — one quiet line, with the browser to read as a small menu
 /// (instead of "No page open" three times, a disabled Cast button and a full-width switch).
 struct NoPageRow: View {
