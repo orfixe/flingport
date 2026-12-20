@@ -86,6 +86,46 @@ struct KeyLookTests {
         #expect(KeyLook.pressed.fill == .accent && KeyLook.pressed.ink == .onAccent)
     }
 
+    /// Raised, Glass and High contrast (desktop fling_app.key_colors).
+    @Test func newLooks() {
+        let soft = KeyLook(style: .soft)
+        #expect(soft.paint(accented: false) == .init(fill: .raised, ink: .normal, line: .none, hover: .lift, effect: .raised))
+        #expect(soft.paint(accented: true).fill == .accentSoft && soft.paint(accented: true).effect == .raised)
+        // the pad is one raised piece with flat arrows on it
+        #expect(soft.paint(accented: false, ringArrow: true).fill == .clear)
+        #expect(soft.paint(accented: false, ringArrow: true).effect == .flat)
+        #expect(soft.ring == .init(fill: .raised, line: .none, lineWidth: 0, effect: .raised))
+
+        let glass = KeyLook(style: .glass)
+        #expect(glass.paint(accented: false) == .init(fill: .glass, ink: .normal, line: .glass, hover: .glassLight, effect: .glass))
+        #expect(glass.paint(accented: true).fill == .accentGlass && glass.paint(accented: true).line == .accentGlass)
+        #expect(glass.ring?.effect == .glass)
+
+        let contrast = KeyLook(style: .contrast)
+        #expect(contrast.paint(accented: false) == .init(fill: .window, ink: .normal, line: .firm, hover: .contrast))
+        #expect(contrast.paint(accented: false).lineWidth(accented: false) == 2)
+        #expect(contrast.paint(accented: true) == .init(fill: .ink, ink: .window, line: .none, hover: .inkSoft))
+        #expect(contrast.paint(accented: false, ringArrow: true).line == .none)
+        #expect(contrast.ring == .init(fill: .clear, line: .firm, lineWidth: 2, effect: .flat))
+        // pressed: the text colour, OK still the accent
+        #expect(contrast.pressedPaint(accented: false).fill == .ink && contrast.pressedPaint(accented: false).ink == .window)
+        #expect(contrast.pressedPaint(accented: true) == KeyLook.pressed)
+        #expect(soft.pressedPaint(accented: false) == KeyLook.pressed)
+
+        #expect(KeyLook(style: .ghost).ring == nil)
+        #expect(KeyLook(style: .outline).ring?.line == .subtle)
+        #expect(KeyLook(style: .tonal).paint(accented: false).effect == .flat)
+        #expect(KeyLook(style: .tonal).paint(accented: false).lineWidth(accented: false) == 1.25)
+    }
+
+    @Test func newLooksAreStored() {
+        let d = UserDefaults(suiteName: "PanelLookTests-new-\(UUID().uuidString)")!
+        for style in [KeyStyle.soft, .glass, .contrast] {
+            KeyLook(style: style, shape: .squircle).save(d)
+            #expect(KeyLook.load(d) == KeyLook(style: style, shape: .squircle))
+        }
+    }
+
     @Test func shapes() {
         #expect(KeyLook(shape: .round).cornerRadius(width: 30, height: 30) == 15)
         #expect(KeyLook(shape: .round).cornerRadius(width: 92, height: 28) == 14)    // a capsule
@@ -94,7 +134,7 @@ struct KeyLookTests {
         #expect(KeyLook.pressScale(pressed: true, reduceMotion: false) < 1)
         #expect(KeyLook.pressScale(pressed: true, reduceMotion: true) == 1)
         #expect(KeyLook.pressScale(pressed: false, reduceMotion: false) == 1)
-        #expect(KeyStyle.allCases.map(\.title) == ["Tonal", "Filled", "Outline", "No fill"])
+        #expect(KeyStyle.allCases.map(\.title) == ["Tonal", "Filled", "Outline", "No fill", "Raised", "Glass", "High contrast"])
         #expect(KeyShape.allCases.map(\.title) == ["Round", "Rounded", "Square"])
     }
 }
