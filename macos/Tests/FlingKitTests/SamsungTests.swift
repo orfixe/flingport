@@ -221,6 +221,29 @@ struct SamsungTests {
         #expect(failed, "state: \(remote.state)")
     }
 
+    /// The TV answers but its remote dropped: back with the saved token, at most once in 30 s,
+    /// never without a token (each try would put "Allow?" on the TV) (PC 42f394e).
+    @Test func remoteComesBackWithItsTokenWhenTheTVAnswers() async throws {
+        try await withDefaults { defaults in
+            let tokens = MemorySamsungTokens()
+            let remote = SamsungRemote(tokens: tokens, tlsPort: closedPort, plainPort: closedPort)
+            let hub = SamsungHub(remote: remote, defaults: defaults, discover: { .init(tvs: [], dlna: [:]) },
+                                 probe: { _ in nil })
+            let tv = SamsungTV(ip: "127.0.0.1", name: "Sim", model: "", mac: "")
+            remote.connect(tv)
+            let failed = await until { remote.state == .error }
+            #expect(failed, "state: \(remote.state)")
+            let t0 = Date()
+            #expect(!hub.linkUpAgain(now: t0), "no token: the TV would ask Allow? again")
+            tokens.setToken("tok", for: tv.tokenKey)
+            #expect(hub.linkUpAgain(now: t0))
+            _ = await until { remote.state == .error }
+            #expect(!hub.linkUpAgain(now: t0.addingTimeInterval(10)), "at most once in 30 s")
+            #expect(hub.linkUpAgain(now: t0.addingTimeInterval(31)))
+            remote.close()
+        }
+    }
+
     // MARK: - discovery and DLNA against the simulator
 
     @Test func ssdpDiscoveryFindsTheSimulatedTV() async throws {
