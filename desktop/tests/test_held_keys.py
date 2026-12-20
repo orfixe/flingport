@@ -103,6 +103,19 @@ class Held(Base):
         self.hub._on_net(r, "ready")
         self.assertEqual(got, [20])
 
+    def test_lg_play_pause_held_is_still_pause(self):
+        self.s.device = dict(LG)
+        r = self.hub.net["webos"]
+        got = []
+        r._button = lambda name: r.state == "ready" and (got.append(name) or True)
+        r.connect_to = lambda d: None
+        r.state = "off"
+        self.hub.key(85)                          # its two keys: the first press pauses
+        r.state = "ready"
+        self.hub._on_net(r, "ready")
+        self.hub.key(85)
+        self.assertEqual(got, ["PAUSE", "PLAY"])
+
 
 if __name__ == "__main__":
     unittest.main()
