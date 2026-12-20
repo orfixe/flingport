@@ -485,15 +485,19 @@ def identify(ip: str, hints: str = "", location: str = "") -> dict | None:
             atv = _open(ip, 6466)
         return atv
 
-    try:
+    def roku():
         if _open(ip, 8060) and not android_tv():
             i = roku_info(http("GET", f"http://{ip}:8060/query/device-info", timeout=2.5).decode("utf-8", "replace"))
             if i:
                 return dict(i, ip=ip, kind="roku")
+
+    def viera():
         if _open(ip, 55000):
             i = viera_info(http("GET", f"http://{ip}:55000/nrc/ddd.xml", timeout=2.5).decode("utf-8", "replace"))
             if i:
                 return dict(i, ip=ip, kind="viera")
+
+    def webos():
         if (_open(ip, 3001) or _open(ip, 3000)) and not android_tv() and not _open(ip, 5555):
             xml = ""
             if location.startswith("http://"):
@@ -509,9 +513,13 @@ def identify(ip: str, hints: str = "", location: str = "") -> dict | None:
                     name = _tag(xml, "friendlyName") or name
                     model = ("LG " + (_tag(xml, "modelNumber") or _tag(xml, "modelName"))).strip()
                 return {"ip": ip, "name": name, "model": model, "kind": "webos"}
+
+    def kodi():
         k = kodi_identify(ip)
         if k and not android_tv():
             return k
+
+    def philips():
         if _open(ip, 1925) and not android_tv():
             for path in PHILIPS_SYSTEM:
                 try:
@@ -526,10 +534,21 @@ def identify(ip: str, hints: str = "", location: str = "") -> dict | None:
                     except Exception:
                         pass
                     return dict(i, ip=ip, kind="philips")
+
+    def dlna():
         if not android_tv() and _not_cast(ip):
             return dlna_identify(ip, location)
-    except Exception:
-        pass
+
+    # each kind is asked on its own: one that fails (a port open for something else, an HTTP
+    # answer that isn't what was expected, a time-out) used to end the whole check, and a
+    # Philips, a Kodi or a DLNA player behind it was never asked
+    for ask in (roku, viera, webos, kodi, philips, dlna):
+        try:
+            got = ask()
+        except Exception:
+            continue
+        if got:
+            return got
     return None
 
 
