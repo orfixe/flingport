@@ -278,7 +278,10 @@ class Mini(QWidget):
         F.set_tip_verbatim(self.site, host)
         self.site.setVisible(bool(host))
         self.can.setText("можно попробовать" if kind == "maybe" else "можно отправить")
-        self.can.setStyleSheet(f"color:{F.Theme.css(T.fg_a(0.7) if kind == 'maybe' else T.green)};background:transparent")
+        # The bright status dot colour is too pale for small text on a light panel.
+        ready = T.green if T.dark else T.green.darker(205)
+        ink = T.fg_a(0.7) if kind == "maybe" else ready
+        self.can.setStyleSheet(f"color:{F.Theme.css(ink)};background:transparent")
         self.can.setVisible(reason is None)
         self.why.setText(reason or "")
         self.why.setVisible(reason is not None)
