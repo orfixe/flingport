@@ -8,6 +8,9 @@ import FlingKit
 /// Run it through docs/screenshots/shoot_mac.sh: that gives it its own settings domain, the
 /// language (`-lang ru|en`) and the theme (`FLING_SHOT_THEME=dark|light`).
 enum ShotHarness {
+    /// The remote starts with its type field open (FLING_SHOT_TYPE, checking its look). False in the app.
+    @MainActor static var typeFieldOpen = false
+
     @MainActor
     static func run(into folder: String) {
         let app = NSApplication.shared
@@ -16,6 +19,7 @@ enum ShotHarness {
         app.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
         let suffix = (Lang.isRussian ? "ru" : "en") + (dark ? "" : "-light")
         let ru = Lang.isRussian
+        typeFieldOpen = ProcessInfo.processInfo.environment["FLING_SHOT_TYPE"] != nil
 
         // port: the first run only where asked for (FLING_SHOT_FIRSTRUN=welcome|tv|pair|tour0|tour1|tour2)
         FirstRunCenter.shared.step = {
