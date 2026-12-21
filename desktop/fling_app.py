@@ -3970,6 +3970,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Перезапустить видео", "Restart the video"), ("Подключаюсь к экрану ТВ…", "Connecting to the TV screen…"),
     ("Экран ТВ не появился.", "The TV screen didn't appear."),
     ("Экран ТВ закрыт.", "The TV screen is closed."),
+    ("Диагностика LIVE есть только в Flingport для Windows.", "LIVE diagnostics is only in Flingport for Windows."),
     ("Экран ТВ уже открыт в своём окне.", "The TV screen is already open in its own window."),
     ("Питание", "Power"), ("Тише", "Volume down"), ("Громче", "Volume up"),
     ("Закрыть  (Esc)", "Close  (Esc)"), ("Меньше", "Smaller"), ("Больше", "Larger"),
@@ -14490,7 +14491,9 @@ def main():
             R.controller(state).set_sleep(int(arg) if arg.isdigit() else None)
         elif c == "live-diagnose":                         # `fling live-diagnose`: LIVE diagnostics now
             w = getattr(state, "_live", None)
-            if w is not None and w.isVisible():
+            if not P.IS_WIN:                               # it measures LiveWindow's picture
+                notify_send("Диагностика LIVE есть только в Flingport для Windows.")
+            elif w is not None and w.isVisible():
                 w._diagnose()
         elif c in ("tv-on", "tv-off"):
             (R.controller(state).tv_on if c == "tv-on" else R.controller(state).tv_off)()
