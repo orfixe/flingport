@@ -55,6 +55,8 @@ final class SamsungLink implements TvLink {
     @Override public void forget(String host) { sam.forget(host); }
     @Override public void connect(String host) { sam.connect(host); }
     @Override public void disconnect() { sam.disconnect(); }
+    @Override public boolean asks() { return true; }
+    @Override public void ask(String host) { sam.ask(host); }
     @Override public void key(String host, int code) {
         sam.key(host, code);
         if (code == Atv.VOL_UP || code == Atv.VOL_DOWN || code == Atv.MUTE) volAt = SystemClock.elapsedRealtime() - VOL_FRESH + 500;

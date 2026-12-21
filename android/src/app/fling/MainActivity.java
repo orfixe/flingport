@@ -5133,7 +5133,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private int firstUnfinished() {
         if (host == null || ir.handles(host)) return SETUP_TV;
         TvLink k = own();
-        if (k != null) return k.asks() && !k.allowed(host) ? SETUP_PAIR : SETUP_TV;   // Samsung: its own remote, nothing to set up
+        if (k != null) return k.asks() && !letIn(k) ? SETUP_PAIR : SETUP_TV;
         if (!paired()) return SETUP_PAIR;
         if (!adbOk()) return SETUP_ADB;
         return SETUP_TV;
@@ -5176,6 +5176,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         n.setSingleLine(true);
         n.setEllipsize(TextUtils.TruncateAt.END);
         t.addView(n);
+    /** The TV has allowed this phone. Some Samsungs let it in without asking and give no token: "ready" tells. */
+    private boolean letIn(TvLink k) { return k.allowed(host) || isSamsung() && samState.equals("ready"); }
+
         TextView sub = ui.text(model != null && !model.equals(name) ? model + " · " + host : host, 12, ui.fgA(0.55f), false);
         sub.setSingleLine(true);
         sub.setEllipsize(TextUtils.TruncateAt.END);
@@ -5399,7 +5402,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     break;
                 case PAIR: {
                     TvLink k = own();
-                    if (k != null && k.asks()) {                     // a TV that asks on its own screen (LG): no code
+                    if (k != null && k.asks()) {                     // a TV that asks on its own screen (LG, Samsung): no code
                         codeTv.setVisibility(View.GONE);
                         artIcon.setVisibility(View.VISIBLE);
                         artIcon.setImageDrawable(new Ui.Glyph("tv_play", ui.accent, 1.6f));
@@ -5515,7 +5518,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     artIcon.setImageResource(R.drawable.ic_fling_logo);
                     title.setText(L.t("Всё готово"));
                     TvLink ownK = own();
-                    boolean all = host != null && (isSamsung() || ownK != null && ownK.allowed(host) || paired() && adbOk());
+                    boolean all = host != null && (ownK != null ? letIn(ownK) : paired() && adbOk());
                     body.setText(all ? "" : L.t("Остальное — потом: Настройки → «Первые шаги»."));
                     String key = host + "|" + paired() + "|" + adbOk();
                     if (!key.equals(tvCard.getTag())) {             // the TV card, as in the TV list
@@ -5550,7 +5553,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             if (step[0] == ADB && helperAsking())
                 prefs.edit().putString("tv_helper", "no").apply();   // tiles by name, no icons
             TvLink k = own();
-            if (step[0] == PAIR && k != null && k.asks()) step[0] = DONE;   // LG: no ADB steps
+            if (step[0] == PAIR && k != null && k.asks()) step[0] = DONE;   // no ADB steps there
             else step[0]++;
             render[0].run();
         });
@@ -5563,12 +5566,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 TvLink k = own();
                 boolean asks = k != null && k.asks();
                 boolean done = s == TV ? tvPicked && host != null
-                        : s == PAIR && asks ? k.allowed(host) && samState.equals("ready")
+                        : s == PAIR && asks ? letIn(k) && samState.equals("ready")
                         : s == PAIR ? paired()
                         : s == ADB && adbOk() && (helper.equals("no")
                             || helper.equals("yes") && (helperReady() || helperAt[0] > 0 && now - helperAt[0] > 15000));
-                if (done) step[0] = s == TV && k != null && !asks ? DONE   // Samsung: its own remote
-                        : s == PAIR && asks ? DONE : s + 1;                         // LG: allowed on the TV, no ADB
+                if (done) step[0] = s == TV && k != null && (!asks || isSamsung() && k.allowed(host)) ? DONE   // nothing to allow, or allowed before
+                        : s == PAIR && asks ? DONE : s + 1;                         // allowed on the TV, no ADB
                 render[0].run();                                    // every second: the countdown, the TV's answers
                 main.postDelayed(this, 1000);
             }
