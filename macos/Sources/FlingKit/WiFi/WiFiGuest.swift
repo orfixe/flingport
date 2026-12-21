@@ -10,6 +10,7 @@
 import CoreImage
 import CoreWLAN
 import Foundation
+import Security
 
 /// The kind of network, as a Wi-Fi QR code names it ("T:" field).
 public enum WiFiSecurity: String, Sendable, Equatable {
@@ -142,21 +143,74 @@ public enum WiFiSaved {
     }
 }
 
-/// The provider for "wifi.networks" and "wifi.card" (WidgetBridge).
+/// Port: the passwords the person has let Flingport read once, kept so macOS doesn't ask for the Mac's
+/// password each time the code is shown. Only networks whose code was shown; "Forget" removes one.
+public protocol WiFiGuestKeep: Sendable {
+    func password(_ ssid: String) -> String?
+    func set(_ password: String, for ssid: String)
+    func remove(_ ssid: String)
+    /// The networks that have one. Reads no password, so macOS asks nothing.
+    func names() -> [String]
+}
+
+/// The login Keychain ("Flingport · Wi-Fi for guests" in Keychain Access), as KeychainKodiLogins.
+public struct KeychainWiFiGuestKeep: WiFiGuestKeep {
+    static let service = "Flingport · Wi-Fi for guests"
+    public init() {}
+
+    private func query(_ ssid: String?) -> [String: Any] {
+        var q: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: Self.service]
+        if let ssid { q[kSecAttrAccount as String] = ssid }
+        return q
+    }
+
+    public func password(_ ssid: String) -> String? {
+        var q = query(ssid)
+        q[kSecReturnData as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitOne
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let data = out as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+
+    public func set(_ password: String, for ssid: String) {
+        remove(ssid)
+        var q = query(ssid)
+        q[kSecValueData as String] = Data(password.utf8)
+        SecItemAdd(q as CFDictionary, nil)
+    }
+
+    public func remove(_ ssid: String) { SecItemDelete(query(ssid) as CFDictionary) }
+
+    public func names() -> [String] {
+        var q = query(nil)
+        q[kSecReturnAttributes as String] = true
+        q[kSecMatchLimit as String] = kSecMatchLimitAll
+        var out: CFTypeRef?
+        guard SecItemCopyMatching(q as CFDictionary, &out) == errSecSuccess, let items = out as? [[String: Any]] else { return [] }
+        return items.compactMap { $0[kSecAttrAccount as String] as? String }
+    }
+}
+
+/// The provider for "wifi.networks", "wifi.card" and "wifi.forget" (WidgetBridge).
 public final class WiFiGuestProvider: WidgetProvider {
     public var widgetEvent: ((Any) -> Void)?
     /// Runs a tool: (path, arguments) → (exit status, standard output, standard error).
     public typealias Run = @Sendable (String, [String]) async -> (Int32, String, String)
     private let run: Run
     private let kind: @Sendable (String) -> WiFiSavedKind?
+    /// nil: nothing is kept, macOS asks every time (tests; the app passes the Keychain).
+    private let keep: WiFiGuestKeep?
     /// macOS is about to ask for the Mac's password (true) and has been answered (false): its
     /// window belongs to another program, and the panel must not close for it (WidgetGlue).
     public var asking: (@Sendable (Bool) -> Void)?
 
     public init(run: @escaping Run = WiFiGuestProvider.process,
-                kind: @escaping @Sendable (String) -> WiFiSavedKind? = WiFiSavedKind.ofThisMac) {
+                kind: @escaping @Sendable (String) -> WiFiSavedKind? = WiFiSavedKind.ofThisMac,
+                keep: WiFiGuestKeep? = nil) {
         self.run = run
         self.kind = kind
+        self.keep = keep
     }
 
     public func widgetsActive(_ active: Bool) {}
@@ -164,12 +218,20 @@ public final class WiFiGuestProvider: WidgetProvider {
     public func widgetCall(_ method: String, _ args: [String: Any]) async throws -> Any {
         switch method {
         case "networks":
-            return ["networks": try await networks()]
+            let all = try await networks()
+            let kept = keep?.names() ?? []
+            return ["networks": all, "kept": all.filter(kept.contains)]
         case "card":
             guard let ssid = args["ssid"] as? String, !ssid.isEmpty, ssid.utf8.count <= 32 else {
                 throw WidgetError(WidgetBridge.Refusal.args)
             }
-            return try await card(ssid: ssid, hidden: args["hidden"] as? Bool ?? false)
+            return try await card(ssid: ssid, hidden: args["hidden"] as? Bool ?? false, fresh: args["fresh"] as? Bool ?? false)
+        case "forget":
+            guard let ssid = args["ssid"] as? String, !ssid.isEmpty, ssid.utf8.count <= 32 else {
+                throw WidgetError(WidgetBridge.Refusal.args)
+            }
+            keep?.remove(ssid)
+            return ["ok": true]
         default:
             throw WidgetError(WidgetBridge.Refusal.method)
         }
@@ -184,13 +246,23 @@ public final class WiFiGuestProvider: WidgetProvider {
     }
 
     /// Asks macOS for the password (it shows its own dialog), then the card's fields.
-    func card(ssid: String, hidden: Bool) async throws -> [String: Any] {
+    /// A password read before is kept (`WiFiGuestKeep`) and macOS isn't asked again; `fresh`: ask anyway
+    /// (the network's password was changed).
+    func card(ssid: String, hidden: Bool, fresh: Bool = false) async throws -> [String: Any] {
         // only a network this Mac has saved: no reading of other keychain items by name
         guard try await networks().contains(ssid) else { throw WidgetError(WidgetBridge.Refusal.args) }
         let saved = kind(ssid)
         if saved == .enterprise { throw WidgetError("enterprise") }
         var password: String?
-        if saved != .open {                             // an open network has nothing to ask for
+        var kept = false
+        if saved != .open, !fresh, let keep {
+            // the Keychain may ask to let this Flingport in (after an update): its window, like macOS's
+            asking?(true)
+            password = keep.password(ssid)
+            asking?(false)
+            kept = password != nil
+        }
+        if saved != .open, !kept {                      // an open network has nothing to ask for
             asking?(true)
             // -g, not -w: see WiFiSaved.password. The password comes on standard error.
             let (status, _, err) = await run("/usr/bin/security",
@@ -201,6 +273,7 @@ public final class WiFiGuestProvider: WidgetProvider {
             case 0:
                 guard let p = WiFiSaved.password(err) else { throw WidgetError("failed") }
                 password = p
+                if !p.isEmpty { keep?.set(p, for: ssid); kept = keep != nil }
             case 44:                                    // errSecItemNotFound: nothing saved
                 password = nil
             case 128:                                   // errSecUserCanceled; its text is in the Mac's language
@@ -225,7 +298,7 @@ public final class WiFiGuestProvider: WidgetProvider {
         }
         let text = WiFiQR.text(ssid: ssid, password: password, security: security, hidden: hidden)
         return ["ssid": ssid, "security": security.rawValue, "hidden": hidden,
-                "password": password ?? NSNull(), "qr": WiFiQR.png(text) ?? NSNull()]
+                "password": password ?? NSNull(), "qr": WiFiQR.png(text) ?? NSNull(), "kept": kept]
     }
 
     public static let process: Run = { path, args in

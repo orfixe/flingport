@@ -101,6 +101,63 @@ struct WiFiGuestTests {
         #expect(wep?["security"] as? String == "WEP")
     }
 
+    private final class Kept: WiFiGuestKeep, @unchecked Sendable {
+        let all = Locked<[String: String]>([:])
+        func password(_ ssid: String) -> String? { all.get()[ssid] }
+        func set(_ password: String, for ssid: String) { all.mutate { $0[ssid] = password } }
+        func remove(_ ssid: String) { all.mutate { $0[ssid] = nil } }
+        func names() -> [String] { Array(all.get().keys) }
+    }
+
+    /// macOS is asked for the Mac's password once a network: then the password is kept, until
+    /// "Forget", and asked for again only when told the network's password changed.
+    @Test func aPasswordReadOnceIsKept() async throws {
+        let asked = Locked(0), now = Locked("first-pass")
+        let kept = Kept()
+        let p = WiFiGuestProvider(run: { path, args in
+            if path.hasSuffix("networksetup") {
+                return args.first == "-listallhardwareports" ? (0, "Hardware Port: Wi-Fi\nDevice: en0\n", "")
+                                                              : (0, "Preferred networks on en0:\n\tHome\n\tCafe\n", "")
+            }
+            asked.mutate { $0 += 1 }
+            return (0, "", "password: \"\(now.get())\"\n")
+        }, kind: { _ in .personal }, keep: kept)
+        func card(_ args: [String: Any]) async throws -> [String: Any] { try #require(try await p.widgetCall("card", args) as? [String: Any]) }
+        func keptNow() async throws -> [String] { (try await p.widgetCall("networks", [:]) as? [String: Any])?["kept"] as? [String] ?? ["?"] }
+
+        #expect(try await keptNow() == [])
+        let first = try await card(["ssid": "Home"])
+        #expect(first["password"] as? String == "first-pass" && first["kept"] as? Bool == true && asked.get() == 1)
+        #expect(try await keptNow() == ["Home"])
+        let second = try await card(["ssid": "Home"])
+        #expect(second["password"] as? String == "first-pass" && asked.get() == 1, "not asked again")
+        _ = try await card(["ssid": "Cafe"])
+        #expect(asked.get() == 2, "another network is asked for itself")
+        now.mutate { $0 = "second-pass" }
+        #expect(try await card(["ssid": "Home"])["password"] as? String == "first-pass")
+        let fresh = try await card(["ssid": "Home", "fresh": true])
+        #expect(fresh["password"] as? String == "second-pass" && asked.get() == 3 && kept.password("Home") == "second-pass")
+        _ = try await p.widgetCall("forget", ["ssid": "Home"])
+        #expect(try await keptNow() == ["Cafe"])
+        _ = try await card(["ssid": "Home"])
+        #expect(asked.get() == 4, "forgotten: macOS asks again")
+        await #expect(throws: WidgetError.self) { _ = try await p.widgetCall("forget", ["ssid": ""]) }
+    }
+
+    /// A cancelled question keeps nothing; without a keep (as before) every card asks.
+    @Test func nothingIsKeptOfACancelledOrUnkeptRead() async throws {
+        let kept = Kept()
+        let cancelled = WiFiGuestProvider(run: { path, args in
+            if path.hasSuffix("networksetup") {
+                return args.first == "-listallhardwareports" ? (0, "Hardware Port: Wi-Fi\nDevice: en0\n", "") : (0, "Preferred networks on en0:\n\tHome\n", "")
+            }
+            return (128, "", "")
+        }, kind: { _ in .personal }, keep: kept)
+        #expect(await said(cancelled) == "cancelled" && kept.names().isEmpty)
+        let plain = try await provider(password: (0, "", "password: \"x-pass-1\"\n")).widgetCall("card", ["ssid": "Home"]) as? [String: Any]
+        #expect(plain?["kept"] as? Bool == false)
+    }
+
     @Test func onlySavedNetworksAndCancelIsSaid() async {
         await #expect(throws: WidgetError.self) {
             _ = try await self.provider(password: (0, "", "password: \"x\"\n")).widgetCall("card", ["ssid": "Someone else's"])
