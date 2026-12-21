@@ -104,8 +104,9 @@ function render(s) {
   // volume: the Cast slider, next to what plays (the TV's own remote is in Flingport's panel, not here)
   $("volRow").hidden = !live || (s.cast_volume != null && !s.cast_volume);
   if (!volDragging) {
-    $("volume").value = s.volume ?? 50;
-    $("volVal").textContent = s.volume ?? "";
+    $("volume").disabled = s.volume == null;                    // not said yet: "…", not a made-up 50
+    $("volume").value = s.volume ?? 0;
+    $("volVal").textContent = s.volume ?? "…";
   }
 
   if (s.error || Date.now() > heldUntil) showError(s.error);

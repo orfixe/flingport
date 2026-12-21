@@ -83,3 +83,17 @@ test("a video playing inside an article goes as the video", () => {
   assert.equal(t.url, "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
   assert.equal(B.castTarget(tab, { time: 42, embed: "https://ads.example/frame" }).url, tab.url);
 });
+
+test("volume: a level that isn't known is never made up", async () => {
+  const run = async (status) => {
+    const sent = [];
+    ctx.fling = async () => ({ ok: true, ...status });
+    ctx.quick = async (b) => { sent.push({ ...b }); };
+    await ctx.volumeStep(1);
+    return sent;
+  };
+  assert.deepEqual(await run({ features: ["volume_step"], volume: null }), [{ action: "volume_step", delta: 2 }]);
+  assert.deepEqual(await run({ volume: null }), []);
+  assert.deepEqual(await run({ volume: 20 }), [{ action: "volume", level: 25 }]);
+  assert.deepEqual(await run({ volume: null, remote: { ready: true } }), [{ action: "key", key: "vol_up" }]);
+});
