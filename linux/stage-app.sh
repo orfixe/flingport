@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-# Puts Flingport's own files for a Linux package into a folder: used by linux/deb/build-deb.sh,
+# Puts FlingPort's own files for a Linux package into a folder: used by linux/deb/build-deb.sh,
 # linux/make-appimage.sh and the AUR PKGBUILD. The same set as the .run (make-run.sh):
 #   DIR/app/       desktop/*.py (comments stripped), bt_remote.py, mm/, tv-icons.dex, tv-agent.apk,
 #                  tv_adb_howto.webp (from android/res/raw)

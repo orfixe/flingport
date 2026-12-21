@@ -2,14 +2,14 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-# Installs Flingport for Linux into ~/.local. Works from a git checkout and from the unpacked
+# Installs FlingPort for Linux into ~/.local. Works from a git checkout and from the unpacked
 # Fling-Setup-<version>-linux.run (same layout: linux/ next to desktop/).
 #   ./install.sh                 install / update
 #   ./install.sh --no-system     never ask for a password (skip the optional system packages)
 #   ./install.sh --uninstall
 #
 # No root is needed. PyQt6 and lz4 come from the system if it has them, otherwise from PyPI
-# into Flingport's own venv; adb and scrcpy from the system, otherwise Flingport downloads the official
+# into FlingPort's own venv; adb and scrcpy from the system, otherwise FlingPort downloads the official
 # builds and checks their checksums. Only D-Bus / PyGObject (KDE notifications, the Bluetooth
 # remote) are system-only: they are offered with sudo / pkexec and skipped if declined.
 set -euo pipefail
@@ -39,14 +39,14 @@ if [[ " $* " == *" --uninstall "* ]]; then
     rm -rf "$DATA" "$BIN/fling" "$BIN/fling-tui" "$APPS/fling.desktop" "$APPS/fling-tui.desktop" \
            "$APPS/fling-cast-tab.desktop" "$HOME/.config/autostart/fling.desktop" "$ICONS/fling.png"
     command -v uv >/dev/null && uv tool uninstall catt 2>/dev/null || true
-    echo "Flingport removed (settings kept in ~/.config/fling.json)."
+    echo "FlingPort removed (settings kept in ~/.config/fling.json)."
     exit 0
 fi
 
-[[ $EUID -eq 0 ]] && { echo "Run this as your normal user, not as root: Flingport installs into ~/.local." >&2; exit 1; }
+[[ $EUID -eq 0 ]] && { echo "Run this as your normal user, not as root: FlingPort installs into ~/.local." >&2; exit 1; }
 [[ -f "$SRC/desktop/fling_app.py" ]] || { echo "desktop/fling_app.py not found next to linux/" >&2; exit 1; }
 VERSION="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' "$SRC/desktop/fling_app.py")"
-say "Flingport $VERSION"
+say "FlingPort $VERSION"
 
 # ---------------------------------------------------------------- what the system already has
 PY=""
@@ -87,7 +87,7 @@ say "System packages"
 if [[ ${#pkgs[@]} -eq 0 ]]; then
     note "everything needed is already installed"
 elif [[ $SYSTEM -eq 0 || -z $pm ]]; then
-    [[ -z $pm ]] && note "unknown package manager: Flingport will use its own copies where it can"
+    [[ -z $pm ]] && note "unknown package manager: FlingPort will use its own copies where it can"
     note "skipped: ${pkgs[*]}"
 else
     note "missing: ${pkgs[*]}"
@@ -119,19 +119,19 @@ if ! command -v uv >/dev/null && [[ ! -x $BIN/uv ]]; then
     # uv's script needs curl or wget itself; a fresh Ubuntu has only wget, a small system neither
     if command -v curl >/dev/null; then get=(curl -LsSf --retry 3 --connect-timeout 20)
     elif command -v wget >/dev/null; then get=(wget -qO- --tries=3 --timeout=20)
-    else echo "Flingport needs curl or wget to download its parts. Install one of them and run this again." >&2; exit 1
+    else echo "FlingPort needs curl or wget to download its parts. Install one of them and run this again." >&2; exit 1
     fi
     uvsh="$(mktemp)"
     if ! "${get[@]}" https://astral.sh/uv/install.sh > "$uvsh" || ! env UV_INSTALL_DIR="$BIN" UV_NO_MODIFY_PATH=1 sh "$uvsh"; then
         rm -f "$uvsh"
-        echo "uv (it installs Flingport's Python parts) could not be downloaded. Check the connection and run this again." >&2
+        echo "uv (it installs FlingPort's Python parts) could not be downloaded. Check the connection and run this again." >&2
         exit 1
     fi
     rm -f "$uvsh"
 fi
 UV="$(command -v uv || echo "$BIN/uv")"
-# Flingport's own venv gets catt too (below), so this one may fail
-"$UV" tool install --upgrade catt || warn "catt was not installed as a command; Flingport uses its own copy"
+# FlingPort's own venv gets catt too (below), so this one may fail
+"$UV" tool install --upgrade catt || warn "catt was not installed as a command; FlingPort uses its own copy"
 
 say "Python environment"
 mkdir -p "$DATA" "$BIN" "$APPS" "$ICONS" "$HOME/.cache/fling"
@@ -145,13 +145,13 @@ VPY="$DATA/venv/bin/python"
 req=(-r "$HERE/requirements.txt")
 "$VPY" -c 'import PyQt6.QtWidgets' 2>/dev/null || { note "PyQt6 from PyPI"; req+=("PyQt6>=6.6"); }
 "$VPY" -c 'import lz4.block'       2>/dev/null || { note "lz4 from PyPI";   req+=("lz4>=4"); }
-req+=(catt)    # catt in Flingport's own venv too: found next to its Python even if the uv tool goes away
+req+=(catt)    # catt in FlingPort's own venv too: found next to its Python even if the uv tool goes away
 if ! "$UV" pip install -q --python "$VPY" "${req[@]}"; then
-    echo "Flingport's Python parts could not be installed (the reason is above). Check the connection and run this again." >&2
+    echo "FlingPort's Python parts could not be installed (the reason is above). Check the connection and run this again." >&2
     exit 1
 fi
 
-# PyQt6 from PyPI uses the system's graphics libraries: without one of them Flingport can't start
+# PyQt6 from PyPI uses the system's graphics libraries: without one of them FlingPort can't start
 cant_start=""
 if ! why="$("$VPY" -c 'import PyQt6.QtWidgets' 2>&1)"; then
     cant_start="$(tail -n 1 <<< "$why")"
@@ -169,13 +169,13 @@ say "Files"
 running=0
 pgrep -u "$(id -u)" -f "$DATA/fling_app.py" >/dev/null 2>&1 && running=1
 install -m 644 "$SRC"/desktop/*.py "$HERE/bt_remote.py" "$DATA/"
-# widgets: the page they run in and the ones that come with Flingport (the web engine is optional:
-# Flingport offers to install PyQt6-WebEngine when a widget is added)
+# widgets: the page they run in and the ones that come with FlingPort (the web engine is optional:
+# FlingPort offers to install PyQt6-WebEngine when a widget is added)
 rm -rf "$DATA/mm"
 cp -r "$SRC/desktop/mm" "$DATA/mm"
 chmod -R u=rwX,go=rX "$DATA/mm"
-rm -f "$DATA/tv-keyboard.apk" "$DATA/fling_tvkeyboard.py"     # Flingport's own TV keyboard, up to 0.13.0
-# Flingport's helper for the TV (names and icons of its apps, for the tiles): the same two places
+rm -f "$DATA/tv-keyboard.apk" "$DATA/fling_tvkeyboard.py"     # FlingPort's own TV keyboard, up to 0.13.0
+# FlingPort's helper for the TV (names and icons of its apps, for the tiles): the same two places
 for dex in "$SRC/desktop/tv-icons.dex" "$SRC/android/assets/tv-icons.dex"; do
     [[ -f $dex ]] && { install -m 644 "$dex" "$DATA/"; break; }
 done
@@ -196,7 +196,7 @@ done
 cat > "$APPS/fling.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Flingport
+Name=FlingPort
 Comment=Cast to Chromecast / Google TV and control the TV
 Comment[ru]=Трансляция на Chromecast / Google TV и пульт телевизора
 Exec=$BIN/fling
@@ -207,7 +207,7 @@ EOF
 cat > "$APPS/fling-tui.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Flingport (terminal)
+Name=FlingPort (terminal)
 Exec=$BIN/fling-tui
 Terminal=true
 Icon=utilities-terminal
@@ -216,7 +216,7 @@ EOF
 cat > "$APPS/fling-cast-tab.desktop" <<EOF
 [Desktop Entry]
 Type=Application
-Name=Flingport: cast current tab
+Name=FlingPort: cast current tab
 Exec=$BIN/fling cast-tab
 Icon=$icon
 NoDisplay=true
@@ -229,15 +229,15 @@ if command -v kwriteconfig6 >/dev/null; then
     kbuildsycoca6 >/dev/null 2>&1 || true
 fi
 
-# ---------------------------------------------------------------- adb / scrcpy Flingport's own copies
+# ---------------------------------------------------------------- adb / scrcpy FlingPort's own copies
 say "adb + scrcpy"
-(cd "$DATA" && QT_QPA_PLATFORM=offscreen "$VPY" -I - <<'PY') || warn "Flingport → Tools can install them later"
+(cd "$DATA" && QT_QPA_PLATFORM=offscreen "$VPY" -I - <<'PY') || warn "FlingPort → Tools can install them later"
 import sys
 sys.path.insert(0, ".")
 import fling_tools as T
 bad = 0
 for key in ("adb", "scrcpy"):
-    have = T.best(key, T.scan(key))        # a usable copy: the system's or Flingport's own
+    have = T.best(key, T.scan(key))        # a usable copy: the system's or FlingPort's own
     if have:
         print(f"    {key}: {have.path} {have.version or ''}")
         continue
@@ -254,20 +254,20 @@ PY
 # ---------------------------------------------------------------- start
 if [[ -n $cant_start ]]; then
     echo
-    warn "The files are in place, but Flingport can't start yet: the system lacks a library."
+    warn "The files are in place, but FlingPort can't start yet: the system lacks a library."
     note "$cant_start"
     note "Install it and run this installer again:"
     note "    $fix"
     exit 3
 fi
 if [[ $running -eq 1 ]]; then
-    say "Restarting Flingport"
+    say "Restarting FlingPort"
     "$BIN/fling" quit 2>/dev/null || true
     for _ in 1 2 3 4 5 6 7 8 9 10; do pgrep -u "$(id -u)" -f "$DATA/fling_app.py" >/dev/null || break; sleep 0.5; done
     "$BIN/fling" tray || true
 fi
 
 echo
-echo "Flingport $VERSION is installed. Start it from the app menu or with:  fling"
-echo "Then open  Flingport → Connect TV…  and press  Find and connect everything."
+echo "FlingPort $VERSION is installed. Start it from the app menu or with:  fling"
+echo "Then open  FlingPort → Connect TV…  and press  Find and connect everything."
 case ":$PATH:" in *":$BIN:"*) ;; *) echo "(Add ~/.local/bin to PATH to run  fling  from a terminal.)" ;; esac
