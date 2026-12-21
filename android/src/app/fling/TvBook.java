@@ -1,0 +1,103 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 orfixe and the Fling port contributors
+package app.fling;
+
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
+
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+
+/** The TVs a TV system has saved (prefs "tvs": [{name, host, mac or uuid, …}]) and what follows from
+ *  them for the chosen TV. A TV is known by its MAC or uuid, never by its name or model: two TVs of one
+ *  model are two TVs. No Android here but org.json: test/TvBookCheck.java checks it. */
+final class TvBook {
+    private TvBook() {}
+
+    /** What a TV is known by, or null when this value tells nothing (empty, a placeholder many sets share). */
+    static String id(String v) {
+        if (v == null) return null;
+        String s = v.trim().toLowerCase(Locale.ROOT).replaceFirst("^uuid:", "");
+        String hex = s.replaceAll("[^0-9a-f]", "");
+        if (hex.length() < 12 || hex.matches("0+|f+")) return null;
+        return hex.length() == 12 && hex.startsWith("020000000000") ? null : s;
+    }
+
+    /** The list with `info` in it, in place of what was saved for its address or for the same TV (`key`:
+     *  "mac" or "uuid") at another one. What `info` doesn't say in `keep` stays as it was. */
+    static String put(String raw, JSONObject info, String key, String... keep) throws JSONException {
+        JSONArray a = new JSONArray(raw), out = new JSONArray();
+        String h = info.optString("host"), id = id(info.optString(key));
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o == null) continue;
+            if (!o.optString("host").equals(h) && (id == null || !id.equals(id(o.optString(key))))) { out.put(o); continue; }
+            for (String k : keep)
+                if (info.optString(k).isEmpty() && !o.optString(k).isEmpty()) info.put(k, o.optString(k));
+        }
+        return out.put(info).toString();
+    }
+
+    /** The list without the TV at this address. */
+    static String without(String raw, String host) throws JSONException {
+        JSONArray a = new JSONArray(raw), out = new JSONArray();
+        for (int i = 0; i < a.length(); i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o != null && !o.optString("host").equals(host)) out.put(o);
+        }
+        return out.toString();
+    }
+
+    /** Address → id of every saved TV that has one. */
+    static Map<String, String> ids(String raw, String key) {
+        Map<String, String> out = new LinkedHashMap<>();
+        List<JSONObject> l = Saved.list(raw, "host");
+        if (l != null) for (JSONObject o : l) {
+            String id = id(o.optString(key));
+            if (id != null) out.put(o.optString("host"), id);
+        }
+        return out;
+    }
+
+    /** Where the same TV is saved, when that is another address than `host`; null: nowhere else. */
+    static String elsewhere(Map<String, String> ids, String host, String id) {
+        if (id != null) for (Map.Entry<String, String> e : ids.entrySet())
+            if (id.equals(e.getValue()) && !e.getKey().equals(host)) return e.getKey();
+        return null;
+    }
+
+    /** The chosen TV (`want`, its id) was at `host`: its new address, or null to stay. */
+    static String follow(String host, String want, Map<String, String> ids) {
+        return want == null || want.equals(ids.get(host)) ? null : elsewhere(ids, host, want);
+    }
+
+    /** `removed` was taken off the list and `left` are the addresses still on it: the one to choose now.
+     *  The same address again when the network still shows a device there; null: no TV is left. */
+    static String chosenAfter(String removed, String chosen, List<String> left) {
+        if (!removed.equals(chosen) || left.contains(removed)) return chosen;
+        return left.isEmpty() ? null : left.get(0);
+    }
+
+    /** The saved addresses, read again only when the list is another one: every reader of the settings
+     *  (the app, the home-screen remote) sees a TV removed by another. */
+    static final class Hosts {
+        private volatile Object[] read;                    // {the list, its addresses}
+
+        @SuppressWarnings("unchecked")
+        boolean has(String raw, String host) {
+            Object[] s = read;
+            if (s == null || !raw.equals(s[0])) {
+                Set<String> in = new HashSet<>();
+                List<JSONObject> l = Saved.list(raw, "host");
+                if (l != null) for (JSONObject o : l) in.add(o.optString("host"));
+                read = s = new Object[]{raw, in};
+            }
+            return ((Set<String>) s[1]).contains(host);
+        }
+    }
+}

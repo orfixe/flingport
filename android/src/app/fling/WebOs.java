@@ -67,7 +67,7 @@ final class WebOs implements TvLink {
     private int seq;
     private String failedHost;                              // the last connect that failed, and when:
     private long failedAt;                                  // keys pressed right after don't each wait for it again
-    private volatile java.util.Set<String> hosts;           // known() addresses, read once
+    private final TvBook.Hosts hosts = new TvBook.Hosts();
 
     WebOs(Context ctx, Listener l, Consumer<String> claim) {
         this.ctx = ctx.getApplicationContext();
@@ -99,16 +99,9 @@ final class WebOs implements TvLink {
         return out;
     }
 
-    @Override public boolean handles(String h) {
-        if (h == null) return false;
-        java.util.Set<String> s = hosts;
-        if (s == null) {
-            s = new java.util.HashSet<>();
-            for (Discovery.Device d : known()) s.add(d.host);
-            hosts = s;
-        }
-        return s.contains(h);
-    }
+    @Override public boolean handles(String h) { return h != null && hosts.has(prefs.getString("tvs", "[]"), h); }
+
+    @Override public Map<String, String> ids() { return TvBook.ids(prefs.getString("tvs", "[]"), "uuid"); }
 
     private JSONObject entry(String h) {
         try {
@@ -121,22 +114,25 @@ final class WebOs implements TvLink {
     /** Adds the TV or renews what is known about it; what `info` doesn't say stays as it was. */
     private synchronized void remember(JSONObject info) {
         try {
-            JSONArray a = new JSONArray(prefs.getString("tvs", "[]")), out = new JSONArray();
-            String h = info.optString("host"), uuid = info.optString("uuid");
+            String h = info.optString("host");
             if (h.isEmpty()) return;
-            for (int i = 0; i < a.length(); i++) {
-                JSONObject o = a.getJSONObject(i);
-                boolean same = o.optString("host").equals(h) || (!uuid.isEmpty() && uuid.equals(o.optString("uuid")));
-                if (!same) { out.put(o); continue; }
-                for (String k : new String[]{"name", "model", "uuid", "mac", "mac2"})
-                    if (info.optString(k).isEmpty() && !o.optString(k).isEmpty()) info.put(k, o.optString(k));
-            }
-            if (info.optString("name").isEmpty()) info.put("name", "LG webOS TV");
-            out.put(info);
-            prefs.edit().putString("tvs", out.toString()).apply();
-            hosts = null;
+            String all = TvBook.put(prefs.getString("tvs", "[]"), info, "uuid", "name", "model", "uuid", "mac", "mac2");
+            if (info.optString("name").isEmpty()) all = TvBook.put(all, info.put("name", "LG webOS TV"), "uuid");
+            prefs.edit().putString("tvs", all).apply();
             KeyVault.observe(ctx, h, info.optString("name"), "uuid", info.optString("uuid"), "mac", info.optString("mac"), "mac2", info.optString("mac2"));
         } catch (Exception ignored) {}
+    }
+
+    /** What a session learned about its TV; a TV taken off the list meanwhile stays off it. */
+    private synchronized void renew(JSONObject info) { if (handles(info.optString("host"))) remember(info); }
+
+    /** The search heard this TV at a second address (cable and Wi‑Fi at once) while it still answers
+     *  at the saved one: that one stays, or the list and the choice would jump between the two. */
+    private boolean stillElsewhere(JSONObject info) {
+        String id = TvBook.id(info.optString("uuid")), at = TvBook.elsewhere(ids(), info.optString("host"), id);
+        String[] f = at == null ? null : ssdp(at, 1200);
+        JSONObject there = f == null ? null : describe(at, f);
+        return there != null && id.equals(TvBook.id(there.optString("uuid")));
     }
 
     @Override public void forget(String h) {
@@ -144,12 +140,7 @@ final class WebOs implements TvLink {
         appsOf.remove(h);
         if (h != null && h.equals(host)) disconnect();     // no session left to a TV that is no longer this system's
         synchronized (this) {
-            try {
-                JSONArray a = new JSONArray(prefs.getString("tvs", "[]")), out = new JSONArray();
-                for (int i = 0; i < a.length(); i++) if (!a.getJSONObject(i).optString("host").equals(h)) out.put(a.getJSONObject(i));
-                prefs.edit().putString("tvs", out.toString()).apply();
-                hosts = null;
-            } catch (Exception ignored) {}
+            try { prefs.edit().putString("tvs", TvBook.without(prefs.getString("tvs", "[]"), h)).apply(); } catch (Exception ignored) {}
         }
     }
 
@@ -196,7 +187,7 @@ final class WebOs implements TvLink {
         if (!any || clientKey(h) != null && Tls.pinned(h, TLS_PORT)) return;
         String[] found = ssdp(h, 1200);
         JSONObject i = found == null ? null : describe(h, found);
-        if (i != null) remember(i);
+        if (i != null) renew(i);
     }
 
     @Override public boolean allowed(String h) { return h != null && clientKey(h) != null; }
@@ -256,7 +247,7 @@ final class WebOs implements TvLink {
     @Override public boolean answered(String h, String reply) {
         String[] f = found(reply);
         JSONObject i = f == null ? null : describe(h, f);
-        if (i == null) return false;
+        if (i == null || stillElsewhere(i)) return false;
         boolean fresh = !handles(h);
         remember(i);
         if (fresh) claim.accept(h);
@@ -475,7 +466,7 @@ final class WebOs implements TvLink {
                             if (macs.size() > 1) i.put("mac2", macs.get(1));
                         }
                         if (!model.isEmpty() && (e == null || e.optString("model").isEmpty())) i.put("model", model);
-                        if (i.length() > 1) remember(i);
+                        if (i.length() > 1) renew(i);
                     } catch (Exception ignored) {}
                     break;
                 }
@@ -567,7 +558,7 @@ final class WebOs implements TvLink {
         if (h == null) return;
         if (code == Atv.POWER) {                            // on: off; no answer: wake it
             if (up(h)) call(h, WebOsProto.URI_OFF, null);
-            else { wakeQuietly(h); connect(h); }
+            else { wakeQuietly(h, () -> {}); connect(h); }
             return;
         }
         if (code == Atv.ENTER) { call(h, WebOsProto.URI_ENTER, null); return; }      // the keyboard's Enter
