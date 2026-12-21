@@ -13,6 +13,12 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ### Fixed
 - Windows, Linux: the guide's "Getting started" picture — the number of "Remote | LIVE" no longer hides under the number of the Side button, and its line no longer runs across that button; a number whose way to the margin is taken sits on the corner of its own frame.
 - Windows, Linux: the panel drawn in Settings → Appearance shows the arrows ring and the Side button, as the panel itself does.
+- Android: holding an arrow of the ring no longer turns into scrolling the page from the second press on (the ring's request not to be intercepted reached the page only once).
+- Android: an arrow of the ring follows the finger that pressed it: lifting that finger ends the press though another is still on the screen (the arrow went on repeating on the TV), and a second finger no longer goes to the arrow.
+- Android: with square or rounded-square keys, a press on OK's corner is OK, not an arrow.
+- Android, the TV as the phone's speaker: the choice survives the screen being made anew while Android's dialog is up (the sound stayed on the phone after "Allow"); "Phone sound on the TV" on another TV moves the sound to it instead of only stopping it.
+- Android: a TV that stopped answering is looked for only in the network it was saved in — on another Wi-Fi nothing is swept.
+- Android: a name given to a TV stays whether the TV is listed from the network or from the saved ones, and goes when the TV is removed.
 - Tests: two tests of the first run and of dragging widgets passed only on a Russian system and failed on GitHub's English one.
 
 ## [0.13.4] - 2026-12-21

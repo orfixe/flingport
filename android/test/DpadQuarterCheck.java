@@ -47,6 +47,11 @@ public final class DpadQuarterCheck {
         check("past the rim is out", !DpadQuarter.inside("square", 71, 0, 70) && !DpadQuarter.inside("squircle", 0, 71, 70));
         check("no ring, nothing in", !DpadQuarter.inside("round", 0, 0, 0));
 
+        check("square OK: its corner is OK's", DpadQuarter.at("square", 33, 33, 39) == -1 && DpadQuarter.at("square", -33, 33, 39) == -1);
+        check("squircle OK: its corner is OK's", DpadQuarter.at("squircle", 31, 31, 39) == -1);
+        check("round OK: the same point is an arrow", DpadQuarter.at("round", 33, 34, 39) == DpadQuarter.DOWN);
+        check("square OK: past its side is the arrow", DpadQuarter.at("square", 41, 0, 39) == DpadQuarter.RIGHT
+                && DpadQuarter.at("square", 0, -41, 39) == DpadQuarter.UP);
         check("rim: round", Math.abs(DpadQuarter.rim("round", 37, 70) - 70) < 1e-4);
         check("rim: square side", Math.abs(DpadQuarter.rim("square", 20, 70) - 70 / Math.cos(Math.toRadians(20))) < 1e-3);
         check("rim: square corner", Math.abs(DpadQuarter.rim("square", 45, 70) - (Math.hypot(50.4, 50.4) + 19.6)) < 1e-3);
