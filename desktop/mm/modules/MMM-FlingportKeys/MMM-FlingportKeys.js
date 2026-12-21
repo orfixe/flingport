@@ -7,9 +7,9 @@
  */
 Module.register("MMM-FlingPortKeys", {
   defaults: {
+    // Volume presets live in MMM-FlingPortVolume; keep quick keys to launch / media / home.
     keys: [
       { name: "MOVIE", icon: "film", steps: [{ launch: "https://www.youtube.com/" }, { volume: 25 }] },
-      { name: "QUIET", icon: "moon", steps: [{ quiet: 10 }] },
       { name: "PAUSE", icon: "play", steps: [{ key: "PLAY_PAUSE" }] },
       { name: "HOME", icon: "home", steps: [{ key: "HOME" }] }
     ]

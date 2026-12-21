@@ -15,6 +15,10 @@
     "ru": {"items": [
      {"name": "YouTube", "url": "https://www.youtube.com/", "color": "#c4302b"},
      {"name": "Netflix", "url": "https://www.netflix.com/", "color": "#831010"},
-     {"name": "Big Buck Bunny", "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}]}}}
+     {"name": "Big Buck Bunny", "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}]}}},
+  {"module": "MMM-FlingPortNow", "title": {"en": "Now on TV", "ru": "Сейчас на ТВ"}, "hosts": [], "height": 0, "config": {"en": {}}},
+  {"module": "MMM-FlingPortBreak", "title": {"en": "Break", "ru": "Перерыв"}, "hosts": [], "height": 0, "config": {"en": {"minutes": 10}}},
+  {"module": "MMM-FlingPortVolume", "title": {"en": "Volume", "ru": "Громкость"}, "hosts": [], "height": 0,
+   "config": {"en": {"quiet": 10, "normal": 25, "loud": 50}}}
  ]
 }

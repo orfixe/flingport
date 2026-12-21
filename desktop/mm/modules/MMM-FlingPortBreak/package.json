@@ -1,0 +1,16 @@
+{
+  "name": "mmm-flingportbreak",
+  "version": "1.0.0",
+  "description": "Break timer on the panel: local only, no TV commands.",
+  "license": "MIT",
+  "author": "orfixe",
+  "private": true,
+  "main": "MMM-FlingPortBreak.js",
+  "scripts": {
+    "test": "node --test test/model.test.mjs"
+  },
+  "flingport": {
+    "permissions": [],
+    "hosts": []
+  }
+}

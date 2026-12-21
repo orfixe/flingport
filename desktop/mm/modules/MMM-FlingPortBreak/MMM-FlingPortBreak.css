@@ -1,0 +1,54 @@
+/* SPDX-License-Identifier: MIT */
+.MMM-FlingPortBreak .fpb-card {
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--color-text);
+}
+
+.MMM-FlingPortBreak [hidden] { display: none !important }
+
+.fpb-face {
+  font-size: 36px;
+  font-weight: 300;
+  line-height: 1.1;
+  color: var(--color-text-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.fpb-presets, .fpb-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.fpb-chip, .fpb-act {
+  border: 0;
+  margin: 0;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+  color: var(--color-text-bright);
+  background: rgba(127, 127, 127, 0.22);
+}
+
+.fpb-chip:focus-visible, .fpb-act:focus-visible {
+  outline: 2px solid var(--color-accent, #4a7dd6);
+}
+
+.fpb-chip[aria-pressed="true"] {
+  background: var(--color-accent, #4a7dd6);
+  color: #fff;
+}
+
+.fpb-chip:disabled, .fpb-act:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.fpb-note {
+  margin-top: 6px;
+  color: var(--color-text-dimmed);
+}
