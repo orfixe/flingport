@@ -314,11 +314,8 @@ def child(lang: str, shots: list[str]):
                 return
             if name == "tv-chooser":
                 import fling_devices as D
-                D.open_picker(A, panel, search=False)
-                w = getattr(panel, "_picker", None) or next(
-                    x for x in app.topLevelWidgets() if x.isVisible() and x is not panel)
-                for sec in w.findChildren(TS.TailnetSection):   # without a search it waits for "Refresh"
-                    sec.refresh()
+                panel.show_panel()
+                w = D.open_picker(panel, search=False)
                 QTimer.singleShot(3000, lambda: (save(w, name), w.hide(), step()))
                 return
             if name == "catalog":

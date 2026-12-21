@@ -31,7 +31,7 @@ HELP = {
   [
    "Подключить телевизор",
    "• «Подключение…» — три шага. У каждого видно состояние: «Готово», «Идёт…», «Ждёт вас» (написано, что нажать на ТВ) или «Не вышло» (кнопка повторит).\n"
-   "• [step1] Телевизор в сети. Flingport сам ищет Android TV, Google TV, Chromecast, Samsung, LG, Roku и другие. Не нашёлся — «Выбрать» внизу панели → «Добавить по IP…» (адрес — в настройках сети ТВ).\n"
+   "• [step1] Телевизор в сети. Flingport сам ищет Android TV, Google TV, Chromecast, Samsung, LG, Roku и другие. Не нашёлся — «Выбрать» внизу панели → «+» (адрес — в настройках сети ТВ).\n"
    "• [step2] Пульт. ТВ покажет код из 6 знаков — наберите его. Samsung и LG вместо кода спрашивают разрешение на своём экране.\n"
    "• [step3] Отладка (ADB) — для Android TV. Даёт настоящее «что играет», LIVE, снимки экрана, установку приложений и Fling Agent. На ТВ: Настройки → Система → Об устройстве → 7 раз нажмите «Сборка», затем в «Для разработчиков» включите «Отладка по USB». Когда ТВ спросит — «Разрешить», лучше с галочкой «Всегда»."
   ],
@@ -112,7 +112,7 @@ HELP = {
   ],
   [
    "Если что-то не так",
-   "• ТВ не находится — компьютер и ТВ в одной сети? Иначе «Добавить по IP…».\n"
+   "• ТВ не находится — компьютер и ТВ в одной сети? Иначе «Выбрать» → «+».\n"
    "• Пульт не слушается — «Связать» ещё раз; код на экране ТВ.\n"
    "• Нет LIVE, снимков, «что играет» — не включена отладка (шаг 3) или ТВ её не разрешил.\n"
    "• Чёрный снимок или чёрное видео в LIVE — защита от записи, не поломка.\n"
@@ -138,7 +138,7 @@ HELP = {
   [
    "Connect your TV",
    "• “Connection…” has three steps, each showing where it stands: “Done”, “Working…”, “Needs you” (it says what to press on the TV) or “Failed” (its button tries again).\n"
-   "• [step1] The TV on the network. Flingport finds Android TV, Google TV, Chromecast, Samsung, LG, Roku and others. Not found? “Select” at the bottom of the panel → “Add by IP…” (the address is in the TV's network settings).\n"
+   "• [step1] The TV on the network. Flingport finds Android TV, Google TV, Chromecast, Samsung, LG, Roku and others. Not found? “Select” at the bottom of the panel → “+” (the address is in the TV's network settings).\n"
    "• [step2] The remote. The TV shows a 6-character code — type it. Samsung and LG ask for permission on their own screen instead.\n"
    "• [step3] Debugging (ADB), for Android TV. It brings the real “now playing”, LIVE, screenshots, app installs and Fling Agent. On the TV: Settings → System → About → press “Build” 7 times, then turn on “USB debugging” in Developer options. When the TV asks, “Allow”, ideally with “Always”."
   ],
@@ -219,7 +219,7 @@ HELP = {
   ],
   [
    "If something's wrong",
-   "• TV not found — are the computer and the TV on the same network? Otherwise “Add by IP…”.\n"
+   "• TV not found — are the computer and the TV on the same network? Otherwise “Select” → “+”.\n"
    "• The remote doesn't respond — “Pair” again; the code is on the TV's screen.\n"
    "• No LIVE, screenshots or “now playing” — debugging is off (step 3) or the TV didn't allow it.\n"
    "• A black screenshot or black video in LIVE — copy protection, not a fault.\n"
@@ -255,7 +255,7 @@ WINDOWS = {
   "Bluetooth-пульт": None,
   "Если что-то не так":
    "• ТВ не находится — компьютер и ТВ в одной сети? При первом запуске Windows спросит про брандмауэр — "
-   "разрешите Flingport в частной сети. Иначе «Добавить по IP…».\n"
+   "разрешите Flingport в частной сети. Иначе «Выбрать» → «+».\n"
    "• Пульт не слушается — «Связать» ещё раз; код на экране ТВ.\n"
    "• Нет LIVE, снимков, «что играет» — не включена отладка (шаг 3) или ТВ её не разрешил.\n"
    "• «Отправить эту вкладку» серая — нет расширения или в его окошке не горит зелёная точка.\n"
@@ -288,7 +288,7 @@ WINDOWS = {
   "Bluetooth remote": None,
   "If something's wrong":
    "• TV not found — are the computer and the TV on the same network? On first start Windows asks about "
-   "the firewall — allow Flingport on private networks. Otherwise “Add by IP…”.\n"
+   "the firewall — allow Flingport on private networks. Otherwise “Select” → “+”.\n"
    "• The remote doesn't respond — “Pair” again; the code is on the TV's screen.\n"
    "• No LIVE, screenshots or “now playing” — debugging is off (step 3) or the TV didn't allow it.\n"
    "• “Cast this tab” greyed out — no extension, or its popup doesn't show a green dot.\n"

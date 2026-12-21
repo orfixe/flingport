@@ -175,6 +175,10 @@ done
 for apk in "$SRC/desktop/tv-agent.apk" "$SRC/android/assets/tv-agent.apk"; do
     [[ -f $apk ]] && { install -m 644 "$apk" "$DATA/"; break; }
 done
+# the TV's menus on the way to debugging: shown when no TV was found
+for pic in "$SRC/desktop/tv_adb_howto.webp" "$SRC/android/res/raw/tv_adb_howto.webp"; do
+    [[ -f $pic ]] && { install -m 644 "$pic" "$DATA/"; break; }
+done
 install -m 755 "$HERE/fling" "$HERE/fling-tui" "$BIN/"
 icon=video-display
 for f in "$HERE/fling.png" "$SRC/docs/screenshots/logo.png"; do

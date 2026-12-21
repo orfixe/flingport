@@ -58,7 +58,7 @@ M.F = sys.modules[__name__]
 import fling_tools                     # adb / scrcpy: find, choose, install (the Tools window)
 import fling_catalog                   # extra modules from official sources (the Catalog tab)
 import fling_finder as FF              # the search for TVs, without Qt
-import fling_devices as D              # the TV chooser window (search animation, cards, add by IP)
+import fling_devices as D              # the TV chooser: a popover above «Выбрать»
 import fling_tailscale as TS           # remote access over Tailscale: tailnet TVs, keep-alive, settings page
 TS.F = sys.modules[__name__]
 import fling_typing as KB            # typing on the TV: what changed in the field, what the TV says of it
@@ -3167,21 +3167,6 @@ class State(QObject):
         self.changed.emit()
         self.refresh()
 
-    def device_label(self, d):
-        """Menu text for one TV: its name plus hints (address if names clash, remote paired, added by IP)."""
-        marks = []
-        if sum(1 for x in self.devices if x["name"] == d["name"]) > 1:
-            marks.append(d["ip"])          # identical names: tell them apart by address
-        if d.get("firetv"):
-            marks.append("Fire TV")
-        if self.atv.paired(d["ip"]):
-            marks.append("пульт ✓")
-        if TS.is_tailscale(d):
-            marks.append("Tailscale")
-        elif d.get("manual"):                      # added by hand, not found by discovery
-            marks.append("по IP")
-        return d["name"] + (f"  ·  {', '.join(marks)}" if marks else "")
-
     def add_device_ip(self, ip, via=None, name=None):
         """Add a TV that discovery can't see (other subnet, mDNS blocked) by its IP address.
         via="tailscale": a tailnet address (fling_tailscale.add) — Cast, remote or ADB answering is enough.
@@ -4142,14 +4127,8 @@ EN_PHRASES += [   # rows that had no English text yet
     ("Пульт", "Remote"),
 ]
 EN_PHRASES += [   # Connect TV window, TV menu, screenshots
-    ('Добавить по IP…', 'Add by IP…'),
-    ('Добавить ТВ по IP', 'Add TV by IP'),
-    ('IP-адрес телевизора (Настройки → Сеть на ТВ):', "The TV's IP address (Settings → Network on the TV):"),
-    ('ТВ не найдены', 'No TVs found'),
-    ('Убрать добавленный вручную', 'Remove the TV added by IP'),
     ('Найти ТВ заново', 'Search for TVs again'),
     ('Ищу…', 'Searching…'),
-    ('пульт ✓', 'remote ✓'),
     ('по IP', 'by IP'),
     ('Это не похоже на IP-адрес (пример: 192.168.1.50).', "That doesn't look like an IP address (e.g. 192.168.1.50)."),
     (' нет Chromecast / Google TV (порт 8009 закрыт)', ' there is no Chromecast / Google TV (port 8009 is closed)'),
@@ -4464,7 +4443,7 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("Не находится — добавьте ТВ по IP в том же окне: Настройки → Сеть на ТВ.",
      "Not found — add the TV by IP in the same window: Settings → Network on the TV."),
     ("Выбрать другой…", "Choose another…"), ("Выбрать из списка…", "Choose from the list…"),
-    ("Найти", "Find"), ("Добавить по IP…", "Add by IP…"),
+    ("Найти", "Find"),
     ("ТВ ещё не выбран. Flingport найдёт его в вашей сети.", "No TV chosen yet. Flingport finds it on your network."),
     ("Ничего не нашлось.", "Nothing found."),
     ("Компьютер и ТВ должны быть в одной сети Wi‑Fi (или по кабелю в том же роутере).",
@@ -4613,7 +4592,7 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
 EN_PHRASES += fling_tools.EN_PHRASES   # the Tools window keeps its texts next to its code
 EN_PHRASES += fling_catalog.EN_PHRASES
 EN_PHRASES += M.PHRASES
-EN_PHRASES += D.PHRASES + [("Найти в сети…", "Find on the network…")]
+EN_PHRASES += D.PHRASES
 EN_PHRASES += TS.PHRASES
 TRAY_PHRASES = [
     ("Включить или выключить ТВ", "Turn the TV on or off"), ("Продолжить", "Resume"),
@@ -7518,59 +7497,6 @@ class VolumeRow(QWidget):
 
 # ---------------------------------------------------------------- the panel (PanelView.swift)
 
-def status_dot_icon(on) -> QIcon:
-    """A small round status mark: green = answers, red = doesn't, grey = not known yet."""
-    k = 2.0
-    pm = QPixmap(int(12 * k), int(12 * k)); pm.setDevicePixelRatio(k)
-    pm.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pm); p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(T.green if on is True else T.red if on is False else T.fg_a(0.35))
-    p.drawEllipse(QRectF(3, 3, 6, 6)); p.end()
-    return QIcon(pm)
-
-
-def fill_device_menu(menu: QMenu, s: "State", parent=None, others_only: bool = False):
-    """Device chooser used by the panel footer, the tray menu and the Connect TV window.
-    others_only: the footer, which already shows the chosen TV — only the other TVs are listed."""
-    menu.clear()
-    cur = s.device["ip"] if s.device else None
-    groups = [(t, [d for d in ds if not (others_only and d["ip"] == cur)]) for t, ds in s.grouped_devices()]
-    groups = [(t, ds) for t, ds in groups if ds]
-    for title, ds in groups:
-        if len(groups) > 1:                        # a heading only when there's more than one kind
-            menu.addSection(tr(title))
-        for d in ds:
-            on = s.tv_status(d)
-            a = menu.addAction(status_dot_icon(on), s.device_label(d))
-            a.setCheckable(True)
-            a.setChecked(bool(s.device) and d["ip"] == s.device["ip"])
-            a.setToolTip(tr({True: "В сети", False: "Не в сети"}.get(on, "Проверяю связь…")))
-            a.triggered.connect(lambda _=False, d=d: s.select_device(d))
-    if others_only:                                # «Выбрать» next to it opens the search and Add by IP
-        return
-    if not s.devices:
-        a = menu.addAction("ТВ не найдены"); a.setEnabled(False)
-    if groups or not s.devices:
-        menu.addSeparator()
-    def find():                                    # the chooser window: animation + cards
-        holder = getattr(s, "_panel_ref", None)
-        D.open_picker(sys.modules[__name__], holder) if holder is not None else s.scan()
-    menu.addAction("Найти в сети…", find)
-    def ask_ip():
-        from PyQt6.QtWidgets import QInputDialog
-        ip, ok = QInputDialog.getText(parent, tr("Добавить ТВ по IP"),
-                                      tr("IP-адрес телевизора (Настройки → Сеть на ТВ):"), text="192.168.1.")
-        if ok and ip:
-            s.add_device_ip(ip)
-    menu.addAction("Добавить по IP…", ask_ip)
-    manual = [d for d in s.devices if d.get("manual")]
-    if manual:
-        fm = menu.addMenu("Убрать добавленный вручную")
-        for d in manual:
-            fm.addAction(d["name"], lambda d=d: s.forget_device(d))
-
-
 def pick_apk(state: "State"):
     """Choose APK file(s) and install them on the TV. Several files = one split app."""
     from PyQt6.QtWidgets import QFileDialog
@@ -9466,6 +9392,7 @@ class Panel(QWidget):
                 else Qt.WindowType.Popup)
         super().__init__(None, kind | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
         self._view = None                  # a Flingport window shown in place of the panel (present)
+        self._devices = None               # the TV chooser (_picker_toggle), made on first use
         self._view_box = None
         self._view_anim = None             # sliding in or out
         self._view_closing = None          # what ends the sliding out
@@ -9966,11 +9893,11 @@ class Panel(QWidget):
         ft = QHBoxLayout(); ft.setContentsMargins(14, 5, 14, 9); ft.setSpacing(7)
         self.dot = QLabel(); self.dot.setFixedSize(6, 6)
         self.dev_name = NameLabel(11.5)
-        # the TV's name is a quick switcher: every TV with its status, one click away
+        # the TV's name opens the same list as "Choose": every TV with its status, one click away
         self.dev_name.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.dev_name.mousePressEvent = lambda e: self._tv_menu()
+        self.dev_name.mousePressEvent = lambda e: self._picker_toggle()
         self.dot.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.dot.mousePressEvent = lambda e: self._tv_menu()
+        self.dot.mousePressEvent = lambda e: self._picker_toggle()
         self.adb_badge = AdbBadge(18, compact=True)
         self.adb_badge.clicked.connect(self._adb_badge_click)
         self.remote_badge = AdbBadge(18, compact=True, icon="remote", tips=REMOTE_TIPS)
@@ -9983,7 +9910,7 @@ class Panel(QWidget):
         self.switch.setStyleSheet(f"QToolButton{{border:none;padding:0 3px;color:{Theme.css(T.accent)};"
                                   "background:transparent}QToolButton::menu-indicator{image:none}")
         Wash(self.switch, T.acc_a(0.12), 6)
-        # the TV chooser window: searches at once, with an animation and a card per TV
+        # the TV chooser (fling_devices), a popover above this button; it searches at once
         # clicked passes checked=False, which _picker_toggle reads as "close".
         self.switch.clicked.connect(lambda: self._picker_toggle())
         self.ts_note = label("", 10.5, T.fg_a(0.5))   # "via Tailscale · 38 ms" for a tailnet TV
@@ -10086,7 +10013,8 @@ class Panel(QWidget):
 
     def _visible_field(self):
         """The text field on screen, in the panel or in its second window."""
-        return next((e for w in (self, self.side) for e in w.findChildren(QLineEdit) if e.isVisible()), None)
+        tops = (self, self.side, *((self._devices,) if self._devices is not None else ()))
+        return next((e for w in tops for e in w.findChildren(QLineEdit) if e.isVisible()), None)
 
     def _owns(self, w) -> bool:
         return w is self or w is self.side or self.isAncestorOf(w) or self.side.isAncestorOf(w)
@@ -10119,6 +10047,8 @@ class Panel(QWidget):
         aw = QApplication.activeWindow()
         other = aw is not None and aw not in (self, self.side) and not isinstance(aw, QMenu)
         active = self.isVisible() and not editing and not other and self._view is None
+        if self._picking():                  # the TV chooser is up: only Esc, wherever the focus is
+            h.keys, h.swallow_all, active = {0x1B}, False, self.isVisible() and not editing
         if active != h.active:
             print(f"remote keys: {'on' if active else 'off'} (mode={mode}, remote={s.remote_ready}, "
                   f"panel={s.panel}, editing={editing})", flush=True)
@@ -10126,7 +10056,7 @@ class Panel(QWidget):
         # say so while the keys go to the TV instead of the app the user was in
         if not h.active:
             self._kb_help(False)
-        self._show_kb_strip(h.active and tv, mode)
+        self._show_kb_strip((h.active or self._picking()) and tv, mode)      # no jump under the chooser
 
     # Keyboard capture, one switch with three modes (conf "kb_mode"):
     #   all     the whole keyboard goes to Flingport while the panel is open (default): remote keys
@@ -10301,7 +10231,8 @@ class Panel(QWidget):
         if self._keys_stay_behind():
             self._ungrab_keys()
             return
-        if self.isVisible() and self._view is None and not self._editing() and self._kb_capture():
+        if self.isVisible() and self._view is None and not self._picking() and not self._editing() \
+                and self._kb_capture():
             try:
                 self.grabKeyboard()
             except Exception:
@@ -10357,6 +10288,11 @@ class Panel(QWidget):
 
     def _handle_key(self, e) -> bool:
         """Map a key press to TV remote / cast actions. Max layout compatibility."""
+        if self._picking():
+            if e.key() == Qt.Key.Key_Escape:
+                self._picker_toggle(False)
+                return True
+            return False
         if self._view is not None:
             if e.key() == Qt.Key.Key_Escape:
                 self.close_view()
@@ -10511,6 +10447,9 @@ class Panel(QWidget):
     def _escape(self):
         if WD.cancel_active():
             return
+        if self._picking():
+            self._picker_toggle(False)
+            return
         if self._view is not None:
             self.close_view()
             return
@@ -10600,15 +10539,6 @@ class Panel(QWidget):
         if self._view is w:
             self.close_view(animate=False)
         w.show(); w.raise_(); w.activateWindow()
-
-    def _tv_menu(self):
-        m = QMenu(self)
-        fill_device_menu(m, self.state, self, others_only=True)   # the footer already names this TV
-        if m.isEmpty():                            # no other TV: the chooser itself
-            self._picker_toggle(True)
-            return
-        self.state.check_online(force=True)
-        m.exec(self.dev_name.mapToGlobal(self.dev_name.rect().bottomLeft()))
 
     def _hide_tabs(self):
         self.state.conf["hide_tabs"] = True
@@ -10819,19 +10749,34 @@ class Panel(QWidget):
             self.setMinimumSize(0, 0); self.setMaximumSize(16777215, 16777215)
             self.setGeometry(want)
 
-    def _picker_toggle(self, show=None):
-        """The TV chooser, in place of the panel."""
-        if self._view is not None and self._view is getattr(self, "_devices", None):
+    def _picker_toggle(self, show=None, by=None, search=True):
+        """The TV chooser: a popover above "Choose", or over the window `by` that asked for it."""
+        w = self._devices
+        if w is not None and w.isVisible():
             if show is not True:
-                self.close_view()
+                w.hide()
             return
-        if show is False:
+        # the click that closes it (it is a popup) lands on the button too: not a wish to open it again
+        if show is False or (show is None and w is not None and time.monotonic() - w.closed_at < 0.25):
             return
-        if getattr(self, "_devices", None) is None:
+        if w is None:
             D.F = sys.modules[__name__]
-            self._devices = D.DevicePicker(self.state)
-        present(self._devices)
-        self._devices.search()
+            w = self._devices = D.DevicePicker(self.state)
+            w.closed.connect(self._picker_closed)
+        self._ungrab_keys()
+        w.open_by(by or (self.switch if self.isVisible() else self))
+        self._update_keyhook()
+        self.state.check_online(force=True)
+        if search:
+            w.search()
+
+    def _picker_closed(self):
+        if self.isVisible():
+            self._grab_keys()
+        self._update_keyhook()
+
+    def _picking(self) -> bool:
+        return self._devices is not None and self._devices.isVisible()
 
     def _even_volume(self):
         """The box to its top, the TV down by as much: the same loudness, one slider from now on.
@@ -11631,6 +11576,7 @@ class Panel(QWidget):
     def hideEvent(self, e):
         WD.cancel_active()
         self._watch.stop()
+        self._picker_toggle(False)
         self.side.set_shown(False)
         self.widgets._eval()
         self._glide_end(now=True)
@@ -12807,7 +12753,9 @@ class SetupWindow(QWidget):
         """The one TV window: it searches (the list fills in as TVs answer), lists, adds by
         address and shows Tailscale TVs; the same window the panel's "Choose" opens."""
         self._searched = True
-        D.open_picker(sys.modules[__name__], getattr(self.state, "_panel_ref", None) or self)
+        panel = getattr(self.state, "_panel_ref", None)
+        if panel is not None:
+            D.open_picker(panel, by=self)
 
     def _adb_go(self, phase: str, msg: str = ""):
         self._adb_phase, self._adb_msg = phase, msg

@@ -13,7 +13,11 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
-from test_tv_switch import A, SV, Base, TV_A, TV_B, spin  # noqa: E402
+from test_tv_switch import A, APP, SV, Base, TV_A, TV_B, spin  # noqa: E402
+
+from PyQt6.QtCore import QPoint, Qt  # noqa: E402
+from PyQt6.QtTest import QTest  # noqa: E402
+from PyQt6.QtWidgets import QWidget  # noqa: E402
 
 import fling_finder as FF  # noqa: E402
 
@@ -307,28 +311,69 @@ class Window(Base):
     """The chooser: rows by address, changed in place, all changes of a moment at once."""
 
     def window(self, s):
+        A.T = A.T or A.Theme(APP, {})
         A.D.F = A
         w = A.D.DevicePicker(s)
+        s.bg = lambda fn, done=None: None                     # the real Tailscale isn't asked
         self.addCleanup(w.deleteLater)
-        w.show()
+        self.addCleanup(w.hide)
+        self.by = QWidget()
+        self.addCleanup(self.by.deleteLater)
+        w.open_by(self.by)
         spin(lambda: False, 0.05)
         return w
 
     def test_a_click_survives_an_update(self):
-        from PyQt6.QtCore import QPoint, Qt
-        from PyQt6.QtTest import QTest
         s = self.state()
         w = self.window(s)
-        row = w._cards[TV_B["ip"]]
+        row = w._rows[TV_B["ip"]]
         QTest.mousePress(row, Qt.MouseButton.LeftButton, pos=QPoint(20, 20))
         s.devices = [tv(3, "samsung"), *s.devices]            # sorted before it, and another kind
         s.online[TV_B["ip"]] = True
         s.changed.emit()
-        self.assertTrue(spin(lambda: "192.0.2.3" in w._cards))
-        self.assertIs(w._cards[TV_B["ip"]], row)
-        self.assertEqual(list(w._cards)[-1], "192.0.2.3")     # the new one is last: nothing moved
+        self.assertTrue(spin(lambda: "192.0.2.3" in w._rows))
+        self.assertIs(w._rows[TV_B["ip"]], row)
+        self.assertEqual(list(w._rows)[-1], "192.0.2.3")      # the new one is last: nothing moved
         QTest.mouseRelease(row, Qt.MouseButton.LeftButton, pos=QPoint(20, 20))
         self.assertEqual(s.ip, TV_B["ip"])
+        self.assertFalse(w.isVisible())
+
+    def test_what_the_line_says(self):
+        s = self.state()
+        w = self.window(s)
+        line = lambda: "" if w.status.isHidden() else w.status.text().replace("\u00a0", " ")
+        self.assertEqual(line(), "")
+        self.assertGreater(w.height(), 2 * A.D.ROW_H)         # both rows in sight
+        for note in ("vpn", "offline"):                       # said even with TVs on the list
+            s.search_note = note
+            w.sync()
+            self.assertEqual(line(), A.D.SAID[note])
+        s.search_note, s.devices = "none", []
+        w.sync()
+        self.assertEqual(line(), A.D.SAID["none"])
+        self.assertTrue(w.empty.isVisible())
+        self.assertIsNotNone(w.howto.movie)
+        w.show_add(True)
+        self.assertFalse(w.empty.isVisible())
+        self.assertIsNone(w.howto.movie)                      # not on screen: let go
+        w.ip.setText("192.168.1")
+        w.add_ip()
+        self.assertIn("IP", line())
+        with mock.patch.object(s, "add_device_ip", lambda ip: "192.0.2.7"):
+            w.ip.setText("192.0.2.07")
+            w.add_ip()
+        self.assertIn("192.0.2.7", line())
+        s.devices = [tv(7, manual=True)]
+        w.sync()
+        self.assertTrue(w.add_box.isHidden())                 # added: back to the list
+
+    def test_a_tv_added_by_hand_can_go(self):
+        s = self.state(manual=[tv(7, manual=True)])
+        s.devices.append(tv(7, manual=True))
+        w = self.window(s)
+        QTest.keyClick(w._rows["192.0.2.7"], Qt.Key.Key_Delete)
+        QTest.keyClick(w._rows[TV_B["ip"]], Qt.Key.Key_Delete)       # found by the search: stays
+        self.assertEqual([d["ip"] for d in s.devices], [TV_A["ip"], TV_B["ip"]])
 
     def test_updates_come_together_and_not_to_a_hidden_window(self):
         s = self.state()
@@ -348,7 +393,7 @@ class Window(Base):
         w = self.window(s)
         s._found_now = {}
         s.finder.start({"net": lambda emit, stop: stop.wait(5) and stopped.set()})
-        w.close()
+        w.hide()
         self.assertFalse(s.scanning)
         self.assertTrue(stopped.wait(3))
 

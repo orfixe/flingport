@@ -123,7 +123,7 @@ publish each package is [packages.md](packages.md).
 ### Linux `.run`
 
 Only `desktop/*.py`, `desktop/mm/` (with its licence texts), `linux/*`, `tv-icons.dex`, `tv-agent.apk`
-(built from `android/tvtool`, `android/tvagent`, MIT) and the four notice files. `install.sh` installs
+(built from `android/tvtool`, `android/tvagent`, MIT), `tv_adb_howto.webp` (from `android/res/raw`) and the four notice files. `install.sh` installs
 PyQt6, lz4, adb, scrcpy from the user's own distribution or PyPI / the publishers, on the user's
 machine — Flingport does not redistribute them. Fine for any channel that ships this file.
 
