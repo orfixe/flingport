@@ -1756,10 +1756,12 @@ def _adb_cached(ip: str) -> str | None:
 
 
 def adb_port_for(ip: str, conf: dict | None = None) -> int:
-    """The ADB port that last worked for this TV (each TV its own), else the old global one, else 5555."""
+    """The ADB port that last worked for this TV (each TV its own), else 5555. The one global port
+    counts only in settings that know no TV's own: later it is just the last connected TV's."""
     c = conf if conf is not None else live_conf()
     try:
-        return int((c.get("adb_ports") or {}).get(ip) or c.get("adb_port") or 5555)
+        own = c.get("adb_ports") or {}
+        return int(own.get(ip) or (not own and c.get("adb_port")) or 5555)
     except (TypeError, ValueError):
         return 5555
 
@@ -3015,8 +3017,12 @@ class State(QObject):
 
     def _moved_to(self, d):
         """The chosen TV answers at another address now (the router gave it a new one)."""
+        same = same_device(self.device, d)
         old, self.device = self.device["ip"], d
         print(f"scan: {d.get('name')} moved {old} -> {d['ip']}", flush=True)
+        ports = self.conf.get("adb_ports")
+        if same and isinstance(ports, dict) and old in ports:      # by its own id, not by a name alone
+            ports[d["ip"]] = ports.pop(old)            # its ADB goes on; the old address may be another TV's
         rx = getattr(self, "rx", None)
         if rx is not None:                             # its sleep timer and scene go on
             rx.moved(old, self.ip)
