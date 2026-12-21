@@ -92,9 +92,6 @@ public extension AppState {
         }
     }
 
-    /// The LG / Roku / Philips / Panasonic TVs Flingport keeps (found or added by IP).
-    var forgettableNetTVs: [DeviceInfo] { devices.filter { netTV?.tv(ip: $0.ip) != nil } }
-
     /// "Forget this TV": Flingport drops its address, key and app list. A TV still on the
     /// network comes back with the next search.
     func forgetNetTV(ip: String) async {

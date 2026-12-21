@@ -17,6 +17,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Changed
 
+- macOS, the TV list: a small window over "Switch" at the panel's foot instead of a system menu; the panel stays open behind it. Each TV has a dot (answers or not), its kind or "Offline"; + adds one by its address or from Tailscale in the same window; a right click forgets a TV of any kind. It says why nothing is found: no network, no permission for the local network, a VPN in the way. With no TVs it shows what to check, with the animated picture of the TV's menus from the Android app.
 - Android, Settings → Appearance: the colour card no longer stretches over the whole screen and hides the colour's name and the animations.
 - Android, Settings: a list of categories instead of one scroll of 46 items — Appearance (theme, accent colour, animations, the panel's layout), Remote, TV (the helper, sharp LIVE, YouTube), Keys and permissions, Updates, Help, About — and the language. No setting is lost or reset.
 - Android, the TV list: the tag is "Remote" instead of "Android TV Remote", so a TV's tags fit one line.

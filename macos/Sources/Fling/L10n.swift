@@ -63,6 +63,7 @@ func tr<S: StringProtocol>(_ s: S) -> String {
         ClimateRU.exact,
         LayoutRU.exact,
         MotionRU.exact,
+        PickerRU.exact,
         KeysRU.exact,
         WidgetsRU.exact,
         RUCasting.exact,
