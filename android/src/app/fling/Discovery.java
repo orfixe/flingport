@@ -166,7 +166,7 @@ final class Discovery {
     }
 
     /** The IPv4 of a resolved service. Android 14+ lists every address; the first is often IPv6. */
-    private static Inet4Address ipv4(NsdServiceInfo i) {
+    static Inet4Address ipv4(NsdServiceInfo i) {
         if (Build.VERSION.SDK_INT >= 34) {
             try {
                 for (InetAddress a : i.getHostAddresses()) if (a instanceof Inet4Address) return (Inet4Address) a;
