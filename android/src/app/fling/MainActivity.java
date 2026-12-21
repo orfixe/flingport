@@ -350,7 +350,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     @Override protected void attachBaseContext(Context base) { super.attachBaseContext(base); Ui.applyNight(this, base); }
 
     private String lookNow() {   // + Settings → Keys: a reset key rebuilds the screen, its sessions reconnect
-        return Ui.theme(this) + "|" + Ui.amoled(this) + "|" + Ui.accentId(this) + "|" + L.lang(this)
+        return Ui.theme(this) + "|" + Ui.amoled(this) + "|" + Ui.accentId(this) + "|" + L.lang(this) + L.english()
                 + "|" + getSharedPreferences("fling", MODE_PRIVATE).getInt("keys_epoch", 0)
                 + "|" + Ui.keyStyle(this) + "|" + Ui.keyShape(this);       // Settings → the remote keys' look
     }
@@ -458,6 +458,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (prefs.getBoolean("welcome_done", false) && prefs.getBoolean("tour_after_lang", false)) {
             prefs.edit().remove("tour_after_lang").apply();
             maybeSetup();
+        }
+        if (!welcomeShowing && prefs.getBoolean("tour_again", false)) {   // Settings → Help → the tips again
+            prefs.edit().remove("tour_again").apply();
+            helpView.postDelayed(() -> { if (!isFinishing() && !isDestroyed()) startTour(); }, 400);
         }
         KeysActivity.warn(this, ui);                                  // the TVs' keys don't open: say it, with the repairs
         discovery.start();

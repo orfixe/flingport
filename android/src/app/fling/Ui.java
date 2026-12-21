@@ -1858,4 +1858,15 @@ final class Ui {
         t.setElevation(0);
         t.setTypeface(Typeface.create(on ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
     }
+
+    /** Tablets and landscape: a centred column no wider than `maxDp`; the full width again when there is less. */
+    void column(View v, int maxDp) {
+        v.addOnLayoutChangeListener((x, l, t, r, b, ol, ot, or, ob) -> {
+            int max = dp(maxDp), room = ((View) x.getParent()).getWidth();
+            int want = room > max ? max : ViewGroup.LayoutParams.MATCH_PARENT;
+            if (x.getLayoutParams().width == want) return;
+            x.getLayoutParams().width = want;
+            x.post(x::requestLayout);
+        });
+    }
 }

@@ -196,6 +196,7 @@ final class AdbLink implements AutoCloseable {
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         byte[] b = new byte[8192];
         for (int n; (n = st.in.read(b, 0, b.length)) > 0; ) out.write(b, 0, n);
+        if (closed) throw failure != null ? failure : new IOException("ADB connection closed");   // cut off, not finished
         st.close();
         return out.toString("UTF-8");
     }

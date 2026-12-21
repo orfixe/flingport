@@ -131,10 +131,7 @@ public class CleanupActivity extends Activity {
         LinearLayout root = ui.col();
         root.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), 0);
         outer.addView(root, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER_HORIZONTAL));
-        root.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) -> {   // tablets: a centred column
-            int max = ui.dp(560);
-            if (r - l > max && v.getLayoutParams().width != max) { v.getLayoutParams().width = max; v.requestLayout(); }
-        });
+        ui.column(root, 560);
         setContentView(outer);
         outer.setOnApplyWindowInsetsListener((v, ins) -> {
             if (Build.VERSION.SDK_INT >= 30) {

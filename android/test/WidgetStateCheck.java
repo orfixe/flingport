@@ -38,6 +38,8 @@ public final class WidgetStateCheck {
         check("a key a second ago: the session is there", WidgetState.live("tv", "tv", 5000, 6000));
         check("a key long ago: it is closed", !WidgetState.live("tv", "tv", 5000, 5000 + WidgetState.IDLE_MS));
         check("another TV's session doesn't count", !WidgetState.live("tv", "b", 5000, 6000));
+        check("a tap that waited a second still goes", !WidgetState.late(5000, 6000));
+        check("a tap that waited three is dropped", WidgetState.late(5000, 8000));
         check("no key yet", !WidgetState.live("tv", null, 0, 6000));
     }
 }
