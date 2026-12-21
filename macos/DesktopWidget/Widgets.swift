@@ -96,6 +96,8 @@ struct Entry: TimelineEntry {
     var passing = false
     var dot = DeskRemote.Dot.unknown, lit = false
     var russian = false
+    /// When the app said all this: the time what plays has reached counts from here.
+    var asked = Date.now
     /// How far a long name has gone (DeskRemote.slide).
     var step = 0
 }
@@ -123,16 +125,16 @@ struct Provider: TimelineProvider {
         guard let s else { return [Entry(date: now, state: nil, russian: Link.russian)] }
         let p = Link.last
         let moments = s.moments(p, asked: now)
-        // a long name goes there and back twice, then rests at its beginning
-        let steps = width <= 0 ? 0 : min(40, 2 * max(DeskRemote.slideSteps(Slide.over(s.tv ?? "", .name, width)),
-                                                    DeskRemote.slideSteps(Slide.over(s.line(p, asked: now, now: moments.last ?? now), .line, width))))
-        let ticks = steps == 0 ? [] : (1...steps).map { now + Double($0) * DeskRemote.slideEvery }
+        // a long name goes there and back again and again, until the next look
+        let steps = width <= 0 ? 0 : max(DeskRemote.slideSteps(Slide.over(s.tv ?? "", .name, width)),
+                                         DeskRemote.slideSteps(Slide.over(s.line(p, asked: now, now: moments.last(where: { $0 < now + 60 }) ?? now), .line, width)))
+        let whole = DeskRemote.lookAgain
+        let ticks = DeskRemote.slideTicks(steps, for: whole).map { now + $0 }
         return Set(moments + ticks).sorted().map {
-            let step = Int(($0.timeIntervalSince(now) / DeskRemote.slideEvery + 0.01).rounded(.down))
-            return Entry(date: $0, state: s, line: s.line(p, asked: now, now: $0),
+            Entry(date: $0, state: s, line: s.line(p, asked: now, now: $0),
                          passing: s.passing(p, asked: now, now: $0) != nil,
                          dot: s.dot(asked: now, now: $0), lit: s.lit(asked: now, now: $0), russian: s.russian,
-                         step: step >= steps ? 0 : step)
+                         asked: now, step: DeskRemote.slideStep(steps, at: $0.timeIntervalSince(now), for: whole))
         }
     }
 }

@@ -40,10 +40,14 @@ public struct DeskRemote: Equatable, Sendable {
     public var playing = false
     /// The TV takes a level, not only "louder" and "quieter": the bar can be clicked.
     public var setsLevel = false
+    /// Where what plays is, and how long it is, in seconds; nil: the TV doesn't say.
+    public var position: Double?, length: Double?
 
     public init(tv: String? = nil, online: Bool? = nil, seenAgo: Double? = nil, on: Bool? = nil, powerAgo: Double? = nil,
                 showing: String? = nil, volume: Int? = nil, muted: Bool = false, russian: Bool = false,
-                playing: Bool = false, setsLevel: Bool = false) {
+                playing: Bool = false, setsLevel: Bool = false,
+                position: Double? = nil, length: Double? = nil) {
+        self.position = position; self.length = length
         self.playing = playing; self.setsLevel = setsLevel
         self.tv = tv; self.online = online; self.seenAgo = seenAgo; self.on = on; self.powerAgo = powerAgo
         self.showing = showing; self.volume = volume; self.muted = muted; self.russian = russian
@@ -55,7 +59,7 @@ public struct DeskRemote: Equatable, Sendable {
         var o: [String: Any] = ["ok": true, "app": "fling", "lang": russian ? "ru" : "en", "muted": muted,
                                 "playing": playing, "sets_level": setsLevel]
         o["tv"] = tv; o["online"] = online; o["seen_ago"] = seenAgo; o["on"] = on; o["power_ago"] = powerAgo
-        o["showing"] = showing; o["volume"] = volume
+        o["showing"] = showing; o["volume"] = volume; o["position"] = position; o["length"] = length
         return o
     }
 
@@ -68,7 +72,8 @@ public struct DeskRemote: Equatable, Sendable {
                           powerAgo: o["power_ago"] as? Double, showing: o["showing"] as? String,
                           volume: o["volume"] as? Int, muted: o["muted"] as? Bool ?? false,
                           russian: o["lang"] as? String == "ru",
-                          playing: o["playing"] as? Bool ?? false, setsLevel: o["sets_level"] as? Bool ?? false)
+                          playing: o["playing"] as? Bool ?? false, setsLevel: o["sets_level"] as? Bool ?? false,
+                          position: o["position"] as? Double, length: o["length"] as? Double)
     }
 
     /// The port that worked last time first.
@@ -228,10 +233,48 @@ public struct DeskRemote: Equatable, Sendable {
     /// How far to the left the text is at `step`; after the last one it is back at its beginning.
     public static func slide(_ over: Double, step: Int) -> Double {
         let n = slideSteps(over)
-        guard n > 0, step > 0 else { return 0 }
-        let there = (n - 2) / 2, s = step % n
+        guard step > 0, step < n else { return 0 }
+        let there = (n - 2) / 2
         // 0 … there: to the end; there + 1: stands; then back
-        return s <= there ? min(over, Double(s) * slideBy) : min(over, Double(n - 1 - s) * slideBy)
+        return step <= there ? min(over, Double(step) * slideBy) : min(over, Double(n - 1 - step) * slideBy)
+    }
+
+    /// Again and again, for as long as the timeline goes: a few seconds at the beginning, there and back.
+    /// Nothing changes while it rests, so that takes no entries; at most `slideMost` of them in all.
+    public static let slideRest = 6.0, slideMost = 150
+    private static func slideRound(_ steps: Int) -> Double { slideRest + Double(steps) * slideEvery }
+    public static func slideTicks(_ steps: Int, for seconds: Double) -> [Double] {
+        guard steps > 0 else { return [] }
+        let rounds = min(Int(seconds / slideRound(steps)), slideMost / steps)
+        return (0..<max(rounds, 1)).flatMap { r in
+            (0..<steps).map { Double(r) * slideRound(steps) + slideRest + Double($0) * slideEvery }
+        }
+    }
+    /// The step at a moment of that timeline: 0 while it rests.
+    public static func slideStep(_ steps: Int, at seconds: Double, for whole: Double) -> Int {
+        let ticks = slideTicks(steps, for: whole)
+        guard let i = ticks.lastIndex(where: { $0 <= seconds + 0.01 }) else { return 0 }
+        return (i % steps + 1) % steps
+    }
+
+    // MARK: - the time
+
+    /// Worth showing: something is on, and the TV said where it is.
+    public var shownPosition: Double? { on == false ? nil : position.flatMap { $0 >= 0 && $0.isFinite ? $0 : nil } }
+    public static func clock(_ t: Double) -> String {
+        let s = Int(max(0, t)), h = s / 3600
+        return h > 0 ? String(format: "%d:%02d:%02d", h, s % 3600 / 60, s % 60) : String(format: "%d:%02d", s / 60, s % 60)
+    }
+
+    /// Would a widget that was told `old` `ago` seconds ago show something else now? Time that simply
+    /// went by is no news: the widget counts it itself.
+    public func differs(from old: DeskRemote, ago: Double) -> Bool {
+        var a = self, b = old
+        a.seenAgo = nil; a.powerAgo = nil; a.position = nil
+        b.seenAgo = nil; b.powerAgo = nil; b.position = nil
+        if a != b || (position == nil) != (old.position == nil) { return true }
+        guard let position, let was = old.position else { return false }
+        return abs(position - (playing ? was + ago : was)) > 4
     }
 
     /// The level only as the TV said it; off, it says nothing.
