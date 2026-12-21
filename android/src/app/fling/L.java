@@ -918,6 +918,10 @@ final class L {
         e("Если ТВ молчит — выключите.", "Turn off if the TV is silent.");
         e("Игры", "Games");
         e("Снимок чёрный: это видео защищено.", "Black screenshot: this video is protected.");
+        e("Здесь видна задержка. Чёрное видео в YouTube или Netflix — защита от записи, меню при этом видно.",
+          "Latency shows here. Black video in YouTube or Netflix is copy protection; menus still show.");
+        e("Чёрное видео — DRM. Пульт работает; SmartTube обычно зеркалится без чёрного экрана.",
+          "Black video is DRM. The remote still works; SmartTube usually mirrors without a black screen.");
         e("Добавьте кнопку — «+»", "Add a button with +");
         e("Край — стрелки · центр — OK · удержание — «Назад»", "Edge — arrows · centre — OK · hold — Back");
         e("Тяните за точки. Нажмите блок, чтобы открыть.", "Drag the dots. Tap a block to open it.");

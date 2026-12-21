@@ -8478,6 +8478,8 @@ class LiveWindow(QWidget):
         self._owned = None                        # the same window from its birth (hidden): this one owns it
         self._tries = 0
         self._blank = 0                           # health checks since then without a single frame
+        self._dark = 0                            # near-black LIVE samples (DRM video plane)
+        self._protected = False                   # DRM app / black plane: say so, don't treat as dead encoder
         self._drag = None
         self._full = False
         self.translucent = P.translucent_ok(state.conf)
@@ -8903,16 +8905,71 @@ class LiveWindow(QWidget):
         ip = self.state.ip
 
         def work():
-            return P.ping_ms(ip) if ip else None
+            rtt = P.ping_ms(ip) if ip else None
+            dark = None
+            hwnd = self.container
+            if hwnd and P.IS_WIN and not getattr(self, "_measuring", False):
+                got = P.window_pixels(hwnd)
+                if got:
+                    w, h, buf = got
+                    # Centre patch: chrome at the edges can stay lit while DRM video is black
+                    x0, y0, x1, y1 = w // 4, h // 4, 3 * w // 4, 3 * h // 4
+                    bright = 0
+                    ys = max(1, (y1 - y0) // 16)
+                    xs = max(1, (x1 - x0) // 16)
+                    for y in range(y0, y1, ys):
+                        row = y * w * 4
+                        for x in range(x0, x1, xs):
+                            i = row + x * 4
+                            bright = max(bright, (buf[i] + buf[i + 1] + buf[i + 2]) // 3)
+                            if bright >= 12:
+                                break
+                        if bright >= 12:
+                            break
+                    dark = bright < 8
+            return rtt, dark
 
-        def done(rtt, e):
+        def done(res, e):
+            rtt, dark = (res if isinstance(res, tuple) else (None, None))
             self._pings = (self._pings + [rtt])[-5:]
+            self._check_protected(dark)
             self._show_health()
         self.state.bg(work, done)
+
+    def _drm_note(self) -> str:
+        return tr("Видео защищено (DRM): картинка в LIVE чёрная — так задумано. Пульт и «что играет» работают. "
+                  "Меню ТВ видны; SmartTube обычно зеркалится без чёрного экрана.")
+
+    def _fg_package(self) -> str:
+        tvm = getattr(self.state, "tvm", None) or {}
+        return (tvm.get("package") or "").strip()
+
+    def _check_protected(self, dark: bool | None = None):
+        """DRM apps blank the video plane in LIVE — package list and/or a dark centre sample."""
+        note = self._drm_note()
+        pkg = self._fg_package()
+        by_pkg = AG.capture_secure(pkg)
+        if dark is True:
+            self._dark = min(5, self._dark + 1)
+        elif dark is False:
+            self._dark = max(0, self._dark - 1)
+        playing = (getattr(self.state, "tvm", None) or {}).get("state") in ("PLAYING", "BUFFERING", "PAUSED")
+        want = (by_pkg and (playing or self._dark >= 1)
+                or (self._dark >= 2 and (playing or bool(pkg))))
+        if want and not self._protected:
+            self._protected = True
+            self._status(note)
+            self._sync_now()
+        elif not want and self._protected:
+            self._protected = False
+            if self.status_text == note:
+                self._status("")
 
     def _check_blank(self, frames: bool):
         """scrcpy shows its window when the TV's encoder starts, before a frame: black, without a word."""
         note = tr("ТВ пока не передаёт картинку. Если он спит, включите его.")
+        if self._protected:
+            return                              # DRM black is expected; don't call it a dead encoder
         if frames:
             self._blank = None                    # it runs; a still screen sends nothing, that's fine
             if self.status_text == note:
@@ -9242,7 +9299,8 @@ class LiveWindow(QWidget):
         self.msg.show()
         self._status(self.msg.text())
         self.proc, self.title = proc, title
-        self._tries = self._blank = self._fps_seen = 0
+        self._tries = self._blank = self._fps_seen = self._dark = 0
+        self._protected = False
         self._fps = []
         self._find(proc)
 
