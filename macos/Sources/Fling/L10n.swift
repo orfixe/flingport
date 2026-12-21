@@ -190,7 +190,7 @@ private enum RU {
             "Пока панель открыта, клавиши Mac управляют телевизором. Щёлкните, чтобы отключить",
         "Off: the keys stay with the Mac. Click to control the TV from the keyboard":
             "Выключено: клавиатура работает только на Mac. Щёлкните, чтобы управлять телевизором с клавиатуры",
-        "Show keyboard": "Показать клавиатуру",
+        "Type on the TV": "Ввести текст на ТВ",
         "Keyboard — type text": "Клавиатура — ввод текста",
         "Lands in whatever text field is focused on the TV": "Текст попадёт в поле, выбранное на ТВ",
         "Over ADB only Latin letters, digits and signs reach the TV. Pair the remote (TV keys) to type in any language.": "По ADB на ТВ доходят только латиница, цифры и знаки. Чтобы печатать на любом языке, свяжите пульт (Ключи ТВ).",

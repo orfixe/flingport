@@ -108,7 +108,7 @@ connect everything*. The steps are in [Connecting the TV](#connecting-the-tv).
     <td align="center" colspan="3"><img src="docs/screenshots/panel-en.png" width="684" alt="The panel with the remote and its second window"><br><sub>The remote, and a second window beside it: casting, files, widgets</sub></td>
   </tr>
   <tr>
-    <td align="center" width="33%"><img src="docs/screenshots/tv-chooser-en.png" alt="The TV chooser with TVs on Tailscale"><br><sub>TV chooser: search, cards, TVs on Tailscale</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/tv-chooser-en.png" alt="The TV chooser with TVs on Tailscale"><br><sub>Device list: TVs, boxes and players at home and on Tailscale</sub></td>
     <td align="center" colspan="2"><img width="342" src="docs/screenshots/catalog-en.png" alt="Tools: the Catalog of official TV apps"><br><sub>Catalog: official TV apps, verified before install</sub></td>
   </tr>
   <tr>
@@ -128,7 +128,7 @@ connect everything*. The steps are in [Connecting the TV](#connecting-the-tv).
     <td align="center" colspan="2"><img src="docs/screenshots/mac-key-styles-en-light.png" width="560" alt="The remote in each of the seven key styles"><br><sub>Seven key styles (Settings → Panel layout → Keys)</sub></td>
   </tr>
   <tr>
-    <td align="center" colspan="3"><img src="docs/screenshots/mac-keyboard-en.gif" width="306" alt="A key of the Mac goes down, rises to the TV, and the TV answers: arrows move, Return opens, Space pauses, − and + change the volume, Delete goes back"><br><sub>macOS: the TV from the Mac's keyboard while the panel is open (“?” beside the Keyboard switch)</sub></td>
+    <td align="center" colspan="3"><img src="docs/screenshots/mac-keyboard-en.gif" width="306" alt="A key of the Mac goes down, rises to the TV, and the TV answers: arrows move, Return opens, Space pauses, − and + change the volume, Delete goes back"><br><sub>macOS: the TV from the Mac's keyboard while the panel is open (“?” beside the arrow keys and WASD)</sub></td>
   </tr>
   <tr>
     <td align="center" colspan="3"><img src="docs/screenshots/mac-shortcuts-en.png" width="560" alt="macOS Settings → Shortcuts: the Mac's media keys can control the TV"><br><sub>macOS Settings → Shortcuts: the Mac's media and volume keys can control the TV (off by default)</sub></td>
@@ -197,7 +197,7 @@ too: ZeroTier, NetBird, WireGuard. See [docs/tailscale.md](docs/tailscale.md).
 
 ### Windows and appearance
 - On the computer the main panel holds the remote; casting, files and widgets are in a second window
-  beside it. A button in the panel's corner hides that window.
+  beside it. The *Casting* button at the top of the panel hides that window.
 - Widgets (on the computer and the Mac): quick keys, climate, “What's on”, favourites, weather, Wi-Fi for guests (on the Mac) and
   [MagicMirror²](widgets/README.md) modules.
 - On the Mac: remotes for the desktop and Notification Center — three widgets, small to large.

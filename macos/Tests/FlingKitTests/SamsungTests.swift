@@ -334,7 +334,7 @@ struct SamsungTests {
                 let state = AppState(catt: CattClient(executable: "/usr/bin/catt", runner: runner), browsers: BrowserReader(runner: runner))
                 state.selectedDevice = tv.device
                 state.enableSamsung(hub)
-                #expect(state.hasRemoteToPair == true)
+                #expect(state.hasRemoteToPair == !known, "Pair only for a TV that never let this Mac in")
                 if !known {
                     try await Task.sleep(for: .milliseconds(200))
                     #expect(hub.remote.state == .off, "nothing appears on the TV by itself")
@@ -377,6 +377,10 @@ struct SamsungTests {
             #expect(state.chooserLabel(selected) == "Sim TV — Samsung")
             let paired = await until { state.tvPaired }
             #expect(paired, "the remote buttons show once the TV lets Fling in")
+
+            // what the panel draws: only the keys this TV has
+            #expect(!state.hasKey(TVKey.audioTrack) && state.hasKey(TVKey.captions) && state.hasKey(ATVKeyCode.power))
+            #expect(state.remotePages == RemoteMode.allCases && state.takesText && !state.hasVoiceSearch)
 
             // a key this TV doesn't have is said; one it has takes the line away; typing's keys say nothing
             #expect(await state.pressTVKey(TVKey.audioTrack) == false)

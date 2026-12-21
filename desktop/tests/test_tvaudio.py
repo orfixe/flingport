@@ -15,7 +15,6 @@ from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
 from PyQt6.QtCore import QCoreApplication  # noqa: E402
-from PyQt6.QtTest import QTest  # noqa: E402
 
 import fling_nettv as NT  # noqa: E402
 import fling_samsung as SV  # noqa: E402
@@ -286,70 +285,6 @@ class TvAudioTest(unittest.TestCase):
         tva.set_pref("cec")
         self.assertTrue(any(a[-2:] == ["volume_control_enabled", "1"] for _ip, a in self.F.cmds))
         self.assertTrue(tva.cec_on())
-
-    def own(self, **remote):
-        """A Samsung chosen by itself, its remote open in the Hub."""
-        tva, s = self.make([SAMSUNG], None)
-        s.device, s.tv_volume, s.tv_paired = dict(SAMSUNG), None, False
-        s.sv = mock.Mock()
-        s.sv.samsung.state = remote.get("state", "ready")
-        tva.remote.connect_to = mock.Mock()                  # a second connection to the same TV
-        return tva, s
-
-    def test_a_samsung_chosen_by_itself_tells_its_level(self):
-        tva, s = self.own()
-        with mock.patch.object(TA, "read_volume", return_value=(23, False)) as read, \
-                mock.patch.object(TA, "set_volume_direct", return_value=True) as put:
-            tva.opened()
-            self.assertTrue(tva.active())
-            self.assertEqual((tva.volume()["level"], tva.volume()["max"]), (23, 100))
-            self.assertIsNone(tva.box_volume())
-            tva.set_level(40)
-            put.assert_called_once_with(SAMSUNG["ip"], 40)
-            self.assertEqual(tva.level, 40)
-            n = read.call_count
-            tva.own_key_sent()                               # − / +: read again once the keys settle
-            tva.own_key_sent()
-            self.assertEqual(read.call_count, n)
-            QTest.qWait(600)
-            self.assertEqual(read.call_count, n + 1)
-        self.assertEqual(tva.level, 23)
-        tva.remote.connect_to.assert_not_called()
-
-    def test_a_samsung_that_tells_no_level_keeps_its_keys(self):
-        tva, _s = self.own()
-        with mock.patch.object(TA, "read_volume", side_effect=OSError("refused")):
-            tva.opened()
-        self.assertFalse(tva.active())
-        self.assertFalse(tva.asking())                       # it said no: no "…" for six seconds
-
-    def test_a_refused_level_goes_by_the_open_remote(self):
-        tva, s = self.own()
-        tv = {"level": 20}
-
-        def key(code, cmd="Click"):
-            tv["level"] += 1 if code == "KEY_VOLUP" else -1
-        s.sv.samsung.key.side_effect = key
-        with mock.patch.object(TA, "read_volume", side_effect=lambda ip: (tv["level"], False)), \
-                mock.patch.object(TA, "set_volume_direct", return_value=False), \
-                mock.patch.object(TA, "_STEP_MS", 1):
-            tva.opened()
-            tva.set_level(23)
-            QTest.qWait(200)
-        self.assertEqual((tv["level"], tva.level, tva.want), (23, 23, None))
-        tva.remote.connect_to.assert_not_called()
-
-    def test_a_key_pressed_while_a_level_is_set(self):
-        tva, _s = self.own()
-        waiting = []
-        with mock.patch.object(TA, "read_volume", return_value=(23, False)):
-            tva.opened()
-        tva.bridge.run = lambda work, cb: waiting.append(cb)
-        tva.set_level(40)
-        tva.own_key_sent()
-        waiting[0](True)
-        self.assertEqual((tva.level, tva.want), (40, None))
-        tva._own_read.stop()
 
     def test_the_probe_reads_any_box(self):
         self.backends()

@@ -335,6 +335,7 @@ public final class BehindBoxVolume {
     /// The slider moved: 0–100.
     public func set(_ c: BehindBox.Candidate, _ level: Int) {
         let v = max(0, min(100, level))
+        guard c.way == .webos || (c.way != .roku && canSet(c)) else { return }   // only shown: the knob stays true
         if let old = levels[c.host] { levels[c.host] = TVVolume(level: v, max: 100, muted: old.muted); onChange?() }
         if c.way == .webos { session(c).call(NetTVProto.uriSetVolume, ["volume": v]); return }
         guard c.way != .roku, canSet(c) else { return }

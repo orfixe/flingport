@@ -3620,8 +3620,6 @@ class State(QObject):
     def _tv_key(self, code):
         if SV.is_sv(self.device):                 # Samsung: its own network remote
             self.sv.key(code)
-            if code in (24, 25, 164):
-                self.tva.own_key_sent()
             return
         if code in (24, 25, 164) and self.tva.key(code):   # a box on a TV Flingport drives: the TV's volume
             return
@@ -5760,17 +5758,32 @@ class CornerBar(QWidget):
         Wash(self.menu, T.acc_a(0.2), 6)
         lay.addWidget(self.menu)
 
-    def fill_menu(self, m):
+    def fill_menu(self, m, page="main", go=None):
+        """The program's own things, one list at a time: "Клавиатура компьютера ›" opens its
+        switches in the same place, under "‹ Назад"."""
         p = self.panel
+        go = go or (lambda page: None)
+        if page == "keys":
+            R.stay(m.addAction("‹  " + tr("Назад"), lambda: go("main")))
+            m.addSeparator()
+            R.fill_more_menu(m, p.state, p, "keys", go)
+            return
         m.addAction(tr("Настройки"), lambda: open_settings(p))
         m.addAction(tr("Каталог приложений для ТВ"), lambda: fling_tools.open_window(tab="catalog"))
         m.addAction(tr("Полный вид" if p.state.conf.get("compact") else "Компактный вид"), p.toggle_compact)
         m.addAction(tr("Как пользоваться"), lambda: open_help(p))
+        m.addSeparator()
+        m.addAction(tr("Закрепить пульт"), lambda: (p._glide_end(now=True), PIN.pin(p)))
+        if p.state.adb_ok():
+            m.addAction(tr("Клавиши Android TV"), p._adb_pad_toggle)
+        if R.hotkeys_supported():
+            R.stay(m.addAction(tr("Клавиатура компьютера") + "  ›", lambda: go("keys")))
 
     def _open_menu(self):
-        m = QMenu(self.panel)
-        self.fill_menu(m)
+        m = R.PagedMenu(self.panel, lambda m, page, go: self.fill_menu(m, page, go))   # its pages turn in place
+        m.setMinimumWidth(m.sizeHint().width())
         m.exec(self.menu.mapToGlobal(self.menu.rect().bottomLeft()))
+        m.deleteLater()
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -5783,7 +5796,7 @@ class CornerBar(QWidget):
         m = lay.contentsMargins()
         others = self.tabs.sizeHint().width() + self.menu.sizeHint().width()
         need = m.left() + m.right() + others + self.side.full_width() + 2 + 3 * lay.spacing()
-        self.side.set_wide(self.width() >= need)
+        self.side.set_wide(False)                       # the icon alone: the window holds more than casting
 
     def sync(self, compact, side="off", playing=False):
         self.side.setVisible(side != "off")
@@ -5811,7 +5824,7 @@ class SidePill(QPushButton):
         self.setStyleSheet("QPushButton{border:none;background:transparent;padding:0}")
         self._tint = Tint(self)
         self._pulse = Tween(self, lambda _: self.update(), 1.0, ms=2 * WINDOW_MS)
-        self.wide = True
+        self.wide = False                          # its icon alone (the tooltip names what the window holds)
         self.setFixedHeight(self.H)
         self.setFixedWidth(self.sizeHint().width())
 
@@ -13387,13 +13400,16 @@ class HelpTray(QWidget):
             p.setPen(QPen(T.fg_a(0.75), 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
             p.drawPolyline([QPointF(cx - 4.5, y + 2), QPointF(cx, y - 2.5), QPointF(cx + 4.5, y + 2)])
         states = ((True, "ТВ на связи"), (False, "Не отвечает"), (None, "Не проверено"))
-        w = self.width() / len(states)
+        p.setFont(font(11))
+        wide = [27 + p.fontMetrics().horizontalAdvance(tr(text)) + 1 for _link, text in states]   # icon, gap, its words
+        gap = max(6, (self.width() - sum(wide)) / (len(states) - 1))
+        x0 = -gap
         for i, (link, text) in enumerate(states):
-            x0 = i * w
+            x0 += gap + (wide[i - 1] if i else 0)
             p.drawPixmap(QRectF(x0, 56, 22, 22), logo_pixmap(22, dpr=dpr, link=link, tray=True), QRectF(0, 0, 22 * dpr, 22 * dpr))
             p.setPen(T.fg_a(0.75))
             p.setFont(font(11))
-            p.drawText(QRectF(x0 + 28, 56, w - 30, 22), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, tr(text))
+            p.drawText(QRectF(x0 + 27, 56, wide[i] - 26, 22), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, tr(text))
 
 
 class HelpWindow(QWidget):

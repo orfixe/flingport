@@ -15,13 +15,19 @@ struct RemoteModes<Arrows: View>: View {
     @ViewBuilder let arrows: () -> Arrows
     @AppStorage(RemoteMode.defaultsKey) private var modeRaw = RemoteMode.dpad.rawValue
 
-    private var mode: RemoteMode { only ?? RemoteMode(rawValue: modeRaw) ?? .dpad }
+    /// A page with no key for the chosen TV has no tab; chosen before, the arrows stand in.
+    private var pages: [RemoteMode] { state.remotePages }
+    private var mode: RemoteMode {
+        if let only { return only }
+        let m = RemoteMode(rawValue: modeRaw) ?? .dpad
+        return pages.contains(m) ? m : .dpad
+    }
 
     var body: some View {
         VStack(spacing: 0) {
             if only == nil {
             Picker("", selection: Binding(get: { mode }, set: { modeRaw = $0.rawValue })) {
-                ForEach(RemoteMode.allCases, id: \.self) { m in Text(tr(m.title)).tag(m) }
+                ForEach(pages, id: \.self) { m in Text(tr(m.title)).tag(m) }
             }
             .pickerStyle(.segmented)
             .labelsHidden()
@@ -237,7 +243,9 @@ private struct NumbersPage: View {
             VStack(spacing: 5) {
                 KeyButton(symbol: "chevron.up", size: 30, state: state, code: TVKey.channelUp)
                     .help(tr("Channel +"))
-                Text(tr("CH")).font(.system(size: 9.5, weight: .bold)).foregroundStyle(.tertiary)
+                if state.hasAny([TVKey.channelUp, TVKey.channelDown]) {
+                    Text(tr("CH")).font(.system(size: 9.5, weight: .bold)).foregroundStyle(.tertiary)
+                }
                 KeyButton(symbol: "chevron.down", size: 30, state: state, code: TVKey.channelDown)
                     .help(tr("Channel −"))
             }
@@ -266,7 +274,7 @@ private struct MediaPage: View {
                     .help(tr("Previous track"))
                 KeyButton(symbol: "backward.fill", size: 34, state: state, code: TVKey.rewind)
                     .help(tr("Rewind"))
-                playPause
+                if state.hasKey(ATVKeyCode.mediaPlayPause) || state.panel == .casting { playPause }
                 KeyButton(symbol: "forward.fill", size: 34, state: state, code: TVKey.fastForward)
                     .help(tr("Fast-forward"))
                 KeyButton(symbol: "forward.end.fill", size: 30, state: state, code: TVKey.next)
@@ -285,8 +293,10 @@ private struct MediaPage: View {
                 ColorKey(color: Color(red: 0.91, green: 0.76, blue: 0.18), help: "Yellow button", state: state, code: TVKey.yellow)
                 ColorKey(color: Color(red: 0.23, green: 0.48, blue: 0.88), help: "Blue button", state: state, code: TVKey.blue)
             }
-            Text(tr("Colour buttons — for TV channels and teletext"))
-                .font(.system(size: 9.5)).foregroundStyle(.tertiary)
+            if state.hasAny(RemoteMode.colours) {
+                Text(tr("Colour buttons — for TV channels and teletext"))
+                    .font(.system(size: 9.5)).foregroundStyle(.tertiary)
+            }
         }
         .padding(.top, 12).padding(.bottom, 8)
     }
@@ -318,7 +328,9 @@ struct TextKey: View {
     let code: Int32
     @State private var hovering = false
 
-    var body: some View {
+    var body: some View { if state.hasKey(code) { key } }         // port: not on a TV without it
+
+    private var key: some View {
         Button {
             Task { await state.pressTVKey(code) }
         } label: {
@@ -343,7 +355,9 @@ private struct ColorKey: View {
     let code: Int32
     @State private var hovering = false
 
-    var body: some View {
+    var body: some View { if state.hasKey(code) { key } }         // port: not on a TV without it
+
+    private var key: some View {
         Button {
             Task { await state.pressTVKey(code) }
         } label: {
