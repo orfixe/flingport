@@ -7,6 +7,7 @@ import os
 import subprocess
 import sys
 import time
+import types
 import unittest
 from unittest import mock
 
@@ -268,6 +269,79 @@ class Link(WithAdb):
             A._ADB_HOST[IP] = (st, time.monotonic() + 100)
             s._link_up(s.device)
             self.assertEqual(A._adb_cached(IP), "unauthorized" if st == "unauthorized" else None)
+
+
+class Window(WithAdb):
+    """The "Connect TV" window's ADB step."""
+    def setUp(self):
+        super().setUp()
+        self.s = self.state()
+        self.s.bg = lambda fn, done=None: done(fn(), None)
+        self.s.poll_tvm = lambda: None
+        self.w = w = types.SimpleNamespace(
+            state=self.s, _adb_ip=IP, _adb_mode=None, _adb_until=time.monotonic() + 60, _adb_busy=False,
+            _adb_seen=set(), phase=[], isVisible=lambda: True, _adb_target=lambda: (IP, None),
+            _fetch_info=lambda ip: None, sync=lambda: None, adb_manual=types.SimpleNamespace(isVisible=lambda: False),
+            wcode=types.SimpleNamespace(text=lambda: "123456"))
+        w._adb_go = lambda ph, msg="": w.phase.append((ph, msg) if msg else ph)
+        w._adb_ask_code = lambda: w.phase.append("code")
+        w._adb_start_watch = lambda mode, sec: setattr(w, "_adb_mode", mode)
+        w._adb_stop_watch = lambda: setattr(w, "_adb_mode", None)
+        for name in ("adb_connect", "_adb_after", "_adb_tick", "adb_pair", "_adb_ask_again"):
+            setattr(w, name, types.MethodType(getattr(A.SetupWindow, name), w))
+
+    def test_an_unpaired_port_is_tried_once(self):
+        self.open, self.mdns = {42002}, {IP: {"connect": 42002}}     # wireless debugging on, no code yet
+        self.w.adb_connect()
+        self.assertEqual(self.w.phase, ["run", "enable"])
+        self.w._adb_tick()
+        self.w._adb_tick()
+        self.assertEqual(self.w.phase, ["run", "enable"])            # the help stays to be read
+        self.mdns = {IP: {"connect": 42002, "pairing": 41000}}
+        self.w._adb_tick()
+        self.assertEqual(self.w.phase[-1], "code")
+
+    def test_debugging_switched_on_is_noticed(self):
+        self.open = set()
+        self.w.adb_connect()
+        self.open, self.mdns = {5555}, {IP: {"adb": 5555}}
+        self.adb.tv[f"{IP}:5555"] = "device"
+        self.w._adb_tick()
+        self.assertEqual(self.w.phase, ["run", "enable", "run", "ok"])
+
+    def test_a_tv_that_is_off_gets_its_reason(self):
+        self.open, self.closed = set(), None
+        self.w.adb_connect()
+        self.assertEqual(self.w.phase[-1], ("fail", "ТВ не отвечает — он выключен или в другой сети."))
+
+    def test_an_old_dead_link_does_not_hide_the_new_one(self):
+        self.adb.links = {f"{IP}:37001": "offline", f"{IP}:5555": "device"}
+        self.w._adb_mode = "allow"
+        self.w._adb_tick()
+        self.assertEqual(self.w.phase, ["ok"])
+
+    def test_check_again_lets_the_tv_ask_again(self):
+        self.adb.links[f"{IP}:5555"] = self.adb.tv[f"{IP}:5555"] = "unauthorized"
+        self.w._adb_ask_again()
+        self.assertEqual(len(self.adb.did("disconnect")), 1)
+        self.assertEqual(self.w.phase, ["run", "allow"])
+
+    def test_a_wrong_code(self):
+        self.mdns = {IP: {"pairing": 41000}}
+        self.adb.pair = "Failed: Wrong password or connection was dropped."
+        self.w.adb_pair()
+        self.assertTrue(self.w.phase[-1][1].startswith("Код не подошёл."))
+        with mock.patch.object(A, "LANG", "en"):
+            self.assertFalse(any("а" <= c.lower() <= "я" for c in A.tr(self.w.phase[-1][1])))
+
+    def test_no_code_in_a_message_when_adb_hangs(self):
+        self.mdns = {IP: {"pairing": 41000}}
+
+        def hang(cmd, **kw):
+            raise subprocess.TimeoutExpired(cmd, 20)
+        with mock.patch.object(A.P, "run", hang):
+            self.w.adb_pair()
+        self.assertEqual(self.w.phase[-1], ("fail", "Не вышло: ТВ не ответил"))
 
 
 if __name__ == "__main__":

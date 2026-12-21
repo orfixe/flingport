@@ -4537,6 +4537,8 @@ EN_PHRASES += [   # the TV list by kind, and the switch suggestion
     ("Окно с кодом на ТВ уже закрыто. На ТВ: Беспроводная отладка → «Подключить по коду» — и впишите новый код.",
      "The code window on the TV is closed. On the TV: Wireless debugging → “Pair with pairing code”, then type the new code."),
     ("Ждём «Разрешить» на экране ТВ…", "Waiting for “Allow” on the TV…"),
+    ("Код не подошёл. На ТВ: Беспроводная отладка → «Подключить по коду» — и впишите новый код.",
+     "The code didn't work. On the TV: Wireless debugging → “Pair with pairing code”, then type the new code."),
 ]
 
 EN_PHRASES += [   # keyboard capture modes and the key guide
@@ -11692,7 +11694,7 @@ class Panel(QWidget):
         # Keep the footer Android in sync (don't restart the Connected! animation every tick)
         if getattr(self, "adb_badge", None):
             want = "ok" if s.adb_ok() else "off"
-            if self.adb_badge._state in ("run", "err"):
+            if self.adb_badge._state == "run" or self.adb_badge._state == "err" and want != "ok":
                 pass
             elif self.adb_badge._state != want:
                 self.adb_badge.set_state(want)
@@ -12870,6 +12872,7 @@ class SetupWindow(QWidget):
         self._was_scanning = False
         self._adb_phase, self._adb_msg = "idle", ""   # idle run allow code enable fail ok
         self._adb_ip = None               # the TV the ADB step works with
+        self._adb_seen: set = set()       # the ports it announced when it was last tried
         self._seen_ip = state.ip
         self._adb_mode, self._adb_until, self._adb_busy = None, 0.0, False
         self._info: dict[str, dict] = {}  # ip → model, Android, screen, storage (one adb call)
@@ -13231,7 +13234,7 @@ class SetupWindow(QWidget):
                         help_lines=("На экране ТВ появился вопрос «Разрешить отладку по сети?».",
                                     "Отметьте «Всегда разрешать с этого компьютера» и нажмите «Разрешить».",
                                     "Flingport подключится сам, как только вы нажмёте."),
-                        extras=(("Проверить снова", self.adb_connect, "refresh"),))
+                        extras=(("Проверить снова", self._adb_ask_again, "refresh"),))
         if ph == "code":
             return dict(st="need", info="На ТВ открыто «Подключить по коду» — впишите 6 цифр с экрана:",
                         primary=("Связать", self.adb_pair, "chain"), extras=(manual,))
@@ -13412,14 +13415,21 @@ class SetupWindow(QWidget):
 
         def work():
             if fresh:
-                P.run([_ADB, "disconnect", _adb_serial(ip, port)], capture_output=True, timeout=8)
-            return adb_state(ip, force=True, port=port), adb_mdns(0).get(ip, {})
+                _adb_do("disconnect", _adb_serial(ip, port), timeout=8)
+            tried = adb_mdns(0).get(ip, {})
+            return adb_state(ip, force=True, port=port), adb_mdns(0).get(ip, {}), tried
         self.state.bg(work, lambda r, e: self._adb_after(ip, *(r or ("offline", {}))))
 
-    def _adb_after(self, ip, st, ann):
+    def _adb_ask_again(self):
+        """ "Check again" while the TV should be asking: a question that was closed on the TV comes
+        back only on a new connection (`adb connect` says "already connected" to a refused one)."""
+        self.adb_connect(fresh=True)
+
+    def _adb_after(self, ip, st, ann, tried=None):
         print(f"adb: {ip} -> {st}, announces {ann}", flush=True)
         if ip != self.state.ip:                          # another TV chosen meanwhile: not its answer
             return
+        self._adb_seen = {(tried or {}).get(k) for k in ("connect", "adb")}
         if st == "device":
             self._adb_go("ok")
             self.state.poll_tvm()
@@ -13433,6 +13443,9 @@ class SetupWindow(QWidget):
             self.sync()
         elif ann.get("pairing"):
             self._adb_ask_code()
+        elif why := adb_why(ip):
+            self._adb_go("fail", why)
+            self.state._set_adb_ui("err", why)
         else:
             self._adb_go("enable")
             self._adb_start_watch("enable", 300)
@@ -13465,11 +13478,9 @@ class SetupWindow(QWidget):
 
         def work():
             if mode == "allow":
-                out = P.run([_ADB, "devices"], capture_output=True, text=True, timeout=5).stdout
-                for line in out.splitlines():
-                    if line.startswith(ip + ":") and len(line.split()) > 1:
-                        return ("state", line.split()[1], line.split()[0])
-                return ("state", "gone", "")
+                links = [(st, serial) for serial, st in _adb_links().items() if serial.startswith(ip + ":")]
+                links.sort(key=lambda x: x[0] != "device")       # an old port's dead link may be listed, too
+                return ("state", *links[0]) if links else ("state", "gone", "")
             return ("mdns", adb_mdns(0).get(ip, {}), "")
 
         def done(r, e):
@@ -13486,7 +13497,9 @@ class SetupWindow(QWidget):
                 self._adb_after(ip, "device", {})
             elif kind == "mdns" and val.get("pairing"):
                 self._adb_ask_code()
-            elif kind == "mdns" and (val.get("connect") or val.get("adb")):
+            # a port that has just been tried (debugging is on, this computer not paired): the code
+            # is what's missing, and trying it over and over blinked the help away every 3 s
+            elif kind == "mdns" and {val.get("connect"), val.get("adb")} - self._adb_seen - {None}:
                 self._adb_stop_watch()
                 self.adb_connect()
         self.state.bg(work, done)
@@ -13512,8 +13525,8 @@ class SetupWindow(QWidget):
             port = typed if typed.isdigit() else adb_mdns(0).get(ip, {}).get("pairing")
             if not port:
                 return "no-pairing-port"
-            r = P.run([_ADB, "pair", f"{ip}:{port}", code], capture_output=True, text=True, timeout=20)
-            return (r.stdout + r.stderr).strip()
+            r = _adb_do("pair", f"{ip}:{port}", code, timeout=20)
+            return ((r.stdout or "") + (r.stderr or "")).strip() if r else "ТВ не ответил"
 
         def done(out, e):
             if ip != self.state.ip:                      # another TV chosen meanwhile: it isn't asked
@@ -13524,8 +13537,11 @@ class SetupWindow(QWidget):
             elif out == "no-pairing-port":
                 self._adb_go("fail", "Окно с кодом на ТВ уже закрыто. На ТВ: Беспроводная отладка → "
                                      "«Подключить по коду» — и впишите новый код.")
+            elif out and out.startswith("Failed:"):      # adb doesn't tell a wrong code from a closed window
+                self._adb_go("fail", "Код не подошёл. На ТВ: Беспроводная отладка → «Подключить по коду» — "
+                                     "и впишите новый код.")
             else:
-                self._adb_go("fail", tr("Не вышло: ") + str(out or e or ""))
+                self._adb_go("fail", tr("Не вышло: ") + tr(str(out or e or "")))
         self.state.bg(work, done)
 
     def _adb_tool(self, action: str):
