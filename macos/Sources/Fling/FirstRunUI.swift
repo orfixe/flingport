@@ -105,25 +105,33 @@ struct FirstRunView: View {
     private var pair: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(tr("Pair the remote")).font(.system(size: 15, weight: .semibold))
-            Text(tr("The TV shows a code — type it here. Once."))
+            // a Samsung, an LG and the like ask on their own screen; they show no code
+            Text(tr(asksOnScreen ? "The TV asks whether to let this Mac in — choose Allow on it. Once."
+                                 : "The TV shows a code — type it here. Once."))
                 .font(.system(size: 11.5)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            if asksOnScreen, let line = state.samsungStatus ?? state.netTVStatus, !state.tvPaired {
+                Text(tr(line)).font(.system(size: 11.5, weight: .medium))      // waiting, refused, no answer
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             RemoteView(state: state)                // the real pairing: Pair, the code, the error
                 .padding(.horizontal, -16)
                 .onChange(of: state.tvPaired) { _, paired in if paired { run.next(state: state) } }
-            buttons(primary: "Next step")
+            buttons(primary: "Next step", onReturn: false)     // Return is the code field's here
         }
         .padding(16)
     }
 
-    private func buttons(primary: String, enabled: Bool = true) -> some View {
+    private var asksOnScreen: Bool { state.isSamsungSelected || state.isNetTVSelected }
+
+    private func buttons(primary: String, enabled: Bool = true, onReturn: Bool = true) -> some View {
         HStack {
             Button(tr("Skip")) { run.finish() }
                 .buttonStyle(.borderless).foregroundStyle(.secondary)
                 .help(tr("Skip the introduction; ⋯ → “Take the tour again” brings it back"))
             Spacer()
             Button(tr(primary)) { run.next(state: state) }
-                .keyboardShortcut(.defaultAction)
+                .keyboardShortcut(onReturn ? .defaultAction : nil)
                 .buttonStyle(.borderedProminent)
                 .disabled(!enabled)
         }
@@ -237,6 +245,8 @@ enum FirstRunRU {
         "Looking for devices…": "Ищу устройства…",
         "Next step": "Далее",
         "Pair the remote": "Сопрягите пульт",
+        "The TV asks whether to let this Mac in — choose Allow on it. Once.":
+            "ТВ спросит, пускать ли этот Mac, — выберите на нём «Разрешить». Один раз.",
         "The TV shows a code — type it here. Once.":
             "ТВ покажет код — введите его здесь. Один раз.",
         "Skip": "Пропустить",

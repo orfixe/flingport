@@ -16,6 +16,8 @@ import FlingKit
 /// `sendTVText` / Android TV Remote IME — same path as Damion’s Fling, not ADB.
 struct RemoteView: View {
     @ObservedObject var state: AppState
+    /// Port: false in the pinned window: the Mac's keys go to the TV only while the panel is open.
+    var keyboardHere = true
     @State private var typed = ""
     @State private var showTypeField = ShotHarness.typeFieldOpen
     @State private var typeHover = false                   // port
@@ -243,7 +245,7 @@ struct RemoteView: View {
         case "modes":
             // port: Arrows · Touchpad · Numbers · Media, or only one page (Settings → Panel → Remote)
             RemoteModes(state: state, only: layoutStore.layout.onlyMode) { dpad }
-            keyboardRow
+            if keyboardHere { keyboardRow }
         case "volume":
             VolumeChainView(state: state)                // port: the one main volume (VolumeChainView.swift)
         case "keyboard":
@@ -264,7 +266,7 @@ struct RemoteView: View {
                 }
             }
             Spacer()
-            if showBadge, !hasKeyboardRow { keyboardBadge }
+            if keyboardHere, showBadge, !hasKeyboardRow { keyboardBadge }
             RemoteMoreMenu(state: state)                 // port: scenes, sleep timer, dimming
             KeyButton(symbol: "power", size: 26, danger: true, state: state, code: ATVKeyCode.power)
                 .help(tr(powerHelp))

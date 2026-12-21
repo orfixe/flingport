@@ -13,7 +13,8 @@ import FlingKit
 final class TVPickerWindow: NSPanel, NSWindowDelegate, PanelChildWindow {
     private static var open: TVPickerWindow?
     /// The click that closed it was on its own button: that click doesn't open it again.
-    private static var closedByButton = Date.distantPast
+    /// The press on the button that closed the list (its number): that same click must not open it again.
+    private static var closedByPress: Int?
     static let width: CGFloat = 290
 
     private let state: AppState
@@ -23,7 +24,10 @@ final class TVPickerWindow: NSPanel, NSWindowDelegate, PanelChildWindow {
 
     static func toggle(state: AppState, from anchor: NSView?) {
         if let open { open.dismiss(); return }
-        guard Date().timeIntervalSince(closedByButton) > 1 else { closedByButton = .distantPast; return }
+        // only that very click: a pause in time swallowed the next one too when the mouse was let go elsewhere
+        let press = closedByPress
+        closedByPress = nil
+        if let press, NSApp.currentEvent?.eventNumber == press { return }
         guard let anchor, let parent = anchor.window else { ATVLog.shared.log("panel", "TV list: no button to open over"); return }
         ATVLog.shared.log("panel", "TV list: opened")
         let w = TVPickerWindow(state: state, anchor: anchor)
@@ -107,7 +111,7 @@ final class TVPickerWindow: NSPanel, NSWindowDelegate, PanelChildWindow {
     func windowDidResignKey(_ notification: Notification) {
         if let e = NSApp.currentEvent, e.type == .leftMouseDown, let anchor, e.window === anchor.window,
            anchor.convert(anchor.bounds, to: nil).insetBy(dx: -3, dy: -3).contains(e.locationInWindow) {
-            Self.closedByButton = Date()
+            Self.closedByPress = e.eventNumber
         }
         DispatchQueue.main.async { [weak self] in
             guard let self, Self.open === self, !self.isKeyWindow else { return }
