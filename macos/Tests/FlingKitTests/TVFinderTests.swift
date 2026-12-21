@@ -160,6 +160,16 @@ private final class Way: @unchecked Sendable {
         #expect(s.devices == [lg])
     }
 
+    @Test func aForgottenTVLeavesTheList() async {
+        let s = make()
+        s.devices = [bedroom, kitchen]
+        s.selectedDevice = bedroom
+        await s.forgetTV(ip: kitchen.ip)
+        #expect(s.devices == [bedroom] && s.selectedDevice == bedroom)
+        await s.forgetTV(ip: bedroom.ip)
+        #expect(s.devices.isEmpty && s.selectedDevice == nil)
+    }
+
     // MARK: why there is nothing
 
     @Test func thePhasesSayWhyNothingWasFound() async {

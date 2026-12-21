@@ -107,6 +107,14 @@ public extension AppState {
         Task { await self.refreshStatus() }
     }
 
+    /// "Forget this TV": off the list, with what Flingport kept about it. One still on the network
+    /// comes back with the next search.
+    func forgetTV(ip: String) async {
+        if TailnetTVStore.shared.entry(ip: ip) != nil { removeTailnetTV(ip: ip); return }
+        samsung?.forget(ip: ip)
+        await forgetNetTV(ip: ip)
+    }
+
     // MARK: - a TV by its address
 
     /// "Add TV by IP…": every kind of TV is asked at once and accepted by its own answer, never by
@@ -160,6 +168,8 @@ public extension AppState {
 public enum TVFindText {
     public static let searching = "Looking for TVs…"
     public static let empty = "No TVs found."
+    /// The same with known TVs on the list.
+    public static let nobodyAnswered = "No TV answered just now."
     public static let noNetwork = "This Mac isn't connected to a network."
     public static let noPermission = "macOS doesn't let Flingport onto the local network. Allow it in System Settings → Privacy & Security → Local Network."
     public static let vpnBlocks = "The VPN on this Mac keeps Flingport out of your home network. Turn it off, or allow local network access in its settings."

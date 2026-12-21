@@ -29,8 +29,6 @@ enum NetTVRU {
         NetTVText.notAnIP: "Это не похоже на IP-адрес (пример: 192.168.1.50).",
         NetTVText.noSuchTVAddress: "Такого адреса не бывает у телевизора (пример: 192.168.1.50).",
         NetTVText.ownAddress: "Это адрес самого Мака, а не ТВ. IP телевизора — на ТВ: Настройки → Сеть.",
-        "Add by IP…": "Добавить по IP…",
-        "Forget a TV": "Забыть ТВ",
         "The TV answers, but its remote didn't connect.": "ТВ отвечает, но пульт не подключился.",
         "Connect again and choose “Accept” on the TV's screen with the TV's own remote.":
             "Подключитесь снова и на экране ТВ выберите «Принять» пультом от телевизора.",

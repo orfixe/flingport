@@ -83,6 +83,12 @@ public final class SamsungHub {
     func look(at ip: String) async -> SamsungTV? { await probe(ip) }
     func keep(_ tv: SamsungTV) { remember([tv]) }
 
+    func forget(ip: String) {
+        if remote.tv?.ip == ip { select(ip: nil) }
+        known.removeAll { $0.ip == ip }
+        if let data = try? JSONEncoder().encode(known) { defaults.set(data, forKey: Self.knownKey) }
+    }
+
     private func remember(_ tvs: [SamsungTV]) {
         for tv in tvs {
             known.removeAll { $0.ip == tv.ip || (!tv.mac.isEmpty && $0.mac == tv.mac) }
