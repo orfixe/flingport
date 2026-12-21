@@ -3937,6 +3937,8 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Перезапустить видео", "Restart the video"), ("Подключаюсь к экрану ТВ…", "Connecting to the TV screen…"),
     ("Экран ТВ не появился.", "The TV screen didn't appear."),
     ("Экран ТВ закрыт.", "The TV screen is closed."),
+    ("ТВ пока не передаёт картинку. Если он спит, включите его.",
+     "The TV isn't sending a picture yet. If it's asleep, turn it on."),
     ("Питание", "Power"), ("Тише", "Volume down"), ("Громче", "Volume up"),
     ("Закрыть  (Esc)", "Close  (Esc)"), ("Меньше", "Smaller"), ("Больше", "Larger"),
     ("ADB подключён · видео идёт", "ADB connected · the video is live"),
@@ -7612,7 +7614,10 @@ def _adb_ready_error(ip: str, what: str) -> str | None:
     """None when ADB to this TV works (one connect is fine: the user asked), else what to do."""
     if not P.adb_available():
         return what + ": ADB не установлен — откройте «Подключение…» и скачайте platform-tools."
-    st = adb_state(ip, force=True)
+    try:
+        st = adb_state(ip, force=True)
+    except subprocess.TimeoutExpired:            # adb hung on this TV: say it in words, not with adb's command line
+        st = "offline"
     if st == "device":
         return None
     return {"unauthorized": what + ": подтвердите на ТВ «Разрешить отладку».",
@@ -7766,7 +7771,7 @@ class TvScreen(QObject):
             self.stop()
             self._start(r["exe"], ip, mode, self.live_mouse if mode == "live" else "uhid")
 
-        s.bg(work, done)
+        s.bg(work, done, own=True)               # someone is looking at "Connecting…": not behind a slow ADB job
 
     def _start(self, exe, ip, mode, mouse, h264=False):
         """h264=True: the TV's H.265 encoder just failed, use H.264 this time."""
@@ -7854,10 +7859,11 @@ class TvScreen(QObject):
             print(f"scrcpy {mode} ({mouse}) exit {code}:\n{text[-1500:]}", flush=True)
             if self.proc is p:
                 self.proc, self.mode = None, None
-            self.changed.emit()
             if id(p) in self._quiet or code == 0:
                 self._quiet.discard(id(p))
+                self.changed.emit()
                 return
+            # started again below: LIVE isn't told "closed" in between, _start() tells it about the new one
             quick = time.monotonic() - started < 15
             low = any(a.startswith("--video-codec-options=") for a in args)
             if codec == "h265" and LV.encoder_failed(text):
@@ -7880,6 +7886,7 @@ class TvScreen(QObject):
                 return
             err = [l.split(":", 1)[1].strip() for l in text.splitlines() if l.startswith("ERROR:")]
             self.state._set(last_error=tr("Экран ТВ закрылся: ") + (err[-1] if err else f"scrcpy {code}"))
+            self.changed.emit()                  # after the reason: LIVE shows it
 
         p.finished.connect(finished)
         def failed(err):
@@ -8132,8 +8139,10 @@ class LiveWindow(QWidget):
         self.state = state
         self.proc = None
         self.title = None
-        self.container = None
+        self.container = None                     # scrcpy's window once it is on the screen
+        self._owned = None                        # the same window from its birth (hidden): this one owns it
         self._tries = 0
+        self._blank = 0                           # health checks since then without a single frame
         self._drag = None
         self._full = False
         self.translucent = P.translucent_ok(state.conf)
@@ -8534,6 +8543,7 @@ class LiveWindow(QWidget):
         self._fps_seen = len(lines)
         for f, skipped in new:
             self._fps = (self._fps + [(int(f), int(skipped or 0))])[-5:]
+        self._check_blank(any(int(f) for f, _ in new))
         ip = self.state.ip
 
         def work():
@@ -8543,6 +8553,18 @@ class LiveWindow(QWidget):
             self._pings = (self._pings + [rtt])[-5:]
             self._show_health()
         self.state.bg(work, done)
+
+    def _check_blank(self, frames: bool):
+        """scrcpy shows its window when the TV's encoder starts, before a frame: black, without a word."""
+        note = tr("ТВ пока не передаёт картинку. Если он спит, включите его.")
+        if frames:
+            self._blank = None                    # it runs; a still screen sends nothing, that's fine
+            if self.status_text == note:
+                self._status("")
+        elif self._blank is not None:
+            self._blank += 1
+            if self._blank == 3:                  # ~4 s
+                self._status(note)
 
     def _show_health(self):
         _ms, _s = ("ms", "s") if LANG == "en" else ("мс", "с")
@@ -8778,7 +8800,8 @@ class LiveWindow(QWidget):
             QTimer.singleShot(0, lambda: self.tips and self.tips.show_step())
         self._keyhook.start()
         self._sync_keys()
-        if self.container is None and not self.state.screen.running("live") and not self.state.screen.busy:
+        # also while an earlier opening is still busy (closed and opened again): its answer comes here
+        if self.container is None and not self.state.screen.running("live"):
             QTimer.singleShot(50, self.start)     # after the layout settles: scrcpy is born in place
 
     def _status(self, text):
@@ -8846,31 +8869,47 @@ class LiveWindow(QWidget):
 
     def _started(self, proc, title):
         self._opening = False
+        if not self.isVisible():                  # closed while it was connecting
+            self.state.screen.stop()
+            return
+        if proc.state() == proc.ProcessState.NotRunning:      # didn't start: the reason is already shown
+            return
+        self._drop_container()                    # another codec or mouse: the last one's window is gone
+        self.retry.hide()
+        self.msg.setText(tr("Подключаюсь к экрану ТВ…"))
+        self.msg.show()
+        self._status(self.msg.text())
         self.proc, self.title = proc, title
-        self._tries = 0
+        self._tries = self._blank = self._fps_seen = 0
+        self._fps = []
         self._find(proc)
 
     def _find(self, proc):
-        """Wait for scrcpy's window (it opens once the video starts), then adopt it."""
+        """Wait for scrcpy's window, then adopt it. It is created hidden and shown once the TV's
+        video starts: until then the message stays."""
         if proc is not self.proc:                 # started again meanwhile: that one looks for its own
             return
         if self.proc is None or self.proc.state() == self.proc.ProcessState.NotRunning:
             return
         import ctypes
-        hwnd = ctypes.windll.user32.FindWindowW(None, self.title)
-        if not hwnd:
+        hwnd, shown = P.window_by_title(self.title)
+        if hwnd and hwnd != self._owned:
+            GWLP_HWNDPARENT = -8                  # owner: above this window, minimised with it
+            ctypes.windll.user32.SetWindowLongPtrW(ctypes.c_void_p(hwnd), GWLP_HWNDPARENT,
+                                                   ctypes.c_void_p(int(self.winId())))
+            self._owned = hwnd
+        if not shown:
             self._tries += 1
-            if self._tries < 500:                 # ~20 s; looked for often: the picture is up the moment it exists
-                QTimer.singleShot(40, lambda: self._find(proc))
-            else:
+            if self._tries == 500:                # ~20 s; the picture is still taken if it comes later
                 self._fail(tr("Экран ТВ не появился."))
+            # looked for often: the picture is up the moment it exists
+            QTimer.singleShot(40 if self._tries < 500 else 250, lambda: self._find(proc))
             return
-        GWLP_HWNDPARENT = -8                      # owner: above this window, minimised with it
-        ctypes.windll.user32.SetWindowLongPtrW(ctypes.c_void_p(hwnd), GWLP_HWNDPARENT,
-                                               ctypes.c_void_p(int(self.winId())))
-        self.container = int(hwnd)
+        self.container = hwnd
         self._sync_keys()
-        self.msg.hide()                           # it was born in place: no move needed now
+        self.msg.hide(); self.retry.hide()
+        if self._geom() != self.state.screen.live_geom:       # moved or resized while it was connecting
+            self._place()
         QTimer.singleShot(100, self._focus_picture)   # the keyboard goes to the TV from the start
         saver_auto = self.state.screen.live_quality == "saver" and self._quality() == "auto"
         self._status("" if not saver_auto else
@@ -8987,22 +9026,22 @@ class LiveWindow(QWidget):
         if getattr(self, "_edge", None):
             self._edge.stop()
             self._edge = None
-        if self.container:
+        if self._owned:
             import ctypes
-            ctypes.windll.user32.SetWindowLongPtrW(ctypes.c_void_p(self.container), -8, ctypes.c_void_p(0))
-        self.container = None
+            ctypes.windll.user32.SetWindowLongPtrW(ctypes.c_void_p(self._owned), -8, ctypes.c_void_p(0))
+        self.container = self._owned = None
 
     def _sync(self):
         sc = self.state.screen
         if self.isVisible() and not sc.running("live") and not sc.busy and (self.proc is not None or self._opening):
             self.proc, self._opening = None, False
             self._drop_container()
-            self._fail(tr("Экран ТВ закрыт."))
+            self._fail("" if self.state.last_error else tr("Экран ТВ закрыт."))
 
     def _fail(self, text):
         """No picture: the reason in its place, and the button that tries again."""
         err = self.state.last_error or ""
-        self.msg.setText(text + ("\n" + tr(err) if err else ""))
+        self.msg.setText("\n".join(x for x in (text, tr(err)) if x))
         self.msg.show()
         self.retry.show()
         self._status("")
