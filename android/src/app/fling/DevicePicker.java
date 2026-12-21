@@ -9,6 +9,7 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.drawable.ColorDrawable;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
@@ -20,8 +21,12 @@ import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
+import android.view.WindowManager;
+import android.view.accessibility.AccessibilityNodeInfo;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -39,15 +44,14 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-/** The TV chooser, as on the PC: opening it starts a search at once, a radar runs while
- *  Flingport looks, and every TV is a card (name, model, address, what answers: Cast, remote,
- *  ADB, the TV's own remote; online dot, delay over Tailscale). Three sources in one place:
- *    • at home — mDNS (Chromecast / Google TV) and SSDP (Samsung, LG webOS), as before;
- *    • ADB — devices on this Wi‑Fi with network debugging on port 5555 that aren't a Cast
- *      device (a Fire TV, an Android box): LIVE and the ADB tools work with them;
- *    • Tailscale — TVs added by their tailnet address, checked and timed on every search.
- *  Android can't list the tailnet's devices (the Tailscale app keeps that to itself), so a
- *  tailnet TV is added once by its 100.x address or MagicDNS name, right here. */
+/** The TV chooser: a small window under the TV's name, the remote stays in sight. Opening it starts a
+ *  search (TvFinder); a row is a TV: does it answer, its name, what it is, ✓ on the chosen one. A long
+ *  press: its address, what works with it, its name here, take it off the list.
+ *    • at home — mDNS (Chromecast / Google TV) and SSDP (Samsung, LG webOS, …), and the saved ones;
+ *    • "+" — by address, by infrared, and devices on this Wi‑Fi with network debugging on port 5555 that
+ *      aren't a Cast device (a Fire TV, an Android box): LIVE and the ADB tools work with them;
+ *    • Tailscale — Android can't list the tailnet's devices (the Tailscale app keeps that to itself), so a
+ *      tailnet TV is added once by its 100.x address or MagicDNS name. */
 final class DevicePicker {
     interface Host {
         List<Discovery.Device> devices();               // discovered + Samsung + added by hand
@@ -75,8 +79,8 @@ final class DevicePicker {
     /** What the list knows about a TV without asking the network. Read off the main thread. */
     private static final class Tv {
         final Discovery.Device d;
-        boolean ir, manual, paired;
-        String irLabel, own;                            // the TV's own remote: "Samsung Remote ✓"
+        boolean ir, paired, allowed;
+        String irLabel, own;                            // the TV's own remote: "Samsung Remote"
         int[] ports;
         Tv(Discovery.Device d) { this.d = d; }
         boolean tail() { return Tailnet.isTailnetHost(d.host); }
@@ -126,25 +130,35 @@ final class DevicePicker {
     private volatile int reads;
     private boolean closed, touched;                               // a finger is on the list
 
-    private Radar radar;
-    private TextView searchTitle, searchHint, againBtn, addHint;
-    private LinearLayout homeList, adbList, tailList, tailState, irList;
-    private View homeEmpty, adbBox;
+    private final View anchor;                                    // the TV's name on the main screen
+    private FrameLayout root;
+    private LinearLayout pop, list, adbList, more;
+    private ScrollView scroll;
+    private Spin spin;
+    private View plus, again, adbBox, addRow, empty;               // empty: made when it is first shown
+    private TextView note;
+    private Ui.Row tail;
     private EditText addField;
-    private boolean adding;                                       // an address check is running
+    private boolean adding, checking;                             // "+" is open; an address check is running
+    private String said;                                          // about the address typed; over the state of the search
+    private boolean saidBad;
 
-    private DevicePicker(Activity a, Ui ui, Host host) {
-        this.a = a; this.ui = ui; this.host = host;
+    private DevicePicker(Activity a, Ui ui, View anchor, Host host) {
+        this.a = a; this.ui = ui; this.anchor = anchor; this.host = host;
         dlg = new Dialog(a, android.R.style.Theme_DeviceDefault_NoActionBar);
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        dlg.setTitle(L.t("Телевизоры"));                           // TalkBack says it on opening
         dlg.setContentView(build());
         Window w = dlg.getWindow();
         if (w != null) {
-            w.setBackgroundDrawable(new ColorDrawable(ui.page));
+            w.setBackgroundDrawable(new ColorDrawable(0));
+            w.clearFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND);
+            w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
             w.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
-            w.setStatusBarColor(ui.page);
-            w.setNavigationBarColor(ui.page);
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
+            w.setStatusBarColor(0);
+            w.setNavigationBarColor(0);
+            if (Build.VERSION.SDK_INT >= 29) w.setNavigationBarContrastEnforced(false);
+            if (Build.VERSION.SDK_INT >= 30) {
                 w.getDecorView();
                 android.view.WindowInsetsController c = w.getInsetsController();
                 if (c != null) {
@@ -154,27 +168,47 @@ final class DevicePicker {
                 }
             }
         }
-        dlg.setOnDismissListener(d -> { closed = true; finder.close(); reader.shutdownNow(); names.shutdownNow(); radar.stop(); host.closed(); if (open == this) open = null; });
+        View.OnLayoutChangeListener moved = (v, l, t, r, b, ol, ot, or, ob) -> root.post(this::place);   // rotation, the keyboard, the header
+        root.addOnLayoutChangeListener(moved);
+        anchor.addOnLayoutChangeListener(moved);
+        dlg.setOnDismissListener(d -> {
+            closed = true;
+            anchor.removeOnLayoutChangeListener(moved);
+            finder.close();
+            reader.shutdownNow();
+            names.shutdownNow();
+            host.closed();
+            if (open == this) open = null;
+        });
     }
 
     private static DevicePicker open;
 
-    static void show(Activity a, Ui ui, Host host) {
+    static void show(Activity a, Ui ui, View anchor, Host host) {
         if (open != null) return;
-        open = new DevicePicker(a, ui, host);
+        open = new DevicePicker(a, ui, anchor, host);
         open.dlg.show();
         open.search();
     }
 
-    /** The host's TV list changed (a search result came in): redraw the cards. */
+    /** Opens the "+" part of the chooser that is on screen. */
+    static void add() {
+        if (open == null) return;
+        if (!open.adding) open.toggleAdd();
+        open.addField.requestFocus();
+    }
+
+    /** The activity goes away: its chooser with it. */
+    static void leave(Activity a) { if (open != null && open.a == a) { open.dlg.dismiss(); open = null; } }
+
+    /** The host's TV list changed (a search result came in): redraw the rows. */
     static void changed() { if (open != null) open.read(); }
 
-    /** An error while the chooser is open (adding by address): shown under the field. */
+    /** An error while the chooser is open (adding by address): its status line says it. */
     static boolean error(String m) {
-        if (open == null || !open.adding) return false;           // only the address being added
-        open.adding = false;
-        open.addHint.setText(m);
-        open.addHint.setTextColor(open.ui.red);
+        if (open == null || !open.checking) return false;         // only the address being added
+        open.checking = false;
+        open.say(m, true);
         return true;
     }
 
@@ -184,152 +218,186 @@ final class DevicePicker {
     // ------------------------------------------------------------ layout
 
     private View build() {
-        ScrollView sv = new ScrollView(a) {
+        root = new FrameLayout(a);
+        root.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);      // Back closes it there
+        root.setOnClickListener(v -> dlg.dismiss());                                  // a tap outside
+        root.setOnApplyWindowInsetsListener((v, ins) -> {          // edge to edge: keep clear of the bars and the keyboard
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets b = ins.getInsets(android.view.WindowInsets.Type.systemBars()
+                        | android.view.WindowInsets.Type.displayCutout() | android.view.WindowInsets.Type.ime());
+                v.setPadding(b.left, b.top, b.right, b.bottom);
+            } else {
+                v.setPadding(ins.getSystemWindowInsetLeft(), ins.getSystemWindowInsetTop(), ins.getSystemWindowInsetRight(), ins.getSystemWindowInsetBottom());
+            }
+            v.post(this::place);
+            return ins;
+        });
+        pop = ui.col();
+        android.graphics.drawable.GradientDrawable bg = ui.round(ui.card, 20);
+        bg.setStroke(Math.max(1, ui.dp(1)), ui.fgA(0.14f));        // nothing dims behind it: an edge of its own
+        pop.setBackground(bg);
+        pop.setElevation(ui.dp(12));
+        pop.setClipToOutline(true);
+        pop.setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(8));
+        pop.setClickable(true);                                    // a tap on it is not outside
+        pop.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        pop.setVisibility(View.INVISIBLE);                         // until it has its place
+        root.addView(pop, new FrameLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.LEFT));
+
+        LinearLayout head = ui.row();
+        head.setPadding(ui.dp(12), 0, 0, 0);
+        TextView title = ui.new Fit(L.t("Телевизоры"), 17, ui.fg, true, 1);
+        if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
+        head.addView(title, Ui.lpW(1));
+        spin = new Spin(a);
+        head.addView(spin, ui.margins(Ui.lp(ui.dp(18), ui.dp(18)), 8, 0, 4, 0));
+        plus = ui.key("plus", null, 48, false, v -> toggleAdd());
+        plus.setBackground(ui.rippleOval(0));
+        plus.setContentDescription(L.t("Добавить телевизор"));
+        head.addView(plus);
+        pop.addView(head, Ui.lp(-1, -2));
+
+        scroll = new ScrollView(a) {
             @Override public boolean dispatchTouchEvent(MotionEvent e) {
                 int m = e.getActionMasked();
                 touched = m != MotionEvent.ACTION_UP && m != MotionEvent.ACTION_CANCEL;
                 return super.dispatchTouchEvent(e);
             }
         };
-        sv.setFillViewport(true);
-        sv.setOnApplyWindowInsetsListener((v, ins) -> {          // edge to edge: keep clear of the bars
-            if (android.os.Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets b = ins.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.ime());
-                v.setPadding(b.left, b.top, b.right, b.bottom);
-            } else {
-                v.setPadding(ins.getSystemWindowInsetLeft(), ins.getSystemWindowInsetTop(), ins.getSystemWindowInsetRight(), ins.getSystemWindowInsetBottom());
-            }
-            return ins;
+        pop.addView(scroll, Ui.lp(-1, -2));
+        LinearLayout body = ui.col();
+        scroll.addView(body);
+        list = ui.col();
+        body.addView(list, Ui.lp(-1, -2));
+        addRow = addRow();
+        body.addView(addRow, Ui.lp(-1, -2));
+        note = ui.text("", 14, ui.fgA(0.7f), false);               // the one status line
+        note.setLineSpacing(ui.dp(2), 1f);
+        note.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(10));
+        note.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        body.addView(note, Ui.lp(-1, -2));
+        again = ui.row(L.t("Искать снова"), "refresh", null, true, v -> search());
+        body.addView(again, Ui.lp(-1, -2));
+
+        // the rest of "+": what the look for ADB found, infrared, Tailscale
+        more = ui.col();
+        LinearLayout ab = ui.col();
+        ab.addView(ui.label(L.t("Android с отладкой")), ui.margins(Ui.lp(-1, -2), 12, 10, 12, 6));
+        adbList = ui.col();
+        ab.addView(adbList, Ui.lp(-1, -2));
+        adbBox = ab;
+        more.addView(ab, Ui.lp(-1, -2));
+        if (host.ir().available())                                 // only on phones with an emitter
+            more.addView(ui.row(L.t("Добавить по ИК"), "waves", null, false,
+                    v -> IrUi.add(a, ui, host.ir(), d -> { dlg.dismiss(); host.irChanged(d); })), Ui.lp(-1, -2));
+        tail = ui.row("", "globe", "", false, v -> host.tailscaleHelp());
+        more.addView(tail, Ui.lp(-1, -2));
+        body.addView(more, Ui.lp(-1, -2));
+        return root;
+    }
+
+    /** By address: a LAN IP, a tailnet IP or a MagicDNS name. */
+    private View addRow() {
+        LinearLayout r = ui.row();
+        r.setPadding(ui.dp(8), ui.dp(6), ui.dp(8), 0);
+        addField = ui.field(L.t("IP-адрес ТВ"), false);
+        addField.setContentDescription(L.t("Адрес телевизора"));
+        addField.setMinHeight(ui.dp(48));
+        addField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        addField.setImeOptions(EditorInfo.IME_ACTION_DONE);
+        addField.setOnEditorActionListener((v, id, e) -> {
+            if (id == EditorInfo.IME_ACTION_DONE || (e != null && e.getKeyCode() == KeyEvent.KEYCODE_ENTER)) { check(); return true; }
+            return false;
         });
-        LinearLayout root = ui.col();
-        root.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(24));
-        sv.addView(root);
+        r.addView(addField, Ui.lpW(1));
+        TextView b = ui.text(L.t("Найти"), 15, ui.onAccent, true);
+        b.setGravity(Gravity.CENTER);
+        b.setMinHeight(ui.dp(48));
+        b.setPadding(ui.dp(16), 0, ui.dp(16), 0);
+        b.setBackground(ui.rippleRound(ui.accent, 12));
+        b.setOnClickListener(v -> check());
+        r.addView(b, ui.margins(Ui.lp(-2, -2), 8, 0, 0, 0));
+        return r;
+    }
 
-        // header: back, title, search again
-        LinearLayout name = ui.row();
-        View back = ui.key("back", null, 40, false, v -> dlg.dismiss());
-        back.setContentDescription(L.t("Назад"));
-        name.addView(back);
-        TextView title = ui.new Fit(L.t("Телевизоры"), 26, ui.fg, true, 1);
-        title.setPadding(ui.dp(12), 0, 0, 0);
-        name.addView(title, Ui.lpW(1));
-        againBtn = ui.text(L.t("Искать снова"), 14, ui.accent, true);
-        againBtn.setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8));
-        againBtn.setBackground(ui.rippleRound(ui.accA(0.12f), 18));
-        againBtn.setOnClickListener(v -> { search(); sweep(); });
-        // a narrow screen with a large font: "Искать снова" under the title, not "Телев-изоры" beside it
-        LinearLayout head = ui.new Beside(name, new TextView[]{title}, 40, againBtn, 0, false);
-        root.addView(head, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 14));
+    /** Under the TV's name, as wide as a phone lets it, up to 360 dp; higher up when little room is left there. */
+    private void place() {
+        if (closed || root.getWidth() == 0) return;
+        int[] r = new int[2], n = new int[2];
+        root.getLocationOnScreen(r);
+        anchor.getLocationOnScreen(n);
+        int gap = ui.dp(8), left = root.getPaddingLeft(), top = root.getPaddingTop();
+        int room = root.getWidth() - left - root.getPaddingRight() - 2 * gap, high = root.getHeight() - top - root.getPaddingBottom() - 2 * gap;
+        int width = Math.min(room, ui.dp(360));
+        int x = Math.max(0, Math.min(n[0] - r[0] - left - gap, room - width));
+        int y = Math.max(0, Math.min(n[1] - r[1] + anchor.getHeight() - top - gap, high - ui.dp(240)));
+        FrameLayout.LayoutParams p = (FrameLayout.LayoutParams) pop.getLayoutParams();
+        if (p.width != width || p.leftMargin != x + gap || p.topMargin != y + gap) {
+            p.width = width;
+            p.setMargins(x + gap, y + gap, gap, gap);
+            pop.setLayoutParams(p);
+        }
+        pop.setVisibility(View.VISIBLE);
+    }
 
-        // searching: radar + text
-        LinearLayout searching = ui.row();
-        searching.setGravity(Gravity.CENTER_VERTICAL);
-        radar = new Radar(a);
-        searching.addView(radar, Ui.lp(ui.dp(64), ui.dp(64)));
-        LinearLayout st = ui.col();
-        st.setPadding(ui.dp(14), 0, 0, 0);
-        searchTitle = ui.text("", 16, ui.fg, true);
-        searchHint = ui.text("", 13, ui.fgA(0.55f), false);
-        searchHint.setPadding(0, ui.dp(3), 0, 0);
-        st.addView(searchTitle);
-        st.addView(searchHint);
-        searching.addView(st, Ui.lpW(1));
-        root.addView(searching, ui.margins(Ui.lp(-1, -2), 4, 0, 0, 16));
+    /** "+" opens the ways to add a TV, and looks for ADB devices too; again: only the list. */
+    private void toggleAdd() {
+        adding = !adding;
+        plus.setRotation(adding ? 45 : 0);                         // "+" becomes "×"
+        plus.setContentDescription(L.t(adding ? "Назад к списку" : "Добавить телевизор"));
+        if (!checking) said = null;
+        if (adding) {
+            if (!finder.searching()) search(); else finder.sweep(Lan.ipv4());
+            scroll.post(() -> scroll.smoothScrollTo(0, addRow.getTop()));
+        }
+        draw();
+    }
 
-        // at home
-        root.addView(ui.label(L.t("Wi‑Fi")), ui.margins(Ui.lp(-1, -2), 12, 4, 12, 8));
-        homeList = ui.col();
-        root.addView(homeList, Ui.lp(-1, -2));
-        LinearLayout empty = ui.card();
-        empty.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
-        empty.addView(ui.text(L.t("Телевизоры не найдены"), 15, ui.fg, true));
+    private void say(String s, boolean bad) { said = s; saidBad = bad; draw(); }
+
+    /** No TV at all: what to check, with the animation of the TV's menus. */
+    private View steps() {
+        LinearLayout box = ui.col();
+        box.setPadding(ui.dp(12), 0, ui.dp(12), ui.dp(8));
         String[] steps = {
                 L.t("ТВ включён и подключён к той же сети Wi‑Fi, что и телефон. Гостевая сеть не подходит."),
                 L.t("VPN на телефоне выключен."),
                 L.t("Android TV и Google TV: Настройки → Система → Об устройстве → 7 раз «Сборка ОС Android TV». Затем Система → Для разработчиков → «Отладка по USB» или «Отладка по Wi‑Fi»."),
-                L.t("Не появился — введите адрес ТВ ниже.")};
+                L.t("Не появился — нажмите «+» и введите адрес ТВ.")};
         for (int i = 0; i < steps.length; i++) {
             TextView line = ui.text((i + 1) + ". " + steps[i], 14, ui.fgA(0.75f), false);
             line.setPadding(0, ui.dp(8), 0, 0);
-            empty.addView(line);
+            box.addView(line);
             if (i == 2) {
-                android.widget.ImageView pic = new android.widget.ImageView(a);
+                ImageView pic = new ImageView(a);
                 pic.setAdjustViewBounds(true);
-                Motion.picture(pic, MainActivity.howtoAnim(a));
                 pic.setClipToOutline(true);
                 pic.setBackground(ui.round(0xFF000000, 12));
-                empty.addView(pic, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 2));
+                pic.setVisibility(View.GONE);
+                box.addView(pic, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 2));
+                names.execute(() -> {                              // the whole animation is decoded: not on the main thread
+                    android.graphics.drawable.Drawable d = MainActivity.howtoAnim(a);
+                    main.post(() -> {
+                        if (closed || d == null) return;
+                        Motion.picture(pic, d);
+                        pic.setVisibility(View.VISIBLE);
+                    });
+                });
             }
         }
-        homeEmpty = empty;
-        root.addView(empty, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 8));
-
-        // ADB-only devices
-        LinearLayout ab = ui.col();
-        ab.addView(ui.label(L.t("Android с отладкой")), ui.margins(Ui.lp(-1, -2), 12, 12, 12, 8));
-        adbList = ui.col();
-        ab.addView(adbList, Ui.lp(-1, -2));
-        adbBox = ab;
-        root.addView(ab, Ui.lp(-1, -2));
-
-        // infrared: only on phones with an emitter
-        if (host.ir().available()) {
-            root.addView(ui.label(L.t("ИК-пульт")), ui.margins(Ui.lp(-1, -2), 12, 12, 12, 8));
-            irList = ui.col();
-            root.addView(irList, Ui.lp(-1, -2));
-            Ui.Row add = ui.row(L.t("Добавить по ИК"), "tv_plus", null, true,
-                    v -> IrUi.add(a, ui, host.ir(), d -> { dlg.dismiss(); host.irChanged(d); }));
-            LinearLayout ac = ui.card();
-            ac.addView(add);
-            root.addView(ac, Ui.lp(-1, -2));
-        }
-
-        // Tailscale
-        root.addView(ui.label("Tailscale"), ui.margins(Ui.lp(-1, -2), 12, 12, 12, 8));
-        tailState = ui.col();
-        root.addView(tailState, Ui.lp(-1, -2));
-        tailList = ui.col();
-        root.addView(tailList, Ui.lp(-1, -2));
-
-        // add by address (LAN IP, tailnet IP or MagicDNS name)
-        root.addView(ui.label(L.t("Добавить по адресу")), ui.margins(Ui.lp(-1, -2), 12, 12, 12, 8));
-        LinearLayout addCard = ui.card();
-        addCard.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(12));
-        LinearLayout ar = ui.row();
-        ar.setGravity(Gravity.CENTER_VERTICAL);
-        addField = ui.field("192.168.1.50", false);
-        addField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        addField.setImeOptions(EditorInfo.IME_ACTION_DONE);
-        addField.setSingleLine(true);
-        addField.setOnEditorActionListener((v, id, e) -> {
-            if (id == EditorInfo.IME_ACTION_DONE || (e != null && e.getKeyCode() == KeyEvent.KEYCODE_ENTER)) { add(); return true; }
-            return false;
-        });
-        ar.addView(addField, Ui.lpW(1));
-        TextView addBtn = ui.text(L.t("Добавить"), 15, ui.onAccent, true);
-        addBtn.setPadding(ui.dp(16), ui.dp(10), ui.dp(16), ui.dp(10));
-        addBtn.setBackground(ui.rippleRound(ui.accent, 10));
-        addBtn.setOnClickListener(v -> add());
-        ar.addView(addBtn, ui.margins(Ui.lp(-2, -2), 8, 0, 0, 0));
-        addCard.addView(ar);
-        addHint = ui.text(L.t("Адрес из настроек сети ТВ"), 12, ui.fgA(0.5f), false);
-        addHint.setPadding(ui.dp(2), ui.dp(8), 0, 0);
-        addCard.addView(addHint);
-        root.addView(addCard, Ui.lp(-1, -2));
-        return sv;
+        return box;
     }
 
     // ------------------------------------------------------------ search
 
     private void search() {
-        radar.start();
+        if (!checking) said = null;
         host.rescan();
         finder.start(SEARCH_MS);
+        if (adding) finder.sweep(Lan.ipv4());                      // 254 addresses: only when the person adds a TV
         read();
+        draw();
     }
-
-    /** ADB devices around the phone: a scan of the whole /24, so only when the person asks for more. */
-    private void sweep() { finder.sweep(Lan.ipv4()); }
 
     /** The TVs and what is saved about them, read off the main thread; then the new ones are asked. */
     private void read() {
@@ -354,10 +422,9 @@ final class DevicePicker {
     private Tv tv(Discovery.Device d) {
         Tv t = new Tv(d);
         t.ir = host.ir().handles(d.host);
-        t.manual = host.manual(d);
         if (t.ir) { t.irLabel = host.ir().label(d.host); return t; }
         TvLink own = host.links().of(d.host);
-        if (own != null) t.own = own.tag() + (own.allowed(d.host) ? " ✓" : "");
+        if (own != null) { t.own = own.tag(); t.allowed = own.allowed(d.host); }
         else t.paired = host.paired(d.host);
         int[] more = own == null ? new int[0] : own.ports();
         t.ports = java.util.Arrays.copyOf(new int[]{8009, 6466, 5555}, 3 + more.length);      // Cast, remote, ADB
@@ -390,27 +457,25 @@ final class DevicePicker {
         });
     }
 
-    private void add() {
+    private void check() {
         String t = addField.getText().toString().trim();
         if (t.isEmpty()) { addField.requestFocus(); return; }
-        addHint.setText(L.f("Проверяю %s…", t));
-        addHint.setTextColor(ui.fgA(0.5f));
-        adding = true;
+        checking = true;
+        say(L.f("Проверяю %s…", t), false);
         host.addByAddress(t);
     }
 
-    // ------------------------------------------------------------ cards
+    // ------------------------------------------------------------ rows
 
-    /** One card, as it is to be shown. */
+    /** One row, as it is to be shown. */
     private static final class Row {
         final Discovery.Device d;
-        String pic, sub, tags = "";
-        boolean current, adbOnly, cross;
+        String type, more = "";                         // more: in its details only
+        boolean current, adbOnly, ir;
         int dot;                                        // 1 answers now, -1 doesn't, 0 not known yet
         Row(Discovery.Device d) { this.d = d; }
         boolean same(Row o) {
-            return d.name.equals(o.d.name) && pic.equals(o.pic) && sub.equals(o.sub) && tags.equals(o.tags)
-                    && current == o.current && adbOnly == o.adbOnly && cross == o.cross && dot == o.dot;
+            return d.name.equals(o.d.name) && type.equals(o.type) && more.equals(o.more) && current == o.current && dot == o.dot;
         }
     }
 
@@ -419,49 +484,54 @@ final class DevicePicker {
         if (closed) return;
         if (touched) { finder.changed(); return; }
         Map<String, Row> rows = new LinkedHashMap<>();
-        List<Row> home = new ArrayList<>(), tail = new ArrayList<>(), irs = new ArrayList<>(), adb = new ArrayList<>();
-        Map<String, Tv> of = new HashMap<>();
-        int online = 0;
-        for (Tv t : tvs) { of.put(t.d.host, t); rows.put(t.d.host, row(t)); }
+        List<Row> found = new ArrayList<>(), adb = new ArrayList<>();
+        Set<String> listed = new HashSet<>();
+        for (Tv t : tvs) { listed.add(t.d.host); rows.put(t.d.host, row(t)); }
         for (String h : finder.adb()) {
             if (!adbName.containsKey(h)) {
                 askWho(h);
-                if (!of.containsKey(h)) host.adbFound(h);         // its card moves here if it is a saved TV
+                if (!listed.contains(h)) host.adbFound(h);        // its row moves here if it is a saved TV
             }
-            if (!rows.containsKey(h)) rows.put(h, adbRow(h));      // not already a TV's card
+            if (!rows.containsKey(h)) rows.put(h, adbRow(h));      // not already a TV's row
         }
+        int online = 0;
         for (String h : finder.order(rows.keySet())) {
             Row r = rows.get(h);
-            Tv t = of.get(h);
             if (r.dot > 0) online++;
-            (t == null ? adb : t.ir ? irs : t.tail() ? tail : home).add(r);
+            (r.adbOnly ? adb : found).add(r);
         }
-        boolean s = finder.searching();
-        if (!s) radar.stop();
-        againBtn.setEnabled(!s);
-        againBtn.setAlpha(s ? 0.5f : 1f);
-        int state = TvFinder.state(s, online, Lan.here(), Lan.blocked());
-        searchTitle.setText(state == TvFinder.SEARCHING ? L.t("Ищу телевизоры…") : state == TvFinder.FOUND ? L.f("Найдено: %d", online)
-                : state == TvFinder.NO_WIFI ? L.t("Телефон не подключён к Wi‑Fi.") : L.t("Телевизоры не найдены"));
-        searchHint.setText(s ? L.t("До 10 секунд") : state == TvFinder.FOUND ? L.t("Нажатие — выбрать, удержание — переименовать")
-                : state == TvFinder.BLOCKED ? L.t(MainActivity.VPN_BLOCKS)
-                : home.isEmpty() ? L.t("Ниже — что проверить.") : L.t("ТВ из списка не отвечают: выключены или спят."));
-
-        if (irList != null) place(irList, irs);
-        place(homeList, home);
-        homeEmpty.setVisibility(home.isEmpty() && !s ? View.VISIBLE : View.GONE);
+        place(list, found);
         place(adbList, adb);
         adbBox.setVisibility(adb.isEmpty() ? View.GONE : View.VISIBLE);
-        String ts = tailscale + " " + Lan.tailscale();
-        if (!ts.equals(tailState.getTag())) {
-            tailState.setTag(ts);
-            tailState.removeAllViews();
-            tailState.addView(tailnetStatus(), ui.margins(Ui.lp(-1, -2), 0, 0, 0, 8));
-        }
-        place(tailList, tail);
+        addRow.setVisibility(adding ? View.VISIBLE : View.GONE);
+        more.setVisibility(adding ? View.VISIBLE : View.GONE);
+        boolean on = tailscale && Lan.tailscale();
+        tail.title.setText(L.t(!tailscale ? "Tailscale не установлен" : on ? "Tailscale включён" : "Tailscale выключен"));
+        tail.trailing.setText(L.t(tailscale ? "Открыть" : "Установить"));
+
+        boolean busy = finder.searching(), none = !busy && found.isEmpty();
+        spin.setVisibility(busy || checking ? View.VISIBLE : View.GONE);
+        again.setVisibility(!busy && (adding || online == 0) ? View.VISIBLE : View.GONE);
+        int state = TvFinder.state(busy, online, Lan.here(), Lan.blocked());
+        String s = said != null ? said : adding && state == TvFinder.FOUND ? L.t("Адрес из настроек сети ТВ") : state(state, found.isEmpty());
+        note.setTextColor(said != null ? saidBad ? ui.red : ui.fgA(0.7f) : state == TvFinder.BLOCKED || state == TvFinder.NO_WIFI ? ui.orange : ui.fgA(0.7f));
+        if (!s.contentEquals(note.getText())) note.setText(s);     // a new text only: TalkBack reads it out
+        note.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE);
+        if (none && !adding && empty == null) ((LinearLayout) scroll.getChildAt(0)).addView(empty = steps(), Ui.lp(-1, -2));
+        if (empty != null) empty.setVisibility(none && !adding ? View.VISIBLE : View.GONE);
     }
 
-    /** The list's cards become these: one that shows the same stays the view it is. */
+    private static String state(int state, boolean nothing) {
+        switch (state) {
+            case TvFinder.SEARCHING: return L.t("Ищу телевизоры…");
+            case TvFinder.FOUND: return "";
+            case TvFinder.NO_WIFI: return L.t("Телефон не подключён к Wi‑Fi.");
+            case TvFinder.BLOCKED: return L.t(MainActivity.VPN_BLOCKS);
+            default: return L.t(nothing ? "Телевизоры не найдены" : "ТВ из списка не отвечают: выключены или спят.");
+        }
+    }
+
+    /** The list's rows become these: one that shows the same stays the view it is. */
     private void place(LinearLayout list, List<Row> rows) {
         Set<String> hosts = new HashSet<>();
         for (Row r : rows) hosts.add(r.d.host);
@@ -471,9 +541,9 @@ final class DevicePicker {
             boolean here = was != null && was.d.host.equals(r.d.host);
             if (here && was.same(r)) continue;
             if (here) list.removeViewAt(i);
-            View c = card(r);
+            View c = view(r);
             c.setTag(r);
-            list.addView(c, i, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 8));
+            list.addView(c, i, Ui.lp(-1, -2));
         }
     }
 
@@ -481,25 +551,24 @@ final class DevicePicker {
         Discovery.Device d = t.d;
         Row r = new Row(d);
         r.current = d.host.equals(host.current());
-        r.cross = t.manual;
-        if (t.ir) { r.pic = "waves"; r.sub = L.t("ИК") + " · " + t.irLabel; return r; }
-        r.pic = "tv_play";
-        String model = d.model == null || "manual".equals(d.model) ? "" : d.model;
-        r.sub = model.isEmpty() || model.equals(d.name) ? d.host : model + " · " + d.host;
+        r.ir = t.ir;
+        if (t.ir) { r.type = L.t("ИК"); r.more = t.irLabel; return r; }
+        String model = d.model == null || "manual".equals(d.model) || d.model.equals(d.name) ? "" : d.model;
         TvFinder.Probe p = finder.probe(d.host);
         Set<Integer> on = p == null ? new HashSet<>() : p.ports;
         r.dot = p == null ? 0 : p.any() ? 1 : -1;
-        // what answers: Cast · remote · ADB, plus pairing and origin. The protocols by their real
-        // names: the TV's own (Samsung Remote, LG webOS) — ✓ once the TV has allowed this phone
+        r.type = t.tail() ? "Tailscale" : t.own != null ? t.own : !model.isEmpty() ? model
+                : t.paired || on.contains(6466) ? "Android TV" : on.contains(8009) ? "Cast" : on.contains(5555) ? "ADB" : "";
+        // what answers: Cast · remote · ADB. The protocols by their real names: the TV's own
+        // (Samsung Remote, LG webOS) — ✓ once the TV has allowed this phone
         List<String> tags = new ArrayList<>();
         if (on.contains(8009)) tags.add("Cast");
-        if (t.own != null) tags.add(t.own);
-        else if (t.paired) tags.add(L.t("Пульт") + " ✓");                  // short: three tags fit one line
+        if (t.own != null) tags.add(t.own + (t.allowed ? " ✓" : ""));
+        else if (t.paired) tags.add(L.t("Пульт") + " ✓");
         else if (on.contains(6466)) tags.add(L.t("Пульт"));
         if (on.contains(5555)) tags.add("ADB");
         if (t.tail()) tags.add(r.dot > 0 ? "Tailscale · " + p.ms + " " + L.t("мс") : "Tailscale");
-        else if (t.manual) tags.add(L.t("вручную"));
-        r.tags = String.join("  ·  ", tags);
+        r.more = d.host + (model.isEmpty() ? "" : " · " + model) + (tags.isEmpty() ? "" : "\n" + String.join(" · ", tags));
         return r;
     }
 
@@ -508,151 +577,99 @@ final class DevicePicker {
         Row r = new Row(new Discovery.Device(adbName.get(h), h, "adb"));
         r.adbOnly = true;
         r.dot = 1;
-        r.pic = who == null ? "devices" : who.kind == AdbWho.TV ? "tv_play" : "phone";   // not known yet: neither a TV nor a phone
-        r.sub = who == null || who.model == null || who.model.equals(who.name) ? h : who.model + " · " + h;
-        r.tags = who != null ? "ADB ✓" : "ADB";
+        r.type = who == null || who.model == null || who.model.equals(who.name) ? h : who.model;
         return r;
     }
 
-    private View tailnetStatus() {
-        boolean inst = tailscale, on = inst && Lan.tailscale();
-        LinearLayout c = ui.card();
-        LinearLayout r = ui.row();
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(ui.dp(14), ui.dp(12), ui.dp(8), ui.dp(12));
-        View dot = new View(a);
-        dot.setBackground(ui.oval(on ? ui.green : inst ? ui.orange : ui.fgA(0.3f)));
-        r.addView(dot, Ui.lp(ui.dp(8), ui.dp(8)));
-        LinearLayout t = ui.col();
-        t.setPadding(0, 0, ui.dp(8), 0);
-        TextView name = ui.text(!inst ? L.t("Tailscale не установлен") : on ? L.t("Tailscale включён") : L.t("Tailscale выключен"), 15, ui.fg, false);
-        t.addView(name);
-        TextView h = ui.text(!inst ? L.t("Для управления вне дома")
-                : on ? L.t("Добавьте ТВ по адресу ниже")
-                : L.t("Для управления вне дома"), 12, ui.fgA(0.5f), false);
-        h.setPadding(0, ui.dp(2), 0, 0);
-        t.addView(h);
-        TextView b = ui.text(!inst ? L.t("Установить") : L.t("Открыть"), 14, ui.accent, true);
-        b.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
-        b.setBackground(ui.rippleRound(0, 10));
-        b.setOnClickListener(v -> host.tailscaleHelp());
-        // the button under the text when the text would be left a column a few letters wide
-        r.addView(ui.new Beside(t, new TextView[]{name, h}, 8, b, 0.6f, false), ui.margins(Ui.lpW(1), 12, 0, 0, 0));
-        c.addView(r);
-        return c;
-    }
-
-    private View card(Row w) {
+    private View view(Row w) {
         final Discovery.Device d = w.d;
-        LinearLayout c = ui.card();
-        if (w.current) c.setBackground(ui.round(ui.accA(0.14f), 14));
         LinearLayout r = ui.row();
-        r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(ui.dp(14), ui.dp(12), ui.dp(10), ui.dp(12));
-        r.addView(ui.icon(w.pic, w.current ? ui.accent : ui.fgA(0.7f), 24), Ui.lp(ui.dp(26), ui.dp(26)));
-        LinearLayout t = ui.col();
-        t.setPadding(ui.dp(12), 0, ui.dp(8), 0);
-        t.addView(line(d.name, 16, ui.fg, true, 0));
-        t.addView(line(w.sub, 12, ui.fgA(0.55f), false, 2));
-        if (!w.tags.isEmpty()) t.addView(line(w.tags, 12, ui.accent, false, 4));
-        r.addView(t, Ui.lpW(1));
-        // online: green answers now, red doesn't, nothing while unknown
-        if (w.dot != 0) {
-            View dot = new View(a);
-            dot.setBackground(ui.oval(w.dot > 0 ? ui.green : ui.red));
-            dot.setContentDescription(w.dot > 0 ? L.t("В сети") : L.t("Не в сети"));
-            r.addView(dot, ui.margins(Ui.lp(ui.dp(8), ui.dp(8)), 4, 0, 6, 0));
-        }
-        if (w.current) {
-            TextView mark = ui.text("✓", 18, ui.accent, true);
-            mark.setContentDescription(L.t("Сейчас выбран"));
-            mark.setPadding(ui.dp(6), 0, ui.dp(6), 0);
-            r.addView(mark);
-        }
-        if (w.cross) {
-            TextView x = ui.text("✕", 15, ui.fgA(0.55f), false);
-            x.setGravity(Gravity.CENTER);
-            x.setContentDescription(L.t("Убрать из списка"));
-            x.setBackground(ui.rippleOval(0));
-            x.setOnClickListener(v -> { host.forget(d); read(); });
-            r.addView(x, Ui.lp(ui.dp(36), ui.dp(36)));
-        }
-        c.addView(r);
-        c.setOnClickListener(v -> {
+        r.setMinimumHeight(ui.dp(48));
+        r.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(4));
+        r.setBackground(ui.rippleRound(w.current ? ui.accA(0.14f) : 0, 12));
+        View dot = new View(a);                                    // green: answers now; grey: doesn't; faint: not known yet
+        dot.setBackground(ui.oval(w.dot > 0 ? ui.green : ui.fgA(w.dot < 0 ? 0.45f : 0.15f)));
+        if (w.ir) dot.setVisibility(View.INVISIBLE);               // no way to know
+        r.addView(dot, ui.margins(Ui.lp(ui.dp(9), ui.dp(9)), 0, 0, 12, 0));
+        r.addView(line(d.name, 16, ui.fg), Ui.lpW(1));
+        String type = w.dot < 0 ? L.t("не в сети") : w.type;
+        TextView t = line(type, 13, ui.fgA(0.6f));
+        t.setMaxWidth(ui.dp(140));
+        r.addView(t, ui.margins(Ui.lp(-2, -2), 10, 0, 0, 0));
+        if (w.current) r.addView(ui.text("✓", 18, ui.accent, true), ui.margins(Ui.lp(-2, -2), 10, 0, 0, 0));
+        r.setContentDescription(d.name + (type.isEmpty() ? "" : ", " + type) + (w.dot > 0 ? ", " + L.t("В сети") : "") + (w.current ? ", " + L.t("Сейчас выбран") : ""));
+        r.setOnClickListener(v -> {
             if (w.adbOnly) host.addAdbOnly(d.host, d.name); else host.select(d);
             dlg.dismiss();
         });
-        if (!w.adbOnly) c.setOnLongClickListener(v -> { rename(d); return true; });   // a found ADB device: once added
-        c.setForeground(ui.rippleRound(0, 14));
-        return c;
+        if (!w.adbOnly) {                                          // a found ADB device: once added
+            r.setOnLongClickListener(v -> { details(w); return true; });
+            r.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+                @Override public void onInitializeAccessibilityNodeInfo(View v, AccessibilityNodeInfo i) {
+                    super.onInitializeAccessibilityNodeInfo(v, i);
+                    i.addAction(new AccessibilityNodeInfo.AccessibilityAction(AccessibilityNodeInfo.ACTION_LONG_CLICK, L.t("Адрес и название")));
+                }
+            });
+        }
+        return r;
     }
 
-    private TextView line(String s, int sp, int color, boolean bold, int top) {
-        TextView t = ui.text(s, sp, color, bold);
+    private TextView line(String s, int sp, int color) {
+        TextView t = ui.text(s, sp, color, false);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
-        t.setPadding(0, ui.dp(top), 0, 0);
         return t;
     }
 
-    /** Long press on a card: the TV's name in Flingport (any TV, kept on this phone). */
-    private void rename(Discovery.Device d) {
+    /** Long press on a row: the TV's address, what works with it, its name in Flingport (kept on this
+     *  phone); one that was added here can be taken off the list. */
+    private void details(Row w) {
+        final Discovery.Device d = w.d;
         EditText e = ui.field(d.name, false);
         e.setText(d.name);
-        e.setSingleLine(true);
         e.setSelectAllOnFocus(true);
+        e.setContentDescription(L.t("Название"));
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        boolean back = host.renamed(d);
         List<String> labels = new ArrayList<>();
         List<Runnable> acts = new ArrayList<>();
         labels.add(L.t("Сохранить"));
         acts.add(() -> {
             String n = e.getText().toString().trim();
-            if (!n.isEmpty()) { host.rename(d, n); read(); }
+            if (!n.isEmpty() && !n.equals(d.name)) { host.rename(d, n); read(); }
         });
-        if (back) {
+        if (host.renamed(d)) {
             labels.add(L.t("Вернуть название ТВ"));
             acts.add(() -> { host.rename(d, ""); read(); });
         }
+        if (host.manual(d)) {
+            labels.add(L.t("Убрать из списка"));
+            acts.add(() -> { host.forget(d); read(); });
+        }
         labels.add(L.t("Отмена"));
         acts.add(null);
-        ui.ask(a, L.t("Название"), L.t("Только на этом телефоне."), e,
-                labels.toArray(new String[0]), acts.toArray(new Runnable[0]));
+        ui.ask(a, d.name, w.more, e, labels.toArray(new String[0]), acts.toArray(new Runnable[0]));
     }
 
-    // ------------------------------------------------------------ radar
+    // ------------------------------------------------------------ the search is running
 
-    /** Three rings spreading from the middle while the search runs (motion off: they stand, lit in turn). */
-    private final class Radar extends View {
-        private final Paint pt = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private long t0;
-        private boolean on;
+    /** An arc that turns (motion off: three dots, lit in turn). The status line says it in words. */
+    private final class Spin extends View {
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
 
-        Radar(Context c) { super(c); pt.setStyle(Paint.Style.STROKE); }
+        Spin(Context c) { super(c); setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO); }
 
-        void start() { t0 = SystemClock.uptimeMillis(); on = true; invalidate(); }
-        void stop() { on = false; invalidate(); }
-
-        @Override protected void onDraw(Canvas cv) {
-            float w = getWidth(), m = w / 2f;
-            pt.setStyle(Paint.Style.FILL);
-            pt.setColor(ui.accA(0.16f));
-            cv.drawCircle(m, m, w * .2f, pt);
-            Ui.Glyph g = new Ui.Glyph("tv_play", ui.accent, 1.6f);
-            int s = Math.round(w * .26f);
-            g.setBounds(Math.round(m - s / 2f), Math.round(m - s / 2f), Math.round(m + s / 2f), Math.round(m + s / 2f));
-            g.draw(cv);
-            if (!on) return;
-            pt.setStyle(Paint.Style.STROKE);
-            pt.setStrokeWidth(ui.dp(1.6f));
-            long t = SystemClock.uptimeMillis() - t0;
+        @Override protected void onDraw(Canvas c) {
+            float m = getWidth() / 2f, w = ui.dp(2);
+            long t = SystemClock.uptimeMillis();
             boolean moving = Motion.on(getContext());
-            for (int k = 0; k < 3; k++) {
-                float f = moving ? ((t + k * 600L) % 1800L) / 1800f : (k + 1) / 3.2f;   // 0..1, one ring every 0.6 s
-                pt.setColor(Ui.alpha(ui.accent, moving ? (1 - f) * 0.7f : k == MotionRule.lit(t) ? 0.8f : 0.2f));
-                cv.drawCircle(m, m, w * (.2f + .3f * f), pt);
-            }
             Motion.next(this, moving);
+            if (!moving) { Motion.dots(c, p, m, m, m * 0.7f, m * 0.22f, ui.accent, t); return; }
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(w);
+            p.setColor(ui.fgA(0.18f));
+            c.drawCircle(m, m, m - w, p);
+            p.setColor(ui.accent);
+            c.drawArc(w, w, 2 * m - w, 2 * m - w, t % 1000 * 0.36f, 90, false, p);
         }
     }
 }

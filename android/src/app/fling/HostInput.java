@@ -5,7 +5,7 @@ package app.fling;
 
 import java.util.Locale;
 
-/** A TV address as typed into "Добавить по адресу": an IPv4 or a host name (a Tailscale
+/** A TV address as typed into the TV list's "+": an IPv4 or a host name (a Tailscale
  *  MagicDNS name). Forgives what a phone keyboard does — "192,168,1,50" (the comma of a
  *  numeric keypad), spaces, leading zeros, a pasted "http://…:8009/" — and refuses with a
  *  reason the addresses that can never be a TV (0.x, 127.x, multicast, 240.x and up).
