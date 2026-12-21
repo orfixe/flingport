@@ -18,6 +18,8 @@ public struct TVFound: Equatable, Sendable {
     public var device: DeviceInfo
     public var way: Way
     public var castID: String?
+    /// The other names this address answered with in the same search (a Samsung's over Cast).
+    public var alsoNamed: [String] = []
 
     public init(_ device: DeviceInfo, way: Way, castID: String? = nil) {
         self.device = device; self.way = way; self.castID = castID
@@ -119,6 +121,8 @@ public final class TVFinder {
                         if let old = seen[ip] {
                             if old.way.rawValue > tv.way.rawValue { now = old }
                             now.castID = tv.castID ?? old.castID
+                            for n in [old.device.name, tv.device.name] + old.alsoNamed
+                            where n != now.device.name && !now.alsoNamed.contains(n) { now.alsoNamed.append(n) }
                             if now == old { continue }
                         } else { order.append(ip) }
                         seen[ip] = now
