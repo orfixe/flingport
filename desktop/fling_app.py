@@ -5418,6 +5418,22 @@ class ClampLabel(QWidget):
             QWidget.setToolTip(self, tip)          # the title itself: not through tr()
 
 
+def lead_icon(b, ic: QIcon, size: int):
+    """The icon before a button's word, ICON_GAP further from it: Qt itself leaves the two touching.
+    The gap is in the picture, so a word changed later keeps it."""
+    b.setIconSize(QSize(size + (0 if ic.isNull() else ICON_GAP), size))
+    if not ic.isNull():
+        k = b.devicePixelRatioF()
+        pm = QPixmap(round((size + ICON_GAP) * k), round(size * k))
+        pm.setDevicePixelRatio(k)
+        pm.fill(Qt.GlobalColor.transparent)
+        p = QPainter(pm)
+        p.drawPixmap(0, 0, ic.pixmap(QSize(size, size), k))
+        p.end()
+        ic = QIcon(pm)
+    b.setIcon(ic)
+
+
 def padded(w, l=14, t=0, r=14, b=0):
     box = QWidget()
     lay = QVBoxLayout(box)
@@ -12432,8 +12448,10 @@ def _primary_css() -> str:
     return primary_css(BTN_R, "padding:0 14px;")
 
 
-def _link_css() -> str:
-    return (f"QPushButton{{border:none;background:transparent;padding:0 4px;color:{Theme.css(T.accent)}}}"
+def _link_css(first=False) -> str:
+    """`first`: nothing before it in the row, so its word starts where the lines above do."""
+    pad = "0 4px 0 0" if first else "0 4px"
+    return (f"QPushButton{{border:none;background:transparent;padding:{pad};color:{Theme.css(T.accent)}}}"
             f"QPushButton:hover{{text-decoration:underline}}")
 
 
@@ -12500,7 +12518,6 @@ class StepCard(QFrame):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setFixedHeight(BTN_H if i == 0 else 24)
             b.setFont(font(12 if i == 0 else 11.5, QFont.Weight.DemiBold if i == 0 else QFont.Weight.Normal))
-            b.setIconSize(QSize(14, 14))
             b.clicked.connect(lambda _=False, i=i: self._fns[i] and self._fns[i]())
             b.hide()
             acts.addWidget(b)
@@ -12554,11 +12571,11 @@ class StepCard(QFrame):
             ic = a[2] if len(a) > 2 else None
             b.setText(a[0])
             if i:
-                b.setStyleSheet(_link_css() if ic == "link" else small_button_css())
-                b.setIcon(line_icon(ic, 14, T.fg_a(0.75)) if ic and ic != "link" else QIcon())
+                b.setStyleSheet(_link_css(not any(acts[:i])) if ic == "link" else small_button_css())
+                lead_icon(b, line_icon(ic, 14, T.fg_a(0.75)) if ic and ic != "link" else QIcon(), 14)
             else:
                 b.setStyleSheet(_primary_css() if lead else small_button_css())
-                b.setIcon(line_icon(ic, 14, T.on_primary if lead else T.fg_a(0.75)) if ic else QIcon())
+                lead_icon(b, line_icon(ic, 14, T.on_primary if lead else T.fg_a(0.75)) if ic else QIcon(), 14)
             b.show()
         return True
 
@@ -12611,16 +12628,15 @@ class SetupWindow(QWidget):
         head = QHBoxLayout(); head.setSpacing(10)
         head.addWidget(h1("Подключение ТВ"), 1)
         self.done_mark = DoneMark()                     # pops in with "Всё подключено"
-        head.addWidget(self.done_mark, 0, Qt.AlignmentFlag.AlignBottom)
+        head.addWidget(self.done_mark, 0, Qt.AlignmentFlag.AlignVCenter)
         self.progress = label("", 11.5, T.fg_a(0.55), QFont.Weight.DemiBold)
-        head.addWidget(self.progress, 0, Qt.AlignmentFlag.AlignBottom)
+        head.addWidget(self.progress, 0, Qt.AlignmentFlag.AlignVCenter)
         v.addLayout(head)
         self.bar = StepsBar()
         v.addWidget(self.bar)
         # one button that says what it does: "Find a TV" or "Connect “Living room”" (sync)
         self.go = QPushButton()
         self.go.setFixedHeight(BTN_H); self.go.setFont(font(12, QFont.Weight.DemiBold))
-        self.go.setIconSize(QSize(15, 15))
         self.go.setCursor(Qt.CursorShape.PointingHandCursor)
         self.go.setStyleSheet(primary_css())
         self.go.clicked.connect(self.run_all)
@@ -12709,8 +12725,7 @@ class SetupWindow(QWidget):
             b = QToolButton()
             b.setText(tr(title))
             danger = act == "reboot"
-            b.setIcon(line_icon(icon, 15, T.red if danger else T.fg_a(0.8)))
-            b.setIconSize(QSize(15, 15))
+            lead_icon(b, line_icon(icon, 15, T.red if danger else T.fg_a(0.8)), 15)
             b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)   # three equal columns
             b.setToolTip(tr(title))
@@ -12814,13 +12829,13 @@ class SetupWindow(QWidget):
                 # a quiet button: the step below that needs you has the blue one
                 short = name if len(name) <= 24 else name[:23] + "…"
                 self.go.setText(tr("Подключить «%s»") % short)
-                self.go.setIcon(line_icon("bolt", 15, T.accent))
+                lead_icon(self.go, line_icon("bolt", 15, T.accent), 15)
                 self.go.setStyleSheet(outline_css())
                 self.go.setToolTip(tr("Свяжет пульт и включит ADB для этого ТВ. Что нажать на ТВ, "
                                       "написано в шагах ниже."))
             else:
                 self.go.setText(tr("Найти телевизор"))   # the only thing to do: the blue button
-                self.go.setIcon(line_icon("search", 15, T.on_primary))
+                lead_icon(self.go, line_icon("search", 15, T.on_primary), 15)
                 self.go.setStyleSheet(primary_css())
                 self.go.setToolTip(tr("Ищет телевизоры в этой сети."))
             # no TV yet: step 1's own "Find TV" is the one button; all done: nothing to press
@@ -13298,11 +13313,12 @@ class SetupWindow(QWidget):
         while g.count():
             g.takeAt(0).widget().deleteLater()
         for r, (k, v) in enumerate(rows):
-            g.addWidget(label(k, 11, T.fg_a(0.5)), r, 0)
+            if k:
+                g.addWidget(label(k, 11, T.fg_a(0.5)), r, 0)
             val = plain(label("", 11, T.fg_a(0.85)))
             val.setText(v)
             val.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            g.addWidget(val, r, 1)
+            g.addWidget(val, r, *((1, 1, 1) if k else (0, 1, 2)))     # a line of its own starts at the edge
 
 
 # ---------------------------------------------------------------- "How to use" window
