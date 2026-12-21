@@ -45,6 +45,13 @@ def active() -> bool:
     return ACTIVE is not None
 
 
+def card_gone(card) -> None:
+    """The dragged card is being removed (its record changed): the drag ends at once — its
+    session is the card's child and would be deleted under the ghost, cursor and ACTIVE."""
+    if ACTIVE is not None and ACTIVE.card is card:
+        ACTIVE._end(place=False)
+
+
 def cancel_active() -> bool:
     """Esc while dragging: the card goes back. True if there was a drag."""
     if ACTIVE is None:
@@ -387,6 +394,8 @@ class Session(QObject):
         to = QRect(t.mapToGlobal(QPoint(0, 0)), t.size())
         self._fly(QPointF(to.topLeft()), lambda: self._commit(t), min(1.0, to.width() / max(1.0, self.ghost.w0)))
 
+    _ended = False
+
     def cancel(self):
         if self.done:
             return
@@ -416,8 +425,11 @@ class Session(QObject):
             c.to_panel(self.name, t.where, place=False)
         self._end()
 
-    def _end(self):
+    def _end(self, place=True):
         global ACTIVE
+        if self._ended:
+            return
+        self._ended = True
         self.done = True
         QApplication.instance().removeEventFilter(self)
         while QApplication.overrideCursor() is not None:
@@ -435,5 +447,6 @@ class Session(QObject):
             t.deleteLater()
         self.targets = []
         ACTIVE = None
-        self.cards.place()
+        if place:
+            self.cards.place()
         self.deleteLater()

@@ -96,6 +96,28 @@ public enum TVReachability {
     }
 
     /// This Mac's IPv4 addresses, every interface that is up.
+    /// The IPv4 addresses of this Mac's tunnels only (point-to-point interfaces: utun, where
+    /// Tailscale lives). 100.64.0.0/10 is also what a carrier's NAT hands out — Starlink in bypass,
+    /// an LTE modem — and such an address on en0 is not a tailnet: the gateway must not sit on it.
+    public static func tunnelIPv4() -> [String] {
+        var head: UnsafeMutablePointer<ifaddrs>?
+        guard getifaddrs(&head) == 0, let first = head else { return [] }
+        defer { freeifaddrs(head) }
+        var out: [String] = []
+        for p in sequence(first: first, next: { $0.pointee.ifa_next }) {
+            guard let a = p.pointee.ifa_addr, a.pointee.sa_family == sa_family_t(AF_INET),
+                  p.pointee.ifa_flags & UInt32(IFF_UP) != 0,
+                  p.pointee.ifa_flags & UInt32(IFF_POINTOPOINT) != 0 else { continue }
+            var buf = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+            a.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { sin in
+                var addr = sin.pointee.sin_addr
+                _ = inet_ntop(AF_INET, &addr, &buf, socklen_t(buf.count))
+            }
+            out.append(String(cString: buf))
+        }
+        return out
+    }
+
     public static func localIPv4() -> [String] {
         var head: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&head) == 0, let first = head else { return [] }

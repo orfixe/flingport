@@ -218,7 +218,7 @@ too: ZeroTier, NetBird, WireGuard. See [docs/tailscale.md](docs/tailscale.md).
 | Voice search through the microphone | ✓ | ✓ | voice typing: the phone recognises the speech and types it on the TV | — |
 | Laptop as a **Bluetooth LE remote** (HID over GATT) | — ² | ✓ | — | — |
 | One-click **Connect TV** window | ✓ | ✓ | ✓ *First steps* | — |
-| Scroll / swipe anywhere = d-pad | ✓ | ✓ | ✓ | ✓ |
+| Scroll / swipe anywhere = d-pad | ✓ | ✓ | ✓ | — ⁸ |
 | Phone volume keys, Quick Settings tile | — | — | ✓ | — |
 | Remote modes (mouse, numbers, media keys), favourite apps, scenes | ✓ | ✓ | touchpad, mouse, own keys, app tiles | favourite apps |
 | Sleep timer for the TV | ✓ | ✓ | ✓ | — |
@@ -251,7 +251,7 @@ too: ZeroTier, NetBird, WireGuard. See [docs/tailscale.md](docs/tailscale.md).
 ⁵ since 0.5.0; see [docs/smart-view.md](docs/smart-view.md). Mirroring over Wi‑Fi Direct was tested on a
 Samsung hotel TV; the Samsung network remote and DLNA were tested against a protocol simulator, not a real TV yet.
 ⁶ since 0.7.9; not yet tried on real sets. ⁷ not yet tried on a phone with an IR emitter.
-⁸ since 0.13.2 the remote is in the Flingport panel only, so the extension never takes the keyboard.</sub>
+⁸ since 0.13.2 the remote is in the Flingport panel only, so the extension never takes the keyboard or the mouse wheel.</sub>
 
 </details>
 
@@ -312,8 +312,8 @@ notifications and the Bluetooth remote.
    Privacy & Security* and press **Open Anyway** at the bottom.
 3. Press **Install**. The Flingport icon appears in the menu bar.
 
-The installer downloads the latest release and installs it only if the files match the signed
-`SHA256SUMS.txt`. It also updates and removes Flingport. Installing from Terminal is described in
+The installer installs the app that comes in the same archive, and only if the files match the signed
+`SHA256SUMS.txt`. With Homebrew: `brew install --cask orfixe/tap/flingport`. It also updates and removes Flingport. Installing from Terminal is described in
 [macos/README.md](macos/README.md#install-on-a-mac-with-terminal).
 
 ### Android

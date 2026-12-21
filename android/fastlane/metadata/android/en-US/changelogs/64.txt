@@ -1,0 +1,5 @@
+0.13.4
+- The arrows are one ring, like a TV remote's: chevrons on a disc with OK in the middle.
+- Settings → Panel layout: Compact, Classic or Large keys, key size, tiles per row; any block can be hidden or moved.
+- The TV as the phone's speaker: music and game sound of the phone on an Android TV.
+- Any TV can be renamed (hold its card); the main screen has one compact top row.

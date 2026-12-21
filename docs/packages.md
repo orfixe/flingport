@@ -11,8 +11,8 @@ exceptions: they build from the source tag).
 
 | Format | Status | In the repository | Uses the release file |
 |---|---|---|---|
-| **winget** | ready to submit | `windows/winget/` | `Flingport-Setup-<v>.exe` |
-| **Homebrew** (own tap) | ready to publish | `macos/homebrew/flingport.rb` | `Flingport-<v>-mac.zip` |
+| **winget** | submitted, waiting for Microsoft's review | `windows/winget/` | `Flingport-Setup-<v>.exe` |
+| **Homebrew** (own tap) | published: `brew install --cask orfixe/tap/flingport` | `macos/homebrew/flingport.rb` | `Flingport-<v>-mac.zip` |
 | **IzzyOnDroid** | ready to request | `android/fastlane/` (store texts) | `Flingport.apk` |
 | **F-Droid** | draft, needs a test build | `android/fdroid/app.fling.yml`, flavour `fdroid` | builds from the tag |
 | **Chrome Web Store / Edge Add-ons / Firefox AMO** | ready to upload | — | `flingport-chrome-<v>.zip`, `flingport-firefox-<v>.zip` |

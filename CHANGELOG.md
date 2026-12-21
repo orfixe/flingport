@@ -19,6 +19,14 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android, the TV as the phone's speaker: the choice survives the screen being made anew while Android's dialog is up (the sound stayed on the phone after "Allow"); "Phone sound on the TV" on another TV moves the sound to it instead of only stopping it.
 - Android: a TV that stopped answering is looked for only in the network it was saved in — on another Wi-Fi nothing is swept.
 - Android: a name given to a TV stays whether the TV is listed from the network or from the saved ones, and goes when the TV is removed.
+- The first run's window: Enter on "Skip" skips (it started the guide).
+- A widget's card that is removed while it is being dragged ends the drag (its picture and the grabbing cursor stayed, Esc raised an error).
+- Started into the tray with the guide unfinished, Flingport no longer opens the panel by itself: the guide goes on when the panel is opened.
+- macOS, remote access: the gateway listens only on a tunnel's address. 100.64.0.0/10 on Wi-Fi or Ethernet (a carrier's NAT) was taken for Tailscale and would have let that network reach the TV's ports.
+- macOS: during the first-run guide the Mac's keyboard no longer presses keys on the TV, and Return presses the guide's button.
+- When GitHub's API refuses (its hourly limit), scrcpy's download falls back to the release page.
+- README: the extension has no remote or wheel arrows since 0.13.2 (the Russian table still promised them); the Mac installer's description; the Homebrew command.
+- The tests badge counts the Linux install job, and the PC count is written when tests fail; tests also run on dev/** branches.
 - Tests: two tests of the first run and of dragging widgets passed only on a Russian system and failed on GitHub's English one.
 
 ## [0.13.4] - 2026-12-21
