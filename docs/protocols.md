@@ -33,7 +33,7 @@ Windows and Linux use existing libraries for Cast, Android TV Remote and ADB; th
   `SHA-256(client modulus, client exponent, server modulus, server exponent, code bytes 2–3)`;
   the digest's first byte must equal the code's first byte, which catches typos locally.
 - **Session — TLS, port 6466.** The TV opens with `configure` and `set_active`
-  (feature negotiation) and sends `ping` regularly. Flingport sends key injections
+  (feature negotiation) and sends `ping` regularly. FlingPort sends key injections
   (power 26, home 3, back 4, d-pad 19–23, volume 24/25, mute 164, play/pause 85,
   rewind 89, fast-forward 90), app-link launches, IME batch edits for typing, and
   voice begin / payload / end (8 kHz, 16-bit mono PCM). The TV reports power state
@@ -57,13 +57,13 @@ Windows and Linux use existing libraries for Cast, Android TV Remote and ADB; th
 
 ### The adb program and its server (Windows, Linux)
 
-- **Which adb:** the copy chosen in Tools, then `PATH`, the one next to Flingport, Flingport's data folder, the
+- **Which adb:** the copy chosen in Tools, then `PATH`, the one next to FlingPort, FlingPort's data folder, the
   Android SDK. The answer is kept for 10 s.
-- **Its own server:** if that adb knows `ADB_USB=0`, Flingport starts a server of its own on a port from 5137 up
+- **Its own server:** if that adb knows `ADB_USB=0`, FlingPort starts a server of its own on a port from 5137 up
   (the same one each time for a user), without USB, emulators or mDNS auto-connect. The server on 5037,
   used by Android Studio and others, is left alone: neither a version clash there nor its `kill-server` matters.
   An older adb, or a server address set by hand (`ADB_SERVER_SOCKET`, `ANDROID_ADB_SERVER_PORT`…),
-  means the shared server, which Flingport never kills.
+  means the shared server, which FlingPort never kills.
 - **Killed server:** any adb command starts it again. It then knows no TV, so the next read or command connects anew.
 - **Keys:** adb's own key in `~/.android/adbkey` is used and copied to `keys/adb/` in the data folder; the
   server loads that folder too (`ADB_VENDOR_KEYS`), so a TV that allowed an earlier key stays open.
@@ -76,8 +76,8 @@ that last worked for any TV, 5555. A TCP check of 1.5 s comes first (twice for a
 off costs no `adb connect`. The port that worked is saved per TV, and moves to the TV's new address when the
 search finds the same MAC or Cast id there. `_adb-tls-pairing._tcp` means that the TV shows a code now.
 
-Once per TV, over a working 5555, Flingport turns Wireless debugging on if it is off (Android 11+): a restart
-closes 5555 on many TVs, and that is the second way in. Flingport says so when it does; switched off on the TV afterwards, it stays off.
+Once per TV, over a working 5555, FlingPort turns Wireless debugging on if it is off (Android 11+): a restart
+closes 5555 on many TVs, and that is the second way in. FlingPort says so when it does; switched off on the TV afterwards, it stays off.
 
 ### The state of a link
 
@@ -88,7 +88,7 @@ closes 5555 on many TVs, and that is the second way in. Flingport says so when i
 | `closed` | the ports refuse, or silence from a TV that never had ADB | 60 s | how to switch debugging on; the window watches mDNS for 5 min and goes on by itself |
 | `unauthorized` | the TV asks, or the person refused | 5 min; the read never makes a new connection while the server still lists the question | "Waiting for Allow on the TV"; the window looks every 2.5 s for 2 min. "Check again" makes the TV ask again |
 | `missing` | no adb on this computer | until one is installed | "Install ADB" |
-| switched off by hand | "Disconnect ADB" | nothing until the person uses ADB again, or Flingport restarts | ADB features off |
+| switched off by hand | "Disconnect ADB" | nothing until the person uses ADB again, or FlingPort restarts | ADB features off |
 
 A TV with which debugging never worked, and whose remote isn't paired, is never connected to in the background: it may be a
 neighbour's, and the connection would put a question on its screen.
@@ -99,9 +99,9 @@ neighbour's, and the connection would put a question on its screen.
 |---|---|
 | The TV slept, lost power or left the network | The read times out (6 s) and counts as a miss; the next one drops the link and checks the port. After three misses ADB is off and "Turn on" uses Wake-on-LAN |
 | One slow answer from a busy TV | The link is kept: LIVE may be running over it |
-| The computer slept | The server still lists the link as `device` or `offline`. Before a command Flingport asks the TV for an answer (`shell true`); a dead link is dropped and made again once (`adb connect` alone says "already connected"). For 25 s after waking no TV is called "not responding" |
+| The computer slept | The server still lists the link as `device` or `offline`. Before a command FlingPort asks the TV for an answer (`shell true`); a dead link is dropped and made again once (`adb connect` alone says "already connected"). For 25 s after waking no TV is called "not responding" |
 | The TV restarted | 5555 or a new wireless debugging port, whichever is announced or answers |
-| A VPN in TUN mode takes the home network in | Its tunnel accepts every connection, so an open port proves nothing. Flingport asks Windows to look for the TV by the network card (ARP), then tries. If nothing at that address says a word, it names the VPN |
+| A VPN in TUN mode takes the home network in | Its tunnel accepts every connection, so an open port proves nothing. FlingPort asks Windows to look for the TV by the network card (ARP), then tries. If nothing at that address says a word, it names the VPN |
 | `adb` hangs | Every call has a limit (connect 8 s, commands 4–20 s, APK 10 min, file 1 h) and is said as "the TV didn't answer" |
 | Another TV is chosen meanwhile | The late answer is dropped, or shown as a notification that is not about the new TV |
 
@@ -118,14 +118,14 @@ All of it runs on worker threads: four shared ones; one of its own for ADB keys,
 | Power | the state from `dumpsys power`, then `SLEEP` or `WAKEUP`; `POWER` only when the TV doesn't say |
 | Apps | Fling Agent, else `monkey` / `am start`; once more after reconnecting |
 | Screenshot, APK, file | `exec-out screencap -p`; `install -r` / `install-multiple -r`; `push` to `Download` |
-| LIVE | scrcpy with Flingport's adb and server |
+| LIVE | scrcpy with FlingPort's adb and server |
 | When ADB comes up | `settings` that keep the network on in standby, the HDMI-CEC profile, Fling Agent if allowed |
 
 ## YouTube Lounge (Linux)
 
 - **Transport:** HTTPS to YouTube's Lounge API (long-polling), not to the TV directly.
 - **Linking:** on the TV, *YouTube → Settings → Link with TV code*; the 12-digit code
-  is exchanged for a screen id and a lounge token, which Flingport stores and refreshes.
+  is exchanged for a screen id and a lounge token, which FlingPort stores and refreshes.
 - **Use:** live `nowPlaying` / state events (video id, position, duration) and commands
   (play, pause, seek, next, previous). Library: [pyytlounge](https://github.com/FabioGNR/pyytlounge).
 

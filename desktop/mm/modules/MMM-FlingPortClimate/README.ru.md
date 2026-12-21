@@ -1,4 +1,4 @@
-# MMM-FlingportClimate
+# MMM-FlingPortClimate
 
 [In English](README.md)
 
@@ -24,7 +24,7 @@
 
 Нужна версия Flingport с виджетами и настройками климата.
 
-1. Возьмите `MMM-FlingportClimate.zip` или соберите его: `python scripts/pack.py`.
+1. Возьмите `MMM-FlingPortClimate.zip` или соберите его: `python scripts/pack.py`.
 2. Во Flingport: Настройки → Виджеты → добавить из файла.
 3. Нажмите на виджете **Настроить** и подключите Home Assistant, а на Mac можно и «Быстрые команды».
 
@@ -103,7 +103,7 @@
     node mock/serve.mjs ПУТЬ_К_MM_RUNTIME       виджет в браузере с выдуманными термостатами
     node --test test/model.test.mjs             логика
     npm test                                    логика и виджет в Chrome или Edge без окна
-    python scripts/pack.py                      dist/MMM-FlingportClimate.zip
+    python scripts/pack.py                      dist/MMM-FlingPortClimate.zip
 
 `ПУТЬ_К_MM_RUNTIME` ведёт к среде виджетов Flingport вместе с её папкой `mock`. `npm test` берёт его из переменной
 `MM_RUNTIME`, а без неё пропускает проверки в браузере. Выдуманные состояния перечислены в `mock/climate.js`: откройте

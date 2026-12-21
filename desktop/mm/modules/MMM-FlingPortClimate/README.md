@@ -1,4 +1,4 @@
-# MMM-FlingportClimate
+# MMM-FlingPortClimate
 
 [По-русски](README.ru.md)
 
@@ -25,7 +25,7 @@ needs Flingport. This project is not connected with the MagicMirror² project.
 
 You need a Flingport version with widgets and climate settings.
 
-1. Get `MMM-FlingportClimate.zip`, or make it with `python scripts/pack.py`.
+1. Get `MMM-FlingPortClimate.zip`, or make it with `python scripts/pack.py`.
 2. In Flingport: Settings → Widgets → add from file.
 3. Press **Set up** on the widget and connect Home Assistant or, on a Mac, Shortcuts.
 
@@ -102,7 +102,7 @@ There is no build step and there are no dependencies. You need Node 22 or newer,
     node mock/serve.mjs PATH_TO_MM_RUNTIME      the widget in a browser with made-up thermostats
     node --test test/model.test.mjs             the logic
     npm test                                    the logic, and the widget in headless Chrome or Edge
-    python scripts/pack.py                      dist/MMM-FlingportClimate.zip
+    python scripts/pack.py                      dist/MMM-FlingPortClimate.zip
 
 `PATH_TO_MM_RUNTIME` is Flingport's widget runtime, with its `mock` folder. `npm test` takes it from the `MM_RUNTIME` variable
 and skips the browser tests without it. The made-up states are listed in `mock/climate.js`: open `/index.html?climate=range`,

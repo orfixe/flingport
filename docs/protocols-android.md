@@ -21,7 +21,7 @@ protocol libraries. The class that does the work is in brackets.
 
 - A TV is followed to a new address by what it says about itself, never by name or model: the Cast id,
   the MAC (Samsung, Roku, Philips when it tells one), the uuid (LG), the serial or MAC (a TV known only
-  over ADB). A Panasonic Viera tells none of these to Flingport and has to be found anew.
+  over ADB). A Panasonic Viera tells none of these to FlingPort and has to be found anew.
 - When the chosen TV is removed, no other is chosen.
 - **Certificates:** those on ports 6466, 6467, 8002 and 3001 are remembered on the first connection; a
   changed one is refused. A Cast device proves itself with Google's device certificate instead (`CastAuth`).
@@ -44,7 +44,7 @@ protocol libraries. The class that does the work is in brackets.
 | | Notices a dead link | Reconnects |
 | --- | --- | --- |
 | Android TV Remote | 16 s without a word (the TV pings) | after 2, 4, 6 s, then 1 → 30 s while on screen |
-| Google Cast | 16 s without a word (Flingport pings every 5 s) | with the next command or status poll |
+| Google Cast | 16 s without a word (FlingPort pings every 5 s) | with the next command or status poll |
 | Samsung | 12 s (ping every 5 s) | 1 → 30 s |
 | LG webOS | 12 s (ping every 5 s), once the TV has answered a ping | after 3.2 s, then when the TV answers again |
 | Roku, Philips, Viera | no lasting link: each request has 4 s | the next request; keys within 3 s of a failure are skipped |
@@ -70,7 +70,7 @@ protocol libraries. The class that does the work is in brackets.
   90 s, and after a refusal the TV isn't asked for 5 minutes. The home-screen remote never asks.
 - **Wireless debugging:** `STLS`, then TLS 1.3 with the ADB key as the client certificate. Pairing with
   the 6-digit code (`_adb-tls-pairing._tcp`, SPAKE2, AES-128-GCM) needs Android 12 on the phone.
-- **After a TV restart** 5555 may stay closed. When ADB works, Flingport turns wireless debugging on
+- **After a TV restart** 5555 may stay closed. When ADB works, FlingPort turns wireless debugging on
   as the way back, once per TV, and says so.
 - **One command** is one connection. **`AdbLink`** is one connection with many streams: `shell:`,
   `sync:`, and the scrcpy server's `localabstract:` sockets.
@@ -119,7 +119,7 @@ protocol libraries. The class that does the work is in brackets.
 ## The TV behind a box (`TvAudio`, `AudioChain`)
 
 - The box's `dumpsys hdmi_control`, read over ADB, names the maker of the TV. Volume goes to that
-  TV only when Flingport knows exactly one TV of that maker. Without ADB on the box the TV
+  TV only when FlingPort knows exactly one TV of that maker. Without ADB on the box the TV
   is unknown, and the volume keys go to the box.
 - Samsung, LG, Philips, Viera and Roku are driven by their own protocol; others (Sony) over UPnP
   `RenderingControl`. The minimum and maximum of its volume are read from the service's own description;

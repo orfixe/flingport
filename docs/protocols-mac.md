@@ -30,15 +30,15 @@ always an Android TV, even when it also speaks DLNA or DIAL.
 - **The Mac slept or changed network:** checks made around it are dropped; 2, 4 and 8 s after
   waking the TV is looked for and its remote connected again.
 - **Errors the person sees:** "Not found" (with TVs known), "No devices found", "The Mac isn't on
-  a network", "macOS keeps Flingport off the local network" (with the way to allow it), "The VPN
-  on this Mac keeps Flingport out of your home network".
+  a network", "macOS keeps FlingPort off the local network" (with the way to allow it), "The VPN
+  on this Mac keeps FlingPort out of your home network".
 
 ## Android TV Remote v2 (Google TV, Android TV)
 
 - **Told by:** its Cast record; by IP, by the certificate it shows on 6466 or 8009, or its Cast description on 8008.
 - **Pairing:** TLS to 6467 with this Mac's own certificate (one per TV, in the key vault); the TV
   shows six characters. Errors: "That code doesn't
-  match", "The TV rejected the pairing code. Start over.", "Flingport couldn't prepare this Mac's
+  match", "The TV rejected the pairing code. Start over.", "FlingPort couldn't prepare this Mac's
   remote key".
 - **Session:** TLS to 6466. The TV reports power, the app on screen, its volume and whether a
   text field is open. Keys, held keys, text into the TV's own keyboard, app links, voice search
@@ -47,7 +47,7 @@ always an Android TV, even when it also speaks DLNA or DIAL.
   the online check again or the Mac wakes. It stops for good only on the TV's own "no" (handshake
   refused, not paired).
 - **Revoked on the TV** (reset, update): "The TV has forgotten this Mac…" with "Pair". A pairing
-  mark Flingport dropped itself gets three quiet attempts per run, nothing on the TV's screen.
+  mark FlingPort dropped itself gets three quiet attempts per run, nothing on the TV's screen.
 - **Not paired:** keys are not sent into the void; the panel says once to pair. Volume keys still
   go to a TV behind the box when that one is reached over its own network remote.
 

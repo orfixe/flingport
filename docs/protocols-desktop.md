@@ -16,7 +16,7 @@ ADB has its own section in [Protocols](protocols.md#adb-over-tcp).
 - **On or off:** ports are tried every 6 s with the panel open, every 25 s otherwise. Two failed checks in a
   row mean "off". A gap of more than 45 s between checks means the computer slept: lasting links are
   dropped, and for 25 s a failed check changes nothing.
-- **Coming back:** when the TV answers but its remote is down, Flingport connects again at most once in 30 s,
+- **Coming back:** when the TV answers but its remote is down, FlingPort connects again at most once in 30 s,
   and only if that puts no question on the TV's screen. A key, text, tile or link pressed
   meanwhile is sent if the link is back within 4 s.
 - **Keys and tokens** are kept in the key vault: encrypted with DPAPI on Windows, a file only the user can read
@@ -66,13 +66,13 @@ ADB has its own section in [Protocols](protocols.md#adb-over-tcp).
 - **Works:** keys, text, app list, links, media files.
 - **On:** wake-on-LAN. **Off:** `ssap://system/turnOff`. That request turns *on* a set in standby that kept
   its network, so the sleep timer's "off" asks `getPowerState` first; older sets lack it and get the request at once.
-  With the link down Flingport connects first, for up to 20 s.
+  With the link down FlingPort connects first, for up to 20 s.
 
 ## Roku (ECP)
 
 - **Found:** SSDP `roku:ecp`, port 8060; `/query/device-info` tells the name and the MAC addresses.
 - **No pairing.** Since Roku OS 14.1 keys need *Settings → System → Advanced system settings → Control by mobile
-  apps: Enabled*. On 401 or 403 Flingport names that setting.
+  apps: Enabled*. On 401 or 403 FlingPort names that setting.
 - **Works:** keys, text letter by letter, app list, links, files through *Play on Roku*. `PowerOn` and `PowerOff` go one
   way only, so they are sent once more when nothing came back.
 - **Not there:** the volume level; ECP doesn't tell it.
