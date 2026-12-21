@@ -117,11 +117,13 @@ public enum Scrcpy {
     public static let quickExit: TimeInterval = 15
 
     /// Place the window in the top-trailing corner of the panel screen's visible area.
-    /// `visible*` is Cocoa (origin bottom-left); `globalMaxY` is the top of the Cocoa desktop
-    /// (max of `NSScreen.frame.maxY`) so y converts to SDL's top-left origin.
+    /// `visible*` is Cocoa (origin bottom-left). `primaryMaxY` is the top of the *primary*
+    /// screen in Cocoa (`NSScreen.screens[0].frame.maxY`) — SDL/scrcpy use CGDisplayBounds,
+    /// where that edge is y = 0. Using max(all screens) breaks a display *above* the primary
+    /// (SDL y must go negative there).
     public static func windowFrame(visibleMinX: Double, visibleMinY: Double,
                                    visibleWidth: Double, visibleHeight: Double,
-                                   globalMaxY: Double,
+                                   primaryMaxY: Double,
                                    mode: LiveMode, maxVideoSize: Int) -> LiveWindowFrame {
         let margin = 12.0
         var width: Double
@@ -140,7 +142,7 @@ public enum Scrcpy {
         }
         let x = visibleMinX + visibleWidth - width - margin
         let cocoaBottom = visibleMinY + visibleHeight - height - margin
-        let sdlY = globalMaxY - (cocoaBottom + height)
+        let sdlY = primaryMaxY - (cocoaBottom + height)
         return LiveWindowFrame(x: Int(x.rounded()), y: Int(sdlY.rounded()),
                                width: Int(width.rounded()), height: Int(height.rounded()))
     }

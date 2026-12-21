@@ -9025,15 +9025,15 @@ class LiveWindow(QWidget):
                 or self.screen()
                 or QGuiApplication.primaryScreen())
 
-    def _video_size(self):
-        scr = self._target_screen()
+    def _video_size(self, screen=None):
+        scr = screen or self._target_screen()
         av = scr.availableGeometry()
         tips_h = self.tips.sizeHint().height() if self.tips else 0
         return live_video_size(av.width(), av.height(), side_w=self.SIDE_W, tips_h=tips_h,
                                preset=self.SIZES[self._size()], full=self._full)
 
-    def _apply_size(self):
-        w, h = self._video_size()
+    def _apply_size(self, screen=None):
+        w, h = self._video_size(screen)
         self.host.setFixedSize(w, h)
         self.side.setFixedHeight(max(h, self.side.minimumSizeHint().height()))
         self.full_btn.setText(" " + tr("Выйти из полного экрана" if self._full else "Во весь экран"))
@@ -9049,18 +9049,19 @@ class LiveWindow(QWidget):
             self._full = False
             self.state.conf["live_size"] = key
             save_conf(self.state.conf)
-        self._apply_size()
+        scr = self._target_screen()                # one screen for size + place + deferred place
+        self._apply_size(scr)
         self.layout().activate()                  # the new size now, so place() sees it
         self.adjustSize()
-        self.place()
-        QTimer.singleShot(0, self.place)
+        self.place(scr)
+        QTimer.singleShot(0, lambda s=scr: self.place(s))
         QTimer.singleShot(30, self._place)
 
-    def place(self):
-        """Next to the tray, like the panel; centred when it fills the screen. Size uses the
-        same screen as the move (cursor), so a secondary display is not given the primary's box."""
-        scr = self._target_screen()
-        self._apply_size()
+    def place(self, screen=None):
+        """Next to the tray, like the panel; centred when it fills the screen. Resolves the
+        screen once (or uses the one passed in) for both size and move — deferred place keeps it."""
+        scr = screen or self._target_screen()
+        self._apply_size(scr)
         self.layout().activate()
         self.adjustSize()
         full, av = scr.geometry(), scr.availableGeometry()
