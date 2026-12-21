@@ -96,15 +96,17 @@ struct RemoteView: View {
     }
 
     /// Two-position switch under the d-pad: arrow keys ↔ W A S D.
+    /// Port: each side drawn as the keys themselves — four tiny keycaps in the inverted-T —
+    /// so it reads as "which keys on the Mac move the TV", at a size that can be read.
     private var schemeSwitch: some View {
-        HStack(spacing: 0) {
-            schemeOption(.arrows) { Image(systemName: "arrowkeys").font(.system(size: 9.5)) }
+        HStack(spacing: 2) {
+            schemeOption(.arrows) { MiniKeys(top: "↑", row: ["←", "↓", "→"]) }
                 .help(tr("Move with the arrow keys"))
-            schemeOption(.wasd) { Text(tr("WASD")).font(.system(size: 8, weight: .bold, design: .rounded)) }
+            schemeOption(.wasd) { MiniKeys(top: "W", row: ["A", "S", "D"]) }
                 .help(tr("Move with W A S D (E = OK, Q = Back)"))
         }
-        .padding(1.5)
-        .background(Color.primary.opacity(0.06), in: Capsule())
+        .padding(2)
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
     }
 
     private func schemeOption<L: View>(_ scheme: KeyScheme, @ViewBuilder label: () -> L) -> some View {
@@ -113,13 +115,14 @@ struct RemoteView: View {
             animate(.easeInOut(duration: 0.12)) { capture.scheme = scheme }
         } label: {
             label()
-                .foregroundStyle(on ? Color.primary : Color.secondary)
-                .frame(width: 30, height: 15)
-                .background(on ? Color.accentColor.opacity(0.25) : Color.clear, in: Capsule())
-                .contentShape(Capsule())
+                .foregroundStyle(on ? Color.accentColor : Color.secondary)
+                .frame(width: 44, height: 30)
+                .background(on ? Color.accentColor.opacity(0.18) : Color.clear, in: RoundedRectangle(cornerRadius: 5))
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(tr(scheme == .wasd ? "WASD" : "Arrow keys"))
+        .accessibilityAddTraits(on ? .isSelected : [])
     }
 
     private var keysCaptured: Bool { capture.on && !typeFocused }
@@ -661,13 +664,16 @@ struct KeyButton: View {
 struct ArrowHold: ViewModifier {
     private let state: AppState
     private let arrow: (CGPoint) -> Int32?
+    /// Port: the arrow held now (nil when let go), for the ring to light its quarter.
+    private let onHeld: (Int32?) -> Void
     @GestureState private var mouseDown = false
     @State private var pressed = false
-    @State private var held: Int32?
+    @State private var held: Int32? { didSet { onHeld(held) } }
 
-    init(state: AppState, arrow: @escaping (CGPoint) -> Int32?) {
+    init(state: AppState, arrow: @escaping (CGPoint) -> Int32?, onHeld: @escaping (Int32?) -> Void = { _ in }) {
         self.state = state
         self.arrow = arrow
+        self.onHeld = onHeld
     }
 
     func body(content: Content) -> some View {
@@ -709,42 +715,74 @@ struct ArrowHold: ViewModifier {
 }
 
 /// The arrows on one disc around OK. Anywhere in a quarter of the disc is that arrow.
+/// Port: one piece, like a TV remote's ring — the arrows are chevrons on the disc, not four
+/// round keys on it; the quarter under the mouse lights up, and the one pressed (by the mouse
+/// or the Mac keyboard) takes the accent.
 struct DPadRingView: View {
     @ObservedObject var state: AppState
     @Environment(\.flingKeyScale) private var keyScale
     @Environment(\.colorScheme) private var scheme
     @ObservedObject private var store = PanelLayoutStore.shared
+    @State private var hover: Int32?
+    @State private var held: Int32?
+    @State private var flash: Int32?
+
+    private static let arrows: [(code: Int32, symbol: String, name: String, angle: Double)] = [
+        (ATVKeyCode.dpadUp, "chevron.up", "Up", -90), (ATVKeyCode.dpadRight, "chevron.right", "Right", 0),
+        (ATVKeyCode.dpadDown, "chevron.down", "Down", 90), (ATVKeyCode.dpadLeft, "chevron.left", "Left", 180),
+    ]
 
     var body: some View {
         let diameter = 124 * keyScale
         let okRadius = 20 * keyScale
         let r = diameter / 2 - 19 * keyScale   // arrow centres, just inside the rim
+        let lit = held ?? flash
         return ZStack {
             disc
+            ForEach(Self.arrows, id: \.code) { a in
+                let on = lit == a.code
+                Quarter(angle: a.angle, inner: okRadius + 4 * keyScale)
+                    .fill(on ? Color.accentColor.opacity(0.28)
+                             : Color.primary.opacity(hover == a.code ? 0.07 : 0))
+                    .padding(3 * keyScale)
+                    .allowsHitTesting(false)
+                Image(systemName: a.symbol)
+                    .font(.system(size: 14 * keyScale, weight: .bold))
+                    .foregroundStyle(on ? Color.accentColor : (hover == a.code ? Color.primary : Color.secondary))
+                    .scaleEffect(on ? 0.88 : 1)
+                    .offset(x: r * cos(a.angle * .pi / 180), y: r * sin(a.angle * .pi / 180))
+                    .allowsHitTesting(false)
+                    .accessibilityElement()
+                    .accessibilityLabel(RemoteRU.keyName(a.name))
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityAction { Task { await state.pressTVKey(a.code) } }
+            }
+            Color.clear
                 .contentShape(Circle())
-                .modifier(ArrowHold(state: state) { p in
+                .modifier(ArrowHold(state: state, arrow: { p in
                     DPadRing.arrow(at: p, diameter: diameter, okRadius: okRadius)
-                })
-                .accessibilityHidden(true)      // the arrow keys are the same four
-            KeyButton(symbol: "chevron.up", size: 30, holdName: RemoteRU.keyName("Up"),
-                      state: state, code: ATVKeyCode.dpadUp)
-                .offset(y: -r)
-            KeyButton(symbol: "chevron.down", size: 30, holdName: RemoteRU.keyName("Down"),
-                      state: state, code: ATVKeyCode.dpadDown)
-                .offset(y: r)
-            KeyButton(symbol: "chevron.left", size: 30, holdName: RemoteRU.keyName("Left"),
-                      state: state, code: ATVKeyCode.dpadLeft)
-                .offset(x: -r)
-            KeyButton(symbol: "chevron.right", size: 30, holdName: RemoteRU.keyName("Right"),
-                      state: state, code: ATVKeyCode.dpadRight)
-                .offset(x: r)
+                }, onHeld: { code in held = code }))
+                .onContinuousHover { phase in
+                    if case .active(let p) = phase { hover = DPadRing.arrow(at: p, diameter: diameter, okRadius: okRadius) }
+                    else { hover = nil }
+                }
+                .accessibilityHidden(true)
             KeyButton(label: "OK", size: 40, accented: true, state: state, code: ATVKeyCode.dpadCenter)
         }
         .frame(width: diameter, height: diameter)
+        .animation(.easeOut(duration: 0.1), value: lit)
+        .animation(.easeOut(duration: 0.12), value: hover)
+        .onReceive(NotificationCenter.default.publisher(for: RemoteKeyFlash.name)) { note in
+            // the Mac keyboard's arrows light their quarter for a moment
+            guard let code = note.userInfo?["code"] as? Int32, Self.arrows.contains(where: { $0.code == code }) else { return }
+            flash = code
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.16) { if flash == code { flash = nil } }
+        }
     }
 
     /// The disc in the keys' look (KeyLook.ring): one raised piece for Raised, see-through for
-    /// Glass, an outline for Outline / High contrast, nothing for "No fill".
+    /// Glass, an outline for Outline / High contrast, a faint disc for "No fill" (the quarters
+    /// need something to sit on).
     @ViewBuilder private var disc: some View {
         let c = KeyColors(dark: scheme == .dark)
         if let ring = store.look.ring {
@@ -752,8 +790,41 @@ struct DPadRingView: View {
                     fill: ring.fill == .tonal ? Color.primary.opacity(0.05) : c.fill(ring.fill))
                 .overlay(Circle().strokeBorder(c.line(ring.line), lineWidth: ring.lineWidth))
         } else {
-            Color.clear
+            Circle().fill(Color.primary.opacity(0.04))
         }
+    }
+}
+
+/// A quarter of the ring around `angle` (degrees, 0 = right, clockwise), from `inner` to the rim.
+private struct Quarter: Shape {
+    let angle: Double
+    let inner: CGFloat
+
+    func path(in rect: CGRect) -> Path {
+        let c = CGPoint(x: rect.midX, y: rect.midY), outer = min(rect.width, rect.height) / 2
+        let gap = 2.5      // degrees left between quarters
+        var p = Path()
+        p.addArc(center: c, radius: outer, startAngle: .degrees(angle - 45 + gap), endAngle: .degrees(angle + 45 - gap), clockwise: false)
+        p.addArc(center: c, radius: inner, startAngle: .degrees(angle + 45 - gap), endAngle: .degrees(angle - 45 + gap), clockwise: true)
+        p.closeSubpath()
+        return p
+    }
+}
+
+/// Port: four keycaps in the inverted-T (↑ over ← ↓ →, or W over A S D), for the scheme switch.
+private struct MiniKeys: View {
+    let top: String
+    let row: [String]
+    var body: some View {
+        VStack(spacing: 1.5) {
+            cap(top)
+            HStack(spacing: 1.5) { ForEach(row, id: \.self) { cap($0) } }
+        }
+    }
+    private func cap(_ t: String) -> some View {
+        Text(verbatim: t).font(.system(size: 7.5, weight: .bold, design: .rounded))
+            .frame(width: 11, height: 11)
+            .overlay(RoundedRectangle(cornerRadius: 2.5).strokeBorder(lineWidth: 0.8))
     }
 }
 
