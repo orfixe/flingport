@@ -47,6 +47,12 @@ public final class DpadQuarterCheck {
         check("past the rim is out", !DpadQuarter.inside("square", 71, 0, 70) && !DpadQuarter.inside("squircle", 0, 71, 70));
         check("no ring, nothing in", !DpadQuarter.inside("round", 0, 0, 0));
 
+        check("rim: round", Math.abs(DpadQuarter.rim("round", 37, 70) - 70) < 1e-4);
+        check("rim: square side", Math.abs(DpadQuarter.rim("square", 20, 70) - 70 / Math.cos(Math.toRadians(20))) < 1e-3);
+        check("rim: square corner", Math.abs(DpadQuarter.rim("square", 45, 70) - (Math.hypot(50.4, 50.4) + 19.6)) < 1e-3);
+        check("rim: squircle axis and diagonal", Math.abs(DpadQuarter.rim("squircle", 90, 70) - 70) < 1e-3
+                && Math.abs(DpadQuarter.rim("squircle", 45, 70) - 70 / Math.pow(0.5, 0.25)) < 1e-3);
+
         System.out.println(failures == 0 ? "DpadQuarterCheck: all " + checks + " checks passed" : "DpadQuarterCheck: " + failures + " of " + checks + " FAILED");
         if (failures != 0) System.exit(1);
     }

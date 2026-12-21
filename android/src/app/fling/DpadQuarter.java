@@ -20,6 +20,21 @@ final class DpadQuarter {
         return dy > 0 ? DOWN : UP;
     }
 
+    /** How far from the centre the edge of a key `half` px each way in `shape` is at `deg` degrees
+     *  (Ui.KeyFace's outline: a circle, the |x|⁴ + |y|⁴ squircle, a square with corners rounded
+     *  0.14 of its size) — the desktop's rim_radius. */
+    static float rim(String shape, double deg, float half) {
+        double t = Math.toRadians(deg), c = Math.abs(Math.cos(t)), s = Math.abs(Math.sin(t));
+        if ("squircle".equals(shape)) return (float) (half / Math.pow(c * c * c * c + s * s * s * s, 0.25));
+        if (!"square".equals(shape)) return half;
+        double rad = 0.28 * half, rho = half / Math.max(c, s), k = half - rad;
+        if (rho * c > k && rho * s > k) {                   // on the rounded corner
+            double b = c * k + s * k;
+            rho = b + Math.sqrt(Math.max(0, b * b - 2 * k * k + rad * rad));
+        }
+        return (float) rho;
+    }
+
     /** Whether (dx, dy) from the centre is on a ring `half` wide each way in the keys' shape: a
      *  circle, a squircle (|x|⁴ + |y|⁴ ≤ 1) or a square (its small corner rounding ignored). */
     static boolean inside(String shape, float dx, float dy, float half) {
