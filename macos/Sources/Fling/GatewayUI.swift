@@ -9,11 +9,13 @@ import FlingKit
 @MainActor
 final class GatewayController: ObservableObject {
     static let shared = GatewayController()
-    static let onKey = "gatewayOn", tvsKey = "gatewayTVs"
+    static let onKey = "gatewayOn", tvsKey = "gatewayTVs", knownKey = "gatewayTVsKnown"
     static let recheck: TimeInterval = 30          // the Mac's tailnet address is looked up again
 
     @Published var on: Bool { didSet { UserDefaults.standard.set(on, forKey: Self.onKey); apply() } }
     @Published var tvs: [String] { didSet { UserDefaults.standard.set(tvs, forKey: Self.tvsKey); apply() } }
+    /// Which TV each ticked address is (GatewayChoice): the tick follows the TV to a new address.
+    private var known: [String: GatewayChoice]
     @Published private(set) var now = GatewaySnapshot()
     @Published private(set) var host = ""
 
@@ -26,6 +28,8 @@ final class GatewayController: ObservableObject {
     private init() {
         on = UserDefaults.standard.bool(forKey: Self.onKey)
         tvs = UserDefaults.standard.stringArray(forKey: Self.tvsKey) ?? []
+        known = UserDefaults.standard.data(forKey: Self.knownKey)
+            .flatMap { try? JSONDecoder().decode([String: GatewayChoice].self, from: $0) } ?? [:]
         gateway.onChange = { [weak self] in
             Task { @MainActor in self?.refreshSnapshot() }
         }
@@ -47,7 +51,23 @@ final class GatewayController: ObservableObject {
         if want { if !tvs.contains(ip) { tvs.append(ip) } } else { tvs.removeAll { $0 == ip } }
     }
 
+    /// The ticks go with their TVs to new addresses; true: `tvs` changed (and `apply` ran again).
+    private func follow() -> Bool {
+        guard state != nil else { return false }                // before launch finished: no list yet
+        let next = GatewayChoice.follow(ticked: tvs, known: known, present: homeTVs.map(\.ip),
+                                        mac: { TVMACBook.shared.mac(for: $0) },
+                                        castID: { CastIDBook.shared.id(for: $0) })
+        if next.known != known {
+            known = next.known
+            UserDefaults.standard.set(try? JSONEncoder().encode(known), forKey: Self.knownKey)
+        }
+        guard next.ticked != tvs else { return false }
+        tvs = next.ticked                                       // its didSet applies
+        return true
+    }
+
     func apply() {
+        if follow() { return }
         host = TVReachability.tunnelIPv4().first { Tailnet.isTailnetIP($0) } ?? ""   // a tunnel's, not a carrier's NAT on en0
         let targets: [GatewayTarget] = on ? homeTVs.filter { tvs.contains($0.ip) }.compactMap { d in
             kind(of: d.ip).map { GatewayTarget.of(ip: d.ip, name: d.name, kind: $0) }
