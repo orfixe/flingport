@@ -7380,6 +7380,28 @@ def key_bar(*keys):
     return w
 
 
+def player_bar(*keys):
+    """key_bar for what plays: the last two keys are Stop, at the right edge, and "cast this tab", at
+    the left one; the rest stand between them with Pause in the panel's middle, whichever are hidden."""
+    w = key_bar(*keys)
+    lay = w.layout()
+    stop, cast = w.keys[-2:]
+    mid = QHBoxLayout(); mid.setContentsMargins(6, 0, 6, 0); mid.setSpacing(lay.spacing())
+    for b in w.keys[:-2]:
+        mid.addWidget(b)
+    while lay.count():                             # key_bar's own stretches
+        lay.takeAt(0)
+    lay.setContentsMargins(EDGE_KEY, 8, EDGE_KEY, 6)
+    side = max(stop.width(), cast.width())
+    grid = QGridLayout(); grid.setContentsMargins(0, 0, 0, 0); grid.setHorizontalSpacing(0)
+    for col, b, at in ((0, cast, Qt.AlignmentFlag.AlignLeft), (2, stop, Qt.AlignmentFlag.AlignRight)):
+        grid.setColumnStretch(col, 1); grid.setColumnMinimumWidth(col, side)
+        grid.addWidget(b, 0, col, at | Qt.AlignmentFlag.AlignVCenter)
+    grid.addLayout(mid, 0, 1)
+    lay.addLayout(grid, 1)
+    return w
+
+
 class KeyPill(TonalButton):
     """A key with a word (and an icon) on it, in the keys' look (T.key_style, T.key_shape) like
     Back and Home: the volume keys, Keyboard, the remote's word keys. A capsule when the keys are
@@ -9951,7 +9973,7 @@ class Panel(QWidget):
         cl.addWidget(pw)
         cl.addWidget(M.QueueStrip(state, "casting"))     # queue / slideshow / subtitles / speed
         # compact view: one row of icon keys, the words live in the tooltips
-        self.c_bar = key_bar(
+        self.c_bar = player_bar(
             ("prev", "Предыдущее видео", state.yt_prev, 28, False),
             ("rew", f"Назад {SEEK} с  (←)", lambda: state.seek(-SEEK), 32, False),
             ("pause", "Пауза / Играть  (Пробел)", state.toggle_play, 40, True),
