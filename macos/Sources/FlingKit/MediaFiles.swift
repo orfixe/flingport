@@ -341,7 +341,7 @@ public enum MediaFiles {
     public static func parseTime(_ raw: String?) -> TimeInterval? {
         let v = (raw ?? "").trimmingCharacters(in: .whitespaces).lowercased()
         guard !v.isEmpty else { return nil }
-        if v.range(of: #"^\d+(\.\d+)?s?$"#, options: .regularExpression) != nil {
+        if v.range(of: #"^[0-9]+(\.[0-9]+)?s?$"#, options: .regularExpression) != nil {
             return Double(v.hasSuffix("s") ? String(v.dropLast()) : v)
         }
         func groups(_ pattern: String) -> [String?]? {
@@ -350,11 +350,11 @@ public enum MediaFiles {
             guard let m = rx.firstMatch(in: v, range: NSRange(location: 0, length: ns.length)) else { return nil }
             return (1..<m.numberOfRanges).map { m.range(at: $0).location == NSNotFound ? nil : ns.substring(with: m.range(at: $0)) }
         }
-        if let g = groups(#"^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?$"#), g.contains(where: { $0 != nil }) {
+        if let g = groups(#"^(?:([0-9]+)h)?(?:([0-9]+)m)?(?:([0-9]+(?:\.[0-9]+)?)s)?$"#), g.contains(where: { $0 != nil }) {
             return Double(g[0].flatMap { Int($0) } ?? 0) * 3600 + Double(g[1].flatMap { Int($0) } ?? 0) * 60
                 + (g[2].flatMap { Double($0) } ?? 0)
         }
-        if let g = groups(#"^(?:(\d+):)?(\d{1,2}):(\d{1,2}(?:\.\d+)?)$"#) {
+        if let g = groups(#"^(?:([0-9]+):)?([0-9]{1,2}):([0-9]{1,2}(?:\.[0-9]+)?)$"#) {
             return Double(g[0].flatMap { Int($0) } ?? 0) * 3600 + Double(Int(g[1]!)!) * 60 + Double(g[2]!)!
         }
         return nil

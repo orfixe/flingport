@@ -102,7 +102,7 @@ then `about:addons` → ⚙ → **Install Add-on From File…**.
 
 Safari is Mac-only, so its extension works with Flingport running on that Mac
 (`python3 desktop/fling_app.py`). Build with Xcode: `./extension/safari/build-safari.sh`, open
-the resulting `Fling.app` once, allow unsigned extensions in Safari's Develop menu, and enable
+the resulting `Flingport.app` once, allow unsigned extensions in Safari's Develop menu, and enable
 Flingport in Safari → Settings → Extensions.
 
 ### Extension settings
@@ -164,8 +164,10 @@ Log: `%LOCALAPPDATA%\Fling\logs\app.log` — attach the last lines when you repo
 
 ## Privacy
 
-Everything stays on your network. Flingport only talks to your TV and youtube.com (titles and
-artwork). Only when you ask, it downloads adb / scrcpy and the Catalog's apps from their official
-publishers. Over Tailscale it only reads the Tailscale status and never changes its settings.
+The remote and your files stay on your network. Flingport goes to the internet for YouTube (titles,
+artwork), for the sites of links you send, and for widgets you add that have a service of their own
+(the weather). Once a day it asks GitHub for a new version and, on Windows, downloads and installs it;
+both are switches in Settings. Only when you ask, it downloads adb / scrcpy and the Catalog's apps from
+their official publishers. Over Tailscale it only reads the Tailscale status and never changes its settings.
 The extension sends the tab address only to Flingport on the same computer.
 No analytics, no accounts, no servers.

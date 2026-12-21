@@ -149,8 +149,10 @@ Builds from source (`./macos/build.sh`, no verified receipt) run the same checks
 
 ## Other safeguards in the code
 
-- The browser bridge listens on `127.0.0.1` only, accepts extension origins only
-  (optionally pinned IDs), rejects DNS rebinding, and needs a custom header + JSON body.
+- The browser bridge listens on `127.0.0.1` only, refuses web pages, rejects DNS rebinding, and
+  needs a custom header + JSON body. It has no token: any program on this computer, and any installed
+  browser extension (unless `bridge_extension_ids` pins one), can send it the same commands as
+  Flingport's own extension.
 - Only `http(s)` links are cast from outside; UNC paths are refused (no NTLM leaks).
 - Downloads (scrcpy, platform-tools) use HTTPS and are checked against the publisher's
   checksums where they exist.
@@ -171,10 +173,11 @@ Builds from source (`./macos/build.sh`, no verified receipt) run the same checks
 
 ## The Catalog (extra modules)
 
-The Catalog tab of the Tools window installs extra apps on the TV (VLC, Kodi, Jellyfin,
-Moonlight, LocalSend, Tailscale, Material Files, F-Droid) and extra PC programs (FFmpeg).
+The Catalog tab of the Tools window installs extra apps on the TV (VLC, Kodi, SmartTube, NewPipe,
+F-Droid and others; the full list is in `desktop/fling_catalog.py`) and extra PC programs (FFmpeg).
 Only the projects' own channels are used, and nothing is installed unless it passes every
-check:
+check in the table. One exception: **ezMod** is closed source and its site publishes no checksum, so only
+its package name and signing certificate are checked; the Catalog says so on its card.
 
 | Source | Where the checksum comes from |
 |---|---|

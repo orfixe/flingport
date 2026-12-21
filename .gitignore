@@ -1,6 +1,13 @@
 android/build/
 *.apk
 *.keystore
+*.jks
+*.p12
+*.key
+password.xml
+lineage.bin
+local.properties
+key.properties
 __pycache__/
 *.pyc
 .idea/

@@ -6,5 +6,5 @@
 <li>An Android TV box on a TV: separate volume for the TV and the box; switching off the maker's ad apps (and back on).</li>
 <li>Material You, English and Russian.</li>
 </ul>
-<p>No accounts and no analytics: Flingport talks to the TV directly over your network. It goes to the internet for YouTube (titles, search, YouTube Lounge), for the sites of links you send, and for widgets that use their own services.</p>
+<p>No accounts and no analytics: Flingport talks to the TV directly over your network. It goes to the internet for YouTube (titles, search, YouTube Lounge), for the sites of links you send, and once a day to GitHub to see whether there is a new version (a switch in Settings).</p>
 <p>A port of <a href="https://github.com/tatianathevisionary/fling">Fling</a> (macOS) by Damion Rashford and Tatiana, made with their permission. Free software under the MIT License.</p>

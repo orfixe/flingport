@@ -309,7 +309,8 @@ final class MediaTVDriver {
                     let m = DLNAProto.muted(try await soap(r.rc, DLNAProto.getMute(r)))
                     try await soap(r.rc, DLNAProto.setMute(r, !m))
                 } else {
-                    let now = NetTVProto.volumeOf(try await soap(r.rc, DLNAProto.getVolume(r))) ?? 0
+                    // an answer without a level: nothing is sent (0 ± 2 would silence the TV)
+                    guard let now = NetTVProto.volumeOf(try await soap(r.rc, DLNAProto.getVolume(r))) else { return MediaTVText.noVolume }
                     try await soap(r.rc, DLNAProto.setVolume(r, now + (code == ATVKeyCode.volumeUp ? 2 : -2)))
                 }
                 return nil

@@ -23,10 +23,10 @@ xcrun safari-web-extension-converter "$EXT/dist/safari" \
   --project-location "$OUT" --app-name "Flingport" \
   --bundle-identifier "io.github.orfixe.fling" \
   --macos-only --swift --no-open --no-prompt --force
-cd "$OUT/Fling"
-xcodebuild -scheme "Fling" -configuration Release \
+cd "$OUT/Flingport"
+xcodebuild -scheme "Flingport" -configuration Release \
   CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO \
   -derivedDataPath "$EXT/dist/safari-build" build | tail -3
 mkdir -p "$EXT/dist/safari-app"
-cp -R "$EXT/dist/safari-build/Build/Products/Release/Fling.app" "$EXT/dist/safari-app/"
-echo "==> $EXT/dist/safari-app/Fling.app"
+cp -R "$EXT/dist/safari-build/Build/Products/Release/Flingport.app" "$EXT/dist/safari-app/"
+echo "==> $EXT/dist/safari-app/Flingport.app"

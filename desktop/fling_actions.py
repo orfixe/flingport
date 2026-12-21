@@ -13,7 +13,8 @@ entry's body:
 or starts `fling do <id> [value]` / `fling volume +2`, which end up in the same run().
 
 The ids are the bridge's action names and stay as they are. What is not here on purpose: installing
-an APK, the ADB console, files, typing, casting a link, choosing another TV.
+an APK, the ADB console, files. Typing, casting a link and choosing a TV are the browser extension's
+and go through the same address (fling_app), but are not in the list.
 """
 import time
 
