@@ -130,7 +130,7 @@ final class DeskRemotes: ObservableObject {
         if state.onlineLook(tv.ip) == nil { await state.checkOnline() }
         guard state.onlineLook(tv.ip)?.online == true, state.selectedDevice?.ip == tv.ip else { return }
         state.linkQuietly()
-        guard state.tvIsOn != false, state.panel != .casting,          // casting: read every 2 s already
+        guard state.tvIsOn != false, state.panel != .casting,          // casting: StatusItemController reads it
               -fedAt.timeIntervalSinceNow >= Self.feedEvery else { return }
         fedAt = Date()
         await state.refreshStatus()
