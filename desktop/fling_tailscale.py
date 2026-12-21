@@ -528,15 +528,9 @@ class KeepAlive(QObject):
     def _keep_adb(ip: str) -> str | None:
         """ADB was working with this TV: check the link, reconnect quietly if it dropped.
         Never while the TV is asking "Allow debugging?" (each connect would ask again)."""
-        serial = F._adb_serial(ip)
-        try:
-            st = P.run([F._ADB, "-s", serial, "get-state"], capture_output=True, text=True,
-                       timeout=6).stdout.strip()
-        except Exception:
-            st = ""
-        if st == "device":
+        if F._adb_alive(F._adb_serial(ip)):    # the TV's own answer: get-state is the server's memory
             F._ADB_HOST[ip] = ("device", 0.0)
-            return st
+            return "device"
         cached = F._adb_cached(ip)
         if cached == "unauthorized":
             return cached

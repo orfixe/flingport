@@ -1,0 +1,259 @@
+# SPDX-License-Identifier: MIT
+"""The ADB link of a TV through what really happens to it: the TV or the computer slept, the TV
+restarted on another port, a tunnel takes every connection, the person switched ADB off.
+No TV, no adb and no network: `Adb` below stands in for the adb program and its server.
+Run: python -m unittest discover -s desktop/tests"""
+import os
+import subprocess
+import sys
+import time
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(__file__))
+from test_tv_switch import APP, Base, TV_A  # noqa: E402
+
+import fling_app as A  # noqa: E402
+
+IP = TV_A["ip"]
+REPORT = "package=org.demo\n active=true\n state=PlaybackState {state=3, position=1000, speed=1.0, updated=0}\n" \
+         " metadata: size=1, description=Demo, A, null\n__UP__\n5.0 1.0\n"
+
+
+class Adb:
+    """`tv`: serial → what the TV would do: device | unauthorized | mute (takes TCP, never talks).
+    `links`: what the server lists. `dead`: listed links that lead nowhere ("closed" on use);
+    `slow`: serials whose shell doesn't answer in time."""
+    def __init__(self):
+        self.tv, self.links, self.dead, self.slow, self.calls = {}, {}, set(), set(), []
+        self.pair = "Successfully paired to 192.0.2.10:41000"
+
+    def run(self, cmd, **kw):
+        args = [a for a in cmd[1:]]
+        self.calls.append(args)
+        serial = None
+        if args[0] == "-s":
+            serial, args = args[1], args[2:]
+        out, rc = "", 0
+        if args[0] == "devices":
+            out = "List of devices attached\n" + "".join(f"{s}\t{st}\n" for s, st in self.links.items())
+        elif args[0] == "connect":
+            s = args[1]
+            if s not in self.links:                         # a listed one: "already connected", as adb says
+                if self.tv.get(s) == "mute":
+                    raise subprocess.TimeoutExpired(cmd, kw.get("timeout"))
+                if s in self.tv:
+                    self.links[s] = self.tv[s]
+        elif args[0] == "disconnect":
+            self.links.pop(args[1], None)
+            self.dead.discard(args[1])
+        elif args[0] == "pair":
+            out = self.pair
+        else:                                               # shell, exec-out, reboot …
+            if serial in self.slow:
+                raise subprocess.TimeoutExpired(cmd, kw.get("timeout"))
+            if self.links.get(serial) != "device" or serial in self.dead:
+                rc, out = 1, ""
+            elif "media_session" in " ".join(args):
+                out = REPORT
+        text = kw.get("text") or kw.get("encoding")
+        return subprocess.CompletedProcess(cmd, rc, out if text else out.encode(), "" if text else b"")
+
+    def did(self, what):
+        return [a for a in self.calls if a[0] == what]
+
+
+class WithAdb(Base):
+    def setUp(self):
+        super().setUp()
+        self.adb = Adb()
+        self.open, self.mdns = {5555}, {}
+        for d in (A._ADB_HOST, A._ADB_FAILS, A._ADB_SAID, A._ADB_WON, A._ADB_WHY):
+            p = mock.patch.dict(d, clear=True)
+            p.start()
+            self.addCleanup(p.stop)
+        self.conf = {"adb_ports": {IP: 5555}, "adb_wifi_checked": [IP]}
+        for target, name, value in (
+                (A, "_ADB_HELD", set()), (A, "_ADB_OFF", set()), (A, "_ADB_UP", []), (A.P, "run", self.adb.run),
+                (A.P, "adb_available", lambda *a: True), (A, "adb_mdns", lambda *a: self.mdns),
+                (A, "_port_answers", lambda ip, p, tries=1: self.port(p)),
+                (A, "live_conf", lambda: self.conf),
+                (A.AG, "link_for", lambda *a, **k: None), (A.SV.NT, "tunnelled", lambda ip: False),
+                (A.SV.NT, "arp_nudge", lambda ip: False)):
+            p = mock.patch.object(target, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def state(self, *a, **k):
+        s = super().state(*a, **k)
+        A._ADB_UP.clear()                                   # what it sets up on the TV is not tested here
+        return s
+
+    def port(self, p):
+        return True if p in self.open else self.closed
+
+    closed = False                                          # refused; None: silence
+
+    def up(self, port=5555):
+        s = f"{IP}:{port}"
+        self.adb.tv[s] = self.adb.links[s] = "device"
+        A._adb_good(IP)
+        return s
+
+
+class Link(WithAdb):
+    # ---- asked for by the person
+
+    def test_a_link_that_died_in_its_sleep_is_made_again(self):
+        s = self.up()
+        self.adb.dead.add(s)                                # the server still says "device"
+        self.assertFalse(A._adb_quick(IP))
+        self.assertEqual(A.adb_state(IP, force=True), "device")
+        self.assertEqual((self.adb.did("disconnect"), A._adb_quick(IP)), ([["disconnect", s]], True))
+
+    def test_a_link_listed_offline_is_made_again(self):
+        s = self.up()
+        self.adb.links[s] = "offline"
+        self.assertEqual(A.adb_state(IP, force=True), "device")
+
+    def test_a_busy_tv_keeps_its_link(self):
+        s = self.up()
+        self.adb.slow.add(s)                                # LIVE may be running over it
+        self.assertEqual(A.adb_state(IP, force=True), "device")
+        self.assertEqual(self.adb.did("disconnect"), [])
+
+    def test_a_refused_tv_is_asked_once(self):
+        self.adb.tv[f"{IP}:5555"] = "unauthorized"
+        self.assertEqual(A.adb_state(IP, force=True), "unauthorized")
+        self.assertEqual((len(self.adb.did("connect")), self.adb.did("disconnect")), (1, []))
+
+    def test_another_port_that_begins_the_same_is_not_this_link(self):
+        self.adb.links[f"{IP}:55551"] = "device"
+        self.assertEqual(A.adb_state(IP, force=True), "offline")
+
+    def test_adb_that_hangs_is_said_in_words(self):
+        self.adb.tv[f"{IP}:5555"] = "mute"
+        err = A._adb_ready_error(IP, "Экран")
+        self.assertEqual(err, "Экран: ADB не подключён — откройте «Подключение…».")
+        self.assertEqual(len(self.adb.did("connect")), 1)
+        self.up()
+        self.adb.slow.add(f"{IP}:5555")
+        with self.assertRaises(subprocess.TimeoutExpired) as e:
+            A.adb_cmd(IP, ["shell", "input", "text", "secret"])
+        self.assertEqual(str(e.exception), "ТВ не ответил")
+
+    def test_a_tunnel_is_named(self):
+        self.adb.tv[f"{IP}:5555"] = "mute"
+        for says, want in ((False, True), (True, False)):
+            with mock.patch.object(A.SV.NT, "tunnelled", lambda ip: True), \
+                    mock.patch.object(A.SV.NT, "talks_back", lambda ip, ports: says):
+                self.assertIs("VPN" in A._adb_ready_error(IP, "Экран"), want)
+
+    def test_a_silent_tv_that_had_adb_is_off_not_locked(self):
+        self.open, self.closed = set(), None
+        self.assertEqual(A._adb_ready_error(IP, "Экран"), "Экран: ТВ не отвечает — он выключен или в другой сети.")
+        self.conf["adb_ports"] = {}                         # never had it: how to switch it on
+        self.assertIn("включите его", A._adb_ready_error(IP, "Экран"))
+
+    def test_the_reasons_in_english(self):
+        self.open, self.closed = set(), None
+        for tun in (False, True):
+            with mock.patch.object(A.SV.NT, "tunnelled", lambda ip: tun), mock.patch.object(A, "LANG", "en"), \
+                    mock.patch.object(A.SV.NT, "talks_back", lambda ip, ports: False):
+                for what in ("Экран", "Снимок экрана", "Установка APK", "Отправка файла", "ADB"):
+                    said = A.tr(A._adb_ready_error(IP, what))
+                    self.assertNotRegex(said, "[а-яё]")
+
+    def test_the_tailnet_check_believes_the_tv_not_the_server(self):
+        serial = self.up()
+        self.adb.dead.add(serial)
+        self.assertEqual(A.TS.KeepAlive._keep_adb(IP), "device")
+        self.assertEqual(self.adb.did("disconnect"), [["disconnect", serial]])
+
+    # ---- the background read
+
+    def test_a_tv_that_went_silent_does_not_stay_connected(self):
+        s = self.state()
+        serial = self.up()
+        self.adb.slow.add(serial)
+        self.open, self.closed = set(), None
+        seen = []
+        for _ in range(3):
+            self.assertIsNone(A.adb_now_playing(IP))
+            seen.append(s.adb_ok())
+            A._ADB_HOST[IP] = (A._ADB_HOST[IP][0], 0.0)     # the wait is over
+        self.assertEqual(seen, [True, True, False])
+        self.assertNotIn(serial, self.adb.links)
+
+    def test_one_slow_answer_keeps_the_link(self):
+        serial = self.up()
+        self.adb.slow.add(serial)
+        self.assertIsNone(A.adb_now_playing(IP))
+        self.assertEqual(self.adb.did("disconnect"), [])
+
+    def test_a_dead_link_is_mended(self):
+        self.adb.dead.add(self.up())
+        self.assertEqual(A.adb_now_playing(IP)["title"], "Demo")
+
+    def test_after_a_restart_the_new_port_is_found(self):
+        self.conf["adb_ports"][IP] = 37001
+        self.adb.dead.add(self.up(37001))
+        self.open, self.mdns = {42002}, {IP: {"connect": 42002}}
+        self.adb.tv = {f"{IP}:42002": "device"}
+        self.assertEqual(A.adb_now_playing(IP)["title"], "Demo")
+        self.assertEqual(self.conf["adb_ports"][IP], 42002)
+
+    def test_a_refusal_is_not_asked_again(self):
+        self.adb.links[f"{IP}:5555"] = "unauthorized"
+        self.assertIsNone(A.adb_now_playing(IP))
+        self.assertEqual((self.adb.did("connect"), self.adb.did("disconnect")), ([], []))
+        self.assertEqual(A._adb_cached(IP), "unauthorized")
+
+    def test_a_frozen_agent_is_let_go(self):
+        self.up()
+        lk = mock.Mock()
+        lk.now.side_effect = A.AG.AgentError("timeout")
+        asked = []
+        with mock.patch.object(A.AG, "link_for", lambda *a: lk), \
+                mock.patch.object(A.AG, "answering", lambda s, l: asked.append(s)):
+            self.assertEqual(A.adb_now_playing(IP)["title"], "Demo")
+        self.assertEqual(asked, [f"{IP}:5555"])
+
+    # ---- switched off by hand
+
+    def test_disconnected_stays_disconnected(self):
+        s = self.state(adb_ports={IP: 5555})
+        serial = self.up()
+        s.bg = lambda fn, done=None: done(fn(), None)
+        s.adb_action("disconnect")
+        A._ADB_HOST[IP] = ("offline", 0.0)                  # its wait is over
+        s.poll_tvm()
+        self.assertEqual((s.adb_ok(), self.adb.links, self.adb.did("connect")), (False, {}, []))
+        A._adb_good(IP)                                     # a read that was still under way
+        self.assertFalse(s.adb_ok())
+        self.assertEqual(A.adb_state(IP, force=True), "device")     # asked for again
+        self.assertTrue(s.adb_ok())
+        self.assertIn(serial, self.adb.links)
+
+    def test_a_command_mends_the_link_first(self):
+        s = self.state()
+        self.adb.dead.add(self.up())
+        s.bg = lambda fn, done=None: done(fn(), None)
+        s.adb_action("home")
+        self.assertIsNone(s.last_error)
+        self.open, self.closed = set(), None
+        self.adb.dead.add(f"{IP}:5555")
+        s.adb_action("home")
+        self.assertEqual(s.last_error, "ADB: ТВ не отвечает — он выключен или в другой сети.")
+
+    def test_back_on_the_network_its_adb_is_looked_at_at_once(self):
+        s = self.state()
+        s.atv.connect = lambda ip: None
+        for st in ("offline", "closed", "unauthorized"):
+            A._ADB_HOST[IP] = (st, time.monotonic() + 100)
+            s._link_up(s.device)
+            self.assertEqual(A._adb_cached(IP), "unauthorized" if st == "unauthorized" else None)
+
+
+if __name__ == "__main__":
+    unittest.main()
