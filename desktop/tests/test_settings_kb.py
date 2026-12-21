@@ -102,8 +102,10 @@ class SettingsKeyboardTest(unittest.TestCase):
         w._set_kb(False)
         w._set_kb(True)
         self.assertEqual(conf, {"kb_mode": "remote"})
+        shown = []
         p = SimpleNamespace(state=SimpleNamespace(conf=conf), _grab_keys=lambda: None, _ungrab_keys=lambda: None,
-                            _kb_help=lambda on: None, _update_keyhook=lambda: None)
+                            _kb_help=lambda on: None, _update_keyhook=lambda: None,
+                            kb_switch=SimpleNamespace(set_on=lambda on: shown.append(on)))
         p._kb_mode = lambda: A.Panel._kb_mode(p)
         p._set_kb_mode = lambda m: A.Panel._set_kb_mode(p, m)
         with mock.patch.object(A, "save_conf"):
@@ -115,6 +117,7 @@ class SettingsKeyboardTest(unittest.TestCase):
             A.Panel._switch_kb(p, False)
             A.Panel._switch_kb(p, True)
             self.assertEqual(conf["kb_mode"], "all")
+        self.assertEqual(shown, [False, True, True, False, True])     # the panel's own switch goes along
 
     def test_without_the_panel_saves_the_mode(self):
         conf = {"kb_capture": True}
