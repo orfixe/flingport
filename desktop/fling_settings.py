@@ -676,6 +676,12 @@ class PreviewPanel(QWidget):
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#ff453a"))
         p.drawEllipse(QPointF(L + 66, y + 11), 2.5, 2.5)
         text(L + 72, y + 2, 34, 18, "LIVE", 9.5, _a(fg, 0.7), QFont.Weight.Normal)
+        side = tr("Окно") if F.LANG != "en" else "Side"              # the second window's pill, hidden state
+        sw = QFontMetricsF(F.font(8.5, QFont.Weight.DemiBold)).horizontalAdvance(side) + 14
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(acc, 0.20))
+        p.drawRoundedRect(QRectF(R - 58 - sw, y + 2, sw, 18), 9, 9)
+        p.setPen(acc); p.setFont(F.font(8.5, QFont.Weight.DemiBold))
+        p.drawText(QRectF(R - 58 - sw, y + 2, sw, 18), int(Qt.AlignmentFlag.AlignCenter), side)
         glyph("help", R - 50, y + 4, 14, _a(fg, 0.6))
         icon_pm = icon("gear", 14, _a(fg, 0.6)).pixmap(QSize(14, 14))
         p.drawPixmap(QRectF(R - 32, y + 4, 14, 14), icon_pm, QRectF(icon_pm.rect()))
@@ -711,9 +717,8 @@ class PreviewPanel(QWidget):
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(fg, 0.06)); p.drawEllipse(ring)
         rc = ring.center()
         for name, ox, oy in (("up", 0, -1), ("down", 0, 1), ("left", -1, 0), ("right", 1, 0)):
-            q = QPointF(rc.x() + ox * 40, rc.y() + oy * 40)
-            p.setPen(Qt.PenStyle.NoPen); p.setBrush(tone); p.drawEllipse(q, 13, 13)
-            glyph(name, q.x() - 6, q.y() - 6, 12, fg, 2.0)
+            q = QPointF(rc.x() + ox * 40, rc.y() + oy * 40)          # chevrons on the ring, as in the panel
+            glyph(name, q.x() - 7, q.y() - 7, 14, _a(fg, 0.85), 2.0)
         p.setBrush(_a(acc, 0.55)); p.drawEllipse(rc, 18, 18)
         text(rc.x() - 18, rc.y() - 18, 36, 36, "OK", 9.5, fg, QFont.Weight.DemiBold, Qt.AlignmentFlag.AlignHCenter)
         y += d + 10
