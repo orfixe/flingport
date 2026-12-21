@@ -1566,7 +1566,7 @@ class ElidedLabel(QLabel):
         super().__init__()
         self._full = ""
         self.setFont(F.font(px))
-        self.setStyleSheet(f"color:{F.Theme.css(color or F.T.fg_a(0.6))};background:transparent")
+        self.setStyleSheet(f"color:{F.Theme.css(color or F.T.fg_a(0.7))};background:transparent")
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
         self.setMinimumWidth(40)
 

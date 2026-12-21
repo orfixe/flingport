@@ -1456,7 +1456,7 @@ class AppGrid(QWidget):
         bl.setSpacing(2)
         hint = QLabel(tr("Перетащите плитку, чтобы переставить"))
         hint.setFont(F.font(10))
-        hint.setStyleSheet(f"color:{F.Theme.css(F.T.fg_a(0.5))};background:transparent")
+        hint.setStyleSheet(f"color:{F.Theme.css(F.T.fg_a(0.7))};background:transparent")
         bl.addWidget(hint, 1)
         bl.addWidget(link(tr("По умолчанию"), self._reset))
         bl.addWidget(link(tr("Готово"), lambda: self.set_edit(False), accent=True))
@@ -1471,7 +1471,7 @@ class AppGrid(QWidget):
         q = QLabel(tr("Fling Agent"))
         q.setToolTip(tr("Показывает названия и значки приложений ТВ."))
         q.setFont(F.font(10))
-        q.setStyleSheet(f"color:{F.Theme.css(F.T.fg_a(0.6))};background:transparent")
+        q.setStyleSheet(f"color:{F.Theme.css(F.T.fg_a(0.7))};background:transparent")
         al.addWidget(q, 1)
         al.addWidget(link(tr("Установить"), lambda: self._helper("yes"), accent=True))
         al.addWidget(link(tr("Не нужно"), lambda: self._helper("no")))
@@ -2016,7 +2016,7 @@ class MousePad(QWidget):
         p.setFont(F.font(11.5, QFont.Weight.DemiBold))
         p.drawText(r.adjusted(14, 0, -14, -r.height() / 2 + 4), Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignBottom
                    | Qt.TextFlag.TextWordWrap, lines[0])
-        p.setPen(T.fg_a(0.6))
+        p.setPen(T.fg_a(0.7))
         p.setFont(F.font(10))
         p.drawText(r.adjusted(14, r.height() / 2 + 6, -14, 0), Qt.AlignmentFlag.AlignHCenter | Qt.AlignmentFlag.AlignTop
                    | Qt.TextFlag.TextWordWrap, lines[1])

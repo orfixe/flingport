@@ -262,10 +262,22 @@ public final class TvFinderCheck {
     }
 
     private static byte[] ip(String s) throws Exception { return InetAddress.getByName(s).getAddress(); }
+    private static String said(List<byte[]> l) throws Exception {
+        StringBuilder b = new StringBuilder();
+        for (byte[] a : l) b.append(java.net.InetAddress.getByAddress(a).getHostAddress()).append(' ');
+        return b.toString();
+    }
+
     private static LanRule.Net net(String s, int bits) throws Exception { return new LanRule.Net(ip(s), bits); }
 
     private static void lanRule() throws Exception {
         List<LanRule.Net> lan = Arrays.asList(net("fe80::1", 64), net("192.168.77.20", 24)), none = Collections.emptyList();
+        check("a wake-up packet goes to the home network first, then to everyone",
+                said(LanRule.broadcasts(ip("192.168.77.50"), lan)).equals("192.168.77.255 255.255.255.255 "));
+        check("in a wider network, to its own broadcast address too",
+                said(LanRule.broadcasts(ip("10.0.1.7"), Arrays.asList(net("10.0.0.20", 22)))).equals("10.0.3.255 10.0.1.255 255.255.255.255 "));
+        check("a TV outside the phone's network: as in a /24",
+                said(LanRule.broadcasts(ip("10.0.1.7"), lan)).equals("10.0.1.255 255.255.255.255 "));
         check("a TV next to the phone", LanRule.own(ip("192.168.77.50"), lan, none));
         List<LanRule.Net> all = Arrays.asList(net("0.0.0.0", 0));
         check("a 10.0.0.x home past a VPN", LanRule.own(ip("10.0.0.50"), Arrays.asList(net("10.0.0.20", 24)), all));

@@ -1191,11 +1191,11 @@ def _make_window_class():
             st = F.plain(F.label("", 11, T.fg_a(0.55), QFont.Weight.DemiBold))
             if o.disabled:
                 st.setText(_tr("отключено Flingport") if mine else _tr("уже отключено"))
-                st.setStyleSheet(f"color:{F.Theme.css(T.green if mine else T.fg_a(0.5))};background:transparent")
+                st.setStyleSheet(f"color:{F.Theme.css(T.green if mine else T.fg_a(0.7))};background:transparent")
             top.addWidget(st)
             col.addLayout(top)
             pk = F.plain(QLabel(o.pkg)); pk.setFont(F.font(10.5, mono=True))
-            pk.setStyleSheet(f"color:{F.Theme.css(T.fg_a(0.5))};background:transparent")
+            pk.setStyleSheet(f"color:{F.Theme.css(T.fg_a(0.7))};background:transparent")
             pk.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             col.addWidget(pk)
             col.addWidget(F.plain(F.label(t.desc(_en()), 11.5, T.fg_a(0.78), wrap=True)))
@@ -1282,7 +1282,7 @@ def _make_window_class():
         def _say(self, text: str, color=None):
             T = _F.T
             self.status.setText(_tr(text))
-            self.status.setStyleSheet(f"color:{_F.Theme.css(color or T.fg_a(0.65))};background:transparent")
+            self.status.setStyleSheet(f"color:{_F.Theme.css(color or T.fg_a(0.7))};background:transparent")
 
         def _result(self, text: str, color=None):
             T = _F.T

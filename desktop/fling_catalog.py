@@ -1590,7 +1590,7 @@ class AppCard(QFrame):
     def _say(self, text: str):
         T = K._F.T
         self._said = True
-        self.result.setStyleSheet(f"color:{K._css(T.fg_a(0.65))};background:transparent")
+        self.result.setStyleSheet(f"color:{K._css(T.fg_a(0.7))};background:transparent")
         self.result.setText(_tr(text))
         self.result.show()
 
