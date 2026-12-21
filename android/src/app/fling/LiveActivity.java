@@ -570,14 +570,18 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         Scrcpy.Session s = session;
         int rtt = s != null ? s.rttMillis() : -1;
         StringBuilder b = new StringBuilder("●  ");
-        b.append(rtt >= 0 ? L.f("пинг %d мс", rtt) : L.t("пинг —"));          // the network round trip, not the video's latency
+        // Network RTT to adbd only — not video latency. connectMs truncates to int; 0 is valid sub-ms → "<1".
+        if (rtt > 0) b.append(L.f("пинг %d мс", rtt));
+        else b.append(L.t(LiveChip.pingRu(rtt)));
         if (st != null && st.width > 0) b.append(" · ").append(Math.min(st.width, st.height)).append('p');
-        if (st != null) b.append(" · ").append(Math.round(st.fps)).append(" fps");
+        if (st != null && st.fps > 0) b.append(" · ").append(Math.round(st.fps)).append(" fps");
+        else if (st != null) b.append(" · ").append(L.t("кадры —"));
         for (int i = 0; i < lower; i++) b.append(i == 0 ? " · ↓" : "↓");
-        int c = rtt < 0 ? 0x99FFFFFF : rtt < 60 ? GREEN : rtt < 150 ? ORANGE : RED;
+        int c = rtt < 0 ? 0x99FFFFFF : rtt < 60 ? GREEN : rtt < 150 ? ORANGE : RED;   // 0 ms still green
         SpannableString sp = new SpannableString(b);
         sp.setSpan(new ForegroundColorSpan(c), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         chip.setText(sp);
+        chip.setContentDescription(b.toString());
     }
 
     // ------------------------------------------------------------ status line

@@ -70,6 +70,8 @@ PHRASES = [
     ("пинг", "ping"),
     ("Пинг до ТВ", "Ping to the TV"),
     ("Как идёт видео", "How the video goes"),
+    ("Пинг — медиана из последних ответов сети (раз в 2 с), не задержка картинки.",
+     "Ping is the median of recent network replies (every 2 s), not the picture delay."),
     ("Отклик замерил Fling Agent: курсор в углу ТВ и время, когда он появился здесь.",
      "Fling Agent measured the response time: a cursor in the TV's corner and the time it took to show here."),
     ("Это только пинг. ТВ добавляет ещё 50–150 мс, точнее покажет Fling Agent. Быстрее всего — 960 px · 60 к/с.",
