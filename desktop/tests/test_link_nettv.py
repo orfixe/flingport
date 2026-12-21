@@ -15,6 +15,7 @@ import fling_app as A  # noqa: E402
 import fling_nettv as NT  # noqa: E402
 import fling_samsung as SV  # noqa: E402
 
+CHECK_ONLINE = A.State.check_online                       # Base replaces it
 LG = {"kind": "webos", "ip": "192.0.2.31", "name": "LG", "model": "LG"}
 SAMSUNG = {"kind": "samsung", "ip": "192.0.2.30", "name": "TV", "mac": "aa:bb:cc:dd:ee:01"}
 ROKU = {"kind": "roku", "ip": "192.0.2.32", "name": "Roku", "model": "Roku"}
@@ -100,6 +101,85 @@ class LgOff(HubCase):
         h.power_off()
         self.assertEqual(r.connects, 0)
         self.assertTrue(s.last_error)
+
+
+class Relink(HubCase):
+    """The TV answers, its remote doesn't: link_up(again=True), from every online check."""
+    def test_every_kind_that_asks_nothing_comes_back(self):
+        for d in (LG, ROKU, SAMSUNG):
+            s, h, r = self.hub(d, "error")
+            h.link_up(again=True)
+            self.assertEqual(r.connects, 1, d["kind"])
+            r.to("error")
+            h.link_up(again=True)
+            self.assertEqual(r.connects, 1, d["kind"])           # not at every check
+            self.assertIsNone(s.last_error)                      # nobody pressed anything
+
+    def test_never_a_question_on_the_screen(self):
+        for d in (LG, SAMSUNG):
+            s, h, r = self.hub(d, "off", key=False)
+            h.link_up(again=True)
+            self.assertEqual(r.connects, 0, d["kind"])
+
+    def test_a_tv_that_forgot_us_is_not_asked_again_and_again(self):
+        for d in (LG, SAMSUNG):
+            s, h, r = self.hub(d, "connecting")
+            r.to("waiting")
+            r.to("error")                                        # nobody answered on the TV
+            h.link_up(again=True)
+            self.assertEqual(r.connects, 0, d["kind"])
+            r.to("ready")                                        # allowed after all
+            r.to("off")
+            h.link_up(again=True)
+            self.assertEqual(r.connects, 1, d["kind"])
+
+
+class Slept(HubCase):
+    def setUp(self):
+        super().setUp()
+        self.clock, self.answers = [1000.0, 5000.0], True
+        real = A.time
+        clock = types.SimpleNamespace(**{n: getattr(real, n) for n in ("sleep", "strftime")},
+                                      time=lambda: self.clock[0], monotonic=lambda: self.clock[1])
+        for target, name, value in ((A, "time", clock), (A.QTimer, "singleShot", staticmethod(lambda ms, f: None)),
+                                    (A.State, "_probe_once", staticmethod(
+                                        lambda d, seen: (self.answers, (3001,) if self.answers else ())))):
+            p = mock.patch.object(target, name, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def check(self, s, after, answers):
+        self.clock = [t + after for t in self.clock]
+        self.answers = answers
+        s.bg = lambda fn, done=None: done(fn(), None)
+        CHECK_ONLINE(s, force=True)
+        return s.online.get(s.ip)
+
+    def test_after_sleep_the_first_failures_say_nothing_and_the_link_starts_over(self):
+        s, h, r = self.hub(LG)
+        self.check(s, 6, True)
+        self.assertEqual(r.state, "ready")
+        self.told.clear()
+        self.assertIs(self.check(s, 8 * 3600, False), True)
+        self.assertEqual(r.state, "off")                         # dead, though its socket said nothing
+        self.assertIs(self.check(s, 2, False), True)
+        self.assertEqual((self.told, s.last_error), ([], None))
+        self.check(s, 6, True)
+        self.assertEqual(r.connects, 1)
+        self.check(s, 6, False)
+        self.check(s, 30, False)
+        self.assertIs(self.check(s, 6, False), False)            # really off: said as before
+        self.assertEqual(len(self.told), 1)
+
+    def test_a_tv_gone_without_a_word_drops_its_link(self):
+        s, h, r = self.hub(LG)
+        self.check(s, 6, True)
+        self.check(s, 6, False)
+        self.assertEqual(r.state, "ready")                       # one lost check
+        self.check(s, 6, False)
+        self.assertEqual(r.state, "off")
+        self.check(s, 6, True)
+        self.assertEqual(r.connects, 1)                          # back: connected before the first press
 
 
 if __name__ == "__main__":

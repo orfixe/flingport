@@ -3095,6 +3095,11 @@ class State(QObject):
         every 25 s otherwise."""
         now = time.monotonic()
         visible = bool(getattr(self, "panel_visible", None) and self.panel_visible())
+        # asked every 2 to 10 s: a gap in the clock on the wall means this computer slept
+        was, wall = self._wall, time.time()
+        self._wall = wall
+        if wall - (was or wall) > SLEPT_S:
+            self._woke()
         if self._online_busy or (not force and now - self._online_at < (6 if visible else 25)):
             return
         devs = list(self.devices)
@@ -3114,6 +3119,8 @@ class State(QObject):
             if not r:
                 return
             on, said = {}, {}
+            if time.monotonic() - self._woke_at < WAKE_GRACE_S:       # its own network is still coming up:
+                r = {k: v for k, v in r.items() if v[0] is not False}     # no answer says nothing of the TV
             for k, v in r.items():                              # one failed check changes nothing shown
                 known, fails, said[k] = link_step(*self._links.get(k, (None, 0)), v[0])
                 self._links[k] = (known, fails)
@@ -3121,6 +3128,8 @@ class State(QObject):
             caps = {k: v[1] for k, v in r.items() if v[1]}      # keep what we knew while it's away
             d = self.device
             back = bool(d) and on.get(d["ip"]) is True and self.online.get(d["ip"]) is not True
+            if d and SV.is_sv(d) and on.get(d["ip"]) is False and self.online.get(d["ip"]) is not False:
+                self.sv.link_lost()
             if on != {k: self.online.get(k) for k in on} or any(self.caps.get(k) != v for k, v in caps.items()):
                 self.online.update(on)
                 self.caps.update(caps)
@@ -3166,6 +3175,18 @@ class State(QObject):
             self._relink_at = time.monotonic()
             self.atv.connect(d["ip"])
 
+    def _woke(self):
+        """This computer slept: the TVs' links from before are dead, and the failed checks of the first
+        seconds, with Wi-Fi still coming up, are not the TVs' ("the TV doesn't answer" each morning)."""
+        print("online: the computer slept, links start over", flush=True)
+        self._woke_at = time.monotonic()
+        self._links = {k: (known, 0) for k, (known, _fails) in self._links.items()}
+        self.sv.link_lost()
+        if self.tva.remote.state == "ready":
+            self.tva.remote.close()
+
+    _wall = None                 # the clock on the wall at the last check_online
+    _woke_at = -1e9              # when this computer last woke up
     _relink_at = -1e9            # when a dropped Android TV session was last asked for again
 
     def mark_online(self, ip):
@@ -12897,9 +12918,9 @@ class SetupWindow(QWidget):
         return card
 
     def showEvent(self, e):
-        # Samsung: a remote that dropped connects now with its saved token, as "Try again" did by
-        # hand; with a token it asks the TV nothing (a "denied" one is left for the user to retry)
-        if SV.is_sv(self.state.device) and self.state.sv.has_token():
+        # a remote that dropped connects now, as "Try again" did by hand, when that asks nothing on
+        # the TV (a "denied" one is left for the user to retry)
+        if SV.is_sv(self.state.device) and self.state.sv.asks_nothing():
             self.state.sv.link_up()
         self.sync()
         # Do NOT auto-run adb_connect on open — that re-prompts the TV every time
@@ -13823,6 +13844,8 @@ def ask_login(state):
     box.show()
 
 
+SLEPT_S = 60             # the poll runs every 2 to 10 s: a longer gap means this computer slept
+WAKE_GRACE_S = 25        # … and for so long after it a TV without an answer isn't "off"
 RECHECK_MS = 2000        # after the chosen TV's first failed check the next one comes this soon
 
 
