@@ -5550,14 +5550,15 @@ def _paint_glyph(p: QPainter, name, size, color=None, weight=1.7):
     elif name in ("spk", "spk_minus", "spk_plus", "spk_slash", "spk_wave"):
         path((s*.14, s*.4), (s*.3, s*.4), (s*.5, s*.22), (s*.5, s*.78), (s*.3, s*.6), (s*.14, s*.6), close=True)
         p.setBrush(Qt.BrushStyle.NoBrush)
+        # the sign beside the speaker, in exact halves: whole pixels made the plus lopsided when small
         if name == "spk_minus":
-            p.drawLine(QPoint(int(s*.64), int(c)), QPoint(int(s*.88), int(c)))
+            p.drawLine(QPointF(s*.63, c), QPointF(s*.89, c))
         elif name == "spk_plus":
-            p.drawLine(QPoint(int(s*.64), int(c)), QPoint(int(s*.88), int(c)))
-            p.drawLine(QPoint(int(s*.76), int(s*.38)), QPoint(int(s*.76), int(s*.62)))
+            p.drawLine(QPointF(s*.63, c), QPointF(s*.89, c))
+            p.drawLine(QPointF(s*.76, c - s*.13), QPointF(s*.76, c + s*.13))
         elif name == "spk_slash":
-            p.drawLine(QPoint(int(s*.62), int(s*.38)), QPoint(int(s*.86), int(s*.62)))
-            p.drawLine(QPoint(int(s*.86), int(s*.38)), QPoint(int(s*.62), int(s*.62)))
+            p.drawLine(QPointF(s*.64, c - s*.12), QPointF(s*.88, c + s*.12))
+            p.drawLine(QPointF(s*.88, c - s*.12), QPointF(s*.64, c + s*.12))
         elif name == "spk_wave":
             p.drawArc(QRectF(s*.42, s*.32, s*.3, s*.36), -50*16, 100*16)
             p.drawArc(QRectF(s*.42, s*.2, s*.46, s*.6), -50*16, 100*16)
@@ -8281,15 +8282,13 @@ class LiveWindow(QWidget):
         # a TV that doesn't tell its level: the three keys instead of the slider
         self.vol_keys = QWidget()
         h = QHBoxLayout(self.vol_keys); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(6)
-        words = ("Quieter", "Mute", "Louder") if LANG == "en" else ("Тише", "Без звука", "Громче")
-        for text, name in zip(words, ("vol_down", "mute", "vol_up")):
-            b = KeyPill(text)
-            b.setFont(font(11.5, QFont.Weight.DemiBold)); b.setFixedHeight(30)
-            if name == "mute":
-                b.clicked.connect(self._key(name))
-            else:
-                b.setAutoRepeat(True); b.setAutoRepeatDelay(350); b.setAutoRepeatInterval(140)
-                b.pressed.connect(self._key(name))
+        for text, name, pic in (("Тише", "vol_down", "spk_minus"), ("Без звука", "mute", "spk_slash"),
+                                ("Громче", "vol_up", "spk_plus")):          # pictures, as on the panel
+            b = Pill(pic, "", self._key(name), repeat=name != "mute")
+            b.setIconSize(QSize(20, 20)); b.setFixedHeight(30)
+            b.setToolTip(text); b.setAccessibleName(globals()["tr"](text))
+            if name != "mute":
+                b.setAutoRepeatInterval(140)
             h.addWidget(b, 1)
         v.addWidget(self.vol_keys)
         v.addStretch(1)
@@ -10023,13 +10022,18 @@ class Panel(QWidget):
         rl.addWidget(self.vol_note)
         self.vol_keys = QWidget()
         vk = QHBoxLayout(self.vol_keys); vk.setContentsMargins(12, 8, 12, 4); vk.setSpacing(5)
-        vd = Pill("spk_minus", " Тише", k("vol_down"), repeat=True)
+        # three keys of one width with a picture each (quieter, mute, louder): their words cut
+        # one another on a narrow panel; the names are in the tooltips
+        vd = Pill("spk_minus", "", k("vol_down"), repeat=True)
         vd.setToolTip("Громкость −  (− / [)")
-        vm = Pill("spk_slash", " Без звука", k("mute"))
+        vm = Pill("spk_slash", "", k("mute"))
         vm.setToolTip("Без звука  (M)")
-        vu = Pill("spk_plus", " Громче", k("vol_up"), repeat=True)
+        vu = Pill("spk_plus", "", k("vol_up"), repeat=True)
         vu.setToolTip("Громкость +  (+ / ])")
-        vk.addWidget(vd); vk.addWidget(vm); vk.addWidget(vu)
+        for b, name in ((vd, "Тише"), (vm, "Без звука"), (vu, "Громче")):
+            b.setAccessibleName(globals()["tr"](name))
+            b.setIconSize(QSize(20, 20)); b.setFixedHeight(30)
+            vk.addWidget(b, 1)
         rl.addWidget(self.vol_keys)
         self.b_kb, rl = block()
         # Keyboard → reveal type field (sendText over Android TV Remote, as in Damion's Fling)
