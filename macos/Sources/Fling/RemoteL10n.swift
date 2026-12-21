@@ -45,7 +45,7 @@ enum RemoteRU {
         "Apps open once the remote is paired with the TV.": "Открыть приложение можно, когда пульт связан с ТВ.",
         // more menu, power, sleep timer
         "More: scenes, sleep timer, power": "Ещё: сцены, таймер сна, включение",
-        "More: scenes, sleep timer, dimming, power": "Ещё: сцены, таймер сна, затемнение, включение",
+        "More: scenes, sleep timer, dimming": "Ещё: сцены, таймер сна, затемнение",
         "Turn on": "Включить", "Turn off": "Выключить",
         "Sleep timer": "Таймер сна", "Cancel the timer": "Отменить таймер",
         "The TV turns off in ": "ТВ выключится через ",
