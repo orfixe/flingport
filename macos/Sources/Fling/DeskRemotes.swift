@@ -21,6 +21,9 @@ final class DeskRemotes: ObservableObject {
     private var statusAt = Date.distantPast
     private var feeding: Task<Void, Never>?
     private var fedAt = Date.distantPast
+    /// A play key that has just gone, until the TV says itself what it does.
+    private var turn: (DeskRemote.Turn, tv: String)?
+    private var turning: Task<Void, Never>?
     /// This Flingport has the widgets inside.
     let built = WidgetCaller(app: Bundle.main.bundleURL) != nil
     /// The card about them shows (DeskWidgetOffer). Not before it is known whether one is placed.
@@ -149,6 +152,7 @@ final class DeskRemotes: ObservableObject {
         let both = [app, title].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         s.showing = both.isEmpty ? nil : String(both.joined(separator: " · ").prefix(160))
         s.playing = state.status.hasMedia ? state.status.isPlaying : np.state == .playing
+        s.paused = state.status.hasMedia ? !state.status.isPlaying : np.isLive && np.state != .playing
         if state.status.hasMedia {
             s.position = state.status.elapsed.map { $0 + (s.playing ? max(0, -statusAt.timeIntervalSinceNow) : 0) }
             s.length = state.status.duration
@@ -156,10 +160,26 @@ final class DeskRemotes: ObservableObject {
             s.position = np.position(); s.length = np.duration
         }
         if let l = s.length, l <= 0 || !l.isFinite { s.length = nil }
+        if let turn, turn.tv == tv?.ip { s.apply(turn.0, now: Date()) }
         s.setsLevel = state.takesVolumeLevel && !state.audioChain.waiting
         // a widget that is looked at now and then: one knock, not a poll
         if tv != nil, (s.seenAgo ?? .infinity) >= DeskRemote.lookAgain { Task { await state.checkOnline() } }
         return s
+    }
+
+    /// The widget turns with the key; what the TV says a little later is what stays.
+    private func turned(_ t: DeskRemote.Turn, _ tv: String, _ state: AppState) {
+        turn = (t, tv)
+        turning?.cancel()
+        turning = Task { [weak self, weak state] in
+            try? await Task.sleep(for: .seconds(2))
+            guard !Task.isCancelled, let state else { return }
+            await state.refreshStatus()
+            if !state.status.hasMedia { try? await Task.sleep(for: .seconds(6)) }       // known over ADB: read more seldom
+            guard !Task.isCancelled, let self else { return }
+            self.turn = nil
+            self.tell(state)
+        }
     }
 
     /// Only the keys the widgets have. The answer comes when the key has gone, or says why it hasn't.
@@ -185,6 +205,8 @@ final class DeskRemotes: ObservableObject {
         guard takesKeys || casts || (volume && (state.mainIsBehindBox || state.mainIsCast)) else {
             throw BridgeActions.Failure(DeskRemote.Failure.notPaired.rawValue, "the TV isn't paired")
         }
+        if action == "play_pause", turn != nil { await state.refreshStatus(); turn = nil }      // pressed again: from what is so now
+        let before = now(state)
         var went = true
         if volume { await state.stepMainVolume(action == "vol_up" ? 1 : -1) }
         else if casts { await state.togglePlayPause() }
@@ -194,6 +216,7 @@ final class DeskRemotes: ObservableObject {
                 : state.onlineLook(tv.ip)?.online == false ? .away : .notSent
             throw BridgeActions.Failure(why.rawValue, "the key wasn't sent")
         }
+        if action == "play_pause", let t = DeskRemote.Turn(before, at: Date()) { turned(t, tv.ip, state) }
         // the TV's answer to the key is usually here by now; a later one renews the widget (tell)
         if volume { try? await Task.sleep(for: .milliseconds(120)) }
         return now(state).json

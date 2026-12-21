@@ -206,6 +206,22 @@ struct DeskRemoteTests {
         #expect(seen.get() == [true, false])
     }
 
+    /// The play key shows what it will do, and turns with the press.
+    @Test func thePlayKeyFollowsWhatPlays() throws {
+        #expect(DeskRemote(on: true, playing: true).playKey == .pause)
+        #expect(DeskRemote(on: true, paused: true).playKey == .play)
+        #expect(DeskRemote(on: true).playKey == .either && DeskRemote(on: false, playing: true).playKey == .either)
+        #expect(DeskRemote.parse(try JSONSerialization.data(withJSONObject: DeskRemote(paused: true).json))?.paused == true)
+
+        let t = Date(timeIntervalSince1970: 1000)
+        var s = DeskRemote(on: true, playing: true, position: 60)
+        s.apply(try #require(DeskRemote.Turn(s, at: t)), now: t + 5)
+        #expect(s.playKey == .play && s.position == 60)                     // paused: the time stands
+        s.apply(try #require(DeskRemote.Turn(s, at: t)), now: t + 5)
+        #expect(s.playKey == .pause && s.position == 65)
+        #expect(DeskRemote.Turn(DeskRemote(on: true), at: t) == nil)        // not known: nothing to turn
+    }
+
     /// The system's answer about a socket: this process holds its own, and only those.
     @Test func whoHoldsASocket() async throws {
         let seen = Locked<[Bool]>([])
