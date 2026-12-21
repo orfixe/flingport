@@ -3981,7 +3981,7 @@ EN_PHRASES += [   # tray icon state, the start-at-login question
     (" · нет связи", " · not reachable"), ("ТВ на связи", "TV reachable"), ("Не отвечает", "Not responding"), ("Не проверено", "Not checked"),
     ("» на связи", "” is reachable"), ("» не отвечает", "” is not responding"),
     ("Flingport запустился при входе в систему.", "Flingport started at login."),
-    ("Включить снова: Настройки → «Запускать при входе в систему».",
+    ("Включить снова: Настройки → «Запускать при входе».",
      "To turn it back on: Settings → “Start at login”."),
     ("Отключить автозапуск", "Turn off start at login"), ("Оставить", "Keep"),
 ]
@@ -4157,17 +4157,10 @@ EN_PHRASES += [   # the TV behind a box (fling_tvaudio), keys and permissions
      'Over the network: the slider and − / + change the volume of the TV “%s” (0–100).'),
     ('По HDMI-CEC телевизоры Samsung громкость от приставки не принимают.',
      'Samsung TVs ignore volume from a box over HDMI-CEC.'),
-    ('По сети: − / + и «без звука» уходят на телевизор «%s». Уровень он не сообщает, '
-     'поэтому ползунок — только у самой приставки.',
-     "Over the network: − / + and mute go to the TV “%s”. It doesn't report its level, "
-     "so the only slider is the box's own."),
-    ('По HDMI-CEC: − / + уходят на приставку, а она передаёт их телевизору. Уровня громкости '
-     'по CEC не видно, поэтому ползунка нет.',
-     'Over HDMI-CEC: − / + go to the box, and the box passes them to the TV. CEC shows no '
-     'volume level, so there is no slider.'),
-    ('Телевизор не найден: один раз подключите его в «Подключение…», чтобы управлять его '
-     'громкостью по сети.',
-     'No TV found: connect it once in “Connection…” to control its volume over the network.'),
+    ('По сети на «%s»: − / + и без звука. Ползунок — только у приставки.',
+     "Network to “%s”: − / + and mute. The slider is the box's only."),
+    ('HDMI-CEC: − / + через приставку, без ползунка', 'HDMI-CEC: − / + through the box, no slider'),
+    ('ТВ не найден — добавьте его в «Подключение…»', 'TV not found — add it in “Connection…”'),
     ('Если у телевизора нет управления по сети, выберите HDMI-CEC.',
      'If the TV has no network control, choose HDMI-CEC.'),
     ('HDMI-CEC на приставке не включился: нужен ADB («Подключение…»).',
@@ -4200,11 +4193,10 @@ EN_PHRASES += [   # updates (fling_update)
      "The update to %s wasn't installed, the version you had is running. Try again: Settings → About."),
     ("Установить", "Install"), ("Установить сейчас", "Install now"), ("Скачать", "Download"),
     ("Пропустить эту версию", "Skip this version"), ("пропущена", "skipped"), ("Что нового", "What's new"),
-    ("Проверять обновления автоматически", "Check for updates automatically"),
-    ("Раз в день Flingport смотрит, не вышла ли новая версия.", "Once a day Flingport looks for a new version."),
-    ("Устанавливать обновления автоматически", "Install updates automatically"),
-    ("Новая версия скачивается в фоне, проверяется подписью релиза и ставится, когда панель закрыта и экран ТВ не показывается. Затем Flingport перезапускается.",
-     "A new version downloads in the background, is checked against the release signature and installs while the panel is closed and the TV screen isn't shown. Then Flingport restarts."),
+    ("Проверять обновления", "Check automatically"), ("Раз в день", "Once a day"),
+    ("Автообновление", "Auto-update"),
+    ("В фоне, с проверкой подписи; ставится при закрытой панели",
+     "In the background, signature-checked; installs while the panel is closed"),
     ("Скачиваю и проверяю подпись…", "Downloading and checking the signature…"),
     ("Не получилось: ", "Didn't work: "),
     ("Версия %s скачана и проверена. Установится, когда панель будет закрыта.", "Version %s is downloaded and verified. It installs once the panel is closed."),
@@ -13238,7 +13230,7 @@ def ask_login(state):
     box.setWindowIcon(tray_icon())
     box.setIcon(QMessageBox.Icon.Question)
     box.setText(tr("Flingport запустился при входе в систему."))
-    box.setInformativeText(tr("Включить снова: Настройки → «Запускать при входе в систему»."))
+    box.setInformativeText(tr("Включить снова: Настройки → «Запускать при входе»."))
     off = box.addButton(tr("Отключить автозапуск"), QMessageBox.ButtonRole.DestructiveRole)
     keep = box.addButton(tr("Оставить"), QMessageBox.ButtonRole.RejectRole)
     box.setDefaultButton(keep); box.setEscapeButton(keep)

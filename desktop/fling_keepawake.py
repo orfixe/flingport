@@ -130,7 +130,6 @@ PHRASES = [
      "to stay reachable while it sleeps."),
     ("Не знаю MAC-адрес приставки — включите её пультом один раз, Flingport его запомнит.",
      "I don't know the box's MAC address. Turn it on with its remote once and Flingport remembers it."),
-    ("Не терять связь со спящим ТВ", "Stay connected while the TV sleeps"),
-    ("Приставку можно будет включать с компьютера или телефона. Во сне она потребляет чуть больше.",
-     "The box can be turned on from the computer or the phone. It uses a little more power asleep."),
+    ("Включать ТВ по сети", "Wake the TV over the network"),
+    ("Приставка не теряет сеть во сне; расход чуть выше", "The box stays online asleep; slightly more power"),
 ]
