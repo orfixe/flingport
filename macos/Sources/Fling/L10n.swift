@@ -175,8 +175,7 @@ private enum RU {
         "Mute": "Без звука",
         "Hide keyboard": "Скрыть клавиатуру",
         "How the keyboard controls the TV": "Как управлять телевизором с клавиатуры",
-        "Move around": "Выбирать",
-        "Switched off": "Выключено",
+        "Choose": "Выбрать",
         "The arrow keys move the choice on the TV": "Стрелки двигают выбор на телевизоре",
         "W A S D move the choice on the TV": "W A S D двигают выбор на телевизоре",
         "Return opens what is chosen": "Enter (⏎) открывает выбранное",
@@ -185,8 +184,7 @@ private enum RU {
         "− and + change the volume": "− и + меняют громкость",
         "Delete goes back": "Backspace (⌫) возвращает назад",
         "Q or Delete goes back": "Q или Backspace (⌫) возвращает назад",
-        "Switched off, the keys work only on the Mac": "Выключено: клавиши работают только на Mac",
-        "Works while this panel is open. Esc closes it.": "Работает, пока открыта эта панель. Esc закрывает её.",
+        "Works while this panel is open": "Работает, пока открыта эта панель",
         "The Mac's keys go to the TV while this panel is open. Click to turn this off":
             "Пока панель открыта, клавиши Mac управляют телевизором. Щёлкните, чтобы отключить",
         "Off: the keys stay with the Mac. Click to control the TV from the keyboard":

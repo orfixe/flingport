@@ -25,37 +25,41 @@ public enum KeyboardDemo {
         }
     }
 
-    public enum Step: Int, CaseIterable, Sendable { case move, ok, pause, volume, back, off }
+    public enum Step: Int, CaseIterable, Sendable { case move, ok, pause, volume, back }
 
     /// Each step: how long it is and when in it the keys are pressed.
     static func plan(_ s: Step) -> (length: Double, presses: [(at: Double, key: Key)]) {
         switch s {
-        case .move: return (4.0, [(0.5, .right), (1.3, .down), (2.1, .left), (2.9, .up)])
-        case .ok: return (2.2, [(0.5, .ok)])
-        case .pause: return (3.4, [(0.5, .space), (2.0, .space)])
-        case .volume: return (3.6, [(0.5, .plus), (1.1, .plus), (1.9, .minus), (2.5, .minus)])
-        case .back: return (2.2, [(0.5, .back)])
-        case .off: return (3.0, [(0.8, .right), (1.7, .right)])
+        case .move: return (5.2, [(0.5, .right), (1.6, .down), (2.7, .left), (3.8, .up)])
+        case .ok: return (2.6, [(0.5, .ok)])
+        case .pause: return (4.4, [(0.5, .space), (2.4, .space)])
+        case .volume: return (5.0, [(0.5, .plus), (1.4, .plus), (2.5, .minus), (3.4, .minus)])
+        case .back: return (2.4, [(0.5, .back)])
         }
     }
     public static let length = Step.allCases.reduce(0) { $0 + plan($1).length }
     public static func start(of s: Step) -> Double { Step.allCases.prefix(s.rawValue).reduce(0) { $0 + plan($1).length } }
     /// The moment that tells the step best, for a still picture (motion off).
-    public static func still(of s: Step) -> Double { start(of: s) + plan(s).presses[0].at + (s == .off ? 0.1 : flight + settle) }
+    public static func still(of s: Step) -> Double { start(of: s) + plan(s).presses[0].at + flight + settle }
 
-    /// From the key to the TV; what it does there; how long a key stays down.
-    static let flight = 0.3, settle = 0.2, held = 0.25
+    /// The key's way to the TV; how long what it does there takes.
+    static let flight = 0.55, settle = 0.35
 
     public struct Frame: Equatable, Sendable {
         public var step = Step.move
-        public var pressed: Key?
-        /// A press on its way to the TV, 0…1.
+        /// The key that goes down, and how far, 0…1.
+        public var pressed: Key?, down = 0.0
+        /// The same key on its way up to the TV, 0…1.
         public var flying: Key?, way = 0.0
-        /// The choice among the TV's tiles, how far the chosen one is open, and what plays in it.
-        public var column = 0.0, row = 0.0, open = 0.0, paused = false
-        public var level = 0.4, showsLevel = false
-        /// The switch: off, a key lights up and nothing goes to the TV.
-        public var on = true
+        /// The choice among the TV's tiles, how far the chosen one is open, and how far it is paused.
+        public var column = 0.0, row = 0.0, open = 0.0, paused = 0.0
+        public var level = 0.4, showsLevel = 0.0
+    }
+
+    /// 0 before `a`, 1 after `b`, soft at both ends.
+    static func soft(_ t: Double, _ a: Double, _ b: Double) -> Double {
+        let x = min(1, max(0, (t - a) / (b - a)))
+        return x * x * (3 - 2 * x)
     }
 
     public static func frame(at time: Double) -> Frame {
@@ -65,16 +69,18 @@ public enum KeyboardDemo {
             let begin = start(of: s), plan = plan(s)
             guard t >= begin else { break }
             f.step = s
-            f.on = s != .off
-            f.showsLevel = s == .volume && t >= begin + plan.presses[0].at + flight
+            if s == .volume {
+                let first = begin + plan.presses[0].at + flight, end = begin + plan.length
+                f.showsLevel = min(soft(t, first - 0.1, first + 0.15), 1 - soft(t, end - 0.35, end))
+            }
             for p in plan.presses {
                 let ago = t - begin - p.at
                 guard ago >= 0 else { break }
-                f.pressed = ago < held ? p.key : nil
-                guard f.on else { continue }
-                f.flying = ago < flight ? p.key : nil
-                f.way = ago < flight ? ago / flight : 0
-                let x = min(1, max(0, (ago - flight) / settle)), done = x * x * (3 - 2 * x)
+                f.down = min(soft(ago, 0, 0.12), 1 - soft(ago, 0.3, 0.55))
+                f.pressed = f.down > 0 ? p.key : nil
+                f.way = ago < flight ? soft(ago, 0, flight) : 0
+                f.flying = f.way > 0 ? p.key : nil
+                let done = soft(ago, flight, flight + settle)
                 switch p.key {
                 case .right: f.column += done
                 case .left: f.column -= done
@@ -82,7 +88,7 @@ public enum KeyboardDemo {
                 case .up: f.row -= done
                 case .ok: f.open += done
                 case .back: f.open -= done
-                case .space: if done > 0 { f.paused.toggle() }
+                case .space: f.paused += (f.paused < 0.5 ? 1 : -1) * done
                 case .plus: f.level += 0.15 * done
                 case .minus: f.level -= 0.15 * done
                 }
