@@ -173,7 +173,7 @@ public class KeysActivity extends Activity {
             c.addView(line(nameOf(t), what(t), v -> forget(t)));
             c.addView(ui.separator());
         }
-        c.addView(line(L.t("Ключ ADB"), adb == 0 ? L.t("Появится при первом подключении по отладке.")
+        c.addView(line(L.t("Ключ ADB"), adb == 0 ? L.t("Пока нет")
                 : adb == 1 ? L.t("Один для всех ТВ.") : L.t("Свой и прежние: ТВ пустит с любым."), null));
 
         LinearLayout f = card();

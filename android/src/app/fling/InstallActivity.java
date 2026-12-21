@@ -219,7 +219,7 @@ public class InstallActivity extends Activity {
         root.addView(cancelBtn, ui.margins(Ui.lp(-1, -2), 0, 8, 0, 0));
         TextView pickBtn = button(L.t("Выбрать файлы"), false, v -> pick());
         root.addView(pickBtn, ui.margins(Ui.lp(-1, -2), 0, 8, 0, 0));
-        if (host == null) { note.setText(L.t("Нет ТВ — выберите его в Flingport")); note.setVisibility(View.VISIBLE); }
+        if (host == null) { note.setText(L.t("ТВ не выбран")); note.setVisibility(View.VISIBLE); }
         refresh();
     }
 

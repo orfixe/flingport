@@ -639,7 +639,7 @@ final class Atv {
      *  pressed over 2 s ago is not sent late: it would land on whatever is on the TV by then. */
     private void command(String host, boolean stale, ThrowingSend body) {
         if (!paired(host) && recentlyRefused(host)) {       // refused a moment ago: say it, don't knock again
-            l.onError(L.t("Телевизор больше не доверяет этому телефону — свяжите его с ТВ заново."));
+            l.onError(L.t("ТВ забыл этот телефон."));
             return;
         }
         final int n = tv;
@@ -765,11 +765,11 @@ final class Atv {
 
     static String message(Exception e) {
         if (e instanceof Distrusted)
-            return L.t("Телевизор больше не доверяет этому телефону — свяжите его с ТВ заново.");
+            return L.t("ТВ забыл этот телефон.");
         if (e instanceof javax.net.ssl.SSLException) return L.t("ТВ не принимает пульт.");
         if (e instanceof java.net.SocketTimeoutException) return L.t("ТВ не отвечает.");
         if (e instanceof java.net.ConnectException || e instanceof java.net.NoRouteToHostException)
-            return L.t("Не удалось связаться с ТВ. Он включён и в той же сети Wi‑Fi или Tailscale?");
+            return L.t("ТВ не отвечает. Он включён и в той же сети?");
         String m = e.getMessage();
         return m == null ? e.getClass().getSimpleName() : m;
     }

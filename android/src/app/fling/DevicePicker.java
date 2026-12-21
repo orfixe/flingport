@@ -213,7 +213,7 @@ final class DevicePicker {
                 L.t("ТВ включён и подключён к той же сети Wi‑Fi, что и телефон. Гостевая сеть не подходит."),
                 L.t("VPN на телефоне выключен."),
                 L.t("Android TV и Google TV: Настройки → Система → Об устройстве → 7 раз «Сборка ОС Android TV». Затем Система → Для разработчиков → «Отладка по USB» или «Отладка по Wi‑Fi»."),
-                L.t("Нажмите «Искать снова». ТВ не появился — введите ниже его адрес из настроек сети телевизора.")};
+                L.t("Не появился — введите адрес ТВ ниже.")};
         for (int i = 0; i < steps.length; i++) {
             TextView line = ui.text((i + 1) + ". " + steps[i], 14, ui.fgA(0.75f), false);
             line.setPadding(0, ui.dp(8), 0, 0);
@@ -232,7 +232,7 @@ final class DevicePicker {
 
         // ADB-only devices
         LinearLayout ab = ui.col();
-        ab.addView(ui.label(L.t("Устройства с отладкой по сети")), ui.margins(Ui.lp(-1, -2), 12, 12, 12, 8));
+        ab.addView(ui.label(L.t("Android с отладкой")), ui.margins(Ui.lp(-1, -2), 12, 12, 12, 8));
         adbList = ui.col();
         ab.addView(adbList, Ui.lp(-1, -2));
         adbBox = ab;
@@ -278,7 +278,7 @@ final class DevicePicker {
         addBtn.setOnClickListener(v -> add());
         ar.addView(addBtn, ui.margins(Ui.lp(-2, -2), 8, 0, 0, 0));
         addCard.addView(ar);
-        addHint = ui.text(L.t("Адрес из настроек сети ТВ или из Tailscale"), 12, ui.fgA(0.5f), false);
+        addHint = ui.text(L.t("Адрес из настроек сети ТВ"), 12, ui.fgA(0.5f), false);
         addHint.setPadding(ui.dp(2), ui.dp(8), 0, 0);
         addCard.addView(addHint);
         root.addView(addCard, Ui.lp(-1, -2));
@@ -473,9 +473,9 @@ final class DevicePicker {
             for (Discovery.Device d : irs) irList.addView(irCard(d), ui.margins(Ui.lp(-1, -2), 0, 0, 0, 8));
         }
         searchTitle.setText(s ? L.t("Ищу телевизоры…") : L.f("Найдено: %d", found + countAdb(listed)));
-        searchHint.setText(s ? L.t("Wi‑Fi, ADB и Tailscale · обычно до 10 секунд.")
+        searchHint.setText(s ? L.t("До 10 секунд")
                              : found + countAdb(listed) == 0 ? L.t("Ниже — что проверить.")
-                             : L.t("Нажмите, чтобы переключиться; удерживайте, чтобы переименовать."));
+                             : L.t("Нажатие — выбрать, удержание — переименовать"));
 
         homeList.removeAllViews();
         for (Discovery.Device d : home) homeList.addView(card(d), ui.margins(Ui.lp(-1, -2), 0, 0, 0, 8));
@@ -514,9 +514,9 @@ final class DevicePicker {
         t.setPadding(0, 0, ui.dp(8), 0);
         TextView name = ui.text(!inst ? L.t("Tailscale не установлен") : on ? L.t("Tailscale включён") : L.t("Tailscale выключен"), 15, ui.fg, false);
         t.addView(name);
-        TextView h = ui.text(!inst ? L.t("Нужен на телефоне и на ТВ, чтобы управлять телевизором вне дома.")
-                : on ? L.t("Добавьте ТВ по адресу из Tailscale — ниже.")
-                : L.t("Включите, чтобы управлять ТВ вне дома."), 12, ui.fgA(0.5f), false);
+        TextView h = ui.text(!inst ? L.t("Для управления вне дома")
+                : on ? L.t("Добавьте ТВ по адресу ниже")
+                : L.t("Для управления вне дома"), 12, ui.fgA(0.5f), false);
         h.setPadding(0, ui.dp(2), 0, 0);
         t.addView(h);
         TextView b = ui.text(!inst ? L.t("Установить") : L.t("Открыть"), 14, ui.accent, true);
@@ -571,7 +571,7 @@ final class DevicePicker {
         if (adbOnlyDev) tags.add(who != null ? "ADB ✓" : "ADB");
         else if (p != null && p.adb) tags.add("ADB");
         if (Tailnet.isTailnetHost(d.host)) tags.add(p != null && p.any() ? "Tailscale · " + p.ms + " " + L.t("мс") : "Tailscale");
-        else if (host.manual(d)) tags.add(L.t("добавлен по IP"));
+        else if (host.manual(d)) tags.add(L.t("вручную"));
         if (!tags.isEmpty()) {
             TextView tg = ui.text(String.join("  ·  ", tags), 12, ui.accent, false);
             tg.setPadding(0, ui.dp(4), 0, 0);
@@ -632,7 +632,7 @@ final class DevicePicker {
         }
         labels.add(L.t("Отмена"));
         acts.add(null);
-        ui.ask(a, L.t("Название"), L.t("Так телевизор будет называться в Flingport на этом телефоне."), e,
+        ui.ask(a, L.t("Название"), L.t("Только на этом телефоне."), e,
                 labels.toArray(new String[0]), acts.toArray(new Runnable[0]));
     }
 
