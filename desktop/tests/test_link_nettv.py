@@ -193,6 +193,19 @@ class BehindAVpn(unittest.TestCase):
             self.assertEqual(TA._subnet_8001("192.0.2.50"), [])
 
 
+class YouTubeLink(Base):
+    def test_the_linked_tv_is_known_by_its_id(self):
+        s = self.state()
+        s.conf["yt_lounge_tv"] = {"ip": TV_A["ip"], "name": "TV", "uuid": "u-1"}
+        for d, here in (({"ip": "192.0.2.99", "name": "Renamed", "uuid": "u-1"}, True),      # moved and renamed
+                        ({"ip": TV_A["ip"], "name": "TV", "uuid": "u-2"}, False),            # another at its address
+                        ({"ip": TV_A["ip"], "name": "TV"}, True)):                           # nothing to compare
+            s.device = d
+            self.assertIs(s.yt_here, here, d)
+        s.device = {"ip": TV_A["ip"], "name": "TV", "uuid": "u-1"}
+        self.assertEqual(s._yt_tv(), s.conf["yt_lounge_tv"])
+
+
 class CastAsksDirect(unittest.TestCase):
     def test_not_through_the_systems_proxy(self):
         try:
