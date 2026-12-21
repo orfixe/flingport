@@ -320,6 +320,12 @@ final class Ui {
         }
 
         @Override protected void onMeasure(int w, int h) {
+            if (stacked && second.getVisibility() == GONE) {             // alone again: a line, as at first
+                stacked = false;
+                setOrientation(HORIZONTAL);
+                setGravity(Gravity.CENTER_VERTICAL);
+                first.setLayoutParams(new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+            }
             if (MeasureSpec.getMode(w) != MeasureSpec.UNSPECIFIED && second.getVisibility() != GONE) {
                 int any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
                 second.measure(any, any);
@@ -344,6 +350,28 @@ final class Ui {
                 }
             }
             super.onMeasure(w, h);
+        }
+    }
+
+    /** A few buttons at the end of a line; wider than the place: one under another. */
+    final class Ends extends LinearLayout {
+        Ends() { super(ctx); setGravity(Gravity.CENTER_VERTICAL | Gravity.END); }
+
+        @Override protected void onMeasure(int w, int h) {
+            int any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), line = getPaddingLeft() + getPaddingRight();
+            for (int i = 0; i < getChildCount(); i++) {
+                View c = getChildAt(i);
+                LayoutParams p = (LayoutParams) c.getLayoutParams();
+                c.measure(any, any);
+                line += c.getMeasuredWidth() + p.leftMargin + p.rightMargin;
+            }
+            boolean asked = MeasureSpec.getMode(w) == MeasureSpec.UNSPECIFIED;      // how wide would one line be?
+            if (!asked) {
+                int to = line > MeasureSpec.getSize(w) ? VERTICAL : HORIZONTAL;
+                if (to != getOrientation()) setOrientation(to);
+            }
+            super.onMeasure(w, h);
+            if (asked) setMeasuredDimension(line, getMeasuredHeight());
         }
     }
 

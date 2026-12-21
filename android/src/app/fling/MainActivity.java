@@ -4475,22 +4475,19 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         });
         FrameLayout frame = new FrameLayout(this);
         frame.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
-        noticeBar = ui.row();
-        noticeBar.setGravity(Gravity.CENTER_VERTICAL);
+        notice = ui.text("", 14, ui.fg, false);
+        noticeActs = ui.new Ends();
+        // the repairs beside the words; two of them, or a large font, leave no room for the words: under them
+        noticeBar = ui.new Beside(notice, new TextView[]{notice}, 32, noticeActs, 0.4f, true);
         noticeBar.setPadding(ui.dp(14), ui.dp(6), ui.dp(8), ui.dp(6));
         noticeBar.setMinimumHeight(ui.dp(48));
         noticeBar.setElevation(ui.dp(10));                          // a clear shadow: it floats above the page
         noticeBar.setVisibility(View.GONE);
         noticeBar.setOnClickListener(v -> hideNotice.run());
-        notice = ui.text("", 14, ui.fg, false);
         notice.setLineSpacing(0, 1.15f);
         notice.setCompoundDrawablePadding(ui.dp(10));
         notice.setGravity(Gravity.CENTER_VERTICAL);
         notice.setPadding(0, ui.dp(6), 0, ui.dp(6));
-        noticeBar.addView(notice, Ui.lpW(1));
-        noticeActs = ui.row();
-        noticeActs.setGravity(Gravity.CENTER_VERTICAL);
-        noticeBar.addView(noticeActs);
         FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         frame.addView(noticeBar, np);
         setContentView(frame);
