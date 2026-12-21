@@ -3492,6 +3492,9 @@ class State(QObject):
                 self._on_yt({"state": "PAUSED" if playing else "PLAYING",
                              "elapsed": self.status.get("elapsed")})
                 return
+        if SV.is_sv(self.device):            # its own key; it tells no state, so none is made up
+            self.sv.key(KEY["play_pause"])
+            return
         if self.tvm_live and self.remote_ready:
             self.tv_key(KEY["play_pause"])
             self.tvm["state"] = "PAUSED" if self.tvm["state"] == "PLAYING" else "PLAYING"
@@ -3518,6 +3521,9 @@ class State(QObject):
             if self.lounge.command("seek_to", t):
                 self._on_yt({"elapsed": t})
                 return
+        if SV.is_sv(self.device):            # no Cast there: its own rewind / fast-forward key
+            self.sv.key(KEY["ffwd"] if s > 0 else KEY["rewind"])
+            return
         if self.remote_ready and (self.cast_stuck or self.tvm_live):
             QTimer.singleShot(1500, self.poll_tvm)
             for _ in range(min(60, max(1, abs(s) // 10))):   # YouTube TV: one press = 10 s (max 60 presses)
@@ -3529,6 +3535,9 @@ class State(QObject):
         self.media.stop()                    # ends Flingport's own file server / queue item
         if self.yt_live and self.lounge.command("pause"):
             self._on_yt({"state": "PAUSED"})
+            return
+        if SV.is_sv(self.device):            # no Cast there: its own Stop key
+            self.sv.key(86)
             return
         self._catt(["stop"])
 

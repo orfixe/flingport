@@ -193,6 +193,20 @@ class BehindAVpn(unittest.TestCase):
             self.assertEqual(TA._subnet_8001("192.0.2.50"), [])
 
 
+class NoCast(HubCase):
+    """Pause, stop and seek asked by a browser or a script: a TV with its own remote gets its own
+    keys, not Cast commands it can't take."""
+    def test_its_own_keys(self):
+        s, h, r = self.hub(LG)
+        s.toggle_play()
+        s.stop()
+        s.seek(30)
+        s.seek(-30)
+        self.assertEqual(r.sent, [("key", 85), ("key", 86), ("key", 90), ("key", 89)])
+        self.assertEqual(self.catt, [])
+        self.assertNotEqual(s.panel, "casting")                  # nothing says that something plays
+
+
 class YouTubeLink(Base):
     def test_the_linked_tv_is_known_by_its_id(self):
         s = self.state()
