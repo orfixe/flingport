@@ -972,5 +972,9 @@ final class L {
         e("Море", "Sea");
         e("Закат", "Sunset");
         e("Лес", "Forest");
+        e("Заменить на «%s»?", "Replace with “%s”?");
+        e("Заменить", "Replace");
+        e("Сбросить вид панели?", "Reset the panel layout?");
+        e("Ваш порядок блоков, скрытые блоки и размер кнопок не сохранятся.", "Your block order, hidden blocks and key size will be lost.");
     }
 }

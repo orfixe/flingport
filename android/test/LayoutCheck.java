@@ -96,6 +96,8 @@ public final class LayoutCheck {
         check("custom order round trip", back.order.equals(o.order) && back.hidden.equals(o.hidden) && back.linkAbove && back.preset.equals("custom"));
         check("type moved up two", o.order.indexOf("type") == RemoteLayout.BLOCKS.size() - 3);
         check("a saved preset ignores stale fields", RemoteLayout.parse("v1|order=type,apps|cols=5|size=0|preset=classic").same(new RemoteLayout()));
+        check("arranged by hand: asked before it goes", o.byHand() && back.byHand());
+        check("a preset: nothing to ask", !new RemoteLayout().byHand() && !RemoteLayout.preset("compact").byHand() && !h.byHand());
         o.setHidden("link", false);
         check("link shown again", !o.hides("link"));
 

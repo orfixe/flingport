@@ -572,6 +572,14 @@ public class SettingsActivity extends Activity {
         fillPanel();
     }
 
+    /** Another arrangement in place of this one: asked first when the person made it by hand. */
+    private void replacePanel(RemoteLayout now, String title, String yes, RemoteLayout l) {
+        if (!now.byHand()) { savePanel(l); return; }
+        ui.askRisky(this, title, L.t("Ваш порядок блоков, скрытые блоки и размер кнопок не сохранятся."), null,
+                new String[]{yes, L.t("Отмена")}, new Runnable[]{() -> savePanel(l), this::fillPanel})
+                .setOnCancelListener(d -> fillPanel());                 // the template tapped is not the one in use
+    }
+
     private void fillPanel() {
         LinearLayout c = panelBox;
         c.removeAllViews();
@@ -582,7 +590,7 @@ public class SettingsActivity extends Activity {
         String[] pn = new String[presets.length];
         for (int i = 0; i < presets.length; i++) pn[i] = MainActivity.presetName(presets[i]);
         c.addView(lookRow(L.t("Шаблон"), pn, java.util.Arrays.asList(presets).indexOf(l.preset),
-                idx -> savePanel(RemoteLayout.preset(presets[idx]))));
+                idx -> replacePanel(l, L.f("Заменить на «%s»?", pn[idx]), L.t("Заменить"), RemoteLayout.preset(presets[idx]))));
         c.addView(lookRow(L.t("Размер кнопок"), new String[]{"S", "M", "L"}, l.size, idx -> { l.setSize(idx); savePanel(l); }));
         int ci = 0;
         for (int i = 0; i < RemoteLayout.COLS.length; i++) if (RemoteLayout.COLS[i] == l.cols) ci = i;
@@ -610,7 +618,8 @@ public class SettingsActivity extends Activity {
         c.addView(hint, ui.margins(Ui.lp(-1, -2), 12, 6, 12, 8));
         if (!l.same(new RemoteLayout())) {
             c.addView(ui.separator());
-            c.addView(ui.row(L.t("Сбросить вид панели"), null, null, false, v -> savePanel(new RemoteLayout())));
+            c.addView(ui.row(L.t("Сбросить вид панели"), null, null, false,
+                    v -> replacePanel(l, L.t("Сбросить вид панели?"), L.t("Сбросить"), new RemoteLayout())));
         }
     }
 
