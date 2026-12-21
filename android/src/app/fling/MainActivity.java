@@ -990,6 +990,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         // a box that passes its volume keys on over HDMI-CEC keeps its own level at the top; the
         // box says so (desktop's cec_forwarding), else the old sign: keys went out, the level stayed
         f.selfFixed = !f.selfIsTv && (c.forwards != null ? c.forwards : volFixed(h));
+        // a box at its top while its TV is still being found: "100" isn't how loud the TV is
+        if (!f.selfIsTv && f.selfMax > 0 && f.selfLevel >= f.selfMax && (tva.looking(h, on) || on && adbOk() && tva.neverAsked(h))) f.selfLevel = -1;
         String tv = on ? behind() : null;
         f.tv = tv != null || c.tv;
         f.tvHost = tv;
@@ -1369,11 +1371,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** The remote or Cast couldn't (re)connect on its own: check the TV at once, the status line shows it. */
     @Override public void onOffline(String message) { Diag.log("tv", "offline: " + message); runOnUiThread(() -> { if (resumed) { main.removeCallbacks(probe); main.post(probe); } }); }
 
-    @Override public void onPower(Boolean on) { runOnUiThread(() -> { tvOn = on; sync(); TvRemoteService.now(this, tvApp, tvOn); CastService.tvApp = tvApp; }); }
+    @Override public void onSent(int code) { RemoteWidget.sent(this, code); }
+
+    @Override public void onPower(Boolean on) { runOnUiThread(() -> { RemoteWidget.learn(this, host, null, on, null); tvOn = on; sync(); TvRemoteService.now(this, tvApp, tvOn); CastService.tvApp = tvApp; }); }
 
     @Override public void onApp(String pkg) {
         runOnUiThread(() -> {
             tvApp = pkg;
+            RemoteWidget.learn(this, host, null, null, pkg);
             sawApp(pkg);
             sync();
             TvRemoteService.now(this, tvApp, tvOn); CastService.tvApp = tvApp;
@@ -3392,7 +3397,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         });
     }
 
-    @Override public void onVolume() { main.post(this::sync); }
+    @Override public void onVolume() { main.post(() -> { RemoteWidget.learn(this, host, atv.volume(host), null, null); sync(); }); }
 
     @Override public boolean onKeyDown(int code, KeyEvent e) {
         if (blocked) return super.onKeyDown(code, e);
@@ -5816,6 +5821,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 if (adbOk() && tvVolMax > 0 && tvVol >= 0 && !isSamsung()) {   // the TV's own volume
                     castVol.set(Math.round(tvVol * 100f / tvVolMax));
                     castVolNum.setText(String.valueOf(tvVol));
+                } else if (atv.volume(host) != null) {                      // what the slider sets then (sendVolume)
+                    int[] av = atv.volume(host);
+                    castVol.set(Math.round(av[0] * 100f / av[1]));
+                    castVolNum.setText(String.valueOf(av[0]));
                 } else if (st.volume >= 0) { castVol.set(st.volume); castVolNum.setText(String.valueOf(st.volume)); }
             }
             boolean queue = inQueue();

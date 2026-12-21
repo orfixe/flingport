@@ -6,11 +6,12 @@
     <string name="settings_label">Settings</string>
     <string name="install_label">Install on TV</string>
     <string name="widget_label">TV remote</string>
-    <string name="widget_about">Power, volume and pause.</string>
+    <string name="widget_about">What is on the TV and how loud; power, volume and pause.</string>
     <string name="widget_strip_label">TV remote: one row</string>
-    <string name="widget_strip_about">Power, volume and pause in one row.</string>
+    <string name="widget_strip_about">One row: power, the volume level and its keys, pause.</string>
     <string name="widget_power_label">TV power and pause</string>
     <string name="widget_power_about">Two keys: power and pause.</string>
     <string name="widget_pad_label">TV remote with arrows</string>
-    <string name="widget_pad_about">The arrows as a cross, back, home and power.</string>
+    <string name="widget_pad_about">The arrows as a cross, back, home and power; the volume level.</string>
+    <string name="widget_volume">Volume</string>
 </resources>

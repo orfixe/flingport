@@ -59,6 +59,7 @@ _HOLD_SHARE = 0.85
 _SETTLE_MS = 450
 _POLL_MS = 2500               # the level while the panel is open
 _STALE = 12.0                 # s: a level older than this no longer counts
+_ASK = 6.0                    # s: how long the panel waits for the TV's level before the box's is shown
 _SHOWN = 600.0                # s: the slider stays with the last level this long (the panel opens at
                               #    its final layout; a fresh read updates the number, not the rows)
 
@@ -470,6 +471,8 @@ class TvAudio(QObject):
         self._gen = 0                         # bumped when another box is chosen (switched)
         self._read_at = 0.0
         self._miss_at = 0.0                   # the last read the TV didn't answer
+        self._ask_at = time.monotonic()       # the panel opened or another box was chosen
+        self._new_at = self._ask_at           # another box was chosen (or Flingport started)
         self._tv: dict | None = None          # the TV the level belongs to
         self._stepping = False
         self._steps_left = 0
@@ -622,7 +625,41 @@ class TvAudio(QObject):
         """The panel shows this TV's volume (a fresh level is known)."""
         t = self.tv()
         return bool(t and self._tv and t["ip"] == self._tv["ip"] and self.level is not None
-                    and time.monotonic() - self._read_at < _SHOWN)
+                    and (time.monotonic() - self._read_at < _SHOWN or self._answer_due(t)))
+
+    def _answer_due(self, t) -> bool:
+        """The panel has just asked this TV and it hasn't failed to answer."""
+        be = backend(t["kind"])
+        return bool(be is not None and be.can_read and self._miss_at < self._ask_at
+                    and time.monotonic() - self._ask_at < _ASK)
+
+    def fresh_box(self) -> bool:
+        """Chosen (or Flingport started) a moment ago: its first answers are still on the way."""
+        return time.monotonic() - self._new_at < _ASK
+
+    def asking(self) -> bool:
+        """Whose volume to show isn't known yet: the TV behind the box is being asked. The box's
+        own level (mostly its top, "100 %") would be wrong for these seconds, so none is shown."""
+        box = self._box()
+        if not box or self._pref() in ("off", "cec"):
+            return False
+        t = self.tv()
+        if t:
+            return self._answer_due(t) and not self.active()
+        if self._pref() or not self.fresh_box():
+            return False
+        ip = box.get("ip") or ""
+        v = self.s.tv_volume
+        if ip not in self._cec:               # the box hasn't said what it is plugged into
+            return bool(v and v.get("max") and int(v.get("level") or 0) >= int(v["max"]))
+        vendor = self._cec[ip]
+        return vendor is not None and vendor_kind(vendor) in (None, "upnp") and ip not in self._scanned
+
+    def opened(self):
+        """The panel is on screen: ask the TV now, not at the next tick."""
+        self._ask_at = time.monotonic()
+        self._tick()
+        QTimer.singleShot(int(_ASK * 1000) + 100, self.s.changed.emit)    # no answer: the box's volume
 
     def volume(self) -> dict:
         return {"level": self.level or 0, "max": 100, "muted": self.muted, "tv": (self._tv or {}).get("name")}
@@ -635,6 +672,8 @@ class TvAudio(QObject):
         """Another box was chosen: levels, waiting keys and half-done walks are the last one's."""
         self._gen += 1
         self._reset()
+        self._ask_at = self._new_at = time.monotonic()
+        QTimer.singleShot(int(_ASK * 1000) + 100, self.s.changed.emit)
         self._pending = []
         self._box_timer.stop()
         self.box_level = self.box_max = self.box_want = None

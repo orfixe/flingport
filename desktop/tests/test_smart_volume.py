@@ -76,6 +76,63 @@ class Ramp(unittest.TestCase):
         self.assertLessEqual(max(c.args[0] for c in st.tva.set_level.call_args_list), 100)
 
 
+class Asking(unittest.TestCase):
+    """The panel opens before the TV has answered: no "100 %" that isn't the TV's."""
+    TV = {"ip": "192.0.2.20", "kind": "samsung", "name": "TV"}
+
+    def tva(self, **kw):
+        import time
+        import fling_tvaudio as TA
+        s = mock.MagicMock()
+        s.device = {"ip": "192.0.2.10"}
+        s.conf, s.tv_paired = {}, True
+        s.tv_volume = {"level": 15, "max": 15, "muted": False}      # the box at its top
+        a = TA.TvAudio(s)
+        a._poll.stop()
+        s.tva = a
+        now = time.monotonic()
+        a._pref = lambda: None
+        a.tv = lambda: kw.get("tv")
+        a._cec = dict(kw.get("cec", {}))
+        a._ask_at = a._new_at = now - kw.get("since", 0)
+        a._miss_at = now + kw["miss"] if "miss" in kw else 0.0
+        if "level" in kw:
+            a.level, a._tv, a._read_at = kw["level"], self.TV, now - kw.get("old", 0)
+        return s, a
+
+    def test_the_box_level_is_not_shown_while_the_tv_is_asked(self):
+        s, a = self.tva(tv=self.TV, cec={"192.0.2.10": 240})
+        self.assertIsNone(A.tv_volume_known(s))
+        self.assertTrue(A.volume_asked(s))
+        r = A.VolumeRow(s)
+        r.sync()
+        self.assertEqual(r.num.text(), "…")
+        self.assertFalse(r.slider.isEnabled())
+
+    def test_an_old_level_stays_until_the_tv_answers(self):
+        s, a = self.tva(tv=self.TV, cec={"192.0.2.10": 240}, level=12, old=4000)
+        self.assertEqual(A.tv_volume_known(s)["level"], 12)
+        self.assertFalse(A.volume_asked(s))
+
+    def test_a_tv_that_failed_to_answer_leaves_the_box(self):
+        s, a = self.tva(tv=self.TV, cec={"192.0.2.10": 240}, since=1, miss=0)
+        self.assertEqual(A.tv_volume_known(s)["level"], 15)
+
+    def test_the_wait_ends(self):
+        s, a = self.tva(tv=self.TV, cec={"192.0.2.10": 240}, since=60)
+        self.assertEqual(A.tv_volume_known(s)["level"], 15)
+
+    def test_a_box_not_asked_yet(self):
+        s, a = self.tva()
+        self.assertTrue(A.volume_asked(s))
+        s.tv_volume = {"level": 6, "max": 15, "muted": False}       # below its top: its own, real level
+        self.assertFalse(A.volume_asked(s))
+
+    def test_the_tv_itself_at_full_volume_is_shown_in_the_end(self):
+        s, a = self.tva(cec={"192.0.2.10": None})
+        self.assertEqual(A.tv_volume_known(s)["level"], 15)
+
+
 class EvenOut(unittest.TestCase):
     def test_a_second_press_does_not_lower_the_tv_again(self):
         st = mock.MagicMock()

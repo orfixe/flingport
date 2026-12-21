@@ -24,6 +24,20 @@ final class WidgetState {
 
     static boolean late(long tapped, long now) { return now - tapped > LATE_MS; }
 
+    static final int L_UNKNOWN = 0, L_AWAY = 1, L_OFF = 2, L_APP = 3, L_ONLINE = 4;
+
+    /** The status line: what is worth saying about the TV. power: 1 on, 0 off, -1 it didn't say. */
+    static int line(int dot, int power, String app) {
+        if (dot == OFFLINE) return L_AWAY;
+        if (dot != ONLINE) return L_UNKNOWN;
+        if (power == 0) return L_OFF;
+        return app != null && !app.isEmpty() ? L_APP : L_ONLINE;
+    }
+
+    static int percent(int level, int max) {
+        return max <= 0 ? 0 : Math.max(0, Math.min(100, Math.round(100f * level / max)));
+    }
+
     /** host: the chosen TV; seenHost, on, at: the last look (wall clock, ms). */
     static int dot(String host, String seenHost, boolean on, long at, long now) {
         if (host == null || !host.equals(seenHost)) return UNKNOWN;

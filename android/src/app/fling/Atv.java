@@ -44,6 +44,8 @@ final class Atv {
         /** A background (re)connect was refused (not a key press): shown, but never over an error
          *  the person caused. */
         default void onTrouble(String message) { onError(message); }
+        /** A key left for the TV. */
+        default void onSent(int code) {}
         /** The TV said its own volume (RemoteSetVolumeLevel): see volume(). */
         default void onVolume() {}
         /** The TV's focused text field opened or changed its text; null: it closed. */
@@ -684,8 +686,16 @@ final class Atv {
 
     void key(String host, int code) {
         TvLink k = link(host);
-        if (k != null) { k.key(host, code); return; }
-        command(host, true, () -> send(new Proto.W().msg(10, new Proto.W().varint(1, code).varint(2, 3)).out()));
+        if (k != null) {
+            boolean up = k.linked(host);
+            k.key(host, code);
+            if (up) l.onSent(code);
+            return;
+        }
+        command(host, true, () -> {
+            send(new Proto.W().msg(10, new Proto.W().varint(1, code).varint(2, 3)).out());
+            l.onSent(code);
+        });
     }
 
     /** One press for a caller with no session to keep (the home-screen remote): done hears whether it

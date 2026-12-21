@@ -1,13 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="widget_bg">#F2F2F7</color>
-    <color name="widget_key">#DEE2F6</color>
-    <color name="widget_press">#33415F91</color>
+    <color name="widget_card">#FFFFFF</color>
+    <color name="widget_key">#D9E2FF</color>
+    <color name="widget_press">#40415F91</color>
     <color name="widget_fg">#1B1B21</color>
+    <color name="widget_dim">#5A5C66</color>
+    <color name="widget_accent">#415F91</color>
+    <color name="widget_track">#DCDEE8</color>
     <color name="widget_power">#D93025</color>
     <color name="widget_on">#2EA043</color>
     <color name="widget_off">#D93025</color>
     <color name="widget_unknown">#8A8A93</color>
-    <dimen name="widget_radius">22dp</dimen>
-    <dimen name="widget_key_radius">14dp</dimen>
+    <dimen name="widget_radius">24dp</dimen>
+    <dimen name="widget_key_radius">20dp</dimen>
 </resources>

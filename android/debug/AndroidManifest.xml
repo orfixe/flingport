@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only: pictures of the widgets, asked for over adb (DUMP: the shell has it, apps don't) -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <receiver android:name="app.fling.WidgetShots" android:exported="true" android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

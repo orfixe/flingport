@@ -448,6 +448,8 @@ public class SettingsActivity extends Activity {
         LinearLayout c = card();
         c.addView(toggle(L.t("Вибрация"), null, "haptics", true));
         c.addView(ui.separator());
+        c.addView(toggle(L.t("Сообщать о нажатиях"), L.t("Короткое сообщение, когда кнопка ушла на ТВ."), "say_sent", false));
+        c.addView(ui.separator());
         c.addView(toggle(L.t("Кнопки громкости телефона"), null, "volKeys", true));
         c.addView(ui.separator());
         c.addView(toggle(L.t("Уведомление с кнопками"), null, "notify", true));

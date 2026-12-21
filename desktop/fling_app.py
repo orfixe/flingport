@@ -3785,7 +3785,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Громкость +  (+ / ])", "Volume +  (+ / ])"),
     ("Без звука  (M)", "Mute  (M)"),
     ("Звук ТВ: щёлкните, чтобы выключить / включить", "TV sound: click to mute / unmute"),
-    ("Громкость телевизора", "TV volume"), ("Громкость трансляции", "Cast volume"),
+    ("Громкость телевизора", "TV volume"), ("Громкость трансляции", "Cast volume"), ("Спрашиваю громкость у телевизора…", "Asking the TV for its volume…"),
     ("Вверх  (↑ / W)", "Up  (↑ / W)"),
     ("Вниз  (↓ / S)", "Down  (↓ / S)"),
     ("Влево  (← / A)", "Left  (← / A)"),
@@ -7279,10 +7279,20 @@ def tv_volume_known(s: "State"):
     tva = getattr(s, "tva", None)
     if tva is not None and tva.active():
         return tva.volume()
-    if tva is not None and tva.keys_only():
+    if tva is not None and (tva.keys_only() or tva.asking()):
         return None
     v = s.tv_volume
     return v if (s.tv_paired and v and v.get("max")) else None
+
+
+def volume_asked(s: "State") -> bool:
+    """The level isn't known yet and the answer is on its way: "…" rather than a level that
+    isn't the TV's (the box's top, the Cast volume, the 50 % Flingport starts with)."""
+    if s.tva.asking():
+        return True
+    if tv_volume_known(s) or s.tva.keys_only() or not s.tva.fresh_box():
+        return False
+    return not s.tv_volume if s.tv_paired else (s.status or {}).get("volume") is None
 
 
 RAMP_MS = 90          # a rise in volume goes out a step per this many ms…
@@ -7407,6 +7417,10 @@ class VolumeRow(QWidget):
         else:
             top, v = 100, s.volume
             muted = v == 0
+        asked = self.kind != "box" and not tv and volume_asked(s) is True
+        self.slider.setEnabled(not asked)
+        if asked:
+            v, muted = 0, False
         if self._ramp.isActive() or self.slider._drag:
             return                                       # under the hand: the slider leads
         self._shown = self._scale()
@@ -7417,7 +7431,7 @@ class VolumeRow(QWidget):
         if self.slider.value() != v:
             self.slider.setValue(v)
         self._updating = False
-        self.num.setText(self._pct_text(v))
+        self.num.setText("…" if asked else self._pct_text(v))
         self.ic.setIcon(glyph("spk_slash" if muted else "spk_wave", 18, T.fg_a(0.6)))
         self.ic.setCursor(Qt.CursorShape.PointingHandCursor if tv else Qt.CursorShape.ArrowCursor)
         self.ic.setToolTip("Звук ТВ: щёлкните, чтобы выключить / включить" if tv else "")
@@ -7427,7 +7441,8 @@ class VolumeRow(QWidget):
             self.setToolTip("Громкость самой приставки (её шаги). Обычно на максимуме, а громкость "
                             "меняют на телевизоре.")
         else:
-            self.setToolTip("Громкость телевизора" if tv else "Громкость трансляции")
+            self.setToolTip("Спрашиваю громкость у телевизора…" if asked
+                            else "Громкость телевизора" if tv else "Громкость трансляции")
 
 
 # ---------------------------------------------------------------- the panel (PanelView.swift)
@@ -11021,7 +11036,8 @@ class Panel(QWidget):
         self.r_more.setVisible(not bt_only)
         self.r_sleep.sync()
         # one volume slider (see the block above): the TV's when it tells its level, else the box's
-        tv_vol = tv_volume_known(s) is not None
+        asked = volume_asked(s)                    # the same row, "…" until the TV answers
+        tv_vol = tv_volume_known(s) is not None or asked
         boxv = s.tva.box_volume()
         both = tv_vol and s.tva.active() and boxv is not None
         box_only = not tv_vol and boxv is not None
@@ -11491,6 +11507,7 @@ class Panel(QWidget):
         # keys even when a child button has focus (arrows still drive the TV); only while shown
         QApplication.instance().installEventFilter(self)
         super().showEvent(e)
+        self.state.tva.opened()
         self.widgets._eval()
 
     def _watch_tick(self):

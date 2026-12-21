@@ -1,6 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Android 12+: the launcher's own corners -->
+    <!-- Android 12+: the colours of the wallpaper, the launcher's own corners -->
+    <color name="widget_bg">@android:color/system_neutral1_50</color>
+    <color name="widget_card">@android:color/system_neutral1_0</color>
+    <color name="widget_key">@android:color/system_accent1_100</color>
+    <color name="widget_fg">@android:color/system_neutral1_900</color>
+    <color name="widget_dim">@android:color/system_neutral2_600</color>
+    <color name="widget_accent">@android:color/system_accent1_600</color>
+    <color name="widget_track">@android:color/system_neutral2_200</color>
     <dimen name="widget_radius">@android:dimen/system_app_widget_background_radius</dimen>
-    <dimen name="widget_key_radius">@android:dimen/system_app_widget_inner_radius</dimen>
 </resources>
