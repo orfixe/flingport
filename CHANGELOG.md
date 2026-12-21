@@ -19,6 +19,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android, Settings: a list of categories instead of one scroll of 46 items — Appearance (theme, accent colour, animations, the panel's layout), Remote, TV (the helper, sharp LIVE, YouTube), Keys and permissions, Updates, Help, About — and the language. No setting is lost or reset.
 - Android, the TV list: the tag is "Remote" instead of "Android TV Remote", so a TV's tags fit one line.
 - Linux: the software centres (AppStream) now list the releases.
+- README: the feature table has a macOS column and rows for widgets, Wi-Fi for guests, the Android home-screen remotes and the Touch Bar; the first-run row describes the current first run.
 - Android: 48 texts are shorter — tags, hints under rows, errors, Settings labels ("Keep the screen on", "Auto-update", "Sensitivity", "The TV forgot this phone.").
 - Android, the TV search: a device found by network debugging names itself — the name its owner gave it, its maker and model, a TV or a phone icon — when it already knows this phone (asked over ADB without a prompt on its screen). One that doesn't is "Android device" with an icon of its own (a screen with a phone), not a bare "ADB device" with a phone's icon. The list keeps a steady order, named ones first. A device added by its address is named the same way.
 
