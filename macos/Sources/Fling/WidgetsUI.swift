@@ -76,6 +76,8 @@ enum WidgetGlue {
             return sameFiles(center.installedFiles(w.module), mine)
         }
         refreshOwnWiFi(center)
+        center.$widgets.dropFirst().receive(on: RunLoop.main)        // dropFirst: only a change made while running
+            .sink { ws in PanelWidgetStore.shared.keepOnly(Set(ws.map(\.id))) }.store(in: &sinks)
         observe(NotificationCenter.default, Climate.didChange) { climate.changed() }
         // the panel opens and closes: pages start, pause and are freed
         for name in [NSPopover.didShowNotification, NSPopover.didCloseNotification] {
@@ -117,7 +119,10 @@ enum WidgetGlue {
     }
 
     private static func updateVisible() {
-        let shown = PortServices.shared.isPanelShown() && PanelLayoutStore.shared.layout.shows("widgets")
+        // widgets put into the panel show with its "Widgets" block hidden too: their pages must run
+        // then (a card with a page that never starts span forever)
+        let inPanel = !PanelWidgetStore.shared.places.entries.isEmpty
+        let shown = PortServices.shared.isPanelShown() && (PanelLayoutStore.shared.layout.shows("widgets") || inPanel)
         WidgetCenter.shared.setVisible(shown)
         if shown { WidgetCenter.shared.stateChanged() }
     }
@@ -699,6 +704,13 @@ final class PanelWidgetStore: ObservableObject {
     }
 
     func remove(_ id: String) { places.remove(id); places.save(); dragging = false }
+
+    /// A widget that was removed leaves the panel: installed again, it starts in the second window.
+    func keepOnly(_ ids: Set<String>) {
+        let before = places
+        places.keepOnly(ids)
+        if places != before { places.save() }
+    }
 
     /// A drag started: the slots open until the mouse button is let go (dropped anywhere).
     func began() {

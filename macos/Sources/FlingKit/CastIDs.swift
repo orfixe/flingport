@@ -52,7 +52,9 @@ public enum CastIDBrowse {
             for r in results {
                 guard case .bonjour(let txt) = r.metadata, let id = normalized(txt["id"]),
                       found.start(id) else { continue }
-                let c = NWConnection(to: r.endpoint, using: .tcp)
+                let tcp = NWParameters.tcp                       // IPv4: the id is kept by the TV's IPv4 address
+                (tcp.defaultProtocolStack.internetProtocol as? NWProtocolIP.Options)?.version = .v4
+                let c = NWConnection(to: r.endpoint, using: tcp)
                 found.keep(c)
                 c.stateUpdateHandler = { st in
                     if case .ready = st {

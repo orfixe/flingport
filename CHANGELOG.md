@@ -36,6 +36,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - macOS, Wi-Fi for guests: after an update that changes the module's files the installed copy is replaced by the new one (every request was refused and the widget said the Mac has no saved networks); a network named like `constructor` is no longer always "hidden".
 - macOS, remote access: a port whose listener failed is opened again at the next check, and one that is not listening is shown as an error.
 - Notices: the FFmpeg build the Tools window downloads, the Rust crates in `fling-guard.exe`, and the Wi-Fi module.
+- macOS: a widget put into the panel shows with the "Widgets" block hidden too (its card span for ever); a removed widget leaves the panel, so installed again it starts in the second window.
+- macOS, Wi-Fi for guests: the list of saved networks is read however long it is.
+- macOS: a TV's Cast id is kept by its IPv4 address also when the Mac reached it over IPv6.
+- The release script refuses a commit whose tests have not passed on GitHub (`-SkipTests` releases anyway).
 - Tests: two tests of the first run and of dragging widgets passed only on a Russian system and failed on GitHub's English one.
 
 ## [0.13.4] - 2026-12-21
