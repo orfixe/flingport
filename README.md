@@ -235,7 +235,7 @@ too: ZeroTier, NetBird, WireGuard. See [docs/tailscale.md](docs/tailscale.md).
 | **Smart View**: Samsung TVs (remote, apps, DLNA) and Miracast mirroring, incl. Wi‑Fi Direct | ✓ ⁵ | ✓ mirroring via GNOME Network Displays ⁵ | ✓ Samsung; mirroring via the system Cast screen ⁵ | — |
 | Android TV box on a TV: the TV's and the box's volume | ✓ | ✓ | ✓ | — |
 | **Optimise TV**: switch off the maker's ad / telemetry apps | ✓ | ✓ | ✓ | — |
-| First-run welcome: language, then a short animated tour (skippable) | ✓ | ✓ | ✓ language + tips | — |
+| First-run welcome: language, then a short guide over the panel itself (skippable) | ✓ | ✓ | ✓ language + tips | — |
 | **Tools** window: find, install and update adb / scrcpy | ✓ | ✓ | — | — |
 | **Catalog**: official TV apps, checked before install | ✓ | ✓ | — | — |
 | Signed releases, guard against foreign processes | ✓ | — | — | — |
