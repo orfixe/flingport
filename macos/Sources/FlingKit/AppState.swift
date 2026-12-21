@@ -179,6 +179,9 @@ public final class AppState: ObservableObject {
     /// Port: called with the tab's URL after "Cast this tab" / ⌃⌥⌘C cast a tab read over
     /// AppleScript (PortServices: the YouTube audio track the extension reported for it).
     public var onTabCast: (@MainActor (String) -> Void)?
+    /// Port: LIVE (scrcpy) — the app sets this so leaving a TV stops the old picture (Windows
+    /// restarts LiveWindow; without this the Mac kept streaming the previous IP).
+    public var onLeaveTV: (@MainActor () -> Void)?
     private var refreshing = false
     /// Bumped by explicit user choices (device/browser switch); an in-flight
     /// refresh that started before the bump discards its results.
@@ -423,6 +426,7 @@ public final class AppState: ObservableObject {
     /// volume walk, a pending cast-volume command, a held arrow, a pairing in progress, and
     /// its session's state (power, foreground app, volume). `closeLeftSession` follows.
     func leaveTV() {
+        onLeaveTV?()                        // port: stop LIVE before the next TV is aimed
         cancelTVVolumeWalk()
         volumeTask?.cancel()
         volumeTask = nil

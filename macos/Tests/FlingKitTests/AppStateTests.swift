@@ -107,6 +107,23 @@ final class AppStateTests: XCTestCase {
         XCTAssertEqual(state.lastError, "No device selected")
     }
 
+    /// Port: switching TV must stop LIVE (scrcpy) — same idea as desktop LiveWindow.restart().
+    func test_leaving_a_tv_runs_onLeaveTV() async {
+        let state = makeState(FakeRunner())
+        var left = 0
+        state.onLeaveTV = { left += 1 }
+        let a = DeviceInfo(ip: "10.0.0.1", name: "A", model: "Chromecast")
+        let b = DeviceInfo(ip: "10.0.0.2", name: "B", model: "Chromecast")
+        await state.select(device: a)
+        XCTAssertEqual(left, 0)                     // first choice: nothing to leave
+        await state.select(device: b)
+        XCTAssertEqual(left, 1)
+        await state.select(device: b)
+        XCTAssertEqual(left, 1)                     // same IP: leaveTV is not called
+        state.dropChoice()
+        XCTAssertEqual(left, 2)
+    }
+
     func test_casting_a_plain_page_reports_the_reason_without_invoking_catt() async {
         let r = FakeRunner()
         let state = makeState(r)
