@@ -179,6 +179,8 @@ public final class AudioChainCheck {
         check("fixed box alone: keys, no slider", !c.main.known());
     }
 
+    private static AudioChain.Facts asked(AudioChain.Facts f) { f.asking = true; return f; }
+
     /** 6. A network TV with no box: its slider only. */
     private static void direct() {
         AudioChain.Facts f = new AudioChain.Facts();
@@ -191,6 +193,16 @@ public final class AudioChainCheck {
         check("direct: slider", c.main.known() && c.main.pct() == 12);
         f.selfLevel = -1;
         check("direct, no level: keys", !AudioChain.decide(f).main.known());
+        f = box(-1, 15);
+        f.asking = true;
+        check("asked, nothing known: wait", AudioChain.decide(f).waiting);
+        check("asked, but known: the level", !AudioChain.decide(asked(box(9, 15))).waiting);
+        f = withTv(box(15, 15));
+        f.tvLevel = -1;
+        c = AudioChain.decide(asked(f));
+        check("the TV behind is asked: its row waits, not the box's 100 %", c.waiting && c.main.kind == AudioChain.TV);
+        f = new AudioChain.Facts();
+        f.direct = true;
         check("direct: nothing under it", AudioChain.decide(f).others().isEmpty());
     }
 }

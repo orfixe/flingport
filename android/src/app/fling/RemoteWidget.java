@@ -213,6 +213,8 @@ public class RemoteWidget extends AppWidgetProvider {
         }
         if (layout == R.layout.widget_remote) v.setTextViewText(R.id.w_vollabel, L.t("Громкость"));
         if (layout == R.layout.widget_remote || layout == R.layout.widget_strip)
+            v.setViewVisibility(R.id.w_bar, s.silent() ? android.view.View.GONE : android.view.View.VISIBLE);   // no level: no empty bar
+        if (layout == R.layout.widget_remote || layout == R.layout.widget_strip)
             v.setProgressBar(R.id.w_bar, 100, s.silent() || s.muted ? 0 : WidgetState.percent(s.vol, s.max), false);
         if (layout == R.layout.widget_strip)
             v.setViewVisibility(R.id.w_play, w > 0 && w < 270 ? android.view.View.GONE : android.view.View.VISIBLE);
@@ -413,14 +415,63 @@ public class RemoteWidget extends AppWidgetProvider {
         boolean on = there(s.links, host);
         mark(app, host, on);
         if (!on) return;
+        final long from = SystemClock.elapsedRealtime();
+        String tv = behind(app, host, true);
+        if (tv != null && tva.read(tv)) learnBehind(app, host, tv);
         TvLink k = s.links.of(host);
         if (k != null) {                                              // only a TV that said yes to this phone: no question on its screen
             if (k.allowed(host)) { k.connect(host); Thread.sleep(2500); learnLink(app, k); }
         } else if (s.paired(host)) {                                  // a session with no key: the TV tells what is on it, and how loud
             final CountDownLatch told = new CountDownLatch(1);
             s.keyThen(host, 0, () -> false, v -> told.countDown());
-            if (told.await(4500, TimeUnit.MILLISECONDS)) Thread.sleep(700);
+            long left = Math.max(500, 5000 - (SystemClock.elapsedRealtime() - from));      // a broadcast has 10 s in all
+            if (told.await(left, TimeUnit.MILLISECONDS)) Thread.sleep(700);
         }
+    }
+
+    private static volatile TvAudio tva;                              // kept between keys: which TV it is and its last level
+    private static TvLinks links;
+
+    /** The TV a box is plugged into, when the volume is set there (as in the app: TvAudio), or null.
+     *  `find`: may look for it on the network (slow). */
+    private static String behind(Context app, String host, boolean find) {
+        TvAudio a = tva;
+        if (a == null || !prefs(app).getBoolean("tv_behind", true)) return null;
+        if (find && a.needsFind(host, true)) a.find(host);
+        return a.tv(host, true);
+    }
+
+    private static void learnBehind(Context app, String host, String tv) {
+        int v = tva.level(tv);
+        Diag.log("widget", "the TV behind it says: volume " + v);
+        if (v >= 0) learn(app, host, new int[]{v, 100, tva.muted(tv) ? 1 : 0}, null, null);
+    }
+
+    /** A volume key when the sound is set on the TV behind the box: there, not on the box (it stays at
+     *  its top). False: no such TV, the key goes to the device itself. */
+    private static boolean volumeBehind(Context app, String host, int code) {
+        if (code != Atv.VOL_UP && code != Atv.VOL_DOWN) return false;
+        session(app);
+        String tv = behind(app, host, true);
+        if (tv == null) return false;
+        long now = SystemClock.elapsedRealtime();
+        boolean ok = tva.step(tv, code);
+        Diag.log("widget", "key " + code + " to the TV behind it" + (ok ? "" : ": no answer") + ", " + (SystemClock.elapsedRealtime() - now) + " ms");
+        if (!ok) { say(app, L.t("Не отвечает")); return true; }
+        learnBehind(app, host, tv);
+        sent(app, code);
+        return true;
+    }
+
+    /** A volume key left and the TV says nothing about its level: the one known before is no longer true. */
+    private static void levelUnknown(Context app, String host) {
+        main.postDelayed(() -> {
+            Atv a = atv;
+            SharedPreferences p = prefs(app);
+            if (a == null || a.volume(host) != null || !host.equals(p.getString("w_host", null)) || !p.contains("w_vol")) return;
+            p.edit().remove("w_vol").remove("w_max").remove("w_muted").apply();
+            refresh(app);
+        }, 1500);
     }
 
     private static void learnLink(Context app, TvLink k) {
@@ -447,12 +498,16 @@ public class RemoteWidget extends AppWidgetProvider {
                     Atv a = atv;
                     int[] v = a == null ? null : a.volume(host());
                     if (v != null) Diag.log("widget", "the TV says: volume " + v[0] + " of " + v[1] + (v[2] != 0 ? ", muted" : ""));
-                    learn(app, host(), v, null, null);
+                    if (behind(app, host(), false) == null) learn(app, host(), v, null, null);    // else the box's own: always its top
                 }
                 public void onPairing(String state, String message) {}
                 public void onError(String message) { Diag.log("widget", message); }
             });
-            atv.links = new TvLinks(app, (link, state, msg) -> { if (state.equals("volume") || state.equals("ready")) learnLink(app, link); });   // Samsung, LG and the rest: their own remote
+            if (links == null) {                                      // Samsung, LG and the rest: their own remote
+                links = new TvLinks(app, (link, state, msg) -> { if (state.equals("volume") || state.equals("ready")) learnLink(app, link); });
+                tva = new TvAudio(app, links);
+            }
+            atv.links = links;
         }
         main.removeCallbacks(close);
         main.postDelayed(close, WidgetState.IDLE_MS);                 // nothing stays open after the last key
@@ -476,6 +531,7 @@ public class RemoteWidget extends AppWidgetProvider {
         Atv fg = TvRemoteService.foregroundAtv;                       // Flingport is on screen: its own session
         if (fg != null) { fg.key(host, code); return; }               // the app says "sent" itself
         if (!lan(app)) { say(app, L.t("Нет Wi-Fi")); return; }        // mobile data only: the TV can't be there
+        if (volumeBehind(app, host, code)) return;
         final long now = SystemClock.elapsedRealtime();
         final boolean live = WidgetState.live(host, lastHost, lastAt, now);
         final Atv s = session(app);
@@ -517,6 +573,7 @@ public class RemoteWidget extends AppWidgetProvider {
         Diag.log("widget", "key " + code + " over " + how + (left ? "" : ": didn't leave") + ", " + (SystemClock.elapsedRealtime() - now) + " ms");
         if (!left) { say(app, L.t("Не отправлено")); return; }
         sent(app, code);
+        if ((code == Atv.VOL_UP || code == Atv.VOL_DOWN) && s.links.of(host) == null) levelUnknown(app, host);
         lastHost = host;
         lastAt = SystemClock.elapsedRealtime();
         main.removeCallbacks(close);

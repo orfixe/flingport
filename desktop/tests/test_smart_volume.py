@@ -118,6 +118,18 @@ class Asking(unittest.TestCase):
         s, a = self.tva(tv=self.TV, cec={"192.0.2.10": 240}, since=1, miss=0)
         self.assertEqual(A.tv_volume_known(s)["level"], 15)
 
+    def test_everything_sets_and_reads_the_tv_not_the_box(self):
+        import fling_actions as ACT
+        s, a = self.tva(tv=self.TV, cec={"192.0.2.10": 240}, level=36)
+        s.remote_ready = True
+        a.set_level = mock.MagicMock()
+        A.set_loudness(s, 40)
+        a.set_level.assert_called_once_with(40)
+        s.set_tv_volume.assert_not_called()
+        self.assertEqual(ACT.level(s), (36, False))
+        a.level = None
+        self.assertEqual(ACT.level(s), (None, None))               # asked: not the box's 100
+
     def test_the_wait_ends(self):
         s, a = self.tva(tv=self.TV, cec={"192.0.2.10": 240}, since=60)
         self.assertEqual(A.tv_volume_known(s)["level"], 15)

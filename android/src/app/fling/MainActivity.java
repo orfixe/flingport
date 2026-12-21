@@ -991,8 +991,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         // box says so (desktop's cec_forwarding), else the old sign: keys went out, the level stayed
         f.selfFixed = !f.selfIsTv && (c.forwards != null ? c.forwards : volFixed(h));
         // a box at its top while its TV is still being found: "100" isn't how loud the TV is
-        if (!f.selfIsTv && f.selfMax > 0 && f.selfLevel >= f.selfMax && (tva.looking(h, on) || on && adbOk() && tva.neverAsked(h))) f.selfLevel = -1;
+        if (!f.selfIsTv && f.selfMax > 0 && f.selfLevel >= f.selfMax && (tva.looking(h, on) || on && adbOk() && tva.neverAsked(h))) {
+            f.selfLevel = -1;
+            f.asking = true;
+        }
         String tv = on ? behind() : null;
+        if (tva.awaited(tv)) f.asking = true;
         f.tv = tv != null || c.tv;
         f.tvHost = tv;
         f.tvLevel = tv != null && tva.known(tv) ? tva.level(tv) : -1;
@@ -1100,7 +1104,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         sp.setMargins(0, 0, ui.dp(8), 0);
         r.addView(s, sp);
         num.setFontFeatureSettings("tnum");
-        num.setMinWidth(ui.dp(26));
+        num.setMinWidth(ui.dp(38));
         num.setGravity(Gravity.END);
         r.addView(num);
         return col;
@@ -3397,7 +3401,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         });
     }
 
-    @Override public void onVolume() { main.post(() -> { RemoteWidget.learn(this, host, atv.volume(host), null, null); sync(); }); }
+    @Override public void onVolume() { main.post(() -> { sync(); }); }
 
     @Override public boolean onKeyDown(int code, KeyEvent e) {
         if (blocked) return super.onKeyDown(code, e);
@@ -3412,7 +3416,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 int v = Math.max(0, Math.min(100, (volPending >= 0 ? volPending : st.volume) + (up ? 5 : -5)));
                 volPending = v;
                 castVol.set(v);
-                castVolNum.setText(String.valueOf(v));
+                castVolNum.setText(v + "%");
                 main.removeCallbacks(sendVolume);
                 main.postDelayed(sendVolume, 150);
             } else return super.onKeyDown(code, e);
@@ -4624,7 +4628,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         vol.addView(volSpk);
         castVol = ui.new Slider();
         castVol.listener = (v, user) -> {
-            castVolNum.setText(String.valueOf(v));
+            castVolNum.setText(v + "%");
             volPending = v;
             main.removeCallbacks(sendVolume);
             main.postDelayed(sendVolume, 180);
@@ -4634,7 +4638,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         vol.addView(castVol, sp);
         castVolNum = ui.text("", 12, ui.fgA(0.35f), false);
         castVolNum.setFontFeatureSettings("tnum");
-        castVolNum.setMinWidth(ui.dp(24));
+        castVolNum.setMinWidth(ui.dp(38));
         castVolNum.setGravity(Gravity.END);
         vol.addView(castVolNum);
         volRow = vol;
@@ -4890,7 +4894,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         tvVolSlider.listener = (v, user) -> {
             AudioChain.Hop hp = mainHop;
             if (!user || hp == null) return;
-            tvVolNum.setText(String.valueOf(Math.round(v * hp.max / 100f)));
+            tvVolNum.setText(v + "%");
             setLevel(hp, v);
         };
         sb.body.addView(tvVolRow, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 0));
@@ -4903,7 +4907,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             volSliders[i].listener = (v, user) -> {
                 AudioChain.Hop hp = volHops[n];
                 if (!user || hp == null) return;
-                volNums[n].setText(String.valueOf(Math.round(v * hp.max / 100f)));
+                volNums[n].setText(v + "%");
                 setLevel(hp, v);
             };
             volRows[i].setVisibility(View.GONE);
@@ -5820,12 +5824,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             if (volPending < 0) {
                 if (adbOk() && tvVolMax > 0 && tvVol >= 0 && !isSamsung()) {   // the TV's own volume
                     castVol.set(Math.round(tvVol * 100f / tvVolMax));
-                    castVolNum.setText(String.valueOf(tvVol));
+                    castVolNum.setText(Math.round(tvVol * 100f / tvVolMax) + "%");
                 } else if (atv.volume(host) != null) {                      // what the slider sets then (sendVolume)
                     int[] av = atv.volume(host);
                     castVol.set(Math.round(av[0] * 100f / av[1]));
-                    castVolNum.setText(String.valueOf(av[0]));
-                } else if (st.volume >= 0) { castVol.set(st.volume); castVolNum.setText(String.valueOf(st.volume)); }
+                    castVolNum.setText(Math.round(av[0] * 100f / av[1]) + "%");
+                } else if (st.volume >= 0) { castVol.set(st.volume); castVolNum.setText(st.volume + "%"); }
             }
             boolean queue = inQueue();
             boolean tvKeys = !queue && (tvMedia() || st.stuck()) && (paired() || adbOk());
@@ -5940,8 +5944,13 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             AudioChain ch = chain();
             AudioChain.Hop m = mainHop = ch.main;
             setIfNew(tvVolLabel, m.name);
-            tvVolRow.setVisibility(m.known() ? View.VISIBLE : View.GONE);
-            if (m.known() && !moving(m)) { tvVolSlider.set(m.pct()); tvVolNum.setText(String.valueOf(m.level)); }
+            tvVolRow.setVisibility(m.known() || ch.waiting ? View.VISIBLE : View.GONE);
+            tvVolSlider.setEnabled(!ch.waiting);
+            if (ch.waiting) { tvVolSlider.set(0); tvVolNum.setText("…"); }
+            if (m.known() && !moving(m))                                  // the home-screen remote: the same level
+                RemoteWidget.learn(this, host, new int[]{m.level, m.max, m.via == AudioChain.VIA_NET
+                        ? tva.muted(m.host) ? 1 : 0 : atv.volume(host) != null ? atv.volume(host)[2] : 0}, null, null);
+            if (m.known() && !moving(m)) { tvVolSlider.set(m.pct()); tvVolNum.setText(m.pct() + "%"); }
             // the others a tap away; they open by themselves only when a box below its top holds the
             // sound down, and the person's open / close wins
             List<AudioChain.Hop> more = ch.others();
@@ -5953,7 +5962,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 volRows[i].setVisibility(o != null && open ? View.VISIBLE : View.GONE);
                 if (o == null) continue;
                 setIfNew(volLabels[i], o.name);
-                if (!moving(o)) { volSliders[i].set(o.pct()); volNums[i].setText(String.valueOf(o.level)); }
+                if (!moving(o)) { volSliders[i].set(o.pct()); volNums[i].setText(o.pct() + "%"); }
                 line.append(line.length() == 0 ? "" : " · ").append(L.f("Громкость %s: %s из %s", o.name, String.valueOf(o.level), String.valueOf(o.max)));
             }
             boxVolLink.setVisibility(more.isEmpty() ? View.GONE : View.VISIBLE);

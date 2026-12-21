@@ -40,6 +40,8 @@ final class AudioChain {
 
     /** What is known about the devices; -1 / null: not known. */
     static final class Facts {
+        /** Whose level counts is being asked: no level is shown, "…" for these seconds. */
+        boolean asking;
         /** The device on screen is a TV's own Android TV / Google TV (CEC type 0), not a box. */
         boolean selfIsTv;
         String selfName;
@@ -60,8 +62,13 @@ final class AudioChain {
 
     final List<Hop> hops;                          // main first
     final Hop main;
+    /** The main level is on its way: the slider with "…", not another device's level. */
+    final boolean waiting;
 
-    private AudioChain(List<Hop> hops) {
+    private AudioChain(List<Hop> hops) { this(hops, false); }
+
+    private AudioChain(List<Hop> hops, boolean waiting) {
+        this.waiting = waiting;
         this.hops = Collections.unmodifiableList(hops);
         this.main = hops.isEmpty() ? null : hops.get(0);
     }
@@ -81,6 +88,11 @@ final class AudioChain {
     }
 
     static AudioChain decide(Facts f) {
+        AudioChain c = choose(f);
+        return f.asking && c.main != null && !c.main.known() ? new AudioChain(c.hops, true) : c;
+    }
+
+    private static AudioChain choose(Facts f) {
         List<Hop> out = new ArrayList<>();
         if (f.direct) {                            // a network TV on its own: its level, else its keys
             out.add(new Hop(TV, f.selfName, null, VIA_DEVICE, f.selfLevel, f.selfLevel >= 0 ? Math.max(f.selfMax, 1) : -1));

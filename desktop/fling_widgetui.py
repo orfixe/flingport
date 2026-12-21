@@ -517,7 +517,8 @@ class AppLink:
                        "online": s.tv_status(s.device) is True},
                 "app": F.app_name(s.tv_app) or st.get("app"), "title": st.get("title") if known else None,
                 "playing": bool(s.is_playing),
-                "volume": 100 * vol["level"] / vol["max"] if vol else s.volume if s.device else None, **self.look()}
+                "volume": 100 * vol["level"] / vol["max"] if vol
+                else s.volume if s.device and not F.volume_asked(s) else None, **self.look()}
 
     def key(self, name):
         if not s_ready(self.s):
@@ -528,13 +529,7 @@ class AppLink:
         s = self.s
         if not s.device:
             raise W.ApiError("unavailable")
-        vol = F.tv_volume_known(s)
-        if s.tva.active():
-            s.tva.set_level(v)
-        elif vol:
-            s.set_tv_volume(round(v * vol["max"] / 100))
-        else:
-            s.set_volume(v)
+        F.set_loudness(s, v)
 
     def launch(self, url):
         s = self.s

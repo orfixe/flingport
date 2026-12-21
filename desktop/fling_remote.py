@@ -833,8 +833,11 @@ class Remote(QObject):
                     if not v:
                         note("ТВ не сообщает громкость — шаг пропущен.")
                     else:
-                        top = int(v["max"])
-                        s.atv.set_volume(s.ip, max(0, min(top, round(top * step_num(st, "pct", 20, 0, 100) / 100))))
+                        top, pct = int(v["max"]), step_num(st, "pct", 20, 0, 100)
+                        if s.tva.active():                  # a box: the TV behind it is what is heard
+                            s.tva.set_level(pct)
+                        else:
+                            s.atv.set_volume(s.ip, max(0, min(top, round(top * pct / 100))))
                     nxt(1.0)
                 wait_until(lambda: F.tv_volume_known(s) is not None, 6, set_vol)
             else:

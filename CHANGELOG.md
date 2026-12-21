@@ -32,7 +32,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
-- Volume (Windows, Linux, Android): on opening, the slider no longer shows the box's own 100 % (or the casting volume) for a moment before the TV has said its level. On the computer the last known level stays, or "…" until the answer.
+- Volume (Windows, Linux, Android): on opening, the slider no longer shows the box's own 100 % (or the casting volume) for a moment before the TV has said its level. The last known level stays, or "…" until the answer.
+- Volume: the same rule everywhere — the panel, the widgets, scenes, the API, the Android home-screen remotes: with a box plugged into a TV Flingport can reach, it is that TV's level that is shown and set, not the box's. All sliders show percent.
 - Browser extension: the right-click menu casts the player that was clicked, from where it is, and pauses it; a small muted clip no longer wins over the film you paused; a slow TV gets two minutes instead of an early "sent"; the YouTube card never casts to a TV other than the one picked.
 - Mac: one lost request no longer takes a Roku, Philips or Panasonic remote off the screen while the TV answers; a DLNA volume key does nothing when the level can't be read, instead of silencing the TV; a copy signed with the Mac's own "Fling Local" certificate starts again.
 - Documentation: what goes to the internet, how the Catalog checks apps, and who can reach the browser bridge are described as they are.

@@ -329,6 +329,20 @@ final class TvAudio {
 
     /** Reads the level and mute of `tv` (slow). False when the TV didn't answer or tells no level. */
     boolean read(String tv) {
+        boolean ok = readNow(tv);
+        if (tv != null) readOnce.add(tv);
+        return ok;
+    }
+
+    private final java.util.Set<String> readOnce = ConcurrentHashMap.newKeySet();
+
+    /** Its level is being asked for the first time: no answer yet, and no failure either. */
+    boolean awaited(String tv) {
+        Found f = foundAt(tv);
+        return tv != null && !known(tv) && !readOnce.contains(tv) && (f == null || !f.via.equals("roku"));
+    }
+
+    private boolean readNow(String tv) {
         Found f = foundAt(tv);
         try {
             int lv, mu = 0;
@@ -417,6 +431,21 @@ final class TvAudio {
             Diag.log("tvaudio", "set volume: " + e.getMessage());
             return false;
         }
+    }
+
+    /** One step louder or quieter, for a caller with no link open (the home-screen remote): the level
+     *  itself where the TV takes one, else its key, only where that puts no question on its screen.
+     *  Slow. False: the TV didn't answer or takes neither. */
+    boolean step(String tv, int code) {
+        Found f = foundAt(tv);
+        if (f != null && f.via.equals("roku")) { key(tv, code); return true; }
+        if (!fresh(tv) && !read(tv)) return false;
+        int now = level(tv), to = TvAudioProto.stepped(now, code);
+        if (to < 0) return false;
+        if (to == now || set(tv, to)) return true;
+        if (f != null || !sam.hasToken(tv)) return false;
+        sam.key(tv, code);
+        return true;
     }
 
     /** A volume key (up, down, mute) to the TV; any other key is never sent there. */
