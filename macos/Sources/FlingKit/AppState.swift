@@ -426,7 +426,7 @@ public final class AppState: ObservableObject {
     /// volume walk, a pending cast-volume command, a held arrow, a pairing in progress, and
     /// its session's state (power, foreground app, volume). `closeLeftSession` follows.
     func leaveTV() {
-        onLeaveTV?()                        // port: stop LIVE before the next TV is aimed
+        if selectedDevice != nil { onLeaveTV?() }
         cancelTVVolumeWalk()
         volumeTask?.cancel()
         volumeTask = nil
