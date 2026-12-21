@@ -193,10 +193,12 @@ class DragTest(M.Base):
     def test_menu_has_the_way_without_a_mouse(self):
         c = self.cards
         texts = [a.text() for a in c.cards["A"].menu().actions()]
-        self.assertIn(F.tr("Перенести в панель"), texts)
+        # the menu's texts go through tr() in QMenu.addAction once the app installs its translation;
+        # a test has them as written
+        self.assertIn("Перенести в панель", texts)
         c.to_panel("A")
         m = c.cards["A"].menu()
-        back = next(a for a in m.actions() if a.text() == F.tr("Вернуть во второе окно"))
+        back = next(a for a in m.actions() if a.text() == "Вернуть во второе окно")
         back.trigger()
         self.assertEqual(self.where("A"), "side")
         c.step("A", 1)                                           # ↓ in the second window

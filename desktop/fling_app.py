@@ -13014,14 +13014,26 @@ class HelpShot(QWidget):
         p.setBrush(Qt.BrushStyle.NoBrush)
         p.setPen(QPen(T.fg_a(0.16), 1))
         p.drawPath(path)
+        placed = []
         for n, r in self._marks:
             rr = QRectF(self._left + (r.x() - c.x()) * k, (r.y() - c.y()) * k, r.width() * k, r.height() * k)
             rr = rr.adjusted(1, 1, -1, -1).intersected(box.adjusted(1, 1, -1, -1))
+            y = min(max(rr.center().y(), HELP_BADGE / 2 + 1), self.height() - HELP_BADGE / 2 - 1)
+            placed.append((n, rr, y, self._at_right(r)))
+        for n, rr, y, right in placed:
             p.setBrush(Qt.BrushStyle.NoBrush)
             p.setPen(QPen(T.accent, 1.6))
             p.drawRoundedRect(rr, 6, 6)
-            y = min(max(rr.center().y(), HELP_BADGE / 2 + 1), self.height() - HELP_BADGE / 2 - 1)
-            right = self._at_right(r)
+            # another part between this one and the margin, on the same line: its number would sit
+            # under that part's number and its line would cross that part. The number goes onto
+            # this part's own corner instead.
+            blocked = any(o is not rr and oright == right and abs(oy - y) < HELP_BADGE + 2
+                          and (orr.left() >= rr.right() if right else orr.right() <= rr.left())
+                          for _, orr, oy, oright in ((m[0], m[1], m[2], m[3]) for m in placed) for o in (orr,))
+            if blocked:
+                q = QPointF(rr.left() if right else rr.right(), max(rr.top(), HELP_BADGE / 2 + 1))
+                help_badge(p, q, n)
+                continue
             x = box.right() + self.GUTTER - HELP_BADGE / 2 if right else HELP_BADGE / 2
             p.drawLine(QPointF(x + (-HELP_BADGE / 2 if right else HELP_BADGE / 2), y),
                        QPointF(rr.right() if right else rr.left(), y))

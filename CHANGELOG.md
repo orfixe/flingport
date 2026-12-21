@@ -10,6 +10,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Fixed
+- Windows, Linux: the guide's "Getting started" picture — the number of "Remote | LIVE" no longer hides under the number of the Side button, and its line no longer runs across that button; a number whose way to the margin is taken sits on the corner of its own frame.
+- Windows, Linux: the panel drawn in Settings → Appearance shows the arrows ring and the Side button, as the panel itself does.
+- Tests: two tests of the first run and of dragging widgets passed only on a Russian system and failed on GitHub's English one.
+
 ## [0.13.4] - 2026-12-21
 
 ### Added
