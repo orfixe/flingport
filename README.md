@@ -195,8 +195,9 @@ too: ZeroTier, NetBird, WireGuard. See [docs/tailscale.md](docs/tailscale.md).
 ### Windows and appearance
 - On the computer the main panel holds the remote; casting, files and widgets are in a second window
   beside it. A button in the panel's corner hides that window.
-- Widgets (on the computer and the Mac): quick keys, climate, “What's on”, favourites, weather, Wi-Fi for guests and
+- Widgets (on the computer and the Mac): quick keys, climate, “What's on”, favourites, weather, Wi-Fi for guests (on the Mac) and
   [MagicMirror²](widgets/README.md) modules.
+- On Android: remotes for the home screen — four widgets with a few large keys and a dot for whether the TV answers.
 - 11 themes on the computer, Material You on Android.
 - English and Russian interface.
 - A “How to use” guide with pictures of the windows: the “?” button in the panel.
@@ -204,47 +205,51 @@ too: ZeroTier, NetBird, WireGuard. See [docs/tailscale.md](docs/tailscale.md).
 <details>
 <summary><b>Full feature matrix</b></summary>
 
-| | Windows | Linux (KDE) | Android | Browser extension |
-|---|:---:|:---:|:---:|:---:|
-| Tray/panel UI modelled on the original Fling popover | ✓ | ✓ | ✓ | ✓ popup |
-| Cast the current browser tab | ✓ **Win+Shift+C** | ✓ **Meta+Shift+C** | — | ✓ **Alt+Shift+C** |
-| Resume on the TV where the page's video is | ✓ ¹ | ✓ ¹ | — | ✓ |
-| Cast a link: clipboard / share sheet / right-click menu | ✓ | ✓ | ✓ | ✓ |
-| Play / pause, ±30 s, volume, stop | ✓ | ✓ | ✓ | ✓ |
-| **Real now-playing** (title, artist, artwork, time) via ADB | ✓ | ✓ | ✓ | ✓ |
-| Notification when the TV moves to the next video / track (can be turned off) | ✓ | ✓ | — | — |
-| YouTube "Link with TV code" (live video + position) | ✓ | ✓ | ✓ | — |
-| TV remote: power, app launcher, d-pad, volume, typing | ✓ | ✓ | ✓ | — ⁸ |
-| Voice search through the microphone | ✓ | ✓ | voice typing: the phone recognises the speech and types it on the TV | — |
-| Laptop as a **Bluetooth LE remote** (HID over GATT) | — ² | ✓ | — | — |
-| One-click **Connect TV** window | ✓ | ✓ | ✓ *First steps* | — |
-| Scroll / swipe anywhere = d-pad | ✓ | ✓ | ✓ | — ⁸ |
-| Phone volume keys, Quick Settings tile | — | — | ✓ | — |
-| Remote modes (mouse, numbers, media keys), favourite apps, scenes | ✓ | ✓ | touchpad, mouse, own keys, app tiles | favourite apps |
-| Sleep timer for the TV | ✓ | ✓ | ✓ | — |
-| Queue, playlists (m3u / pls), photo slideshow, subtitles, resume | ✓ | ✓ | queue ³ | — |
-| Cast photos, videos and music from the phone (Share → Cast to TV) | — | — | ✓ | — |
-| Playback notification with lock-screen controls | — | — | ✓ | — |
-| Settings with themes and a live preview | ✓ 11 themes | ✓ 11 themes | ✓ incl. Material You | ✓ options |
-| **LIVE** — the TV's screen with mouse and keyboard (scrcpy) | ✓ in the panel | ✓ scrcpy window | ✓ ⁴ | — |
-| Remote access over **Tailscale** (remote, ADB, LIVE away from home) | ✓ | ✓ | ✓ | — |
-| **This computer as a gateway** to the TV over Tailscale (no Tailscale on the TV) | ✓ | ✓ | uses it | — |
-| **Quick keys** in the tray icon's menu (power, pause, mute) | ✓ | ✓ | — | — |
-| **Arrange the panel**: presets, block order, tiles per row, key size | ✓ | ✓ | ✓ | — |
-| **LG webOS, Roku, Philips, Panasonic** over their network remotes ⁶ | ✓ | ✓ | ✓ | — |
-| **Smart View**: Samsung TVs (remote, apps, DLNA) and Miracast mirroring, incl. Wi‑Fi Direct | ✓ ⁵ | ✓ mirroring via GNOME Network Displays ⁵ | ✓ Samsung; mirroring via the system Cast screen ⁵ | — |
-| Android TV box on a TV: the TV's and the box's volume | ✓ | ✓ | ✓ | — |
-| **Optimise TV**: switch off the maker's ad / telemetry apps | ✓ | ✓ | ✓ | — |
-| First-run welcome: language, then a short guide over the panel itself (skippable) | ✓ | ✓ | ✓ language + tips | — |
-| **Tools** window: find, install and update adb / scrcpy | ✓ | ✓ | — | — |
-| **Catalog**: official TV apps, checked before install | ✓ | ✓ | — | — |
-| Signed releases, guard against foreign processes | ✓ | — | — | — |
-| English / Russian UI | ✓ | ✓ | ✓ | ✓ |
-| TV screenshot over ADB (saved to Pictures/Fling) | ✓ | ✓ | ✓ | — |
-| Install an APK on the TV over ADB (pick a file, or right-click it in Explorer) | ✓ | ✓ | ✓ pick files on the phone | — |
-| The TV's apps: list, stop, disable, uninstall, save the APK | — | — | ✓ | — |
-| Gamepad on the phone screen for games on the TV (over ADB) | — | — | ✓ | — |
-| Infrared remote on phones with an IR emitter ⁷ | — | — | ✓ | — |
+| | Windows | Linux (KDE) | macOS | Android | Browser extension |
+|---|:---:|:---:|:---:|:---:|:---:|
+| Tray/panel UI modelled on the original Fling popover | ✓ | ✓ | ✓ menu bar | ✓ | ✓ popup |
+| Cast the current browser tab | ✓ **Win+Shift+C** | ✓ **Meta+Shift+C** | ✓ **⌃⌥⌘C** | — | ✓ **Alt+Shift+C** |
+| Resume on the TV where the page's video is | ✓ ¹ | ✓ ¹ | ✓ ¹ | — | ✓ |
+| Cast a link: clipboard / share sheet / right-click menu | ✓ | ✓ | ✓ clipboard | ✓ | ✓ |
+| Play / pause, ±30 s, volume, stop | ✓ | ✓ | ✓ | ✓ | ✓ |
+| **Real now-playing** (title, artist, artwork, time) via ADB | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Notification when the TV moves to the next video / track (can be turned off) | ✓ | ✓ | ✓ | — | — |
+| YouTube "Link with TV code" (live video + position) | ✓ | ✓ | — | ✓ | — |
+| TV remote: power, app launcher, d-pad, volume, typing | ✓ | ✓ | ✓ | ✓ | — ⁸ |
+| Voice search through the microphone | ✓ | ✓ | ✓ | voice typing: the phone recognises the speech and types it on the TV | — |
+| Laptop as a **Bluetooth LE remote** (HID over GATT) | — ² | ✓ | — | — | — |
+| One-click **Connect TV** window | ✓ | ✓ | ✓ *first run* | ✓ *First steps* | — |
+| Scroll / swipe anywhere = d-pad | ✓ | ✓ | ✓ | ✓ | — ⁸ |
+| Phone volume keys, Quick Settings tile | — | — | — | ✓ | — |
+| Remote modes (mouse, numbers, media keys), favourite apps, scenes | ✓ | ✓ | ✓ | touchpad, mouse, own keys, app tiles | favourite apps |
+| Sleep timer for the TV | ✓ | ✓ | ✓ | ✓ | — |
+| Queue, playlists (m3u / pls), photo slideshow, subtitles, resume | ✓ | ✓ | ✓ | queue ³ | — |
+| Cast photos, videos and music from the phone (Share → Cast to TV) | — | — | — | ✓ | — |
+| Playback notification with lock-screen controls | — | — | — | ✓ | — |
+| Settings with themes and a live preview | ✓ 11 themes | ✓ 11 themes | ✓ follows the system | ✓ incl. Material You | ✓ options |
+| **LIVE** — the TV's screen with mouse and keyboard (scrcpy) | ✓ in the panel | ✓ scrcpy window | ✓ scrcpy window | ✓ ⁴ | — |
+| Remote access over **Tailscale** (remote, ADB, LIVE away from home) | ✓ | ✓ | ✓ | ✓ | — |
+| **This computer as a gateway** to the TV over Tailscale (no Tailscale on the TV) | ✓ | ✓ | ✓ | uses it | — |
+| **Quick keys** in the tray icon's menu (power, pause, mute) | ✓ | ✓ | ✓ | — | — |
+| **Arrange the panel**: presets, block order, tiles per row, key size | ✓ | ✓ | ✓ | ✓ | — |
+| **LG webOS, Roku, Philips, Panasonic** over their network remotes ⁶ | ✓ | ✓ | ✓ | ✓ | — |
+| **Smart View**: Samsung TVs (remote, apps, DLNA) and Miracast mirroring, incl. Wi‑Fi Direct | ✓ ⁵ | ✓ mirroring via GNOME Network Displays ⁵ | ✓ Samsung; mirroring is the system's AirPlay | ✓ Samsung; mirroring via the system Cast screen ⁵ | — |
+| Android TV box on a TV: the TV's and the box's volume | ✓ | ✓ | ✓ | ✓ | — |
+| **Optimise TV**: switch off the maker's ad / telemetry apps | ✓ | ✓ | ✓ | ✓ | — |
+| First run: welcome, choose the TV, pair if needed, a 3-step tour of the panel (skippable) | ✓ | ✓ | ✓ | ✓ language + tips | — |
+| **Tools** window: find, install and update adb / scrcpy | ✓ | ✓ | ✓ via Homebrew | — | — |
+| **Catalog**: official TV apps, checked before install | ✓ | ✓ | ✓ | — | — |
+| Signed releases, guard against foreign processes | ✓ | — | ✓ | — | — |
+| English / Russian UI | ✓ | ✓ | ✓ | ✓ | ✓ |
+| TV screenshot over ADB (saved to Pictures/Fling) | ✓ | ✓ | ✓ | ✓ | — |
+| Install an APK on the TV over ADB (pick a file, or right-click it in Explorer) | ✓ | ✓ | ✓ pick a file, drop it, or “Open With” in Finder | ✓ pick files on the phone | — |
+| The TV's apps: list, stop, disable, uninstall, save the APK | — | — | — | ✓ | — |
+| Gamepad on the phone screen for games on the TV (over ADB) | — | — | — | ✓ | — |
+| Infrared remote on phones with an IR emitter ⁷ | — | — | — | ✓ | — |
+| Widgets beside the remote: quick keys, climate, favourites, MagicMirror² modules; drag one into the panel | ✓ | ✓ | ✓ | — | — |
+| **Wi-Fi for guests**: a QR code of a saved network | — | — | ✓ | — | — |
+| **Home-screen remotes**: four widgets, a dot for whether the TV answers | — | — | — | ✓ | — |
+| Touch Bar strip | — | — | ✓ | — | — |
 
 <sub>¹ when the extension casts the tab. ² Windows doesn't let apps act as a Bluetooth keyboard / remote.
 ³ several shared files play one after another. ⁴ since 0.4.1, not yet tested on many devices.
@@ -504,7 +509,7 @@ desktop/             shared by Windows and Linux (PyQt6)
   fling_tvaudio.py   the Samsung TV behind an Android TV box: its own volume
   fling_fastkeys.py  remote keys over ADB: one open control-only scrcpy session per TV
   fling_live.py      TV screen (LIVE): the codec the TV encodes in hardware, scrcpy flags
-  fling_welcome.py   first-run welcome: language, then an animated tour
+  fling_welcome.py   first run: welcome with the language, then a 3-step tour
 guard/               fling-guard and fling-sign (Rust): signed file list, process allowlist, CPU watchdog
 security/            the release public key (fling-release.pub)
 windows/
