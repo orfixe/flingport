@@ -438,6 +438,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         adbAutoAsked = false;                                         // back on screen: a lost debugging permission is asked for once
         maybeSetup();
         TvRemoteService.hide(this);                                   // no remote in the shade any more: only the app
+        RemoteWidget.refresh(this);                                   // the home-screen remote: this TV's name, this language
         if (prefs.getBoolean("keepOn", false)) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if (!welcomeShowing && !prefs.getBoolean("welcome_done", false) && !prefs.contains("host")) {   // first launch: the language first
@@ -477,6 +478,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (blocked) return;
         resumed = false;
         if (TvRemoteService.foregroundAtv == atv) TvRemoteService.foregroundAtv = null;
+        RemoteWidget.refresh(this);                                   // a TV chosen meanwhile
         atv.foreground(false);
         main.removeCallbacks(poll);
         main.removeCallbacks(tick);

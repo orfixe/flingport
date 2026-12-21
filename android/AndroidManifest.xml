@@ -159,6 +159,17 @@
 
         <receiver android:name=".SleepTimer" android:exported="false" />
 
+        <!-- the home-screen remote -->
+        <receiver
+            android:name=".RemoteWidget"
+            android:exported="true"
+            android:label="@string/widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_remote" />
+        </receiver>
+
         <!-- the report for the developer (Diag.report): shared from cache/reports only -->
         <provider
             android:name="androidx.core.content.FileProvider"

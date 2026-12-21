@@ -10,8 +10,12 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Added
+- Android: a remote for the home screen — a widget with the chosen TV's name, power, back, home, volume and pause, and the arrows with OK when it is made taller. A key goes over debugging when the TV already allowed the phone, else over the TV's own remote protocol (Samsung, LG and the others included).
+
 ### Changed
 
+- Android, Settings → Appearance: the colour card no longer stretches over the whole screen and hides the colour's name and the animations.
 - Android, Settings: a list of categories instead of one scroll of 46 items — Appearance (theme, accent colour, animations, the panel's layout), Remote, TV (the helper, sharp LIVE, YouTube), Keys and permissions, Updates, Help, About — and the language. No setting is lost or reset.
 - Android: 48 texts are shorter — tags, hints under rows, errors, Settings labels ("Keep the screen on", "Auto-update", "Sensitivity", "The TV forgot this phone.").
 - Android, the TV search: a device found by network debugging names itself — the name its owner gave it, its maker and model, a TV or a phone icon — when it already knows this phone (asked over ADB without a prompt on its screen). One that doesn't is "Android device" with an icon of its own (a screen with a phone), not a bare "ADB device" with a phone's icon. The list keeps a steady order, named ones first. A device added by its address is named the same way.

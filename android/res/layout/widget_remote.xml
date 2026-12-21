@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The home-screen remote (RemoteWidget): the TV's name and power, the arrows when it is tall enough, the keys -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:orientation="vertical"
+    android:padding="9dp">
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+        <TextView
+            android:id="@+id/w_name"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:paddingStart="10dp"
+            android:paddingEnd="6dp"
+            android:singleLine="true"
+            android:ellipsize="end"
+            android:textColor="@color/widget_fg"
+            android:textSize="16sp" />
+        <ImageButton
+            android:id="@+id/w_power"
+            android:layout_width="56dp"
+            android:layout_height="match_parent"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:src="@drawable/ic_n_power"
+            android:tint="@color/widget_fg"
+            android:scaleType="center" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/w_arrows"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:visibility="gone"
+        android:orientation="horizontal">
+        <ImageButton
+            android:id="@+id/w_left"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:src="@drawable/ic_w_left"
+            android:tint="@color/widget_fg"
+            android:scaleType="center" />
+        <ImageButton
+            android:id="@+id/w_up"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:src="@drawable/ic_w_up"
+            android:tint="@color/widget_fg"
+            android:scaleType="center" />
+        <ImageButton
+            android:id="@+id/w_ok"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:src="@drawable/ic_w_ok"
+            android:tint="@color/widget_fg"
+            android:scaleType="center" />
+        <ImageButton
+            android:id="@+id/w_down"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:src="@drawable/ic_w_down"
+            android:tint="@color/widget_fg"
+            android:scaleType="center" />
+        <ImageButton
+            android:id="@+id/w_right"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:src="@drawable/ic_w_right"
+            android:tint="@color/widget_fg"
+            android:scaleType="center" />
+    </LinearLayout>
+    <LinearLayout
+        android:id="@+id/w_keys"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+        <ImageButton
+            android:id="@+id/w_back"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:src="@drawable/ic_w_back"
+            android:tint="@color/widget_fg"
+            android:scaleType="center" />
+        <ImageButton
+            android:id="@+id/w_home"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:src="@drawable/ic_n_home"
+            android:tint="@color/widget_fg"
+            android:scaleType="center" />
+        <ImageButton
+            android:id="@+id/w_voldown"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:src="@drawable/ic_n_voldown"
+            android:tint="@color/widget_fg"
+            android:scaleType="center" />
+        <ImageButton
+            android:id="@+id/w_play"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:src="@drawable/ic_live_playpause"
+            android:tint="@color/widget_fg"
+            android:scaleType="center" />
+        <ImageButton
+            android:id="@+id/w_volup"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:layout_margin="3dp"
+            android:background="@drawable/widget_key"
+            android:src="@drawable/ic_n_volup"
+            android:tint="@color/widget_fg"
+            android:scaleType="center" />
+    </LinearLayout>
+</LinearLayout>

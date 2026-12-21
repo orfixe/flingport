@@ -221,9 +221,9 @@ public class SettingsActivity extends Activity {
         for (int i = 0; i < ids.size(); i++) {
             if (i % 4 == 0) { row = ui.row(); c.addView(row, ui.margins(Ui.lp(-1, -2), 0, i == 0 ? 0 : 10, 0, 0)); }
             final String id = ids.get(i);
-            row.addView(swatch(id, id.equals(cur)), Ui.lpW(1));
+            row.addView(swatch(id, id.equals(cur)), new LinearLayout.LayoutParams(0, ui.dp(46), 1));   // a set height: a plain View takes all it is offered
         }
-        for (int i = ids.size(); i % 4 != 0; i++) row.addView(new View(this), Ui.lpW(1));   // keep the last row on the grid
+        for (int i = ids.size(); i % 4 != 0; i++) row.addView(new View(this), new LinearLayout.LayoutParams(0, ui.dp(46), 1));   // keep the last row on the grid
         TextView name = ui.text(accentName(cur), 14, ui.fgA(0.6f), false);
         name.setGravity(Gravity.CENTER);
         c.addView(name, ui.margins(Ui.lp(-1, -2), 8, 12, 8, 0));
