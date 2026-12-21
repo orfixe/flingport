@@ -782,8 +782,8 @@ final class L {
         e("Скруглённые", "Rounded");
         e("Квадрат", "Square");
         e("Так будут выглядеть кнопки пульта", "How the remote's keys will look");
-        e("Край круга — стрелки, центр — OK, удержание — «Назад». Кнопки возвращаются в Настройках → «Дополнительно».",
-                "The edge of the circle is the arrows, the centre is OK, hold it for Back. The keys come back in Settings → Advanced.");
+        e("Край круга — стрелки, центр — OK, удержание — «Назад». Кнопки возвращаются в Настройках → «Пульт».",
+                "The edge of the circle is the arrows, the centre is OK, hold it for Back. The keys come back in Settings → Remote.");
         e("Плитки приложений ТВ. Удерживайте плитку и тяните, чтобы переставить.", "Tiles of the TV's apps. Hold a tile and drag to move it.");
         e("Тачпад: свайп — стрелки, касание — OK. Мышь: курсор на ТВ, нужна отладка.", "Touchpad: swipe for the arrows, tap for OK. Mouse: a pointer on the TV, needs debugging.");
         e("Кнопки громкости телефона тоже работают.", "The phone's volume keys work too.");
