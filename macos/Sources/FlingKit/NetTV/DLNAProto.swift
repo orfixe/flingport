@@ -18,6 +18,11 @@ public struct DLNARenderer: Codable, Equatable, Sendable {
     public var udn: String = ""
     /// The description it was read from.
     public var location: String = ""
+    /// RenderingControl's own description (SCPD), where its volume's range is written.
+    public var rcDescription: String?
+    /// The top of its volume scale when that isn't 100 (a set that counts 0–30, 0–50, 0–60); nil: 100.
+    public var volumeMax: Int?
+    public var volumeTop: Int { volumeMax ?? 100 }
 
     public init(name: String, maker: String, model: String, avt: String, avtService: String) {
         self.name = name; self.maker = maker; self.model = model; self.avt = avt; self.avtService = avtService
@@ -58,12 +63,15 @@ public enum DLNAProto {
     public static func describe(_ xml: String, url: String) -> DLNARenderer? {
         let baseTag = NetTVProto.xml(xml, "URLBase")
         let base = baseTag.isEmpty ? url : baseTag
-        var avt: (String, String)?, rc: (String, String)?
+        var avt: (String, String)?, rc: (String, String)?, rcSCPD: String?
         for b in blocks(xml, "service") {
             let st = NetTVProto.xml(b, "serviceType"), ctl = NetTVProto.xml(b, "controlURL")
             guard let abs = resolve(ctl, base: base) else { continue }
             if avt == nil, NetTVProto.matches(st, "urn:schemas-upnp-org:service:AVTransport:\\d+") { avt = (abs, st) }
-            if rc == nil, NetTVProto.matches(st, "urn:schemas-upnp-org:service:RenderingControl:\\d+") { rc = (abs, st) }
+            if rc == nil, NetTVProto.matches(st, "urn:schemas-upnp-org:service:RenderingControl:\\d+") {
+                rc = (abs, st)
+                rcSCPD = resolve(NetTVProto.xml(b, "SCPDURL"), base: base)
+            }
         }
         guard let avt else { return nil }
         let friendly = NetTVProto.xml(xml, "friendlyName")
@@ -71,7 +79,7 @@ public enum DLNAProto {
         if model.isEmpty { model = NetTVProto.xml(xml, "modelNumber") }
         var r = DLNARenderer(name: friendly.isEmpty ? "DLNA" : friendly, maker: NetTVProto.xml(xml, "manufacturer"),
                              model: model, avt: avt.0, avtService: avt.1)
-        if let rc { r.rc = rc.0; r.rcService = rc.1 }
+        if let rc { r.rc = rc.0; r.rcService = rc.1; r.rcDescription = rcSCPD }
         r.presentation = NetTVProto.xml(xml, "presentationURL")
         r.udn = NetTVProto.xml(xml, "UDN")
         r.location = url
@@ -83,7 +91,8 @@ public enum DLNAProto {
     public static func ownedBy(_ r: DLNARenderer, ip: String) -> DLNARenderer? {
         guard URL(string: r.avt)?.host == ip else { return nil }
         var out = r
-        if !r.rc.isEmpty, URL(string: r.rc)?.host != ip { out.rc = ""; out.rcService = "" }
+        if !r.rc.isEmpty, URL(string: r.rc)?.host != ip { out.rc = ""; out.rcService = ""; out.rcDescription = nil }
+        if let d = out.rcDescription, URL(string: d)?.host != ip { out.rcDescription = nil }
         return out
     }
 
@@ -210,8 +219,43 @@ public enum DLNAProto {
 
     public static func getVolume(_ r: DLNARenderer) -> (String, String) { rc(r, "GetVolume") }
     public static func getMute(_ r: DLNARenderer) -> (String, String) { rc(r, "GetMute") }
+
+    /// The top of the "Volume" scale in RenderingControl's description (its allowedValueRange); nil
+    /// when it names none or a senseless one. Most sets count to 100; some to 30, 50 or 60.
+    public static func volumeMax(scpd xml: String) -> Int? {
+        for v in blocks(xml, "stateVariable") where NetTVProto.xml(v, "name") == "Volume" {
+            guard let range = blocks(v, "allowedValueRange").first, let top = Int(NetTVProto.xml(range, "maximum")),
+                  (1...1000).contains(top) else { return nil }
+            return top
+        }
+        return nil
+    }
+
+    /// The level in a GetVolume answer on the renderer's own scale; nil: none in it.
+    public static func rawVolume(_ xml: String, _ r: DLNARenderer) -> Int? {
+        let v = NetTVProto.xml(xml, "CurrentVolume")
+        return NetTVProto.matches(v, "\\d{1,4}") ? min(r.volumeTop, Int(v) ?? 0) : nil
+    }
+
+    /// The same as 0–100, as Flingport shows it.
+    public static func percent(_ xml: String, _ r: DLNARenderer) -> Int? {
+        rawVolume(xml, r).map { Int((Double($0) * 100 / Double(r.volumeTop)).rounded()) }
+    }
+
+    /// `level` is 0–100; the renderer gets it on its own scale.
     public static func setVolume(_ r: DLNARenderer, _ level: Int) -> (String, String) {
-        rc(r, "SetVolume", [("DesiredVolume", String(max(0, min(100, level))))])
+        let p = max(0, min(100, level))
+        return setVolume(r, raw: Int((Double(p) * Double(r.volumeTop) / 100).rounded()))
+    }
+
+    public static func setVolume(_ r: DLNARenderer, raw: Int) -> (String, String) {
+        rc(r, "SetVolume", [("DesiredVolume", String(max(0, min(r.volumeTop, raw))))])
+    }
+
+    /// One press of − / +: 2 of 100, and never less than one step of the renderer's own scale.
+    public static func stepped(raw: Int, up: Bool, _ r: DLNARenderer) -> Int {
+        let step = max(1, Int((Double(r.volumeTop) * 0.02).rounded()))
+        return max(0, min(r.volumeTop, raw + (up ? step : -step)))
     }
     public static func setMute(_ r: DLNARenderer, _ on: Bool) -> (String, String) {
         rc(r, "SetMute", [("DesiredMute", on ? "1" : "0")])
