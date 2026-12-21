@@ -12,9 +12,9 @@ public protocol ClimateSecrets: Sendable {
     func delete(_ name: String) throws
 }
 
-/// The login Keychain ("Flingport · Climate" in Keychain Access), as KeychainKodiLogins.
+/// The login Keychain ("FlingPort · Climate" in Keychain Access), as KeychainKodiLogins.
 public struct KeychainClimateSecrets: ClimateSecrets {
-    static let service = "Flingport · Climate"
+    static let service = "FlingPort · Climate"
     public init() {}
 
     private func query(_ name: String) -> [String: Any] {

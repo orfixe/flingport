@@ -490,8 +490,8 @@ enum VolumeText {
 
     static var allowControl: String { ru ? "Разрешить управление…" : "Allow control…" }
     static var allowControlHelp: String {
-        ru ? "Телевизор спросит, можно ли Flingport им управлять; после «Разрешить» его громкость меняется отсюда"
-           : "The TV asks whether Flingport may control it; after Allow its volume is set from here"
+        ru ? "Телевизор спросит, можно ли FlingPort им управлять; после «Разрешить» его громкость меняется отсюда"
+           : "The TV asks whether FlingPort may control it; after Allow its volume is set from here"
     }
     static var pressAllow: String { ru ? "Нажмите «Разрешить» на телевизоре" : "Press Allow on the TV" }
 

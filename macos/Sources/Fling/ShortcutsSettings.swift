@@ -59,7 +59,7 @@ struct ShortcutsSettings: View {
                     Button(tr("Allow…")) { ShortcutAccess.request() }
                 }
             } else if mediaKeys.enabled && !mediaKeys.active {
-                Text(tr("macOS did not let Flingport take the keys. Switch the setting off and on again."))
+                Text(tr("macOS did not let FlingPort take the keys. Switch the setting off and on again."))
                     .font(.system(size: 11)).foregroundStyle(.orange)
             }
         }

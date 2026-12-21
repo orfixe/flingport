@@ -4,12 +4,12 @@
 import Foundation
 import Security
 
-/// Port (macOS guard): Flingport's check of itself at every start.
+/// Port (macOS guard): FlingPort's check of itself at every start.
 ///
 /// 1. The code signature of the whole bundle (Security framework, strict): any changed,
 ///    added or removed file in `Flingport.app` breaks it.
 /// 2. Who signed it: this Mac's own "Fling Local" identity or ad-hoc (`codesign -s -`).
-///    Anything else is not how Flingport is installed.
+///    Anything else is not how FlingPort is installed.
 /// 3. `Contents/Resources/install-receipt.plist`, written by `macos/install.sh` after the
 ///    download matched the signed `SHA256SUMS.txt` (and sealed by the signature): it says
 ///    the install was verified, and which release it was.
@@ -23,7 +23,7 @@ import Security
 public enum SelfCheck {
     public static let receiptName = "install-receipt.plist"
     /// The first is what install.sh and build.sh look for; the second, what the docs called it since the rename.
-    public static let localIdentities: Set<String> = ["Fling Local", "Flingport Local"]
+    public static let localIdentities: Set<String> = ["Fling Local", "FlingPort Local"]
 
     public struct Receipt: Codable, Equatable {
         public let verified: Bool

@@ -4,7 +4,7 @@
 import AppKit
 import FlingKit
 
-/// Port: the Flingport logo in the menu bar: a TV and the dots thrown into it, the last one through a gap
+/// Port: the FlingPort logo in the menu bar: a TV and the dots thrown into it, the last one through a gap
 /// in its frame. Drawn for 18 points (the PC's logo, desktop/fling_app.py `logo_pixmap`, blurs at this
 /// size), in one colour as menu-bar icons are. The dot in the TV tells the state: green while the chosen
 /// TV answers (and while casting), red when it doesn't. The logo is dimmed until the TV has answered once.
@@ -57,7 +57,7 @@ enum MenuBarLogo {
         }
         // one colour: macOS tints it for light / dark bars; the coloured dots need it off
         img.isTemplate = look == .normal || look == .unchecked
-        img.accessibilityDescription = "Flingport"
+        img.accessibilityDescription = "FlingPort"
         return img
     }
 

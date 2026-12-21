@@ -8,7 +8,7 @@ import Foundation
 /// routes keys, typing, apps, casting, power and the volume here when such a TV is selected.
 ///
 /// An address where an Android TV remote answers (port 6466) is never taken: such a TV keeps
-/// Flingport's normal remote even when it also speaks one of these protocols.
+/// FlingPort's normal remote even when it also speaks one of these protocols.
 @MainActor
 public final class NetTVHub {
     public enum State: Equatable, Sendable { case off, connecting, waiting, ready, denied, error }
@@ -834,7 +834,7 @@ public enum NetTVText {
     public static let noApps = "This TV has no app list over the network — open the app with its remote."
     public static let noLinks = "This TV doesn't open links."
     public static let noWake = "This TV can't be turned on over the network."
-    public static let noMAC = "Flingport doesn't know the TV's MAC address yet — turn the TV on once with its remote so Flingport can remember it."
+    public static let noMAC = "FlingPort doesn't know the TV's MAC address yet — turn the TV on once with its remote so FlingPort can remember it."
     public static let notAnIP = "That doesn't look like an IP address (e.g. 192.168.1.50)."
     public static let noSuchTVAddress = "No TV has an address like that (e.g. 192.168.1.50)."
     public static let ownAddress = "That is this Mac's own address, not the TV's. The TV's IP is on the TV: Settings → Network."

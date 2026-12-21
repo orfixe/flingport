@@ -6,7 +6,7 @@ import Testing
 @testable import FlingKit
 
 /// Port: one rule for the volume everywhere (`AppState+MainVolume`): the TV behind the box that
-/// Flingport reaches over the network, in percent, never the box. Requests are caught.
+/// FlingPort reaches over the network, in percent, never the box. Requests are caught.
 @MainActor
 @Suite struct MainVolumeTests {
     private let box = DeviceInfo(ip: "192.0.2.9", name: "Demo Box", model: "")

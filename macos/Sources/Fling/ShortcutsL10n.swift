@@ -26,10 +26,10 @@ enum ShortcutsRU {
                 "Уходят на выбранный ТВ. Без ТВ или с ⌘ ⌥ ⌃ ⇧ — работают на Маке.",
             "Needs Accessibility access to take the keys from the Mac.": "Чтобы забирать клавиши у Мака, нужен «Универсальный доступ».",
             "Allow…": "Разрешить…",
-            "macOS did not let Flingport take the keys. Switch the setting off and on again.":
-                "macOS не дала Flingport забрать клавиши. Выключите и снова включите настройку.",
+            "macOS did not let FlingPort take the keys. Switch the setting off and on again.":
+                "macOS не дала FlingPort забрать клавиши. Выключите и снова включите настройку.",
             "Find devices": "Найти устройства",
-            "Flingport: cast the current tab": "Flingport: отправить текущую вкладку",
+            "FlingPort: cast the current tab": "FlingPort: отправить текущую вкладку",
             "macOS: screenshot": "macOS: снимок экрана",
             "macOS: Spotlight": "macOS: Spotlight",
             "macOS: input source": "macOS: смена раскладки",

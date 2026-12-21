@@ -6,7 +6,7 @@ import SwiftUI
 import WidgetKit
 
 /// The Mac's desktop remotes: real WidgetKit widgets. They run in a sandbox of their own and only
-/// talk to Flingport on this Mac (DeskRemote.swift), which talks to the TV. macos/build.sh builds it.
+/// talk to FlingPort on this Mac (DeskRemote.swift), which talks to the TV. macos/build.sh builds it.
 enum Link {
     private static var d: UserDefaults { .standard }
 
@@ -89,7 +89,7 @@ struct RemoteKey: AppIntent {
 
 struct Entry: TimelineEntry {
     let date: Date
-    /// nil: Flingport isn't running.
+    /// nil: FlingPort isn't running.
     let state: DeskRemote?
     var line = ""
     /// The line is a press, "On" / "Off" or why a key didn't go: the small widget shows only these.

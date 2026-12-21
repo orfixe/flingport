@@ -7,7 +7,7 @@ import Network
 import WebKit
 
 /// The files one widget's page can load, by their path in its private origin: /index.html,
-/// /runtime/…, /vendor/… (Flingport's shared runtime) and /modules/<name>/… (the module).
+/// /runtime/…, /vendor/… (FlingPort's shared runtime) and /modules/<name>/… (the module).
 /// Requests are looked up here; a path from a page never becomes a path on disk.
 public struct WidgetFiles: Sendable {
     enum Source: Sendable { case disk(URL), memory(Data) }
@@ -307,7 +307,7 @@ public final class WidgetRunner: ObservableObject {
         public static let crashed = "The widget stopped working."
         public static let hung = "The widget doesn't respond."
         public static let broken = "The widget couldn't be opened."
-        public static let noRuntime = "This Flingport was installed without its widget files. Install it again from the app's zip file."
+        public static let noRuntime = "This FlingPort was installed without its widget files. Install it again from the app's zip file."
     }
 
     @Published public private(set) var phase: Phase = .off

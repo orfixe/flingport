@@ -3,7 +3,7 @@
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import Foundation
 
-/// Extra calls for widgets from another part of Flingport: "climate.get", "climate.set" and
+/// Extra calls for widgets from another part of FlingPort: "climate.get", "climate.set" and
 /// "climate.setup" go to the provider registered for "climate" (WidgetCenter.register). The
 /// bridge has already checked the widget's permission when it calls the provider.
 @MainActor
@@ -62,7 +62,7 @@ public final class WidgetBridge {
         "wifi.networks": .permission(.wifi), "wifi.card": .permission(.wifi), "wifi.forget": .permission(.wifi),
     ]
 
-    /// Port: is this installed widget Flingport's own Wi-Fi module, file for file as bundled? Set by
+    /// Port: is this installed widget FlingPort's own Wi-Fi module, file for file as bundled? Set by
     /// the app (WidgetGlue); without it no widget reaches "wifi", whatever it was allowed.
     public static var ownWiFiModule: @MainActor (InstalledWidget) -> Bool = { _ in false }
 

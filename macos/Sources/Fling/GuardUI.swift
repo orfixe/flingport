@@ -15,7 +15,7 @@ enum GuardBootstrap {
         let g = ProcessGuard.shared
         g.mode = check.mode
         let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
-        g.log.info("Flingport \(version) started: mode=\(check.mode.rawValue) signer=\(check.signer) " +
+        g.log.info("FlingPort \(version) started: mode=\(check.mode.rawValue) signer=\(check.signer) " +
                    "hardenedRuntime=\(check.hardenedRuntime) receipt=" +
                    (check.receipt.map { "verified=\($0.verified) version=\($0.version ?? "?")" } ?? "none"))
         if check.tampered {
@@ -34,8 +34,8 @@ enum GuardBootstrap {
     @MainActor private static func showTampered(_ problems: [String]) {
         let a = NSAlert()
         a.alertStyle = .critical
-        a.messageText = tr("Flingport has been changed")
-        a.informativeText = String(format: tr("Flingport is not the copy that was installed: %@.\n\nReinstall it with the install script (see SECURITY.md). Flingport will now quit."),
+        a.messageText = tr("FlingPort has been changed")
+        a.informativeText = String(format: tr("FlingPort is not the copy that was installed: %@.\n\nReinstall it with the install script (see SECURITY.md). FlingPort will now quit."),
                                    problems.map { tr($0) }.joined(separator: "; "))
         a.addButton(withTitle: tr("Quit"))
         NSApp.activate(ignoringOtherApps: true)
@@ -43,7 +43,7 @@ enum GuardBootstrap {
     }
 }
 
-/// "Allow Flingport to run …?" — asked once per program and version, from whatever
+/// "Allow FlingPort to run …?" — asked once per program and version, from whatever
 /// thread is about to start it.
 enum GuardPrompt {
     static func ask(_ request: ExecutablePolicy.TrustRequest) -> Bool {
@@ -57,10 +57,10 @@ enum GuardPrompt {
         let name = r.displayName
         if r.isChange {
             a.messageText = String(format: tr("“%@” has changed. Allow the new version?"), name)
-            a.informativeText = tr("Flingport remembers the exact contents of the programs you allowed. This one is different now — normal after an update (brew upgrade, uv tool upgrade). Allow it only if you updated it yourself.")
+            a.informativeText = tr("FlingPort remembers the exact contents of the programs you allowed. This one is different now — normal after an update (brew upgrade, uv tool upgrade). Allow it only if you updated it yourself.")
         } else {
-            a.messageText = String(format: tr("Allow Flingport to run “%@”?"), name)
-            a.informativeText = tr("This program is not signed by Apple or a known developer, so Flingport checks it by its exact contents. Allow it only if you installed it yourself (for example with Homebrew or uv).")
+            a.messageText = String(format: tr("Allow FlingPort to run “%@”?"), name)
+            a.informativeText = tr("This program is not signed by Apple or a known developer, so FlingPort checks it by its exact contents. Allow it only if you installed it yourself (for example with Homebrew or uv).")
         }
         let files = r.items.map { item -> String in
             let kind = item.kind == .script ? tr("script") : item.kind == .interpreter ? tr("interpreter") : tr("program")
@@ -88,16 +88,16 @@ enum GuardAlerts {
             key = "refused:\(exe)"
             // you just answered "Don't Allow" yourself: no second dialog
             if reason == ProcessGuard.declinedReason || reason == ProcessGuard.busyReason { return }
-            a.messageText = tr("Flingport stopped a program")
-            a.informativeText = String(format: tr("Flingport did not start %@: %@."), exe, tr(reason))
+            a.messageText = tr("FlingPort stopped a program")
+            a.informativeText = String(format: tr("FlingPort did not start %@: %@."), exe, tr(reason))
         case .stopped(_, let exe, let reason):
             key = "stopped:\(exe)"
-            a.messageText = tr("Flingport stopped a program")
+            a.messageText = tr("FlingPort stopped a program")
             switch reason {
             case .cpu:
                 a.informativeText = String(format: tr("%@ kept more than 30%% of the processor busy for 90 seconds."), exe)
             case .unchecked(let why):
-                a.informativeText = String(format: tr("%@ was started by one of Flingport's programs and did not pass the check: %@."), exe, tr(why))
+                a.informativeText = String(format: tr("%@ was started by one of FlingPort's programs and did not pass the check: %@."), exe, tr(why))
             }
         }
         guard shown.insert(key).inserted else { return }
@@ -110,28 +110,28 @@ enum GuardAlerts {
 /// Russian for the guard's phrases (looked up by `tr()` after its own table).
 enum GuardL10n {
     static let ru: [String: String] = [
-        "Flingport has been changed": "Flingport изменён",
-        "Flingport is not the copy that was installed: %@.\n\nReinstall it with the install script (see SECURITY.md). Flingport will now quit.":
-            "Flingport — не та копия, что была установлена: %@.\n\nПереустановите его установочным скриптом (см. SECURITY.md). Сейчас Flingport закроется.",
+        "FlingPort has been changed": "FlingPort изменён",
+        "FlingPort is not the copy that was installed: %@.\n\nReinstall it with the install script (see SECURITY.md). FlingPort will now quit.":
+            "FlingPort — не та копия, что была установлена: %@.\n\nПереустановите его установочным скриптом (см. SECURITY.md). Сейчас FlingPort закроется.",
         "Quit": "Выйти",
         "“%@” has changed. Allow the new version?": "«%@» изменился. Разрешить новую версию?",
-        "Flingport remembers the exact contents of the programs you allowed. This one is different now — normal after an update (brew upgrade, uv tool upgrade). Allow it only if you updated it yourself.":
-            "Flingport запоминает точное содержимое разрешённых программ. Эта теперь другая — так бывает после обновления (brew upgrade, uv tool upgrade). Разрешайте, только если обновляли её сами.",
-        "Allow Flingport to run “%@”?": "Разрешить Flingport запускать «%@»?",
-        "This program is not signed by Apple or a known developer, so Flingport checks it by its exact contents. Allow it only if you installed it yourself (for example with Homebrew or uv).":
-            "Эта программа не подписана Apple или известным разработчиком, поэтому Flingport проверяет её по точному содержимому. Разрешайте, только если устанавливали её сами (например, через Homebrew или uv).",
+        "FlingPort remembers the exact contents of the programs you allowed. This one is different now — normal after an update (brew upgrade, uv tool upgrade). Allow it only if you updated it yourself.":
+            "FlingPort запоминает точное содержимое разрешённых программ. Эта теперь другая — так бывает после обновления (brew upgrade, uv tool upgrade). Разрешайте, только если обновляли её сами.",
+        "Allow FlingPort to run “%@”?": "Разрешить FlingPort запускать «%@»?",
+        "This program is not signed by Apple or a known developer, so FlingPort checks it by its exact contents. Allow it only if you installed it yourself (for example with Homebrew or uv).":
+            "Эта программа не подписана Apple или известным разработчиком, поэтому FlingPort проверяет её по точному содержимому. Разрешайте, только если устанавливали её сами (например, через Homebrew или uv).",
         "script": "скрипт",
         "interpreter": "интерпретатор",
         "program": "программа",
         "changed": "изменён",
         "Allow": "Разрешить",
         "Don't Allow": "Не разрешать",
-        "Flingport stopped a program": "Flingport остановил программу",
-        "Flingport did not start %@: %@.": "Flingport не запустил %@: %@.",
+        "FlingPort stopped a program": "FlingPort остановил программу",
+        "FlingPort did not start %@: %@.": "FlingPort не запустил %@: %@.",
         "%@ kept more than 30%% of the processor busy for 90 seconds.":
             "%@ занимал больше 30%% процессора 90 секунд подряд.",
-        "%@ was started by one of Flingport's programs and did not pass the check: %@.":
-            "%@ запущен одной из программ Flingport и не прошёл проверку: %@.",
+        "%@ was started by one of FlingPort's programs and did not pass the check: %@.":
+            "%@ запущен одной из программ FlingPort и не прошёл проверку: %@.",
         "Details: ~/Library/Logs/Fling Port/guard.log": "Подробности: ~/Library/Logs/Fling Port/guard.log",
         // reasons (FlingKit: ExecutablePolicy.Reason, SelfCheck.Problem)
         "it is not given by its full path": "путь к ней указан не полностью",
@@ -139,7 +139,7 @@ enum GuardL10n {
         "it is not an executable file": "это не исполняемый файл",
         "it is neither a program nor a script": "это не программа и не скрипт",
         "an unsigned program in a temporary folder": "неподписанная программа во временной папке",
-        "the script names no interpreter Flingport can check": "скрипт ссылается на интерпретатор, который Flingport не может проверить",
+        "the script names no interpreter FlingPort can check": "скрипт ссылается на интерпретатор, который FlingPort не может проверить",
         "the script's interpreter is itself a script": "интерпретатор скрипта — сам скрипт",
         "you did not allow it": "вы её не разрешили",
         "another question about a program is still open": "ещё открыт другой вопрос о программе",

@@ -87,7 +87,7 @@ struct ContextMenuBuilder {
         }
 
         menu.addItem(LanguageMenu.item())   // port: As the system / English / Русский
-        menu.addItem(action("Quit Flingport", key: "q", modifiers: [.command]) {
+        menu.addItem(action("Quit FlingPort", key: "q", modifiers: [.command]) {
             NSApp.terminate(nil)
         })
         return menu

@@ -6,7 +6,7 @@ import Foundation
 @testable import FlingKit
 
 /// Port: the TV or receiver behind a box over its own network remote (`BehindBox`,
-/// `BehindBoxVolume`): a box on a Samsung, a box on a TV Flingport doesn't know, a receiver over
+/// `BehindBoxVolume`): a box on a Samsung, a box on a TV FlingPort doesn't know, a receiver over
 /// UPnP. Nothing here reaches the network: the requests are caught.
 struct BehindBoxTests {
 

@@ -115,10 +115,10 @@ public enum YouTubeLounge {
         return token
     }
 
-    /// The bind that opens a session as a remote (casttube's BIND_DATA, named Flingport).
+    /// The bind that opens a session as a remote (casttube's BIND_DATA, named FlingPort).
     public static func bindRequest(token: String, remoteID: String) -> URLRequest {
         post("\(base)/bc/bind?RID=1&VER=8&CVER=1",
-             form: [("device", "REMOTE_CONTROL"), ("id", remoteID), ("name", "Flingport"),
+             form: [("device", "REMOTE_CONTROL"), ("id", remoteID), ("name", "FlingPort"),
                     ("mdx-version", "3"), ("pairing_type", "cast"), ("app", "android-phone-13.14.55")],
              token: token)
     }

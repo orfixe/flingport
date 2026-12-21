@@ -65,7 +65,7 @@ public struct DeskRemote: Equatable, Sendable {
         return o
     }
 
-    /// nil when it isn't Flingport that answered.
+    /// nil when it isn't FlingPort that answered.
     public static func parse(_ data: Data) -> DeskRemote? {
         guard let o = try? JSONSerialization.jsonObject(with: data) as? [String: Any], o["app"] as? String == "fling",
               o["muted"] != nil else { return nil }
@@ -137,7 +137,7 @@ public struct DeskRemote: Equatable, Sendable {
 
         public func text(russian ru: Bool) -> String {
             switch self {
-            case .closed: return ru ? "Откройте Flingport" : "Open Flingport"
+            case .closed: return ru ? "Откройте FlingPort" : "Open FlingPort"
             case .noTV: return ru ? "Выберите ТВ в приложении" : "Choose a TV in the app"
             case .notPaired: return ru ? "Свяжите ТВ в приложении" : "Pair the TV in the app"
             case .noNetwork: return ru ? "Нет Wi-Fi" : "No Wi-Fi"

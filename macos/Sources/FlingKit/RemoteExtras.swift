@@ -129,7 +129,7 @@ public enum FavoriteApps {
 
     public static var defaults: [FavoriteApp] { TVApp.catalog.map(FavoriteApp.init) }
 
-    /// Port (the same rule as the PC and Android): no default tiles. Flingport makes a tile only
+    /// Port (the same rule as the PC and Android): no default tiles. FlingPort makes a tile only
     /// for an app the TV itself named — in its own list (`installed`: ADB, Fling Agent), or, with
     /// the remote only, seen open on it (`seen`) and openable by the remote's link. Until then only
     /// "+". A saved tile goes only on an exact "no": a whole package list (at least

@@ -5,7 +5,7 @@ import AppKit
 import SwiftUI
 
 /// Port: the panel's language row — "Language" with English | Русский beside it, the language
-/// in use selected. Picking the other one relaunches Flingport in it (as Settings → Language).
+/// in use selected. Picking the other one relaunches FlingPort in it (as Settings → Language).
 struct LanguageRow: View {
     var body: some View {
         HStack(spacing: 8) {
@@ -21,7 +21,7 @@ struct LanguageRow: View {
             .labelsHidden()
             .fixedSize()
             .controlSize(.small)
-            .help(tr("Restarts Flingport"))
+            .help(tr("Restarts FlingPort"))
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 2)

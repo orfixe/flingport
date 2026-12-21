@@ -132,14 +132,14 @@ enum PinnedRemote {
         let w = NSPanel(contentRect: NSRect(x: 0, y: 0, width: 320, height: 520),
                         styleMask: [.titled, .closable, .resizable, .utilityWindow, .nonactivatingPanel],
                         backing: .buffered, defer: false)
-        w.title = tr("Flingport — remote")
+        w.title = tr("FlingPort — remote")
         w.isReleasedWhenClosed = false
         w.hidesOnDeactivate = false
         w.becomesKeyOnlyIfNeeded = true
         w.contentViewController = NSHostingController(rootView: PinnedRemoteView(state: state))
         w.minSize = NSSize(width: 260, height: 300)
-        if !w.setFrameUsingName("FlingportPinnedRemote") { w.center() }
-        w.setFrameAutosaveName("FlingportPinnedRemote")
+        if !w.setFrameUsingName("FlingPortPinnedRemote") { w.center() }
+        w.setFrameAutosaveName("FlingPortPinnedRemote")
         setOnTop(UserDefaults.standard.bool(forKey: topKey), w)
         window = w
         UserDefaults.standard.set(true, forKey: onKey)

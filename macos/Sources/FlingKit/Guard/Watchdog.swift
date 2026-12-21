@@ -13,7 +13,7 @@ public struct ProcessKey: Hashable, Sendable {
 
 /// The CPU rule, without timers or processes (so it can be tested): a process that keeps
 /// more than `threshold` of the whole machine (all cores) busy for `window` seconds
-/// is to be stopped. Flingport's own pid is never returned.
+/// is to be stopped. FlingPort's own pid is never returned.
 public struct CPUWatchdogLogic {
     public let threshold: Double
     public let window: TimeInterval
@@ -62,7 +62,7 @@ public struct CPUWatchdogLogic {
     }
 }
 
-/// libproc: Flingport's process tree, paths and CPU times.
+/// libproc: FlingPort's process tree, paths and CPU times.
 public enum ProcessTree {
     public struct Node: Sendable { public let key: ProcessKey; public let parent: Int32 }
 
@@ -124,11 +124,11 @@ public enum ProcessTree {
     }
 }
 
-/// Port (macOS guard): every 5 s looks at all processes below Flingport —
-/// - stops one that the rules refuse (programs started *by* Flingport's programs, which no
+/// Port (macOS guard): every 5 s looks at all processes below FlingPort —
+/// - stops one that the rules refuse (programs started *by* FlingPort's programs, which no
 ///   launch check saw), unless it descends from a launch with `trustDescendants`;
 /// - stops one that keeps more than 30 % of the machine busy for 90 s.
-/// In report-only mode both are only logged. Flingport itself is never stopped.
+/// In report-only mode both are only logged. FlingPort itself is never stopped.
 public final class GuardWatchdog: @unchecked Sendable {
     public let processGuard: ProcessGuard
     public let interval: TimeInterval
@@ -188,7 +188,7 @@ public final class GuardWatchdog: @unchecked Sendable {
             case .allowed: continue
             }
             if enforce {
-                processGuard.log.alert("stopped pid \(n.key.pid) \(path): started by a program of Flingport, \(why)")
+                processGuard.log.alert("stopped pid \(n.key.pid) \(path): started by a program of FlingPort, \(why)")
                 terminate(n.key)
                 processGuard.onEvent?(.stopped(pid: n.key.pid, executable: path, reason: .unchecked(why)))
             } else {

@@ -6,11 +6,11 @@ import Network
 
 /// A second try for a page's `fetch` that WebKit refused. Some servers (NASA's) answer any https
 /// page but not one of a custom scheme, and WebKit can't give the page an https origin as on the PC
-/// and Android. So Flingport asks with such an origin, and the page gets the answer only if the
+/// and Android. So FlingPort asks with such an origin, and the page gets the answer only if the
 /// server lets that origin read it: the rule a browser applies. Plain GETs to approved hosts, through
 /// the widget's own proxy, without cookies.
 enum WidgetFetch {
-    static let path = "flingport-fetch", mark = "X-Flingport-Fetch"
+    static let path = "flingport-fetch", mark = "X-FlingPort-Fetch"
     static let maxBody = 8 * 1024 * 1024
 
     static func origin(_ key: String) -> String { "https://\(key).invalid" }

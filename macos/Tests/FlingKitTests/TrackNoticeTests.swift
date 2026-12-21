@@ -35,7 +35,7 @@ import Testing
     @Test func test_a_tab_about_something_else_lends_nothing() {
         let tab = TabRef(url: "https://www.youtube.com/watch?v=demo123", title: "Another clip - YouTube", browser: .chrome)
         let n = TrackNotice.make(title: "Demo video", adb: nil, appName: nil, appIcon: nil, tab: tab)
-        #expect(n.picture == nil && n.detail.isEmpty)           // macOS shows Flingport's icon; text "Now on TV"
+        #expect(n.picture == nil && n.detail.isEmpty)           // macOS shows FlingPort's icon; text "Now on TV"
     }
 
     @Test func test_channel_named_as_the_app_is_said_once() {

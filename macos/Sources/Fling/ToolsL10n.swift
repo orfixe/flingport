@@ -8,12 +8,12 @@
 enum ToolsRU {
     static let exact: [String: String] = [
         // window, tools tab
-        "Flingport — tools": "Flingport — инструменты",
+        "FlingPort — tools": "FlingPort — инструменты",
         "Tools & Catalog…": "Инструменты и каталог…",
         "Tools": "Инструменты",
         "Catalog": "Каталог",
-        "Programs Flingport uses for casting, ADB and the TV screen. If they're already on this Mac, Flingport finds them; if not, it can install them with Homebrew (catt with uv).":
-            "Программы, которыми Flingport транслирует, работает с ADB и показывает экран ТВ. Если они уже есть на Mac, Flingport их найдёт; если нет — установит через Homebrew (catt — через uv).",
+        "Programs FlingPort uses for casting, ADB and the TV screen. If they're already on this Mac, FlingPort finds them; if not, it can install them with Homebrew (catt with uv).":
+            "Программы, которыми FlingPort транслирует, работает с ADB и показывает экран ТВ. Если они уже есть на Mac, FlingPort их найдёт; если нет — установит через Homebrew (catt — через uv).",
         "Homebrew: {path}": "Homebrew: {path}",
         "Homebrew isn't installed.": "Homebrew не установлен.",
         "How to install Homebrew": "Как установить Homebrew",
@@ -23,8 +23,8 @@ enum ToolsRU {
         "Sending videos and links to the TV over Cast.": "Отправка видео и ссылок на ТВ по Cast.",
         "ADB: what's playing on the TV, screenshots, installing APKs and the ADB console.":
             "ADB: что играет на ТВ, снимки экрана, установка APK и ADB-консоль.",
-        "The TV screen in a Flingport window and the computer's mouse on the TV (LIVE).":
-            "Экран ТВ в окне Flingport и мышь компьютера на ТВ (LIVE).",
+        "The TV screen in a FlingPort window and the computer's mouse on the TV (LIVE).":
+            "Экран ТВ в окне FlingPort и мышь компьютера на ТВ (LIVE).",
         "Install uv (https://docs.astral.sh/uv/), then run in Terminal: uv tool install catt":
             "Установите uv (https://docs.astral.sh/uv/), затем выполните в Терминале: uv tool install catt",
         "Download “SDK Platform-Tools for Mac” from Google, unzip it and put the platform-tools folder in your home folder, or install Homebrew (https://brew.sh) and press Install here.":
@@ -55,8 +55,8 @@ enum ToolsRU {
         "Licence": "Лицензия",
         "Project website": "Сайт проекта",
         // catalog tab
-        "Extra modules, from official sources only. Before installing, Flingport checks every file against the publisher's checksum or signed catalogue, and for TV apps also the developer's signing key.":
-            "Дополнительные модули — только из официальных источников. Перед установкой Flingport сверяет каждый файл с контрольной суммой издателя или его подписанным каталогом, а у приложений для ТВ проверяет ещё и ключ разработчика.",
+        "Extra modules, from official sources only. Before installing, FlingPort checks every file against the publisher's checksum or signed catalogue, and for TV apps also the developer's signing key.":
+            "Дополнительные модули — только из официальных источников. Перед установкой FlingPort сверяет каждый файл с контрольной суммой издателя или его подписанным каталогом, а у приложений для ТВ проверяет ещё и ключ разработчика.",
         "TV apps": "Приложения для ТВ",
         "Refresh": "Обновить",
         "Uninstall": "Удалить",
@@ -70,8 +70,8 @@ enum ToolsRU {
         "MB": "МБ",
         "Source:": "Источник:",
         "Couldn't check the version: ": "Не удалось узнать версию: ",
-        "No TV chosen — TV apps can be installed once Flingport finds a TV.":
-            "Телевизор не выбран — приложения для ТВ можно будет установить, когда Flingport найдёт телевизор.",
+        "No TV chosen — TV apps can be installed once FlingPort finds a TV.":
+            "Телевизор не выбран — приложения для ТВ можно будет установить, когда FlingPort найдёт телевизор.",
         "{name}: ADB isn't connected. TV apps are installed over ADB.":
             "{name}: ADB не подключён. Приложения на ТВ устанавливаются через ADB.",
         "{name}: checking ADB…": "{name}: проверяю ADB…",
@@ -110,8 +110,8 @@ enum ToolsRU {
             "Передача файлов между ТВ, телефоном и компьютером по Wi-Fi, без интернета.",
         "Your own private network: reach the TV from your phone and computer even away from home. After installing, open it on the TV and sign in.":
             "Своя защищённая сеть: ТВ виден с телефона и компьютера даже вне дома. После установки откройте его на ТВ и войдите в аккаунт.",
-        "A file manager: open what Flingport copied to the TV's Download folder.":
-            "Файловый менеджер: открыть то, что Flingport скопировал на ТВ в папку Download.",
+        "A file manager: open what FlingPort copied to the TV's Download folder.":
+            "Файловый менеджер: открыть то, что FlingPort скопировал на ТВ в папку Download.",
         "A store of free apps: other open-source programs and their updates.":
             "Магазин свободных приложений: остальные программы с открытым кодом и их обновления.",
         // errors (FlingKit: CatalogText, CatalogInstaller)

@@ -18,7 +18,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     private var asked = false
 
     func post(_ body: String) {
-        post(title: "Flingport", body: body, picture: nil)
+        post(title: "FlingPort", body: body, picture: nil)
     }
 
     /// Port (as on the PC): the "new video on the TV" notice — the video's name as the title,
@@ -29,7 +29,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     }
 
     private func post(title: String, body: String, picture: TrackNotice.Picture?) {
-        guard let center else { NSLog("Flingport: %@ — %@", title, body); return }
+        guard let center else { NSLog("FlingPort: %@ — %@", title, body); return }
         center.delegate = self
         let send: () -> Void = {
             Task { @MainActor in
@@ -51,7 +51,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
     /// A copy the notification may keep (the system moves an attachment's file into its own
     /// store): the cover fetched (a few seconds at most, else no picture), or the icon file copied.
     private static func attachmentFile(_ picture: TrackNotice.Picture) async -> URL? {
-        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("FlingportNotice", isDirectory: true)
+        let dir = FileManager.default.temporaryDirectory.appendingPathComponent("FlingPortNotice", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         switch picture {
         case .cover(let url):
@@ -72,7 +72,7 @@ final class Notifier: NSObject, UNUserNotificationCenterDelegate {
         }
     }
 
-    /// Flingport is a menu-bar app, always "active": show banners anyway.
+    /// FlingPort is a menu-bar app, always "active": show banners anyway.
     nonisolated func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
                                             withCompletionHandler done: @escaping (UNNotificationPresentationOptions) -> Void) {
         done([.banner, .list])
