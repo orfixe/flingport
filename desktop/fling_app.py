@@ -11098,6 +11098,9 @@ class Panel(QWidget):
             for b in self.modes.findChildren(KeyButton):
                 if not isinstance(b.parent(), DPadRing):
                     b.set_scale(k)
+            for b in self.modes.findChildren(KeyPill):          # the word keys beside them: as tall
+                if b.property("baseH"):
+                    b.setFixedHeight(round(b.property("baseH") * k))
             for ring in self.modes.findChildren(DPadRing):
                 ring.set_scale(LY.ring_scale(lay))
         self.modes.pin(lay["pad"])
