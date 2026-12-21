@@ -416,6 +416,26 @@ def catt_scan() -> list[dict]:
             devs.append({"ip": ip, "name": " - ".join(parts[1:-1]), "model": parts[-1]})
     return devs
 
+def cast_asks_direct() -> None:
+    """pychromecast asks a TV who it is over HTTP with urlopen, which goes through the system's proxy: that
+    proxy can't reach the home network, and Cast said "the TV doesn't answer". Straight to the TV
+    instead (a private name: if a later version lacks it, it asks as before)."""
+    import urllib.error
+    import urllib.request
+    from pychromecast import dial
+    if getattr(dial, "_urlopen", None) is None or getattr(dial, "_fling_direct", False):
+        return
+
+    def direct(url, timeout, context=None):
+        try:
+            return SV.NT.lan_open(url, timeout)
+        except urllib.error.HTTPError as e:
+            if e.code != 403:
+                raise
+            return SV.NT.lan_open(urllib.request.Request(url, headers={"Host": ""}), timeout)   # as the library does
+    dial._urlopen, dial._fling_direct = direct, True
+
+
 def cast_scan(known: frozenset = frozenset(), limit: float = 5.0, emit=None, stop=None) -> list[dict]:
     """The list catt_scan() gives, found inside this process (pychromecast — what catt uses):
     no `catt scan` process (in the setup build a whole second Fling.exe), and no fixed wait.
@@ -427,6 +447,7 @@ def cast_scan(known: frozenset = frozenset(), limit: float = 5.0, emit=None, sto
     import pychromecast
     import zeroconf
     from pychromecast.discovery import CastBrowser, SimpleCastListener
+    cast_asks_direct()
     last = [time.monotonic()]
     stop = stop or threading.Event()
 
@@ -564,6 +585,7 @@ class CastLink:
     def _connect(self, ip):
         import pychromecast
         from pychromecast.discovery import get_device_info
+        cast_asks_direct()
         dev = get_device_info(ip, timeout=8)         # 4 s by HTTPS, 4 s by HTTP
         if not dev:
             raise CattError("Телевизор не ответил. Убедитесь, что он включён, и попробуйте снова.")
