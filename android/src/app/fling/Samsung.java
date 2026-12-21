@@ -184,6 +184,18 @@ final class Samsung {
     private long openedAt, connectedAt, lastTry = -60_000, nextTry, keptAt = -60_000, usedAt, askedAt = -ASK_AGAIN_MS;
     private int fails;
     private boolean refused;                     // "Allow?" denied or unanswered: no new link until a key asks
+    /** "Ask again": a link still waiting for "Allow?" makes way for a new one, so that the TV asks anew. */
+    void ask(String h) {
+        io.execute(() -> {
+            usedAt = now();
+            refused = false;
+            if (ready(h)) { l.onSamsung("ready", ""); return; }
+            if (linked(h)) closeNow();
+            nextTry = 0;
+            openIfNeeded(h, true);
+        });
+    }
+
     private java.util.concurrent.ScheduledFuture<?> retry, pinger;
     private final java.util.ArrayDeque<Object[]> held = new java.util.ArrayDeque<>();   // {message, elapsedRealtime}
 
