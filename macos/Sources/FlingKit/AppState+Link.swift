@@ -119,8 +119,11 @@ extension AppState {
     /// Nothing shows on the TV, and nothing on the panel when it still refuses.
     func tryDroppedPairing(_ host: String) {
         guard let atv, !tvPaired, tvPairing == .idle, !isSamsungSelected, !isNetTVSelected,
-              quietTries[host, default: 0] < Self.maxQuietTries, atv.store.hasDroppedMark(host) else { return }
+              quietTries[host, default: 0] < Self.maxQuietTries, !quietTrying.contains(host),
+              atv.store.hasDroppedMark(host) else { return }
+        quietTrying.insert(host)
         Task { [weak self] in
+            defer { self?.quietTrying.remove(host) }
             guard await atv.mayTry(host: host), let self, self.selectedDevice?.ip == host,
                   self.tvPairing == .idle, self.quietTries[host, default: 0] < Self.maxQuietTries else { return }
             self.quietTries[host, default: 0] += 1
