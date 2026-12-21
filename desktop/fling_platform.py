@@ -1762,6 +1762,16 @@ class MouseEdgeRelease:
         user32.UnregisterClassW(cls_name, hinst)
 
 
+def window_by_title(title: str) -> tuple[int, bool]:
+    """Windows: the window with exactly this title (0: none) and whether it is on the screen yet."""
+    if not IS_WIN or not title:
+        return 0, False
+    import ctypes
+    u = ctypes.windll.user32
+    hwnd = u.FindWindowW(None, title)
+    return int(hwnd or 0), bool(hwnd and u.IsWindowVisible(ctypes.c_void_p(hwnd)))
+
+
 def window_pixels(hwnd: int):
     """Windows: what a window shows, even when other windows cover it (PrintWindow with
     PW_RENDERFULLCONTENT: a GPU-drawn scrcpy window too) → (width, height, BGRA bytes), or None."""
