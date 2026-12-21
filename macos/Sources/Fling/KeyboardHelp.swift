@@ -12,6 +12,8 @@ struct KeyboardHelp: View {
     var shown = true
     /// A fixed moment, for pictures.
     var moment: Double?
+    /// The button that closes it; nil: none (pictures).
+    var close: (() -> Void)?
     @State private var began = Date()
     @State private var chosen = KeyboardDemo.Step.move
     @ObservedObject private var motion = Motion.shared
@@ -40,6 +42,15 @@ struct KeyboardHelp: View {
             }
             Text(tr("Works while this panel is open"))
                 .font(.system(size: 10)).foregroundStyle(.secondary)
+            if let close {
+                Button(action: close) {
+                    Text(tr("Close this help")).font(.system(size: 12, weight: .semibold)).foregroundStyle(.white)
+                        .frame(maxWidth: .infinity).frame(height: 28)
+                        .background(Color.accentColor, in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+            }
         }
         .padding(10)
         .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
