@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from PyQt6.QtCore import QEasingCurve, QEventLoop, QPointF, QRect, QRectF, Qt, QTimer, QVariantAnimation
 from PyQt6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
-from PyQt6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import QAbstractButton, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 F = None          # fling_app, set by run() / start_tour()
 
@@ -312,7 +312,11 @@ class Welcome(QWidget):
     def keyPressEvent(self, e):
         k = e.key()
         if k in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-            self._finish(skipped=False)
+            b = self.focusWidget()                # Enter on «Пропустить» is Skip, not Start
+            if isinstance(b, QAbstractButton) and b.isVisible() and b.isEnabled():
+                b.click()
+            else:
+                self._finish(skipped=False)
         elif k == Qt.Key.Key_Escape:
             self._finish(skipped=True)
         else:

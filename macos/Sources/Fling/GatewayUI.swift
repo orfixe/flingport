@@ -48,7 +48,7 @@ final class GatewayController: ObservableObject {
     }
 
     func apply() {
-        host = TVReachability.localIPv4().first { Tailnet.isTailnetIP($0) } ?? ""
+        host = TVReachability.tunnelIPv4().first { Tailnet.isTailnetIP($0) } ?? ""   // a tunnel's, not a carrier's NAT on en0
         let targets: [GatewayTarget] = on ? homeTVs.filter { tvs.contains($0.ip) }.compactMap { d in
             kind(of: d.ip).map { GatewayTarget.of(ip: d.ip, name: d.name, kind: $0) }
         } : []

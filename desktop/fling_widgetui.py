@@ -861,6 +861,7 @@ class Cards(QWidget):
         on = {r["module"]: r for r in self.library.records if r["enabled"]}
         for name in [n for n in self.cards if n not in on or on[n] is not self.cards[n].record]:
             c = self.cards.pop(name)                  # gone, off, or changed: changed ones start afresh
+            WD.card_gone(c)
             c.stop()
             self.lay.removeWidget(c)
             c.hide()

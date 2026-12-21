@@ -14078,7 +14078,12 @@ def main():
         state.conf["help_seen"] = True
         save_conf(state.conf)
     if fling_welcome.tour_pending(state.conf):    # after «Начать» (or quit halfway): the guide over the panel
-        QTimer.singleShot(700, lambda: fling_welcome.start_tour(sys.modules[__name__], panel))
+        def _tour():                              # started into the tray: the guide waits for the panel to be opened
+            if cmd in ("tray", "background") and not panel.isVisible():
+                QTimer.singleShot(1000, _tour)
+            elif fling_welcome.tour_pending(state.conf):
+                fling_welcome.start_tour(sys.modules[__name__], panel)
+        QTimer.singleShot(700, _tour)
     guard_watch(app)
     # LIVE windows a killed Flingport left streaming the TV: close them (off the UI thread)
     if not P.PROFILE:

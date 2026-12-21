@@ -183,6 +183,7 @@ final class KeyRemote {
 
     private func handle(_ event: NSEvent) -> Bool {
         if event.window?.firstResponder is NSText { return false }   // typing in a field
+        if FirstRunCenter.shared.step != nil { return false }        // the tour: Return is its Next, not the TV's OK
         guard KeyCapture.shared.enabled else { return false }
         let mods = event.modifierFlags.intersection([.command, .control, .option, .shift])
         if mods == .command && event.keyCode == K.v && state.tvPaired {   // ⌘V: clipboard → TV
