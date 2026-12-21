@@ -662,6 +662,17 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         return reachable == null ? LINK_CONNECTING : LINK_UP;
     }
 
+    /** What the header says about an Android TV. */
+    private String nowLine() {
+        switch (WidgetState.now(linkState() == LINK_OFFLINE, linkState() == LINK_CONNECTING, tvOn, tvApp, tvApp != null && HIDDEN.contains(tvApp))) {
+            case WidgetState.N_AWAY: return offlineCause();
+            case WidgetState.N_CONNECTING: return L.t("Подключаюсь…");
+            case WidgetState.N_OFF: return L.t("ТВ выключен");
+            case WidgetState.N_APP: return appName(tvApp);
+            default: return L.t("Главный экран");
+        }
+    }
+
     /** The connection in words, for a tap on the TV's name and for screen readers; on screen it
      *  is only the dot: green — connected, red — the TV doesn't answer, grey — connecting. */
     private String pathLabel() {
@@ -5974,10 +5985,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                        : samState.equals("waiting") ? ownK.askText()
                        : samState.equals("denied") ? L.t("ТВ не разрешил подключение")
                        : samState.equals("error") || samState.equals("offline") ? L.t("ТВ не отвечает") : L.t("Подключаюсь…"))
-                    : tvApp != null && HIDDEN.contains(tvApp) ? L.t("Главный экран")
-                    : linkState() == LINK_OFFLINE ? offlineCause()
-                    : linkState() == LINK_CONNECTING ? L.t("Подключаюсь…")
-                    : tvApp != null ? appName(tvApp) : Boolean.FALSE.equals(tvOn) ? L.t("ТВ выключен") : L.t("Главный экран");
+                    : nowLine();
             tvNow.setText(now);
             syncConnecting();
             for (TextView c : chips) ui.setChipActive(c, c.getTag().equals(tvApp));
