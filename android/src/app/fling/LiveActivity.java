@@ -148,6 +148,15 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         immersive();
         registerNetwork();
         retries = 0;
+        // Selected TV changed in the app while LIVE was away: follow it (no keys replayed).
+        String chosen = getSharedPreferences("fling", MODE_PRIVATE).getString("host", null);
+        if (chosen != null && !chosen.isEmpty() && !chosen.equals(host)) {
+            Diag.log("live", "follow selected TV " + host + " -> " + chosen);
+            disconnect();
+            if (atv != null) { atv.disconnect(); atv = null; }
+            host = chosen;
+            port = 5555;
+        }
         if (surfaceReady && session == null) connect(false);
     }
 
