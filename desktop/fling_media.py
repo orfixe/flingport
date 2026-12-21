@@ -854,7 +854,9 @@ class Media(QObject):
     # --- web links cast by State.cast (no queue): track them for resume and history
     def start_for(self, url: str, start: float | None) -> float | None:
         """Where a link should start: the browser's position, else ?t= in the link, else
-        where it was left off last time."""
+        where it was left off last time. 0 is an answer too: "from the beginning"."""
+        if start == 0:
+            return None
         if start and start > 3:
             return start
         t = url_start(url)

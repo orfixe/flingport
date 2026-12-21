@@ -102,7 +102,7 @@ public enum BridgeActions {
         let raw = body[name]
         let n: Int?
         if let i = raw as? Int { n = i }
-        else if let d = raw as? Double, d == d.rounded() { n = Int(d) }
+        else if let d = raw as? Double, d == d.rounded() { n = Int(exactly: d) }   // 1e300 is whole too: Int(d) would trap
         else if let s = raw as? String { n = Int(s) }
         else { n = nil }
         guard let n, n >= lo, n <= hi else { throw Failure("bad_param", "\(name) must be \(lo)…\(hi)") }
