@@ -9915,7 +9915,7 @@ class Panel(QWidget):
         self.i_tabbox = box                              # the browser tab's title and site
         il.addWidget(M.QueueStrip(state, "idle"))        # a stopped queue, a slideshow between photos
         self.i_bar = key_bar(
-            ("play_on_tv", f"Отправить эту вкладку  ({SHORTCUT_LABEL})", state.cast_tab, 40, True),
+            ("play_on_tv", "Отправить эту вкладку" + (f"  ({SHORTCUT_LABEL})" if SHORTCUT_LABEL else ""), state.cast_tab, 40, True),
             ("clipboard", "Отправить скопированную ссылку", state.cast_clipboard, 32, False))
         self.i_bar_cast = self.i_bar.keys[0]
         il.addWidget(self.i_bar)
@@ -13994,7 +13994,8 @@ class Tray(QObject):
         casting = s.panel == "casting"
         castable = s.panel == "idle_castable" or casting
         a = m.addAction("Отправить эту вкладку вместо текущего видео" if casting else "Отправить эту вкладку", s.cast_tab)
-        a.setText(a.text() + "\t" + SHORTCUT_LABEL)   # Qt names the Windows key "Meta": show "Win+Shift+C"
+        if SHORTCUT_LABEL:
+            a.setText(a.text() + "\t" + SHORTCUT_LABEL)   # Qt names the Windows key "Meta": show "Win+Shift+C"
         a.setEnabled(castable)
         a.setVisible(not s.conf.get("hide_tabs"))
         m.addAction("Отправить скопированную ссылку", s.cast_clipboard)
