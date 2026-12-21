@@ -83,7 +83,7 @@ public enum BridgeActions {
         public init(_ code: String, _ description: String) { self.code = code; self.description = description }
         public var http: Int {
             switch code {
-            case "no_device", "unavailable": return 409
+            case "no_device", "unavailable", "not_paired", "no_network", "away", "not_sent": return 409
             case "too_fast": return 429
             default: return 400
             }

@@ -197,6 +197,7 @@ too: ZeroTier, NetBird, WireGuard. See [docs/tailscale.md](docs/tailscale.md).
   beside it. A button in the panel's corner hides that window.
 - Widgets (on the computer and the Mac): quick keys, climate, “What's on”, favourites, weather, Wi-Fi for guests (on the Mac) and
   [MagicMirror²](widgets/README.md) modules.
+- On the Mac: remotes for the desktop and Notification Center — three widgets, small to large.
 - On Android: remotes for the home screen — four widgets with a few large keys and a dot for whether the TV answers.
 - 11 themes on the computer, Material You on Android.
 - English and Russian interface.

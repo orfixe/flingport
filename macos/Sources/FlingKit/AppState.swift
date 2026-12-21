@@ -943,6 +943,15 @@ public final class AppState: ObservableObject {
         if lastError != TVConnectionText.notPaired { lastError = TVConnectionText.notPaired }
     }
 
+    /// Port: whether this TV answered the last look, and when that was (the desktop remotes).
+    public func onlineLook(_ ip: String) -> (online: Bool, at: Date)? {
+        guard let online = tvOnline[ip], let at = lastOnlineCheck else { return nil }
+        return (online, at)
+    }
+
+    /// Port: this Mac is on a network where a TV could be.
+    public var hasNetwork: Bool { !LocalNet.cards().isEmpty }
+
     /// Port: which known TVs answer — the footer dot and the one-click switch
     /// offer. At most every 6 s (the panel refreshes every 2 s while open).
     public func checkOnline(force: Bool = false) async {
