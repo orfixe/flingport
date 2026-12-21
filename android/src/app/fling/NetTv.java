@@ -17,9 +17,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.function.Consumer;
@@ -39,7 +37,7 @@ abstract class NetTv implements TvLink {
     protected final ExecutorService io = Atv.serial("nettv");
     protected static final ExecutorService bg = Executors.newCachedThreadPool();
 
-    private volatile Set<String> hosts;                     // known() addresses, read once
+    private final TvBook.Hosts hosts = new TvBook.Hosts();
     private volatile String host;                           // the TV in use
     private volatile boolean up;
     private String failedHost;                              // the last TV that didn't answer, and when:
@@ -79,7 +77,7 @@ abstract class NetTv implements TvLink {
         throw new IOException(L.t("Этот ТВ не принимает файлы"));
     }
     @Override public void wake(String h) {
-        if (!wol(h)) say(L.t("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Flingport его запомнил."));
+        if (!wol(h, () -> say(L.t("Включаю ТВ…")))) say(L.t("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Flingport его запомнил."));
     }
 
     protected void say(String message) { l.onLink(this, "info", message); }
@@ -111,16 +109,7 @@ abstract class NetTv implements TvLink {
         return out;
     }
 
-    @Override public boolean handles(String h) {
-        if (h == null) return false;
-        Set<String> s = hosts;
-        if (s == null) {
-            s = new HashSet<>();
-            for (Discovery.Device d : known()) s.add(d.host);
-            hosts = s;
-        }
-        return s.contains(h);
-    }
+    @Override public boolean handles(String h) { return h != null && hosts.has(prefs.getString("tvs", "[]"), h); }
 
     protected JSONObject entry(String h) {
         try {
@@ -147,19 +136,13 @@ abstract class NetTv implements TvLink {
             if (info.optString("name").isEmpty()) info.put("name", tag());
             out.put(info);
             prefs.edit().putString("tvs", out.toString()).apply();
-            hosts = null;
         } catch (Exception ignored) {}
     }
 
     @Override public void forget(String h) {
         if (h != null && h.equals(host)) disconnect();
         synchronized (this) {
-            try {
-                JSONArray a = new JSONArray(prefs.getString("tvs", "[]")), out = new JSONArray();
-                for (int i = 0; i < a.length(); i++) if (!a.getJSONObject(i).optString("host").equals(h)) out.put(a.getJSONObject(i));
-                prefs.edit().putString("tvs", out.toString()).apply();
-                hosts = null;
-            } catch (Exception ignored) {}
+            try { prefs.edit().putString("tvs", TvBook.without(prefs.getString("tvs", "[]"), h)).apply(); } catch (Exception ignored) {}
         }
     }
 
@@ -262,7 +245,10 @@ abstract class NetTv implements TvLink {
             try {
                 JSONObject i = identify(h);
                 if (i == null) throw new IOException("not a " + tag());
-                remember(i.put("host", h));
+                synchronized (this) {
+                    if (!handles(h)) return;               // taken off the list meanwhile
+                    remember(i.put("host", h));
+                }
                 host = h;
                 up = true;
                 l.onLink(this, "ready", "");
@@ -281,7 +267,10 @@ abstract class NetTv implements TvLink {
     // ------------------------------------------------------------ turning the TV on
 
     /** Wake-on-LAN to the TV's network cards ("mac", "mac2" of its entry); false when none is known. */
-    protected boolean wol(String h) {
+    protected boolean wol(String h) { return wol(h, () -> {}); }
+
+    /** `sent` runs once a packet has gone. */
+    protected boolean wol(String h, Runnable sent) {
         JSONObject e = entry(h);
         final List<byte[]> packets = new ArrayList<>();
         if (e != null) for (String k : new String[]{"mac", "mac2"}) {
@@ -289,7 +278,7 @@ abstract class NetTv implements TvLink {
             if (p != null) packets.add(p);
         }
         if (packets.isEmpty()) return false;
-        bg.execute(() -> Lan.wake(h, packets));
+        bg.execute(() -> { if (Lan.wake(h, packets)) sent.run(); });
         return true;
     }
 }

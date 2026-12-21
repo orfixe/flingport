@@ -58,7 +58,7 @@ final class Roku extends NetTv {
     @Override public void powerOff(String h) { if (offOnce(h)) send(h, () -> post(h, NetTvProto.rokuKeyPath("PowerOff"))); }
 
     @Override public void wake(String h) {
-        boolean sent = wol(h);
+        boolean sent = wol(h, () -> say(L.t("Включаю ТВ…")));
         send(h, () -> post(h, NetTvProto.rokuKeyPath("PowerOn")));
         if (!sent && !linked(h)) super.wake(h);
     }

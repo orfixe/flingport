@@ -642,7 +642,7 @@ final class DevicePicker {
             labels.add(L.t("Вернуть название ТВ"));
             acts.add(() -> { host.rename(d, ""); read(); });
         }
-        if (host.manual(d)) {
+        if (host.manual(d) || host.links().of(d.host) != null) {
             labels.add(L.t("Убрать из списка"));
             acts.add(() -> { host.forget(d); read(); });
         }

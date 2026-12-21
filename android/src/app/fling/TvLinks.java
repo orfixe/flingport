@@ -9,7 +9,9 @@ import android.net.wifi.WifiManager;
 import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.Callable;
 
 /** Every TV system with its own network remote (TvLink), in one place. An address belongs to
@@ -61,6 +63,16 @@ final class TvLinks {
             }
         return out;
     }
+
+    /** Address → "system:id" of the saved TVs that say who they are. */
+    Map<String, String> ids() {
+        Map<String, String> out = new HashMap<>();
+        for (TvLink k : all) for (Map.Entry<String, String> e : k.ids().entrySet()) out.putIfAbsent(e.getKey(), k.id() + ":" + e.getValue());
+        return out;
+    }
+
+    /** Taken off the list by the person: whatever system had the address drops it. */
+    void forget(String host) { for (TvLink k : all) if (k.handles(host)) k.forget(host); }
 
     private Ssdp search;
 

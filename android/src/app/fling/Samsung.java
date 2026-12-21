@@ -25,10 +25,8 @@ import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.ArrayList;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
@@ -85,20 +83,12 @@ final class Samsung {
         return out;
     }
 
-    private volatile Object[] hosts;                       // {the saved list, its addresses}: read once
+    private final TvBook.Hosts hosts = new TvBook.Hosts();
 
-    @SuppressWarnings("unchecked")
-    boolean handles(String h) {
-        if (h == null) return false;
-        String saved = prefs.getString("tvs", "[]");
-        Object[] s = hosts;
-        if (s == null || !saved.equals(s[0])) {
-            Set<String> in = new HashSet<>();
-            for (Discovery.Device d : known()) in.add(d.host);
-            hosts = s = new Object[]{saved, in};
-        }
-        return ((Set<String>) s[1]).contains(h);
-    }
+    boolean handles(String h) { return h != null && hosts.has(prefs.getString("tvs", "[]"), h); }
+
+    /** Address → MAC of the TVs seen before. */
+    java.util.Map<String, String> ids() { return TvBook.ids(prefs.getString("tvs", "[]"), "mac"); }
 
     private JSONObject entry(String h) {
         try {
@@ -110,18 +100,20 @@ final class Samsung {
 
     synchronized void remember(JSONObject info) {
         try {
-            JSONArray a = new JSONArray(prefs.getString("tvs", "[]")), out = new JSONArray();
-            String mac = info.optString("mac");
-            for (int i = 0; i < a.length(); i++) {
-                JSONObject o = a.getJSONObject(i);
-                boolean same = o.optString("host").equals(info.optString("host"))
-                        || (!mac.isEmpty() && mac.equals(o.optString("mac")));
-                if (!same) out.put(o);
-            }
-            out.put(info);
-            prefs.edit().putString("tvs", out.toString()).apply();
-            KeyVault.observe(ctx, info.optString("host"), info.optString("name"), "mac", mac);   // its permission comes along
+            prefs.edit().putString("tvs", TvBook.put(prefs.getString("tvs", "[]"), info, "mac")).apply();
+            KeyVault.observe(ctx, info.optString("host"), info.optString("name"), "mac", info.optString("mac"));   // its permission comes along
         } catch (Exception ignored) {}
+    }
+
+    /** What a session learned about its TV; a TV taken off the list meanwhile stays off it. */
+    private synchronized void renew(JSONObject info) { if (handles(info.optString("host"))) remember(info); }
+
+    /** The search heard this TV at a second address (cable and Wi‑Fi at once) while it still answers
+     *  at the saved one: that one stays, or the list and the choice would jump between the two. */
+    boolean stillElsewhere(JSONObject info) {
+        String id = TvBook.id(info.optString("mac")), at = TvBook.elsewhere(ids(), info.optString("host"), id);
+        JSONObject there = at == null ? null : info(at, 1000);
+        return there != null && id.equals(TvBook.id(there.optString("mac")));
     }
 
     /** Settings → Keys shows "Forget TV permissions" only when some TV gave one. */
@@ -140,12 +132,12 @@ final class Samsung {
 
     void forget(String h) {
         Tls.forget(h);
-        if (h != null) appsOf.remove(h);
-        try {
-            JSONArray a = new JSONArray(prefs.getString("tvs", "[]")), out = new JSONArray();
-            for (int i = 0; i < a.length(); i++) if (!a.getJSONObject(i).optString("host").equals(h)) out.put(a.getJSONObject(i));
-            prefs.edit().putString("tvs", out.toString()).apply();
-        } catch (Exception ignored) {}
+        if (h == null) return;
+        appsOf.remove(h);
+        if (h.equals(host)) disconnect();
+        synchronized (this) {
+            try { prefs.edit().putString("tvs", TvBook.without(prefs.getString("tvs", "[]"), h)).apply(); } catch (Exception ignored) {}
+        }
     }
 
     /** http://TV:8001/api/v2/ — the TV's own description; null if it isn't a Tizen TV. Slow: off the main thread. */
@@ -191,6 +183,18 @@ final class Samsung {
 
     /** Open the link to `h` now (a key, the remote screen); a link already up or opening stays. */
     void connect(String h) { io.execute(() -> { usedAt = now(); refused = false; openIfNeeded(h, true); }); }
+
+    /** "Ask again": a link still waiting for "Allow?" makes way for a new one, so that the TV asks anew. */
+    void ask(String h) {
+        io.execute(() -> {
+            usedAt = now();
+            refused = false;
+            if (ready(h)) { l.onSamsung("ready", ""); return; }
+            if (linked(h)) closeNow();
+            nextTry = 0;
+            openIfNeeded(h, true);
+        });
+    }
 
     /** The screen showing this TV's volume wants the link up: called every few seconds. Opens it
      *  if it's down (a TV without a token: at most once per 5 min, each try is an "Allow?"). */
@@ -283,7 +287,7 @@ final class Samsung {
         } catch (Exception e) {
             if (String.valueOf(e.getMessage()).contains("certificate changed")) {   // another TV at this address? Then it starts afresh
                 JSONObject i = info(h, 1500);
-                if (i != null) remember(i);
+                if (i != null) renew(i);
             }
             failed(h, e);
             l.onSamsung("offline", L.t("ТВ не отвечает — он выключен или в другой сети."));
@@ -316,7 +320,7 @@ final class Samsung {
         // no certificate known at this address, or no token: whose TV is it? (one with a token may have moved here)
         if (tok == null ? hasTokens(ctx) : !Tls.pinned(h, WS_TLS)) {
             JSONObject i = info(h, 1500);
-            if (i != null) { remember(i); tok = token(h); }
+            if (i != null) { renew(i); tok = token(h); }
         }
         if (tok != null) q += "&token=" + java.net.URLEncoder.encode(tok, "UTF-8");
         Socket sock;
@@ -579,7 +583,7 @@ final class Samsung {
             for (int i = 0; i < 6; i++) p[i] = (byte) 0xff;
             for (int r = 0; r < 16; r++)
                 for (int i = 0; i < 6; i++) p[6 + r * 6 + i] = (byte) Integer.parseInt(mac.substring(i * 2, i * 2 + 2), 16);
-            Lan.wake(h, java.util.Collections.singletonList(p));
+            if (Lan.wake(h, java.util.Collections.singletonList(p))) l.onSamsung("info", L.t("Включаю ТВ…"));
         });
     }
 
