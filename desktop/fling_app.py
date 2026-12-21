@@ -5758,17 +5758,34 @@ class CornerBar(QWidget):
         Wash(self.menu, T.acc_a(0.2), 6)
         lay.addWidget(self.menu)
 
-    def fill_menu(self, m):
+    def fill_menu(self, m, page="main", go=None):
+        """The program's own things, one list at a time: "Клавиатура компьютера ›" opens its
+        switches in the same place, under "‹ Назад"."""
         p = self.panel
+        go = go or (lambda page: None)
+        if page == "keys":
+            m.addAction("‹  " + tr("Назад"), lambda: go("main"))
+            m.addSeparator()
+            R.fill_more_menu(m, p.state, p, "keys", go)
+            return
         m.addAction(tr("Настройки"), lambda: open_settings(p))
         m.addAction(tr("Каталог приложений для ТВ"), lambda: fling_tools.open_window(tab="catalog"))
         m.addAction(tr("Полный вид" if p.state.conf.get("compact") else "Компактный вид"), p.toggle_compact)
         m.addAction(tr("Как пользоваться"), lambda: open_help(p))
+        m.addSeparator()
+        m.addAction(tr("Закрепить пульт"), lambda: (p._glide_end(now=True), PIN.pin(p)))
+        if p.state.adb_ok():
+            m.addAction(tr("Клавиши Android TV"), p._adb_pad_toggle)
+        if R.hotkeys_supported():
+            m.addAction(tr("Клавиатура компьютера") + "  ›", lambda: go("keys"))
 
     def _open_menu(self):
-        m = QMenu(self.panel)
-        self.fill_menu(m)
-        m.exec(self.menu.mapToGlobal(self.menu.rect().bottomLeft()))
+        page = ["main"]
+        while page:                                  # one list after another, in the same place
+            m = QMenu(self.panel)
+            self.fill_menu(m, page.pop(), page.append)
+            m.exec(self.menu.mapToGlobal(self.menu.rect().bottomLeft()))
+            m.deleteLater()
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -5781,7 +5798,7 @@ class CornerBar(QWidget):
         m = lay.contentsMargins()
         others = self.tabs.sizeHint().width() + self.menu.sizeHint().width()
         need = m.left() + m.right() + others + self.side.full_width() + 2 + 3 * lay.spacing()
-        self.side.set_wide(self.width() >= need)
+        self.side.set_wide(False)                       # the icon alone: the window holds more than casting
 
     def sync(self, compact, side="off", playing=False):
         self.side.setVisible(side != "off")
@@ -5809,7 +5826,7 @@ class SidePill(QPushButton):
         self.setStyleSheet("QPushButton{border:none;background:transparent;padding:0}")
         self._tint = Tint(self)
         self._pulse = Tween(self, lambda _: self.update(), 1.0, ms=2 * WINDOW_MS)
-        self.wide = True
+        self.wide = False                          # its icon alone (the tooltip names what the window holds)
         self.setFixedHeight(self.H)
         self.setFixedWidth(self.sizeHint().width())
 
