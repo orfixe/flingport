@@ -95,6 +95,29 @@ struct RemoteView: View {
             .map { tr($0) }.joined(separator: "\n")
     }
 
+    /// Port: under the remote's page, a switch that says what it switches: does the Mac's keyboard move
+    /// the TV while the panel is open? Beside it, with which keys; off, that choice is dimmed.
+    private var keyboardRow: some View {
+        HStack(spacing: 8) {
+            Toggle(isOn: Binding(get: { capture.enabled },
+                                 set: { v in animate(.easeInOut(duration: 0.12)) { capture.enabled = v } })) {
+                Text(tr("Control from the keyboard")).font(.system(size: 11.5))
+                    .foregroundStyle(capture.enabled ? .primary : .secondary)
+                    .lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .toggleStyle(.switch).controlSize(.mini)
+            .help(tr(capture.enabled ? "The Mac's keys go to the TV while this panel is open. Click to turn this off"
+                                     : "Off: the keys stay with the Mac. Click to control the TV from the keyboard"))
+            Spacer(minLength: 4)
+            schemeSwitch.help(legendHelp)              // port: the key legend is the switch's tooltip
+                .disabled(!capture.enabled).opacity(capture.enabled ? 1 : 0.35)
+        }
+        .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 8)
+    }
+
+    /// The page with `keyboardRow` is on the panel: no second switch in the header.
+    private var hasKeyboardRow: Bool { layoutStore.layout.shows("modes") && state.remoteShows("modes") }
+
     /// Two-position switch under the d-pad: arrow keys ↔ W A S D.
     /// Port: each side drawn as the keys themselves — four tiny keycaps in the inverted-T —
     /// so it reads as "which keys on the Mac move the TV", at a size that can be read.
@@ -188,6 +211,7 @@ struct RemoteView: View {
         case "modes":
             // port: Arrows · Touchpad · Numbers · Media, or only one page (Settings → Panel → Remote)
             RemoteModes(state: state, only: layoutStore.layout.onlyMode) { dpad }
+            keyboardRow
         case "volume":
             VolumeChainView(state: state)                // port: the one main volume (VolumeChainView.swift)
         case "keyboard":
@@ -208,7 +232,7 @@ struct RemoteView: View {
                 }
             }
             Spacer()
-            if showBadge { keyboardBadge }
+            if showBadge, !hasKeyboardRow { keyboardBadge }
             RemoteMoreMenu(state: state)                 // port: scenes, sleep timer, on / off
             KeyButton(symbol: "power", size: 26, danger: true, state: state, code: ATVKeyCode.power)
                 .help(tr(powerHelp))
@@ -248,8 +272,6 @@ struct RemoteView: View {
                     .help(tr("Home"))
             }
             .padding(.top, 2)
-            // port: the key legend is the switch's tooltip, not two lines in the panel
-            schemeSwitch.padding(.top, 2).help(legendHelp)
         }
         .frame(maxWidth: .infinity)
         .padding(.top, 6).padding(.bottom, 8)
