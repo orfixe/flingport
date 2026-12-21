@@ -70,7 +70,6 @@ PHRASES = [
     ("Оранжевый", "Orange"), ("Жёлтый", "Yellow"), ("Зелёный", "Green"), ("Бирюзовый", "Teal"),
     ("Графитовый", "Graphite"), ("Свой цвет", "Custom colour"),
     ("Нажмите на радугу или введите код цвета.", "Click the rainbow or type a colour code."),
-    ("Чёрный фон в тёмной теме.", "Black background in dark themes."),
     ("Только в тёмной теме.", "Dark themes only."),
     ("Предпросмотр", "Preview"),
     ("Наведите на тему для предпросмотра", "Hover a theme to preview"),
@@ -1101,7 +1100,7 @@ class SettingsWindow(QWidget):
             grid.setColumnStretch(3, 1)
             left.addLayout(grid)
             if ids is TH.DARK_IDS:
-                self.amoled_row = toggle_row("AMOLED", "Чёрный фон в тёмной теме.", self.pend["amoled"],
+                self.amoled_row = toggle_row("AMOLED", "Только в тёмной теме.", self.pend["amoled"],
                                              self._pick_amoled)
                 self.amoled_row.setContentsMargins(2, 4, 0, 0)
                 left.addWidget(self.amoled_row)
@@ -1385,8 +1384,7 @@ class SettingsWindow(QWidget):
             self.field.set_color(self.custom)
         light_only = self.pend["theme"] in TH.LIGHT_IDS
         self.amoled_row.setEnabled(not light_only)
-        self.amoled_row.desc.setText(F.tr("Только в тёмной теме.") if light_only
-                                     else F.tr("Чёрный фон в тёмной теме."))
+        self.amoled_row.desc.setVisible(light_only)       # the name says it; a line only for why it is off
         if self.amoled_row.toggle.isChecked() != self.pend["amoled"]:
             self.amoled_row.toggle.blockSignals(True)
             self.amoled_row.toggle.setChecked(self.pend["amoled"])
