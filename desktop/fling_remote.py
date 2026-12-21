@@ -134,7 +134,7 @@ EN = [
      "Dimming needs Fling Agent on the TV, and ADB."),
     ("ТВ не разрешил Fling Agent рисовать поверх приложений.",
      "The TV didn't let Fling Agent draw over other apps."),
-    ("Выключится через ", "Turns off in "),
+    ("Выключится через ", "Turns off in "), ("Выкл. через ", "Off in "),
     ("Через минуту ТВ выключится по таймеру сна.", "The sleep timer turns the TV off in a minute."),
     ("Таймер сна: ТВ выключится через ", "Sleep timer: the TV turns off in "),
     ("Таймер сна: выключаю ТВ.", "Sleep timer: turning the TV off."),
@@ -1260,7 +1260,7 @@ class SleepRow(QWidget):
         self.row.setStyleSheet(f"QWidget#sleeprow{{background:{F.Theme.css(F.T.acc_a(0.12))};border-radius:6px}}")
         h = QHBoxLayout(self.row); h.setContentsMargins(8, 3, 4, 3); h.setSpacing(6)
         moon = QLabel(); moon.setPixmap(icon("moon", 12, F.T.accent).pixmap(12, 12)); moon.setFixedSize(12, 12)
-        self.text = F.label("", 10.5, F.T.accent, QFont.Weight.DemiBold)
+        self.text = F.OneLine(10.5, F.T.accent, QFont.Weight.DemiBold)
         cancel = QPushButton()
         cancel.setText("Отменить")
         cancel.setFont(F.font(10.5, QFont.Weight.DemiBold))
@@ -1281,7 +1281,8 @@ class SleepRow(QWidget):
         if left is None:
             self.setVisible(False)
             return
-        self.text.setText(f"Выключится через {max(1, math.ceil(left / 60))} мин")
+        n = max(1, math.ceil(left / 60))
+        self.text.setText(f"Выключится через {n} мин", (f"Выкл. через {n} мин",))
         self.setVisible(True)
 
 
@@ -1580,6 +1581,8 @@ class AppGrid(QWidget):
         else:
             plus.setParent(self)
             plus.hide()
+        for i in range(self.grid.count()):            # now: Qt shows them a loop turn later, and the panel grew twice
+            self.grid.itemAt(i).widget().show()
         self._active = object()
 
     def sync(self):

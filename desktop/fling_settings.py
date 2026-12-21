@@ -92,7 +92,7 @@ PHRASES = [
     ("Кнопка «Отправить эту вкладку» в панели", "The “Cast this tab” button in the panel"),
     ("Сборка ", "Build "), ("из исходников", "from source"), ("есть несохранённые изменения", "uncommitted changes"),
     ("Пройти знакомство снова", "Take the tour again"),
-    ("Только то, что играет, громкость и выбор ТВ.", "Only what's playing, the volume and the TV switcher."),
+    ("Маленькая панель: что играет, главные кнопки, громкость.", "A small panel: what's playing, the main keys, the volume."),
     ("Как пользоваться", "How to use"), ("Журнал Flingport", "Flingport log"), ("Папка настроек", "Settings folder"),
     # Remote
     ("ТВ не выбран", "No TV selected"),
@@ -1454,7 +1454,7 @@ class SettingsWindow(QWidget):
         lay.addWidget(toggle_row("Уведомлять о связи", "ТВ пропал или вернулся",
                                  bool(self.state.conf.get("notify_tv", True)), self._set_notify_tv))
         lay.addWidget(self._hr())
-        lay.addWidget(toggle_row("Компактный вид", "Только то, что играет, громкость и выбор ТВ.",
+        lay.addWidget(toggle_row("Компактный вид", "Маленькая панель: что играет, главные кнопки, громкость.",
                                  bool(self.state.conf.get("compact")), self._set_compact))
         lay.addWidget(self._hr())
         lay.addWidget(toggle_row("Отправка вкладок браузера",

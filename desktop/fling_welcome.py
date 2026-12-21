@@ -580,16 +580,16 @@ class Coach(QWidget):
         if p._view is not None:                    # a window in the panel's place (the TV list): nothing to ring
             return []
         if key == "tv":
-            return [getattr(p, "switch", None)]
+            return [p.mini.pick if p.mini.pick.isVisibleTo(p) else getattr(p, "switch", None)]
         if key == "pair":
             return [p.r_pin] if p.r_pin.isVisibleTo(p) else [p.r_setup]
         if key == "remote":
-            blocks = [w for w in (p.b_tv, p.b_modes, p.b_vol) if w.isVisibleTo(p)]
+            blocks = [w for w in (p.mini.keys, p.b_tv, p.b_modes, p.b_vol) if w.isVisibleTo(p)]
             return blocks or [p.scroll]
         if key == "side":
             return [p.corner.side]
         if key == "settings":
-            return [p.corner.menu]
+            return [p.mini.tools.menu if p.mini.tools.isVisibleTo(p) else p.corner.menu]
         return []
 
     def start(self):
