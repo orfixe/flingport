@@ -90,6 +90,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - macOS, the browser extension: when another program has port 47613 Flingport takes the next free one up to 47622, as on the PC, and Settings says "Listening" only when it listens.
 - macOS, Shortcuts: a key held while the shortcuts change no longer repeats for ever.
 - macOS, the volume: a box on HDMI no longer shows its own 100 % until the TV behind it is found, and the Cast slider no longer starts at 50 %. The last known level is shown, or "…" for up to 6 seconds.
+- macOS, a box on a TV that Flingport reaches over the network: the TV's volume is the one shown and changed everywhere, not only in the remote's slider: while casting, in widgets, scenes, the menu, the Touch Bar, Shortcuts, the media keys and for other programs. Volumes are in percent.
 - macOS, Tailscale: a TV that doesn't answer in time keeps its pairing; a removed TV no longer comes back after a restart.
 
 ## [0.13.4] - 2026-12-21

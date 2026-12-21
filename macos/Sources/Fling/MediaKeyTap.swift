@@ -92,7 +92,8 @@ final class MediaKeyTap: ObservableObject {
         else { return false }
         let mods = !event.flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift]).isEmpty
         let decision = router.decide(key, enabled: enabled, tvChosen: tvChosen,
-                                     works: key.key.works(remote: PortServices.shared.remoteTakesKeys,
+                                     works: key.key.works(remote: PortServices.shared.remoteTakesKeys
+                                                              || (key.key == .mute && PortServices.shared.state?.mainIsBehindBox == true),
                                                           queue: PortServices.shared.queue.count > 0),
                                      modifiers: mods,
                                      now: ProcessInfo.processInfo.systemUptime)

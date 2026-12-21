@@ -159,14 +159,6 @@ public final class AppStateWidgetTV: WidgetTV {
         self.cast = cast
     }
 
-    /// The main volume of the panel (a receiver's, the TV's); the Cast volume while there is no remote.
-    private var hop: AudioChain.Hop? {
-        guard let h = state.audioChain.main, h.known, h.via != .none else { return nil }
-        return h
-    }
-
-    private var castVolume: Bool { !state.tvPaired && !state.isSamsungSelected && !state.isNetTVSelected }
-
     public func widgetState() -> WidgetState {
         var s = WidgetState()
         s.look = look()
@@ -176,7 +168,8 @@ public final class AppStateWidgetTV: WidgetTV {
         s.app = state.tvCurrentApp.map { TVApp.displayName(forPackage: $0) }
         if state.status.hasMedia { s.title = state.status.title }
         s.playing = state.status.isPlaying
-        if let hop { s.volume = hop.percent } else if castVolume, !state.castVolumeWaiting { s.volume = state.volume }
+        state.readMainVolume()
+        s.volume = state.mainVolume.percent
         return s
     }
 
@@ -185,16 +178,13 @@ public final class AppStateWidgetTV: WidgetTV {
             await state.togglePlayPause()
             return
         }
-        guard state.tvPaired else { throw Self.notPaired }
+        guard state.tvPaired || (AppState.volumeKeys.contains(code) && state.mainIsBehindBox) else { throw Self.notPaired }
         guard await state.pressTVKey(code) else { throw Self.notReached }
     }
 
     public func widgetVolume(_ percent: Int) async throws {
-        if let hop {
-            state.setVolume(of: hop, to: Int((Double(hop.max) * Double(percent) / 100).rounded()))
-        } else if castVolume, state.selectedDevice != nil {
-            state.setVolume(percent)
-        } else { throw Self.noVolume }
+        guard state.selectedDevice != nil, state.takesVolumeLevel else { throw Self.noVolume }
+        await state.setMainVolume(percent)
     }
 
     public func widgetLaunch(_ url: URL) async throws {

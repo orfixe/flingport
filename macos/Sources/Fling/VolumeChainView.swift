@@ -7,7 +7,7 @@ import FlingKit
 
 /// Port: the remote's volume block — one main control for the device that really sets the
 /// loudness (`AppState.audioChain`): a slider when its level is known, else − 🔇 +. The others
-/// (the box's own level under a receiver or TV) are a line under it, "<box> volume: 15 of 15",
+/// (the box's own level under a receiver or TV) are a line under it, "<box> volume: 100%",
 /// that opens a slider; it opens by itself only while a box is below its top, and then stays
 /// as it was opened or closed until another TV is chosen. A speaker or soundbar whose volume
 /// is fixed (optical without HDMI-CEC) gets a plain line and only 🔇: the volume is set on it.
@@ -22,9 +22,7 @@ struct VolumeChainView: View {
     var body: some View {
         let chain = state.audioChain
         VStack(alignment: .leading, spacing: 0) {
-            if chain.waiting {
-                VolumeWaitRow().padding(.top, 8).padding(.bottom, 4)
-            } else if let main = chain.main {
+            if let main = chain.main {
                 if !chain.mainIsOnScreen {
                     Text(verbatim: VolumeText.title(main))
                         .font(.system(size: 10.5, weight: .medium))
@@ -32,7 +30,9 @@ struct VolumeChainView: View {
                         .lineLimit(1)
                         .padding(.horizontal, 14).padding(.top, 8)
                 }
-                if main.fixed {
+                if chain.waiting {
+                    VolumeWaitRow().padding(.top, 8).padding(.bottom, 4)
+                } else if main.fixed {
                     fixedRow(main)
                 } else if main.known {
                     HopSliderRow(state: state, hop: main)
@@ -130,7 +130,7 @@ struct VolumeChainView: View {
         Task { @MainActor in await state.evenOut(main: main, box: box, plan) }   // the box only if still chosen
     }
 
-    /// A TV behind the box whose level is only read ("Samsung TV: 8"), and "Allow control…"
+    /// A TV behind the box whose level is only read ("Samsung TV: 8%"), and "Allow control…"
     /// when it can be allowed (its own pairing: the TV asks; then it gets the slider).
     private func readOnlyRow(_ hop: AudioChain.Hop) -> some View {
         HStack(spacing: 6) {
@@ -454,7 +454,6 @@ enum VolumeText {
         return ru ? "Громкость меняется на самой колонке или саундбаре" : "The volume is set on the speaker or soundbar itself"
     }
 
-    /// "<box> volume: 15 of 15".
     static var evenOut: String { ru ? "Выровнять" : "Even out" }
 
     static func evenOutHelp(_ hop: AudioChain.Hop) -> String {
@@ -462,10 +461,11 @@ enum VolumeText {
            : "\(title(hop)) is below its top, so it is quieter. Even out: \(title(hop)) to its top and the main volume down by as much — the room sounds the same."
     }
 
+    /// "<box> volume: 60%".
     static func line(_ hop: AudioChain.Hop) -> String {
         let n = title(hop)
         guard hop.known else { return ru ? "Громкость: \(n)" : "\(n) volume" }
-        return ru ? "Громкость \(n): \(hop.level) из \(hop.max)" : "\(n) volume: \(hop.level) of \(hop.max)"
+        return ru ? "Громкость \(n): \(hop.percent)%" : "\(n) volume: \(hop.percent)%"
     }
 
     static func keysHelp(_ hop: AudioChain.Hop, onScreen: Bool) -> String {
@@ -482,10 +482,10 @@ enum VolumeText {
         }
     }
 
-    /// A TV behind the box whose level is only read: "Samsung TV: 8".
+    /// A TV behind the box whose level is only read: "Samsung TV: 8%".
     static func readOnlyLine(_ hop: AudioChain.Hop) -> String {
         let n = title(hop)
-        return hop.known ? "\(n): \(hop.percent)" : n
+        return hop.known ? "\(n): \(hop.percent)%" : n
     }
 
     static var allowControl: String { ru ? "Разрешить управление…" : "Allow control…" }

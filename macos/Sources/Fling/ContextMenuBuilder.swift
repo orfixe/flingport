@@ -55,10 +55,15 @@ struct ContextMenuBuilder {
         })
 
         // NSMenu cannot host a slider, so offer presets instead.
-        menu.addItem(submenu(state.castVolumeKnown ? "Volume — \(state.volume)%" : "Volume",
+        // Port: the main volume, as the panel's (the TV behind a box, not the box).
+        state.readMainVolume()
+        let volume = state.mainVolume.percent
+        menu.addItem(submenu(volume.map { "Volume — \($0)%" } ?? "Volume",
                              items: stride(from: 0, through: 100, by: 10).map { level in
-            let item = action("\(level)%") { state.setVolume(level) }
-            item.state = state.castVolumeKnown && abs(state.volume - level) < 5 ? .on : .off
+            let item = action("\(level)%", enabled: state.takesVolumeLevel && state.mainVolume != .waiting) {
+                Task { await state.setMainVolume(level) }
+            }
+            item.state = volume.map { abs($0 - level) < 5 } == true ? .on : .off
             return item
         }))
 

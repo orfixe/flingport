@@ -35,7 +35,7 @@ enum ADBGlue {
             .map { $0?.ip }
             .removeDuplicates()
             .receive(on: RunLoop.main)
-            .sink { adb.use(ip: $0) }
+            .sink { [weak state] in adb.use(ip: $0); state?.waitForLevel() }
             .store(in: &cancellables)
         // The panel is the app's only popover.
         let nc = NotificationCenter.default
