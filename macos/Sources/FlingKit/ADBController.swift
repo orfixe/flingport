@@ -63,6 +63,9 @@ public final class ADBController: ObservableObject {
     public var onCECVolume: ((String, CECVolume?) -> Void)?
     private var cecReadAt: [String: Date] = [:]
     static let cecEvery: TimeInterval = 60
+    /// Bumped around every switch Flingport makes: a read begun before it is not believed.
+    private var cecChange = 0
+    @Published public private(set) var switchingCEC = false
     /// Boxes whose last HDMI-CEC question had no answer.
     private var cecSilent: Set<String> = []
 
@@ -348,13 +351,30 @@ public final class ADBController: ObservableObject {
     private func readCECVolume(_ c: ADBClient, ip: String) {
         if let at = cecReadAt[ip], Date().timeIntervalSince(at) < Self.cecEvery { return }
         cecReadAt[ip] = Date()
+        let change = cecChange
         cecTask = Task { [weak self] in
             let cec = await Task.detached(priority: .utility) { c.cecVolume(ip: ip) }.value
-            guard let self else { return }
+            guard let self, change == self.cecChange else { return }      // switched meanwhile: this read is older
             if cec != nil { self.cecSilent.remove(ip) }
             else if self.cecSilent.insert(ip).inserted { self.cecReadAt[ip] = nil }   // once more at the next poll
             self.onCECVolume?(ip, cec)
         }
+    }
+
+    /// Port (PC: Settings → Remote → "HDMI-CEC"): the chosen box passes its volume keys on to the TV or
+    /// receiver, or keeps them. Only when the person asks. True: the box itself says it is so now.
+    public func setCECVolume(_ on: Bool) async -> Bool {
+        guard !switchingCEC, let cc = connectedClient else { return false }
+        switchingCEC = true
+        defer { switchingCEC = false }
+        let c = cc.client, ip = cc.ip
+        cecChange += 1
+        let cec = await Task.detached(priority: .userInitiated) { c.setCECVolume(ip: ip, on: on) }.value
+        cecChange += 1
+        guard let cec else { cecReadAt[ip] = nil; return false }          // asked again at the next poll
+        cecReadAt[ip] = Date()
+        onCECVolume?(ip, cec)
+        return cec.forwarding == on
     }
 
     /// For tests: waits for the poll in flight and the HDMI-CEC question it may ask.
