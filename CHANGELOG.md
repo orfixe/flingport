@@ -10,10 +10,14 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.13.4] - 2026-12-21
+
+### Added
+- macOS: "Wi-Fi for guests" is Flingport's own widget: pick one of the Wi-Fi networks this Mac saved, press "Show the QR code", and after the Mac's password (macOS asks each time) the code appears — the kind of network (WPA / WPA2 / WPA3, WEP, open) worked out from the saved password, the name and password escaped as the format wants, an option for a hidden network. The password goes only to this bundled widget and is never kept. It replaces the third-party MMM-WiFiPassword on the Mac, which took the password typed into its settings and broke on `\ ; , : "`.
+
 ### Changed
 - Windows / Linux and Android: the arrows are one ring, like a TV remote's (as on the Mac): chevrons on the disc instead of four round keys on it, OK still the circle in the middle. Each quarter of the ring is its arrow, edge to edge; a lit quarter is a sector of the ring that follows its rim and curves around OK; the quarter under the mouse lights up, the one pressed (mouse, touch, or on the PC the same key on the keyboard) takes the accent — in high contrast it fills solid. The ring keeps the key look (fill, outline, raised, glass, high contrast) and shape; with the "No fill" look it is a faint disc instead of nothing, so the quarters sit on something. Tooltips (PC), TalkBack names per arrow and focus by keyboard (Android), and the hold-to-repeat stay as they were. Settings → panel look on Android previews the same ring.
 - macOS: the arrows are one ring, like a TV remote's: chevrons on the disc instead of four round keys on it; the quarter under the mouse lights up and the one pressed (by the mouse or the Mac keyboard) takes the accent. The arrows / WASD switch shows the keys themselves (↑ ←↓→ and W ASD as small keycaps) at a size that can be read.
-
 
 ## [0.13.3] - 2026-12-21
 
