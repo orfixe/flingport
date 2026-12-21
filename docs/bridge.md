@@ -1,20 +1,20 @@
-# Binding keys of another program to Flingport
+# Binding keys of another program to FlingPort
 
 [Русский](bridge.ru.md)
 
-Flingport drives the TV. A keyboard's own software, a macro pad or a launcher drives Flingport:
-it catches its wheel and keys itself and tells Flingport what to do. Flingport on a PC does not
+FlingPort drives the TV. A keyboard's own software, a macro pad or a launcher drives FlingPort:
+it catches its wheel and keys itself and tells FlingPort what to do. FlingPort on a PC does not
 listen to a wheel or to extra keys.
 
 There are two ways in, with the same actions.
 
 ## Over the local bridge
 
-- Address: `http://127.0.0.1:47613`. If that port is taken, Flingport uses the next free one up to
+- Address: `http://127.0.0.1:47613`. If that port is taken, FlingPort uses the next free one up to
   `47622`; `GET /v1/ping` answers `"app": "fling"` on the right one.
 - Only this computer can reach it. A `POST` needs the header `X-Fling: 1` and a JSON body.
-- `GET /v1/status` — what Flingport is doing. `"protocol": 2` and `"features": [...]` say what this
-  version can do. No `features`: an older Flingport, use `volume` and `key` only.
+- `GET /v1/status` — what FlingPort is doing. `"protocol": 2` and `"features": [...]` say what this
+  version can do. No `features`: an older FlingPort, use `volume` and `key` only.
 - `GET /v1/actions` — the list to show to the user. It answers without a TV chosen as well.
 - `POST /v1/action` — carry one out.
 
@@ -62,14 +62,14 @@ Installing an APK, the ADB console, files and typing are not in this list.
 
 ### Volume by clicks
 
-`{"action": "volume_step", "delta": N}` — N clicks of a wheel, not per cent. Flingport chooses the
+`{"action": "volume_step", "delta": N}` — N clicks of a wheel, not per cent. FlingPort chooses the
 way: one volume key of the TV for a click when the remote works, otherwise 2 points of the Cast
 volume. Fast clicks add up (at most 30 wait each way). The answer has `"volume"` (0…100, or `null`
 when the TV does not report its level) and `"muted"`.
 
 ### Answers
 
-An action answers with the status and `"message"`: a short line in Flingport's language for a hint
+An action answers with the status and `"message"`: a short line in FlingPort's language for a hint
 on screen. It means "asked", not "done": the TV may open an app or wake a moment later.
 
 A request that is not carried out is `{"ok": false, "error": "…", "code": "…"}`:
@@ -78,7 +78,7 @@ A request that is not carried out is `{"ok": false, "error": "…", "code": "…
 |---|---|---|
 | `unknown_action` | 400 | no such action |
 | `bad_param` | 400 | a value is missing, out of range, or names a scene / app that is gone |
-| `no_device` | 409 | no TV is chosen in Flingport |
+| `no_device` | 409 | no TV is chosen in FlingPort |
 | `unavailable` | 409 | the TV does not take keys now |
 | `too_fast` | 429 | more than 60 volume steps in a second |
 
@@ -95,7 +95,7 @@ fling volume +1        clicks, with a sign
 fling volume 30        a level, without one
 ```
 
-A command always ends with code 0: what went wrong is written only to Flingport's log. A program
+A command always ends with code 0: what went wrong is written only to FlingPort's log. A program
 that needs the answer uses the bridge.
 
 `fling tv-on`, `tv-off`, `scene`, `dim`, `sleep-timer` and `toggle` work as before.

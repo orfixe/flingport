@@ -1,20 +1,20 @@
-# Flingport browser extension — privacy
+# FlingPort browser extension — privacy
 
 *Last updated: 21 December 2026*
 
-The Flingport extension has no servers, accounts, analytics, ads or trackers. It talks only to
-the Flingport desktop app on **your own computer** (`http://127.0.0.1`, ports 47613–47622).
+The FlingPort extension has no servers, accounts, analytics, ads or trackers. It talks only to
+the FlingPort desktop app on **your own computer** (`http://127.0.0.1`, ports 47613–47622).
 
-## What goes to the Flingport app on your computer
+## What goes to the FlingPort app on your computer
 
 - The address and title of the active tab, when you switch tabs or once a minute while the browser
   is in front — so the app's "Cast this tab" knows the page. You can turn this off in the
-  extension's options ("Let Flingport see which tab is open"). Tabs in private windows are never sent.
+  extension's options ("Let FlingPort see which tab is open"). Tabs in private windows are never sent.
 - When you cast: the page's address, the position of its video player, and on YouTube the audio
   track and the captions language that are on — so the TV plays it the same way.
-- Before anything is sent, the program on that port must answer that it is Flingport.
+- Before anything is sent, the program on that port must answer that it is FlingPort.
 
-The Flingport app then sends the link to your TV (or to yt-dlp on your computer to find the
+The FlingPort app then sends the link to your TV (or to yt-dlp on your computer to find the
 video's stream), as you asked.
 
 ## What stays in your browser
@@ -36,23 +36,23 @@ repository.
 
 ---
 
-# Расширение Flingport — конфиденциальность
+# Расширение FlingPort — конфиденциальность
 
 *Обновлено: 21 декабря 2026 г.*
 
-У расширения Flingport нет серверов, учётных записей, аналитики, рекламы и трекеров. Оно общается
-только с приложением Flingport **на вашем компьютере** (`http://127.0.0.1`, порты 47613–47622).
+У расширения FlingPort нет серверов, учётных записей, аналитики, рекламы и трекеров. Оно общается
+только с приложением FlingPort **на вашем компьютере** (`http://127.0.0.1`, порты 47613–47622).
 
-## Что уходит в приложение Flingport на вашем компьютере
+## Что уходит в приложение FlingPort на вашем компьютере
 
 - Адрес и заголовок активной вкладки — при переключении вкладок и раз в минуту, пока браузер на
   переднем плане, чтобы отправка вкладки из самого приложения знала страницу. Это можно
-  выключить в настройках расширения («Показывать Flingport, какая вкладка открыта»). Вкладки приватных окон не передаются никогда.
+  выключить в настройках расширения («Показывать FlingPort, какая вкладка открыта»). Вкладки приватных окон не передаются никогда.
 - При отправке на ТВ: адрес страницы, позиция её видеоплеера, а на YouTube — включённые звуковая
   дорожка и язык субтитров, чтобы телевизор показал так же.
-- Прежде чем что-либо отправить, программа на этом порту должна ответить, что она — Flingport.
+- Прежде чем что-либо отправить, программа на этом порту должна ответить, что она — FlingPort.
 
-Дальше приложение Flingport отправляет ссылку на ваш телевизор (или в yt-dlp на вашем компьютере,
+Дальше приложение FlingPort отправляет ссылку на ваш телевизор (или в yt-dlp на вашем компьютере,
 чтобы найти поток видео) — как вы и попросили.
 
 ## Что остаётся в браузере

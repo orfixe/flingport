@@ -2,15 +2,15 @@
 
 [English](README.md)
 
-Виджет Flingport — это модуль [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror): он загружается без изменений и
+Виджет FlingPort — это модуль [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror): он загружается без изменений и
 показывается карточкой на панели. Работать могут модули, которым хватает браузера. В официальном списке таких около четверти,
-и работают из них не все ([что работает](#что-работает)). Flingport не связан с проектом MagicMirror².
+и работают из них не все ([что работает](#что-работает)). FlingPort не связан с проектом MagicMirror².
 
 ## Как установить
 
 1. Скачайте модуль архивом или папкой: на GitHub это **Code → Download ZIP**. Пример отсюда можно упаковать командой
    `python widgets/pack.py ПАПКА` или добавить его папку из `widgets/examples/`.
-2. В Flingport откройте **Настройки → Виджеты** и добавьте архив или папку.
+2. В FlingPort откройте **Настройки → Виджеты** и добавьте архив или папку.
 3. Посмотрите, что модуль просит. Отметьте только нужные ему сайты: без них у него нет доступа в интернет.
 4. Измените его настройки. Это часть `config: {…}` из описания модуля, записанная как JSON: имена в двойных кавычках, без
    комментариев и без запятой после последнего элемента.
@@ -27,10 +27,10 @@
 | `weather` (MagicMirror² 2.33.0) | погоду сейчас или прогноз (`"type": "forecast"`) | MIT | см. ниже |
 | [MMM-WiFiPassword](https://github.com/TeraTech/MMM-WiFiPassword) | QR-код, чтобы гости подключились к Wi-Fi. Подписи «Network» и «Password» только на английском | MIT | ничего |
 
-**Что это за фильм** (`MMM-FlingportAbout`, виджет самого Flingport) отправляет название того, что играет на ТВ, на
+**Что это за фильм** (`MMM-FlingportAbout`, виджет самого FlingPort) отправляет название того, что играет на ТВ, на
 `ru.wikipedia.org` или `en.wikipedia.org`, только когда вы нажмёте кнопку. С `{"auto": true}` он ищет каждое название сам.
 
-**Избранное для ТВ** (`MMM-FlingportFavorites`, виджет самого Flingport): до 12 плиток в настройках. `color` можно не указывать;
+**Избранное для ТВ** (`MMM-FlingportFavorites`, виджет самого FlingPort): до 12 плиток в настройках. `color` можно не указывать;
 у видео с YouTube видна его картинка с `i.ytimg.com`:
 
     {"items": [{"name": "YouTube", "url": "https://www.youtube.com/", "color": "#c4302b"},
@@ -130,7 +130,7 @@ Module.register("MMM-Hello", {
 Имя в `Module.register` — это имя модуля и его главного файла: латинские буквы, цифры, `.`, `_`, `-`, до 64 знаков.
 Остальное есть в [документации MagicMirror²](https://docs.magicmirror.builders/development/introduction.html).
 
-Что Flingport хранит о каждом модуле, вне его папки:
+Что FlingPort хранит о каждом модуле, вне его папки:
 
 | Поле | Значение |
 |---|---|
@@ -143,7 +143,7 @@ Module.register("MMM-Hello", {
 
 ### `window.flingport`
 
-Есть только во Flingport, поэтому проверяйте `if (window.flingport)`. Все вызовы, кроме `on`, возвращают Promise; без разрешения он завершится ошибкой.
+Есть только во FlingPort, поэтому проверяйте `if (window.flingport)`. Все вызовы, кроме `on`, возвращают Promise; без разрешения он завершится ошибкой.
 
 | Вызов | Разрешение | |
 |---|---|---|
@@ -155,7 +155,7 @@ Module.register("MMM-Hello", {
 | `flingport.store.get(key)`, `.set(key, value)` | не нужно | своё хранилище модуля, всего 64 КиБ |
 | `flingport.climate.get()` | `climate` | `{configured, sources: [{id, name, current, target, low, high, min, max, step, unit, humidity, mode, modes, canSet, readAt, error}]}` |
 | `flingport.climate.set(id, {target})`, или `{low, high}`, или `{mode}` | `climate.set` | новое состояние источника |
-| `flingport.climate.setup()` | `climate` | открывает настройки климата во Flingport |
+| `flingport.climate.setup()` | `climate` | открывает настройки климата во FlingPort |
 | `flingport.on("climate", fn)` | `climate` | `fn` получает то же, что `climate.get()` |
 
 Берите цвета из `--color-text`, `--color-text-dimmed`, `--color-text-bright`, `--color-background` и `--color-accent`, тогда карточка

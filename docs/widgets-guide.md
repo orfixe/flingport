@@ -2,16 +2,16 @@
 
 [Русский](widgets-guide.ru.md)
 
-A widget is a card in Flingport's second window, beside the remote (it can also be dragged into the panel on macOS). Under the
+A widget is a card in FlingPort's second window, beside the remote (it can also be dragged into the panel on macOS). Under the
 hood it is a [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) module: one JavaScript file that draws some HTML. If you
-can write a little JavaScript, you can make one in an evening. Flingport is not connected with the MagicMirror² project.
+can write a little JavaScript, you can make one in an evening. FlingPort is not connected with the MagicMirror² project.
 
-This guide goes from an empty folder to a widget installed in Flingport, then covers what a widget may do with the TV, how it
+This guide goes from an empty folder to a widget installed in FlingPort, then covers what a widget may do with the TV, how it
 looks right in both themes, how it reaches the internet, and how to share it. The reference tables are in
 [widgets/README.md](../widgets/README.md#make-your-own).
 
 **Contents:** [1. The first widget](#1-the-first-widget) · [2. Try it in a browser](#2-try-it-in-a-browser) ·
-[3. Install it in Flingport](#3-install-it-in-flingport) · [4. Settings](#4-settings) ·
+[3. Install it in FlingPort](#3-install-it-in-flingport) · [4. Settings](#4-settings) ·
 [5. Talk to the TV](#5-talk-to-the-tv) · [6. The internet](#6-the-internet) · [7. Look right](#7-look-right) ·
 [8. Keep data](#8-keep-data) · [9. A complete example](#9-a-complete-example) · [10. Limits](#10-limits) ·
 [11. When something is wrong](#11-when-something-is-wrong) · [12. Share it](#12-share-it)
@@ -32,7 +32,7 @@ MMM-Hello/
 ```js
 Module.register("MMM-Hello", {
 	// the settings and their values when the user has set nothing
-	defaults: { text: "Hello from Flingport" },
+	defaults: { text: "Hello from FlingPort" },
 
 	// draws the card; called again after each this.updateDom()
 	getDom () {
@@ -62,7 +62,7 @@ say `~/widgets/`, and run:
     python widgets/mm-runtime/mock/serve.py ~/widgets
 
 Open <http://127.0.0.1:8765/mock/cards.html?module=MMM-Hello>: the card in the dark and the light theme side by side, 320 px wide,
-as in Flingport. A pretend TV answers the calls of section 5. Change the file and reload the page.
+as in FlingPort. A pretend TV answers the calls of section 5. Change the file and reload the page.
 
 Useful additions to the address:
 
@@ -77,7 +77,7 @@ Useful additions to the address:
 
 For screenshots without a window: `node widgets/mm-runtime/mock/check.mjs` (its first lines say how).
 
-## 3. Install it in Flingport
+## 3. Install it in FlingPort
 
 **Settings → Widgets → Add a folder…** and choose `MMM-Hello`. Or zip it: the folder itself goes in the zip, the way GitHub's
 **Code → Download ZIP** makes one:
@@ -86,14 +86,14 @@ For screenshots without a window: `node widgets/mm-runtime/mock/check.mjs` (its 
 - Windows: right-click the folder → **Send to → Compressed (zipped) folder**
 - Linux: `zip -r MMM-Hello.zip MMM-Hello`
 
-and **Add a zip…**. Flingport shows what the widget asks for (section 5 and 6); the user approves it. The card appears in the
+and **Add a zip…**. FlingPort shows what the widget asks for (section 5 and 6); the user approves it. The card appears in the
 second window. Adding a folder or zip with the same name again updates the widget and keeps its settings.
 
 The installed copy is separate from your folder: after a change, add it again.
 
 ## 4. Settings
 
-`defaults` are the settings a widget has before anyone changes them. In Flingport, **Settings → Widgets → Set up…** opens them as
+`defaults` are the settings a widget has before anyone changes them. In FlingPort, **Settings → Widgets → Set up…** opens them as
 JSON, and the user's values replace the defaults one by one:
 
 ```js
@@ -111,7 +111,7 @@ what people paste. Settings are at most 64 KB.
 
 ## 5. Talk to the TV
 
-`window.flingport` exists only in Flingport (and in the browser test). Check it, so the module also runs in MagicMirror²:
+`window.flingport` exists only in FlingPort (and in the browser test). Check it, so the module also runs in MagicMirror²:
 
 ```js
 start () {
@@ -177,14 +177,14 @@ async load () {
 - Name each site exactly (`api.example.com`, not `*.example.com`). Addresses in the home network (`192.168.…`, `.local`) are
   never allowed.
 - An `http://` address is tried over https.
-- A request to a site not allowed is stopped; Flingport shows "Wants to connect to …: Allow" in the widget's ⋯ menu.
+- A request to a site not allowed is stopped; FlingPort shows "Wants to connect to …: Allow" in the widget's ⋯ menu.
 - No frames with other sites (`<iframe>`).
 - Ask the server as seldom as the data changes, and stop while the panel is closed (section 7, `suspend`). Mind the site's terms
   and its keys: a key in the settings is visible to whoever has the widget.
 
 ## 7. Look right
 
-The card is 300 to 400 px wide; its height follows the content (or the user sets 40 to 400 px). Flingport passes the panel's
+The card is 300 to 400 px wide; its height follows the content (or the user sets 40 to 400 px). FlingPort passes the panel's
 theme to the card. Take colours from these CSS variables, not fixed values, and the card fits the dark and the light theme and
 the accent colour:
 
@@ -219,7 +219,7 @@ CSS transitions are stopped for you; your own JavaScript animation you stop your
 
 **Language.** `state.lang` is `"en"` or `"ru"`. Or use MagicMirror²'s `getTranslations()` and `this.translate("KEY")`.
 
-**The panel opens and closes.** Flingport calls `suspend()` when it closes and `resume()` when it opens: stop and start timers
+**The panel opens and closes.** FlingPort calls `suspend()` when it closes and `resume()` when it opens: stop and start timers
 there.
 
 ```js
@@ -324,7 +324,7 @@ Try it: `python widgets/mm-runtime/mock/serve.py ~/widgets`, then
 |---|---|
 | "This is not a MagicMirror² module" | the name in `Module.register` and the `.js` file's name: the same, letters in the same case |
 | The card stays empty | the browser test (section 2) and its console: your browser's developer tools (F12 or ⌥⌘I) |
-| A call fails with "permission not granted" | the permission is in `package.json`; add the widget again, and Flingport asks for the new permission |
+| A call fails with "permission not granted" | the permission is in `package.json`; add the widget again, and FlingPort asks for the new permission |
 | Data does not load | the site is in `hosts` and ticked; the widget's ⋯ menu shows "Wants to connect to …" |
 | "The widget hung and was stopped" | a loop that never ends, or work done all at once: split it, use timers |
 | "Needs a MagicMirror server part" | the module has a `node_helper.js`: the part it does there must move into the browser, or it cannot work |
@@ -334,7 +334,7 @@ Try it: `python widgets/mm-runtime/mock/serve.py ~/widgets`, then
 - Put it on GitHub with a licence (MIT is the usual one), a README with its settings in JSON and a screenshot. Then it installs
   with **Code → Download ZIP** and **Add a zip…**.
 - Say in the README which permissions and sites it asks for, and why.
-- A module that also works in MagicMirror² can go on the [module list](https://modules.magicmirror.builders/) (Flingport's
+- A module that also works in MagicMirror² can go on the [module list](https://modules.magicmirror.builders/) (FlingPort's
   **Find modules…** button opens it).
-- If you think it should come with Flingport, open an issue in [orfixe/flingport](https://github.com/orfixe/flingport/issues)
+- If you think it should come with FlingPort, open an issue in [orfixe/flingport](https://github.com/orfixe/flingport/issues)
   with a link.
