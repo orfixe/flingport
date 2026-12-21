@@ -36,7 +36,7 @@ class Live(LinuxPanel):
             self.addCleanup(p.stop)
         self.s = self.panel.state
         self.s.panel_visible = self.panel.isVisible
-        self.s.bg = lambda work, done: self.job.append((work, done))
+        self.s.bg = lambda work, done, own=False: self.job.append((work, done))
         self.job = []
 
     def run_job(self, **patches):
