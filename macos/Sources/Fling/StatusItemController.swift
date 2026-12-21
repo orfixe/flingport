@@ -45,7 +45,7 @@ final class StatusItemController: NSObject {
 
         if let button = statusItem.button {
             button.image = MenuBarLogo.image(.unchecked)   // port: the PC logo (MenuBarLogo.swift)
-            button.imagePosition = .imageLeading
+            button.imagePosition = .imageOnly      // port: no clock beside it
             button.target = self
             button.action = #selector(handleClick(_:))
             button.sendAction(on: [.leftMouseUp, .rightMouseUp])
@@ -53,7 +53,7 @@ final class StatusItemController: NSObject {
 
         state.objectWillChange
             .receive(on: RunLoop.main)
-            .sink { [weak self] in self?.updateTitle(); self?.updateLink() }
+            .sink { [weak self] in self?.updateLink() }
             .store(in: &cancellables)
 
         // Port: Settings → Animations and the system's "Reduce motion", also while the panel is open
@@ -63,7 +63,6 @@ final class StatusItemController: NSObject {
             .store(in: &cancellables)
         popover.animates = Motion.shared.on
 
-        updateTitle()
         startPolling()
         watchMac()
         scrollRemote = ScrollRemote(state: state) { [weak popover] event in
@@ -118,7 +117,7 @@ final class StatusItemController: NSObject {
         network.start(queue: DispatchQueue(label: "fling.network.path"))
     }
 
-    /// Polls only while the popover is open or something is casting; an idle
+    /// Polls only while the popover is open or something plays on the TV; an idle
     /// menu bar must not hit the device every two seconds.
     private func startPolling() {
         pollTimer = Timer.scheduledTimer(withTimeInterval: 2.0, repeats: true) { [weak self] _ in
@@ -129,7 +128,10 @@ final class StatusItemController: NSObject {
                 // for the icon and the notifications
                 if !self.popover.isShown, self.ticks % 13 == 0 { await self.state.checkOnline() }
                 guard self.popover.isShown || self.state.panel == .casting else { return }
-                // Closed-popover ticks only feed the menu-bar clock; a full
+                // Port: no clock in the menu bar, so with the panel closed every 10 s is enough; a
+                // queue needs the end of its video at once
+                guard self.popover.isShown || PortServices.shared.queue.isActive || self.ticks % 5 == 0 else { return }
+                // Closed-popover ticks are for the widgets and notifications; a full
                 // refresh would spawn browser reads nothing displays.
                 if self.popover.isShown {
                     self.state.autoFind()
@@ -139,11 +141,6 @@ final class StatusItemController: NSObject {
                 }
             }
         }
-    }
-
-    private func updateTitle() {
-        guard let button = statusItem.button else { return }
-        button.title = state.panel == .casting ? " \(state.elapsedLabel)" : ""
     }
 
     /// Port: one step of TVLinkWatch per finished check; the icon and its tooltip follow.
@@ -189,7 +186,7 @@ final class StatusItemController: NSObject {
     private var uncheckedSince = Date()
 
     private var keepsAnimating: Bool {
-        shownLook == .casting || (shownLook == .unchecked && Date().timeIntervalSince(uncheckedSince) < 30)
+        shownLook == .unchecked && Date().timeIntervalSince(uncheckedSince) < 30
     }
 
     private func animate() {
