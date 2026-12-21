@@ -74,6 +74,9 @@ public class RemoteWidget extends AppWidgetProvider {
             {R.id.w_voldown, Atv.VOL_DOWN}, {R.id.w_play, Atv.PLAY_PAUSE}, {R.id.w_volup, Atv.VOL_UP},
             {R.id.w_rew, Atv.REWIND}, {R.id.w_fwd, Atv.FFWD}};
 
+    /** Flingport is on screen: it holds the remote session, so the widget's keys go through it. */
+    static volatile Atv foregroundAtv;
+
     // one session while keys keep coming; closed IDLE_MS after the last one
     private static final Handler main = new Handler(Looper.getMainLooper());
     private static Atv atv;
@@ -197,7 +200,7 @@ public class RemoteWidget extends AppWidgetProvider {
             switch (WidgetState.line(dot, power, app)) {
                 case WidgetState.L_AWAY: return L.t("Не отвечает");
                 case WidgetState.L_OFF: return "";                  // "Выключен" was said when it went off; the grey dot stays
-                case WidgetState.L_APP: return TvRemoteService.appLabel(c, app);
+                case WidgetState.L_APP: return TvIcons.appLabel(c, app);
                 case WidgetState.L_ONLINE: return L.t("В сети");
                 default: return L.t("Обновить");
             }
@@ -509,7 +512,7 @@ public class RemoteWidget extends AppWidgetProvider {
     private static synchronized void look(Context app, String host) throws InterruptedException {
         if (new IrRemote(app).handles(host)) return;                  // IR: no network, nothing to look for
         if (!lan(app)) { refresh(app); return; }
-        Atv fg = TvRemoteService.foregroundAtv;                       // Flingport is on screen: it tells by itself (learn)
+        Atv fg = foregroundAtv;                       // Flingport is on screen: it tells by itself (learn)
         if (fg != null) { mark(app, host, there(fg.links, host)); return; }
         final Atv s = session(app);
         boolean on = there(s.links, host);
@@ -628,7 +631,7 @@ public class RemoteWidget extends AppWidgetProvider {
             Thread.sleep(400);
             return;
         }
-        Atv fg = TvRemoteService.foregroundAtv;                       // Flingport is on screen: its own session
+        Atv fg = foregroundAtv;                       // Flingport is on screen: its own session
         if (fg != null) { fg.key(host, code); return; }               // the app says "sent" itself
         if (!lan(app)) { say(app, L.t("Нет Wi-Fi")); return; }        // mobile data only: the TV can't be there
         if (volumeBehind(app, host, code)) return;

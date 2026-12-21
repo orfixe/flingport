@@ -14,8 +14,6 @@
     <!-- media notification while something plays on the TV (CastService) -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-    <!-- the TV remote in the notification (TvRemoteService): a connected device, over the LAN -->
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_CONNECTED_DEVICE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- the TV as the phone's speaker (SpeakerService): music and game sound captured with the person's consent
          each time (Android 10+), kept going with the screen off; Wi‑Fi without power-save gaps -->
@@ -146,11 +144,6 @@
             android:name=".CastService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
-
-        <service
-            android:name=".TvRemoteService"
-            android:exported="false"
-            android:foregroundServiceType="connectedDevice" />
 
         <service
             android:name=".SpeakerService"

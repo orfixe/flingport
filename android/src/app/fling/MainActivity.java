@@ -433,11 +433,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             sync();
         }
         { float sv = sensOf(prefs.getInt("pointer_sens", SENS_DEFAULT)); Ui.padSens = sv; MouseGestures.sens = sv; }   // Settings: touchpad and mouse speed
-        TvRemoteService.foregroundAtv = atv;                          // the notification's keys go through this session
+        RemoteWidget.foregroundAtv = atv;                             // the home-screen remote's keys go through this session
         atv.foreground(true);                                         // a dropped remote comes back by itself
         adbAutoAsked = false;                                         // back on screen: a lost debugging permission is asked for once
         maybeSetup();
-        TvRemoteService.hide(this);                                   // no remote in the shade any more: only the app
+        getSystemService(android.app.NotificationManager.class).deleteNotificationChannel("tv-remote");   // the remote in the shade, up to 0.13: gone
         RemoteWidget.refresh(this);                                   // the home-screen remote: this TV's name, this language
         if (prefs.getBoolean("keepOn", false)) getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -481,7 +481,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         super.onPause();
         if (blocked) return;
         resumed = false;
-        if (TvRemoteService.foregroundAtv == atv) TvRemoteService.foregroundAtv = null;
+        if (RemoteWidget.foregroundAtv == atv) RemoteWidget.foregroundAtv = null;
         RemoteWidget.refresh(this);                                   // a TV chosen meanwhile
         atv.foreground(false);
         main.removeCallbacks(poll);
@@ -889,7 +889,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 if (res != null || !"ok".equals(Adb.lastState)) adbSt = res;
                 if (front != null && !front.equals(tvApp)) {
                     tvApp = front;
-                    TvRemoteService.now(this, tvApp, tvOn); CastService.tvApp = tvApp;
+                    CastService.tvApp = tvApp;
                 }
                 if ("ok".equals(Adb.lastState)) {
                     fetchTileIcons(apps());                               // ADB is up: the tiles' icons, once
@@ -1362,7 +1362,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     @Override public void onSent(int code) { RemoteWidget.sent(this, code); }
 
-    @Override public void onPower(Boolean on) { runOnUiThread(() -> { RemoteWidget.learn(this, host, null, on, null); tvOn = on; sync(); TvRemoteService.now(this, tvApp, tvOn); CastService.tvApp = tvApp; }); }
+    @Override public void onPower(Boolean on) { runOnUiThread(() -> { RemoteWidget.learn(this, host, null, on, null); tvOn = on; sync(); CastService.tvApp = tvApp; }); }
 
     @Override public void onApp(String pkg) {
         runOnUiThread(() -> {
@@ -1370,7 +1370,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             RemoteWidget.learn(this, host, null, null, pkg);
             sawApp(pkg);
             sync();
-            TvRemoteService.now(this, tvApp, tvOn); CastService.tvApp = tvApp;
+            CastService.tvApp = tvApp;
             if ("ok".equals(Adb.lastState) && helperAllowed()) TvIcons.learn(this, adb, host, pkg, () -> main.post(this::sync));   // its real name
         });
     }
