@@ -231,7 +231,7 @@ final class Adb {
 
     /** Wireless debugging: the TV doesn't know the key offered. */
     private static final class Unpaired extends IOException {
-        Unpaired() { super(L.t("ТВ не знает этот телефон — выполните сопряжение по коду.")); }
+        Unpaired() { super(L.t("ТВ просит код сопряжения.")); }
     }
 
     private Session connect(String host, int port, List<Key> ks, int tlsKey, boolean allowPubkey) throws Exception {

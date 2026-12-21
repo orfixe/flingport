@@ -229,7 +229,7 @@ public class SettingsActivity extends Activity {
         name.setGravity(Gravity.CENTER);
         c.addView(name, ui.margins(Ui.lp(-1, -2), 8, 12, 8, 0));
         if (!Ui.dynamicAvailable()) {
-            TextView n = ui.text(L.t("Monet (цвета обоев) доступен с Android 12."), 12, ui.fgA(0.4f), false);
+            TextView n = ui.text(L.t("Цвета обоев — с Android 12."), 12, ui.fgA(0.4f), false);
             n.setGravity(Gravity.CENTER);
             c.addView(n, ui.margins(Ui.lp(-1, -2), 8, 6, 8, 0));
         }
@@ -271,7 +271,7 @@ public class SettingsActivity extends Activity {
 
     private static String accentName(String id) {
         switch (id) {
-            case "you": return L.t("Monet — цвета обоев");
+            case "you": return L.t("Цвета обоев");
             case "indigo": return L.t("Индиго");
             case "purple": return L.t("Фиолетовый");
             case "pink": return L.t("Розовый");
@@ -465,13 +465,13 @@ public class SettingsActivity extends Activity {
                     () -> prefs.edit().putString("tv_helper", prefs.getBoolean("tv_helper_on", true) ? "yes" : "no").apply()));
             c.addView(ui.separator());
         }
-        c.addView(toggle(L.t("Чёткий LIVE"), L.t("1280 точек вместо 800: чётче, но менее плавно."), "live_sharp", false));
+        c.addView(toggle(L.t("Чёткий LIVE"), L.t("Чётче, но менее плавно."), "live_sharp", false));
         c.addView(ui.separator());
         {   // one speed for the touchpad and the mouse: 0.5x to 2x, the middle is 1x
             LinearLayout r = ui.col();
             r.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(8));
             LinearLayout top = ui.row();
-            top.addView(ui.text(L.t("Скорость стика, тачпада и мыши"), 16, ui.fg, false), Ui.lpW(1));
+            top.addView(ui.text(L.t("Чувствительность"), 16, ui.fg, false), Ui.lpW(1));
             TextView num = ui.text("", 14, ui.fgA(0.55f), false);
             top.addView(num);
             r.addView(top);
@@ -490,13 +490,13 @@ public class SettingsActivity extends Activity {
         }
         c.addView(toggle(L.t("Аналоговый пульт"), L.t("Круг вместо кнопок-стрелок."), "analog_pad", false));
         c.addView(ui.separator());
-        c.addView(toggle(L.t("Быстрые кнопки"), L.t("Через отладку: кнопки без задержки."), "fast_keys", true));
+        c.addView(toggle(L.t("Быстрые кнопки"), L.t("Без задержки, через отладку."), "fast_keys", true));
         c.addView(ui.separator());
         c.addView(toggle(L.t("Вибрация"), L.t("Отклик кнопок пульта и геймпада."), "haptics", true));
         c.addView(ui.separator());
         c.addView(toggle(L.t("Кнопки громкости телефона"), L.t("Пока Flingport открыт."), "volKeys", true));
         c.addView(ui.separator());
-        c.addView(toggle(L.t("Не отключать экран, пока открыт Flingport"), L.t("Телефон не уйдёт в спящий режим, пока вы пользуетесь пультом."), "keepOn", false));
+        c.addView(toggle(L.t("Не гасить экран"), L.t("Пока Flingport открыт."), "keepOn", false));
     }
 
     private View toggle(String title, String hint, String key, boolean def) { return toggle(title, hint, key, def, null); }
@@ -559,7 +559,7 @@ public class SettingsActivity extends Activity {
         }), Ui.lp(-1, -2));
         c.addView(box);
         TextView hint = ui.text(exact
-                ? L.f("Подключено: %s. Перемотка на секунду, скорость, следующее и предыдущее видео.", yt.screenName() == null ? "YouTube" : yt.screenName())
+                ? L.f("Подключено: %s", yt.screenName() == null ? "YouTube" : yt.screenName())
                 : L.t("Точно — перемотка до секунды и скорость."), 13, ui.fgA(0.5f), false);
         hint.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(10));
         c.addView(hint);
@@ -597,7 +597,7 @@ public class SettingsActivity extends Activity {
                     L.t("При следующем подключении телевизор снова спросит разрешение на своём экране."),
                     L.t("Забыть"), () -> { Samsung.forgetTokens(this); WebOs.forgetKeys(this); })));
         }
-        TextView hint = ui.text(L.t("Если ТВ перестал принимать команды. Список ТВ, плитки и настройки сохранятся."), 13, ui.fgA(0.5f), false);
+        TextView hint = ui.text(L.t("Если ТВ перестал слушаться."), 13, ui.fgA(0.5f), false);
         hint.setLineSpacing(0, 1.15f);
         hint.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(10));
         c.addView(hint);
@@ -651,9 +651,9 @@ public class SettingsActivity extends Activity {
         LinearLayout c = card();
         if (BuildConfig.SELF_UPDATE) {                   // the GitHub build; Play updates the app itself
             c.addView(ui.row(L.t("Проверить обновления"), "refresh", Updater.installedVersion(this), false, v -> updater.check(true)));
-            c.addView(toggle(L.t("Сообщать о новых версиях"), L.t("Проверка раз в сутки, в том числе когда приложение закрыто."),
+            c.addView(toggle(L.t("Сообщать о новых версиях"), L.t("Раз в сутки."),
                     "upd_notify", true, () -> Updater.background(this)));
-            c.addView(toggle(L.t("Устанавливать обновления автоматически"), L.t("Скачивает и ставит новую версию, когда приложение закрыто. Android может один раз попросить подтверждение."),
+            c.addView(toggle(L.t("Автообновление"), L.t("Скачивает и ставит новую версию, когда приложение закрыто. Android может один раз попросить подтверждение."),
                     "upd_auto", true));
         } else {
             c.addView(ui.row(L.t("Версия"), "refresh", Updater.installedVersion(this), false, null));

@@ -661,7 +661,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (linkState() == LINK_CONNECTING) return L.t("Подключаюсь…");
         if (linkState() == LINK_OFFLINE) return L.t("ТВ не отвечает");
         if (viaTailnet) return pathMs > 0 ? L.f("Связь с ТВ через Tailscale · %d мс", pathMs) : L.t("Связь с ТВ через Tailscale");
-        return L.t("Связь с ТВ есть");
+        return L.t("На связи");
     }
 
     // ================================================================ LIVE
@@ -713,7 +713,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         row.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout names = ui.col();
         names.addView(ui.text(L.t("Без звука на телефоне"), 14, ui.fg, false));
-        names.addView(ui.text(L.t("Громкость музыки на телефоне — в ноль, пока играет ТВ. Если ТВ молчит, выключите."), 12, ui.fgA(0.55f), false));
+        names.addView(ui.text(L.t("Если ТВ молчит — выключите."), 12, ui.fgA(0.55f), false));
         row.addView(names, Ui.lpW(1));
         final Ui.M3Switch mute = ui.new M3Switch(prefs.getBoolean("speaker_mute", true));
         mute.onChange = () -> prefs.edit().putBoolean("speaker_mute", mute.on).apply();
@@ -724,7 +724,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 L.t("Музыка и игры с телефона зазвучат из телевизора. Звонки, уведомления и будильники останутся на телефоне. "
                         + "Android спросит разрешение на запись или трансляцию — так он даёт доступ к звуку. "
                         + "Видео на телефоне будет отставать от звука, а приложения, которые запрещают запись звука, на ТВ не слышны."),
-                col, new String[]{L.t("Музыка"), L.t("Игры — меньше задержка"), L.t("Отмена")}, new Runnable[]{music, game, null});
+                col, new String[]{L.t("Музыка"), L.t("Игры"), L.t("Отмена")}, new Runnable[]{music, game, null});
     }
 
     /** The choice a system dialog is answering: kept in the settings too, since Android may make the
@@ -1308,7 +1308,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     }
 
     private static boolean linkDown(String m) {
-        return L.t("Не удалось связаться с ТВ. Он включён и в той же сети Wi‑Fi или Tailscale?").equals(m)
+        return L.t("ТВ не отвечает. Он включён и в той же сети?").equals(m)
                 || L.t("ТВ не отвечает.").equals(m);
     }
 
@@ -1330,7 +1330,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** "Couldn't reach the TV" → the actual cause, when the phone can tell. */
     private String precise(String m) {
         if (m == null || host == null) return m;
-        if (!m.equals(L.t("Не удалось связаться с ТВ. Он включён и в той же сети Wi‑Fi или Tailscale?"))
+        if (!m.equals(L.t("ТВ не отвечает. Он включён и в той же сети?"))
                 && !m.equals(L.t("ТВ не отвечает."))) return m;
         if (Boolean.TRUE.equals(reachable)) return m;               // the TV answers: the network isn't the cause
         if (Tailnet.isTailnetHost(host)) return L.t("ТВ не отвечает через Tailscale.");
@@ -1430,7 +1430,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                         }
                     });
                     ui.ask(this, L.t("Снимок экрана"),
-                            black ? L.t("Снимок чёрный: видео защищено от снимков (DRM у YouTube/Netflix). Меню и главный экран ТВ снимаются нормально.") : null,
+                            black ? L.t("Снимок чёрный: это видео защищено.") : null,
                             iv, new String[]{L.t("Сохранить")}, new Runnable[]{() -> saveScreenshot(png)});
                     hideNotice.run();
                 });
@@ -1497,7 +1497,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** Errors about the link to the TV: "Переподключить" repairs them, and a link that is up again hides them. */
     private static final String[] LINK_ERRORS = {
-            "Нет соединения с ТВ", "ТВ не отвечает.", "Не удалось связаться с ТВ. Он включён и в той же сети Wi‑Fi или Tailscale?",
+            "Нет соединения с ТВ", "ТВ не отвечает.", "ТВ не отвечает. Он включён и в той же сети?",
             "Связь с ТВ прервалась — подключаюсь снова.", "ТВ не ответил вовремя — подключаюсь снова.",
             "ТВ не принял подключение. Он включён?", "Соединение с ТВ потеряно.", "ТВ не отвечает", "ТВ не отвечает: выключен или спит.",
             "ТВ не отвечает через Tailscale.", "ТВ не принимает пульт."};
@@ -1517,7 +1517,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (host == null || demo) return null;
         if (m.equals(L.t("ТВ не принимает пульт.")))
             return fix(L.t("Повторить"), this::reconnect, L.t("Связать заново"), this::pairAgain);
-        if (m.equals(L.t("Телевизор больше не доверяет этому телефону — свяжите его с ТВ заново.")))
+        if (m.equals(L.t("ТВ забыл этот телефон.")))
             return fix(L.t("Связать заново"), this::pairAgain);
         if (m.equals(L.t("Телефон не подключён к Wi‑Fi.")) || m.equals(L.t("Телефон и ТВ в разных сетях Wi‑Fi.")))
             return fix("Wi‑Fi", this::openWifi);
@@ -3044,7 +3044,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         EditText e = ui.field("192.168.1.50", false);   // example address, not a real one
         e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         ui.ask(this, L.t("Адрес телевизора"),
-                L.t("Адрес из настроек сети ТВ или из Tailscale"),
+                L.t("Адрес из настроек сети ТВ"),
                 e, new String[]{L.t("Добавить"), L.t("Отмена")},
                 new Runnable[]{() -> addByIp(e.getText().toString().trim()), null});
     }
@@ -3180,7 +3180,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         }
         if (st == null) return;
         if (paired() || (st.stuck() && adbOk())) { tvKey(Atv.PLAY_PAUSE); return; }
-        if (st.stuck()) { showError(L.t("Телевизор игнорирует паузу по Chromecast (так ведёт себя YouTube на ТВ). Нажмите «Связать» ниже — пауза будет работать как кнопка пульта.")); return; }
+        if (st.stuck()) { showError(L.t("Для паузы нажмите «Связать» ниже.")); return; }
         if (st.playing()) cast.pause(); else cast.play();
         st = cast.status();   // Cast updates its status optimistically without onStatus
         sync();
@@ -3190,7 +3190,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         Cast.Status v = view();
         if (v == null) return;
         if (v.noTime) {                                              // from where isn't known: presses, not a second
-            if (!paired() && !adbOk()) { showError(L.t("Перемотка этого видео работает только после «Связать» — кнопка ниже.")); return; }
+            if (!paired() && !adbOk()) { showError(L.t("Для перемотки нажмите «Связать» ниже.")); return; }
             seekKeys(Math.round(s / 10f), v.playing());
             return;
         }
@@ -3243,7 +3243,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             return;
         }
         if (tvMedia() || v.stuck()) {
-            if (!paired() && !adbOk()) { showError(L.t("Перемотка этого видео работает только после «Связать» — кнопка ниже.")); return; }
+            if (!paired() && !adbOk()) { showError(L.t("Для перемотки нажмите «Связать» ниже.")); return; }
             seekKeys((int) Math.round((target - v.elapsedNow()) / 10.0), v.playing());
             return;
         }
@@ -3554,7 +3554,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         final int ks = Math.round(52 * RemoteLayout.SIZE[lay.size]);
         if (custom.keys.isEmpty() && !editLayout) return;
         if (custom.keys.isEmpty()) {
-            TextView hint = ui.text(L.t("Свои кнопки: клавиша пульта, приложение, текст или громкость. Добавить — «+»."),
+            TextView hint = ui.text(L.t("Добавьте кнопку — «+»"),
                     13, ui.fgA(0.55f), false);
             customGrid.addView(hint, ui.margins(Ui.lp(-1, -2), 2, 0, 2, 10));
         }
@@ -3705,7 +3705,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private void addCustomApp() {
         List<String[]> list = apps();
-        if (list.isEmpty()) { say(L.t("Сначала добавьте приложение на плитки — его можно будет поставить и сюда.")); return; }
+        if (list.isEmpty()) { say(L.t("Сначала добавьте приложение на плитки.")); return; }
         LinearLayout col = ui.col();
         final android.app.Dialog[] dlg = new android.app.Dialog[1];
         for (String[] a : list) {
@@ -3726,7 +3726,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         LinearLayout col = ui.col();
         col.addView(text);
         col.addView(name, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 0));
-        ui.ask(this, L.t("Свой текст"), L.t("Кнопка напечатает этот текст в поле, открытом на ТВ (поиск, логин)."), col,
+        ui.ask(this, L.t("Свой текст"), L.t("Кнопка напечатает его на ТВ."), col,
                 new String[]{L.t("Добавить"), L.t("Отмена")}, new Runnable[]{() -> {
                     String t = text.getText().toString();
                     if (t.isEmpty()) return;
@@ -3739,7 +3739,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void addCustomVolume() {
         final EditText lvl = ui.field("20", false);
         lvl.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        ui.ask(this, L.t("Громкость на уровень"), L.t("Кнопка сразу поставит эту громкость (0–100)."), lvl,
+        ui.ask(this, L.t("Громкость на уровень"), L.t("От 0 до 100."), lvl,
                 new String[]{L.t("Добавить"), L.t("Отмена")}, new Runnable[]{() -> {
                     String v = lvl.getText().toString().trim();
                     if (!CustomKeys.valid("v", v)) { say(L.t("Нужно число от 0 до 100.")); return; }
@@ -3933,7 +3933,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         row.addView(new View(this), Ui.lp(ui.dp(96 * kf), 1));
         row.addView(home);
         dp.addView(row);
-        TextView hint = ui.text(L.t("Край круга или наклон — стрелки. Центр: касание — OK, удержание — «Назад»."), 12, ui.fgA(0.4f), false);
+        TextView hint = ui.text(L.t("Край — стрелки · центр — OK · удержание — «Назад»"), 12, ui.fgA(0.4f), false);
         hint.setGravity(Gravity.CENTER);
         dp.addView(hint, ui.margins(Ui.lp(-1, -2), 10, 8, 10, 14));
         return dp;
@@ -4295,7 +4295,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 i -> { lay.setSize(i); openBlock = "pad"; changed(); }));       // the arrows open: the size is seen at once
         editPanel.addView(choiceRow(L.t("Плиток в ряд"), new String[]{L.t("Авто"), "3", "4", "5"}, lay.cols == 0 ? 0 : lay.cols - 2,
                 i -> { lay.setCols(RemoteLayout.COLS[i]); openBlock = "apps"; changed(); }));
-        TextView hint = ui.text(L.t("Тяните за точки, чтобы переставить. Нажмите на блок, чтобы открыть его."), 12, ui.fgA(0.5f), false);
+        TextView hint = ui.text(L.t("Тяните за точки. Нажмите блок, чтобы открыть."), 12, ui.fgA(0.5f), false);
         editPanel.addView(hint, ui.margins(Ui.lp(-1, -2), 10, 4, 10, 4));
     }
 
@@ -4652,7 +4652,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         linkKind = ui.text("", 13, ui.green, false);
         hk.addView(linkHost); hk.addView(dot); hk.addView(linkKind);
         linkCard.addView(hk, ui.margins(Ui.lp(-1, -2), 10, 4, 10, 4));
-        linkEmpty = ui.text(L.t("Поделитесь ссылкой из YouTube или браузера → «На телевизор» — и видео сразу начнётся на ТВ. Или скопируйте ссылку и вставьте её здесь."),
+        linkEmpty = ui.text(L.t("В YouTube или браузере: «Поделиться» → «На телевизор»."),
                 14, ui.fgA(0.55f), false);
         linkEmpty.setLineSpacing(0, 1.2f);
         linkCard.addView(linkEmpty, ui.margins(Ui.lp(-1, -2), 10, 0, 10, 6));
@@ -4744,7 +4744,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         setupBox = ui.col();
         TextView lbl = ui.label(L.t("Телевизор"));
         setupBox.addView(lbl, ui.margins(Ui.lp(-1, -2), 10, 0, 10, 8));
-        TextView sx = setupWhy = ui.text(L.t("Один раз свяжите телефон с ТВ, чтобы открыть приложения, стрелки, ввод текста, голосовой ввод и отправку YouTube-ссылок."), 14, ui.fgA(0.55f), false);
+        TextView sx = setupWhy = ui.text(L.t("Свяжите телефон с ТВ — заработают пульт, текст и ссылки."), 14, ui.fgA(0.55f), false);
         sx.setLineSpacing(0, 1.2f);
         setupBox.addView(sx, ui.margins(Ui.lp(-1, -2), 10, 0, 10, 6));
         Ui.Row pairRow = ui.row(L.t("Связать"), "tv_plus", null, true, v -> {
@@ -4902,7 +4902,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         boxVolLink.setOnClickListener(v -> { boxVolOpen = volRows[0].getVisibility() != View.VISIBLE; sync(); });
         boxVolLink.setVisibility(View.GONE);
         sb.body.addView(boxVolLink, Ui.lp(-1, -2));
-        TextView hw = ui.text(L.t("Кнопки громкости телефона тоже работают"), 12, ui.fgA(0.35f), false);
+        TextView hw = ui.text(L.t("Работают и кнопки телефона"), 12, ui.fgA(0.35f), false);
         hw.setGravity(Gravity.CENTER);
         hwHint = hw;
         sb.body.addView(hwHint, ui.margins(Ui.lp(-1, -2), 0, 2, 0, 6));
@@ -4960,7 +4960,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         samBox = ui.col();
         samBox.setPadding(0, ui.dp(4), 0, ui.dp(4));
         Ui.Row mirror = ui.row(L.t("Зеркалировать экран"), "tv_play", null, true, v -> {
-            if (!Samsung.openMirroring(this)) showError(L.t("На этом телефоне нет экрана трансляции. Откройте Smart View в шторке быстрых настроек."));
+            if (!Samsung.openMirroring(this)) showError(L.t("Откройте Smart View в шторке телефона."));
             else toast(L.t("Выберите телевизор в списке «Smart View»"));
         });
         samBox.addView(mirror);
@@ -5680,7 +5680,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         steps.add(new Tour.Step(blocks.get("custom"), L.t("Свои кнопки"),
                 L.t("Клавиша пульта, приложение, текст или уровень громкости. Добавляются в настройке пульта — карандаш.")));
         steps.add(new Tour.Step(editKey, L.t("Настроить пульт"),
-                L.t("Порядок блоков, скрытые блоки, свои кнопки, плиток в ряд, размер кнопок.")));
+                L.t("Порядок блоков, размер и свои кнопки.")));
         steps.add(new Tour.Step(linkCard, L.t("Отправить видео"),
                 L.t("В YouTube или браузере: «Поделиться» → «На телевизор». Или скопируйте ссылку и вставьте её здесь.")));
         steps.add(new Tour.Step(nowCard, L.t("Что играет"),
@@ -5688,7 +5688,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         steps.add(new Tour.Step(liveKey, "LIVE",
                 L.t("Экран ТВ на телефоне: смотрите и управляйте — дома и через Tailscale.")));
         steps.add(new Tour.Step(gearView, L.t("Настройки"),
-                L.t("Тема, цвет акцента, язык, уведомление с кнопками и кнопки громкости.")));
+                L.t("Тема, язык и поведение пульта.")));
         steps.add(new Tour.Step(helpView, L.t("Подсказки"),
                 L.t("Подсказки повторяет кнопка «?».")));
         Tour.start(this, ui, scroll, steps, () -> Help.show(this, ui));
@@ -5793,7 +5793,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 loadImage(null, nowArt);
                 String app = tvApp != null ? appName(tvApp) : (st.appName != null ? st.appName : "YouTube");
                 title = app;
-                sub = L.t("ТВ не сообщает, что сейчас играет — показываю только приложение.");
+                sub = L.t("Название недоступно");
             }
             Motion.marquee(nowTitle);
             nowTitle.setText(title != null ? title : L.t("Воспроизводится"));
@@ -5803,7 +5803,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             boolean stuck = st.stuck();
             String icon = stuck ? (paired ? "pause" : "pause") : st.playing() ? "pause" : "play";
             playIcon.setImageDrawable(new Ui.Glyph(icon, "tonal".equals(ui.keyStyle) ? ui.accent : ui.keyInk(Ui.K_MAIN), 2.0f));
-            nowHint.setText(stuck && !paired ? L.t("ТВ не принимает команды по Chromecast для этого видео. Нажмите «Связать» ниже — пауза и перемотка будут работать как кнопки пульта.") : "");
+            nowHint.setText(stuck && !paired ? L.t("Для паузы и перемотки нажмите «Связать» ниже.") : "");
             nowHint.setVisibility(stuck && !paired ? View.VISIBLE : View.GONE);
             if (volPending < 0) {
                 if (adbOk() && tvVolMax > 0 && tvVol >= 0 && !isSamsung()) {   // the TV's own volume
@@ -5884,8 +5884,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         pinOk.setAlpha(pinEdit.getText().length() == 6 ? 1f : 0.4f);
         setupBox.setVisibility(idleLike && !paired && !noRemote() ? View.VISIBLE : View.GONE);
         ctlBox.setVisibility(idleLike && (paired || (adbDrives() && !isSamsung())) ? View.VISIBLE : View.GONE);
-        setIfNew(setupWhy, adbDrives() ? L.t("Пульт работает через отладку. Связь с ТВ добавит отправку ссылок и текст не латиницей.")
-                : L.t("Один раз свяжите телефон с ТВ, чтобы открыть приложения, стрелки, ввод текста, голосовой ввод и отправку YouTube-ссылок."));
+        setIfNew(setupWhy, adbDrives() ? L.t("Связь с ТВ добавит ссылки и текст на любом языке.")
+                : L.t("Свяжите телефон с ТВ — заработают пульт, текст и ссылки."));
         // one volume control: with the remote's − / + on screen the now-playing card shows no slider
         boolean remoteVol = ctlBox.getVisibility() == View.VISIBLE && (editLayout || !lay.hides("volume"));
         volSpk.setVisibility(remoteVol ? View.GONE : View.VISIBLE);
@@ -5952,8 +5952,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             boolean avrAway = cf != null && cf.avr && cf.avrActive && m.kind != AudioChain.AVR;   // over HDMI-CEC only, and the box doesn't pass keys on
             String hint;
             if (avrAway) hint = L.f("Звук идёт через «%s». Его громкость Flingport меняет, когда приставка передаёт громкость по HDMI-CEC.", cf.avrName);
-            else if (itself) hint = L.t("Кнопки громкости телефона тоже работают");
-            else hint = (volKeys() ? L.f("Кнопки громкости телефона меняют громкость: %s", m.name) : L.f("Громкость: %s", m.name))
+            else if (itself) hint = L.t("Работают и кнопки телефона");
+            else hint = (volKeys() ? L.f("Кнопки телефона: %s", m.name) : L.f("Громкость: %s", m.name))
                     + (m.via == AudioChain.VIA_NET && tva.fresh(m.host) && tva.muted(m.host) ? " · " + L.t("без звука") : "");
             ((TextView) hwHint).setText(hint);
             ((TextView) hwHint).setTextColor(itself && !avrAway ? ui.fgA(0.35f) : ui.accent);
@@ -5994,7 +5994,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         mouseBox.show(false, null, false);
         fast.show(false, null);
         tvNow.setText(L.t("ИК") + " · " + ir.label(host));
-        ((TextView) hwHint).setText(L.t("Кнопки громкости телефона тоже работают"));
+        ((TextView) hwHint).setText(L.t("Работают и кнопки телефона"));
         ((TextView) hwHint).setTextColor(ui.fgA(0.35f));
         hwHint.setVisibility(volKeys() ? View.VISIBLE : View.GONE);
     }
