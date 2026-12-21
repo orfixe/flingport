@@ -20,6 +20,13 @@ struct PanelView: View {
     @ObservedObject private var adb = ADBGlue.shared
     @ObservedObject private var panelWidgets = PanelWidgetStore.shared
     @ObservedObject private var firstRun = FirstRunCenter.shared
+    /// Port: the mini view (MiniPanelView.swift), from the header's button and back from its foot.
+    @AppStorage(MiniPanel.defaultsKey) private var miniWanted = false
+
+    private var mini: Bool {
+        MiniPanel.shown(wanted: miniWanted, setupNeeded: state.panel == .setupNeeded, firstRun: firstRun.step != nil,
+                        grantsMissing: !missingGrants.isEmpty)
+    }
 
     var body: some View {
         if side {
@@ -29,7 +36,7 @@ struct PanelView: View {
         } else {
             main
                 // port: as wide as the keys (Settings → Panel layout → Key size), PanelGeometry
-                .frame(width: PanelGeometry.mainWidth(keys: layoutStore.layout.keys, side: widgetColumn))
+                .frame(width: mini ? MiniPanel.width : PanelGeometry.mainWidth(keys: layoutStore.layout.keys, side: widgetColumn))
                 .onChange(of: widgetColumn, initial: true) { _, on in SideWindowWant.shared.wanted = on }
                 // Probing spawns osascript per browser — never on the main actor.
                 .task { await recheckPermissions() }
@@ -39,7 +46,7 @@ struct PanelView: View {
     /// The column with widgets and what plays on the TV; "Hide the widget column" puts the latter
     /// back on the remote's page.
     private var widgetColumn: Bool {
-        missingGrants.isEmpty && !column.hidden
+        !mini && missingGrants.isEmpty && !column.hidden
             && ((hasColumnWidgets && layoutStore.layout.shows("widgets")) || adb.nowPlaying.isLive || castInColumn)
             && { if case .setupNeeded = state.panel { return false }; return true }()
     }
@@ -91,6 +98,8 @@ struct PanelView: View {
                     FirstRunView(state: state, step: step)   // port: welcome, the TV, pairing (FirstRunUI.swift)
                     // the step says "add it by IP at the panel's foot": the foot is there
                     if step == .chooseTV { Separator(); DeviceFooter(state: state) }
+                } else if mini {
+                    MiniPanelView(state: state) { miniWanted = false }
                 } else {
                     PanelHeader(state: state)     // port: LIVE, menu, Settings (PanelHeader.swift)
                     if firstRun.step == nil { DeskWidgetOfferCard() }   // port: once after an update
