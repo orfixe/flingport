@@ -3182,7 +3182,10 @@ class State(QObject):
     def check_online(self, force=False):
         """Probe every known TV in the background — every 6 s while the panel is open,
         every 25 s otherwise."""
-        now = time.monotonic()
+        now, wall = time.monotonic(), time.time()        # wall clock: Linux's monotonic stands still asleep
+        if self._clock_at and wall - self._clock_at > self.SLEPT_S:
+            self._awake_at = now
+        self._clock_at = wall                            # the tray's timer comes here every 10 s or sooner
         visible = bool(getattr(self, "panel_visible", None) and self.panel_visible())
         if self._online_busy or (not force and now - self._online_at < (6 if visible else 25)):
             return
@@ -3202,8 +3205,14 @@ class State(QObject):
             self._online_busy = False
             if not r:
                 return
+            if time.time() - wall > self.SLEPT_S:               # it slept in the middle of this check
+                self._awake_at = time.monotonic()
+            woke = time.monotonic() - self._awake_at < self.WAKE_S
             on, said = {}, {}
             for k, v in r.items():                              # one failed check changes nothing shown
+                if woke and v[0] is False:                      # this computer's own network isn't up yet
+                    on[k] = self.online.get(k)
+                    continue
                 known, fails, said[k] = link_step(*self._links.get(k, (None, 0)), v[0])
                 self._links[k] = (known, fails)
                 on[k] = None if v[0] is None else known
@@ -3229,6 +3238,12 @@ class State(QObject):
             if d and link_unsure(*self._links.get(d["ip"], (None, 0))):
                 QTimer.singleShot(RECHECK_MS, lambda: self.check_online(force=True))
         self.bg(work, done)
+
+    # This computer slept (no check for SLEPT_S): for WAKE_S a TV that doesn't answer is no news.
+    # Its Wi-Fi comes up in seconds; every TV was "not responding" and then "reachable" again.
+    SLEPT_S, WAKE_S = 45.0, 20.0
+    _clock_at = 0.0
+    _awake_at = -1e9
 
     def _atv_seen(self) -> list[str]:
         """conf["atv_seen"] as a list of addresses, whatever a damaged fling.json holds: a string
