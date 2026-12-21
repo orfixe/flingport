@@ -353,6 +353,14 @@ public final class TVScreen: ObservableObject {
     private var process: Process?
     private var quiet = Set<ObjectIdentifier>()
     private var pending = ""
+    // ADB discovery and scrcpy callbacks may finish after the user switches TVs.
+    private var session = UUID()
+
+    private func invalidateSession() {
+        session = UUID()
+        pending = ""
+        busy = false
+    }
     /// Set by the app before open: scrcpy opens on the panel's screen (not the primary by chance).
     public var placement: LiveWindowFrame?
 
@@ -405,10 +413,12 @@ public final class TVScreen: ObservableObject {
         guard let exe = LiveTools.find("scrcpy") else { onError?(.noScrcpy); return }
         guard let adb = LiveTools.find("adb") else { onError?(.noADB); return }
         busy = true
+        let request = session
         let runner = self.runner
         Task.detached {
             let result = Result { try LiveADB(adb: adb, runner: runner).serial(for: ip) }
             await MainActor.run {
+                guard self.session == request else { return }
                 self.busy = false
                 switch result {
                 case .success(let serial):
@@ -445,13 +455,14 @@ public final class TVScreen: ObservableObject {
         let log = RunLog()
         let started = Date()
         let id = ObjectIdentifier(p)
+        let current = session
 
         pipe.fileHandleForReading.readabilityHandler = { [weak self] h in
             let data = h.availableData
             guard !data.isEmpty else { h.readabilityHandler = nil; return }
             let chunk = String(decoding: data, as: UTF8.self)
             Task { @MainActor in
-                guard let self else { return }
+                guard let self, self.session == current else { return }
                 log.append(chunk)
                 guard mode == .screen else { return }
                 let text = Scrcpy.uninjectableText(in: chunk)
@@ -460,7 +471,7 @@ public final class TVScreen: ObservableObject {
                 // a short wait gathers a typed word into one remote message
                 Task { @MainActor [weak self] in
                     try? await Task.sleep(nanoseconds: 120_000_000)
-                    guard let self, !self.pending.isEmpty else { return }
+                    guard let self, self.session == current, !self.pending.isEmpty else { return }
                     let s = self.pending
                     self.pending = ""
                     self.onUntypable?(s)
@@ -475,7 +486,7 @@ public final class TVScreen: ObservableObject {
                 try? await Task.sleep(nanoseconds: 150_000_000)
                 pipe.fileHandleForReading.readabilityHandler = nil
                 if self.process === proc { self.process = nil; self.running = nil }
-                if self.quiet.remove(id) != nil || code == 0 { return }
+                if self.quiet.remove(id) != nil || self.session != current || code == 0 { return }
                 let output = log.text
                 let quick = Date().timeIntervalSince(started) < Scrcpy.quickExit
                 if Scrcpy.encoderRefused(output: output, quick: quick, usedLowLatency: low) {
@@ -509,6 +520,7 @@ public final class TVScreen: ObservableObject {
 
     /// Close the window; scrcpy cleans up on the TV when it can. Killed if it hangs.
     public func stop() {
+        invalidateSession()
         guard let p = process, p.isRunning else { process = nil; running = nil; return }
         quiet.insert(ObjectIdentifier(p))
         p.terminate()
@@ -521,6 +533,7 @@ public final class TVScreen: ObservableObject {
 
     /// On quit: only FlingPort's own scrcpy, stopped before FlingPort is gone (up to ~1.5 s).
     public func stopForQuit() {
+        invalidateSession()
         guard let p = process, p.isRunning else { return }
         quiet.insert(ObjectIdentifier(p))
         p.terminate()
