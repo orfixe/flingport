@@ -466,6 +466,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         KeysActivity.warn(this, ui);                                  // the TVs' keys don't open: say it, with the repairs
         discovery.start();
         AdbPair.start(this);                                          // Wireless debugging ports (mDNS)
+        searchUntil = SystemClock.elapsedRealtime() + SEARCH_MS;
         links.discover(this::relist);                                 // Samsung / LG TVs (SSDP) join the same list
         connectDevice();
         updater.resumed();                                           // back from "Install unknown apps": offer the update again
@@ -1782,7 +1783,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (url == null) { showError(L.t("В отправленном нет ссылки.")); return; }
         setLink(url, subject);
         i.setAction(Intent.ACTION_MAIN);   // don't recast on rotation
-        if (host != null) castLink(url, linkTitle); else pendingAutoCast = true;
+        castLink(url, linkTitle);
     }
 
     /** Photos, videos or music handed to Flingport (Share, Share several, Open with); null for links and text. */
@@ -1814,14 +1815,25 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** Phone files to CastService, which serves them over Wi-Fi and plays them on the TV, in order. */
     private void castLocal(ArrayList<Uri> uris, String type) {
-        if (host == null) { pendingLocal = uris; pendingLocalType = type; say(L.t("Ищу устройства…")); return; }
+        if (host == null) { pendingLocal = uris; pendingLocalType = type; askTv(); return; }
         pendingLocal = null;
         if (ir.handles(host)) { say(L.t("По ИК трансляции нет")); return; }
         final TvLink own = own();
         if (own != null) {                                 // a Samsung (DLNA) or LG plays phone files itself (the first one)
+    /** Something to send and no TV chosen: the list opens, and the choice sends it (selectHost). On the
+     *  first start the welcome and First steps open the list themselves. */
+    private void askTv() {
+        say(L.t("Выберите ТВ"));
+        main.post(() -> {                                              // from onCreate: the window isn't up yet
+            if (host != null || isFinishing() || destroyed || welcomeShowing || setupDlg != null
+                    || !prefs.getBoolean("setup_shown", false)) return;
+            openPicker();
+        });
+    }
+
             final String h = host;
             final Uri u = uris.get(0);
-            toast(L.t("Отправляю на ТВ…"));
+            toast(uris.size() > 1 ? L.t("На этот ТВ уходит только первый файл") : L.t("Отправляю на ТВ…"));
             bg(() -> {
                 try {
                     MediaServer.Item it = MediaServer.publish(this, u, type, h);
@@ -1936,7 +1948,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** Where a link goes: Cast for streams, the TV's own apps for everything else. */
     private void castLink(String url, String title) {
-        if (host == null) { pendingAutoCast = true; say(L.t("Ищу устройства…")); return; }
+        if (host == null) { pendingAutoCast = true; askTv(); return; }
         if (ir.handles(host)) { say(L.t("По ИК трансляции нет")); return; }
         String id = youtubeId(url);
         final TvLink k = own();
@@ -3105,6 +3117,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 DevicePicker.close();
                 return;
             }
+                searchUntil = SystemClock.elapsedRealtime() + SEARCH_MS;
         bg(() -> {
             try { addAt(ip); } catch (RuntimeException e) {         // never leave "Проверяю…" up for good
                 Diag.log("scan", "add " + ip + ": " + e);
@@ -5827,9 +5840,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             chevron.setBounds(0, 0, ui.dp(14), ui.dp(14));
         }
         if (host == null) {
-            pathChip.setText(L.t("Ищу устройства…"));
+            long left = searchUntil - SystemClock.elapsedRealtime();
+            String none = left > 0 ? L.t("Ищу устройства…") : L.t("Выберите ТВ");
+            if (left > 0) { main.removeCallbacks(syncLater); main.postDelayed(syncLater, left + 50); }
+            pathChip.setText(none);
             pathChip.setCompoundDrawablesRelative(null, null, chevron, null);
-            tvRow.setContentDescription(L.t("Ищу устройства…") + ". " + L.t("Сменить"));
+            tvRow.setContentDescription(none + ". " + L.t("Сменить"));
         } else {
             pathChip.setText(nz(devName, host));
             int ls = linkState();
@@ -5853,6 +5869,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             String sub = st.subtitle != null ? st.subtitle : st.appName;
             if (title == null && yt) {
                 if (ytTitles.containsKey(cid)) {
+    /** With no TV chosen the header says "Looking for devices…" this long after a search starts. */
+    private static final int SEARCH_MS = 10_000;
+    private long searchUntil;
+
                     title = ytTitles.get(cid);
                     String a = ytTitles.get(cid + "#author");
                     if (a != null) sub = a + " · YouTube";
