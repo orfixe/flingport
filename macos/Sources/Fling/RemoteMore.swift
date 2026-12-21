@@ -6,7 +6,7 @@ import AppKit
 import FlingKit
 
 /// Port (Windows `fling_remote.more_button` / `SleepRow` / `tray_menu`): the "⋯" key in the
-/// remote header — scenes, the sleep timer, Turn on / Turn off — the "turns off in N min"
+/// remote header — scenes, the sleep timer, dimming, pinning (nothing the remote already shows) — the "turns off in N min"
 /// strip, and the same scenes and timer in the menu-bar icon's right-click menu.
 struct RemoteMoreMenu: View {
     @ObservedObject var extras: RemoteExtrasController
@@ -44,18 +44,13 @@ struct RemoteMoreMenu: View {
                 ForEach(SleepTimerMath.choices, id: \.self) { m in
                     Button(tr("\(m) min")) { extras.setSleep(minutes: m) }
                 }
-                if extras.sleepDeadline != nil {
-                    Divider()
-                    Button(tr("Cancel the timer")) { extras.setSleep(minutes: nil) }
-                }
+                // port: no "Cancel the timer" here: the strip under the header has "Cancel" (SleepTimerRow)
             }
             DimmingMenu(helper: HelperGlue.shared)       // port: Fling Agent's black layer
             Button(tr(PinnedRemote.isOpen ? "Unpin the remote" : "Pin the remote")) {
                 PinnedRemote.toggle(state: extras.state)  // port: the remote in its own window
             }
-            Divider()
-            Button(tr("Turn on")) { Task { await extras.turnOn() } }
-            Button(tr("Turn off")) { Task { await extras.turnOff() } }
+            // port: no "Turn on" / "Turn off" here: the power key is beside this one
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 11, weight: .semibold))
         }
@@ -66,7 +61,7 @@ struct RemoteMoreMenu: View {
         .frame(width: 26, height: 26)
         .background(Circle().fill(Color.primary.opacity(0.07)))
         .contentShape(Circle())
-        .help(tr("More: scenes, sleep timer, dimming, power"))
+        .help(tr("More: scenes, sleep timer, dimming"))
     }
 
     private var sleepTitle: String {
