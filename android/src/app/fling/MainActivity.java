@@ -4500,9 +4500,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 top = ins.getSystemWindowInsetTop(); bottom = ins.getSystemWindowInsetBottom();
                 left = ins.getSystemWindowInsetLeft(); right = ins.getSystemWindowInsetRight();
             }
-            scroll.setPadding(left, top, right, bottom);
+            // on the frame, not the list inside: over the keyboard the list must really get shorter, only then
+            // does it bring the field being typed in into view (padding of its own it doesn't count)
+            v.setPadding(left, top, right, bottom);
             int side = ui.dp(14);
-            np.setMargins(left + side, 0, right + side, bottom + ui.dp(14));
+            np.setMargins(side, 0, side, side);
             np.width = getResources().getConfiguration().screenWidthDp > 520 ? ui.dp(480) : -1;   // tablets: the column's width
             noticeBar.setLayoutParams(np);
             return Build.VERSION.SDK_INT >= 30 ? WindowInsets.CONSUMED : ins.consumeSystemWindowInsets();
