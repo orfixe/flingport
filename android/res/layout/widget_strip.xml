@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One row: is the TV there, power, home, volume, pause -->
+<!-- One row: power, volume, pause; the dot says whether the TV is there -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"
@@ -7,12 +7,12 @@
     android:background="@drawable/widget_bg"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:padding="8dp">
+    android:padding="6dp">
     <ImageView
         android:id="@+id/w_dot"
-        android:layout_width="10dp"
-        android:layout_height="10dp"
-        android:layout_marginStart="8dp"
+        android:layout_width="12dp"
+        android:layout_height="12dp"
+        android:layout_marginStart="10dp"
         android:layout_marginEnd="4dp"
         android:src="@drawable/widget_dot"
         android:tint="@color/widget_unknown" />
@@ -21,29 +21,19 @@
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:layout_margin="3dp"
+        android:layout_margin="4dp"
         android:background="@drawable/widget_power"
-        android:src="@drawable/ic_n_power"
+        android:src="@drawable/ic_w_power"
         android:tint="#FFFFFFFF"
-        android:scaleType="center" />
-    <ImageButton
-        android:id="@+id/w_home"
-        android:layout_width="0dp"
-        android:layout_height="match_parent"
-        android:layout_weight="1"
-        android:layout_margin="3dp"
-        android:background="@drawable/widget_key"
-        android:src="@drawable/ic_n_home"
-        android:tint="@color/widget_fg"
         android:scaleType="center" />
     <ImageButton
         android:id="@+id/w_voldown"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:layout_margin="3dp"
+        android:layout_margin="4dp"
         android:background="@drawable/widget_key"
-        android:src="@drawable/ic_n_voldown"
+        android:src="@drawable/ic_w_voldown"
         android:tint="@color/widget_fg"
         android:scaleType="center" />
     <ImageButton
@@ -51,9 +41,9 @@
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:layout_margin="3dp"
+        android:layout_margin="4dp"
         android:background="@drawable/widget_key"
-        android:src="@drawable/ic_live_playpause"
+        android:src="@drawable/ic_w_play"
         android:tint="@color/widget_fg"
         android:scaleType="center" />
     <ImageButton
@@ -61,9 +51,9 @@
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
-        android:layout_margin="3dp"
+        android:layout_margin="4dp"
         android:background="@drawable/widget_key"
-        android:src="@drawable/ic_n_volup"
+        android:src="@drawable/ic_w_volup"
         android:tint="@color/widget_fg"
         android:scaleType="center" />
 </LinearLayout>
