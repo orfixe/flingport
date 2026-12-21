@@ -300,7 +300,8 @@ public final class NetTVHub {
 
     // MARK: - selection and state
 
-    public func select(ip: String?) {
+    /// `asking`: false for the TV remembered from the last run: nothing may appear on its screen by itself.
+    public func select(ip: String?, asking: Bool = true) {
         guard let ip, let tv = tv(ip: ip) else {
             webos.close()
             mediaSelected(nil)
@@ -317,7 +318,7 @@ public final class NetTVHub {
         liveText = ""
         vieraPauseNext = true
         vieraTurn = nil
-        connect()
+        if asking || asksNothing { connect() }
     }
 
     /// Connect (again): an LG asks on its screen the first time; the others just answer.

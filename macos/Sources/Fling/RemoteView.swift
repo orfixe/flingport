@@ -102,7 +102,11 @@ struct RemoteView: View {
     private var keyboardRow: some View {
         VStack(spacing: 8) {
             keyboardSwitch
-            if showKeyHelp { KeyboardHelp(scheme: capture.scheme, shown: state.panelIsOpen).transition(.opacity) }
+            if showKeyHelp {
+                KeyboardHelp(scheme: capture.scheme, shown: state.panelIsOpen,
+                             close: { animate(.easeInOut(duration: 0.15)) { showKeyHelp = false } })
+                    .transition(.opacity)
+            }
         }
         .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 8)
     }

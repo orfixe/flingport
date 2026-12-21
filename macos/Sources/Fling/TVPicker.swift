@@ -24,7 +24,8 @@ final class TVPickerWindow: NSPanel, NSWindowDelegate, PanelChildWindow {
     static func toggle(state: AppState, from anchor: NSView?) {
         if let open { open.dismiss(); return }
         guard Date().timeIntervalSince(closedByButton) > 1 else { closedByButton = .distantPast; return }
-        guard let anchor, let parent = anchor.window else { return }
+        guard let anchor, let parent = anchor.window else { ATVLog.shared.log("panel", "TV list: no button to open over"); return }
+        ATVLog.shared.log("panel", "TV list: opened")
         let w = TVPickerWindow(state: state, anchor: anchor)
         open = w
         w.place()
@@ -88,6 +89,7 @@ final class TVPickerWindow: NSPanel, NSWindowDelegate, PanelChildWindow {
 
     func dismiss() {
         guard Self.open === self else { return }
+        ATVLog.shared.log("panel", "TV list: closed")
         Self.open = nil
         state.cancelFinding()
         watchers.forEach(NotificationCenter.default.removeObserver)

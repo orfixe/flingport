@@ -184,6 +184,7 @@ private enum RU {
         "− and + change the volume": "− и + меняют громкость",
         "Delete goes back": "Backspace (⌫) возвращает назад",
         "Q or Delete goes back": "Q или Backspace (⌫) возвращает назад",
+        "Close this help": "Закрыть подсказку",
         "Works while this panel is open": "Работает, пока открыта эта панель",
         "The Mac's keys go to the TV while this panel is open. Click to turn this off":
             "Пока панель открыта, клавиши Mac управляют телевизором. Щёлкните, чтобы отключить",
