@@ -24,14 +24,14 @@ HELP = {
    "• [apps] Плитки открывают приложения ТВ.\n"
    "• [send] Отправка на ТВ: вкладка браузера, ссылка, файлы.\n"
    "• [setup] «Подключение…» — три шага. В первый раз начните отсюда.\n"
-   "• [tv] Выбранный ТВ и связь с ним. «Выбрать» — другой ТВ.\n"
-   "• [side] «Трансляция» вверху панели показывает и прячет второе окно: отправка на ТВ, что играет и виджеты. Пока оно спрятано и на ТВ что-то играет, на кнопке горит точка.\n"
+   "• [tv] Выбранный ТВ и связь с ним. «Выбрать ТВ» — другой ТВ.\n"
+   "• [side] Кнопка с двумя окнами открывает и прячет второе окно: отправка на ТВ, что играет и виджеты. Точка на ней — на ТВ что-то играет.\n"
    "• «Меню» вверху панели — настройки, каталог приложений и эта справка. Внизу справки — «Пройти знакомство снова»."
   ],
   [
    "Подключить телевизор",
    "• «Подключение…» — три шага. У каждого видно состояние: «Готово», «Идёт…», «Ждёт вас» (написано, что нажать на ТВ) или «Не вышло» (кнопка повторит).\n"
-   "• [step1] Телевизор в сети. Flingport сам ищет Android TV, Google TV, Chromecast, Samsung, LG, Roku и другие. Не нашёлся — «Выбрать» внизу панели → «+» (адрес — в настройках сети ТВ).\n"
+   "• [step1] Телевизор в сети. Flingport сам ищет Android TV, Google TV, Chromecast, Samsung, LG, Roku и другие. Не нашёлся — «Выбрать ТВ» → «+» (адрес — в настройках сети ТВ).\n"
    "• [step2] Пульт. ТВ покажет код из 6 знаков — наберите его. Samsung и LG вместо кода спрашивают разрешение на своём экране.\n"
    "• [step3] Отладка (ADB) — для Android TV. Даёт настоящее «что играет», LIVE, снимки экрана, установку приложений и Fling Agent. На ТВ: Настройки → Система → Об устройстве → 7 раз нажмите «Сборка», затем в «Для разработчиков» включите «Отладка по USB». Когда ТВ спросит — «Разрешить», лучше с галочкой «Всегда»."
   ],
@@ -49,14 +49,14 @@ HELP = {
    "• «Мышь»: щелчок по полю отдаёт мышь компьютера телевизору — на ТВ появляется курсор, левая кнопка щёлкает, правая — «Назад», колёсико прокручивает. Alt или Esc — вернуть мышь. Нужна отладка (шаг 3).\n"
    "• [vol] Громкость ТВ.\n"
    "• [apps] Плитки открывают приложения ТВ, со значками самого ТВ. «+» — добавить плитку.\n"
-   "• [kb] «Клавиатура» печатает на ТВ на любом языке, микрофон — голосовой поиск."
+   "• [kb] «Ввести текст» печатает на ТВ на любом языке, микрофон — голосовой поиск."
   ],
   [
    "LIVE — экран ТВ на компьютере",
    "• [tabs] Вкладка «● LIVE» вверху панели. Видео идёт с ТВ (через scrcpy, Flingport скачает его сам), мышь и "
    "клавиатура управляют ТВ. Нужна отладка (шаг 3).\n"
-   "• Мышь: щелчок по картинке нажимает в этом месте, правая кнопка — «Назад», колёсико листает. Буквы с клавиатуры "
-   "печатаются на ТВ. Рядом — тот же пульт, что в панели.\n"
+   "• Мышь: щелчок по картинке нажимает в этом месте, правая кнопка — «Назад», колёсико листает. Клавиатура — "
+   "пульт; буквы печатаются, когда на ТВ открыто поле ввода. Рядом — тот же пульт, что в панели.\n"
    "• «Экран и звук» под пультом: где слышно звук, размер окна, курсор на экране ТВ и качество. «Авто» "
    "(1280 px · 60 к/с) само снижается до 960 px · 30 к/с, если сеть не успевает.\n"
    "• В меню качества: отклик — на сколько мс видео в окне отстаёт от ТВ (замеряет Fling Agent), "
@@ -97,7 +97,7 @@ HELP = {
   ],
   [
    "Настройки и команды",
-   "• Шестерёнка в панели: «Оформление», «Вид панели», «Виджеты», «Основные», «Пульт», «Ключи», «Трансляция», «Удалённый доступ», «О программе».\n"
+   "• «Меню» → «Настройки»: «Оформление», «Вид панели», «Виджеты», «Основные», «Пульт», «Ключи», «Трансляция», «Удалённый доступ», «О программе».\n"
    "• «Инструменты…» в меню значка: adb и scrcpy, а во вкладке «Каталог» — VLC, Kodi, Tailscale и "
    "другие приложения для ТВ из официальных источников.\n"
    "• Команды:\n"
@@ -112,7 +112,7 @@ HELP = {
   ],
   [
    "Если что-то не так",
-   "• ТВ не находится — компьютер и ТВ в одной сети? Иначе «Выбрать» → «+».\n"
+   "• ТВ не находится — компьютер и ТВ в одной сети? Иначе «Выбрать ТВ» → «+».\n"
    "• Пульт не слушается — «Связать» ещё раз; код на экране ТВ.\n"
    "• Нет LIVE, снимков, «что играет» — не включена отладка (шаг 3) или ТВ её не разрешил.\n"
    "• Чёрный снимок или чёрное видео в LIVE — защита от записи, не поломка.\n"
@@ -131,14 +131,14 @@ HELP = {
    "• [apps] Tiles open the TV's apps.\n"
    "• [send] Casting: the browser tab, a link, files.\n"
    "• [setup] “Connection…” — three steps. Start here the first time.\n"
-   "• [tv] The chosen TV and its link. “Select” picks another TV.\n"
-   "• [side] “Casting” at the top of the panel shows and hides the second window: casting, what plays and widgets. While it is hidden and something plays on the TV, a dot lights on the button.\n"
+   "• [tv] The chosen TV and its link. “Select TV” picks another one.\n"
+   "• [side] The two-windows button shows and hides the second window: casting, what plays and widgets. A dot on it: something is playing on the TV.\n"
    "• “Menu” at the top of the panel holds Settings, the app catalog and this guide. At the bottom of this guide: “Take the tour again”."
   ],
   [
    "Connect your TV",
    "• “Connection…” has three steps, each showing where it stands: “Done”, “Working…”, “Needs you” (it says what to press on the TV) or “Failed” (its button tries again).\n"
-   "• [step1] The TV on the network. Flingport finds Android TV, Google TV, Chromecast, Samsung, LG, Roku and others. Not found? “Select” at the bottom of the panel → “+” (the address is in the TV's network settings).\n"
+   "• [step1] The TV on the network. Flingport finds Android TV, Google TV, Chromecast, Samsung, LG, Roku and others. Not found? “Select TV” → “+” (the address is in the TV's network settings).\n"
    "• [step2] The remote. The TV shows a 6-character code — type it. Samsung and LG ask for permission on their own screen instead.\n"
    "• [step3] Debugging (ADB), for Android TV. It brings the real “now playing”, LIVE, screenshots, app installs and Fling Agent. On the TV: Settings → System → About → press “Build” 7 times, then turn on “USB debugging” in Developer options. When the TV asks, “Allow”, ideally with “Always”."
   ],
@@ -156,17 +156,17 @@ HELP = {
    "• “Mouse”: a click on the pad hands the computer's mouse to the TV — a pointer shows there, the left button clicks, the right one is “Back”, the wheel scrolls. Alt or Esc gives the mouse back. Needs debugging (step 3).\n"
    "• [vol] The TV's volume.\n"
    "• [apps] Tiles open the TV's apps, with the TV's own icons. “+” adds a tile.\n"
-   "• [kb] “Keyboard” types on the TV in any language; the mic is voice search."
+   "• [kb] “Type text” types on the TV in any language; the mic is voice search."
   ],
   [
    "LIVE — the TV's screen on the computer",
    "• [tabs] The “● LIVE” tab at the top of the panel. The video comes from the TV (via scrcpy; Flingport downloads "
    "it), the mouse and keyboard control the TV. Needs debugging (step 3).\n"
-   "• Mouse: a click on the picture presses there, the right button is Back, the wheel scrolls. Letters from the "
-   "keyboard are typed on the TV. Beside it is the same remote as in the panel.\n"
+   "• Mouse: a click on the picture presses there, the right button is Back, the wheel scrolls. The keyboard "
+   "is the remote; letters are typed when a text field is open on the TV. Beside it is the same remote as in the panel.\n"
    "• “Screen and sound” under the remote: where the sound plays, window size, the cursor on the TV and quality. "
    "“Auto” (1280 px · 60 fps) steps down to 960 px · 30 fps when the network can't keep up.\n"
-   "• In the line at the top: response — how many ms the video in the window is behind the TV (Fling "
+   "• In the quality menu: response — how many ms the video in the window is behind the TV (Fling "
    "Agent measures it), ping — the network alone.\n"
    "• “LIVE diagnostics…” in the quality menu: response, ping, fps, codec and a tip.\n"
    "• YouTube and Netflix video may be black in LIVE — copy protection; menus show."
@@ -204,7 +204,7 @@ HELP = {
   ],
   [
    "Settings and commands",
-   "• The gear in the panel: “Appearance”, “Panel layout”, “Widgets”, “General”, “Remote”, “Keys”, “Casting”, “Remote access”, “About”.\n"
+   "• “Menu” → “Settings”: “Appearance”, “Panel layout”, “Widgets”, “General”, “Remote”, “Keys”, “Casting”, “Remote access”, “About”.\n"
    "• “Tools…” in the icon menu: adb and scrcpy, and on the “Catalog” tab VLC, Kodi, Tailscale and other "
    "TV apps from official sources.\n"
    "• Commands:\n"
@@ -219,7 +219,7 @@ HELP = {
   ],
   [
    "If something's wrong",
-   "• TV not found — are the computer and the TV on the same network? Otherwise “Select” → “+”.\n"
+   "• TV not found — are the computer and the TV on the same network? Otherwise “Select TV” → “+”.\n"
    "• The remote doesn't respond — “Pair” again; the code is on the TV's screen.\n"
    "• No LIVE, screenshots or “now playing” — debugging is off (step 3) or the TV didn't allow it.\n"
    "• A black screenshot or black video in LIVE — copy protection, not a fault.\n"
@@ -243,8 +243,8 @@ WINDOWS = {
    "• [apps] Плитки открывают приложения ТВ.\n"
    "• [send] Отправка на ТВ: вкладка браузера, ссылка, файлы.\n"
    "• [setup] «Подключение…» — три шага. В первый раз начните отсюда.\n"
-   "• [tv] Выбранный ТВ и связь с ним. «Выбрать» — другой ТВ.\n"
-   "• [side] «Трансляция» вверху панели показывает и прячет второе окно: отправка на ТВ, что играет и виджеты. Пока оно спрятано и на ТВ что-то играет, на кнопке горит точка.\n"
+   "• [tv] Выбранный ТВ и связь с ним. «Выбрать ТВ» — другой ТВ.\n"
+   "• [side] Кнопка с двумя окнами открывает и прячет второе окно: отправка на ТВ, что играет и виджеты. Точка на ней — на ТВ что-то играет.\n"
    "• «Меню» вверху панели — настройки, каталог приложений и эта справка. Внизу справки — «Пройти знакомство снова».",
   "Отправить видео на ТВ":
    "• Поставьте расширение Flingport в браузер (Chrome, Edge, Firefox). Оно сообщает Flingport, какая вкладка открыта, и продолжает видео на ТВ с того же места.\n"
@@ -255,7 +255,7 @@ WINDOWS = {
   "Bluetooth-пульт": None,
   "Если что-то не так":
    "• ТВ не находится — компьютер и ТВ в одной сети? При первом запуске Windows спросит про брандмауэр — "
-   "разрешите Flingport в частной сети. Иначе «Выбрать» → «+».\n"
+   "разрешите Flingport в частной сети. Иначе «Выбрать ТВ» → «+».\n"
    "• Пульт не слушается — «Связать» ещё раз; код на экране ТВ.\n"
    "• Нет LIVE, снимков, «что играет» — не включена отладка (шаг 3) или ТВ её не разрешил.\n"
    "• «Отправить эту вкладку» серая — нет расширения или в его окошке не горит зелёная точка.\n"
@@ -276,8 +276,8 @@ WINDOWS = {
    "• [apps] Tiles open the TV's apps.\n"
    "• [send] Casting: the browser tab, a link, files.\n"
    "• [setup] “Connection…” — three steps. Start here the first time.\n"
-   "• [tv] The chosen TV and its link. “Select” picks another TV.\n"
-   "• [side] “Casting” at the top of the panel shows and hides the second window: casting, what plays and widgets. While it is hidden and something plays on the TV, a dot lights on the button.\n"
+   "• [tv] The chosen TV and its link. “Select TV” picks another one.\n"
+   "• [side] The two-windows button shows and hides the second window: casting, what plays and widgets. A dot on it: something is playing on the TV.\n"
    "• “Menu” at the top of the panel holds Settings, the app catalog and this guide. At the bottom of this guide: “Take the tour again”.",
   "Cast video to TV":
    "• Add the Flingport extension to the browser (Chrome, Edge, Firefox). It tells Flingport which tab is open and continues the video on the TV from the same spot.\n"
@@ -288,7 +288,7 @@ WINDOWS = {
   "Bluetooth remote": None,
   "If something's wrong":
    "• TV not found — are the computer and the TV on the same network? On first start Windows asks about "
-   "the firewall — allow Flingport on private networks. Otherwise “Select” → “+”.\n"
+   "the firewall — allow Flingport on private networks. Otherwise “Select TV” → “+”.\n"
    "• The remote doesn't respond — “Pair” again; the code is on the TV's screen.\n"
    "• No LIVE, screenshots or “now playing” — debugging is off (step 3) or the TV didn't allow it.\n"
    "• “Cast this tab” greyed out — no extension, or its popup doesn't show a green dot.\n"

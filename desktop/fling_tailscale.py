@@ -52,10 +52,9 @@ PHRASES = [
     ("Удалённый доступ (Tailscale)", "Remote access (Tailscale)"),
     ("Проверяю Tailscale…", "Checking Tailscale…"),
     ("Tailscale не установлен на этом компьютере.", "Tailscale isn't installed on this computer."),
-    ("С Tailscale пульт и экран ТВ работают вдали от дома. Установите его на компьютер и на ТВ "
-     "и войдите в один и тот же аккаунт.",
-     "With Tailscale, the remote and the TV's screen work away from home. Install it on this "
-     "computer and on the TV, and sign in to the same account on both."),
+    ("С Tailscale ТВ доступен вдали от дома. Установите его на компьютер и ТВ и войдите в один аккаунт.",
+     "With Tailscale the TV is reachable away from home. Install it on the computer and the TV and sign in with "
+     "one account."),
     ("Скачать Tailscale", "Download Tailscale"),
     ("Как это работает", "How it works"),
     ("Tailscale выключен или не выполнен вход. Включите его в приложении Tailscale.",
@@ -73,15 +72,15 @@ PHRASES = [
     ("ТВ сейчас не в сети Tailscale", "The TV isn't on the tailnet right now"),
     ("Добавить этот ТВ и управлять им через Tailscale",
      "Add this TV and control it over Tailscale"),
-    ("В поле выше подойдёт и адрес Tailscale (100.x.y.z) или имя MagicDNS.",
-     "The field above also takes a Tailscale address (100.x.y.z) or a MagicDNS name."),
+    ("ТВ можно добавить и по адресу Tailscale (100.x.y.z) или имени MagicDNS.",
+     "A TV can also be added by its Tailscale address (100.x.y.z) or MagicDNS name."),
     ("Этот компьютер: ", "This computer: "),
     # security
     ("ADB через Tailscale — полный доступ к ТВ", "ADB over Tailscale is full access to the TV"),
-    ("Разрешите в правилах доступа (ACL) Tailscale подключаться к портам ТВ 5555, 6466 и 6467 "
-     "только своим устройствам. Flingport ничего не открывает в интернет; шлюз, если он включён, открывает порты ТВ только внутри вашей сети Tailscale.",
-     "In your Tailscale access rules (ACLs), let only your own devices reach the TV's ports "
-     "5555, 6466 and 6467. Flingport opens nothing to the internet; the gateway, when it is on, opens the TV's ports only inside your tailnet."),
+    ("Разрешите в правилах доступа (ACL) порты ТВ 5555, 6466 и 6467 только своим устройствам. Flingport ничего не "
+     "открывает в интернет, а шлюз — только внутри вашей сети Tailscale.",
+     "In Tailscale's access rules (ACL), allow the TV ports 5555, 6466 and 6467 to your own devices only. "
+     "Flingport opens nothing to the internet, and the gateway only inside your tailnet."),
     ("Скопировать пример ACL", "Copy an example ACL"),
     ("Скопировано", "Copied"),
     ("Понятно", "Got it"),
@@ -96,9 +95,9 @@ PHRASES = [
     ("Что работает через Tailscale", "What works over Tailscale"),
     ("Пульт, громкость, приложения и набор текста", "Remote, volume, apps and typing"),
     ("ADB: установка APK, файлы, снимки экрана, консоль", "ADB: installing APKs, files, screenshots, the console"),
-    ("Экран ТВ вживую — начинается с 960 px · 30 к/с",
-     "The TV's live screen, starting at 960 px · 30 fps"),
-    ("Ссылка на ТВ для YouTube — она работает через интернет", "The YouTube TV link, which works over the internet"),
+    ("LIVE — начинается с 960 px · 30 к/с",
+     "LIVE — starts at 960 px · 30 fps"),
+    ("Связь с YouTube по коду — идёт через интернет", "YouTube linked by code — goes over the internet"),
     ("Трансляция ссылок — если ТВ отвечает на порт Cast (8009)",
      "Casting links, if the TV answers on the Cast port (8009)"),
     ("Файлы с компьютера — только если брандмауэр пускает ТВ к компьютеру",
@@ -672,8 +671,9 @@ class SecurityNote(QFrame):
         v.setContentsMargins(12, 10, 12, 10)
         v.setSpacing(4)
         v.addWidget(F.label("ADB через Tailscale — полный доступ к ТВ", 12, T.fg, QFont.Weight.DemiBold))
-        v.addWidget(F.label("Разрешите в правилах доступа (ACL) Tailscale подключаться к портам ТВ 5555, 6466 и 6467 "
-                            "только своим устройствам. Flingport ничего не открывает в интернет; шлюз, если он включён, открывает порты ТВ только внутри вашей сети Tailscale.",
+        v.addWidget(F.label("Разрешите в правилах доступа (ACL) порты ТВ 5555, 6466 и 6467 только своим "
+                            "устройствам. Flingport ничего не открывает в интернет, а шлюз — только внутри вашей "
+                            "сети Tailscale.",
                             11, T.fg_a(0.7), wrap=True))
         row = QHBoxLayout()
         row.setContentsMargins(0, 4, 0, 0)
@@ -748,7 +748,7 @@ class TailnetSection(QWidget):
             self.sec = SecurityNote(state, on_dismiss=self._relayout)
             self.sec.hide()
             v.addWidget(self.sec)
-        self.foot = F.label("В поле выше подойдёт и адрес Tailscale (100.x.y.z) или имя MagicDNS.", 10.5, T.fg_a(0.5), wrap=True)
+        self.foot = F.label("ТВ можно добавить и по адресу Tailscale (100.x.y.z) или имени MagicDNS.", 10.5, T.fg_a(0.5), wrap=True)
         v.addWidget(self.foot)
         state.changed.connect(self._state_changed)
         self._known = self._known_ips()
@@ -803,8 +803,7 @@ class TailnetSection(QWidget):
             self.msg.setText(_tr("Проверяю Tailscale…"))
         elif not net.get("cli"):
             self.msg.setText(F.typo_ru(_tr("Tailscale не установлен на этом компьютере.") + " " + _tr(
-                "С Tailscale пульт и экран ТВ работают вдали от дома. Установите его на компьютер и на ТВ "
-                "и войдите в один и тот же аккаунт.")))
+                "С Tailscale ТВ доступен вдали от дома. Установите его на компьютер и ТВ и войдите в один аккаунт.")))
             self.links.addWidget(_link("Скачать Tailscale", DOWNLOAD))
             self.links.addWidget(_link("Как это работает", docs_url()))
         elif net.get("error"):
@@ -915,8 +914,8 @@ def settings_page(win) -> QWidget:
     lay.setSpacing(6)
     for ok, text in ((True, "Пульт, громкость, приложения и набор текста"),
                      (True, "ADB: установка APK, файлы, снимки экрана, консоль"),
-                     (True, "Экран ТВ вживую — начинается с 960 px · 30 к/с"),
-                     (True, "Ссылка на ТВ для YouTube — она работает через интернет"),
+                     (True, "LIVE — начинается с 960 px · 30 к/с"),
+                     (True, "Связь с YouTube по коду — идёт через интернет"),
                      (None, "Трансляция ссылок — если ТВ отвечает на порт Cast (8009)"),
                      (None, "Файлы с компьютера — только если брандмауэр пускает ТВ к компьютеру"),
                      (False, "Поиск ТВ в сети — добавляйте ТВ по адресу Tailscale")):
@@ -926,8 +925,8 @@ def settings_page(win) -> QWidget:
     v.addWidget(S.section("Безопасность"))
     box, lay = S.card()
     lay.addWidget(F.label("ADB через Tailscale — полный доступ к ТВ", 12.5, weight=QFont.Weight.DemiBold))
-    lay.addWidget(S.note("Разрешите в правилах доступа (ACL) Tailscale подключаться к портам ТВ 5555, 6466 и 6467 "
-                         "только своим устройствам. Flingport ничего не открывает в интернет; шлюз, если он включён, открывает порты ТВ только внутри вашей сети Tailscale."))
+    lay.addWidget(S.note("Разрешите в правилах доступа (ACL) порты ТВ 5555, 6466 и 6467 только своим устройствам. "
+                         "Flingport ничего не открывает в интернет, а шлюз — только внутри вашей сети Tailscale."))
     lay.addWidget(S.note("Пометьте ТВ тегом tag:tv в консоли Tailscale (Machines → ТВ → Edit ACL tags) и вставьте "
                          "правило ниже. Если в ваших правилах есть «всё всем» (src \"*\" → dst \"*:*\"), уберите его, "
                          "иначе ТВ видят все устройства сети."))

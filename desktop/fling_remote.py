@@ -76,7 +76,7 @@ EN = [
     ("Стрелки", "Arrows"), ("Цифры", "Numbers"), ("Медиа", "Media"),
     ("Нужна отладка (ADB)", "Needs debugging (ADB)"), ("«Подключение…» → шаг 3", "“Connection…” → step 3"),
     ("Мышь управляет", "The mouse is in control"), ("Alt или Esc — отпустить", "Alt or Esc lets it go"),
-    ("Щёлкните — мышь будет управлять", "Click: the mouse takes control"),
+    ("Щёлкните, чтобы управлять мышью", "Click to control with the mouse"),
     ("Левая — щелчок, правая — назад, колёсико — прокрутка", "Left clicks, right goes back, the wheel scrolls"),
     ("Скорость курсора", "Cursor speed"),
     ("Скорость %s · правый щелчок — изменить", "Speed %s · right-click to change"),
@@ -109,8 +109,8 @@ EN = [
      "Apps open once the remote is paired with the TV or ADB is connected."),
     ("приложение не найдено на ТВ", "the app isn't on the TV"),
     ("%s не установлено на ТВ.", "%s isn't installed on the TV."),
-    ("%s открывается через ADB — включите на ТВ «Для разработчиков» → «Отладка по сети».",
-     "%s opens over ADB — turn on “Developer options” → “Network debugging” on the TV."),
+    ("%s открывается через ADB: «Подключение…» → шаг 3.",
+     "%s opens over ADB: “Connection…” → step 3."),
     # tiles
     ("Перетащите плитку, чтобы переставить", "Drag a tile to move it"),
     ("Щелчок — открыть на ТВ, долгое нажатие — изменить", "Click: open on the TV · long press: arrange"),
@@ -130,34 +130,32 @@ EN = [
     ("Затемнение", "Dimming"), ("Выкл.", "Off"),
     ("Затемняет картинку чёрным слоем поверх неё. Подсветку ТВ это не меняет.",
      "Dims the picture with a black layer over it. The TV's backlight stays as it is."),
-    ("Затемнение работает через Fling Agent на ТВ — нужен ADB.",
-     "Dimming works through Fling Agent on the TV — ADB is needed."),
+    ("Для затемнения нужны Fling Agent на ТВ и ADB.",
+     "Dimming needs Fling Agent on the TV, and ADB."),
     ("ТВ не разрешил Fling Agent рисовать поверх приложений.",
      "The TV didn't let Fling Agent draw over other apps."),
     ("Выключится через ", "Turns off in "),
     ("Через минуту ТВ выключится по таймеру сна.", "The sleep timer turns the TV off in a minute."),
+    ("Таймер сна: ТВ выключится через ", "Sleep timer: the TV turns off in "),
     ("Таймер сна: выключаю ТВ.", "Sleep timer: turning the TV off."),
     ("Таймер сна отменён: выбран другой ТВ.", "Sleep timer cancelled: another TV was selected."),
     ("Таймер сна отменён.", "Sleep timer cancelled."),
     ("Отменить", "Cancel"),
-    ("Не могу выключить ТВ: нет связи ни с пультом, ни с ADB.",
-     "Can't turn the TV off: neither the remote nor ADB is connected."),
+    ("ТВ не выключился: нет связи ни по пульту, ни по ADB.",
+     "The TV didn't turn off: neither the remote nor ADB is connected."),
     ("Не могу включить ТВ: нет связи ни с пультом, ни с ADB.",
      "Can't turn the TV on: neither the remote nor ADB is connected."),
     ("Клавиши пульта в любой программе", "Remote keys in any app"),
-    ("Ctrl+Alt+Shift и стрелки, Enter, Backspace, Home — пульт; Page Up / Page Down — громкость; "
-     "Пробел — пауза; End — без звука. Работает, даже когда панель закрыта.",
-     "Ctrl+Alt+Shift with the arrows, Enter, Backspace or Home control the TV; Page Up / Page Down set the volume; "
-     "Space pauses; End mutes. Works even with the panel closed."),
+    ("Ctrl+Alt+Shift и стрелки, Enter, Backspace, Home — пульт; Page Up / Page Down — громкость; Пробел — пауза; "
+     "End — без звука.",
+     "Ctrl+Alt+Shift with arrows, Enter, Backspace, Home — the remote; Page Up / Page Down — volume; Space — "
+     "pause; End — mute."),
     ("Медиаклавиши управляют ТВ", "Media keys control the TV"),
-    ("Клавиши «Играть/Пауза», «Следующий», «Предыдущий» и «Стоп» на клавиатуре управляют ТВ, "
-     "а не плеерами на компьютере.",
-     "The keyboard's Play/Pause, Next, Previous and Stop keys control the TV instead of players on the computer."),
+    ("«Играть/Пауза», «Следующий», «Предыдущий» и «Стоп» — для ТВ, а не для плееров на компьютере.",
+     "Play/Pause, Next, Previous and Stop go to the TV, not to players on the computer."),
     ("Клавиши громкости управляют ТВ", "Volume keys control the TV"),
-    ("Клавиши и колесо громкости на клавиатуре меняют громкость ТВ, пока он выбран и отвечает. "
-     "Громкость компьютера они в это время не меняют. Действует на все подключённые клавиатуры.",
-     "The keyboard's volume keys and wheel change the TV's volume while a TV is chosen and answers. "
-     "They do not change the computer's volume meanwhile. This applies to every keyboard connected."),
+    ("Пока ТВ на связи, клавиши громкости меняют звук ТВ, а не компьютера.",
+     "While the TV is reachable, the volume keys change its sound, not the computer's."),
     ("Эти сочетания уже заняты другой программой: ", "These shortcuts are already taken by another app: "),
     ("Система не дала Flingport сочетания клавиш.", "The system did not give Flingport its shortcuts."),
     ("Система не назначила эти сочетания: ", "The system did not assign these shortcuts: "),
@@ -168,14 +166,12 @@ EN = [
     ("Вечер кино", "Movie night"), ("Сцена «", "Scene “"), ("»: ", "”: "), ("» не найдена.", "” not found."),
     ("» запущена.", "” started."),
     ("ТВ не сообщает громкость — шаг пропущен.", "the TV doesn't report its volume — step skipped."),
-    ("ТВ «", "TV “"), ("» не найден — сцена не запущена. Найдите ТВ: «Выбрать» внизу панели.",
-     "” not found — the scene didn't run. Find the TV: “Select” at the bottom of the panel."),
+    ("ТВ «", "TV “"), ("» не найден, сцена не запущена. Нажмите «Выбрать ТВ».",
+     "” wasn't found, the scene didn't run. Click “Select TV”."),
     ("» остановлена: выбран другой ТВ.", "” stopped: another TV was selected."),
     ("Flingport — сцена", "Flingport — scene"), ("Сцена", "Scene"),
-    ("Сцена выполняет шаги по порядку: например, включает ТВ, открывает приложение и ставит громкость. "
-     "Запустить её можно из меню «⋯» на панели, из меню значка в трее или командой ",
-     "A scene runs its steps in order: for example, it turns on the TV, opens an app and sets the volume. "
-     "Run it from the “⋯” menu on the panel, from the tray icon menu or with the command "),
+    ("Сцена выполняет шаги по порядку. Запуск: «⋯» на панели или команда ",
+     "A scene runs its steps in order. Start it from “⋯” on the panel or with the command "),
     ("Название", "Name"), ("Сначала переключиться на ТВ: ", "Switch to this TV first: "),
     ("Добавить шаг", "Add a step"), ("Выше", "Up"), ("Ниже", "Down"), ("Удалить шаг", "Delete step"),
     ("Удалить сцену", "Delete scene"), ("Сохранить", "Save"), ("Запустить", "Run"),
@@ -479,7 +475,7 @@ class Remote(QObject):
     def launch(self, app: dict):
         s = self.s
         if not s.ip:
-            s._set(last_error="Телевизор не выбран — нажмите «Выбрать» внизу панели.")
+            s._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
             return
         if F.SV.is_sv(s.device):                              # Samsung: its own remote knows the apps
             link = app.get("link") or app.get("pkg")
@@ -533,7 +529,7 @@ class Remote(QObject):
         if s.tv_paired and own_link:
             s.atv.launch(s.ip, link)
             return
-        s._set(last_error=tr("%s открывается через ADB — включите на ТВ «Для разработчиков» → «Отладка по сети».") % name)
+        s._set(last_error=tr("%s открывается через ADB: «Подключение…» → шаг 3.") % name)
 
     def tv_apps(self, on_done) -> list[str] | None:
         """Launcher apps installed on the TV (ADB). Cached per TV; None while loading."""
@@ -572,7 +568,7 @@ class Remote(QObject):
             return False
         sent = KA.wake(s.conf, ip, s.tva.tv(), NT.wake)
         if not sent:
-            s._set(last_error="Не знаю MAC-адрес приставки — включите её пультом один раз, Flingport его запомнит.")
+            s._set(last_error="Flingport ещё не знает, как включить приставку. Включите её пультом один раз.")
             return False
         F.P.notify(tr("Включаю ТВ по сети…"))
 
@@ -588,8 +584,8 @@ class Remote(QObject):
                 s.bg(lambda: F.adb_cmd(ip, ["shell", "input", "keyevent", "KEYCODE_WAKEUP"], timeout=8))
                 s.changed.emit()
             else:
-                s._set(last_error="ТВ не проснулся по сети. Включите его пультом один раз — Flingport настроит "
-                                  "его, чтобы он оставался на связи во сне.")
+                s._set(last_error="ТВ не включился по сети. Включите его пультом — в следующий раз Flingport "
+                                  "сможет сам.")
         s.bg(work, done)
         return True
 
@@ -628,7 +624,7 @@ class Remote(QObject):
             ip = s.ip
             s.bg(lambda: F.adb_cmd(ip, ["shell", "input", "keyevent", "KEYCODE_SLEEP"], timeout=8))
         else:
-            s._set(last_error="Не могу выключить ТВ: нет связи ни с пультом, ни с ADB.")
+            s._set(last_error="ТВ не выключился: нет связи ни по пульту, ни по ADB.")
             return False
         return True
 
@@ -640,7 +636,7 @@ class Remote(QObject):
     def set_dim(self, level: int):
         s, ip = self.s, self.s.ip
         if not ip or not s.adb_ok():
-            s._set(last_error="Затемнение работает через Fling Agent на ТВ — нужен ADB.")
+            s._set(last_error="Для затемнения нужны Fling Agent на ТВ и ADB.")
             return
 
         def work():
@@ -660,7 +656,7 @@ class Remote(QObject):
             elif r == "overlay":
                 s._set(last_error="ТВ не разрешил Fling Agent рисовать поверх приложений.")
             else:
-                s._set(last_error="Затемнение работает через Fling Agent на ТВ — нужен ADB.")
+                s._set(last_error="Для затемнения нужны Fling Agent на ТВ и ADB.")
         s.bg(work, done)
 
     @property
@@ -677,7 +673,7 @@ class Remote(QObject):
             self.s.changed.emit()
             return
         if not self.s.ip:                         # no TV: it would turn off one chosen later
-            self.s._set(last_error="Телевизор не выбран — нажмите «Выбрать» внизу панели.")
+            self.s._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
             return
         self.sleep_at = time.monotonic() + minutes * 60
         self.sleep_ip = self.s.ip
@@ -760,12 +756,12 @@ class Remote(QObject):
         if want and (tv or {}).get("name") != want:
             tv = next((x for x in s.devices if x.get("name") == want), None)
             if tv is None:
-                s._set(last_error=tr("ТВ «") + str(want) + tr("» не найден — сцена не запущена. Найдите ТВ: «Выбрать» внизу панели."))
+                s._set(last_error=tr("ТВ «") + str(want) + tr("» не найден, сцена не запущена. Нажмите «Выбрать ТВ»."))
                 if not s.panel_visible():
                     F.notify_send(s.last_error)
                 return
         if tv is None:
-            s._set(last_error="Телевизор не выбран — нажмите «Выбрать» внизу панели.")
+            s._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
             return
         token = self._run = object()
         self._run_ip, self._run_name = tv["ip"], sc["name"]
@@ -1218,13 +1214,11 @@ def _hotkey_items(m: QMenu, state, after=lambda: None):
         for key, title, tip in (
                 ("tv_hotkeys", "Клавиши пульта в любой программе",
                  "Ctrl+Alt+Shift и стрелки, Enter, Backspace, Home — пульт; Page Up / Page Down — громкость; "
-                 "Пробел — пауза; End — без звука. Работает, даже когда панель закрыта."),
+                 "Пробел — пауза; End — без звука."),
                 ("tv_media_keys", "Медиаклавиши управляют ТВ",
-                 "Клавиши «Играть/Пауза», «Следующий», «Предыдущий» и «Стоп» на клавиатуре управляют ТВ, "
-                 "а не плеерами на компьютере."),
+                 "«Играть/Пауза», «Следующий», «Предыдущий» и «Стоп» — для ТВ, а не для плееров на компьютере."),
                 ("tv_volume_keys", "Клавиши громкости управляют ТВ",
-                 "Клавиши и колесо громкости на клавиатуре меняют громкость ТВ, пока он выбран и отвечает. "
-                 "Громкость компьютера они в это время не меняют. Действует на все подключённые клавиатуры.")):
+                 "Пока ТВ на связи, клавиши громкости меняют звук ТВ, а не компьютера.")):
             a = stay(m.addAction(tr(title), lambda k=key: (_toggle_conf(state, k), after())))
             a.setCheckable(True); a.setChecked(bool(state.conf.get(key)))
             a.setToolTip(tr(tip))
@@ -2076,7 +2070,7 @@ class MousePad(QWidget):
             lines = (F.tr("Мышь управляет"), F.tr("Alt или Esc — отпустить"))
         else:
             sp = float(self.s.conf.get("pc_mouse_speed", 1.0))
-            lines = (F.tr("Щёлкните — мышь будет управлять"),
+            lines = (F.tr("Щёлкните, чтобы управлять мышью"),
                      F.tr("Левая — щелчок, правая — назад, колёсико — прокрутка") + "\n"
                      + F.tr("Скорость %s · правый щелчок — изменить") % f"{sp:g}×".replace(".", ","))
         p.setPen(T.accent if self.captured else T.fg)
@@ -2317,8 +2311,7 @@ class SceneEditor(QWidget):
         self.setAutoFillBackground(True)
         v = QVBoxLayout(self); v.setContentsMargins(18, 16, 18, 16); v.setSpacing(10)
         v.addWidget(F.label("Сцена", 17, weight=QFont.Weight.Bold))
-        hint = F.label("Сцена выполняет шаги по порядку: например, включает ТВ, открывает приложение и ставит громкость. "
-                       "Запустить её можно из меню «⋯» на панели, из меню значка в трее или командой ",
+        hint = F.label("Сцена выполняет шаги по порядку. Запуск: «⋯» на панели или команда ",
                        11.5, T.fg_a(0.6), wrap=True)
         hint.setText(hint.text() + "fling scene \"…\".")
         v.addWidget(hint)
