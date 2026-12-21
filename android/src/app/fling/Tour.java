@@ -91,6 +91,8 @@ final class Tour {
         next.setOnClickListener(v -> advance());
         buttons.addView(skip);
         buttons.addView(next);
+        ui.reach(bubble, skip);
+        ui.reach(bubble, next);
         bubble.addView(buttons, ui.margins(Ui.lp(-1, -2), 0, 8, 0, 0));
         FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-1, -2, Gravity.TOP);
         bp.leftMargin = bp.rightMargin = ui.dp(16);
