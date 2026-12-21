@@ -11,8 +11,9 @@ these back over ADB each time ADB comes up, so a reset or an update can't undo t
   power_control_mode         broadcast  standby goes to every device on HDMI
   routing_control            1          the TV follows the box's input
   set_menu_language          0          the TV doesn't change the box's language
-  volume_control_enabled     0 on a Samsung (it ignores CEC volume, and forwarding breaks the
-                             box's own volume); other makers: fling_tvaudio decides
+  volume_control_enabled     0 behind a Samsung alone (it ignores CEC volume, and forwarding breaks
+                             the box's own volume); with a receiver or soundbar on HDMI, when the
+                             person chose HDMI-CEC, or for other makers: left as it is
 
 With ADB kept alive in standby (fling_keepawake), "Turn on" from the computer wakes the box and
 the box turns the TV on over CEC — no physical remote needed.
@@ -35,13 +36,15 @@ PROFILE = (
 )
 _SETTING = re.compile(r"^\s*([a-z_]+) \((?:int|string)\): (\S+)")
 _TYPE = re.compile(r"getCecLocalDeviceTypes: (\d+)|mDeviceType: (\d+)")
+_AUDIO = re.compile(r"logical_address: 0x05\b")        # a receiver or soundbar on the bus
 _TV_VENDOR = re.compile(r"logical_address: 0x00 .*?vendor_id: (\d+)")
 
 DUMPSYS = ["shell", "dumpsys hdmi_control"]
 
 
 def parse(dumpsys: str) -> dict:
-    """{"settings": {name: value}, "playback": bool, "cec": bool, "tv_vendor": int|None}"""
+    """{"settings": {name: value}, "playback": bool, "cec": bool, "tv_vendor": int|None,
+    "audio_system": bool}"""
     settings = {}
     for line in (dumpsys or "").splitlines():
         m = _SETTING.match(line)
@@ -51,15 +54,16 @@ def parse(dumpsys: str) -> dict:
     dtype = int(t[1] or t[2]) if t else None
     v = _TV_VENDOR.search(dumpsys or "")
     return {"settings": settings, "playback": dtype == 4, "cec": "mIsCecAvailable: true" in (dumpsys or ""),
-            "tv_vendor": int(v[1]) if v else None}
+            "tv_vendor": int(v[1]) if v else None, "audio_system": bool(_AUDIO.search(dumpsys or ""))}
 
 
-def wanted(state: dict) -> list[tuple[str, str, str | None]]:
-    """What differs from the profile on this box (empty: all good, or not a box)."""
+def wanted(state: dict, cec_chosen: bool = False) -> list[tuple[str, str, str | None]]:
+    """What differs from the profile on this box (empty: all good, or not a box). `cec_chosen`:
+    the person picked HDMI-CEC for this box's volume (a receiver that is off may not be on the bus)."""
     if not state["playback"]:
         return []
     want = list(PROFILE)
-    if state["tv_vendor"] == SAMSUNG:
+    if state["tv_vendor"] == SAMSUNG and not state["audio_system"] and not cec_chosen:
         want.append(("volume_control_enabled", "0", "hdmi_control_volume_control_enabled"))
     have = state["settings"]
     if not have:                         # Android 11 and older: no cec_setting list, set them all
@@ -67,7 +71,7 @@ def wanted(state: dict) -> list[tuple[str, str, str | None]]:
     return [w for w in want if have.get(w[0]) not in (None, w[1])]
 
 
-def apply(adb) -> list[str]:
+def apply(adb, cec_chosen: bool = False) -> list[str]:
     """Read the box's CEC and put the profile back where it differs. `adb(args)` → CompletedProcess.
     Returns what changed ("name=value")."""
     r = adb(DUMPSYS)
@@ -75,7 +79,7 @@ def apply(adb) -> list[str]:
     if not st["playback"]:
         return []
     done = []
-    for name, value, legacy in wanted(st):
+    for name, value, legacy in wanted(st, cec_chosen):
         if st["settings"]:
             r = adb(["shell", "cmd", "hdmi_control", "cec_setting", "set", name, value])
             ok = r.returncode == 0 and not re.search(r"error|exception|unknown|invalid",

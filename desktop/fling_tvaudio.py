@@ -558,6 +558,10 @@ class TvAudio(QObject):
         fwd = self._fwd.get(box.get("ip") or "")
         return fwd if fwd is not None else self._mine().get("cec_volume") == "on"
 
+    def cec_chosen(self) -> bool:
+        """The person picked HDMI-CEC for this box, and it was switched on."""
+        return self._pref() == "cec" and self._mine().get("cec_volume") == "on"
+
     def mode(self) -> str | None:
         """How − / + reach the TV behind the box: "net" (a level: the TV slider), "keys" (over
         the network, no level), "cec" (the box forwards them), "off", None (the box's own)."""
