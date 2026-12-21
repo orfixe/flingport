@@ -41,7 +41,13 @@ extension AppState {
             if f.receiverName == nil, !AudioChain.plainName(r.name) { f.receiverName = r.name }
             f.receiverLevel = behindBox.levels[r.host]?.level ?? -1
         }
-        return AudioChain.decide(f)
+        var chain = AudioChain.decide(f)
+        // found on the network, its level never read yet: "…", neither keys nor the box's level
+        if let m = chain.main, m.via == .network, !m.known,
+           let c = [net.tv, net.receiver].compactMap({ $0 }).first(where: { $0.host == m.host }) {
+            chain.waiting = behindBox.unread(c)
+        }
+        return chain
     }
 
     /// The TV and the receiver behind the chosen box that the Mac knows on the network.
@@ -58,7 +64,7 @@ extension AppState {
         return (tv, receiver)
     }
 
-    private func behindBox(_ hop: AudioChain.Hop) -> BehindBox.Candidate? {
+    func behindBox(_ hop: AudioChain.Hop) -> BehindBox.Candidate? {
         guard let host = hop.host else { return nil }
         let net = behindBoxFound
         return [net.tv, net.receiver].compactMap { $0 }.first { $0.host == host }
@@ -89,7 +95,7 @@ extension AppState {
     /// does so), or the TV's / receiver's own network remote.
     public func volumeKey(of hop: AudioChain.Hop, _ code: Int32) async {
         switch hop.via {
-        case .device: await pressTVKey(code)
+        case .device: await pressTVKey(code, own: true)
         case .network: if let c = behindBox(hop) { await behindBox.key(c, code) }
         case .none: break
         }

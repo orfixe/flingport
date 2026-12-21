@@ -264,7 +264,9 @@ final class PortServices: ObservableObject {
             if !BridgeActions.withoutTV.contains(action), state.selectedDevice == nil {
                 throw BridgeActions.Failure("no_device", "no TV is chosen")
             }
-            if BridgeActions.remoteKeys.contains(action), !remoteTakesKeys {
+            // mute: the TV behind the box has a remote of its own
+            let ownRemote = state.mainIsBehindBox && ["mute", "vol_up", "vol_down"].contains(action == "key" ? body["key"] as? String ?? "" : action)
+            if BridgeActions.remoteKeys.contains(action), !remoteTakesKeys, !ownRemote {
                 throw BridgeActions.Failure("unavailable", "the TV takes no keys now")
             }
         }
@@ -300,7 +302,13 @@ final class PortServices: ObservableObject {
         case "next": if queue.count == 0, remoteTakesKeys { key(87) } else { queue.next() }
         case "prev": if queue.count == 0, remoteTakesKeys { key(88) } else { queue.previous() }
         case "volume":
-            if body["level"] != nil { state.setVolume(try BridgeActions.int(body, for: BridgeActions.action("volume")!)) }
+            if body["level"] != nil {
+                let level = try BridgeActions.int(body, for: BridgeActions.action("volume")!)
+                guard state.takesVolumeLevel else {
+                    throw BridgeActions.Failure("unavailable", "the TV takes only the volume keys")
+                }
+                Task { await state.setMainVolume(level) }
+            }
         case "key":
             guard let code = Self.keys[body["key"] as? String ?? ""] else {
                 throw BridgeActions.Failure("bad_param", "unknown key \(body["key"] ?? "")")
@@ -385,12 +393,8 @@ final class PortServices: ObservableObject {
         guard volumeWorker == nil else { return }
         volumeWorker = Task { [weak self] in
             while let self, let state = self.state, let one = self.volumeClicks.take() {
-                if state.tvPaired || state.isSamsungSelected {
-                    await state.pressTVKey(one > 0 ? 24 : 25)
-                    try? await Task.sleep(for: .milliseconds(90))
-                } else {
-                    state.setVolume(state.volume + 2 * one)
-                }
+                await state.stepMainVolume(one)
+                if !state.mainIsCast { try? await Task.sleep(for: .milliseconds(90)) }
             }
             self?.volumeWorker = nil
         }
@@ -413,6 +417,7 @@ final class PortServices: ObservableObject {
 
     func snapshot() -> [String: Any] {
         guard let state else { return ["ok": false] }
+        state.readMainVolume()
         let panel: String
         switch state.panel {
         case .setupNeeded: panel = "setup"
@@ -434,8 +439,8 @@ final class PortServices: ObservableObject {
             "media": ["state": opt(mediaState == "UNKNOWN" ? "PLAYING" : mediaState), "title": opt(st.title),
                       "elapsed": opt(st.elapsed), "duration": opt(st.duration),
                       "subtitle": opt(queue.isLive ? queue.positionLabel : nil)] as [String: Any],
-            "volume": state.volume,
-            "muted": opt(state.tvVolume?.muted ?? (st.hasMedia ? st.muted : nil)),
+            "volume": opt(state.mainVolume.percent),      // null: not known yet, or only keys
+            "muted": opt(state.mainMuted),
             "protocol": BridgeActions.proto, "features": BridgeActions.features,
             "motion": Motion.shared.on,   // the extension's popup follows
             "remote": ["paired": state.tvPaired, "on": opt(state.tvIsOn),

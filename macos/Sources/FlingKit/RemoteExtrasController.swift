@@ -391,15 +391,19 @@ public final class RemoteExtrasController: ObservableObject {
                 setSleep(minutes: m)
                 await pause(0.4)
             case .volume(let pct):
-                if state.tvVolume == nil { await state.connectTV() }     // the TV reports it on connect
-                await wait(6) { state.tvVolume != nil }
+                // the main volume, as the panel's slider: the TV behind a box, not the box
+                state.readMainVolume()
+                if state.tvPaired, state.tvVolume == nil, !state.mainIsBehindBox { await state.connectTV() }   // it reports it on connect
+                await wait(6) {
+                    if state.mainIsCast { return !state.tvPaired }
+                    return state.mainVolume.percent != nil
+                }
                 guard stays(on: &tv, scene) else { return }
-                guard let v = state.tvVolume else {
+                guard state.takesVolumeLevel, await state.setMainVolume(pct) else {
+                    guard stays(on: &tv, scene) else { return }
                     note(scene, "the TV doesn't report its volume — step skipped.")
                     continue
                 }
-                let level = Int((Double(v.max) * Double(min(100, max(0, pct))) / 100).rounded())
-                state.setTVVolume(level)
                 await pause(0.3)
                 await wait(15) { state.tvVolumeTarget == nil }
                 await pause(0.5)
