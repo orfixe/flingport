@@ -949,5 +949,8 @@ final class L {
         e("Справка", "Help");
         e("Не отвечает", "Not answering");
         e("Неизвестно", "Unknown");
+        e("Нет Wi-Fi", "No Wi-Fi");
+        e("Свяжите ТВ в приложении", "Pair the TV in the app");
+        e("Не отправлено", "Not sent");
     }
 }
