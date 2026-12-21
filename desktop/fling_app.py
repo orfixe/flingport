@@ -4717,7 +4717,9 @@ toggle_login = P.toggle_login
 
 # Themes, accent colours and "as the system" live in fling_themes; the Settings window
 # (themes with a live preview, About) in fling_settings.
+import fling_nowcard as NC
 import fling_themes
+NC.F = sys.modules[__name__]
 ACCENTS = fling_themes.ACCENTS
 
 def system_dark(app) -> bool:
@@ -13439,6 +13441,7 @@ class Tray(QObject):
     def __init__(self, state: State, panel: Panel):
         super().__init__()
         self.state, self.panel = state, panel
+        self._tracks = NC.TrackWatch()
         self._casting = (False, None if state.device else True)     # grey until the TV has answered
         self._icons = {}                                # (casting, link, wave) → QIcon, drawn once
         self._wave, self._wave_left = None, 0
@@ -13578,18 +13581,23 @@ class Tray(QObject):
         self._show_icon()
 
     def _track_changed(self):
-        """Toast when the TV moves to another video / track (switchable: "Notify when the video changes")."""
+        """A notice when another video / track has been playing for a while (switchable: "Notify when
+        the video changes"; when exactly: fling_nowcard.TrackWatch)."""
         s = self.state
         st = s.status if s.panel == "casting" else {}
         title = (st.get("title") or "").strip()
-        key = (s.ip, title) if title and title not in ("YouTube", "Воспроизводится") else None
-        prev, self._track = getattr(self, "_track", None), key
-        if not key or key == prev or prev is None or prev[0] != key[0]:
-            return                       # nothing playing, same track, first sight, or another TV
+        if title in ("YouTube", "Воспроизводится"):
+            title = ""
+        if not self._tracks.see(s.ip, title, st.get("content_id"), st.get("state") == "PLAYING"):
+            return
         if not s.conf.get("notify_track", True) or self.state.panel_visible() or s.media.quiet_track:
             return                       # switched off, or the panel already shows it
         head, text, pic = track_notice(st, s.tv_app, TA.clean_name((s.device or {}).get("name") or ""))
-        P.notify(text, head, pic)
+        if P.IS_WIN:
+            import fling_tvicons
+            NC.show(head, text, cover_url(st), fling_tvicons.icon_file(s.tv_app), self.panel.show_panel)
+        else:
+            P.notify(text, head, pic)
 
     def _remote_row(self, m):
         """The urgent TV keys as a row of icons at the top of the tray menu: power, pause, mute.
