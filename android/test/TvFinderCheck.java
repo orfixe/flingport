@@ -267,6 +267,10 @@ public final class TvFinderCheck {
     private static void lanRule() throws Exception {
         List<LanRule.Net> lan = Arrays.asList(net("fe80::1", 64), net("192.168.77.20", 24)), none = Collections.emptyList();
         check("a TV next to the phone", LanRule.own(ip("192.168.77.50"), lan, none));
+        List<LanRule.Net> all = Arrays.asList(net("0.0.0.0", 0));
+        check("a 10.0.0.x home past a VPN", LanRule.own(ip("10.0.0.50"), Arrays.asList(net("10.0.0.20", 24)), all));
+        check("the same with the wide mask some routers give", LanRule.own(ip("10.0.0.50"), Arrays.asList(net("10.0.0.20", 8)), all));
+        check("a 172.16.x home", LanRule.own(ip("172.16.4.50"), Arrays.asList(net("172.16.4.20", 22)), all));
         check("another network", !LanRule.own(ip("192.168.78.50"), lan, none));
         check("past a VPN that takes everything", LanRule.own(ip("192.168.77.50"), lan, Arrays.asList(net("0.0.0.0", 0), net("172.19.0.0", 30))));
         check("past one that takes it in halves", LanRule.own(ip("192.168.77.50"), lan, Arrays.asList(net("0.0.0.0", 1), net("128.0.0.0", 1))));
