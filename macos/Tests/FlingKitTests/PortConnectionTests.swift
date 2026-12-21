@@ -376,7 +376,7 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
         listener.newConnectionHandler = { $0.cancel() }
         listener.start(queue: .global())
         defer { listener.cancel() }
-        #expect(await waitUntil(3) { listener.port?.rawValue ?? 0 != 0 })
+        #expect(await waitUntil(3) { listener.state == .ready })
         let port = try #require(listener.port?.rawValue)
         #expect(await TVReachability.isReachable(host: "127.0.0.1", ports: [port], timeout: 2))
         listener.cancel()
