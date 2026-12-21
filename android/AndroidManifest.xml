@@ -197,6 +197,51 @@
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_pad" />
         </receiver>
+        <receiver
+            android:name=".RemoteWidget$Volume"
+            android:exported="true"
+            android:label="@string/widget_volume_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_volume" />
+        </receiver>
+        <receiver
+            android:name=".RemoteWidget$Square"
+            android:exported="true"
+            android:label="@string/widget_square_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_square" />
+        </receiver>
+        <receiver
+            android:name=".RemoteWidget$Media"
+            android:exported="true"
+            android:label="@string/widget_media_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_media" />
+        </receiver>
+        <receiver
+            android:name=".RemoteWidget$Apps"
+            android:exported="true"
+            android:label="@string/widget_apps_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_apps" />
+        </receiver>
+        <receiver
+            android:name=".RemoteWidget$One"
+            android:exported="true"
+            android:label="@string/widget_one_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_one" />
+        </receiver>
 
         <!-- the report for the developer (Diag.report): shared from cache/reports only -->
         <provider

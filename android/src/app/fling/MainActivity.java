@@ -2222,6 +2222,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             if (tvName != null && a[0].equals(labelFor(a[2]))) a[0] = tvName;
             if (!a[2].isEmpty()) tileNames.put(a[2], a[0]);           // "Now: …" uses the same name
         }
+        if (!demo && host != null) RemoteWidget.tell(this, host, list);   // the home-screen tiles
         boolean icons = false;
         for (String[] a : list) if (TvIcons.icon(this, a[2]) != null) { icons = true; break; }
         final int tileH = ui.dp(Math.max(40, 48 * RemoteLayout.SIZE[lay.size]));   // one height for every tile, "+" too

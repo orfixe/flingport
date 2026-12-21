@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only the volume: quieter, the level, louder -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:orientation="horizontal"
+    android:padding="7dp">
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:gravity="center_vertical"
+        android:background="@drawable/widget_card"
+        android:orientation="horizontal">
+        <ImageButton
+            android:id="@+id/w_voldown"
+            android:layout_width="44dp"
+            android:layout_height="match_parent"
+            android:background="@drawable/widget_touch"
+            android:src="@drawable/ic_w_voldown"
+            android:tint="@color/widget_fg"
+            android:scaleType="center" />
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center"
+            android:orientation="vertical">
+            <TextView
+                android:id="@+id/w_volnum"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="40 %"
+                android:fontFamily="sans-serif-medium"
+                android:singleLine="true"
+                android:ellipsize="end"
+                android:includeFontPadding="false"
+                android:textColor="@color/widget_fg"
+                android:textSize="16sp" />
+            <ProgressBar
+                android:id="@+id/w_bar"
+                style="@android:style/Widget.ProgressBar.Horizontal"
+                android:layout_width="match_parent"
+                android:layout_height="6dp"
+                android:layout_marginTop="5dp"
+                android:layout_marginBottom="0dp"
+                android:max="100"
+                android:progress="40"
+                android:progressDrawable="@drawable/widget_bar" />
+        </LinearLayout>
+        <ImageButton
+            android:id="@+id/w_volup"
+            android:layout_width="44dp"
+            android:layout_height="match_parent"
+            android:background="@drawable/widget_touch"
+            android:src="@drawable/ic_w_volup"
+            android:tint="@color/widget_fg"
+            android:scaleType="center" />
+    </LinearLayout>
+</LinearLayout>

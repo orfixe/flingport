@@ -960,6 +960,9 @@ final class L {
         e("Питание…", "Power…");
         e("Отправлено: %s", "Sent: %s");
         e("Кнопка", "Key");
+        e("Перемотка назад", "Rewind");
+        e("Перемотка вперёд", "Fast forward");
+        e("Приложения появятся, когда вы откроете Flingport", "Apps appear once you open Flingport");
         e("Сообщать о нажатиях", "Say when a key was sent");
         e("Короткое сообщение, когда кнопка ушла на ТВ.", "A short message once a key has left for the TV.");
         e("Раз в сутки.", "Once a day.");

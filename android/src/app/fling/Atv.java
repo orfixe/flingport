@@ -722,6 +722,24 @@ final class Atv {
         });
     }
 
+    /** An app's link for a caller with no session to keep: done hears whether it left for the TV. */
+    void launchThen(String host, String link, java.util.function.Consumer<Boolean> done) {
+        final int n = tv;
+        io.execute(() -> {
+            boolean ok = false;
+            try {
+                connectNow(host, n);
+                send(new Proto.W().msg(90, new Proto.W().str(1, link)).out());
+                ok = true;
+            } catch (Exception e) {
+                disconnectNow();
+                Diag.log("atv", "widget link to " + host + ": " + e);
+            } finally {
+                done.accept(ok);
+            }
+        });
+    }
+
     /** The key held down (true) or let go: the TV repeats it itself, as with its own remote. */
     void hold(String host, int code, boolean down) {
         command(host, down, () -> send(new Proto.W().msg(10, new Proto.W().varint(1, code).varint(2, down ? 1 : 2)).out()));
