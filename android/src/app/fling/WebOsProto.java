@@ -46,7 +46,7 @@ final class WebOsProto {
     static final String URI_SW = "ssap://com.webos.service.update/getCurrentSWInformation";
     static final String URI_SYSTEM = "ssap://system/getSystemInfo";
 
-    /** What Flingport asks the TV to allow (the TV shows one question for all of it). */
+    /** What FlingPort asks the TV to allow (the TV shows one question for all of it). */
     static final String[] PERMISSIONS = {
             "LAUNCH", "LAUNCH_WEBAPP", "APP_TO_APP", "CONTROL_AUDIO", "CONTROL_DISPLAY", "CONTROL_POWER",
             "CONTROL_INPUT_JOYSTICK", "CONTROL_INPUT_MEDIA_PLAYBACK", "CONTROL_INPUT_MEDIA_RECORDING",

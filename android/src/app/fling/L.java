@@ -60,7 +60,7 @@ final class L {
         e("127.x.x.x — это сам телефон. Возьмите адрес из настроек сети ТВ.", "127.x.x.x is the phone itself. Use the address from the TV's network settings.");
         e("Это групповой (multicast) адрес, а не адрес устройства. Возьмите адрес из настроек сети ТВ.", "That's a multicast address, not a device's. Use the address from the TV's network settings.");
         e("Это служебный адрес, а не адрес устройства. Возьмите адрес из настроек сети ТВ.", "That's a reserved address, not a device's. Use the address from the TV's network settings.");
-        e("По адресу %s нет ТВ, которым Flingport умеет управлять.", "There's no TV Flingport can control at %s.");
+        e("По адресу %s нет ТВ, которым FlingPort умеет управлять.", "There's no TV FlingPort can control at %s.");
         e("Не удалось проверить %s. Попробуйте ещё раз.", "Couldn't check %s. Try again.");
         e("Этот ТВ не принимает текст", "This TV doesn't take text");
         e("Этот ТВ не открывает ссылки", "This TV doesn't open links");
@@ -75,24 +75,24 @@ final class L {
         e("Обновление уже скачивается — ход загрузки в уведомлении.", "The update is already downloading — see the notification.");
         e("Установлена %s. Загрузка идёт в фоне, ход — в уведомлении. Связь с ТВ и настройки сохранятся.",
           "You have %s. The update downloads in the background; the progress is in the notification. Pairing and settings are kept.");
-        e("Чтобы Flingport мог поставить своё обновление, разрешите ему «Установку неизвестных приложений». Когда вернётесь, Flingport сразу предложит обновиться.",
-          "To install its update, Flingport needs “Install unknown apps”. Allow it — when you come back, Flingport offers the update right away.");
+        e("Чтобы FlingPort мог поставить своё обновление, разрешите ему «Установку неизвестных приложений». Когда вернётесь, FlingPort сразу предложит обновиться.",
+          "To install its update, FlingPort needs “Install unknown apps”. Allow it — when you come back, FlingPort offers the update right away.");
         e("Скачиваю обновление в фоне — ход загрузки в уведомлении.", "Downloading the update in the background — see the notification.");
         e("установка отменена.", "the installation was cancelled.");
-        e("Обновления Flingport", "Flingport updates");
+        e("Обновления FlingPort", "FlingPort updates");
         e("Новая версия вышла, скачана или не скачалась.", "A new version is out, downloaded, or didn't download.");
         e("Загрузка обновления", "Update download");
         e("Ход загрузки новой версии.", "The progress of a new version's download.");
-        e("Новая версия Flingport %s", "New version: Flingport %s");
+        e("Новая версия FlingPort %s", "New version: FlingPort %s");
         e("Что нового", "What's new");
         e("Гостиная", "Living room");
         e("Установлена %s.", "Installed: %s.");
         e("Обновление скачано", "Update downloaded");
-        e("Flingport %s скачан", "Flingport %s is downloaded");
+        e("FlingPort %s скачан", "FlingPort %s is downloaded");
         e("Готово к установке.", "Ready to install.");
         e("Подключаюсь к GitHub…", "Connecting to GitHub…");
-        e("Обновление Flingport", "Flingport update");
-        e("Обновление Flingport %s", "Flingport %s update");
+        e("Обновление FlingPort", "FlingPort update");
+        e("Обновление FlingPort %s", "FlingPort %s update");
         e("Сообщать о новых версиях", "Tell me about new versions");
         e("Пропустить эту версию", "Skip this version");
         e("Отчёт для разработчика", "Report for the developer");
@@ -108,7 +108,7 @@ final class L {
         e("Включить по сети", "Turn on over the network");
         e("Выберите телевизор в списке «Smart View»", "Choose the TV in the Smart View list");
         e("Нажмите «Разрешить» на экране ТВ", "Press Allow on the TV screen");
-        e("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Flingport его запомнил.", "Flingport doesn't know the TV's MAC address yet — turn the TV on once with its remote so Flingport can remember it.");
+        e("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы FlingPort его запомнил.", "FlingPort doesn't know the TV's MAC address yet — turn the TV on once with its remote so FlingPort can remember it.");
         e("Связь с ТВ прервалась.", "The connection to the TV was lost.");
         e("ТВ не ответил на запрос разрешения.", "The TV didn't answer the permission request.");
         e("ТВ не отвечает", "The TV doesn't answer");
@@ -118,7 +118,7 @@ final class L {
         e("ТВ не принял файл: %s", "The TV didn't accept the file: %s");
         e("ТВ не разрешил подключение", "The TV refused the connection");
         e("ТВ не разрешил подключение. На ТВ: Общие → Диспетчер внешних устройств → Диспетчер подключения устройств — разрешите Fling.", "The TV refused the connection. On the TV: General → External Device Manager → Device Connection Manager — allow Fling.");
-        e("Этого приложения нет на Samsung или Flingport не знает, как его открыть.", "This app isn't on the Samsung, or Flingport doesn't know how to open it.");
+        e("Этого приложения нет на Samsung или FlingPort не знает, как его открыть.", "This app isn't on the Samsung, or FlingPort doesn't know how to open it.");
         // Settings → About
         e("Показать подсказки снова", "Show the tips again");
         e("Сборка", "Build");
@@ -126,7 +126,7 @@ final class L {
         e("Готово", "Done");
         e("Полная инструкция", "Full guide");
         e("Ваш телевизор", "Your TV");
-        e("Flingport находит ТВ в той же сети Wi‑Fi. Нажмите на имя ТВ — другой ТВ или добавить по IP.", "Flingport finds TVs on the same Wi‑Fi. Tap the TV’s name to pick another TV or add one by IP.");
+        e("FlingPort находит ТВ в той же сети Wi‑Fi. Нажмите на имя ТВ — другой ТВ или добавить по IP.", "FlingPort finds TVs on the same Wi‑Fi. Tap the TV’s name to pick another TV or add one by IP.");
         e("Нажмите, и на ТВ появится код из 6 символов. После этого работают пауза, приложения и стрелки.", "Tap it and the TV shows a 6‑character code. Then pause, apps and the d‑pad work.");
         e("Пульт", "Remote");
         e("Отправить видео", "Cast a video");
@@ -243,8 +243,8 @@ final class L {
         e("сохраните ещё раз.", "save it once more.");
         e("Ключи сохранены в файл.", "The keys are saved to the file.");
         e("Ключи не загружены", "The keys weren't loaded");
-        e("Этот файл сделан более новой версией Flingport. Обновите приложение.", "This file was made by a newer Flingport. Update the app.");
-        e("Это не файл ключей Flingport (.flingkeys), или он повреждён.", "This isn't a Flingport key file (.flingkeys), or it's damaged.");
+        e("Этот файл сделан более новой версией FlingPort. Обновите приложение.", "This file was made by a newer FlingPort. Update the app.");
+        e("Это не файл ключей FlingPort (.flingkeys), или он повреждён.", "This isn't a FlingPort key file (.flingkeys), or it's damaged.");
         e("Файл не прочитался.", "The file couldn't be read.");
         e("Выбрать другой файл", "Choose another file");
         e("Пароль от файла", "The file's password");
@@ -268,8 +268,8 @@ final class L {
         e("Ключи и разрешения", "Keys and permissions");
         e("Сбросить связь пульта", "Reset the remote pairing");
         e("Сбросить связь пульта?", "Reset the remote pairing?");
-        e("Flingport сделает новый ключ пульта и забудет связанные ТВ. Чтобы снова управлять телевизором, нажмите «Связать» и введите код с его экрана.",
-          "Flingport makes a new remote key and forgets the paired TVs. To control a TV again, tap “Pair” and enter the code from its screen.");
+        e("FlingPort сделает новый ключ пульта и забудет связанные ТВ. Чтобы снова управлять телевизором, нажмите «Связать» и введите код с его экрана.",
+          "FlingPort makes a new remote key and forgets the paired TVs. To control a TV again, tap “Pair” and enter the code from its screen.");
         e("Сбросить", "Reset");
         e("Новый ключ ADB", "New ADB key");
         e("Сделать новый ключ ADB?", "Make a new ADB key?");
@@ -303,7 +303,7 @@ final class L {
         e("Скачиваю… %d%%", "Downloading… %d%%");
         e("Открываю установку…", "Opening the installer…");
         e("файл скачался не полностью", "the file didn't download completely");
-        e("подпись нового APK не совпадает с установленным — удалите старый Flingport и поставьте новый вручную.", "the new APK's signature doesn't match the installed one — uninstall the old Flingport and install the new one manually.");
+        e("подпись нового APK не совпадает с установленным — удалите старый FlingPort и поставьте новый вручную.", "the new APK's signature doesn't match the installed one — uninstall the old FlingPort and install the new one manually.");
         e("Обновление не установилось: ", "The update didn't install: ");
         e("Телевизор ещё не найден.", "No TV found yet.");
         e("На телевизоре", "On the TV");
@@ -331,7 +331,7 @@ final class L {
         e("Подключаюсь…", "Connecting…");
         e("Главный экран", "Home screen");
         e("ТВ", "TV");
-        e("Откройте Flingport", "Open Flingport");
+        e("Откройте FlingPort", "Open FlingPort");
         e("Обновить", "Update");
         e("Обновить данные", "Refresh");
         e("Свайп — стрелки · касание — OK", "Swipe — arrows · tap — OK");
@@ -407,8 +407,8 @@ final class L {
         e("Звуковая система", "Audio system");
         e("Звуковая система %s", "%s audio system");
         e("Громкость: %s", "Volume: %s");
-        e("Звук идёт через «%s». Его громкость Flingport меняет, когда приставка передаёт громкость по HDMI-CEC.",
-                "The sound goes through %s. Flingport changes its volume when the box passes the volume on over HDMI-CEC.");
+        e("Звук идёт через «%s». Его громкость FlingPort меняет, когда приставка передаёт громкость по HDMI-CEC.",
+                "The sound goes through %s. FlingPort changes its volume when the box passes the volume on over HDMI-CEC.");
         e("Перезагрузить ТВ?", "Restart the TV?");
         // the TV's apps (AppsActivity)
         e("Приложения ТВ", "TV apps");
@@ -492,7 +492,7 @@ final class L {
         e("Смотрю, что установлено на ТВ…", "Looking at what's installed on the TV…");
         e("Неизвестный ТВ", "Unknown TV");
         e("Профили: ", "Profiles: ");
-        e("Flingport не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».", "Flingport hasn't been tested on this TV; things may break. “Restore all” undoes any change.");
+        e("FlingPort не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».", "FlingPort hasn't been tested on this TV; things may break. “Restore all” undoes any change.");
         e("Безопасно", "Safe");
         e("Осторожно", "Caution");
         e("Для опытных", "Expert");
@@ -501,9 +501,9 @@ final class L {
         e("Реклама, промо, телеметрия и демо-режимы: то, чем вы пользуетесь, продолжит работать.", "Ads, promos, telemetry and demo modes: what you use keeps working.");
         e("Какая функция пропадёт, сказано в описании.", "Some feature goes away — the description says which.");
         e("Системные части, на которые опираются некоторые ТВ. Только если понимаете, что делаете.", "System parts some TVs rely on. Only if you know what you are doing.");
-        e("отключено Flingport", "disabled by Flingport");
+        e("отключено FlingPort", "disabled by FlingPort");
         e("уже отключено", "already off");
-        e("изменено Flingport", "changed by Flingport");
+        e("изменено FlingPort", "changed by FlingPort");
         e("Анимации", "Animations");
         e("Как в системе", "As in the system");
         e("Всегда", "Always");
@@ -511,14 +511,14 @@ final class L {
         e("Показать анимацию", "Play the animation");
         e("Анимации быстрее (×0,5)", "Faster animations (×0.5)");
         e("Окна, переходы и анимации интерфейса в два раза короче. Сейчас: ", "Window, transition and UI animations take half as long. Now: ");
-        e(". Прежние значения Flingport запомнит и вернёт кнопкой «Вернуть всё».", ". Flingport keeps the old values and puts them back with “Restore all”.");
+        e(". Прежние значения FlingPort запомнит и вернёт кнопкой «Вернуть всё».", ". FlingPort keeps the old values and puts them back with “Restore all”.");
         e("окна", "windows");
         e("переходы", "transitions");
         e("анимации", "animator");
         e("Это Fire OS (Amazon), а не Google TV. Часть служб Amazon защищена и не отключится, а обновление Fire OS может включить отключённое обратно.", "This is Fire OS (Amazon), not Google TV. Some Amazon services are protected and won't disable, and a Fire OS update may turn disabled apps back on.");
         e("После обновления прошивки ТВ может включить приложения обратно — отключите их снова.", "After a firmware update the TV may turn apps back on — disable them again.");
         e("Найдено на ТВ: %d, из них включено: %d. Ничего не отмечено — выберите сами.", "Found on the TV: %d, still on: %d. Nothing is ticked — choose yourself.");
-        e("На этом ТВ нет приложений из списков Flingport — чистить нечего.", "This TV has none of the apps on Flingport's lists — nothing to clean up.");
+        e("На этом ТВ нет приложений из списков FlingPort — чистить нечего.", "This TV has none of the apps on FlingPort's lists — nothing to clean up.");
         e("…и ещё %d", "…and %d more");
         e("Отключить на «%s»: %d?", "Disable on “%s”: %d?");
         e("Да, отключить", "Yes, disable");
@@ -530,7 +530,7 @@ final class L {
         e("Анимации: как было.", "Animations: as before.");
         e("Не вышло:", "Failed:");
         e("Если что-то работает не так — нажмите «Вернуть всё».", "If something misbehaves, press “Restore all”.");
-        e("Включить обратно всё, что Flingport изменил на «%s» (%d)?", "Turn back on everything Flingport changed on “%s” (%d)?");
+        e("Включить обратно всё, что FlingPort изменил на «%s» (%d)?", "Turn back on everything FlingPort changed on “%s” (%d)?");
         e("Включено обратно: %d из %d.", "Turned back on: %d of %d.");
         e("Спросить ещё раз", "Ask again");
         e("Названия и иконки приложений ТВ.", "Names and icons of the TV's apps.");
@@ -616,10 +616,10 @@ final class L {
         e("О проекте", "About the project");
         // Settings → About → Open-source licences (Licences)
         e("Лицензии открытого ПО", "Open-source licences");
-        e("Flingport распространяется по лицензии MIT и использует компоненты с открытым кодом. Нажмите на файл, чтобы прочитать его.",
-                "Flingport is released under the MIT licence and uses open-source components. Tap a file to read it.");
+        e("FlingPort распространяется по лицензии MIT и использует компоненты с открытым кодом. Нажмите на файл, чтобы прочитать его.",
+                "FlingPort is released under the MIT licence and uses open-source components. Tap a file to read it.");
         e("Тексты лицензий не найдены в этой сборке.", "This build has no licence texts.");
-        e("Лицензия Flingport (MIT)", "Flingport's licence (MIT)");
+        e("Лицензия FlingPort (MIT)", "FlingPort's licence (MIT)");
         e("Уведомление об авторстве", "Attribution notice");
         e("Авторы и благодарности", "Credits");
         e("Сторонние компоненты", "Third-party notices");
@@ -627,8 +627,8 @@ final class L {
         e("BSD 3-Clause: корневые сертификаты Cast (openscreen)", "BSD 3-Clause: Cast root certificates (openscreen)");
         e("Не удалось открыть файл", "Couldn't open the file");
         e("Версия", "Version");
-        e("Flingport — порт Fling (Damion Rashford, Tatiana). Разработка: orfixe. Лицензия MIT.",
-          "Flingport is a port of Fling (Damion Rashford, Tatiana). Developed by orfixe. MIT License.");
+        e("FlingPort — порт Fling (Damion Rashford, Tatiana). Разработка: orfixe. Лицензия MIT.",
+          "FlingPort is a port of Fling (Damion Rashford, Tatiana). Developed by orfixe. MIT License.");
         e("Проверить обновления", "Check for updates");
 
         // TV chooser (DevicePicker)
@@ -677,7 +677,7 @@ final class L {
         e("По ИК трансляции нет", "No casting over IR");
 
         // Cast device authentication (CastAuth)
-        e("Устройство не подтвердило, что это настоящий Chromecast, поэтому Flingport не стал с ним соединяться.", "The device didn't prove it is a genuine Chromecast, so Flingport didn't connect to it.");
+        e("Устройство не подтвердило, что это настоящий Chromecast, поэтому FlingPort не стал с ним соединяться.", "The device didn't prove it is a genuine Chromecast, so FlingPort didn't connect to it.");
 
         // LIVE: scrcpy session (Scrcpy)
         e("Файл scrcpy-server не совпал с контрольной суммой, поэтому он не запущен.", "The scrcpy-server file didn't match its checksum, so it wasn't started.");
@@ -764,8 +764,8 @@ final class L {
         e("Плиток в ряд", "Tiles per row");
         e("Размер кнопок", "Key size");
         e("Перетащить", "Drag");
-        e("Все изменения вы вносите на свой риск. Flingport и его авторы не несут ответственности за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций.",
-                "You make all changes at your own risk. Flingport and its authors accept no liability for the consequences of anything you do to your TV, including malfunctions and lost features.");
+        e("Все изменения вы вносите на свой риск. FlingPort и его авторы не несут ответственности за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций.",
+                "You make all changes at your own risk. FlingPort and its authors accept no liability for the consequences of anything you do to your TV, including malfunctions and lost features.");
         e("Аналоговый пульт", "Analog remote");
         e("Круг вместо кнопок-стрелок.", "A circle instead of the arrow keys.");
         // Settings → the remote keys' look (the same words as the desktop app)
@@ -819,8 +819,8 @@ final class L {
         e("отладка выключена", "debugging off");
         e("работает ✓", "running ✓");
         e("Показать значки приложений?", "Show the apps' icons?");
-        e("Flingport поставит на ТВ помощник: он только читает названия и значки.",
-                "Flingport installs a helper on the TV: it only reads the apps' names and icons.");
+        e("FlingPort поставит на ТВ помощник: он только читает названия и значки.",
+                "FlingPort installs a helper on the TV: it only reads the apps' names and icons.");
         e("Не нужно", "No, thanks");
         e("Быстрый жест уводит курсор дальше, медленный — точно.", "A quick swipe goes further, a slow one is precise.");
         e("Мышь: касание — щелчок, два пальца — прокрутка. Удерживайте значок мыши — скорость.",
@@ -867,11 +867,11 @@ final class L {
         e("Ввод текста", "Typing");
         e("Выбрать другой файл", "Choose another file");
         // self-check (Guard)
-        e("Эта копия Flingport изменена и не работает с ТВ.", "This copy of Flingport was modified and won't work with a TV.");
-        e("Скачать Flingport с GitHub", "Get Flingport from GitHub");
-        e("Файл %s повреждён — переустановите Flingport", "The file %s is damaged — reinstall Flingport");
+        e("Эта копия FlingPort изменена и не работает с ТВ.", "This copy of FlingPort was modified and won't work with a TV.");
+        e("Скачать FlingPort с GitHub", "Get FlingPort from GitHub");
+        e("Файл %s повреждён — переустановите FlingPort", "The file %s is damaged — reinstall FlingPort");
         e("Файл обновления повреждён", "The update file is damaged");
-        e("Файл обновления не от Flingport", "The update file isn't from Flingport");
+        e("Файл обновления не от FlingPort", "The update file isn't from FlingPort");
         // the TV as the phone's speaker (SpeakerService)
         e("Звук телефона на ТВ", "Phone sound on the TV");
         e("Вернуть звук на телефон", "Sound back to the phone");
@@ -889,8 +889,8 @@ final class L {
         e("Подключаю звук к ТВ…", "Connecting the sound to the TV…");
         e("Без доступа к записи звука Android не отдаёт звук музыки и игр.", "Without the audio recording permission Android doesn't give out the sound of music and games.");
         e("Android не дал записать звук", "Android didn't allow capturing the sound");
-        e("Помощник на ТВ устарел — обновите Flingport", "The helper on the TV is outdated — update Flingport");
-        e("Помощник Flingport на ТВ выключен.", "Flingport's helper on the TV is turned off.");
+        e("Помощник на ТВ устарел — обновите FlingPort", "The helper on the TV is outdated — update FlingPort");
+        e("Помощник FlingPort на ТВ выключен.", "FlingPort's helper on the TV is turned off.");
         e("ТВ не может играть звук: %s", "The TV can't play the sound: %s");
         e("Играет на ТВ · %s", "Playing on the TV · %s");
         e("ТВ закрыл соединение", "The TV closed the connection");
@@ -953,7 +953,7 @@ final class L {
         e("Кнопка", "Key");
         e("Перемотка назад", "Rewind");
         e("Перемотка вперёд", "Fast forward");
-        e("Приложения появятся, когда вы откроете Flingport", "Apps appear once you open Flingport");
+        e("Приложения появятся, когда вы откроете FlingPort", "Apps appear once you open FlingPort");
         e("Сообщать о нажатиях", "Say when a key was sent");
         e("Короткое сообщение, когда кнопка ушла на ТВ.", "A short message once a key has left for the TV.");
         e("Раз в сутки.", "Once a day.");

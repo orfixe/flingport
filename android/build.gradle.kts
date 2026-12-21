@@ -2,7 +2,7 @@
 // Copyright (c) 2026 orfixe and the Fling port contributors
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 //
-// Flingport for Android. One module at the root of android/: the sources stay where they were
+// FlingPort for Android. One module at the root of android/: the sources stay where they were
 // (src/, res/, AndroidManifest.xml), flavour-only files live in flavors/<name>/.
 //
 //   github  — the APK on GitHub Releases: updates itself (Updater), signed by android/build.sh
@@ -28,7 +28,7 @@ fun git(vararg args: String): String = try {
 
 val commit: String = git("rev-parse", "--short", "HEAD").ifEmpty { "?" } +
         (if (git("status", "--porcelain", "--untracked-files=no").isNotEmpty()) "+" else "")
-// the files Flingport pushes to the TV: Guard.asset checks each against this before it is used
+// the files FlingPort pushes to the TV: Guard.asset checks each against this before it is used
 val assetSums: String = (file("assets").listFiles() ?: emptyArray()).filter { it.isFile }.sortedBy { it.name }
     .joinToString(";") { f -> f.name + "=" + MessageDigest.getInstance("SHA-256").digest(f.readBytes()).joinToString("") { "%02x".format(it) } }
 // SHA-256 of the GitHub APK's signing certificate (apksigner verify --print-certs android/Fling.apk):
@@ -113,7 +113,7 @@ android {
         getByName("debug") {
             signingConfig = signingConfigs.getByName("legacy")
             // beside the release app on one phone: its own package, data and launcher label
-            // (debug/res: "Flingport debug"). Release keeps applicationId "app.fling" untouched.
+            // (debug/res: "FlingPort debug"). Release keeps applicationId "app.fling" untouched.
             applicationIdSuffix = ".debug"
             // no self-update: the release APK is another package and would not install over it
             buildConfigField("boolean", "SELF_UPDATE", "false")
@@ -136,7 +136,7 @@ android {
         getByName("debug") {
             manifest.srcFile("debug/AndroidManifest.xml")
             java.setSrcDirs(listOf("debug/java"))       // WidgetShots
-            res.setSrcDirs(listOf("debug/res"))         // app_name "Flingport debug"
+            res.setSrcDirs(listOf("debug/res"))         // app_name "FlingPort debug"
         }
         getByName("github") {
             manifest.srcFile("flavors/github/AndroidManifest.xml")
@@ -157,7 +157,7 @@ android {
     }
 
     lint {
-        // Flingport talks to TVs over plain HTTP on the local network on purpose
+        // FlingPort talks to TVs over plain HTTP on the local network on purpose
         disable += "InsecureBaseConfiguration"
     }
 

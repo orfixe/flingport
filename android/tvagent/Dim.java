@@ -16,7 +16,7 @@ import android.view.WindowManager;
  *  the backlight: the TV uses the same power, and nothing gets brighter than the TV's own setting.
  *
  *  The level is kept (prefs "dim") and comes back when the agent starts after a reboot.
- *  Needs "draw over other apps" (appops SYSTEM_ALERT_WINDOW, set by Flingport over ADB), as the
+ *  Needs "draw over other apps" (appops SYSTEM_ALERT_WINDOW, set by FlingPort over ADB), as the
  *  cursor does. 80 % at most, so the picture never goes black by mistake. */
 final class Dim {
     static final int MAX = 80;
@@ -30,7 +30,7 @@ final class Dim {
 
     static int level() { return level; }
 
-    /** Puts back the kept level (AgentService start, and each time Flingport starts the service:
+    /** Puts back the kept level (AgentService start, and each time FlingPort starts the service:
      *  after a power cut the overlay permission may come back only then). */
     static void restore(Context c) {
         int kept = prefs(c).getInt("level", 0);

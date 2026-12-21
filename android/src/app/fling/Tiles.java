@@ -9,7 +9,7 @@ import java.util.Locale;
 import java.util.Set;
 
 /** Which app tiles a TV gets, no Android in it. A tile is {name, link, id}. The rule (the same in
- *  Flingport for PC): Flingport makes a tile only for an app the TV itself listed, and a saved tile
+ *  FlingPort for PC): FlingPort makes a tile only for an app the TV itself listed, and a saved tile
  *  goes only when a whole list from the TV lacks its app. No list, a short or a failed answer:
  *  nothing changes. Checked on a plain JVM by test/TilesCheck.java. */
 final class Tiles {

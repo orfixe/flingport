@@ -203,8 +203,8 @@ final class TvIcons {
     /** The shell command that runs another of the helper's programs (Speaker, …) over this link,
      *  after putting the helper on the TV when it holds another version. `args`: checked by the caller. */
     static String helper(Context c, AdbLink link, String host, String cls, String args) throws Exception {
-        if (!allowed(c)) throw new java.io.IOException(L.t("Помощник Flingport на ТВ выключен."));
-        push(link, asset(c));                                      // always: a file from an older Flingport has no Speaker
+        if (!allowed(c)) throw new java.io.IOException(L.t("Помощник FlingPort на ТВ выключен."));
+        push(link, asset(c));                                      // always: a file from an older FlingPort has no Speaker
         CHECKED.add(host);
         return "CLASSPATH=" + DEVICE_PATH + " app_process / app.fling.tv." + cls + " " + args;
     }

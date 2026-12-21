@@ -800,7 +800,7 @@ public class SettingsActivity extends Activity {
 
     private void buildBehaviourMore() {
         LinearLayout c = card();
-        if (TvAudio.seenBox(this)) {                                    // only where a box sits on a TV Flingport can drive
+        if (TvAudio.seenBox(this)) {                                    // only where a box sits on a TV FlingPort can drive
             c.addView(toggle(L.t("Громкость — на ТВ за приставкой"), L.t("Громкость меняет сам телевизор."), "tv_behind", true));
             c.addView(ui.separator());
         }
@@ -842,7 +842,7 @@ public class SettingsActivity extends Activity {
 
     // ------------------------------------------------------------ YouTube on the TV
 
-    /** Seeking YouTube on the TV: with keys (nothing to set up), or exactly — Flingport linked to the
+    /** Seeking YouTube on the TV: with keys (nothing to set up), or exactly — FlingPort linked to the
      *  TV's YouTube with its code (the Lounge API: seek to a second, speed, next / previous). */
     private void buildYoutube() {
         section("YouTube");
@@ -895,14 +895,14 @@ public class SettingsActivity extends Activity {
 
     // ------------------------------------------------------------ keys and permissions
 
-    /** Pairing keys, each reset on its own: the rest of Flingport (TVs, tiles, settings) stays. */
+    /** Pairing keys, each reset on its own: the rest of FlingPort (TVs, tiles, settings) stays. */
     private void buildKeys() {
         LinearLayout c = card();
         c.addView(ui.row(L.t("Ключи телевизоров"), "tv_play", null, false, v -> KeysActivity.open(this)));   // the list, forget one, to a file and back
         c.addView(ui.separator());
         c.addView(ui.row(L.t("Сбросить связь пульта"), "tv_plus", null, false, v -> confirmReset(
                 L.t("Сбросить связь пульта?"),
-                L.t("Flingport сделает новый ключ пульта и забудет связанные ТВ. Чтобы снова управлять телевизором, нажмите «Связать» и введите код с его экрана."),
+                L.t("FlingPort сделает новый ключ пульта и забудет связанные ТВ. Чтобы снова управлять телевизором, нажмите «Связать» и введите код с его экрана."),
                 L.t("Сбросить"), () -> Tls.resetIdentity(this))));
         c.addView(ui.separator());
         c.addView(ui.row(L.t("Новый ключ ADB"), "refresh", null, false, v -> confirmReset(
@@ -1001,7 +1001,7 @@ public class SettingsActivity extends Activity {
         bi.setGravity(Gravity.CENTER);
         bi.setTextIsSelectable(true);
         root.addView(bi, ui.margins(Ui.lp(-1, -2), 12, 10, 12, 0));
-        TextView credit = ui.text(L.t("Flingport — порт Fling (Damion Rashford, Tatiana). Разработка: orfixe. Лицензия MIT."), 12, ui.fgA(0.45f), false);
+        TextView credit = ui.text(L.t("FlingPort — порт Fling (Damion Rashford, Tatiana). Разработка: orfixe. Лицензия MIT."), 12, ui.fgA(0.45f), false);
         credit.setGravity(Gravity.CENTER);
         credit.setLineSpacing(0, 1.2f);
         credit.setOnClickListener(v -> open(ORIGINAL_URL));

@@ -18,7 +18,7 @@ import javax.crypto.spec.GCMParameterSpec;
 import javax.crypto.spec.PBEKeySpec;
 import javax.crypto.spec.SecretKeySpec;
 
-/** The *.flingkeys file: TV keys moved from one Flingport to another (phone, PC, Mac), always under
+/** The *.flingkeys file: TV keys moved from one FlingPort to another (phone, PC, Mac), always under
  *  a passphrase; the same format on every platform.
  *
  *    {"format":"flingport-keys","v":1,"kdf":"PBKDF2-HMAC-SHA256","iter":600000,"salt":…,"nonce":…,"data":…}

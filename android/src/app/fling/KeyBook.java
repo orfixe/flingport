@@ -24,7 +24,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
 
-/** What Flingport keeps to be let in by TVs, and whose it is: this phone's ADB key(s) and remote
+/** What FlingPort keeps to be let in by TVs, and whose it is: this phone's ADB key(s) and remote
  *  certificate, and one record per TV (Tv) with what that TV accepts.
  *
  *  A TV is known by what doesn't change (ids): the Cast id, the MAC, LG's UPnP id, a serial number.

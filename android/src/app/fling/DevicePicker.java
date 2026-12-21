@@ -622,7 +622,7 @@ final class DevicePicker {
         return t;
     }
 
-    /** Long press on a row: the TV's address, what works with it, its name in Flingport (kept on this
+    /** Long press on a row: the TV's address, what works with it, its name in FlingPort (kept on this
      *  phone); one that was added here can be taken off the list. */
     private void details(Row w) {
         final Discovery.Device d = w.d;

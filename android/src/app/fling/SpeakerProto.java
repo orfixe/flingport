@@ -20,7 +20,7 @@ final class SpeakerProto {
     static final long OPUS_PREROLL_NS = 80_000_000L;
 
     /** The codec both sides have, best first: Opus (20 ms frames, the least delay), AAC, plain PCM.
-     *  `hello` is the TV's first line; null when it isn't Flingport's helper. */
+     *  `hello` is the TV's first line; null when it isn't FlingPort's helper. */
     static Integer pick(String hello, boolean phoneOpus, boolean phoneAac) {
         if (hello == null) return null;
         String[] f = hello.trim().split(" ");

@@ -37,7 +37,7 @@ import java.util.regex.Pattern;
  *  the TV asks "Allow?"; then it hands out a token, kept in prefs "samsung", so it never asks
  *  again. Keys, typing and app launches go over it. Media: phone files and links go to the TV's
  *  DLNA renderer (UPnP AVTransport). Mirroring: Android has no public API to start Miracast, so
- *  Flingport opens the system Cast / Smart View screen. Atv routes every remote call for a Samsung
+ *  FlingPort opens the system Cast / Smart View screen. Atv routes every remote call for a Samsung
  *  address here, so the app's normal remote UI drives the TV unchanged. */
 final class Samsung {
 
@@ -66,7 +66,7 @@ final class Samsung {
         this.prefs = ctx.getSharedPreferences("samsung", Context.MODE_PRIVATE);
     }
 
-    // ------------------------------------------------------------ the TVs Flingport knows
+    // ------------------------------------------------------------ the TVs FlingPort knows
 
     /** Samsung TVs seen before: [{name, host, model, mac}]. */
     List<Discovery.Device> known() {
@@ -228,7 +228,7 @@ final class Samsung {
         if (w != null) w.close();
     }
 
-    /** Flingport has this TV's permission token (it was allowed once). */
+    /** FlingPort has this TV's permission token (it was allowed once). */
     boolean hasToken(String h) { return token(h) != null; }
 
     /** The token is the TV's (KeyBook: by its MAC), not the address's: a TV whose address changed
@@ -368,7 +368,7 @@ final class Samsung {
 
     /** On `io`: the TV closed the link, or it went silent. */
     private void onClosed(String h, Ws w) {
-        if (ws != w) return;                             // an old link Flingport closed itself
+        if (ws != w) return;                             // an old link FlingPort closed itself
         boolean was = ready;
         ws = null;
         ready = false;
@@ -564,7 +564,7 @@ final class Samsung {
         String known = SamsungProto.knownId(link);
         if (known != null) launchApp(h, known, false, known.equals(SamsungProto.KNOWN[0][0]) && yt.find() ? "v=" + yt.group(1) : "");
         else if (s.startsWith("http://") || s.startsWith("https://")) launchApp(h, "org.tizen.browser", true, link);
-        else l.onSamsung("info", L.t("Этого приложения нет на Samsung или Flingport не знает, как его открыть."));
+        else l.onSamsung("info", L.t("Этого приложения нет на Samsung или FlingPort не знает, как его открыть."));
     }
 
     // ------------------------------------------------------------ turning the TV on
@@ -574,7 +574,7 @@ final class Samsung {
         JSONObject e = entry(h);
         String mac = e == null ? "" : e.optString("mac").replaceAll("[^0-9a-fA-F]", "");
         if (mac.length() != 12) {
-            l.onSamsung("info", L.t("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Flingport его запомнил."));
+            l.onSamsung("info", L.t("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы FlingPort его запомнил."));
             return;
         }
         bgPool.execute(() -> {
@@ -669,7 +669,7 @@ final class Samsung {
         if (control == null) throw new IOException(L.t("ТВ не поддерживает DLNA или он выключен."));
         try { soap(control, "Stop", ""); } catch (IOException ignored) {}
         soap(control, "SetAVTransportURI", "<CurrentURI>" + esc(url) + "</CurrentURI>"
-                + "<CurrentURIMetaData>" + esc(didl(url, title == null ? "Flingport" : title, mime)) + "</CurrentURIMetaData>");
+                + "<CurrentURIMetaData>" + esc(didl(url, title == null ? "FlingPort" : title, mime)) + "</CurrentURIMetaData>");
         soap(control, "Play", "<Speed>1</Speed>");
         PauseTurn.reset(prefs);
     }

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Flingport</string>
+    <string name="app_name">FlingPort</string>
     <string name="share_label">Cast to TV</string>
     <string name="tile_label">Pause</string>
     <string name="settings_label">Settings</string>
@@ -21,7 +21,7 @@
     <string name="widget_media_label">TV player</string>
     <string name="widget_media_about">What is on the TV; back, pause, forward.</string>
     <string name="widget_apps_label">TV apps</string>
-    <string name="widget_apps_about">Four apps from Flingport\'s tiles: a tap opens one on the TV.</string>
+    <string name="widget_apps_about">Four apps from FlingPort\'s tiles: a tap opens one on the TV.</string>
     <string name="widget_one_label">TV power key</string>
     <string name="widget_one_about">One red key.</string>
 </resources>
