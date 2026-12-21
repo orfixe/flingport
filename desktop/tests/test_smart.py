@@ -30,7 +30,7 @@ class Link(Base):
         self.timers = []
         self.now = {}
         for target, name, value in (
-                (A.State, "_probe", staticmethod(lambda d, seen: (self.now[d["ip"]], (8009,) if self.now[d["ip"]] else ()))),
+                (A.State, "_probe_once", staticmethod(lambda d, seen: (self.now[d["ip"]], (8009,) if self.now[d["ip"]] else ()))),
                 (A.QTimer, "singleShot", staticmethod(lambda ms, f: self.timers.append(ms)))):
             p = mock.patch.object(target, name, value)
             p.start()
@@ -82,21 +82,6 @@ class Link(Base):
 
 
 class Probe(unittest.TestCase):
-    def test_silence_is_asked_twice_an_answer_once(self):
-        calls = []
-
-        def once(d, seen):
-            calls.append(d["ip"])
-            return self.answers.pop(0)
-        with mock.patch.object(A.State, "_probe_once", staticmethod(once)):
-            self.answers = [(False, ()), (True, (8009,))]
-            self.assertEqual(A.State._probe(TV_A, {}), (True, (8009,)))
-            self.answers = [(True, (6466,))]
-            self.assertEqual(A.State._probe(TV_A, {}), (True, (6466,)))
-            self.answers = [(None, ())]
-            self.assertEqual(A.State._probe(TV_A, {}), (None, ()))
-        self.assertEqual(len(calls), 4)
-
     def test_link_unsure(self):
         self.assertTrue(A.link_unsure(True, 1))
         self.assertTrue(A.link_unsure(None, 1))

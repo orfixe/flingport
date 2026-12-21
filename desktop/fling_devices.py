@@ -14,7 +14,7 @@ from __future__ import annotations
 import math
 import time
 
-from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, pyqtSignal
+from PyQt6.QtCore import QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 from PyQt6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton,
                              QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
@@ -27,6 +27,11 @@ PHRASES = [
     ("Искать снова", "Search again"),
     ("Ищу телевизоры в этой сети…", "Looking for TVs on this network…"),
     ("До 10 секунд.", "Up to 10 seconds."),
+    ("Сеть проверена, ищу экраны Miracast…", "The network is checked, looking for Miracast displays…"),
+    ("Нет сети. Подключите компьютер к Wi‑Fi или кабелем к роутеру.",
+     "No network. Connect the computer to Wi‑Fi or to the router by cable."),
+    ("VPN не пускает к домашней сети. Отключите его или добавьте домашнюю сеть в исключения.",
+     "A VPN blocks the home network. Turn it off or add the home network to its exceptions."),
     ("Телевизоры не найдены", "No TVs found"),
     ("Проверьте, что телевизор включён и подключён к той же сети Wi‑Fi, что и компьютер. "
      "Если ТВ в другой подсети, добавьте его по IP-адресу.",
@@ -46,6 +51,13 @@ PHRASES = [
     ("Выбрать…", "Choose…"),
     ("через Tailscale", "via Tailscale"),
 ]
+
+
+# why a search found nothing (State.search_note)
+SAID = {"none": "Телевизоры не найдены",
+        "offline": "Нет сети. Подключите компьютер к Wi‑Fi или кабелем к роутеру.",
+        "vpn": "VPN не пускает к домашней сети. Отключите его или добавьте домашнюю сеть в исключения."}
+BATCH_MS = 250            # changes of the list are shown together, at most this often
 
 
 def _css(c: QColor) -> str:
@@ -142,34 +154,57 @@ class TvCard(QFrame):
     clicked = pyqtSignal()
     remove = pyqtSignal()
 
-    def __init__(self, d: dict, current: bool, paired: bool, fresh: bool, online=None):
+    def __init__(self):
         super().__init__()
-        T = F.T
+        self._shown = None
         self.setObjectName("card")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFixedHeight(58)
-        border = _css(T.accent) if current else _css(T.fg_a(0.10))
-        bg = _css(T.acc_a(0.12)) if current else _css(T.fg_a(0.04))
-        self.setStyleSheet(f"QFrame#card{{background:{bg};border:1px solid {border};border-radius:10px}}"
-                           f"QFrame#card:hover{{background:{_css(T.acc_a(0.18) if current else T.fg_a(0.08))}}}")
         h = QHBoxLayout(self)
         h.setContentsMargins(12, 0, 10, 0)
         h.setSpacing(11)
-        ic = QLabel()
-        ic.setPixmap(F.glyph("tv", 22, T.accent if current else T.fg_a(0.75), 1.6).pixmap(22, 22))
-        ic.setFixedSize(22, 22)
-        ic.setStyleSheet("background:transparent;border:none")
-        h.addWidget(ic)
+        self.ic = QLabel()
+        self.ic.setFixedSize(22, 22)
+        self.ic.setStyleSheet("background:transparent;border:none")
+        h.addWidget(self.ic)
         col = QVBoxLayout()
         col.setSpacing(1)
         col.setContentsMargins(0, 0, 0, 0)
         # one line each, whole or ending in … with the rest in the tooltip (a plain label was cut
         # mid-letter, and "via Tailscale" at the end of a long line was simply gone)
-        name = self.name = F.OneLine(13, T.fg, QFont.Weight.DemiBold, plain=True)
-        name.setStyleSheet(name.styleSheet() + ";border:none")
-        name.setText(F.TA.clean_name(d.get("name") or d["ip"]))
+        T = F.T
+        self.name = F.OneLine(13, T.fg, QFont.Weight.DemiBold, plain=True)
+        self.sub = F.OneLine(10.5, T.fg_a(0.55), plain=True)
         col.addStretch(1)
-        col.addWidget(name)
+        for w in (self.name, self.sub):
+            w.setStyleSheet(w.styleSheet() + ";border:none")
+            col.addWidget(w)
+        col.addStretch(1)
+        h.addLayout(col, 1)
+        self.dot = QLabel()
+        self.dot.setFixedSize(7, 7)
+        h.addWidget(self.dot)
+        self.mark = QLabel()
+        self.mark.setFixedSize(20, 20)
+        self.mark.setToolTip(F.tr("Сейчас выбран"))
+        self.mark.setStyleSheet(f"background:{_css(T.accent)};border-radius:10px;border:none")
+        self.mark.setPixmap(_check_pixmap(20))
+        h.addWidget(self.mark)
+        self.x = F.IconBtn("close", "Убрать из списка", self.remove.emit, focus=True)
+        h.addWidget(self.x)
+
+    def show_tv(self, d: dict, current: bool, paired: bool, fresh: bool, online=None):
+        what = (dict(d), current, paired, fresh, online)
+        if what == self._shown:
+            return
+        self._shown = what
+        T = F.T
+        border = _css(T.accent) if current else _css(T.fg_a(0.10))
+        bg = _css(T.acc_a(0.12)) if current else _css(T.fg_a(0.04))
+        self.setStyleSheet(f"QFrame#card{{background:{bg};border:1px solid {border};border-radius:10px}}"
+                           f"QFrame#card:hover{{background:{_css(T.acc_a(0.18) if current else T.fg_a(0.08))}}}")
+        self.ic.setPixmap(F.glyph("tv", 22, T.accent if current else T.fg_a(0.75), 1.6).pixmap(22, 22))
+        self.name.setText(F.TA.clean_name(d.get("name") or d["ip"]))
         ip = "" if d["ip"].startswith("wfd:") else d["ip"]      # Miracast: no IP, Wi-Fi Direct
         model = d.get("model") if d.get("model") != d.get("name") else ""
         how = [F.tr("пульт связан")] if paired else []
@@ -181,29 +216,13 @@ class TvCard(QFrame):
         forms = [[model, ip, *how], [ip, *how], how]
         forms = [" · ".join(b for b in f if b) for f in forms]
         forms = [f for i, f in enumerate(forms) if f and f not in forms[:i]] or [""]
-        sub = self.sub = F.OneLine(10.5, T.fg_a(0.55), plain=True)
-        sub.setStyleSheet(sub.styleSheet() + ";border:none")
-        sub.setText(forms[0], forms[1:])
-        col.addWidget(sub)
-        col.addStretch(1)
-        h.addLayout(col, 1)
-        if online is not None or fresh:                # reachable now (green) / not (red)
-            dot = QLabel()
-            dot.setFixedSize(7, 7)
-            ok = online if online is not None else True
-            dot.setToolTip(F.tr("В сети" if online else "Не в сети" if online is False else "Только что найден в сети"))
-            dot.setStyleSheet(f"background:{_css(T.green if ok else T.red)};border-radius:3px;border:none")
-            h.addWidget(dot)
-        if current:
-            mark = QLabel()
-            mark.setFixedSize(20, 20)
-            mark.setToolTip(F.tr("Сейчас выбран"))
-            mark.setStyleSheet(f"background:{_css(T.accent)};border-radius:10px;border:none")
-            mark.setPixmap(_check_pixmap(20))
-            h.addWidget(mark)
-        if d.get("manual"):
-            x = F.IconBtn("close", "Убрать из списка", self.remove.emit, focus=True)
-            h.addWidget(x)
+        self.sub.setText(forms[0], forms[1:])
+        self.dot.setVisible(online is not None or fresh)       # reachable now (green) / not (red)
+        ok = online if online is not None else True
+        self.dot.setToolTip(F.tr("В сети" if online else "Не в сети" if online is False else "Только что найден в сети"))
+        self.dot.setStyleSheet(f"background:{_css(T.green if ok else T.red)};border-radius:3px;border:none")
+        self.mark.setVisible(current)
+        self.x.setVisible(bool(d.get("manual")))
 
     def mouseReleaseEvent(self, e):
         if e.button() == Qt.MouseButton.LeftButton and self.rect().contains(e.position().toPoint()):
@@ -242,8 +261,11 @@ class DevicePicker(QWidget):
         self.setPalette(pal)
         self.setAutoFillBackground(True)
         self.setFixedWidth(380)
-        self._seen: dict[str, float] = {}       # ip → when the last search saw it
-        self._was_scanning = False
+        self._cards: dict[str, TvCard] = {}     # ip → its card, in the order shown
+        self._groups: dict[str, str] = {}       # ip → the heading it is under
+        self._heads: list[QLabel] = []
+        self._soon = QTimer(self, singleShot=True, interval=BATCH_MS)
+        self._soon.timeout.connect(self._sync_soon)
         self._added_ip = None
 
         # Everything sits in a scroll area: with the tailnet group and its security note the
@@ -292,7 +314,8 @@ class DevicePicker(QWidget):
         st.setSpacing(2)
         st.addStretch(1)
         st.addWidget(F.label("Ищу телевизоры в этой сети…", 13, T.fg, QFont.Weight.DemiBold))
-        st.addWidget(F.label("До 10 секунд.", 11, T.fg_a(0.55)))
+        self.wait_text = F.label("До 10 секунд.", 11, T.fg_a(0.55))
+        st.addWidget(self.wait_text)
         st.addStretch(1)
         sh.addLayout(st, 1)
         v.addWidget(self.searching)
@@ -317,7 +340,8 @@ class DevicePicker(QWidget):
         el = QVBoxLayout(self.empty)
         el.setContentsMargins(14, 12, 14, 12)
         el.setSpacing(4)
-        el.addWidget(F.label("Телевизоры не найдены", 13, T.fg, QFont.Weight.DemiBold))
+        self.empty_text = F.label("Телевизоры не найдены", 13, T.fg, QFont.Weight.DemiBold, wrap=True)
+        el.addWidget(self.empty_text)
         el.addWidget(F.label("Проверьте, что телевизор включён и подключён к той же сети Wi‑Fi, что и компьютер. "
                              "Если ТВ в другой подсети, добавьте его по IP-адресу.", 11, T.fg_a(0.6), wrap=True))
         v.addWidget(self.empty)
@@ -359,8 +383,29 @@ class DevicePicker(QWidget):
         self.tailnet = F.TS.TailnetSection(state)
         v.addWidget(self.tailnet)
 
-        state.changed.connect(self.sync)
+        state.changed.connect(self._later)
         self.sync()
+
+    def _later(self):
+        if self.isVisible() and not self._soon.isActive():      # hidden: showEvent catches up
+            self._soon.start()
+
+    def _sync_soon(self):
+        if self.isVisible():
+            self.sync()
+
+    def showEvent(self, e):
+        for ip in list(self._cards):                   # a new look at the list: grouped and sorted afresh
+            self._drop(ip)
+        self.sync()
+        super().showEvent(e)
+
+    def _drop(self, ip):
+        w = self._cards.pop(ip)
+        self._groups.pop(ip, None)
+        self.rows.removeWidget(w)
+        w.hide()                                       # gone at once, not when deleteLater runs
+        w.deleteLater()
 
     def search(self):
         if not self.state.scanning:
@@ -394,45 +439,15 @@ class DevicePicker(QWidget):
         T = F.T
         s = self.state
         scanning = bool(s.scanning)
-        if self._was_scanning and not scanning:            # a search just ended
-            now = time.monotonic()
-            for d in s.devices:
-                if not d.get("manual"):
-                    self._seen[d["ip"]] = now
-        self._was_scanning = scanning
         self.searching.setVisible(scanning)
+        self.wait_text.setText(F.tr("До 10 секунд." if s.net_scanning else "Сеть проверена, ищу экраны Miracast…"))
         (self.radar.start if scanning else self.radar.stop)()
         self.spin.set_running(scanning)
         self.again.setEnabled(not scanning)
-        self.empty.setVisible(not scanning and not s.devices)
-        # cards
-        while self.rows.count():
-            it = self.rows.takeAt(0)
-            if it.widget():
-                w = it.widget()
-                w.hide()                                 # gone at once, not when deleteLater runs
-                w.setParent(None)
-                w.deleteLater()
-        cur = s.device["ip"] if s.device else None
-        fresh_since = time.monotonic() - 20
-        groups = s.grouped_devices()
-        heads = 0
-        for title, ds in groups:
-            if len(groups) > 1:                      # headings only when kinds are mixed
-                h = F.label(title, 10.5, T.fg_a(0.5), QFont.Weight.DemiBold)
-                h.setContentsMargins(4, 6 if heads else 0, 0, 0)
-                self.rows.addWidget(h)
-                heads += 1
-            for d in ds:
-                card = TvCard(d, d["ip"] == cur, bool(s.atv.paired(d["ip"])),
-                              self._seen.get(d["ip"], 0) > fresh_since, s.tv_status(d))
-                card.clicked.connect(lambda d=d: self.pick(d))
-                card.remove.connect(lambda d=d: self.state.forget_device(d))
-                self.rows.addWidget(card)
-        self.rows.addStretch(1)
-        n = len(s.devices)
-        self.scroll.setVisible(n > 0)
-        self.scroll.setFixedHeight(min(n, 4) * 66 + min(heads, 3) * 24 - (8 if n else 0))
+        note = "" if scanning else s.search_note
+        self.empty.setVisible(not scanning and (not s.devices or note in ("offline", "vpn")))
+        self.empty_text.setText(F.tr(SAID.get(note, SAID["none"])))
+        self._sync_rows()
         # add-by-IP feedback
         if self._added_ip:
             err = s.last_error
@@ -446,6 +461,60 @@ class DevicePicker(QWidget):
                 self.hint.setStyleSheet(f"color:{_css(T.fg_a(0.5))};background:transparent")
                 self._added_ip = None
         self.adjustSize()
+
+    def _sync_rows(self):
+        """The cards follow the list: one per address, changed in place. A TV found while the window
+        is open goes to the end, so nothing moves under the pointer."""
+        s = self.state
+        cur = s.device["ip"] if s.device else None
+        now, tvs = time.monotonic(), {}
+        for title, ds in s.grouped_devices():
+            for d in ds:
+                tvs[d["ip"]] = d
+                self._groups.setdefault(d["ip"], title)
+        gone, new = [ip for ip in self._cards if ip not in tvs], [ip for ip in tvs if ip not in self._cards]
+        for ip in gone:
+            self._drop(ip)
+        for ip in new:
+            card = self._cards[ip] = TvCard()
+            card.clicked.connect(lambda ip=ip: self._pick_ip(ip))
+            card.remove.connect(lambda ip=ip: self._forget_ip(ip))
+        for ip, card in self._cards.items():
+            d = tvs[ip]
+            card.show_tv(d, ip == cur, bool(s.atv.paired(ip)), now - s.seen_at.get(ip, -1e9) < 20, s.tv_status(d))
+        if gone or new or not self.rows.count():
+            while self.rows.count():                   # the cards stay, only their places are given anew
+                self.rows.takeAt(0)
+            for h in self._heads:
+                h.hide()
+                h.deleteLater()
+            self._heads, last = [], None
+            mixed = len({self._groups[ip] for ip in self._cards}) > 1
+            for ip, card in self._cards.items():
+                if mixed and self._groups[ip] != last:       # headings only when kinds are mixed
+                    last = self._groups[ip]
+                    h = F.label(last, 10.5, F.T.fg_a(0.5), QFont.Weight.DemiBold)
+                    h.setContentsMargins(4, 6 if self._heads else 0, 0, 0)
+                    self.rows.addWidget(h)
+                    self._heads.append(h)
+                self.rows.addWidget(card)
+            self.rows.addStretch(1)
+        n = len(self._cards)
+        self.scroll.setVisible(n > 0)
+        self.scroll.setFixedHeight(min(n, 4) * 66 + min(len(self._heads), 3) * 24 - (8 if n else 0))
+
+    def _tv(self, ip):
+        return next((d for d in self.state.devices if d["ip"] == ip), None)
+
+    def _pick_ip(self, ip):
+        d = self._tv(ip)
+        if d:
+            self.pick(d)
+
+    def _forget_ip(self, ip):
+        d = self._tv(ip)
+        if d:
+            self.state.forget_device(d)
 
     def sizeHint(self):
         """The whole content, but no taller than the screen (the rest scrolls)."""
@@ -470,6 +539,7 @@ class DevicePicker(QWidget):
     def closeEvent(self, e):
         self.radar.stop()
         self.spin.set_running(False)
+        self.state.stop_scan()                         # nobody is looking at the results any more
         super().closeEvent(e)
 
 

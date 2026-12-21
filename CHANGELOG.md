@@ -17,6 +17,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Changed
 
+- Windows and Linux, the TV search: each TV shows as soon as it answers, new ones go to the end, and a click is no longer lost to an update. Behind a VPN in TUN mode an LG, a Roku, a Philips or a DLNA player is found too, TVs at home are reached past the VPN where it allows that, and the window says when there is no network or a VPN blocks it. Adding by IP takes 4 seconds at most instead of 16.
 - Android, Settings → Appearance: the colour card no longer stretches over the whole screen and hides the colour's name and the animations.
 - Android, Settings: a list of categories instead of one scroll of 46 items — Appearance (theme, accent colour, animations, the panel's layout), Remote, TV (the helper, sharp LIVE, YouTube), Keys and permissions, Updates, Help, About — and the language. No setting is lost or reset.
 - Android, the TV list: the tag is "Remote" instead of "Android TV Remote", so a TV's tags fit one line.
