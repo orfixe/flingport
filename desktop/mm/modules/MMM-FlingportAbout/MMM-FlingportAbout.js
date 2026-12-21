@@ -1,14 +1,14 @@
-/* What is on the TV, from Wikipedia, in Flingport. MIT, (c) 2026 orfixe and the Fling port contributors.
+/* What is on the TV, from Wikipedia, in FlingPort. MIT, (c) 2026 orfixe and the Fling port contributors.
  *
  * The title goes to Wikipedia only when the button is pressed. config.auto: true looks up every title by itself.
  */
-Module.register("MMM-FlingportAbout", {
+Module.register("MMM-FlingPortAbout", {
   defaults: { auto: false },
 
   wikis: { en: "https://en.wikipedia.org/w/api.php", ru: "https://ru.wikipedia.org/w/api.php" },
   pictures: ["https://thumb.wikimedia.org/", "https://upload.wikimedia.org/"],
 
-  getStyles() { return [this.file("MMM-FlingportAbout.css")]; },
+  getStyles() { return [this.file("MMM-FlingPortAbout.css")]; },
   getTranslations() { return { en: "translations/en.json", ru: "translations/ru.json" }; },
 
   start() {

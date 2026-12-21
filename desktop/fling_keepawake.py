@@ -124,10 +124,10 @@ def wait_for(probe, timeout: float = WAKE_WAIT, every: float = 3.0, stop=None) -
 PHRASES = [
     ("Включаю ТВ по сети…", "Turning the TV on over the network…"),
     ("ТВ включён", "The TV is on"),
-    ("ТВ не включился по сети. Включите его пультом — в следующий раз Flingport сможет сам.",
-     "The TV didn't turn on over the network. Use its remote — next time Flingport can do it."),
-    ("Flingport ещё не знает, как включить приставку. Включите её пультом один раз.",
-     "Flingport can't turn the box on yet. Turn it on with its remote once."),
+    ("ТВ не включился по сети. Включите его пультом — в следующий раз FlingPort сможет сам.",
+     "The TV didn't turn on over the network. Use its remote — next time FlingPort can do it."),
+    ("FlingPort ещё не знает, как включить приставку. Включите её пультом один раз.",
+     "FlingPort can't turn the box on yet. Turn it on with its remote once."),
     ("Включать ТВ по сети", "Wake the TV over the network"),
     ("Приставка не теряет сеть во сне; расход чуть выше", "The box stays online asleep; slightly more power"),
 ]

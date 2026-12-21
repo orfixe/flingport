@@ -2,7 +2,7 @@
 """TV cleanup: switch off the maker's ad, promo and telemetry preinstalls on an Android TV /
 Google TV, reversibly, only when the user asks.
 
-What Flingport does here, and nothing else:
+What FlingPort does here, and nothing else:
   - looks (read-only): `getprop`, `settings get`, `pm list packages`, `pm list packages -d` and
     which apps answer the Home button, then offers only the packages from the lists below that
     are actually installed on this TV — never a launcher that is Home, the keyboard in use, or
@@ -94,9 +94,9 @@ def _t(vendor: str, risk: str, pkg: str, name: str, ru: str, en: str, *src: str)
     return Tweak(pkg, vendor, risk, name, ru, en, tuple(src))
 
 
-# What Flingport never offers and never switches off, whatever a list says: the system itself,
+# What FlingPort never offers and never switches off, whatever a list says: the system itself,
 # Home, setup, the keyboard, the remote, Play, network / Bluetooth / HDMI / tuner, DRM, Cast
-# (Flingport itself casts through it), Fire OS's own core, and Flingport's own TV apps.
+# (FlingPort itself casts through it), Fire OS's own core, and FlingPort's own TV apps.
 PROTECTED = frozenset({
     "android", "com.android.systemui", "com.android.settings", "com.android.tv.settings",
     "com.android.shell", "com.android.phone", "com.android.bluetooth", "com.android.se",
@@ -160,9 +160,9 @@ TWEAKS: list[Tweak] = [
        "uad", "cyt-ccgtv"),
     _t(_A, SAFE, "com.android.adservices.api", "Android AdServices",
        "Рекламные службы Privacy Sandbox (рекламные темы и измерение рекламы). Android может не дать "
-       "отключить системный модуль — тогда Flingport покажет ошибку.",
+       "отключить системный модуль — тогда FlingPort покажет ошибку.",
        "Privacy Sandbox ad services (ad topics, ad measurement). Android may refuse to disable this "
-       "system module; Flingport then shows an error.",
+       "system module; FlingPort then shows an error.",
        "uad", "aosp-ads", "cyt-sharp"),
     _t(_A, SAFE, "com.android.ext.adservices.api", "Android AdServices (ext)",
        "Вторая часть рекламных служб Privacy Sandbox (Android 14).",
@@ -305,8 +305,8 @@ TWEAKS: list[Tweak] = [
     _t(_X, SAFE, "com.xiaomi.mitv.shop", "Mi shop",
        "Магазин Xiaomi.", "Xiaomi's shop.", "cyt"),
     _t(_X, CAUTION, "com.mitv.tvhome.atv", "PatchWall",
-       "Оболочка PatchWall с рекомендациями Xiaomi. Если PatchWall у вас главный экран, Flingport её не предложит.",
-       "Xiaomi's PatchWall with its recommendations. If PatchWall is your home screen, Flingport won't offer it.",
+       "Оболочка PatchWall с рекомендациями Xiaomi. Если PatchWall у вас главный экран, FlingPort её не предложит.",
+       "Xiaomi's PatchWall with its recommendations. If PatchWall is your home screen, FlingPort won't offer it.",
        "uad", "cyt-mibox2", "mitv-blog"),
     _t(_X, CAUTION, "com.xm.webcontent", "Xiaomi web content",
        "Веб-промо Xiaomi. По данным UAD-ng через него же идут некоторые сообщения вроде «Устанавливается приложение».",
@@ -872,7 +872,7 @@ def disable(run: Run, det: Detection, pkg: str) -> Result:
 
 
 def enable(run: Run, pkg: str) -> Result:
-    """Turn a package Flingport switched off back on (install-existing first if it went missing)."""
+    """Turn a package FlingPort switched off back on (install-existing first if it went missing)."""
     if not valid_pkg(pkg):
         return Result(str(pkg)[:80], False, "bad package name")
     r = run(enable_args(pkg), 20)
@@ -927,7 +927,7 @@ def anim_restore(run: Run, saved: dict) -> list[Result]:
     return out
 
 
-# ---- what Flingport changed (fling.json)
+# ---- what FlingPort changed (fling.json)
 
 def _book(conf: dict) -> dict:
     b = conf.get("tv_tweaks")
@@ -979,7 +979,7 @@ def rec_anim(conf: dict, key: str) -> dict:
 
 
 def rec_anim_save(conf: dict, det: Detection) -> None:
-    """Keep the values from before Flingport's first change (never overwrite them with 0.5)."""
+    """Keep the values from before FlingPort's first change (never overwrite them with 0.5)."""
     r = rec(conf, det.key)
     a = r.setdefault("anim", {})
     r["model"] = det.title
@@ -1039,8 +1039,8 @@ RISK_HINT = {
     CAUTION: "Какая функция пропадёт, сказано в описании.",
     EXPERT: "Системные части, на которые опираются некоторые ТВ. Только если понимаете, что делаете.",
 }
-WARNING = ("Flingport не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».")
-DISCLAIMER = ("Все изменения вы вносите на свой риск. Flingport и его авторы не несут ответственности "
+WARNING = ("FlingPort не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».")
+DISCLAIMER = ("Все изменения вы вносите на свой риск. FlingPort и его авторы не несут ответственности "
               "за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций.")
 
 
@@ -1080,7 +1080,7 @@ def _make_window_class():
             self.busy = False
             self._rows: dict[str, tuple] = {}          # pkg → (checkbox, state label)
             self.anim_box = None
-            _F.window_base(self, _tr("Flingport — оптимизация ТВ"))
+            _F.window_base(self, _tr("FlingPort — оптимизация ТВ"))
             _F.fit_window(self, 620, 700, 540)
             outer = QVBoxLayout(self); outer.setContentsMargins(0, 0, 0, 0); outer.setSpacing(0)
             area = QScrollArea(); area.setWidgetResizable(True)
@@ -1112,7 +1112,7 @@ def _make_window_class():
             bt.addWidget(F.label("Внимание", 13, T.red, QFont.Weight.Bold))
             bt.addWidget(F.label(WARNING, 12, T.red, QFont.Weight.DemiBold, wrap=True))
             bt.addWidget(F.label(DISCLAIMER, 11.5, T.red, wrap=True))
-            bt.addWidget(F.label("Flingport только отключает то, что вы выберете: ничего не удаляет и не стирает "
+            bt.addWidget(F.label("FlingPort только отключает то, что вы выберете: ничего не удаляет и не стирает "
                                  "данные.",
                                  11, T.fg_a(0.7), wrap=True))
             bl.addLayout(bt, 1)
@@ -1190,7 +1190,7 @@ def _make_window_class():
             top.addStretch(1)
             st = F.plain(F.label("", 11, T.fg_a(0.55), QFont.Weight.DemiBold))
             if o.disabled:
-                st.setText(_tr("отключено Flingport") if mine else _tr("уже отключено"))
+                st.setText(_tr("отключено FlingPort") if mine else _tr("уже отключено"))
                 st.setStyleSheet(f"color:{F.Theme.css(T.green if mine else T.fg_a(0.7))};background:transparent")
             top.addWidget(st)
             col.addLayout(top)
@@ -1249,12 +1249,12 @@ def _make_window_class():
             top.addWidget(F.label("Анимации быстрее (×0,5)", 12.5, T.fg, QFont.Weight.DemiBold))
             top.addWidget(self._badge(SAFE)); top.addStretch(1)
             if fast:
-                top.addWidget(F.label("изменено Flingport" if saved else "уже 0,5", 11,
+                top.addWidget(F.label("изменено FlingPort" if saved else "уже 0,5", 11,
                                       T.green if saved else T.fg_a(0.5), QFont.Weight.DemiBold))
             col.addLayout(top)
             now = ", ".join(f"{ANIM_WORD[k][_en()]} {det.anim.get(k) if det.anim.get(k) != 'null' else '1'}"
                             for k in ANIM_KEYS)
-            col.addWidget(F.label(_tr("Окна, переходы и анимации интерфейса в два раза короче. Сейчас: ") + now + _tr(". Прежние значения Flingport запомнит и "
+            col.addWidget(F.label(_tr("Окна, переходы и анимации интерфейса в два раза короче. Сейчас: ") + now + _tr(". Прежние значения FlingPort запомнит и "
                                       "вернёт кнопкой «Вернуть всё»."), 11.5, T.fg_a(0.78), wrap=True))
             src = F.label(_src_html(Tweak("", "android", SAFE, "", "", "", ("devopts", "atvdt"))), 10.5,
                           T.fg_a(0.5), wrap=True)
@@ -1358,7 +1358,7 @@ def _make_window_class():
                 self._say(_tr("Найдено: {n}, включено: {on}. Отметьте, что отключить.")
                           .format(n=len(det.offers), on=on))
             else:
-                self._say("На этом ТВ нет приложений из списков Flingport — чистить нечего.")
+                self._say("На этом ТВ нет приложений из списков FlingPort — чистить нечего.")
             for r in RISKS:
                 if by[r]:
                     self.groups.addWidget(self._group(r, by[r], mine))
@@ -1389,7 +1389,7 @@ def _make_window_class():
             shown = lines[:25] + ([_tr("…и ещё {n}").format(n=len(lines) - 25)] if len(lines) > 25 else [])
             box = QMessageBox(self)
             box.setIcon(QMessageBox.Icon.Warning)
-            box.setWindowTitle("Flingport")
+            box.setWindowTitle("FlingPort")
             box.setText(_tr("Отключить на «{tv}»: {n}?").format(tv=det.title, n=len(lines)))
             box.setInformativeText(_tr(WARNING) + "\n" + _tr(DISCLAIMER) + "\n\n" + "\n".join(shown))
             go = box.addButton(_tr("Отключить"), QMessageBox.ButtonRole.DestructiveRole)
@@ -1475,10 +1475,10 @@ def _make_window_class():
             pkgs = rec_pkgs(conf, det.key)
             saved = rec_anim(conf, det.key)
             if not pkgs and not saved:
-                self._say("Flingport ничего не менял на этом ТВ.")
+                self._say("FlingPort ничего не менял на этом ТВ.")
                 return
             n = len(pkgs) + (1 if saved else 0)
-            if not _F.ask(self, _tr("Включить обратно всё, что Flingport изменил на «{tv}» ({n})?")
+            if not _F.ask(self, _tr("Включить обратно всё, что FlingPort изменил на «{tv}» ({n})?")
                           .format(tv=det.title, n=n), "Вернуть всё", risky=False):
                 return
             for p in pkgs:

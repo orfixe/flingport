@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Flingport on the computer against a real Samsung TV that already allowed it: the TV's own
+"""FlingPort on the computer against a real Samsung TV that already allowed it: the TV's own
 network remote (keys) and its volume, each checked by asking the TV for its level.
 
     python desktop/tests/e2e_samsung.py <the TV's address>
@@ -38,7 +38,7 @@ def main():
     tv = next((t for t in sam.get("tvs") or [] if t.get("ip") == ip), None)
     tokens = {k: v for k, v in (sam.get("tokens") or {}).items() if tv and k in (tv.get("mac"), tv.get("ip"))}
     if not tv or not tokens:
-        print("this TV isn't in Flingport's settings, or it never allowed Flingport:", ip or "(no address)")
+        print("this TV isn't in FlingPort's settings, or it never allowed FlingPort:", ip or "(no address)")
         return 2
     with tempfile.TemporaryDirectory(prefix="fling-e2e-") as tmp:
         roam, local = os.path.join(tmp, "Roaming"), os.path.join(tmp, "Local")

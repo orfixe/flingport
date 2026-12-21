@@ -2,7 +2,7 @@
  * Globals that older modules use: Class (js/class.js) and performWebRequest (modules/default/utils.js) of
  * MagicMirror² 2.33.0, commit b0c5924, MIT License, Copyright © Michael Teeuw and the MagicMirror² contributors:
  * see licenses/MagicMirror.txt. Class is "Simple JavaScript Inheritance" by John Resig, MIT.
- * Changed for Flingport: in a function scope; a wish for MagicMirror's CORS proxy is ignored, as there is no server.
+ * Changed for FlingPort: in a function scope; a wish for MagicMirror's CORS proxy is ignored, as there is no server.
  */
 (() => {
 const cloneObject = (obj) => globalThis.cloneObject(obj);

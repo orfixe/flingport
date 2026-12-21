@@ -28,7 +28,7 @@ class When(unittest.TestCase):
         return n
 
     def test_told_once_after_it_has_played_for_a_while(self):
-        self.assertEqual(self.play("One", 100), 0)              # it played before Flingport looked
+        self.assertEqual(self.play("One", 100), 0)              # it played before FlingPort looked
         self.assertEqual(self.play("Two", 6), 0)
         self.assertEqual(self.play("Two", 100), 1)
 

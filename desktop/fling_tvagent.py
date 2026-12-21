@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-"""Fling Agent (app.fling.tv) — Flingport's small companion on the TV, and what Flingport makes of it.
+"""Fling Agent (app.fling.tv) — FlingPort's small companion on the TV, and what FlingPort makes of it.
 
 The agent (android/tvagent) keeps the TV reachable while it sleeps (puts back Low Power Standby
 and the Wi-Fi sleep policy when an update resets them), watches storage, memory, heat, Wi-Fi and
-ADB, and posts a notification on the TV when a person has to act. Flingport installs it over ADB
+ADB, and posts a notification on the TV when a person has to act. FlingPort installs it over ADB
 (only after "Helper on the TV" was allowed), grants it WRITE_SECURE_SETTINGS (and notifications),
 starts it, and reads its state:
 
@@ -46,8 +46,8 @@ PROBLEMS = {
     "hot": ("ТВ сильно нагрелся: {d}.", "The TV is hot: {d}."),
     "wifi_weak": ("Слабый Wi‑Fi на ТВ ({d}): пульт и LIVE могут подтормаживать.",
                   "Weak Wi‑Fi on the TV ({d}): the remote and LIVE may lag."),
-    "adb_off": ("На ТВ выключена отладка по сети: Flingport не видит приложения, файлы и LIVE.",
-                "Network debugging is off on the TV: Flingport can't reach apps, files and LIVE."),
+    "adb_off": ("На ТВ выключена отладка по сети: FlingPort не видит приложения, файлы и LIVE.",
+                "Network debugging is off on the TV: FlingPort can't reach apps, files and LIVE."),
 }
 PHRASES = [
     ("Установка Fling Agent на ТВ. Если появится окно Play Protect — подтвердите пультом.",
@@ -75,7 +75,7 @@ PHRASES = [
     ("Это только пинг. ТВ добавляет ещё 50–150 мс, точнее покажет Fling Agent. Быстрее всего — 960 px · 60 к/с.",
      "Ping only. The TV adds another 50–150 ms; Fling Agent measures it exactly. 960 px · 60 fps is the quickest."),
 ] + [(ru, en) for ru, en in PROBLEMS.values()]
-FIXABLE = ("net_standby_off", "vendor_suspend", "wifi_sleeps")   # the agent (or Flingport over ADB) fixes these
+FIXABLE = ("net_standby_off", "vendor_suspend", "wifi_sleeps")   # the agent (or FlingPort over ADB) fixes these
 
 
 def apk_path() -> str | None:
@@ -322,7 +322,7 @@ class AgentError(Exception):
 
 
 class AgentLink:
-    """Flingport's control link to the agent (android/tvagent/Link.java): adb forward to the abstract
+    """FlingPort's control link to the agent (android/tvagent/Link.java): adb forward to the abstract
     socket "fling-agent", one JSON object per line. The agent opens with
     {"ev": "hello", "proto": 1, "code": 6, "features": [...], "perm": {...}}; requests carry an "id"
     and get {"id", "ok", ...} or {"id", "ok": false, "err"}; after subscribe() it pushes

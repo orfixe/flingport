@@ -369,7 +369,7 @@ class LinuxRemoteTest(M.Base):
 
     def test_refused_says_so(self):
         self.rx._portal_bound(None)
-        self.assertEqual(self.s.last_error, F.R.tr("Система не дала Flingport сочетания клавиш."))
+        self.assertEqual(self.s.last_error, F.R.tr("Система не дала FlingPort сочетания клавиш."))
 
     def test_without_the_portal_nothing_is_bound(self):
         PK._probe["state"] = False

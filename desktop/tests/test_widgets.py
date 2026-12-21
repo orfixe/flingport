@@ -172,8 +172,8 @@ class LibraryTest(unittest.TestCase):
         for ok in ("/index.html", "/", "/runtime/main.js", "/modules/A/A.js", "/modules/A//A.js", "/modules/A/A.js?x=1"):
             self.assertEqual(W.respond(rec, folder, home + ok, "GET")[0], 200, ok)
         for bad in ("/modules/B/B.js", "/modules/A/../B/B.js", "/modules/A/..%2f..%2fwidgets.json", "/modules/A/%2e%2e/%2e%2e/widgets.json",
-                    "/modules/A/..%5c..%5cwidgets.json", "/runtime/../modules/MMM-FlingportKeys/MMM-FlingportKeys.js",
-                    "/modules/a/A.js", "/modules/MMM-FlingportKeys/MMM-FlingportKeys.js", "/widgets.json", "/modules/A/C:/Windows/win.ini",
+                    "/modules/A/..%5c..%5cwidgets.json", "/runtime/../modules/MMM-FlingPortKeys/MMM-FlingPortKeys.js",
+                    "/modules/a/A.js", "/modules/MMM-FlingPortKeys/MMM-FlingPortKeys.js", "/widgets.json", "/modules/A/C:/Windows/win.ini",
                     "/modules/A/A.js::$DATA", "/modules/A/%00", "/modules/A/%ff", "/licenses/x", "//etc/passwd"):
             self.assertEqual(W.respond(rec, folder, home + bad, "GET")[0], 404, bad)
         self.assertEqual(W.respond(rec, folder, home + "/index.html", "POST")[0], 404)

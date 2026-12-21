@@ -89,7 +89,7 @@ class PinnedRemote(QWidget):
         if self.conf["top"]:
             flags |= Qt.WindowType.WindowStaysOnTopHint
         super().__init__(None, flags)
-        self.setWindowTitle("Flingport")
+        self.setWindowTitle("FlingPort")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.setMouseTracking(True)
         self.translucent = F.P.translucent_ok(state.conf)

@@ -3,7 +3,7 @@
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 """Room temperature and the thermostat, read and changed through Home Assistant's REST API.
 
-ClimateHub is what the rest of Flingport talks to (get, set, snapshot, opened, closed, reload).
+ClimateHub is what the rest of FlingPort talks to (get, set, snapshot, opened, closed, reload).
 It never hands out an address, a token or an entity id: a thermostat is an opaque id, an error is
 one of the CODES. HomeAssistant is the only class that knows the network.
 
@@ -288,7 +288,7 @@ class HomeAssistant:
                                               context=ssl.create_default_context())
         else:
             con = _HomeConnection(u.hostname, u.port, timeout=self.timeout)
-        head = {"Authorization": "Bearer " + self._token, "Accept": "application/json", "User-Agent": "Flingport"}
+        head = {"Authorization": "Bearer " + self._token, "Accept": "application/json", "User-Agent": "FlingPort"}
         data = None
         if body is not None:
             data = json.dumps(body).encode()

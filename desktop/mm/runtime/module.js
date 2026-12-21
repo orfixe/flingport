@@ -1,7 +1,7 @@
 /*
  * The Module class of MagicMirror² 2.38.0 (js/module.js, commit f138f5b), MIT License,
  * Copyright © Michael Teeuw and the MagicMirror² contributors: see licenses/MagicMirror.txt.
- * Changed for Flingport: a classic script in a function scope instead of an ES module.
+ * Changed for FlingPort: a classic script in a function scope instead of an ES module.
  */
 (() => {
 "use strict";

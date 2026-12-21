@@ -1,6 +1,6 @@
 "use strict";
 /*
- * One MagicMirror² module on a Flingport card: loader, MM object and the globals modules expect.
+ * One MagicMirror² module on a FlingPort card: loader, MM object and the globals modules expect.
  * Adapted from MagicMirror² 2.38.0 (js/loader.js, js/main.js, js/vendor.js, js/logger.js,
  * defaultmodules/utils.js, commit f138f5b), MIT License, Copyright © Michael Teeuw and the
  * MagicMirror² contributors: see licenses/MagicMirror.txt.
@@ -14,12 +14,12 @@ const TEXT = {
 	en: {
 		missing: (n) => `${n}: the module's file did not load, or it asks for a newer MagicMirror². Tap to try again`,
 		crash: (n, e) => `${n} stopped: ${e}. Tap to start it again`,
-		bridge: "The widget could not reach Flingport. Tap to try again"
+		bridge: "The widget could not reach FlingPort. Tap to try again"
 	},
 	ru: {
 		missing: (n) => `${n}: файл модуля не загрузился, или модулю нужен более новый MagicMirror². Нажмите, чтобы повторить`,
 		crash: (n, e) => `${n}: ошибка «${e}». Нажмите, чтобы запустить снова`,
-		bridge: "Виджет не связался с Flingport. Нажмите, чтобы повторить"
+		bridge: "Виджет не связался с FlingPort. Нажмите, чтобы повторить"
 	}
 };
 let lang = /^ru/i.test(navigator.language || "") ? "ru" : "en";

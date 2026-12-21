@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-"""Settings → Keys: which TVs Flingport is let into, forget one, export, import (fling_keys has the keys)."""
+"""Settings → Keys: which TVs FlingPort is let into, forget one, export, import (fling_keys has the keys)."""
 from __future__ import annotations
 
 import os
@@ -20,12 +20,12 @@ ERRORS = {
               "Файл с ключами не тронут." if P.IS_WIN else
               "Файл с ключами ТВ не читается: проверьте права на него. Он не тронут.",
     "damaged": "Файл с ключами ТВ повреждён. Он не тронут.",
-    "newer": "Ключи ТВ сохранила более новая версия Flingport. Обновите Flingport — файл не тронут.",
+    "newer": "Ключи ТВ сохранила более новая версия FlingPort. Обновите FlingPort — файл не тронут.",
 }
 FILE_ERRORS = {
     "auth": "Пароль не подходит, или файл изменён.",
-    "format": "Это не файл ключей Flingport, или он повреждён.",
-    "version": "Файл сделан более новой версией Flingport. Обновите Flingport.",
+    "format": "Это не файл ключей FlingPort, или он повреждён.",
+    "version": "Файл сделан более новой версией FlingPort. Обновите FlingPort.",
     "size": "Файл слишком большой для файла ключей.",
     "short": "Нужно не меньше 8 символов.",
 }
@@ -42,12 +42,12 @@ PHRASES = [
     ("Файл с ключами ТВ не читается: проверьте права на него. Он не тронут.",
      "The file with the TV keys can't be read: check its permissions. It is untouched."),
     ("Файл с ключами ТВ повреждён. Он не тронут.", "The file with the TV keys is damaged. It is untouched."),
-    ("Ключи ТВ сохранила более новая версия Flingport. Обновите Flingport — файл не тронут.",
-     "A newer version of Flingport saved the TV keys. Update Flingport; the file is untouched."),
+    ("Ключи ТВ сохранила более новая версия FlingPort. Обновите FlingPort — файл не тронут.",
+     "A newer version of FlingPort saved the TV keys. Update FlingPort; the file is untouched."),
     ("Пароль не подходит, или файл изменён.", "Wrong passphrase, or the file was changed."),
-    ("Это не файл ключей Flingport, или он повреждён.", "This isn't a Flingport key file, or it is damaged."),
-    ("Файл сделан более новой версией Flingport. Обновите Flingport.",
-     "A newer version of Flingport made this file. Update Flingport."),
+    ("Это не файл ключей FlingPort, или он повреждён.", "This isn't a FlingPort key file, or it is damaged."),
+    ("Файл сделан более новой версией FlingPort. Обновите FlingPort.",
+     "A newer version of FlingPort made this file. Update FlingPort."),
     ("Файл слишком большой для файла ключей.", "The file is too big for a key file."),
     ("Нужно не меньше 8 символов.", "At least 8 characters are needed."),
     ("Пароли не совпадают.", "The passphrases don't match."),
@@ -61,12 +61,12 @@ PHRASES = [
     ("Чтобы снова управлять им, придётся связать пульт заново.",
      "To control it again you'll have to pair the remote again."),
     ("Ключи ADB", "ADB keys"), ("Сохранено ключей: ", "Keys kept: "),
-    ("У Flingport свои ключи и свой сервер adb. Общий ключ ~/.android/adbkey не меняется.",
-     "Flingport has its own keys and its own adb server. The shared key ~/.android/adbkey isn't changed."),
+    ("У FlingPort свои ключи и свой сервер adb. Общий ключ ~/.android/adbkey не меняется.",
+     "FlingPort has its own keys and its own adb server. The shared key ~/.android/adbkey isn't changed."),
     ("Эта версия adb слишком старая и не видит ключи из файла. Обновите adb в «Инструментах».",
      "This adb version is too old to see keys from a file. Update adb in “Tools”."),
     ("Инструменты…", "Tools…"), ("Забыть копии…", "Forget the copies…"),
-    ("Забыть ключи ADB, которые хранит Flingport?", "Forget the ADB keys Flingport keeps?"),
+    ("Забыть ключи ADB, которые хранит FlingPort?", "Forget the ADB keys FlingPort keeps?"),
     ("ТВ, которые разрешили только их, снова спросят «Разрешить отладку?». Общий ключ компьютера останется. "
      "Отозвать его — на ТВ: Для разработчиков → «Отозвать доступ для отладки».",
      "TVs that allowed only these keys will ask “Allow debugging?” again. The computer's shared key stays. To "
@@ -84,14 +84,14 @@ PHRASES = [
     ("Пароль для файла", "Passphrase for the file"), ("Пароль файла", "The file's passphrase"),
     ("Пароль, не меньше 8 символов", "Passphrase, at least 8 characters"), ("Ещё раз", "Once more"),
     ("Восстановить забытый пароль нельзя.", "A forgotten passphrase can't be recovered."),
-    ("Далее", "Next"), ("Забыть", "Forget"), ("Начать заново", "Start over"), ("Ключи Flingport", "Flingport keys"),
+    ("Далее", "Next"), ("Забыть", "Forget"), ("Начать заново", "Start over"), ("Ключи FlingPort", "FlingPort keys"),
     ("Ключи сохранены в файл.", "The keys are saved to the file."),
     ("Не удалось сохранить: ", "Couldn't save: "), ("Не удалось прочитать файл: ", "Couldn't read the file: "),
     ("Добавлено ключей: ", "Keys added: "), ("Все ключи из файла уже есть.", "All keys from the file are here already."),
     ("Для этих телевизоров в файле другой ключ:", "The file has a different key for these TVs:"),
     ("Оставить мои", "Keep mine"), ("Заменить", "Replace"),
-    ("Если телевизор сейчас работает с Flingport, оставьте свои.",
-     "If a TV works with Flingport now, keep yours."),
+    ("Если телевизор сейчас работает с FlingPort, оставьте свои.",
+     "If a TV works with FlingPort now, keep yours."),
     ("Ключи", "Keys"),
 ]
 
@@ -122,7 +122,7 @@ class PassDialog(QDialog):
 
     def __init__(self, F, S, parent, new: bool, error: str = ""):
         super().__init__(parent)
-        self.setWindowTitle(F.tr("Ключи Flingport"))
+        self.setWindowTitle(F.tr("Ключи FlingPort"))
         self.new = new
         v = QVBoxLayout(self)
         v.setContentsMargins(20, 18, 20, 16)
@@ -253,7 +253,7 @@ class KeysPage:
         self.adb_n.setText(F.tr("Сохранено ключей: ") + str(n))
         self.adb_note.setText(
             "Эта версия adb слишком старая и не видит ключи из файла. Обновите adb в «Инструментах»." if old else
-            "У Flingport свои ключи и свой сервер adb. Общий ключ ~/.android/adbkey не меняется.")
+            "У FlingPort свои ключи и свой сервер adb. Общий ключ ~/.android/adbkey не меняется.")
         self.adb_tools.setVisible(old)
         self.adb_forget.setVisible(n > 0)
         self.exp.setEnabled(not vault.error and bool(vault.tvs or n))
@@ -299,7 +299,7 @@ class KeysPage:
         self.refresh()
 
     def _forget_adb(self):
-        if self._ask("Забыть ключи ADB, которые хранит Flingport?",
+        if self._ask("Забыть ключи ADB, которые хранит FlingPort?",
                      "ТВ, которые разрешили только их, снова спросят «Разрешить отладку?». Общий ключ компьютера "
                      "останется. Отозвать его — на ТВ: Для разработчиков → «Отозвать доступ для отладки».", "Забыть"):
             KV.ADB.forget()
@@ -331,9 +331,9 @@ class KeysPage:
         d = PassDialog(self.F, self.S, self.win, new=True)
         if d.exec() != QDialog.DialogCode.Accepted:
             return
-        path, _ = QFileDialog.getSaveFileName(self.win, self.F.tr("Ключи Flingport"),
+        path, _ = QFileDialog.getSaveFileName(self.win, self.F.tr("Ключи FlingPort"),
                                               os.path.join(P.downloads_dir(), "Flingport.flingkeys"),
-                                              "Flingport (*.flingkeys)")
+                                              "FlingPort (*.flingkeys)")
         if not path:
             return
         if not path.lower().endswith(".flingkeys"):
@@ -349,8 +349,8 @@ class KeysPage:
     def import_(self):
         if KV.VAULT.error and not self._start_over():
             return
-        path, _ = QFileDialog.getOpenFileName(self.win, self.F.tr("Ключи Flingport"), P.downloads_dir(),
-                                              "Flingport (*.flingkeys)")
+        path, _ = QFileDialog.getOpenFileName(self.win, self.F.tr("Ключи FlingPort"), P.downloads_dir(),
+                                              "FlingPort (*.flingkeys)")
         if path:
             self._open(path)
 
@@ -397,10 +397,10 @@ class KeysPage:
         """True: replace · False: keep mine · None: cancelled."""
         tr = self.F.tr
         m = QMessageBox(self.win)
-        m.setWindowTitle("Flingport")
+        m.setWindowTitle("FlingPort")
         m.setText(tr("Для этих телевизоров в файле другой ключ:"))
         m.setInformativeText("\n".join(f"{name} — {tr(KIND_NAMES[k])}" for name, k in clash[:12]) + "\n\n"
-                             + tr("Если телевизор сейчас работает с Flingport, оставьте свои."))
+                             + tr("Если телевизор сейчас работает с FlingPort, оставьте свои."))
         keep = m.addButton(tr("Оставить мои"), QMessageBox.ButtonRole.AcceptRole)
         swap = m.addButton(tr("Заменить"), QMessageBox.ButtonRole.DestructiveRole)
         m.addButton(tr("Отмена"), QMessageBox.ButtonRole.RejectRole)

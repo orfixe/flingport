@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-"""Toolkit: the outside programs Flingport runs (adb, scrcpy) and the Python parts it casts with.
+"""Toolkit: the outside programs FlingPort runs (adb, scrcpy) and the Python parts it casts with.
 
   * a registry - one declarative `Tool` entry per program (what it is for, licence,
     homepage, how to read its version, where to look for it, where to download it);
   * detection - copies already on the computer (PATH, Android SDK, WinGet, Scoop,
-    Chocolatey, Homebrew, Linux packages, Flingport's own folders) and their versions;
-  * the choice - which copy Flingport uses (stored in tools.json next to fling.json); by
+    Chocolatey, Homebrew, Linux packages, FlingPort's own folders) and their versions;
+  * the choice - which copy FlingPort uses (stored in tools.json next to fling.json); by
     default the newest compatible one;
   * an installer - HTTPS download (resumable), checksum check, safe unpacking, a test run,
-    then an atomic swap into Flingport's data folder with rollback; progress goes to a
+    then an atomic swap into FlingPort's data folder with rollback; progress goes to a
     shared job board that any window can watch;
   * the "Tools" window / page (Qt).  Its look comes from fling_app through bind_ui(), so
     another window (Settings) can embed ToolsPage as is.
@@ -40,9 +40,9 @@ import fling_platform as P
 
 # ---------------------------------------------------------------- places
 
-ROOT = P.DATA                                        # Flingport's tools live in ROOT/<tool.dir>
+ROOT = P.DATA                                        # FlingPort's tools live in ROOT/<tool.dir>
 STORE = os.path.join(os.path.dirname(P.CONF), "tools.json")   # which copy to use, latest versions
-MARK = ".fling-tool.json"                            # written into every folder Flingport installed
+MARK = ".fling-tool.json"                            # written into every folder FlingPort installed
 # requests use P.UA (fling_platform.user_agent): "FlingPort/<version> (<OS>; desktop; +<project page>)"
 MAX_DOWNLOAD = 300 << 20                             # sanity limit for one archive
 LATEST_TTL = 6 * 3600                                # how long a "latest version" answer is reused
@@ -92,11 +92,11 @@ class Release:
 
 @dataclass
 class Copy:
-    path: str                     # the executable ("" for something built into Flingport)
+    path: str                     # the executable ("" for something built into FlingPort)
     source: str                   # fling | bundled | path | sdk | winget | scoop | choco | brew | system | custom | builtin
     version: str | None = None
-    owned: bool = False           # Flingport installed it: may be updated / removed
-    portable: bool = False        # its folder can be copied into Flingport's folder
+    owned: bool = False           # FlingPort installed it: may be updated / removed
+    portable: bool = False        # its folder can be copied into FlingPort's folder
     record: dict | None = None    # MARK contents
 
     @property
@@ -118,14 +118,14 @@ class Tool:
     version_re: str = r"(\d+(?:\.\d+)+)"
     min_version: str = ""         # older copies are listed but not picked
     places: Callable[[], list] | None = None          # -> [(exe path, source)]
-    latest: Callable[[], Release] | None = None       # None: Flingport can't install it
-    builtin: Callable[[], Copy | None] | None = None  # a copy inside Flingport's own Python
+    latest: Callable[[], Release] | None = None       # None: FlingPort can't install it
+    builtin: Callable[[], Copy | None] | None = None  # a copy inside FlingPort's own Python
     portable_marker: str = ""     # a file next to the exe that says "the whole folder is the tool"
     before_swap: Callable[[str], None] | None = None  # free the folder before it is replaced
-    note: str = ""                # Russian, shown when Flingport can't install it itself
+    note: str = ""                # Russian, shown when FlingPort can't install it itself
     bin: str = ""                 # sub-folder of the install that holds the program (ffmpeg: bin)
     catalog: bool = False         # an extra module: listed in the Catalog tab, not with the core tools
-    source: str = ""              # where Flingport downloads it from (shown in the Catalog)
+    source: str = ""              # where FlingPort downloads it from (shown in the Catalog)
     source_url: str = ""
     tile: tuple = ()              # (letters, colour) of its icon in the Catalog
 
@@ -295,7 +295,7 @@ def _save(d: dict) -> None:
                 os.replace(tmp, STORE)
                 break
             except PermissionError:
-                # Windows: another process (a second Flingport, an antivirus) has it open; a moment
+                # Windows: another process (a second FlingPort, an antivirus) has it open; a moment
                 if attempt == 4:
                     raise
                 time.sleep(0.02 * (attempt + 1))
@@ -321,7 +321,7 @@ def choice(key: str) -> dict:
 
 
 def resolve(key: str) -> str | None:
-    """The copy Flingport should run, or None (then fling_platform's own search decides).
+    """The copy FlingPort should run, or None (then fling_platform's own search decides).
     Fast: one small file read, no subprocess."""
     p = choice(key).get("path")
     if p and not _unc(p) and os.path.isfile(p):
@@ -555,7 +555,7 @@ def _work(j: Job, copy: Copy | None, worker: Callable[[Job], str] | None = None)
             j.message = "Установлено: {name} {version}."
         elif j.action == "absorb":
             j.version = _absorb(tool, j, copy)
-            j.message = "Скопировано в папку Flingport: {name} {version}."
+            j.message = "Скопировано в папку FlingPort: {name} {version}."
         elif j.action == "remove":
             _remove(tool, j)
             j.message = "Удалено: {name}."
@@ -762,7 +762,7 @@ def _test_and_mark(tool: Tool, folder: str, j: Job, record: dict) -> str:
     if not ver:
         raise ToolError("новая копия не запускается на этом компьютере")
     record.update(tool=tool.key, version=ver, installed=time.strftime("%Y-%m-%dT%H:%M:%S"),
-                  by="Flingport")
+                  by="FlingPort")
     with open(os.path.join(folder, MARK), "w", encoding="utf-8") as f:
         json.dump(record, f, indent=1, ensure_ascii=False)
     return ver
@@ -801,7 +801,7 @@ def _swap(tool: Tool, new: str, j: Job) -> None:
 
 def _install(tool: Tool, j: Job) -> str:
     if not tool.installable:
-        raise ToolError("Flingport не умеет устанавливать эту программу")
+        raise ToolError("FlingPort не умеет устанавливать эту программу")
     _step(j, "meta")
     rel = latest(tool.key, fresh=True)
     work = _work_dir(tool)
@@ -826,7 +826,7 @@ def _install(tool: Tool, j: Job) -> str:
 
 
 def _absorb(tool: Tool, j: Job, copy: Copy | None) -> str:
-    """Copy a found copy's folder into Flingport's own folder ("absorb")."""
+    """Copy a found copy's folder into FlingPort's own folder ("absorb")."""
     if not copy or not copy.path or not copy.portable or _unc(copy.path):
         raise ToolError("эту копию нельзя скопировать — используйте её на месте")
     src_dir = copy.folder
@@ -867,7 +867,7 @@ def _absorb(tool: Tool, j: Job, copy: Copy | None) -> str:
 
 
 def _remove(tool: Tool, j: Job) -> None:
-    """Only Flingport's own folder (ROOT/<dir>); copies found elsewhere are never deleted."""
+    """Only FlingPort's own folder (ROOT/<dir>); copies found elsewhere are never deleted."""
     target = tool.target
     if not target or not os.path.isdir(target):
         return
@@ -901,9 +901,9 @@ def _adb_kill_server(folder: str) -> None:
     adb = os.path.join(folder, _exe("adb"))
     if not os.path.isfile(adb):                   # a running adb server keeps its folder locked
         return
-    if P.tool_env(adb):                           # Flingport's own server (fling_keys.adb_env), never the shared one
+    if P.tool_env(adb):                           # FlingPort's own server (fling_keys.adb_env), never the shared one
         P.run([adb, "kill-server"], capture_output=True, timeout=8)
-    if P.IS_WIN and not P.PROFILE:                # a server of an older Flingport, running from this very folder
+    if P.IS_WIN and not P.PROFILE:                # a server of an older FlingPort, running from this very folder
         P.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command",
                "Get-Process adb -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $env:FLING_ADB } | "
                "Stop-Process -Force"], env={**os.environ, "FLING_ADB": os.path.abspath(adb)},
@@ -1026,7 +1026,7 @@ def _scrcpy_latest() -> Release:
 
 
 def _builtin(dist: str, module: str = "") -> Callable[[], Copy | None]:
-    """A Python package inside Flingport's own Python (the Windows build, or `uv run --with catt`)."""
+    """A Python package inside FlingPort's own Python (the Windows build, or `uv run --with catt`)."""
     def find():
         try:
             from importlib.metadata import version
@@ -1082,7 +1082,7 @@ register(Tool(
     exe="catt", version_re=r"catt\s+v?(\d+(?:\.\d+)+)",
     places=lambda: [] if P.FROZEN or _builtin("catt", "catt")() else [(P.find_catt(), "path")],
     builtin=_builtin("catt", "catt"),
-    note="Устанавливается вместе с Flingport.",
+    note="Устанавливается вместе с FlingPort.",
 ))
 
 register(Tool(
@@ -1091,18 +1091,18 @@ register(Tool(
     license="Unlicense", license_url="https://github.com/yt-dlp/yt-dlp/blob/master/LICENSE",
     homepage="https://github.com/yt-dlp/yt-dlp",
     builtin=_builtin("yt-dlp", "yt_dlp.version"),
-    note="Устанавливается вместе с Flingport.",
+    note="Устанавливается вместе с FlingPort.",
 ))
 
 
 # ---------------------------------------------------------------- texts (fling_app adds them to EN_PHRASES)
 
 EN_PHRASES = [
-    ("Flingport — инструменты", "Flingport — Tools"),
+    ("FlingPort — инструменты", "FlingPort — Tools"),
     ("Инструменты…", "Tools…"),
     ("Инструменты", "Tools"),
-    ("Программы для ADB и LIVE. Flingport берёт установленные копии или скачивает свои.",
-     "Programs for ADB and LIVE. Flingport uses installed copies or downloads its own."),
+    ("Программы для ADB и LIVE. FlingPort берёт установленные копии или скачивает свои.",
+     "Programs for ADB and LIVE. FlingPort uses installed copies or downloads its own."),
     ("Ищу на компьютере…", "Searching this computer…"),
     ("ADB: что играет на ТВ, снимки экрана, установка APK и ADB-консоль.",
      "ADB: what's playing on the TV, screenshots, installing APKs and the ADB console."),
@@ -1111,9 +1111,9 @@ EN_PHRASES = [
     ("Отправка видео и ссылок на ТВ по Cast.", "Sending videos and links to the TV over Cast."),
     ("Прямые ссылки на видео с сайтов для отправки на ТВ.",
      "Direct video links from websites for sending to the TV."),
-    ("Устанавливается вместе с Flingport.", "Installed together with Flingport."),
-    ("Установлен через Flingport", "Installed by Flingport"),
-    ("Встроен в Flingport", "Built into Flingport"),
+    ("Устанавливается вместе с FlingPort.", "Installed together with FlingPort."),
+    ("Установлен через FlingPort", "Installed by FlingPort"),
+    ("Встроен в FlingPort", "Built into FlingPort"),
     ("Не найден", "Not found"),
     ("Найден", "Found"),
     ("Устарел", "Outdated"),
@@ -1131,7 +1131,7 @@ EN_PHRASES = [
     ("Используется", "In use"),
     ("Использовать", "Use"),
     ("Использовать эту копию", "Use this copy"),
-    ("Скопировать в папку Flingport", "Copy into Flingport's folder"),
+    ("Скопировать в папку FlingPort", "Copy into FlingPort's folder"),
     ("Открыть папку", "Open folder"),
     ("Установить", "Install"),
     ("Обновить до {v}", "Update to {v}"),
@@ -1141,8 +1141,8 @@ EN_PHRASES = [
     ("Отмена", "Cancel"),
     ("Лицензия", "License"),
     ("Сайт проекта", "Project website"),
-    ("Папка Flingport", "Flingport's folder"),
-    ("В комплекте Flingport", "Bundled with Flingport"),
+    ("Папка FlingPort", "FlingPort's folder"),
+    ("В комплекте FlingPort", "Bundled with FlingPort"),
     ("Пакет системы", "System package"),
     ("Выбран вручную", "Chosen manually"),
     ("версия ?", "version ?"),
@@ -1155,20 +1155,20 @@ EN_PHRASES = [
     ("Проверяю, что программа запускается…", "Checking that the program runs…"),
     ("Ставлю на место…", "Putting it in place…"),
     ("Установлено: {name} {version}.", "Installed: {name} {version}."),
-    ("Скопировано в папку Flingport: {name} {version}.", "Copied into Flingport's folder: {name} {version}."),
+    ("Скопировано в папку FlingPort: {name} {version}.", "Copied into FlingPort's folder: {name} {version}."),
     ("Удалено: {name}.", "Removed: {name}."),
     ("Отменено.", "Cancelled."),
     ("Не вышло: ", "Failed: "),
     ("Удалить?", "Remove?"),
-    ("Удалить {name} из папки Flingport? Копии в других папках останутся.",
-     "Remove {name} from Flingport's folder? Copies in other folders are kept."),
+    ("Удалить {name} из папки FlingPort? Копии в других папках останутся.",
+     "Remove {name} from FlingPort's folder? Copies in other folders are kept."),
     ("Выберите программу {name}", "Choose the {name} program"),
     ("Программы (*.exe);;Все файлы (*)", "Programs (*.exe);;All files (*)"),
     ("Этот файл не похож на {name}: не удалось получить его версию.",
      "This file doesn't look like {name}: it didn't report its version."),
     ("ADB не найден на этом компьютере.", "ADB was not found on this computer."),
-    ("Flingport скачает Android platform-tools с сайта Google (~10 МБ) и проверит контрольную сумму.",
-     "Flingport downloads Android platform-tools from Google (~10 MB) and verifies the checksum."),
+    ("FlingPort скачает Android platform-tools с сайта Google (~10 МБ) и проверит контрольную сумму.",
+     "FlingPort downloads Android platform-tools from Google (~10 MB) and verifies the checksum."),
     ("Вручную:", "Manually:"),
     ("zip для этой ОС", "zip for this OS"),
     ("страница Google", "Google's page"),
@@ -1191,7 +1191,7 @@ EN_PHRASES = [
     ("новая копия не запускается на этом компьютере", "the new copy doesn't run on this computer"),
     ("папка занята — закройте то, что её использует (например, экран ТВ), и повторите",
      "the folder is in use — close whatever uses it (the TV screen, for example) and try again"),
-    ("Flingport не умеет устанавливать эту программу", "Flingport can't install this program"),
+    ("FlingPort не умеет устанавливать эту программу", "FlingPort can't install this program"),
     ("эту копию нельзя скопировать — используйте её на месте", "this copy can't be copied — use it where it is"),
     ("в этой папке слишком много файлов — используйте копию на месте",
      "this folder has too many files — use the copy where it is"),
@@ -1212,9 +1212,9 @@ EN_PHRASES = [
      "GitHub is limiting requests for now — try again in an hour"),
 ]
 
-SOURCES = {"fling": "Папка Flingport", "bundled": "В комплекте Flingport", "path": "PATH", "sdk": "Android SDK",
+SOURCES = {"fling": "Папка FlingPort", "bundled": "В комплекте FlingPort", "path": "PATH", "sdk": "Android SDK",
            "winget": "WinGet", "scoop": "Scoop", "choco": "Chocolatey", "brew": "Homebrew",
-           "system": "Пакет системы", "custom": "Выбран вручную", "builtin": "Встроен в Flingport"}
+           "system": "Пакет системы", "custom": "Выбран вручную", "builtin": "Встроен в FlingPort"}
 
 
 # ================================================================ UI (Qt)
@@ -1482,9 +1482,9 @@ class ToolCard(QFrame):
         elif not compatible(tool, cur):
             pill = _pill("Устарел", T.orange)
         elif cur.source == "builtin":
-            pill = _pill("Встроен в Flingport", T.green)
+            pill = _pill("Встроен в FlingPort", T.green)
         elif cur.owned:
-            pill = _pill("Установлен через Flingport", T.green)
+            pill = _pill("Установлен через FlingPort", T.green)
         else:
             pill = _pill("Найден", T.green)
         if pill:
@@ -1564,7 +1564,7 @@ class ToolCard(QFrame):
         m = QMenu(more)
         a = m.addAction(_tr("Использовать эту копию"), lambda c=c: self._use(c)); a.setEnabled(not using)
         if not c.owned:
-            a = m.addAction(_tr("Скопировать в папку Flingport"), lambda c=c: self._absorb(c))
+            a = m.addAction(_tr("Скопировать в папку FlingPort"), lambda c=c: self._absorb(c))
             a.setEnabled(c.portable and not busy(self.tool.key))
         m.addAction(_tr("Открыть папку"), lambda c=c: P.open_path(c.folder))
         more.setMenu(m)
@@ -1626,7 +1626,7 @@ class ToolCard(QFrame):
             T = _F.T
             b.setText(_tr("Удалить?"))
             b.setStyleSheet(b.styleSheet() + f"QPushButton{{color:{_css(T.red)};border-color:{_css(T.red)}}}")
-            b.setToolTip(_tr("Удалить {name} из папки Flingport? Копии в других папках останутся.")
+            b.setToolTip(_tr("Удалить {name} из папки FlingPort? Копии в других папках останутся.")
                          .format(name=self.tool.title))
             QTimer.singleShot(4000, self._disarm)
             return
@@ -1693,7 +1693,7 @@ class ToolsPage(QWidget):
             head.addWidget(self.again, 0, Qt.AlignmentFlag.AlignVCenter)
             v.addLayout(head)
         if not embedded:
-            v.addWidget(_F.label("Программы для ADB и LIVE. Flingport берёт установленные копии или скачивает свои.",
+            v.addWidget(_F.label("Программы для ADB и LIVE. FlingPort берёт установленные копии или скачивает свои.",
                                  11.5, T.fg_a(0.6), wrap=True))
         self.cards = {k: ToolCard(self, TOOLS[k]) for k in self.keys}
         for k in self.keys:
@@ -1802,13 +1802,13 @@ def _scroll(widget: QWidget) -> QScrollArea:
 
 
 class ToolsWindow(QWidget):
-    """Two tabs: the programs Flingport needs (Tools) and extra modules (Catalog)."""
+    """Two tabs: the programs FlingPort needs (Tools) and extra modules (Catalog)."""
     def __init__(self):
         super().__init__(None, Qt.WindowType.Window)
         from PyQt6.QtWidgets import QStackedWidget
         import fling_catalog                       # imports this module: load it lazily
         T = _F.T
-        _F.window_base(self, _tr("Flingport — инструменты"))
+        _F.window_base(self, _tr("FlingPort — инструменты"))
         _F.fit_window(self, 600, 700, 520)
         outer = QVBoxLayout(self); outer.setContentsMargins(0, 0, 0, 0); outer.setSpacing(0)
         bar = QHBoxLayout(); bar.setContentsMargins(18, 14, 18, 8); bar.setSpacing(8)

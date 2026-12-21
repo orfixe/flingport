@@ -44,7 +44,7 @@ class TrackWatch:
         if not name or not playing:              # nothing, or paused: the clock starts anew
             self.new = None
             return False
-        if self.now is None:                     # the first one: it played before Flingport looked
+        if self.now is None:                     # the first one: it played before FlingPort looked
             self._known(name, cid, now)
             return False
         if name == self.now[0] or cid and cid == self.now[1]:
@@ -138,7 +138,7 @@ class NowCard(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.setWindowTitle("Flingport")
+        self.setWindowTitle("FlingPort")
         self.setAccessibleName(f"{title}. {text}")
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.on_click = on_click

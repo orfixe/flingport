@@ -3,7 +3,7 @@
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 """Typing on the TV: what goes to the TV's own text field, and what the TV says of it.
 
-Text goes through the paired remote into the keyboard the TV has. Flingport up to 0.13.0 also put
+Text goes through the paired remote into the keyboard the TV has. FlingPort up to 0.13.0 also put
 a keyboard of its own on the TV (app.fling.keyboard) for other alphabets than Latin over ADB and
 switched the TV to it while typing; forget_tv_keyboard() takes it off a TV that still has it.
 """
