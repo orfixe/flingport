@@ -421,6 +421,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         } else if (layBefore != null) {                                 // editing, and Settings changed it meanwhile:
             RemoteLayout saved = RemoteLayout.parse(prefs.getString("remote_layout", null));
             if (!saved.toString().equals(layBefore.toString())) {       // "Готово" would write the edit over that change
+                tilesBefore = null;                                     // only the layout gives way to Settings
+                customBefore = null;
                 finishEdit(false);
                 useLayout(saved);
             }
@@ -2369,6 +2371,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void setEditTiles(boolean on) {
         boolean was = editTiles;
         editTiles = on;
+        backWhileEditing(on || editLayout);
         if (was != on && (tilesStrip || !on)) { buildApps(); sync(); return; }   // row <-> grid
         for (View b : tileBadges) b.setVisibility(on ? View.VISIBLE : View.GONE);
         if (tileBar != null) tileBar.setVisibility(on && !editLayout ? View.VISIBLE : View.GONE);
@@ -3838,6 +3841,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private String openBlock;
     /** The layout before arranging began: Back puts it back. */
     private RemoteLayout layBefore;
+    /** With it: the tiles ({their pref, its value or null}) and the person's own keys. */
+    private String[] tilesBefore;
+    private String customBefore;
     private LinearLayout editPanel, blocksBox, volKeysRow;
     private final Map<String, Block> blocks = new java.util.HashMap<>();
     private Block linkBlock;
@@ -4297,11 +4303,15 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void setEditLayout(boolean on) {
         if (on == editLayout) return;
         openBlock = null;
-        if (on) { layBefore = lay.copy(); fillEditPanel(); }
+        if (on) {
+            layBefore = lay.copy();
+            tilesBefore = new String[]{appsKey(), prefs.getString(appsKey(), null)};
+            customBefore = custom.toString();
+            fillEditPanel();
+        }
         editLayout = on;
         setEditTiles(on);                                              // the tiles drag and lose ✕ as before
         buildCustom();
-        backWhileEditing(on);
         if (on) ctlBox.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
         applyLayout();
     }
@@ -4310,8 +4320,15 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void finishEdit(boolean save) {
         if (dragBlock != null) { Block b = dragBlock; dragBlock = null; settleDrag(b); }
         if (save) prefs.edit().putString("remote_layout", lay.toString()).apply();
-        else if (layBefore != null) { lay = layBefore; rebuildKeys(); buildApps(); buildCustom(); }
+        else if (layBefore != null) {
+            lay = layBefore;
+            if (tilesBefore != null) prefs.edit().putString(tilesBefore[0], tilesBefore[1]).apply();   // null: the TV's own again
+            if (customBefore != null) { custom = CustomKeys.parse(customBefore); prefs.edit().putString("custom_keys", custom.toString()).apply(); }
+            rebuildKeys(); buildApps(); buildCustom();
+        }
         layBefore = null;
+        tilesBefore = null;
+        customBefore = null;
         setEditLayout(false);
         if (save) toast(L.t("Пульт сохранён"));
     }
@@ -4401,12 +4418,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         return r[0];
     }
 
-    /** Back while arranging: the layout from before, not leaving the app. */
+    /** Back while arranging the remote: as it was before; the tiles alone: done. Not leaving the app. */
+    private void backFromEdit() { if (editLayout) finishEdit(false); else setEditTiles(false); }
+
     private void backWhileEditing(boolean on) {
         if (Build.VERSION.SDK_INT < 33) return;                        // onBackPressed below
         android.window.OnBackInvokedDispatcher d = getOnBackInvokedDispatcher();
         if (on && backCb == null) {
-            android.window.OnBackInvokedCallback cb = () -> finishEdit(false);
+            android.window.OnBackInvokedCallback cb = this::backFromEdit;
             backCb = cb;
             d.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb);
         } else if (!on && backCb != null) {
@@ -4417,7 +4436,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() {
-        if (editLayout) { finishEdit(false); return; }
+        if (editLayout || editTiles) { backFromEdit(); return; }
         super.onBackPressed();
     }
 
