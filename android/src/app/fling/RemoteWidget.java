@@ -19,6 +19,10 @@ import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
 import android.widget.RemoteViews;
+import org.json.JSONObject;
+import org.json.JSONArray;
+import java.util.List;
+import java.util.ArrayList;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -42,12 +46,22 @@ public class RemoteWidget extends AppWidgetProvider {
     public static class Small extends RemoteWidget { @Override int layout() { return R.layout.widget_power; } }
     public static class Pad extends RemoteWidget { @Override int layout() { return R.layout.widget_pad; } }
 
+    public static class Volume extends RemoteWidget { @Override int layout() { return R.layout.widget_volume; } }
+    public static class Square extends RemoteWidget { @Override int layout() { return R.layout.widget_square; } }
+    public static class Media extends RemoteWidget { @Override int layout() { return R.layout.widget_media; } }
+    public static class Apps extends RemoteWidget { @Override int layout() { return R.layout.widget_apps; } }
+    public static class One extends RemoteWidget { @Override int layout() { return R.layout.widget_one; } }
+
     int layout() { return R.layout.widget_remote; }
 
-    private static final Class<?>[] ALL = {RemoteWidget.class, Strip.class, Small.class, Pad.class};
-    private static final int[] LAYOUTS = {R.layout.widget_remote, R.layout.widget_strip, R.layout.widget_power, R.layout.widget_pad};
+    private static final Class<?>[] ALL = {RemoteWidget.class, Strip.class, Small.class, Pad.class,
+            Volume.class, Square.class, Media.class, Apps.class, One.class};
+    private static final int[] LAYOUTS = {R.layout.widget_remote, R.layout.widget_strip, R.layout.widget_power, R.layout.widget_pad,
+            R.layout.widget_volume, R.layout.widget_square, R.layout.widget_media, R.layout.widget_apps, R.layout.widget_one};
+    private static final int[][] TILES = {{R.id.w_app0, R.id.w_app0_icon, R.id.w_app0_name}, {R.id.w_app1, R.id.w_app1_icon, R.id.w_app1_name},
+            {R.id.w_app2, R.id.w_app2_icon, R.id.w_app2_name}, {R.id.w_app3, R.id.w_app3_icon, R.id.w_app3_name}};
 
-    static final String A_KEY = "app.fling.widget.KEY", A_LOOK = "app.fling.widget.LOOK";
+    static final String A_KEY = "app.fling.widget.KEY", A_LOOK = "app.fling.widget.LOOK", A_APP = "app.fling.widget.APP";
     /** A key that didn't go says why in the name's place for this long, ms. */
     private static final long SAY_MS = 6000;
     /** A press and "on" / "off" show in the status line for this long, ms. */
@@ -57,7 +71,8 @@ public class RemoteWidget extends AppWidgetProvider {
     private static final int[][] KEYS = {
             {R.id.w_power, Atv.POWER}, {R.id.w_left, Atv.LEFT}, {R.id.w_up, Atv.UP}, {R.id.w_ok, Atv.OK},
             {R.id.w_down, Atv.DOWN}, {R.id.w_right, Atv.RIGHT}, {R.id.w_back, Atv.BACK}, {R.id.w_home, Atv.HOME},
-            {R.id.w_voldown, Atv.VOL_DOWN}, {R.id.w_play, Atv.PLAY_PAUSE}, {R.id.w_volup, Atv.VOL_UP}};
+            {R.id.w_voldown, Atv.VOL_DOWN}, {R.id.w_play, Atv.PLAY_PAUSE}, {R.id.w_volup, Atv.VOL_UP},
+            {R.id.w_rew, Atv.REWIND}, {R.id.w_fwd, Atv.FFWD}};
 
     // one session while keys keep coming; closed IDLE_MS after the last one
     private static final Handler main = new Handler(Looper.getMainLooper());
@@ -91,7 +106,7 @@ public class RemoteWidget extends AppWidgetProvider {
         final String line;
         final Shown s = Shown.of(app);
         if (code == Atv.POWER) line = s.power == 1 ? L.t("Выключаю…") : s.power == 0 ? L.t("Включаю…") : L.t("Питание…");
-        else if (code == Atv.PLAY_PAUSE) line = L.t("Пауза / пуск");
+        else if (code == Atv.PLAY_PAUSE || code == Atv.REWIND || code == Atv.FFWD) line = says(code);
         else if ((code == Atv.VOL_UP || code == Atv.VOL_DOWN) && s.vol < 0) line = says(code);   // else the level itself moves
         else return;                                                  // arrows: the TV's screen shows it
         SharedPreferences.Editor e = prefs(app).edit();
@@ -116,12 +131,13 @@ public class RemoteWidget extends AppWidgetProvider {
         }
     }
 
-    /** A widget with the TV's name is placed: the reason shows there. The strip and the small one have no text. */
+    /** A widget with the TV's name is placed: the reason shows there. The others have no line of text. */
     private static boolean named(Context c) {
         try {
             AppWidgetManager m = AppWidgetManager.getInstance(c);
-            return m.getAppWidgetIds(new ComponentName(c, RemoteWidget.class)).length > 0
-                    || m.getAppWidgetIds(new ComponentName(c, Pad.class)).length > 0;
+            for (Class<?> k : new Class<?>[]{RemoteWidget.class, Strip.class, Pad.class, Media.class})
+                if (m.getAppWidgetIds(new ComponentName(c, k)).length > 0) return true;
+            return false;
         } catch (Exception e) { return true; }
     }
 
@@ -154,6 +170,7 @@ public class RemoteWidget extends AppWidgetProvider {
         int dot, power = -1, vol = -1, max = 100;   // power: 1 on, 0 off, -1 the TV didn't say; vol -1: it didn't say
         boolean muted;
         String app;
+        List<String[]> tiles = new ArrayList<>();                   // {name, link, package}: the app's first tiles
 
         static Shown of(Context c) {
             SharedPreferences p = prefs(c);
@@ -163,6 +180,7 @@ public class RemoteWidget extends AppWidgetProvider {
             s.name = s.host == null ? L.t("Откройте Flingport") : p.getString("name", L.t("ТВ"));
             s.line = now - p.getLong("w_say_at", 0) < p.getLong("w_say_for", SAY_MS) ? p.getString("w_say", null) : null;
             s.dot = WidgetState.dot(s.host, p.getString("w_host", null), p.getBoolean("w_on", false), p.getLong("w_at", 0), now);
+            s.tiles = tiles(p, s.host);
             if (s.host != null && s.host.equals(p.getString("w_host", null))) {
                 s.power = p.getInt("w_power", -1);
                 s.app = p.getString("w_app", null);
@@ -203,7 +221,7 @@ public class RemoteWidget extends AppWidgetProvider {
         else if (layout == R.layout.widget_strip && h >= 140) layout = R.layout.widget_remote;
         final String host = s.host;
         RemoteViews v = new RemoteViews(c.getPackageName(), layout);
-        if (layout != R.layout.widget_power) {
+        {                                                             // a view this layout doesn't have is skipped
             v.setTextViewText(R.id.w_name, s.name);
             v.setTextViewText(R.id.w_status, s.status(c));
             v.setTextViewText(R.id.w_volnum, s.level());
@@ -211,11 +229,9 @@ public class RemoteWidget extends AppWidgetProvider {
             v.setInt(R.id.w_dot, "setColorFilter", c.getColor(dot == WidgetState.ONLINE ? R.color.widget_on
                     : dot == WidgetState.OFFLINE ? R.color.widget_off : R.color.widget_unknown));
         }
-        if (layout == R.layout.widget_remote) v.setTextViewText(R.id.w_vollabel, L.t("Громкость"));
-        if (layout == R.layout.widget_remote || layout == R.layout.widget_strip)
+        v.setTextViewText(R.id.w_vollabel, L.t("Громкость"));
             v.setViewVisibility(R.id.w_bar, s.silent() ? android.view.View.GONE : android.view.View.VISIBLE);   // no level: no empty bar
-        if (layout == R.layout.widget_remote || layout == R.layout.widget_strip)
-            v.setProgressBar(R.id.w_bar, 100, s.silent() || s.muted ? 0 : WidgetState.percent(s.vol, s.max), false);
+        v.setProgressBar(R.id.w_bar, 100, s.silent() || s.muted ? 0 : WidgetState.percent(s.vol, s.max), false);
         if (layout == R.layout.widget_strip)
             v.setViewVisibility(R.id.w_play, w > 0 && w < 270 ? android.view.View.GONE : android.view.View.VISIBLE);
         PendingIntent open = PendingIntent.getActivity(c, 0,
@@ -223,6 +239,11 @@ public class RemoteWidget extends AppWidgetProvider {
         PendingIntent look = host == null ? open : PendingIntent.getBroadcast(c, 1,     // a tap on the status: look now
                 new Intent(c, Keys.class).setAction(A_LOOK).putExtra("asked", true).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        if (layout == R.layout.widget_volume || layout == R.layout.widget_square) {     // the number is the only text there
+            if (s.silent()) v.setTextViewText(R.id.w_volnum, "—");
+            v.setOnClickPendingIntent(R.id.w_volnum, look);
+        }
+        if (layout == R.layout.widget_apps) tiles(c, v, s, open);
         v.setOnClickPendingIntent(R.id.w_name, open);
         v.setOnClickPendingIntent(R.id.w_status, look);
         v.setOnClickPendingIntent(R.id.w_dot, look);
@@ -235,6 +256,76 @@ public class RemoteWidget extends AppWidgetProvider {
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         }
         return v;
+    }
+
+    /** The tiles of the chosen TV as the app last showed them (MainActivity.buildApps). */
+    private static List<String[]> tiles(SharedPreferences p, String host) {
+        List<String[]> out = new ArrayList<>();
+        try {
+            JSONObject o = new JSONObject(p.getString("w_tiles", "{}"));
+            JSONArray a = o.optJSONArray("apps");
+            if (host == null || a == null || !host.equals(o.optString("host"))) return out;
+            for (int i = 0; i < a.length() && i < TILES.length; i++) {
+                JSONArray t = a.getJSONArray(i);
+                out.add(new String[]{t.getString(0), t.getString(1), t.getString(2)});
+            }
+        } catch (Exception ignored) {}
+        return out;
+    }
+
+    /** The app's tiles changed or were drawn: the widget has the same first four. */
+    static void tell(Context c, String host, List<String[]> tiles) {
+        JSONArray a = new JSONArray();
+        for (int i = 0; i < tiles.size() && i < TILES.length; i++) a.put(new JSONArray(java.util.Arrays.asList(tiles.get(i))));
+        try {
+            String now = new JSONObject().put("host", host).put("apps", a).toString();
+            SharedPreferences p = prefs(c);
+            StringBuilder icons = new StringBuilder();                // an icon read since: drawn too
+            for (int i = 0; i < tiles.size() && i < TILES.length; i++) icons.append(TvIcons.icon(c, tiles.get(i)[2]) == null ? '0' : '1');
+            if (now.equals(p.getString("w_tiles", null)) && icons.toString().equals(p.getString("w_tiles_icons", null))) return;
+            p.edit().putString("w_tiles", now).putString("w_tiles_icons", icons.toString()).apply();
+            refresh(c);
+        } catch (org.json.JSONException ignored) {}
+    }
+
+    private static void tiles(Context c, RemoteViews v, Shown s, PendingIntent open) {
+        v.setTextViewText(R.id.w_empty, L.t("Приложения появятся, когда вы откроете Flingport"));
+        v.setViewVisibility(R.id.w_empty, s.tiles.isEmpty() ? android.view.View.VISIBLE : android.view.View.GONE);
+        v.setOnClickPendingIntent(R.id.w_empty, open);
+        for (int i = 0; i < TILES.length; i++) {
+            boolean there = i < s.tiles.size();
+            v.setViewVisibility(TILES[i][0], there ? android.view.View.VISIBLE : android.view.View.GONE);
+            if (!there) continue;
+            String[] t = s.tiles.get(i);
+            android.graphics.Bitmap b = TvIcons.icon(c, t[2]);
+            if (b != null) {
+                int side = Math.max(b.getWidth(), b.getHeight());     // four of them cross to the launcher in one message
+                if (side > 192) b = android.graphics.Bitmap.createScaledBitmap(b, Math.max(1, b.getWidth() * 192 / side), Math.max(1, b.getHeight() * 192 / side), true);
+            }
+            v.setImageViewBitmap(TILES[i][1], b != null ? b : letter(c, t[0]));
+            v.setTextViewText(TILES[i][2], t[0]);
+            v.setContentDescription(TILES[i][0], t[0]);
+            v.setOnClickPendingIntent(TILES[i][0], !Guard.genuine(c) ? open : PendingIntent.getBroadcast(c, 400 + i,
+                    new Intent(c, Keys.class).setAction(A_APP).putExtra("tile", i).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
+                    PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+        }
+    }
+
+    /** No icon was read from the TV: the name's first letter on a tile. */
+    private static android.graphics.Bitmap letter(Context c, String name) {
+        final int px = 144;
+        android.graphics.Bitmap b = android.graphics.Bitmap.createBitmap(px, px, android.graphics.Bitmap.Config.ARGB_8888);
+        android.graphics.Canvas k = new android.graphics.Canvas(b);
+        android.graphics.Paint p = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+        p.setColor(c.getColor(R.color.widget_key));
+        k.drawRoundRect(0, 0, px, px, px * 0.3f, px * 0.3f, p);
+        p.setColor(c.getColor(R.color.widget_fg));
+        p.setTextSize(px * 0.5f);
+        p.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+        p.setTextAlign(android.graphics.Paint.Align.CENTER);
+        String l = name == null || name.trim().isEmpty() ? "?" : name.trim().substring(0, name.trim().offsetByCodePoints(0, 1)).toUpperCase(java.util.Locale.ROOT);
+        k.drawText(l, px / 2f, px / 2f - (p.ascent() + p.descent()) / 2, p);
+        return b;
     }
 
     /** A key's name, for TalkBack and "sent". */
@@ -252,6 +343,8 @@ public class RemoteWidget extends AppWidgetProvider {
             case Atv.VOL_UP: return L.t("Громче");
             case Atv.MUTE: return L.t("Без звука");
             case Atv.PLAY_PAUSE: return L.t("Пауза / пуск");
+            case Atv.REWIND: return L.t("Перемотка назад");
+            case Atv.FFWD: return L.t("Перемотка вперёд");
             default: return L.t("Кнопка");
         }
     }
@@ -259,12 +352,14 @@ public class RemoteWidget extends AppWidgetProvider {
     private static android.widget.Toast sentToast;
 
     /** Settings → Remote → "Say when a key was sent" (off at first). Any thread; one message at a time. */
-    static void sent(Context c, int code) {
+    static void sent(Context c, int code) { sent(c, says(code)); }
+
+    private static void sent(Context c, String what) {
         if (!prefs(c).getBoolean("say_sent", false)) return;
         final Context app = c.getApplicationContext();
         main.post(() -> {
             if (sentToast != null) sentToast.cancel();
-            sentToast = android.widget.Toast.makeText(app, L.f("Отправлено: %s", says(code)), android.widget.Toast.LENGTH_SHORT);
+            sentToast = android.widget.Toast.makeText(app, L.f("Отправлено: %s", what), android.widget.Toast.LENGTH_SHORT);
             sentToast.show();
         });
     }
@@ -374,13 +469,16 @@ public class RemoteWidget extends AppWidgetProvider {
 
     private static void tapped(android.content.BroadcastReceiver r, Context c, Intent i) {
         final String a = i.getAction();
-        if (!A_KEY.equals(a) && !A_LOOK.equals(a)) return;
+        if (!A_KEY.equals(a) && !A_LOOK.equals(a) && !A_APP.equals(a)) return;
         final Context app = c.getApplicationContext();
         L.init(app);
         final String host = prefs(app).getString("host", null);
         if (host == null) return;
         final int code = i.getIntExtra("code", 0);
         if (A_KEY.equals(a) && (code == 0 || !Guard.genuine(app))) return;
+        final List<String[]> tiles = A_APP.equals(a) ? tiles(prefs(app), host) : null;
+        final int tile = i.getIntExtra("tile", -1);
+        if (tiles != null && (tile < 0 || tile >= tiles.size() || !Guard.genuine(app))) return;
         if (A_LOOK.equals(a) && !i.getBooleanExtra("asked", false)) {  // the alarm: only with the screen on, only with a widget
             PowerManager pm = app.getSystemService(PowerManager.class);
             if (!placed(app)) return;
@@ -391,13 +489,15 @@ public class RemoteWidget extends AppWidgetProvider {
             }
         }
         if (code == Atv.POWER && !Power.take(host, SystemClock.elapsedRealtime())) return;   // a double tap is one press
-        Diag.log("widget", (A_KEY.equals(a) ? "tap, key " + code : "look") + " for " + host);
+        Diag.log("widget", (A_KEY.equals(a) ? "tap, key " + code : tiles != null ? "tap, " + tiles.get(tile)[2] : "look") + " for " + host);
         if (A_KEY.equals(a)) pressed(app, code);
         final android.content.BroadcastReceiver.PendingResult done = r.goAsync();                         // the network is never touched on the main thread
         final long at = SystemClock.elapsedRealtime();
         new Thread(() -> {
             try {
-                if (A_KEY.equals(a)) press(app, host, code, at); else look(app, host);
+                if (A_KEY.equals(a)) press(app, host, code, at);
+                else if (tiles != null) start(app, host, tiles.get(tile), at);
+                else look(app, host);
             } catch (Exception e) {
                 Diag.log("widget", a + ": " + e);
             } finally {
@@ -578,6 +678,42 @@ public class RemoteWidget extends AppWidgetProvider {
         lastAt = SystemClock.elapsedRealtime();
         main.removeCallbacks(close);
         main.postDelayed(close, WidgetState.IDLE_MS);
+    }
+
+    /** Opens a tile's app on the TV, the way the app does (MainActivity.launchTile): the TV's own remote;
+     *  debugging if this TV already allowed the phone; an app's own link over the paired remote. */
+    private static synchronized void start(Context app, String host, String[] tile, long at) throws Exception {
+        if (WidgetState.late(at, SystemClock.elapsedRealtime())) return;
+        if (!lan(app)) { say(app, L.t("Нет Wi-Fi")); return; }
+        final Atv s = session(app);
+        boolean on = there(s.links, host);
+        mark(app, host, on);
+        if (!on) { say(app, L.t("Не отвечает")); return; }
+        final String link = tile[1], pkg = tile[2];
+        boolean left = false;
+        String how = "link";
+        if (s.links.of(host) != null) {
+            s.launch(host, link.isEmpty() ? pkg : link);
+            Thread.sleep(2000);
+            left = true;
+        } else {
+            if (pkg.matches("[A-Za-z][\\w]*(\\.[\\w]+)+")) try {
+                how = "adb";
+                if (adb == null) adb = new Adb(app);
+                String out = adb.shellQuiet(host, MainActivity.launchCommand(pkg));
+                left = out != null && out.contains("Starting:") && !out.contains("Error");
+            } catch (Exception e) { Diag.log("widget", "adb: " + e); }
+            if (!left && s.paired(host) && WidgetState.ownLink(link)) {
+                how = "remote";
+                final CountDownLatch gone = new CountDownLatch(1);
+                final boolean[] ok = {false};
+                s.launchThen(host, link, v -> { ok[0] = v; gone.countDown(); });
+                left = gone.await(4500, TimeUnit.MILLISECONDS) && ok[0];
+            }
+        }
+        Diag.log("widget", pkg + " over " + how + (left ? "" : ": didn't open"));
+        if (!left) { say(app, L.f("Чтобы открыть %s, нужна отладка на ТВ.", tile[0])); return; }
+        sent(app, tile[0]);
     }
 
     /** An IR TV has two keys and says nothing back: pause and play take turns. */

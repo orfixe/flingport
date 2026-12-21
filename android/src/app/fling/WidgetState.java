@@ -34,6 +34,11 @@ final class WidgetState {
         return app != null && !app.isEmpty() ? L_APP : L_ONLINE;
     }
 
+    /** An app's own link (netflix://), which a TV opens over the remote; a web or market link it mostly refuses. */
+    static boolean ownLink(String link) {
+        return link != null && link.contains("://") && !link.startsWith("http://") && !link.startsWith("https://") && !link.startsWith("market://");
+    }
+
     static int percent(int level, int max) {
         return max <= 0 ? 0 : Math.max(0, Math.min(100, Math.round(100f * level / max)));
     }

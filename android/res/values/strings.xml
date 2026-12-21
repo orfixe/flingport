@@ -14,4 +14,14 @@
     <string name="widget_pad_label">TV remote with arrows</string>
     <string name="widget_pad_about">The arrows as a cross, back, home and power; the volume level.</string>
     <string name="widget_volume">Volume</string>
+    <string name="widget_volume_label">TV volume</string>
+    <string name="widget_volume_about">Quieter, louder and the level.</string>
+    <string name="widget_square_label">TV remote: square</string>
+    <string name="widget_square_about">Power, pause and the volume.</string>
+    <string name="widget_media_label">TV player</string>
+    <string name="widget_media_about">What is on the TV; back, pause, forward.</string>
+    <string name="widget_apps_label">TV apps</string>
+    <string name="widget_apps_about">Four apps from Flingport\'s tiles: a tap opens one on the TV.</string>
+    <string name="widget_one_label">TV power key</string>
+    <string name="widget_one_about">One red key.</string>
 </resources>

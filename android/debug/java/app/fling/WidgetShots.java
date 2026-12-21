@@ -35,6 +35,14 @@ public class WidgetShots extends BroadcastReceiver {
                 draw(t, R.layout.widget_remote, 342, 194, tv("com.google.android.youtube.tv", 12, 1, null), new File(dir, "remote-app" + end + ".png"));
                 draw(t, R.layout.widget_remote, 342, 194, tv(null, -1, -1, null), new File(dir, "remote-quiet" + end + ".png"));
                 draw(t, R.layout.widget_pad, 342, 290, tv("com.netflix.ninja", 12, 1, null), new File(dir, "pad-app" + end + ".png"));
+                draw(t, R.layout.widget_volume, 160, 70, tv(null, 12, 1, null), new File(dir, "volume" + end + ".png"));
+                draw(t, R.layout.widget_square, 160, 160, tv(null, 12, 1, null), new File(dir, "square" + end + ".png"));
+                draw(t, R.layout.widget_media, 342, 160, tv("com.google.android.youtube.tv", 12, 1, null), new File(dir, "media" + end + ".png"));
+                RemoteWidget.Shown a = tv(null, 12, 1, null);
+                for (int k = 0; k < 4; k++) a.tiles.add(MainActivity.TV_APPS[k]);
+                draw(t, R.layout.widget_apps, 342, 105, a, new File(dir, "apps" + end + ".png"));
+                draw(t, R.layout.widget_apps, 342, 70, tv(null, 12, 1, null), new File(dir, "apps-none" + end + ".png"));
+                draw(t, R.layout.widget_one, 70, 70, tv(null, 12, 1, null), new File(dir, "one" + end + ".png"));
                 draw(t, R.layout.widget_power, 160, 70, tv(null, -1, 1, null), new File(dir, "power" + end + ".png"));
             } catch (Exception e) { done = String.valueOf(e); }
         }

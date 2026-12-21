@@ -14,4 +14,14 @@
     <string name="widget_pad_label">Пульт ТВ со стрелками</string>
     <string name="widget_pad_about">Стрелки крестом, назад, домой, питание; уровень громкости.</string>
     <string name="widget_volume">Громкость</string>
+    <string name="widget_volume_label">Громкость ТВ</string>
+    <string name="widget_volume_about">Тише, громче и уровень.</string>
+    <string name="widget_square_label">Пульт ТВ: квадрат</string>
+    <string name="widget_square_about">Питание, пауза и громкость.</string>
+    <string name="widget_media_label">Плеер ТВ</string>
+    <string name="widget_media_about">Что включено на ТВ; назад, пауза, вперёд.</string>
+    <string name="widget_apps_label">Приложения ТВ</string>
+    <string name="widget_apps_about">Четыре приложения с плиток Flingport: нажатие открывает их на ТВ.</string>
+    <string name="widget_one_label">Питание ТВ</string>
+    <string name="widget_one_about">Одна красная кнопка.</string>
 </resources>

@@ -43,6 +43,8 @@ public final class WidgetStateCheck {
         check("on standby: off, not the last app", WidgetState.line(WidgetState.ONLINE, 0, "a.b") == WidgetState.L_OFF);
         check("on: the app", WidgetState.line(WidgetState.ONLINE, 1, "a.b") == WidgetState.L_APP);
         check("on, no app known", WidgetState.line(WidgetState.ONLINE, -1, null) == WidgetState.L_ONLINE);
+        check("an app's own link", WidgetState.ownLink("netflix://"));
+        check("a web page or the store isn't", !WidgetState.ownLink("https://hd.kinopoisk.ru") && !WidgetState.ownLink("market://x") && !WidgetState.ownLink(""));
         check("12 of 25 is 48 %", WidgetState.percent(12, 25) == 48);
         check("no scale: 0", WidgetState.percent(5, 0) == 0);
         check("never over 100", WidgetState.percent(30, 25) == 100);
