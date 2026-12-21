@@ -39,6 +39,7 @@ public class SettingsActivity extends Activity {
         ui = new Ui(this);
         prefs = getSharedPreferences("fling", MODE_PRIVATE);
         updater = new Updater(this, ui, prefs);
+        lookSeen = lookNow();
         build();
     }
 
@@ -94,28 +95,58 @@ public class SettingsActivity extends Activity {
         View back = ui.key("left", null, 36, false, v -> finish());
         back.setContentDescription(L.t("Назад"));
         header.addView(back);
-        final String page = getIntent().getStringExtra("page");      // null: the first screen; "panel", "more": what it opens
-        TextView title = ui.text("panel".equals(page) ? L.t("Вид панели") : "more".equals(page) ? L.t("Дополнительно") : L.t("Настройки"), 26, ui.fg, true);
+        final String page = getIntent().getStringExtra("page");      // null: the list of categories; else one of them
+        TextView title = ui.text(page == null ? L.t("Настройки") : pageTitle(page), 26, ui.fg, true);
         title.setPadding(ui.dp(10), 0, 0, 0);
         header.addView(title, Ui.lpW(1));
         root.addView(header);
 
-        if ("panel".equals(page)) {
-            buildPanel();
-        } else if ("more".equals(page)) {                             // what few people ever change, and repairs
-            buildMotion();
-            buildBehaviourMore();
-            buildYoutube();
-            buildKeys();
-            buildAbout();
-        } else {                                                     // one screen to look over
-            buildLook();
-            buildAccent();
-            buildBehaviour();
+        if (page == null) {                                          // the categories, and the language (one tap)
+            LinearLayout c = card();
+            String[][] all = {{"look", "moon"}, {"remote", "grip"}, {"tv", "tv_play"}, {"keys", "pin"},
+                    {"updates", "refresh"}, {"help", "help"}, {"about", "github"}};
+            for (String[] p : all) {
+                String trail = p[0].equals("updates") ? Updater.installedVersion(this) : null;
+                c.addView(ui.row(pageTitle(p[0]), p[1], trail, false, v -> page(p[0])));
+            }
             buildLanguage();
-            buildHelp();
-            card().addView(ui.row(L.t("Дополнительно"), "more", null, false, v -> page("more")));
+            return;
         }
+        switch (page) {
+            case "look": buildLook(); buildAccent(); buildMotion(); break;
+            case "panel": buildPanel(); break;
+            case "remote": buildBehaviour(); break;
+            case "tv": buildBehaviourMore(); buildYoutube(); break;
+            case "keys": buildKeys(); break;
+            case "updates": buildUpdates(); break;
+            case "help": buildHelp(); break;
+            default: buildAbout(); break;
+        }
+    }
+
+    private static String pageTitle(String page) {
+        switch (page) {
+            case "look": return L.t("Внешний вид");
+            case "panel": return L.t("Вид панели");
+            case "remote": return L.t("Пульт");
+            case "tv": return L.t("Телевизор");
+            case "keys": return L.t("Ключи и разрешения");
+            case "updates": return L.t("Обновления");
+            case "help": return L.t("Справка");
+            default: return L.t("О проекте");
+        }
+    }
+
+    /** The look the list of categories was built in: a page under it may change it. */
+    private String lookSeen;
+
+    private String lookNow() { return Ui.theme(this) + "|" + Ui.amoled(this) + "|" + Ui.accentId(this) + "|" + L.lang(this); }
+
+    /** "First steps", "Show the tips again": they show on the main screen, so back to it past the list. */
+    private void toMain() {
+        startActivity(new android.content.Intent(this, MainActivity.class)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP));
+        finish();
     }
 
     private void page(String name) {
@@ -135,7 +166,6 @@ public class SettingsActivity extends Activity {
     // ------------------------------------------------------------ appearance
 
     private void buildLook() {
-        section(L.t("Оформление"));
         LinearLayout c = card();
         // Auto | Light | Dark in one control, as the system settings do; pure black is a switch
         // of its own below, for whenever the theme ends up dark (Auto at night too)
@@ -149,10 +179,11 @@ public class SettingsActivity extends Activity {
         });
         c.addView(ui.iconRow("moon", L.t("Тема"), seg));
         if (ui.dark) c.addView(toggle("AMOLED", null, "amoled", false, this::restyle));
+        c.addView(ui.separator());
+        c.addView(ui.row(L.t("Вид панели"), "edit", null, false, v -> page("panel")));
     }
 
     private void buildMotion() {
-        section(L.t("Анимации"));
         LinearLayout c = card();
         LinearLayout mv = ui.segmentedCompact(new String[]{L.t("Как в системе"), L.t("Всегда"), L.t("Выключены")},
                 MotionRule.index(Motion.mode(this)), idx -> {
@@ -261,7 +292,6 @@ public class SettingsActivity extends Activity {
     private String panelFocus;                                         // after a move: the block's row keeps TalkBack's focus
 
     private void buildPanel() {
-        section(L.t("Вид панели"));
         panelBox = card();
         fillPanel();
     }
@@ -418,10 +448,7 @@ public class SettingsActivity extends Activity {
     // ------------------------------------------------------------ behaviour
 
     private void buildBehaviour() {
-        section(L.t("Пульт"));
         LinearLayout c = card();
-        c.addView(ui.row(L.t("Вид панели"), "edit", null, false, v -> page("panel")));
-        c.addView(ui.separator());
         c.addView(toggle(L.t("Вибрация"), null, "haptics", true));
         c.addView(ui.separator());
         c.addView(toggle(L.t("Кнопки громкости телефона"), null, "volKeys", true));
@@ -450,10 +477,13 @@ public class SettingsActivity extends Activity {
             r.addView(s, ui.margins(Ui.lp(-1, ui.dp(36)), 0, 4, 0, 0));
             c.addView(r);
         }
+        c.addView(ui.separator());
+        c.addView(toggle(L.t("Аналоговый пульт"), L.t("Круг вместо кнопок-стрелок."), "analog_pad", false));
+        c.addView(ui.separator());
+        c.addView(toggle(L.t("Быстрые кнопки"), L.t("Без задержки, через отладку."), "fast_keys", true));
     }
 
     private void buildBehaviourMore() {
-        section(L.t("Пульт и трансляция"));
         LinearLayout c = card();
         if (TvAudio.seenBox(this)) {                                    // only where a box sits on a TV Flingport can drive
             c.addView(toggle(L.t("Громкость — на ТВ за приставкой"), L.t("Громкость меняет сам телевизор."), "tv_behind", true));
@@ -467,10 +497,6 @@ public class SettingsActivity extends Activity {
             c.addView(ui.separator());
         }
         c.addView(toggle(L.t("Чёткий LIVE"), L.t("Чётче, но менее плавно."), "live_sharp", false));
-        c.addView(ui.separator());
-        c.addView(toggle(L.t("Аналоговый пульт"), L.t("Круг вместо кнопок-стрелок."), "analog_pad", false));
-        c.addView(ui.separator());
-        c.addView(toggle(L.t("Быстрые кнопки"), L.t("Без задержки, через отладку."), "fast_keys", true));
     }
 
     private View toggle(String title, String hint, String key, boolean def) { return toggle(title, hint, key, def, null); }
@@ -551,7 +577,6 @@ public class SettingsActivity extends Activity {
 
     /** Pairing keys, each reset on its own: the rest of Flingport (TVs, tiles, settings) stays. */
     private void buildKeys() {
-        section(L.t("Ключи и разрешения"));
         LinearLayout c = card();
         c.addView(ui.row(L.t("Ключи телевизоров"), "tv_play", null, false, v -> KeysActivity.open(this)));   // the list, forget one, to a file and back
         c.addView(ui.separator());
@@ -608,6 +633,7 @@ public class SettingsActivity extends Activity {
 
     @Override protected void onResume() {
         super.onResume();
+        if (!lookNow().equals(lookSeen)) { recreate(); return; }     // a page changed the theme, the colour or the language
         if (updater != null) updater.resumed();          // back from "Install unknown apps": offer the update again
     }
 
@@ -619,32 +645,32 @@ public class SettingsActivity extends Activity {
         catch (Exception ignored) {}
     }
 
-    /** The version and updates, and the help: on the first screen. */
-    private void buildHelp() {
-        section(L.t("Обновления и справка"));
+    private void buildUpdates() {
         LinearLayout c = card();
         if (BuildConfig.SELF_UPDATE) {                   // the GitHub build; Play updates the app itself
             c.addView(ui.row(L.t("Проверить обновления"), "refresh", Updater.installedVersion(this), false, v -> updater.check(true)));
-            c.addView(toggle(L.t("Сообщать о новых версиях"), null, "upd_notify", true, () -> Updater.background(this)));
+            c.addView(toggle(L.t("Сообщать о новых версиях"), L.t("Раз в сутки."), "upd_notify", true, () -> Updater.background(this)));
             c.addView(toggle(L.t("Автообновление"), null, "upd_auto", true));
         } else {
             c.addView(ui.row(L.t("Версия"), "refresh", Updater.installedVersion(this), false, null));
         }
-        c.addView(ui.separator());
+    }
+
+    private void buildHelp() {
+        LinearLayout c = card();
         c.addView(ui.row(L.t("Как пользоваться"), "help", null, false, v -> Help.show(this, ui)));
         c.addView(ui.row(L.t("Первые шаги"), "gear", null, false, v -> {   // shows on the main screen
             prefs.edit().putBoolean("setup_shown", false).apply();
-            finish();
+            toMain();
         }));
         c.addView(ui.row(L.t("Показать подсказки снова"), "refresh", null, false, v -> {
             prefs.edit().putBoolean("help_seen", false).apply();
-            finish();                                    // the main screen runs the tips when it comes back
+            toMain();                                    // the main screen runs the tips when it comes back
         }));
     }
 
     /** About the project: GitHub, the licences, the report; who made it and the build, only here. */
     private void buildAbout() {
-        section(L.t("О проекте"));
         LinearLayout c = card();
         c.addView(ui.row("GitHub", "github", "orfixe/flingport", false, v -> open(REPO_URL)));
         c.addView(ui.row(L.t("Лицензии открытого ПО"), "clipboard", null, false, v -> Licences.show(this, ui)));
