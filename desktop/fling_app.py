@@ -10474,7 +10474,7 @@ class Panel(QWidget):
         """Universal keyboard remote while the panel is open (except text fields)."""
         et = e.type()
         if obj is self._view and et in (QEvent.Type.Hide, QEvent.Type.Close) and obj.isHidden():
-            QTimer.singleShot(0, self.close_view)
+            QTimer.singleShot(0, lambda: self._view_gone(obj))
             return False
         if obj is getattr(self, "body", None) and et == QEvent.Type.LayoutRequest:
             if self.isVisible() and not getattr(self, "_fit_queued", False):
@@ -10853,7 +10853,7 @@ class Panel(QWidget):
         if w.isWindow():
             hint = w.sizeHint()
             size = QSize(max(w.width(), hint.width(), 360), max(w.height(), min(hint.height(), 700)))
-            w._view_size = size
+            w._view_size, w._own_size = size, w.size()
             w.setWindowFlags(Qt.WindowType.Widget)
         if self._view_box is None:
             box = self._view_box = QWidget(self)
@@ -10872,8 +10872,7 @@ class Panel(QWidget):
         if self._view is not None:
             old = self._view
             old.removeEventFilter(self)
-            self._view_slot.removeWidget(old)
-            old.hide()
+            self._view_release(old)
         self._view = w
         self._widgets_show(False)                   # their web views would draw over the window
         w.setParent(self._view_box)
@@ -10883,8 +10882,10 @@ class Panel(QWidget):
         self._update_keyhook()
         av = (self.screen() or QGuiApplication.primaryScreen()).availableGeometry()
         g0 = self.geometry()
-        W = min(size.width(), av.width() - 16)
-        H = min(max(size.height(), g0.height()), av.height() - 16)
+        # never less than the window can shrink to, with the "back" row over it and the frame: on a
+        # zoomed screen its last rows were below the panel's edge
+        W = min(max(size.width(), w.minimumWidth() + 2), av.width() - 16)
+        H = min(max(size.height(), w.minimumHeight() + 38 + 2, g0.height()), av.height() - 16)
         x = max(av.left() + 8, g0.right() - W + 1)
         y = max(av.top() + 8, min(g0.bottom() - H + 1, av.bottom() - H - 8))
         end = QRect(x, y, W, H)
@@ -10922,16 +10923,14 @@ class Panel(QWidget):
             if self._view_anim is not None:
                 self._view_anim.stop()
             box.hide()
-            self._view_slot.removeWidget(w)
-            w.hide()
-            w.setParent(None)
-            w.setWindowFlags(Qt.WindowType.Window)
+            self._view_release(w)
             self._update_keyhook()
             if self.isVisible():
+                self._widgets_show(self._w_want)     # the second window: not over this one sliding out
                 self.place()
                 self._grab_keys()
         self._view_closing = done
-        # set before the second window comes back: its place() would size the panel at once
+        # set before the widgets come back: a place() would size the panel at once
         self._widgets_show(self.state.panel != "setup")
         if not animate or not self.isVisible() or not motion():
             done()
@@ -10941,6 +10940,24 @@ class Panel(QWidget):
         a.finished.connect(done)
         self._view_anim = a
         a.start()
+
+    def _view_release(self, w):
+        """The window `w` leaves the panel's place and is one of its own again, as before open_view:
+        its size, and Windows' own choice of a place. It kept the panel's: a row smaller each time
+        it was opened (the smallest it can be, after a slide cut short), and at the screen's corner."""
+        self._view_slot.removeWidget(w)
+        w.hide()
+        w.setParent(None)
+        w.setWindowFlags(Qt.WindowType.Window)
+        w.resize(w._own_size)
+        w.move(0, 0)
+        w.setAttribute(Qt.WidgetAttribute.WA_Moved, False)
+
+    def _view_gone(self, w):
+        """The window in the panel's place was hidden from outside (another one opens): nothing is
+        left to slide out, so the panel is back at once and not an empty sheet."""
+        if self._view is w and w.isHidden():
+            self.close_view(animate=False)
 
     def _view_slide(self, g0: QRect, g1: QRect, b0: QPoint, b1: QPoint):
         """The panel from g0 to g1 and the view's box from b0 to b1 (in the panel), together."""
@@ -11561,7 +11578,7 @@ class Panel(QWidget):
             self.b_cast.show()
             self._quick_show()
         self.widgets.show_if(want or mode != "off")
-        shown = mode == "open" and want and self.isVisible()
+        shown = mode == "open" and want and self.isVisible() and self._view_closing is None
         if shown and not self.side.isVisible():
             self.place()
         self.side.set_shown(shown)
@@ -13519,16 +13536,33 @@ class HelpWindow(QWidget):
         sl.addWidget(self.tour)
         root.addWidget(side)
         root.addWidget(self.stack, 1)
+        self._narrower = QTimer(self, singleShot=True, interval=120)
+        self._narrower.timeout.connect(lambda: self._build(self._key))
         self.show_topic(self.topics[0]["key"])
 
     def show_topic(self, key):
         area = self._pages.get(key)
         if area is None:
             return
-        if area.widget() is None:                              # a page is built when first opened
-            area.setWidget(self._page(next(t for t in self.topics if t["key"] == key)))
+        self._key = key
+        self._build(key)
         self.nav[key].setChecked(True)
         self.stack.setCurrentWidget(area)
+
+    def _build(self, key):
+        """A page is built when first opened, and again when the window has become narrower (or as
+        wide as at first): its picture has a fixed size, and its right part was cut off."""
+        area, wide = self._pages[key], min(self.width(), 864)
+        if area.widget() is not None and abs(wide - area.built) <= 4:
+            return
+        at = area.verticalScrollBar().value()
+        area.built = wide
+        area.setWidget(self._page(next(t for t in self.topics if t["key"] == key)))
+        area.verticalScrollBar().setValue(at)
+
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self._narrower.start()                                 # once it rests, not on every step
 
     def _line(self, n, text) -> QWidget:
         import html
@@ -13548,7 +13582,7 @@ class HelpWindow(QWidget):
     def _page(self, t) -> QWidget:
         page = QWidget()
         v = QVBoxLayout(page); v.setContentsMargins(*PAGE_MARGINS); v.setSpacing(12)
-        v.addWidget(label(t["title"], H1_PX, weight=QFont.Weight.Bold))
+        v.addWidget(label(t["title"], H1_PX, weight=QFont.Weight.Bold, wrap=True))
         numbers, marks = {}, []
         for name, _ in t["lines"]:
             if name and name not in numbers:
