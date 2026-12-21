@@ -53,16 +53,12 @@ HELP = {
   ],
   [
    "LIVE — экран ТВ на компьютере",
-   "• [tabs] Вкладка «● LIVE» вверху панели. Видео идёт с ТВ (через scrcpy, Flingport скачает его сам), мышь и "
-   "клавиатура управляют ТВ. Нужна отладка (шаг 3).\n"
-   "• Мышь: щелчок по картинке нажимает в этом месте, правая кнопка — «Назад», колёсико листает. Клавиатура — "
-   "пульт; буквы печатаются, когда на ТВ открыто поле ввода. Рядом — тот же пульт, что в панели.\n"
-   "• «Экран и звук» под пультом: где слышно звук, размер окна, курсор на экране ТВ и качество. «Авто» "
-   "(1280 px · 60 к/с) само снижается до 960 px · 30 к/с, если сеть не успевает.\n"
-   "• В меню качества: отклик — на сколько мс видео в окне отстаёт от ТВ (замеряет Fling Agent), "
-   "пинг — только сеть.\n"
-   "• «Диагностика LIVE…» в меню качества: отклик, пинг, кадры/с, кодек и совет, что улучшить.\n"
-   "• Видео YouTube и Netflix в LIVE может быть чёрным — защита от записи; меню видно."
+   "• [tabs] Вкладка «● LIVE» вверху панели открывает экран ТВ в отдельном окне. Видео идёт через scrcpy, "
+   "Flingport скачает его сам. Нужна отладка (шаг 3).\n"
+   "• Мышь: щёлкните по картинке, и мышью управляется ТВ. Левый Alt возвращает её компьютеру.\n"
+   "• Клавиатура, пока окно активно, печатает на ТВ; стрелки и Enter работают как на пульте.\n"
+   "• Звук остаётся на телевизоре.\n"
+   "• Видео YouTube и Netflix может быть чёрным — защита от записи; меню видно."
   ],
   [
    "Fling Agent на телевизоре",
@@ -107,7 +103,6 @@ HELP = {
    "  - `fling screen` — LIVE, `fling screenshot` — снимок экрана ТВ\n"
    "  - `fling tv-on` / `fling tv-off` — включить / выключить ТВ\n"
    "  - `fling gateway on|off|status` — шлюз к ТВ\n"
-   "  - `fling live-diagnose` — диагностика LIVE\n"
    "  - `fling adb` — ADB-консоль, `fling log` — журнал, `fling quit` — выход"
   ],
   [
@@ -160,16 +155,12 @@ HELP = {
   ],
   [
    "LIVE — the TV's screen on the computer",
-   "• [tabs] The “● LIVE” tab at the top of the panel. The video comes from the TV (via scrcpy; Flingport downloads "
-   "it), the mouse and keyboard control the TV. Needs debugging (step 3).\n"
-   "• Mouse: a click on the picture presses there, the right button is Back, the wheel scrolls. The keyboard "
-   "is the remote; letters are typed when a text field is open on the TV. Beside it is the same remote as in the panel.\n"
-   "• “Screen and sound” under the remote: where the sound plays, window size, the cursor on the TV and quality. "
-   "“Auto” (1280 px · 60 fps) steps down to 960 px · 30 fps when the network can't keep up.\n"
-   "• In the quality menu: response — how many ms the video in the window is behind the TV (Fling "
-   "Agent measures it), ping — the network alone.\n"
-   "• “LIVE diagnostics…” in the quality menu: response, ping, fps, codec and a tip.\n"
-   "• YouTube and Netflix video may be black in LIVE — copy protection; menus show."
+   "• [tabs] The “● LIVE” tab at the top of the panel opens the TV's screen in a window of its own. The video comes "
+   "through scrcpy; Flingport downloads it. Needs debugging (step 3).\n"
+   "• Mouse: click the picture and the mouse controls the TV. The left Alt key gives it back to the computer.\n"
+   "• The keyboard types on the TV while the window is active; the arrows and Enter work as on the remote.\n"
+   "• The sound stays on the TV.\n"
+   "• YouTube and Netflix video may be black — copy protection; menus show."
   ],
   [
    "Fling Agent",
@@ -214,7 +205,6 @@ HELP = {
    "  - `fling screen` — LIVE, `fling screenshot` — a TV screenshot\n"
    "  - `fling tv-on` / `fling tv-off` — turn the TV on / off\n"
    "  - `fling gateway on|off|status` — the TV gateway\n"
-   "  - `fling live-diagnose` — LIVE diagnostics\n"
    "  - `fling adb` — ADB console, `fling log` — the log, `fling quit` — quit"
   ],
   [
@@ -233,6 +223,17 @@ HELP = {
 # Windows replaces a section by its title. None drops the section (no Bluetooth remote on Windows).
 WINDOWS = {
  "ru": {
+  "LIVE — экран ТВ на компьютере":
+   "• [tabs] Вкладка «● LIVE» вверху панели. Видео идёт с ТВ (через scrcpy, Flingport скачает его сам), мышь и "
+   "клавиатура управляют ТВ. Нужна отладка (шаг 3).\n"
+   "• Мышь: щелчок по картинке нажимает в этом месте, правая кнопка — «Назад», колёсико листает. Клавиатура — "
+   "пульт; буквы печатаются, когда на ТВ открыто поле ввода. Рядом — тот же пульт, что в панели.\n"
+   "• «Экран и звук» под пультом: где слышно звук, размер окна, курсор на экране ТВ и качество. «Авто» "
+   "(1280 px · 60 к/с) само снижается до 960 px · 30 к/с, если сеть не успевает.\n"
+   "• В меню качества: отклик — на сколько мс видео в окне отстаёт от ТВ (замеряет Fling Agent), "
+   "пинг — только сеть.\n"
+   "• «Диагностика LIVE…» в меню качества или `fling live-diagnose`: отклик, пинг, кадры/с, кодек и совет, что улучшить.\n"
+   "• Видео YouTube и Netflix в LIVE может быть чёрным — защита от записи; меню видно.",
   "С чего начать":
    "• Flingport работает в трее у часов. Откройте его из меню Пуск или наберите `fling` в PowerShell.\n"
    "• Значка не видно — нажмите стрелку ^ у часов и перетащите его на панель задач.\n"
@@ -266,6 +267,17 @@ WINDOWS = {
    "• Журнал: `%LOCALAPPDATA%\\Fling\\logs\\app.log`.",
  },
  "en": {
+  "LIVE — the TV's screen on the computer":
+   "• [tabs] The “● LIVE” tab at the top of the panel. The video comes from the TV (via scrcpy; Flingport downloads "
+   "it), the mouse and keyboard control the TV. Needs debugging (step 3).\n"
+   "• Mouse: a click on the picture presses there, the right button is Back, the wheel scrolls. The keyboard "
+   "is the remote; letters are typed when a text field is open on the TV. Beside it is the same remote as in the panel.\n"
+   "• “Screen and sound” under the remote: where the sound plays, window size, the cursor on the TV and quality. "
+   "“Auto” (1280 px · 60 fps) steps down to 960 px · 30 fps when the network can't keep up.\n"
+   "• In the quality menu: response — how many ms the video in the window is behind the TV (Fling "
+   "Agent measures it), ping — the network alone.\n"
+   "• “LIVE diagnostics…” in the quality menu or `fling live-diagnose`: response, ping, fps, codec and a tip.\n"
+   "• YouTube and Netflix video may be black in LIVE — copy protection; menus show.",
   "Getting started":
    "• Flingport runs in the tray by the clock. Open it from the Start menu or type `fling` in PowerShell.\n"
    "• Can't see the icon? Click the ^ arrow by the clock and drag it onto the taskbar.\n"
