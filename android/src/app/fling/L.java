@@ -946,5 +946,25 @@ final class L {
         e("Сообщать о нажатиях", "Say when a key was sent");
         e("Короткое сообщение, когда кнопка ушла на ТВ.", "A short message once a key has left for the TV.");
         e("Раз в сутки.", "Once a day.");
+        e("Карточка плеера", "Player card");
+        e("Значок приложения", "App icon");
+        e("Слева с краю", "Far left");
+        e("Слева от паузы", "Left of pause");
+        e("Справа от паузы", "Right of pause");
+        e("Справа с краю", "Far right");
+        e("Как обложка", "As the cover");
+        e("Оттенок", "Hue");
+        e("Название ролика", "Video title");
+        e("Плеер", "Player");
+        e("Пусто", "Empty");
+        e("Вид кнопки", "Button look");
+        e("Значок на рабочем столе может переехать в конец: перетащите его обратно.",
+                "The icon may move to the end of the home screen: drag it back.");
+        e("Авторская", "Original");
+        e("Ночь", "Night");
+        e("Бумага", "Paper");
+        e("Море", "Sea");
+        e("Закат", "Sunset");
+        e("Лес", "Forest");
     }
 }

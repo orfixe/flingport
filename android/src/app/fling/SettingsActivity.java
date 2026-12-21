@@ -112,6 +112,8 @@ public class SettingsActivity extends Activity {
         switch (page) {
             case "look": buildLook(); buildAccent(); buildMotion(); break;
             case "panel": buildPanel(); break;
+            case "card": buildCard(); break;
+            case "icon": buildIcon(); break;
             case "remote": buildBehaviour(); break;
             case "tv": buildBehaviourMore(); buildYoutube(); break;
             case "keys": buildKeys(); break;
@@ -125,6 +127,8 @@ public class SettingsActivity extends Activity {
         switch (page) {
             case "look": return L.t("Внешний вид");
             case "panel": return L.t("Вид панели");
+            case "card": return L.t("Карточка плеера");
+            case "icon": return L.t("Значок приложения");
             case "remote": return L.t("Пульт");
             case "tv": return L.t("Телевизор");
             case "keys": return L.t("Ключи и разрешения");
@@ -141,7 +145,7 @@ public class SettingsActivity extends Activity {
 
     /** "First steps", "Show the tips again": they show on the main screen, so back to it past the list. */
     private void toMain() {
-        startActivity(new android.content.Intent(this, MainActivity.class)
+        startActivity(new android.content.Intent(this, Flingport.class)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP | android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP));
         finish();
     }
@@ -178,6 +182,8 @@ public class SettingsActivity extends Activity {
         if (ui.dark) c.addView(toggle("AMOLED", null, "amoled", false, this::restyle));
         c.addView(ui.separator());
         c.addView(ui.row(L.t("Вид панели"), "edit", null, false, v -> page("panel")));
+        c.addView(ui.row(L.t("Карточка плеера"), "play", null, false, v -> page("card")));
+        c.addView(ui.row(L.t("Значок приложения"), "grip", null, false, v -> page("icon")));
     }
 
     private void buildMotion() {
@@ -218,7 +224,11 @@ public class SettingsActivity extends Activity {
         for (int i = 0; i < ids.size(); i++) {
             if (i % 4 == 0) { row = ui.row(); c.addView(row, ui.margins(Ui.lp(-1, -2), 0, i == 0 ? 0 : 10, 0, 0)); }
             final String id = ids.get(i);
-            row.addView(swatch(id, id.equals(cur)), new LinearLayout.LayoutParams(0, ui.dp(46), 1));   // a set height: a plain View takes all it is offered
+            row.addView(swatch(id, id.equals(cur), x -> {
+                if (x.equals(Ui.accentId(this))) return;
+                prefs.edit().putString("accent", x).apply();
+                restyle();
+            }), new LinearLayout.LayoutParams(0, ui.dp(46), 1));   // a set height: a plain View takes all it is offered
         }
         for (int i = ids.size(); i % 4 != 0; i++) row.addView(new View(this), new LinearLayout.LayoutParams(0, ui.dp(46), 1));   // keep the last row on the grid
         TextView name = ui.text(accentName(cur), 14, ui.fgA(0.6f), false);
@@ -231,7 +241,7 @@ public class SettingsActivity extends Activity {
         }
     }
 
-    private View swatch(String id, boolean on) {
+    private View swatch(String id, boolean on, java.util.function.Consumer<String> pick) {
         final int[] tones = Ui.tones(this, id, ui.dark);                  // the scheme's primary, secondary, tertiary
         final int color = tones[0];
         View v = new View(this) {
@@ -257,11 +267,7 @@ public class SettingsActivity extends Activity {
         v.setMinimumHeight(ui.dp(46));
         v.setContentDescription(accentName(id));
         v.setBackground(ui.rippleOval(0));
-        v.setOnClickListener(x -> {
-            if (id.equals(Ui.accentId(this))) return;
-            prefs.edit().putString("accent", id).apply();
-            restyle();
-        });
+        v.setOnClickListener(x -> pick.accept(id));
         return v;
     }
 
@@ -278,6 +284,274 @@ public class SettingsActivity extends Activity {
             case "custom": return L.t("Свой цвет");
             default: return L.t("Синий");
         }
+    }
+
+    // ------------------------------------------------------------ the player card in the notification shade
+
+    private LinearLayout cardBox;
+
+    private void buildCard() {
+        cardBox = ui.col();
+        root.addView(cardBox);
+        fillCard();
+    }
+
+    private void saveCard(CardLook l) {
+        prefs.edit().putString("card", l.toString()).apply();          // a card on screen takes it at once (CastService)
+        fillCard();
+    }
+
+    private LinearLayout cardIn(LinearLayout box) {
+        LinearLayout c = ui.card();
+        box.addView(c, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 18));
+        return c;
+    }
+
+    private void fillCard() {
+        cardBox.removeAllViews();
+        final CardLook l = CardLook.parse(prefs.getString("card", null));
+        final CardView view = new CardView(l);
+        cardBox.addView(view, ui.margins(Ui.lp(-1, ui.dp(168)), 0, 0, 0, 18));
+
+        LinearLayout c = cardIn(cardBox);
+        final int[] order = {CardLook.C, CardLook.LEFT, CardLook.RIGHT, CardLook.D};      // as they stand on the card
+        String[] where = {L.t("Слева с краю"), L.t("Слева от паузы"), L.t("Справа от паузы"), L.t("Справа с краю")};
+        for (int i = 0; i < order.length; i++) {
+            if (i > 0) c.addView(ui.separator());
+            final int slot = order[i];
+            c.addView(ui.row(where[i], null, CastService.slotName(l.slots[slot]), false, v -> pickButton(l, slot)));
+        }
+
+        c = cardIn(cardBox);
+        c.setPadding(ui.dp(8), ui.dp(10), ui.dp(8), ui.dp(12));
+        final boolean own = !l.color.equals(CardLook.COVER);
+        c.addView(ui.segmented(new String[]{L.t("Как обложка"), L.t("Свой цвет")}, own ? 1 : 0, idx -> {
+            l.color = idx == 0 ? CardLook.COVER : Ui.accentId(this);
+            saveCard(l);
+        }));
+        if (own) {
+            java.util.List<String> ids = new java.util.ArrayList<>();
+            for (String id : Ui.ACCENTS) if (!id.equals("you") || Ui.dynamicAvailable()) ids.add(id);
+            LinearLayout row = null;
+            for (int i = 0; i < (ids.size() + 3) / 4 * 4; i++) {
+                if (i % 4 == 0) { row = ui.row(); c.addView(row, ui.margins(Ui.lp(-1, -2), 0, i == 0 ? 14 : 10, 0, 0)); }
+                View s = i < ids.size() ? swatch(ids.get(i), ids.get(i).equals(l.color), x -> { l.color = x; saveCard(l); }) : new View(this);
+                row.addView(s, new LinearLayout.LayoutParams(0, ui.dp(46), 1));
+            }
+            TextView name = ui.text(L.t("Оттенок"), 14, ui.fgA(0.6f), false);
+            c.addView(name, ui.margins(Ui.lp(-1, -2), 8, 14, 8, 0));
+            final Ui.Slider s = ui.new Slider();
+            float[] hsv = new float[3];
+            android.graphics.Color.colorToHSV(CastService.cardColor(this, l.color) == null ? ui.accent : CastService.cardColor(this, l.color), hsv);
+            s.format = v -> String.valueOf(Math.round(v * 3.6f)) + "°";
+            s.set(Math.round(hsv[0] / 3.6f));
+            s.setContentDescription(L.t("Оттенок"));
+            s.listener = (v, user) -> {
+                if (!user) return;
+                l.color = String.format(java.util.Locale.ROOT, "#%06x", 0xFFFFFF & android.graphics.Color.HSVToColor(new float[]{Math.min(359, v * 3.6f), 0.68f, 0.66f}));
+                prefs.edit().putString("card", l.toString()).apply();          // not fillCard: the finger is on the slider
+                view.invalidate();
+            };
+            c.addView(s, ui.margins(Ui.lp(-1, ui.dp(36)), 4, 4, 4, 0));
+        }
+        if (!l.plain()) cardIn(cardBox).addView(ui.row(L.t("Сбросить"), null, null, false, v -> saveCard(new CardLook())));
+    }
+
+    /** The card about as Android draws it: the colour, what plays, the buttons where they will stand. */
+    private final class CardView extends View {
+        private final CardLook l;
+        private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+
+        CardView(CardLook l) {
+            super(SettingsActivity.this);
+            this.l = l;
+            setContentDescription(L.t("Карточка плеера"));
+        }
+
+        @Override protected void onDraw(Canvas cv) {
+            float w = getWidth(), h = getHeight(), r = ui.dp(28);
+            Integer own = CastService.cardColor(SettingsActivity.this, l.color);
+            int col = own != null ? own : 0xFF5B5F77;
+            p.setStyle(Paint.Style.FILL);
+            p.setShader(new android.graphics.LinearGradient(0, 0, w, h, Ui.blend(col, 0xFF000000, 0.25f), Ui.blend(col, 0xFF000000, 0.7f),
+                    android.graphics.Shader.TileMode.CLAMP));
+            cv.drawRoundRect(0, 0, w, h, r, r, p);
+            p.setShader(null);
+            p.setColor(0xFFFFFFFF);
+            p.setTextSize(ui.dp(15));
+            p.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
+            cv.drawText(L.t("Название ролика") + " · YouTube", ui.dp(22), ui.dp(36), p);
+            float y = ui.dp(62), x1 = w - ui.dp(22);
+            p.setStrokeCap(Paint.Cap.ROUND);
+            p.setStrokeWidth(ui.dp(4));
+            p.setColor(0x55FFFFFF);
+            cv.drawLine(ui.dp(24), y, x1, y, p);
+            p.setColor(0xFFFFFFFF);
+            cv.drawLine(ui.dp(24), y, w * 0.35f, y, p);
+            cv.drawCircle(w * 0.35f, y, ui.dp(7), p);
+            String[] s = l.now(false, Build.VERSION.SDK_INT < 33);
+            String[] line = {s[CardLook.C], s[CardLook.LEFT], "pause", s[CardLook.RIGHT], s[CardLook.D]};
+            float d = Math.min(ui.dp(52), (w - ui.dp(28)) / 5.6f), step = Math.min(d * 1.25f, (w - ui.dp(28)) / 5f), cy = h - ui.dp(48);
+            for (int i = 0; i < line.length; i++) {
+                if (line[i].equals(CardLook.NONE)) continue;
+                float cx = w / 2 + (i - 2) * step;
+                p.setColor(0x2EFFFFFF);
+                cv.drawCircle(cx, cy, d / 2, p);
+                android.graphics.drawable.Drawable g = getDrawable(line[i].equals("pause") ? R.drawable.ic_n_pause : CastService.slotIcon(line[i])).mutate();
+                int k = Math.round(d * 0.24f);
+                g.setTint(0xFFFFFFFF);
+                g.setBounds(Math.round(cx) - k, Math.round(cy) - k, Math.round(cx) + k, Math.round(cy) + k);
+                g.draw(cv);
+            }
+        }
+    }
+
+    /** A dialog's long content: scrolls inside 60 % of the screen. */
+    private View scrolled(View v) {
+        ScrollView sv = new ScrollView(this) {
+            @Override protected void onMeasure(int w, int hs) {
+                super.onMeasure(w, MeasureSpec.makeMeasureSpec((int) (getResources().getDisplayMetrics().heightPixels * 0.6f), MeasureSpec.AT_MOST));
+            }
+        };
+        sv.addView(v);
+        return sv;
+    }
+
+    /** Chips, three in a row, under a small heading. */
+    private void chips(LinearLayout col, String head, java.util.List<String> names, String now, java.util.function.IntConsumer on) {
+        TextView h = ui.label(head);
+        h.setPadding(ui.dp(4), ui.dp(12), 0, ui.dp(6));
+        col.addView(h);
+        LinearLayout row = null;
+        for (int i = 0; i < (names.size() + 2) / 3 * 3; i++) {
+            if (i % 3 == 0) { row = ui.row(); col.addView(row, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 6)); }
+            final int at = i;
+            View v = new View(this);
+            if (i < names.size()) {
+                TextView t = ui.chip(names.get(i), x -> on.accept(at));
+                if (names.get(i).equals(now)) ui.setChipActive(t, true);
+                v = t;
+            }
+            row.addView(v, ui.margins(Ui.lpW(1), 3, 0, 3, 0));
+        }
+    }
+
+    /** What a button of the card does: the player's own, any TV key, an app of the TV. */
+    private void pickButton(CardLook l, int slot) {
+        LinearLayout col = ui.col();
+        final android.app.Dialog[] dlg = new android.app.Dialog[1];
+        final String now = CastService.slotName(l.slots[slot]);
+        java.util.List<String> names = new java.util.ArrayList<>(), ids = new java.util.ArrayList<>();
+        ids.add(CardLook.AUTO);
+        ids.addAll(java.util.Arrays.asList(CardLook.OWN));
+        ids.add(CardLook.NONE);
+        for (String id : ids) names.add(CastService.slotName(id));
+        chips(col, L.t("Плеер"), names, now, i -> { dlg[0].dismiss(); l.slots[slot] = ids.get(i); saveCard(l); });
+
+        // the TV's apps: the first tiles of the main screen and the person's own keys
+        final java.util.LinkedHashMap<String, String> apps = new java.util.LinkedHashMap<>();
+        for (String[] t : RemoteWidget.tiles(prefs, prefs.getString("host", null))) {
+            String what = !t[2].isEmpty() ? t[2] : t[1];
+            if (CustomKeys.valid("a", what)) apps.put(what, t[0]);
+        }
+        for (CustomKeys.Key k : CustomKeys.parse(prefs.getString("custom_keys", null)).keys) if (k.kind.equals("a")) apps.put(k.value, k.label);
+        if (!apps.isEmpty()) {
+            final java.util.List<String> what = new java.util.ArrayList<>(apps.keySet());
+            chips(col, L.t("Приложение"), new java.util.ArrayList<>(apps.values()), now, i -> {
+                dlg[0].dismiss();
+                pickIcon(l, slot, "a", what.get(i), apps.get(what.get(i)), "tv");
+            });
+        }
+        for (CustomKeys.Choice[] g : CustomKeys.GROUPS) {
+            names = new java.util.ArrayList<>();
+            for (int i = 1; i < g.length; i++) names.add(L.t(g[i].label));
+            chips(col, L.t(g[0].label), names, now, i -> {
+                dlg[0].dismiss();
+                CustomKeys.Choice c = g[i + 1];
+                pickIcon(l, slot, "k", String.valueOf(c.code), L.t(c.label), CardLook.iconFor(c.code));
+            });
+        }
+        dlg[0] = ui.ask(this, L.t("Кнопка"), null, scrolled(col), new String[]{L.t("Отмена")}, new Runnable[]{null});
+    }
+
+    /** The button's name and picture. Android takes only pictures there, so every button has one. */
+    private void pickIcon(CardLook l, int slot, String kind, String value, String label, String icon) {
+        final EditText name = ui.field(L.t("Название"), false);
+        name.setText(label);
+        final String[] chosen = {icon};
+        LinearLayout col = ui.col();
+        col.addView(name);
+        final java.util.List<FrameLayout> cells = new java.util.ArrayList<>();
+        final Runnable paint = () -> {
+            for (int i = 0; i < cells.size(); i++) {
+                boolean on = CardLook.ICONS[i].equals(chosen[0]);
+                cells.get(i).setBackground(ui.rippleRound(on ? ui.accA(0.3f) : ui.tonal, 14));
+                cells.get(i).setSelected(on);
+            }
+        };
+        LinearLayout row = null;
+        for (int i = 0; i < CardLook.ICONS.length; i++) {
+            if (i % 5 == 0) { row = ui.row(); col.addView(row, ui.margins(Ui.lp(-1, -2), 0, i == 0 ? 14 : 6, 0, 0)); }
+            final String id = CardLook.ICONS[i];
+            FrameLayout f = new FrameLayout(this);
+            android.widget.ImageView im = new android.widget.ImageView(this);
+            im.setImageResource(CastService.iconRes(id));
+            im.setColorFilter(ui.fg);
+            f.addView(im, new FrameLayout.LayoutParams(ui.dp(24), ui.dp(24), Gravity.CENTER));
+            f.setContentDescription(id);
+            f.setOnClickListener(v -> { chosen[0] = id; paint.run(); });
+            cells.add(f);
+            row.addView(f, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(48), 1), 3, 0, 3, 0));
+        }
+        paint.run();
+        ui.ask(this, L.t("Вид кнопки"), null, scrolled(col), new String[]{L.t("Сохранить"), L.t("Отмена")}, new Runnable[]{() -> {
+            String t = name.getText().toString().trim();
+            l.slots[slot] = CardLook.slot(kind, value, t.isEmpty() ? label : t.length() > 24 ? t.substring(0, 24) : t, chosen[0]);
+            saveCard(l);
+        }, null});
+    }
+
+    // ------------------------------------------------------------ the app's icon
+
+    private void buildIcon() {
+        final LinearLayout c = card();
+        c.setPadding(ui.dp(8), ui.dp(16), ui.dp(8), ui.dp(12));
+        fillIcons(c);
+        TextView n = ui.text(L.t("Значок на рабочем столе может переехать в конец: перетащите его обратно."), 13, ui.fgA(0.5f), false);
+        n.setLineSpacing(0, 1.15f);
+        root.addView(n, ui.margins(Ui.lp(-1, -2), 12, 0, 12, 0));
+    }
+
+    private void fillIcons(LinearLayout c) {
+        c.removeAllViews();
+        AppIcon.Look now = AppIcon.now(this);
+        LinearLayout row = null;
+        int i = 0;
+        for (final AppIcon.Look k : AppIcon.ALL) {
+            if (k.id.equals("you") && !Ui.dynamicAvailable()) continue;
+            if (i++ % 4 == 0) { row = ui.row(); c.addView(row, ui.margins(Ui.lp(-1, -2), 0, i == 1 ? 0 : 14, 0, 0)); }
+            boolean on = k == now;
+            LinearLayout cell = ui.col();
+            cell.setGravity(Gravity.CENTER_HORIZONTAL);
+            cell.setPadding(ui.dp(2), ui.dp(8), ui.dp(2), ui.dp(8));
+            cell.setBackground(ui.rippleRound(on ? ui.accA(0.22f) : 0, 16));
+            android.widget.ImageView im = new android.widget.ImageView(this);
+            im.setImageDrawable(getDrawable(k.icon));
+            cell.addView(im, Ui.lp(ui.dp(54), ui.dp(54)));
+            TextView t = ui.text(AppIcon.name(k.id), 12, on ? ui.accent : ui.fgA(0.7f), on);
+            t.setGravity(Gravity.CENTER);
+            t.setMaxLines(2);
+            cell.addView(t, ui.margins(Ui.lp(-1, -2), 0, 6, 0, 0));
+            cell.setContentDescription(AppIcon.name(k.id));
+            cell.setSelected(on);
+            cell.setOnClickListener(v -> {
+                if (k == AppIcon.now(this)) return;
+                AppIcon.set(this, k);
+                fillIcons(c);
+            });
+            row.addView(cell, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
+        }
+        for (; i % 4 != 0; i++) row.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
     }
 
     // ------------------------------------------------------------ the main screen's layout

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- the wallpaper's colours, as Android's own themed icons -->
+    <color name="icon_you_bg">@android:color/system_accent1_100</color>
+    <color name="icon_you_ink">@android:color/system_accent1_700</color>
+</resources>
