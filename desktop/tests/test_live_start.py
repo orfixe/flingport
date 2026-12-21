@@ -308,7 +308,7 @@ class LiveStart(unittest.TestCase):
                    "ТВ пока не передаёт картинку. Если он спит, включите его.")
 
     def test_english(self):
-        self.check("en", "Screen works over ADB — turn it on: “Connection…” → ADB.", "The TV screen didn't appear.",
+        self.check("en", "Screen works over ADB: “Connection…” → step 3.", "The TV screen didn't appear.",
                    "The TV screen didn't open: E2", "The TV screen closed: E42",
                    "The TV isn't sending a picture yet. If it's asleep, turn it on.")
 

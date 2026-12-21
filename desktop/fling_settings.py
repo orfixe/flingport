@@ -12,6 +12,7 @@ from __future__ import annotations
 import json
 import os
 import platform
+import shlex
 import sys
 
 from PyQt6.QtCore import Qt, QRectF, QPointF, QSize, QUrl, QTimer, pyqtSignal
@@ -112,6 +113,7 @@ PHRASES = [
     ("Отправить вкладку", "Cast the tab"),
     ("Работает и при закрытой панели.", "Works with the panel closed."),
     (" Нажмите, чтобы сменить.", " Click to change it."),
+    ("Назначьте сочетание в настройках системы для команды:", "Set a shortcut in the system settings for the command:"),
     ("Нажмите сочетание…", "Press the keys…"), ("Нужен Win, Ctrl или Alt", "Needs Win, Ctrl or Alt"),
     (" занято другой программой, работает ", " is taken by another app; working: "),
     ("Не назначено", "Not set"),
@@ -1663,8 +1665,15 @@ class SettingsWindow(QWidget):
         row = QHBoxLayout(); row.setSpacing(10)
         col = QVBoxLayout(); col.setSpacing(2)
         col.addWidget(F.label("Отправить вкладку", 12.5, weight=QFont.Weight.DemiBold))
-        col.addWidget(note("Работает и при закрытой панели."
-                           + (" Нажмите, чтобы сменить." if P.IS_WIN else "")))
+        if P.IS_WIN or F.SHORTCUT_LABEL:
+            col.addWidget(note("Работает и при закрытой панели."
+                               + (" Нажмите, чтобы сменить." if P.IS_WIN else "")))
+        else:                                        # Linux without a key for it: how to get one
+            col.addWidget(note("Назначьте сочетание в настройках системы для команды:"))
+            cmd = F.plain(note(""))
+            cmd.setText(shlex.join(P.self_command("cast-tab")))
+            cmd.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            col.addWidget(cmd)
         row.addLayout(col, 1)
         if P.IS_WIN:
             key = HotkeyButton(F.SHORTCUT_LABEL or "Не назначено")
@@ -1698,7 +1707,7 @@ class SettingsWindow(QWidget):
             row.addWidget(key, 0, Qt.AlignmentFlag.AlignVCenter)
             row.addWidget(button("По умолчанию", lambda: picked(P.GlobalHotkey.DEFAULT)), 0,
                           Qt.AlignmentFlag.AlignVCenter)
-        else:
+        elif F.SHORTCUT_LABEL:
             key = F.label(F.SHORTCUT_LABEL, 12, T.fg, QFont.Weight.DemiBold)
             key.setStyleSheet(f"color:{_css(T.fg)};background:{_css(T.fg_a(0.08))};"
                               f"border:1px solid {_css(T.fg_a(0.14))};border-radius:6px;padding:3px 8px")
