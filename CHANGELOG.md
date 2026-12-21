@@ -37,6 +37,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
+- Windows: text is easier on the eyes: letters no longer have red and blue edges, the smallest ones are a size larger, grey lines are brighter (Linux too).
 - Windows and Linux: a media player (DLNA) that is gone is said to be gone in about 4 s instead of 8.
 - Windows and Linux, the keyboard as a remote: "Don't capture" sends no key to the TV, also when the panel has the focus. Windows: "Remote keys only" leaves letters, comma and dot to the app you type in.
 - Android: waking a TV also works with a VPN that refuses the general broadcast.

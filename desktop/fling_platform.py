@@ -421,6 +421,11 @@ def _apply_ui_scale(env) -> None:
 def prepare_qt_env() -> None:
     if IS_LINUX:
         os.environ.setdefault("QT_QPA_PLATFORM", "xcb")  # popups need real positioning
+    if IS_WIN:
+        # Letters smoothed in shades of their own colour, as on a Mac or a phone. Qt's own engine for
+        # Windows (DirectWrite) tints their edges red and blue whatever the font asks for, and that
+        # shimmers on the panel's dark background on an ordinary 100 % screen.
+        os.environ.setdefault("QT_QPA_PLATFORM", "windows:fontengine=freetype")
     _apply_ui_scale(os.environ)
     if IS_WIN:
         try:   # own taskbar / notification identity instead of "Python"
