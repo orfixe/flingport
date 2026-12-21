@@ -1,0 +1,7 @@
+0.13.5
+- Remotes for the home screen: nine widgets with large keys for power, volume, arrows, apps.
+- The device list is a small window, the remote stays in sight. The search is faster and works with a VPN.
+- Volume: the slider shows the TV's own level, also when the TV is behind a box.
+- Settings are split into categories.
+- A Samsung TV no longer asks "Allow?" at each opening.
+- The widgets under the remote (weather, climate) are gone from the phone.
