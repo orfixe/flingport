@@ -12,7 +12,7 @@ PKG=app.fling.debug      # debug builds install beside the release app (applicat
 
 ./gradlew -q assembleGithubDebug
 "$ADB" install -r build/outputs/apk/github/debug/fling-android-github-debug.apk
-"$ADB" shell am start -n "$PKG/app.fling.MainActivity"
+"$ADB" shell am start -n "$PKG/app.fling.Flingport"
 
 if [ "${1:-}" = --logs ]; then
     for _ in 1 2 3 4 5 6 7 8 9 10; do
