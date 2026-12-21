@@ -237,7 +237,7 @@ struct RemoteView: View {
         case "volume":
             VolumeChainView(state: state)                // port: the one main volume (VolumeChainView.swift)
         case "keyboard":
-            typeRow
+            if state.takesText || state.hasVoiceSearch { typeRow }      // port: a Philips has neither
         default:
             EmptyView()
         }
@@ -324,6 +324,7 @@ struct RemoteView: View {
     private var typeRow: some View {
         VStack(alignment: .leading, spacing: 3) {
             HStack(spacing: 6) {
+                if state.takesText {              // port: not on a TV that takes no text
                 Button {
                     animate(.easeInOut(duration: 0.15)) {
                         showTypeField.toggle()
@@ -357,7 +358,8 @@ struct RemoteView: View {
                     Button(tr("Paste clipboard")) { pasteClipboard() }
                 }
 
-                if showTypeField {
+                }
+                if showTypeField, state.takesText {
                     typeField
                         .textFieldStyle(.roundedBorder)
                         .font(.system(size: 12))
@@ -387,6 +389,7 @@ struct RemoteView: View {
                     }
                 }
 
+                if state.hasVoiceSearch {         // port: the Android TV remote only
                 Button {
                     Task { await state.toggleVoiceSearch() }
                 } label: {
@@ -399,6 +402,7 @@ struct RemoteView: View {
                 .buttonStyle(KeyPressStyle())
                 .onHover { micHover = $0 }
                 .help(tr(state.tvVoiceActive ? "Stop voice search" : "Voice search"))
+                }
             }
             if state.tvVoiceActive {
                 Text(tr("Listening — click the mic again when done."))
@@ -660,7 +664,9 @@ struct KeyButton: View {
     @State private var flash = false   // pressed on the Mac keyboard (KeyRemote)
     @Environment(\.flingKeyScale) private var keyScale      // port: Settings → Panel → Key size
 
-    var body: some View {
+    var body: some View { if state.hasKey(code) { key } }         // port: not on a TV without it
+
+    private var key: some View {
         let side = size * keyScale
         return Group {
             if let holdName {
@@ -885,7 +891,9 @@ struct WideKey: View {
     @State private var flash = false
     @Environment(\.flingKeyScale) private var keyScale
 
-    var body: some View {
+    var body: some View { if state.hasKey(code) { key } }         // port: not on a TV without it
+
+    private var key: some View {
         let h = 28 * keyScale
         return Button {
             Task { await state.pressTVKey(code) }
@@ -916,7 +924,9 @@ struct KeyPill: View {
 
     @State private var hovering = false
 
-    var body: some View {
+    var body: some View { if state.hasKey(code) { key } }         // port: not on a TV without it
+
+    private var key: some View {
         Button {
             Task { await state.pressTVKey(code) }
         } label: {

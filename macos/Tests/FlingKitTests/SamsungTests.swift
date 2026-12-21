@@ -378,6 +378,10 @@ struct SamsungTests {
             let paired = await until { state.tvPaired }
             #expect(paired, "the remote buttons show once the TV lets Fling in")
 
+            // what the panel draws: only the keys this TV has
+            #expect(!state.hasKey(TVKey.audioTrack) && state.hasKey(TVKey.captions) && state.hasKey(ATVKeyCode.power))
+            #expect(state.remotePages == RemoteMode.allCases && state.takesText && !state.hasVoiceSearch)
+
             // a key this TV doesn't have is said; one it has takes the line away; typing's keys say nothing
             #expect(await state.pressTVKey(TVKey.audioTrack) == false)
             #expect(state.lastError == NoSuchKey.line)
