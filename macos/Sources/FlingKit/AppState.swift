@@ -72,10 +72,10 @@ public final class AppState: ObservableObject {
     private(set) var reportedTVVolume: TVVolume?
     /// Port: what the chosen box last said about its HDMI-CEC bus over ADB (`audioChain`).
     /// Kept per box for the run: chosen again, its chain is there at once.
-    /// The network TV `linkQuietly` has connected already.
-    var linkedQuietly: String?
     public var cecVolume: CECVolume? { selectedDevice.flatMap { cecKnown[$0.ip] } }
     @Published private var cecKnown: [String: CECVolume] = [:]
+    /// The network TV `linkQuietly` has connected already.
+    var linkedQuietly: String?
     /// Port: will this TV say so soon (`ADBController.asksCEC`, set by the app)?
     public var cecAnswers: (String) -> Bool = { _ in false }
     /// Port: AppState+VolumeWait.swift — levels not known yet are "…", not a number.
