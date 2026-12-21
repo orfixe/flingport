@@ -136,6 +136,8 @@ public final class AppState: ObservableObject {
     /// Port: quiet attempts at a dropped pairing in this run (`tryDroppedPairing`).
     var quietTries: [String: Int] = [:]
     static let maxQuietTries = 3
+    /// The TVs such an attempt is under way to: one at a time, its answer noted before the next.
+    var quietTrying: Set<String> = []
     /// Port: the search for TVs (AppState+Finder); `tvSearch` is how it stands.
     lazy var finder = makeFinder()
     @Published public internal(set) var tvSearch = TVFindPhase.idle
