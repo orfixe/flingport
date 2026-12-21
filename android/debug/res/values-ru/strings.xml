@@ -2,7 +2,7 @@
 <!-- debug builds only (applicationIdSuffix ".debug"): told apart from the release app in the
      launcher, the share sheet and the Quick Settings tiles -->
 <resources>
-    <string name="app_name">Flingport debug</string>
+    <string name="app_name">FlingPort debug</string>
     <string name="share_label">На телевизор (debug)</string>
     <string name="tile_label">Пауза (debug)</string>
     <string name="install_label">Установить на ТВ (debug)</string>

@@ -3,7 +3,7 @@
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 package app.fling;
 
-/** How fast Flingport's animations run, from its own setting and the system's (no Android in here:
+/** How fast FlingPort's animations run, from its own setting and the system's (no Android in here:
  *  test/MotionCheck.java runs it on a plain JVM). 0 = nothing moves. */
 final class MotionRule {
     private MotionRule() {}

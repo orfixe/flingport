@@ -5,7 +5,7 @@ package app.fling;
 
 /** Failed checks of one TV in a row. The TV counts as not answering after two: one lost packet on
  *  a weak Wi‑Fi changes nothing on screen, and the first check of a TV is silent. The same rule as
- *  in Flingport for PC. Checked on a plain JVM by test/MissesCheck.java. */
+ *  in FlingPort for PC. Checked on a plain JVM by test/MissesCheck.java. */
 final class Misses {
     static final int ENOUGH = 2;
     private int n;

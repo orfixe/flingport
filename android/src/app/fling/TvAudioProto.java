@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
  *  android/test/TvAudioCheck.java checks it on a plain JVM.
  *
  *  The box's CEC names its TV's maker by an IEEE OUI (the CEC "vendor id"); that picks the
- *  TV's own network remote for the volume. A maker with no remote of its own in Flingport gets the
+ *  TV's own network remote for the volume. A maker with no remote of its own in FlingPort gets the
  *  plain UPnP MediaRenderer RenderingControl (Sony Bravia and most DLNA TVs): its control URL
  *  comes from the device description an SSDP search points to. */
 final class TvAudioProto {
@@ -155,7 +155,7 @@ final class TvAudioProto {
         return false;
     }
 
-    /** The maker as a short word ("samsung", "lg", …), or null: a maker Flingport has no way to. */
+    /** The maker as a short word ("samsung", "lg", …), or null: a maker FlingPort has no way to. */
     static String kind(int vendor) {
         switch (vendor) {
             case SAMSUNG: return "samsung";

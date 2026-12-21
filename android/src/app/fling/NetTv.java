@@ -28,7 +28,7 @@ import java.util.function.Consumer;
  *  on the TV: "connected" means the TV answered the last request.
  *
  *  An address where an Android TV remote answers (port 6466) is never taken: such a TV keeps
- *  Flingport's normal remote, even when it also speaks one of these protocols. */
+ *  FlingPort's normal remote, even when it also speaks one of these protocols. */
 abstract class NetTv implements TvLink {
     protected final Context ctx;
     protected final Listener l;
@@ -77,7 +77,7 @@ abstract class NetTv implements TvLink {
         throw new IOException(L.t("Этот ТВ не принимает файлы"));
     }
     @Override public void wake(String h) {
-        if (!wol(h, () -> say(L.t("Включаю ТВ…")))) say(L.t("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Flingport его запомнил."));
+        if (!wol(h, () -> say(L.t("Включаю ТВ…")))) say(L.t("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы FlingPort его запомнил."));
     }
 
     protected void say(String message) { l.onLink(this, "info", message); }
@@ -95,7 +95,7 @@ abstract class NetTv implements TvLink {
         return true;
     }
 
-    // ------------------------------------------------------------ the TVs Flingport knows
+    // ------------------------------------------------------------ the TVs FlingPort knows
 
     @Override public List<Discovery.Device> known() {
         List<Discovery.Device> out = new ArrayList<>();
@@ -163,7 +163,7 @@ abstract class NetTv implements TvLink {
         try {
             if (pingMs(h, 1500) < 0) return null;          // another maker's device
             JSONObject i = identify(h);
-            if (i == null || androidTv(h)) return null;    // Flingport's normal remote drives an Android TV
+            if (i == null || androidTv(h)) return null;    // FlingPort's normal remote drives an Android TV
             return i.put("host", h);
         } catch (Exception e) {
             return null;

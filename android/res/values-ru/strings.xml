@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Flingport</string>
+    <string name="app_name">FlingPort</string>
     <string name="share_label">На телевизор</string>
     <string name="tile_label">Пауза</string>
     <string name="settings_label">Настройки</string>
@@ -21,7 +21,7 @@
     <string name="widget_media_label">Плеер ТВ</string>
     <string name="widget_media_about">Что включено на ТВ; назад, пауза, вперёд.</string>
     <string name="widget_apps_label">Приложения ТВ</string>
-    <string name="widget_apps_about">Четыре приложения с плиток Flingport: нажатие открывает их на ТВ.</string>
+    <string name="widget_apps_about">Четыре приложения с плиток FlingPort: нажатие открывает их на ТВ.</string>
     <string name="widget_one_label">Питание ТВ</string>
     <string name="widget_one_about">Одна красная кнопка.</string>
 </resources>

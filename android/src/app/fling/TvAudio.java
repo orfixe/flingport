@@ -35,7 +35,7 @@ import java.util.regex.Pattern;
  *  the TV does the real volume. Over HDMI-CEC many TVs take the box's volume keys and do
  *  nothing. So the box's CEC names its TV's maker (the vendor id of logical address 0, read once
  *  over ADB with `dumpsys hdmi_control` and remembered; TvAudioProto has the table), and when
- *  Flingport knows exactly one TV of that maker on the Wi‑Fi, the volume goes to that TV over its
+ *  FlingPort knows exactly one TV of that maker on the Wi‑Fi, the volume goes to that TV over its
  *  own network remote:
  *    Samsung — its remote for the keys, UPnP on port 9197 for the level (as before);
  *    LG — webOS (the level, the keys); Philips — JointSpace audio/volume and its keys;
@@ -86,7 +86,7 @@ final class TvAudio {
 
     private String kindOf(String box) { return TvAudioProto.kind(prefs.getInt("cec_" + box, -1)); }
 
-    /** Some box Flingport saw says over CEC that its TV is one Flingport can drive (the setting matters only then). */
+    /** Some box FlingPort saw says over CEC that its TV is one FlingPort can drive (the setting matters only then). */
     static boolean seenBox(Context c) {
         for (Object v : c.getSharedPreferences("tvaudio", Context.MODE_PRIVATE).getAll().values()) {
             if (v instanceof Integer && TvAudioProto.kind((Integer) v) != null) return true;
@@ -150,7 +150,7 @@ final class TvAudio {
         if (!enabled || box == null || links.of(box) != null || cec(box).type == 0) return null;   // type 0: a TV itself
         int vendor = prefs.getInt("cec_" + box, -1);
         if (vendor == SAMSUNG_CEC_VENDOR) {
-            // the Samsung TVs Flingport was allowed on; none: the only one it knows (it asks "Allow?" once)
+            // the Samsung TVs FlingPort was allowed on; none: the only one it knows (it asks "Allow?" once)
             List<String> c = new ArrayList<>(), all = new ArrayList<>();
             for (Discovery.Device d : sam.known()) {
                 all.add(d.host);
@@ -180,7 +180,7 @@ final class TvAudio {
 
     private volatile String finding;
 
-    /** Looks for the box's TV among the TVs Flingport knows, then on the Wi‑Fi (slow: off the main
+    /** Looks for the box's TV among the TVs FlingPort knows, then on the Wi‑Fi (slow: off the main
      *  thread). Exactly one of that maker: it is the one; none or more: nothing is used. */
     void find(String box) {
         String kind = box == null ? null : kindOf(box);
@@ -307,7 +307,7 @@ final class TvAudio {
         return null;
     }
 
-    /** The TV's name as Flingport found it (its description, its remote's list), else null. */
+    /** The TV's name as FlingPort found it (its description, its remote's list), else null. */
     String name(String tv) {
         Found f = foundAt(tv);
         return f == null || f.name == null || f.name.isEmpty() ? null : f.name;

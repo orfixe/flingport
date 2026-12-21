@@ -35,7 +35,7 @@ final class MouseGestures {
     float scale = 1f;
     /** The person's speed for this place (LIVE: 0.5–2.5, saved), on top of `sens`. */
     float speed = 1f;
-    /** Flingport's own speed curve. Off in LIVE by default: the TV accelerates the pointer itself. */
+    /** FlingPort's own speed curve. Off in LIVE by default: the TV accelerates the pointer itself. */
     boolean accel = true;
 
     private final View view;

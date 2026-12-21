@@ -100,7 +100,7 @@ public final class UpdateService extends Service {
         PendingIntent cancel = PendingIntent.getService(this, 11, new Intent(this, UpdateService.class).setAction(CANCEL),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification.Builder b = Updater.note(this, Updater.CH_PROGRESS)
-                .setContentTitle(version.isEmpty() ? L.t("Обновление Flingport") : L.f("Обновление Flingport %s", version))
+                .setContentTitle(version.isEmpty() ? L.t("Обновление FlingPort") : L.f("Обновление FlingPort %s", version))
                 .setContentText(text)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The first apps from Flingport's tiles: a tap opens one on the TV -->
+<!-- The first apps from FlingPort's tiles: a tap opens one on the TV -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@android:id/background"
     android:layout_width="match_parent"

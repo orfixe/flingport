@@ -54,7 +54,7 @@ import java.util.concurrent.Executors;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** The Flingport panel, as a phone app: casting, link sharing and the TV remote. */
+/** The FlingPort panel, as a phone app: casting, link sharing and the TV remote. */
 public class MainActivity extends Activity implements Atv.Listener, Cast.Listener, Discovery.Listener, TvLink.Listener {
 
     static final String[][] TV_APPS = {
@@ -67,7 +67,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             {"Tubi", "https://tubitv.com/", "com.tubitv"},
             {"Kinopoisk", "https://hd.kinopoisk.ru", "ru.kinopoisk"},
     };
-    /** Names of TV apps a package name doesn't spell well (shared with Flingport for PC). */
+    /** Names of TV apps a package name doesn't spell well (shared with FlingPort for PC). */
     static final String[][] KNOWN_APPS = {
             {"com.google.android.youtube.tvmusic", "YouTube Music"},
             {"com.google.android.youtube.tvkids", "YouTube Kids"},
@@ -102,7 +102,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             "com.google.android.leanbacklauncher", "com.google.android.tvlauncher",
             "com.android.tv.settings", "com.mitv.tvhome.atv",
             "app.fling.keyboard", "app.fling.padtest"));
-    /** Tiles made by Flingport from what the TV has (not chosen by hand): at most this many. */
+    /** Tiles made by FlingPort from what the TV has (not chosen by hand): at most this many. */
     private static final int AUTO_APPS = 8;
     private static final int MAX_APPS = 12;
     /** Names of the tiles on screen (renamed ones too), for "Now: …". */
@@ -274,7 +274,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private boolean adbOk() { return demo || "ok".equals(Adb.lastState); }
     /** Debug builds only: a demo TV for screenshots and layout work, no network
-     *  (`adb shell am start -n app.fling/.Flingport --ez demo true`). Keys do nothing. */
+     *  (`adb shell am start -n app.fling/.FlingPort --ez demo true`). Keys do nothing. */
     private boolean demo;
     /** ADB works, or nothing is known yet in this run and it worked on this TV last time: the
      *  fast channel starts at once instead of after the first poll. */
@@ -282,7 +282,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         return adbOk() || "?".equals(Adb.lastState) && host != null && host.equals(prefs.getString("adb_ok", null));
     }
     private YtLounge yt;
-    /** YouTube on the TV is what plays (not Flingport's own cast of something else). */
+    /** YouTube on the TV is what plays (not FlingPort's own cast of something else). */
     private boolean ytOnTv(Cast.Status v) {
         if (v == null) return false;
         // Cast names YouTube by its receiver id (233637DE) and "YouTube"; ADB by the package
@@ -300,7 +300,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         adbNext = 0; main.postDelayed(this::pollAdb, 1500);
     }
     private interface YtCmd { void run() throws Exception; }
-    /** Media on the TV that Flingport controls with keys (an app started on the TV, not Flingport's cast). */
+    /** Media on the TV that FlingPort controls with keys (an app started on the TV, not FlingPort's cast). */
     private boolean tvMedia() { return adbSt != null && adbSt.hasMedia() && (paired() || adbOk()); }
     private FrameLayout playKey;
     private ImageView playIcon;
@@ -368,7 +368,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (!Guard.genuine(this)) { blocked = true; Guard.showBlocked(this, ui); return; }   // a repacked APK: no TV
         host = prefs.getString("host", null);
         devName = prefs.getString("name", null);
-        SpeakerService.restoreVolume(this);                         // the phone was muted for the TV when Flingport was killed
+        SpeakerService.restoreVolume(this);                         // the phone was muted for the TV when FlingPort was killed
         demo = BuildConfig.DEBUG && getIntent() != null && getIntent().getBooleanExtra("demo", false);
         if (demo) { host = "192.0.2.20"; devName = L.t("Гостиная"); reachable = true; tvOn = true; tvApp = "com.google.android.youtube.tv"; }
         tilesId = devName;
@@ -813,14 +813,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** A shell command on the TV: over the open fast channel's link when it is up (no new
      *  connection, no new handshake for the TV's weak CPU), else over a new ADB connection. */
-    /** The keyboard Flingport up to 0.13.0 put on the TV is taken off, once per TV while the app
+    /** The keyboard FlingPort up to 0.13.0 put on the TV is taken off, once per TV while the app
      *  runs (OldTvKeyboard). Blocking: off the main thread. */
     private final java.util.Set<String> oldKeyboardSeen = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     private void forgetOldKeyboard(String h) {
         if (h == null || !oldKeyboardSeen.add(h)) return;
         try {
-            if (OldTvKeyboard.remove(cmd -> sh(h, cmd))) Diag.log("typing", h + ": Flingport's old keyboard taken off the TV");
+            if (OldTvKeyboard.remove(cmd -> sh(h, cmd))) Diag.log("typing", h + ": FlingPort's old keyboard taken off the TV");
         } catch (Exception e) {
             oldKeyboardSeen.remove(h);
             Diag.log("typing", "old keyboard: " + e.getMessage());
@@ -1364,7 +1364,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     }
 
     /** A socket's own words ("connection closed", "Connection reset", "timeout") say nothing to a
-     *  person: the TV dropped the link, and Flingport connects again by itself. */
+     *  person: the TV dropped the link, and FlingPort connects again by itself. */
     private static String human(String m) {
         if (m == null) return null;
         String l = m.toLowerCase(Locale.ROOT);
@@ -1826,7 +1826,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         castLink(url, linkTitle);
     }
 
-    /** Photos, videos or music handed to Flingport (Share, Share several, Open with); null for links and text. */
+    /** Photos, videos or music handed to FlingPort (Share, Share several, Open with); null for links and text. */
     @SuppressWarnings("deprecation")
     private static ArrayList<Uri> sharedFiles(Intent i) {
         String a = i.getAction(), type = i.getType();
@@ -1846,8 +1846,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 Uri u = i.getClipData().getItemAt(k).getUri();
                 if (u != null) out.add(u);
             }
-        // Another app's content only: a file:// URI or one of Flingport's own provider would be read
-        // with Flingport's rights (its private files, the reports) and served to the network.
+        // Another app's content only: a file:// URI or one of FlingPort's own provider would be read
+        // with FlingPort's rights (its private files, the reports) and served to the network.
         out.removeIf(u -> !"content".equals(u.getScheme()) || u.getAuthority() == null
                 || u.getAuthority().equals(BuildConfig.APPLICATION_ID + ".files"));
         return out.isEmpty() ? null : out;
@@ -1926,7 +1926,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (data.getClipData() != null)
             for (int k = 0; k < data.getClipData().getItemCount(); k++) uris.add(data.getClipData().getItemAt(k).getUri());
         else if (data.getData() != null) uris.add(data.getData());
-        for (Uri u : uris)   // keep access while the TV plays, even after Flingport is closed
+        for (Uri u : uris)   // keep access while the TV plays, even after FlingPort is closed
             try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) {}
         if (!uris.isEmpty()) castLocal(uris, null);
     }
@@ -2199,14 +2199,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** The helper on the TV (names and icons of its apps): "yes" / "no" from First steps; an
      *  older install that was never asked keeps it on. */
-    /** One line over the tiles: the TV's real app icons need Flingport's small helper on the TV —
+    /** One line over the tiles: the TV's real app icons need FlingPort's small helper on the TV —
      *  asked here when the first-steps question was skipped (else the icons never come). */
     private View helperAsk() {
         LinearLayout box = ui.col();
         box.setBackground(ui.round(ui.surfVar, 12));
         box.setPadding(ui.dp(12), ui.dp(10), ui.dp(8), ui.dp(8));
         box.addView(ui.text(L.t("Показать значки приложений?"), 14, ui.fg, true));
-        TextView why = ui.text(L.t("Flingport поставит на ТВ помощник: он только читает названия и значки."), 12, ui.fgA(0.6f), false);
+        TextView why = ui.text(L.t("FlingPort поставит на ТВ помощник: он только читает названия и значки."), 12, ui.fgA(0.6f), false);
         why.setPadding(0, ui.dp(2), 0, ui.dp(6));
         box.addView(why);
         LinearLayout row = ui.row();
@@ -3219,7 +3219,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (who < 0) {
             final String why = Lan.blocked() && Lan.near(ip) ? L.t(VPN_BLOCKS)
                     : !Lan.here() && !Tailnet.isTailnetHost(ip) ? L.t("Телефон не подключён к Wi‑Fi.")
-                    : L.f("По адресу %s нет ТВ, которым Flingport умеет управлять.", ip);
+                    : L.f("По адресу %s нет ТВ, которым FlingPort умеет управлять.", ip);
             main.post(() -> showError(why));
             return;
         }
@@ -3292,7 +3292,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         sync();
     }
 
-    /** Flingport has no VPN of its own: the app of Tailscale, ZeroTier or NetBird puts the phone on that network. */
+    /** FlingPort has no VPN of its own: the app of Tailscale, ZeroTier or NetBird puts the phone on that network. */
     private void remoteAccess() {
         String title = L.t("Удалённый доступ");
         Tailnet.Net net = Tailnet.installed(this);
@@ -3358,7 +3358,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
      *  wrong (YouTube started from a phone reports ~0 s), so the target comes from the TV (view()),
      *  else seeking "+30 s" jumped back to the start. */
     private boolean castSeeks(Cast.Status v) {
-        // Only Flingport's own cast: YouTube's Cast session on these TVs jumps to 0:00 and pauses on SEEK
+        // Only FlingPort's own cast: YouTube's Cast session on these TVs jumps to 0:00 and pauses on SEEK
         return st != null && v == st && st.hasMedia() && !st.stuck() && !ytOnTv(st);
     }
 
@@ -5705,7 +5705,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** Model, Android, screen, memory and storage of the TV, read by the helper; and what can be
      *  done to it: close the app on screen, clear the apps' cache, its settings, restart. */
     /** Fling Agent on the TV in a few words (it answers the shell over ADB): "работает ✓", "мало
-     *  места (348 MB)", or "не установлен — ставит Flingport для ПК". Background thread. */
+     *  места (348 MB)", or "не установлен — ставит FlingPort для ПК". Background thread. */
     private String agentStatus(String h) {
         String out;
         try { out = sh(h, "content query --uri content://app.fling.tv.state/health"); }
@@ -5858,7 +5858,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void startTour() {
         List<Tour.Step> steps = new ArrayList<>();
         steps.add(new Tour.Step(tvRow, L.t("Ваш телевизор"),
-                L.t("Flingport находит ТВ в той же сети Wi‑Fi. Нажмите на имя ТВ — другой ТВ или добавить по IP.")));
+                L.t("FlingPort находит ТВ в той же сети Wi‑Fi. Нажмите на имя ТВ — другой ТВ или добавить по IP.")));
         steps.add(new Tour.Step(setupBox, L.t("Связать"),
                 L.t("Нажмите, и на ТВ появится код из 6 символов. После этого работают пауза, приложения и стрелки.")));
         steps.add(new Tour.Step(blocks.get("apps"), L.t("Приложения"),
@@ -6022,7 +6022,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             nextKey.setVisibility(queue || tvKeys ? View.VISIBLE : View.GONE);
             boolean ytId = st.contentId != null && st.contentId.matches("[\\w-]{11}");
             boolean ytApp = ytId || (tvApp != null && tvApp.contains("youtube")) || "YouTube".equals(st.appName);
-            boolean ours = !tvMedia() && !st.stuck();                          // Flingport's own cast session
+            boolean ours = !tvMedia() && !st.stuck();                          // FlingPort's own cast session
             xLink.setVisibility(ytId ? View.VISIBLE : View.GONE);
             boolean ytLinked = ytOnTv(st) && ytExact();
             xSpeed.setVisibility((ours && !ytApp) || ytLinked ? View.VISIBLE : View.GONE);   // a media receiver, or YouTube over Lounge
@@ -6160,7 +6160,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             AudioChain.Facts cf = chainFacts;
             boolean avrAway = cf != null && cf.avr && cf.avrActive && m.kind != AudioChain.AVR;   // over HDMI-CEC only, and the box doesn't pass keys on
             String hint;
-            if (avrAway) hint = L.f("Звук идёт через «%s». Его громкость Flingport меняет, когда приставка передаёт громкость по HDMI-CEC.", cf.avrName);
+            if (avrAway) hint = L.f("Звук идёт через «%s». Его громкость FlingPort меняет, когда приставка передаёт громкость по HDMI-CEC.", cf.avrName);
             else if (itself) hint = L.t("Работают и кнопки телефона");
             else hint = (volKeys() ? L.f("Кнопки телефона: %s", m.name) : L.f("Громкость: %s", m.name))
                     + (m.via == AudioChain.VIA_NET && tva.fresh(m.host) && tva.muted(m.host) ? " · " + L.t("без звука") : "");

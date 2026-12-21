@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
-# A gamepad test screen for the TV (checks Flingport's gamepad): padtest.apk next to this script.
+# A gamepad test screen for the TV (checks FlingPort's gamepad): padtest.apk next to this script.
 set -euo pipefail
 cd "$(dirname "$0")"
 SDK="${ANDROID_HOME:-$LOCALAPPDATA/Android/Sdk}"
