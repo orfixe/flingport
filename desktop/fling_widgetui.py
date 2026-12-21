@@ -135,6 +135,22 @@ def title_of(name: str) -> str:
     return en if F.LANG == "en" else ru
 
 
+def catalog_kind(path: str) -> str | None:
+    """Catalog `kind` for a bundled folder, or None when missing / unreadable (v1)."""
+    name = os.path.basename(path)
+    own = name.startswith("MMM-FlingPort")
+    catalog = os.path.join(W.assets(), "modules", "own.json" if own else "catalog.json")
+    m = next((x for x in W.load_catalog(catalog) if x["module"] == name), None)
+    kind = None if m is None else m.get("kind")
+    return kind if kind in ("miniapp", "module") else None
+
+
+def offer_in_miniapps_list(path: str) -> bool:
+    """Settings → Mini apps «В комплекте»: show miniapp; tolerate missing kind (pre-v2)."""
+    kind = catalog_kind(path)
+    return kind is None or kind == "miniapp"
+
+
 # The bridge of mm-runtime: __flingportCall(method, json) -> Promise<json>. A module may overwrite or
 # call any of this: it only carries text, fling_widgets.Api decides.
 def bridge_script(send: str) -> str:
@@ -1276,7 +1292,8 @@ class WidgetsPage(QWidget):
             self.mine.addWidget(w)
         if not n:
             self.mine.addWidget(S.note("Мини-приложений пока нет."))
-        left = [p for p in W.bundled() if lib.get(os.path.basename(p)) is None]
+        left = [p for p in W.bundled()
+                if lib.get(os.path.basename(p)) is None and offer_in_miniapps_list(p)]
         for path in left:
             w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0)
             lab = F.label("", 12.5)
