@@ -1999,6 +1999,9 @@ def make_remotes(conf: dict, save) -> dict:
                 except Refused as e:
                     print(f"{self.kind}: refused: {e}", flush=True)
                     if at is None:                      # the hello itself: it would say "connecting" for ever
+                        if e.code not in (401, 403):    # still starting up, say: tried again by itself
+                            self._result.emit(gen, "error")
+                            continue
                         self._result.emit(gen, "denied")
                     self._result.emit(gen, ("say", self._why(e)))
                 except Exception as e:

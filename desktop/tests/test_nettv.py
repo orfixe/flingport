@@ -997,8 +997,8 @@ class _Roku(BaseHTTPRequestHandler):
 
     def do_GET(self):
         type(self).seen.append(("GET", self.path))
-        if type(self).mode == "disabled":
-            return self._out(403)
+        if type(self).mode in ("disabled", "booting"):
+            return self._out(403 if type(self).mode == "disabled" else 503)
         if self.path == "/query/device-info":
             return self._out(200, ROKU_DEVICE_INFO.format(mode=type(self).mode))
         if self.path == "/query/apps":
@@ -1288,6 +1288,16 @@ class Emulators(_QtCase):
         self.assertTrue(self.pump(lambda: self.said), self.states)
         self.assertEqual(r.state, "denied")
         self.assertIn("Control by mobile apps: Enabled", self.said[0])
+
+    def test_roku_still_starting_up_may_be_tried_again(self):
+        h = self.emulate(8060, _Roku, mode="booting")
+        r = self.remotes["roku"]
+        tv = {"ip": "127.0.0.1", "kind": "roku", "name": "tv"}
+        r.connect_to(tv)
+        self.assertTrue(self.pump(lambda: r.state == "error"), self.states)     # not "denied": that waits for a person
+        h.mode = "enabled"
+        r.connect_to(tv)
+        self.assertTrue(self.pump(lambda: r.state == "ready"), self.states)
 
     # ---- Philips
 
