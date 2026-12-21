@@ -140,7 +140,10 @@ public extension AppState {
         guard isNetTVSelected else { return }
         if var line {
             // it answers on the network: not "off or on another network" (desktop f0575dd)
-            if line == NetTVText.noAnswer, let ip = selectedDevice?.ip, tvOnline[ip] == true { line = NetTVText.remoteOffNote }
+            if line == NetTVText.noAnswer, let ip = selectedDevice?.ip, tvOnline[ip] == true {
+                // an LG's remote is a WebSocket, which a VPN that took the home network carries away
+                line = selectedNetTV?.kind == .webos && vpnTakes(ip) ? TVFindText.vpnBlocks : NetTVText.remoteOffNote
+            }
             lastError = line
         } else if let e = lastError, Self.netTVLines.contains(e) {
             lastError = nil
@@ -149,6 +152,6 @@ public extension AppState {
 
     private static let netTVLines: Set<String> = Set([
         NetTVText.pressAllow, NetTVText.denied, NetTVText.noAnswer, NetTVText.remoteOffNote, NetTVText.refused, NetTVText.noText,
-        NetTVText.noApp, NetTVText.noApps, NetTVText.noLinks, NetTVText.noWake, NetTVText.noMAC, "Turning the TV on…",
+        NetTVText.noApp, NetTVText.noApps, NetTVText.noLinks, NetTVText.noWake, NetTVText.noMAC, "Turning the TV on…", TVFindText.vpnBlocks,
     ]).union(MediaTVText.all)                             // port: Kodi, DLNA, Fire TV
 }

@@ -198,6 +198,34 @@ struct DLNAProtoTests {
         #expect(DLNAProto.locations([a, b, b, c]) == ["http://192.0.2.40:2/dmr.xml", "http://192.0.2.40:1/basic.xml"])
     }
 
+    /// A renderer that counts its volume to 30: shown and set in percent, stepped by one of its own steps.
+    @Test func aRendererWithItsOwnVolumeScale() throws {
+        var r = try #require(DLNAProto.describe(Self.description, url: "http://192.0.2.40:49152/description.xml"))
+        let scpd = """
+        <scpd><serviceStateTable>
+        <stateVariable><name>Mute</name><dataType>boolean</dataType></stateVariable>
+        <stateVariable sendEvents="no"><name>Volume</name><dataType>ui2</dataType>
+        <allowedValueRange><minimum>0</minimum><maximum>30</maximum><step>1</step></allowedValueRange></stateVariable>
+        </serviceStateTable></scpd>
+        """
+        #expect(DLNAProto.volumeMax(scpd: scpd) == 30)
+        #expect(DLNAProto.volumeMax(scpd: "<scpd><stateVariable><name>Volume</name></stateVariable></scpd>") == nil)
+        #expect(DLNAProto.volumeMax(scpd: scpd.replacingOccurrences(of: "30", with: "0")) == nil)
+        let answer = "<u:GetVolumeResponse><CurrentVolume>15</CurrentVolume></u:GetVolumeResponse>"
+        #expect(DLNAProto.percent(answer, r) == 15 && r.volumeTop == 100, "100 unless it says otherwise")
+        r.volumeMax = 30
+        #expect(DLNAProto.percent(answer, r) == 50 && DLNAProto.rawVolume(answer, r) == 15)
+        #expect(DLNAProto.setVolume(r, 50).1.contains("<DesiredVolume>15</DesiredVolume>"))
+        #expect(DLNAProto.setVolume(r, 140).1.contains("<DesiredVolume>30</DesiredVolume>"))
+        #expect(DLNAProto.stepped(raw: 15, up: true, r) == 16 && DLNAProto.stepped(raw: 15, up: false, r) == 14)
+        #expect(DLNAProto.stepped(raw: 30, up: true, r) == 30 && DLNAProto.stepped(raw: 0, up: false, r) == 0)
+        r.volumeMax = nil
+        #expect(DLNAProto.stepped(raw: 15, up: true, r) == 17)
+        // a renderer kept by an earlier version has neither field
+        let old = try JSONDecoder().decode(DLNARenderer.self, from: Data(#"{"name":"A","maker":"","model":"","avt":"http://192.0.2.40/a","avtService":"s","rc":"","rcService":"","presentation":"","udn":"","location":""}"#.utf8))
+        #expect(old.volumeTop == 100)
+    }
+
     @Test func calls() throws {
         let r = try #require(DLNAProto.describe(Self.description, url: "http://192.0.2.40:49152/description.xml"))
         let play = DLNAProto.play(r)

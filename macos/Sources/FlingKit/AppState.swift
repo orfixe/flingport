@@ -89,6 +89,8 @@ public final class AppState: ObservableObject {
     var mainVolumeAsk = 0
     /// Port: the addresses the search under way put on the list (AppState+Finder).
     var addedByFind: Set<String> = []
+    /// Port: a VPN on this Mac has taken the traffic to this home address (TVReachability.tunnelled).
+    var vpnTakes: (String) -> Bool = { TVReachability.tunnelled($0) }
     /// Port: the chosen TV was removed by hand: no other is chosen by itself (DeviceMemory.choiceRemoved).
     var choiceRemoved = false
     var samsungLevelRead: Task<Void, Never>?

@@ -47,7 +47,7 @@ extension TVConnectionText {
         case dropped, reconnecting:
             return .reconnect
         case unreachable, timeout, generic, SamsungText.noAnswer, SamsungText.denied,
-             NetTVText.noAnswer, NetTVText.denied:
+             NetTVText.noAnswer, NetTVText.denied, TVFindText.vpnBlocks:
             return .retry
         default:
             return nil

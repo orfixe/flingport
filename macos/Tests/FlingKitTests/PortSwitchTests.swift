@@ -130,8 +130,12 @@ private final class Opened: @unchecked Sendable {
                       DeviceInfo(ip: "192.0.2.10", name: "Kitchen", model: "Demo")])
         state.devices = [bedroom]
         state.selectedDevice = bedroom
+        let ports = MemoryADBPortStore()
+        ports.setPort(5555, for: bedroom.ip)
+        state.adbPorts = ports
         await state.findTVs()
         #expect(state.selectedDevice?.ip == "192.0.2.20")
+        #expect(ports.port(for: "192.0.2.20") == 5555, "ADB finds it there without Connect")
         #expect(state.tvPaired)
         #expect(store.pairedHosts() == ["192.0.2.20"], "the TV at the old address isn't paired")
     }
