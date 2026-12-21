@@ -25,6 +25,7 @@ struct RemoteView: View {
     /// Port: TV fields closed here with Esc: they don't open the type field by themselves again.
     @State private var dismissedFields: Set<Int> = []      // TVTextFieldState.opening
     @ObservedObject private var capture = KeyCapture.shared
+    @State private var showKeyHelp = false                 // port: KeyboardHelp.swift
     @ObservedObject private var layoutStore = PanelLayoutStore.shared    // port: Settings → Panel
 
     var body: some View {
@@ -58,6 +59,7 @@ struct RemoteView: View {
         .onChange(of: state.tvTextField) { old, new in tvFieldChanged(from: old, to: new) }
         .onChange(of: state.panelIsOpen) { _, open in
             if open, let field = state.tvTextField { openForTV(field) }
+            if !open { showKeyHelp = false }
         }
         // Text typed for one TV must not be deleted from, or entered on, another.
         .onChange(of: state.tvPaired) { _, paired in
@@ -98,21 +100,35 @@ struct RemoteView: View {
     /// Port: under the remote's page, a switch that says what it switches: does the Mac's keyboard move
     /// the TV while the panel is open? Beside it, with which keys; off, that choice is dimmed.
     private var keyboardRow: some View {
+        VStack(spacing: 8) {
+            keyboardSwitch
+            if showKeyHelp { KeyboardHelp(scheme: capture.scheme, shown: state.panelIsOpen).transition(.opacity) }
+        }
+        .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 8)
+    }
+
+    private var keyboardSwitch: some View {
         HStack(spacing: 8) {
             Toggle(isOn: Binding(get: { capture.enabled },
                                  set: { v in animate(.easeInOut(duration: 0.12)) { capture.enabled = v } })) {
-                Text(tr("Control from the keyboard")).font(.system(size: 11.5))
+                Text(tr("Keyboard")).font(.system(size: 11.5))
                     .foregroundStyle(capture.enabled ? .primary : .secondary)
                     .lineLimit(1).minimumScaleFactor(0.8)
             }
             .toggleStyle(.switch).controlSize(.mini)
             .help(tr(capture.enabled ? "The Mac's keys go to the TV while this panel is open. Click to turn this off"
                                      : "Off: the keys stay with the Mac. Click to control the TV from the keyboard"))
+            Button { animate(.easeInOut(duration: 0.15)) { showKeyHelp.toggle() } } label: {
+                Image(systemName: showKeyHelp ? "questionmark.circle.fill" : "questionmark.circle").font(.system(size: 13))
+                    .foregroundStyle(showKeyHelp ? Color.accentColor : .secondary)
+                    .frame(width: 22, height: 22).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(tr("How the keyboard controls the TV")).accessibilityLabel(tr("How the keyboard controls the TV"))
             Spacer(minLength: 4)
             schemeSwitch.help(legendHelp)              // port: the key legend is the switch's tooltip
                 .disabled(!capture.enabled).opacity(capture.enabled ? 1 : 0.35)
         }
-        .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 8)
     }
 
     /// The page with `keyboardRow` is on the panel: no second switch in the header.

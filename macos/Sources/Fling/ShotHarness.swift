@@ -46,6 +46,18 @@ enum ShotHarness {
             save(PanelView(state: state, probesPermissions: false).fixedSize(), only, folder)
             exit(0)
         }
+        // FLING_SHOT_KEYS=1: only the film behind "?" (KeyboardHelp), 15 pictures a second
+        if ProcessInfo.processInfo.environment["FLING_SHOT_KEYS"] != nil {
+            for i in 0..<Int(KeyboardDemo.length * 15) {
+                let r = ImageRenderer(content: KeyboardHelp(scheme: .arrows, moment: Double(i) / 15).frame(width: 290).padding(8)
+                    .background(Color(white: dark ? 0.16 : 0.95)).environment(\.colorScheme, dark ? .dark : .light))
+                r.scale = 2
+                guard let img = r.cgImage else { exit(1) }
+                try? NSBitmapImageRep(cgImage: img).representation(using: .png, properties: [:])?
+                    .write(to: URL(fileURLWithPath: folder).appendingPathComponent(String(format: "keys-%03d.png", i)))
+            }
+            exit(0)
+        }
         save(PanelView(state: state, probesPermissions: false).fixedSize(),
              "mac-panel-\(suffix)", folder)
         save(ShortcutsSettings().formStyle(.grouped).frame(width: 560, height: 620),
