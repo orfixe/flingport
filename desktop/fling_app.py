@@ -9672,8 +9672,8 @@ class Panel(QWidget):
         self.kb_box = padded(self.kb_row, 10, 2, 10, 4)
         self.kb_box.hide()
         v.addWidget(self.kb_box)
-        # the compact view: Back, Home and Power in one row, and the same keyboard switch as the
-        # full view has under its arrows (the arrows themselves are the keyboard's there)
+        # the compact view: Back, Home and Power in one row. No keyboard switch and no strip
+        # there: the keyboard goes on as the full view's switch left it
         self.c_keys = QWidget()
         ck = QVBoxLayout(self.c_keys); ck.setContentsMargins(14, 8, 14, 0); ck.setSpacing(4)
         ckr = QHBoxLayout(); ckr.setSpacing(8)
@@ -9683,9 +9683,6 @@ class Panel(QWidget):
         self.c_power.setToolTip("Питание")
         ckr.addWidget(c_back); ckr.addWidget(c_home); ckr.addStretch(1); ckr.addWidget(self.c_power)
         ck.addLayout(ckr)
-        self.kb_switch_c = KeyboardRow(self._kb_capture(), lambda on: self._set_kb_mode("all" if on else "off"),
-                                       margins=(0, 4, 0, 0))
-        ck.addWidget(self.kb_switch_c)
         self.c_keys.hide()
         v.addWidget(self.c_keys)
         # the key guide and the ways out (F1, the menu, or a few keys in a row that do nothing)
@@ -10318,9 +10315,8 @@ class Panel(QWidget):
             mode = "all" if mode else "off"
         capture = mode != "off"
         self.kb_switch.set_on(capture)
-        self.kb_switch_c.set_on(capture)
-        # a switch says it; the strip only where neither is
-        on = on and not self.kb_switch.isVisibleTo(self) and not self.kb_switch_c.isVisibleTo(self)
+        # the switch says it; the strip only where it isn't, and never in the compact view
+        on = on and not self.kb_switch.isVisibleTo(self) and not self.state.conf.get("compact")
         text = self._KB_TEXT[mode]
         if getattr(self, "_kb_hint_until", 0) > time.time():
             text = None                              # a "that key does nothing" hint is showing
@@ -10360,8 +10356,7 @@ class Panel(QWidget):
         note = tr("«%s» не управляет ТВ · F1 — справка") % P.key_name(vk)
         self.kb_strip.setText(note)
         self.kb_switch.say(note)
-        self.kb_switch_c.say(note)
-        QTimer.singleShot(3600, lambda: (setattr(self, "_kb_hint_until", 0), self.kb_switch.say(), self.kb_switch_c.say(),
+        QTimer.singleShot(3600, lambda: (setattr(self, "_kb_hint_until", 0), self.kb_switch.say(),
                                          self._update_keyhook()))
 
     def _kb_help(self, show: bool):
