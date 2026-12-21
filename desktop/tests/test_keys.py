@@ -457,12 +457,29 @@ class Remote(Temp):
         self.Lib.refuse = True
         with mock.patch.object(F.asyncio, "sleep", new=_no_sleep), self.assertRaises(Exception):
             self.atv._go(self.atv._connect(IP1), IP1).result(10)
+        time.sleep(0.2)
+        self.assertTrue(self.atv.paired(IP1))       # dropped handshakes alone are not a "no"
+        with mock.patch.object(F.asyncio, "sleep", new=_no_sleep), self.assertRaises(Exception):
+            self.atv._auth_fail.clear()
+            self.atv._distrusted[IP1] = True        # clear rejections for over a minute
+            self.atv._go(self.atv._connect(IP1), IP1).result(10)
         for _ in range(100):
             if not self.atv.paired(IP1):
                 break
             time.sleep(0.02)
         self.assertTrue(self.atv.forgotten(IP1))
         self.assertEqual(self.vault.secret("atv", IP1)["cert"], ATV1["cert"])
+
+    def test_forgotten_only_after_a_minute_of_clear_rejections(self):
+        no = Exception("Need to pair")
+        no.__cause__ = OSError("[SSL: SSLV3_ALERT_CERTIFICATE_UNKNOWN] sslv3 alert certificate unknown")
+        with mock.patch.object(F.time, "monotonic") as clock:
+            for at, gone in ((1000, False), (1002, False), (1006, False), (1062, True)):
+                clock.return_value = at
+                self.atv._rejected(IP1, no)
+                self.assertEqual(bool(self.atv._distrusted.get(IP1)), gone, at)
+            self.atv._rejected(IP2, Exception("connection reset"))
+        self.assertNotIn(IP2, self.atv._rejections)
 
     def pair(self, ip):
         said = []

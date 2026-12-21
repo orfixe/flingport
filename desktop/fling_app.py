@@ -835,6 +835,9 @@ class ATV(QObject):
         self._pairing_with = None     # the certificate the running pairing uses (fling_keys)
         self._retrying = None         # host whose connect is waiting between retries
         self._auth_fail = {}          # host -> monotonic time the TV last refused this PC
+        self._rejections = {}      # host → (first, count, last) clear "no"s to this PC's certificate
+        self._distrusted = {}      # host → True: they went on for over a minute
+        self._again = None         # the planned quiet connect (_later)
         # typing (all on self.loop): the TV's field as it reports it, and the text wanted in it
         self._fld = None              # {"password"}: a text field is open on the TV
         self._last = None             # (field, text) whose keyboard was closed: it may be shown again
@@ -936,6 +939,43 @@ class ATV(QObject):
         """The TV didn't answer (off, asleep, a lost packet), as opposed to refusing this PC."""
         return type(e).__name__ in ("CannotConnect", "ConnectionClosed") or isinstance(e, (asyncio.TimeoutError, OSError))
 
+    @staticmethod
+    def rejection(e) -> bool:
+        """A TLS alert that names this PC's certificate: the TV says no to it (not a hiccup)."""
+        while e is not None:
+            said = str(e).lower().replace("_", " ")
+            if "bad certificate" in said or "certificate unknown" in said:
+                return True
+            e = e.__cause__ or e.__context__
+        return False
+
+    def _rejected(self, host, e):
+        """Counts clear rejections. The TV has forgotten this PC once there were three or more
+        over more than a minute, the same rule as on Android (Atv.rejectedLong)."""
+        if not self.rejection(e):
+            return
+        now = time.monotonic()
+        first, n, last = self._rejections.get(host, (now, 0, now))
+        if now - last > 300:                       # an old streak: start over
+            first, n = now, 0
+        self._rejections[host] = (first, n + 1, now)
+        if n + 1 >= 3 and now - first > 60:
+            self._distrusted[host] = True
+            self._rejections.pop(host, None)
+
+    def _later(self, host, wait):
+        """One quiet connect after `wait` seconds, if that TV is still the chosen one."""
+        def go():
+            self._again = None
+            if not self._left(host) and not self.connected and not P.UPDATING:
+                self.connect(host)
+
+        def plan():
+            if self._again is not None:
+                self._again.cancel()
+            self._again = self.loop.call_later(wait, go)
+        self.loop.call_soon_threadsafe(plan)
+
     def _go(self, coro, host=None, quiet=False):
         """`host`: the TV the work is for. Not self.host: by the time it fails, the next TV's
         connect may have begun, and that one lost its pairing mark for the last one's refusal.
@@ -954,6 +994,15 @@ class ATV(QObject):
                 return
             if e:
                 if type(e).__name__ == "InvalidAuth" and host:
+                    if self.paired(host) and not self._distrusted.pop(host, False):
+                        # a TLS hiccup (the TV restarts its remote service), not a "no" to this
+                        # PC: the pairing stays, and it is tried again by itself
+                        self._later(host, AUTH_FAIL_MEMORY + 1)
+                        if quiet:
+                            print(f"remote: {host} dropped the handshake, trying again later", flush=True)
+                        else:
+                            self._tell("error", host, self.RECONNECTING)
+                        return
                     KV.VAULT.set_paired(host, False)
                     self._tell("pairing", host, "idle", "")      # the panel now shows "Pair"
                 self._tell("error", host or self.host, self.message(e))
@@ -1103,6 +1152,8 @@ class ATV(QObject):
                     self.connected = False
                     if not alive():
                         drop()
+                    if type(e).__name__ == "InvalidAuth":
+                        self._rejected(host, e)
                     if type(e).__name__ != "InvalidAuth" or attempt == len(waits):
                         if type(e).__name__ == "InvalidAuth":
                             self._auth_fail[host] = time.monotonic()
@@ -1130,7 +1181,10 @@ class ATV(QObject):
             KV.VAULT.put("atv", {**atv, "paired": True}, host)     # … and which TV it is, for its next address
             self._auth_fail.pop(host, None)
             self.connected = True
-            remote.keep_reconnecting()
+            self._rejections.pop(host, None)
+            self._distrusted.pop(host, None)
+            # the library's own loop ends for good at the first TLS error: from there on, ours
+            remote.keep_reconnecting(lambda: remote is self.remote and self._later(host, 2))
             self._tell("power", host, remote.is_on)
             self._tell("app", host, remote.current_app)
             if remote.volume_info:
