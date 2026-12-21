@@ -99,7 +99,7 @@ struct RemoteView: View {
             .map { tr($0) }.joined(separator: "\n")
     }
 
-    /// Port: under the remote's page, a switch that says what it switches: does the Mac's keyboard move
+    /// Port: under the remote's page, a switch beside the keys it switches: does the Mac's keyboard move
     /// the TV while the panel is open? Beside it, with which keys; off, that choice is dimmed.
     private var keyboardRow: some View {
         VStack(spacing: 8) {
@@ -113,27 +113,28 @@ struct RemoteView: View {
         .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 8)
     }
 
+    /// The switch, the keys it switches and "?" in one group: no word needed (VoiceOver hears one).
     private var keyboardSwitch: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: 10) {
             Toggle(isOn: Binding(get: { capture.enabled },
                                  set: { v in animate(.easeInOut(duration: 0.12)) { capture.enabled = v } })) {
-                Text(tr("Keyboard")).font(.system(size: 11)).foregroundStyle(.secondary)
-                    .lineLimit(1).minimumScaleFactor(0.8)
+                Text(tr("Keyboard"))
             }
+            .labelsHidden()
             .toggleStyle(.switch).controlSize(.mini)
             .help(tr(capture.enabled ? "The Mac's keys go to the TV while this panel is open. Click to turn this off"
                                      : "Off: the keys stay with the Mac. Click to control the TV from the keyboard"))
+            schemeSwitch.help(legendHelp)              // port: the key legend is the switch's tooltip
+                .disabled(!capture.enabled).opacity(capture.enabled ? 1 : 0.35)
             Button { animate(.easeInOut(duration: 0.15)) { showKeyHelp.toggle() } } label: {
-                Image(systemName: showKeyHelp ? "questionmark.circle.fill" : "questionmark.circle").font(.system(size: 12))
+                Image(systemName: showKeyHelp ? "questionmark.circle.fill" : "questionmark.circle").font(.system(size: 13))
                     .foregroundStyle(showKeyHelp ? Color.accentColor : .secondary)
-                    .frame(width: 20, height: 20).contentShape(Rectangle())
+                    .frame(width: 22, height: 22).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help(tr("How the keyboard controls the TV")).accessibilityLabel(tr("How the keyboard controls the TV"))
-            Spacer(minLength: 4)
-            schemeSwitch.help(legendHelp)              // port: the key legend is the switch's tooltip
-                .disabled(!capture.enabled).opacity(capture.enabled ? 1 : 0.35)
         }
+        .frame(maxWidth: .infinity)
     }
 
     /// The page with `keyboardRow` is on the panel: no second switch in the header.

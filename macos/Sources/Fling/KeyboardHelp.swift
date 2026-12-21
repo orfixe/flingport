@@ -4,7 +4,7 @@
 import FlingKit
 import SwiftUI
 
-/// Port: behind "?" beside the Keyboard switch: a key of the Mac goes down, rises to the TV, and the TV
+/// Port: behind "?" beside the keyboard switch: a key of the Mac goes down, rises to the TV, and the TV
 /// answers. One step after the other; a click on a step shows it. With motion off: still pictures.
 struct KeyboardHelp: View {
     let scheme: KeyScheme
