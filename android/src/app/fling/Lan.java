@@ -125,6 +125,17 @@ final class Lan {
         return false;
     }
 
+    /** The address is a neighbour in the network of the VPN that is on (LanRule.neighbour). */
+    static boolean neighbour(String host) {
+        try {
+            byte[] ip = InetAddress.getByName(host).getAddress();
+            List<LanRule.Net> lan = new ArrayList<>(), vpn = new ArrayList<>();
+            for (Network n : nets(false)) lan.addAll(addresses(n));
+            for (Network n : nets(true)) vpn.addAll(addresses(n));
+            return LanRule.neighbour(ip, vpn, lan);
+        } catch (Exception e) { return false; }
+    }
+
     /** Nothing on the way can answer for this address: a connect alone proves the device is there. */
     static boolean sure(String host) {
         try {

@@ -35,6 +35,7 @@ from PyQt6.QtGui import QColor, QDesktopServices, QFont, QGuiApplication
 from PyQt6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy,
                              QVBoxLayout, QWidget)
 
+import fling_gateway as GW
 import fling_platform as P
 
 F = None          # fling_app, set by fling_app right after the import
@@ -112,6 +113,8 @@ PHRASES = [
     ("нет связи", "no connection"),
     ("Tailscale: проверяю связь с ТВ…", "Tailscale: checking the connection to the TV…"),
     ("Tailscale: прямое соединение с ТВ.", "Tailscale: a direct connection to the TV."),
+    ("Попробуйте ZeroTier или NetBird: «Настройки → Удалённый доступ».",
+     "Try ZeroTier or NetBird: Settings → Remote access."),
     ("Tailscale: через ретранслятор {relay} — задержка выше, чем напрямую.",
      "Tailscale: through the {relay} relay, so the delay is higher than with a direct connection."),
     ("ТВ не отвечает через Tailscale. Flingport переподключится, когда связь восстановится.",
@@ -157,19 +160,31 @@ def is_tailnet_ip(ip: str) -> bool:
 
 
 def is_tailscale(d: dict | None) -> bool:
-    """A TV reached over the tailnet: added that way, or simply sitting on a 100.64/10 address."""
-    return bool(d) and (d.get("via") == "tailscale" or is_tailnet_ip(d.get("ip", "")))
+    """A TV reached over a private network (Tailscale, ZeroTier, NetBird): added that way, or simply
+    sitting on a 100.64/10 address."""
+    return bool(d) and (d.get("via") in GW.NETWORKS or is_tailnet_ip(d.get("ip", "")))
+
+
+def net_name(d: dict | None) -> str:
+    """That network's name."""
+    return GW.NETWORKS.get((d or {}).get("via"), GW.NETWORKS["tailscale"])[0]
+
+
+def network(ip: str) -> str:
+    """The private network an address belongs to now ("zerotier"…), or ""."""
+    import fling_nettv as NT
+    return GW.network_for(ip, NT.cards()) or ("tailscale" if is_tailnet_ip(ip) else "")
 
 
 _HOST_RX = re.compile(r"[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*\.?")
 
 
 def wants(text: str) -> bool:
-    """Should the TV chooser hand this address to Tailscale? A tailnet IP or a host name
+    """Should the TV chooser hand this address to a private network? Its IP or a host name
     (MagicDNS: `tv` or `tv.tailnet.ts.net`); a plain LAN IP keeps the usual path."""
     t = (text or "").strip().lower()
     if _ipv4(t):
-        return is_tailnet_ip(t)
+        return bool(network(t))
     return bool(t) and not t[0].isdigit() and bool(_HOST_RX.fullmatch(t))
 
 
@@ -276,11 +291,11 @@ def tailnet(cli: str | None = None) -> dict:
 _PING_RX = re.compile(r"pong from .*? via (.+?) in ([\d.]+)\s*ms")
 
 
-def ping(ip: str, cli: str | None = None) -> dict | None:
+def ping(ip: str, cli: str | None = None, tailscale: bool = True) -> dict | None:
     """One round trip to a tailnet address: {"ms", "direct", "relay"} or None.
     `tailscale ping` (read-only; the disco ping also works where ACLs drop ICMP)
     tells a direct path from a relayed (DERP) one; without the CLI an ICMP ping."""
-    cli = cli or find_cli()
+    cli = (cli or find_cli()) if tailscale else None
     if cli:
         try:
             r = P.run([cli, "ping", "-c", "1", "--timeout", "3s", ip], capture_output=True, text=True,
@@ -311,15 +326,15 @@ def _port_open(ip: str, port: int, timeout: float = 2.5) -> bool:
         c.close()
 
 
-def probe_tv(ip: str, name: str | None = None) -> dict:
+def probe_tv(ip: str, name: str | None = None, via: str = "tailscale") -> dict:
     """What a tailnet address offers. Any of Cast / remote / ADB answering is enough: the
     remote and ADB connect by address, and Cast may or may not listen on the tailnet.
     Raises RuntimeError (already translated) when nothing answers. Blocking."""
     with ThreadPoolExecutor(len(TV_PORTS)) as ex:
         res = dict(zip(TV_PORTS, ex.map(lambda p: _port_open(ip, p), TV_PORTS)))
     if not any(res.values()):
-        raise RuntimeError(_tr("По адресу {ip} не отвечают ни Cast, ни пульт, ни ADB. "
-                               "Включён ли Tailscale на ТВ?").replace("{ip}", ip))
+        raise RuntimeError(GW.net_text("По адресу {ip} не отвечают ни Cast, ни пульт, ни ADB. "
+                                       "Включён ли Tailscale на ТВ?", via).replace("{ip}", ip))
     title = name or ip
     if res[8009]:
         try:   # the TV's own name from its DIAL device description
@@ -331,7 +346,7 @@ def probe_tv(ip: str, name: str | None = None) -> dict:
                 title = m[1].strip()
         except Exception:
             pass
-    return {"ip": ip, "name": title, "model": "", "manual": True, "via": "tailscale",
+    return {"ip": ip, "name": title, "model": "", "manual": True, "via": via,
             "cast": bool(res[8009])}
 
 
@@ -366,14 +381,15 @@ def add(state, text: str, name: str | None = None, on_ip=None):
         if on_ip:
             on_ip(ip)
         # a host name may point into the LAN too: then it's an ordinary TV added by IP
-        state.add_device_ip(ip, via="tailscale" if is_tailnet_ip(ip) else None, name=name or host)
+        state.add_device_ip(ip, via=network(ip) or None, name=name or host)
     state.bg(work, done)
 
 
 def cast_blocked(d: dict | None) -> str | None:
     """The error to show instead of casting to a tailnet TV whose Cast port didn't answer."""
     if is_tailscale(d) and d.get("cast") is False:
-        return ("Порт Cast на ТВ не отвечает через Tailscale, трансляция недоступна. Пульт, приложения и ADB работают.")
+        return GW.net_text("Порт Cast на ТВ не отвечает через Tailscale, трансляция недоступна. "
+                           "Пульт, приложения и ADB работают.", d.get("via"))
     return None
 
 
@@ -440,6 +456,7 @@ class KeepAlive(QObject):
         super().__init__()
         self.state = state
         self.ip = None
+        self.via = "tailscale"      # the network it is reached through (GW.NETWORKS)
         self.result = None          # last ping: {"ms", "direct", "relay"} | None
         self.online = None          # None: not checked yet
         self.misses = 0
@@ -455,6 +472,7 @@ class KeepAlive(QObject):
         s = self.state
         d = s.device
         ip = d["ip"] if is_tailscale(d) else None
+        self.via = (d or {}).get("via") or "tailscale"
         if ip != self.ip:
             self.ip, self.result, self.online, self.misses, self.adb_used = ip, None, None, 0, False
             self.timer.stop()
@@ -474,12 +492,12 @@ class KeepAlive(QObject):
             self.timer.start(1000)
             return
         self.busy = True
-        adb_used = self.adb_used
+        adb_used, via = self.adb_used, self.via
 
         def work():
             if self.cli is None:
                 self.cli = find_cli() or ""
-            r = ping(ip, self.cli or None)
+            r = ping(ip, self.cli or None, tailscale=via == "tailscale")
             adb = None
             if r and adb_used and P.adb_available():
                 adb = self._keep_adb(ip)
@@ -529,7 +547,7 @@ class KeepAlive(QObject):
     def footer_text(self) -> str:
         if not self.ip:
             return ""
-        t = _tr("через Tailscale")
+        t = GW.net_text("через Tailscale", self.via)
         if self.online is False:
             return t + " · " + _tr("нет связи")
         if self.result and self.result.get("ms") is not None:
@@ -541,13 +559,15 @@ class KeepAlive(QObject):
         if not self.ip:
             return ""
         if self.online is False:
-            return _tr("ТВ не отвечает через Tailscale. Flingport переподключится, когда связь восстановится.")
+            return GW.net_text("ТВ не отвечает через Tailscale. Flingport переподключится, когда связь восстановится.", self.via)
         r = self.result
         if not r:
-            return _tr("Tailscale: проверяю связь с ТВ…")
+            return GW.net_text("Tailscale: проверяю связь с ТВ…", self.via)
         if r.get("relay"):
             return _tr("Tailscale: через ретранслятор {relay} — задержка выше, чем напрямую.").replace(
-                "{relay}", r["relay"].upper())
+                "{relay}", r["relay"].upper()) + " " + _tr("Попробуйте ZeroTier или NetBird: «Настройки → Удалённый доступ».")
+        if self.via != "tailscale":                 # they don't say which way it goes
+            return self.footer_text()
         return _tr("Tailscale: прямое соединение с ТВ.")
 
 

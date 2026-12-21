@@ -126,7 +126,7 @@ final class DevicePicker {
     private final Map<String, String> adbName = new HashMap<>();   // ADB device → what it is called
     private final Map<String, AdbWho> adbWho = new HashMap<>();    // host → what it said about itself (it knows this phone)
     private List<Tv> tvs = new ArrayList<>();
-    private boolean tailscale;                                     // the app is installed
+    private Tailnet.Net away;                                      // the network app on this phone, or null
     private volatile int reads;
     private boolean closed, touched;                               // a finger is on the list
 
@@ -406,13 +406,13 @@ final class DevicePicker {
         final List<Discovery.Device> all = new ArrayList<>(host.devices());
         reader.execute(() -> {
             if (mine != reads) return;                           // a newer list is on its way
-            final boolean ts = Tailnet.installed(a);
+            final Tailnet.Net ts = Tailnet.installed(a);
             final List<Tv> out = new ArrayList<>();
             for (Discovery.Device d : all) out.add(tv(d));
             main.post(() -> {
                 if (closed || mine != reads) return;
                 tvs = out;
-                tailscale = ts;
+                away = ts;
                 for (Tv t : out) if (!t.ir) finder.look(t.d.host, t.ports, t.tail());
                 draw();
             });
@@ -506,9 +506,9 @@ final class DevicePicker {
         adbBox.setVisibility(adb.isEmpty() ? View.GONE : View.VISIBLE);
         addRow.setVisibility(adding ? View.VISIBLE : View.GONE);
         more.setVisibility(adding ? View.VISIBLE : View.GONE);
-        boolean on = tailscale && Lan.tailscale();
-        tail.title.setText(L.t(!tailscale ? "Tailscale не установлен" : on ? "Tailscale включён" : "Tailscale выключен"));
-        tail.trailing.setText(L.t(tailscale ? "Открыть" : "Установить"));
+        tail.title.setText(away == null ? L.t("Вне дома") : away != Tailnet.Net.TAILSCALE ? away.title
+                : L.t(Lan.tailscale() ? "Tailscale включён" : "Tailscale выключен"));
+        tail.trailing.setText(L.t(away != null ? "Открыть" : "Установить"));
 
         boolean busy = finder.searching(), none = !busy && found.isEmpty();
         spin.setVisibility(busy || checking ? View.VISIBLE : View.GONE);
@@ -558,7 +558,7 @@ final class DevicePicker {
         TvFinder.Probe p = finder.probe(d.host);
         Set<Integer> on = p == null ? new HashSet<>() : p.ports;
         r.dot = p == null ? 0 : p.any() ? 1 : -1;
-        r.type = t.tail() ? "Tailscale" : t.own != null ? t.own : !model.isEmpty() ? model
+        r.type = t.tail() ? Tailnet.name(d.host) : t.own != null ? t.own : !model.isEmpty() ? model
                 : t.paired || on.contains(6466) ? "Android TV" : on.contains(8009) ? "Cast" : on.contains(5555) ? "ADB" : "";
         // what answers: Cast · remote · ADB. The protocols by their real names: the TV's own
         // (Samsung Remote, LG webOS) — ✓ once the TV has allowed this phone
@@ -568,7 +568,7 @@ final class DevicePicker {
         else if (t.paired) tags.add(L.t("Пульт") + " ✓");
         else if (on.contains(6466)) tags.add(L.t("Пульт"));
         if (on.contains(5555)) tags.add("ADB");
-        if (t.tail()) tags.add(r.dot > 0 ? "Tailscale · " + p.ms + " " + L.t("мс") : "Tailscale");
+        if (t.tail()) tags.add(Tailnet.name(d.host) + (r.dot > 0 ? " · " + p.ms + " " + L.t("мс") : ""));
         r.more = d.host + (model.isEmpty() ? "" : " · " + model) + (tags.isEmpty() ? "" : "\n" + String.join(" · ", tags));
         return r;
     }
