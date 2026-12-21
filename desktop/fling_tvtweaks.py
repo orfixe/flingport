@@ -1150,8 +1150,7 @@ def _make_window_class():
             F, T = _F, _F.T
             b = QPushButton(); b.setText(_tr(text))
             b.setFixedHeight(F.BTN_H); b.setFont(F.font(12, QFont.Weight.DemiBold))
-            b.setIcon(F.line_icon(icon, 14, QColor_white() if danger else T.fg_a(0.8)))
-            b.setIconSize(QSize(14, 14))
+            F.lead_icon(b, F.line_icon(icon, 14, QColor_white() if danger else T.fg_a(0.8)), 14)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             if danger:
                 b.setStyleSheet(f"QPushButton{{border:none;border-radius:{F.BTN_R}px;padding:0 16px;"

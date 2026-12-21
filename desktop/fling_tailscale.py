@@ -599,7 +599,7 @@ def _link(text: str, on) -> QPushButton:
     b.setFont(F.font(11.5))
     b.setCursor(Qt.CursorShape.PointingHandCursor)
     b.setFixedHeight(22)
-    b.setStyleSheet(f"QPushButton{{border:none;padding:0 2px;text-align:left;background:transparent;"
+    b.setStyleSheet(f"QPushButton{{border:none;padding:0 2px 0 0;text-align:left;background:transparent;"
                     f"color:{_css(T.accent)}}}QPushButton:hover{{text-decoration:underline}}")
     if isinstance(on, str):
         b.setToolTip(on)
