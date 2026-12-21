@@ -11,7 +11,7 @@ live in the [root README](../README.md).
 | [Make your own widget](widgets-guide.md) · [RU](widgets-guide.ru.md) | A card for the second window, step by step: the first module, trying it in a browser, the TV, the internet, the look, sharing |
 | [Optimise TV](tv-cleanup.md) · [RU](tv-cleanup.ru.md) | Switching off the maker's ad / telemetry preinstalls on Android TV, reversibly; the sources |
 | [Architecture](architecture.md) | Desktop app, extension bridge, Android app, where now-playing comes from |
-| [Protocols](protocols.md) | Cast v2, Android TV Remote v2, ADB over TCP, YouTube Lounge, Bluetooth LE HID |
+| [Protocols](protocols.md) | Cast v2, Android TV Remote v2, ADB over TCP, YouTube Lounge, Bluetooth LE HID; how each app talks to each kind of TV: [Windows and Linux](protocols-desktop.md), [Android](protocols-android.md), [macOS](protocols-mac.md) |
 | [Development](development.md) | Building, checking, testing on a real TV, translations, releases |
 | [Packages](packages.md) | winget, Homebrew tap, F-Droid / IzzyOnDroid, browser stores: what is prepared and how a maintainer submits it |
 | [Packaging licences](packaging-licenses.md) | What each build bundles, under which licence, and what that allows for each package format |
