@@ -58,7 +58,7 @@ PHRASES = [
     ("Оформление", "Appearance"), ("Основные", "General"), ("Пульт", "Remote"),
     ("Трансляция", "Casting"), ("О программе", "About"),
     ("Климат", "Climate"), ("Настроить климат…", "Set up climate…"),
-    ("Home Assistant → виджет «Климат»", "Home Assistant → Climate widget"),
+    ("Температура из Home Assistant в виджете", "Home Assistant's temperature in a widget"),
     # Appearance
     ("Тема", "Theme"), ("Тёмные", "Dark"), ("Светлые", "Light"), ("Как в системе", "Match system"),
     ("Меняется вместе с системой", "Follows the system"),
@@ -83,12 +83,12 @@ PHRASES = [
     # General
     ("Язык", "Language"),
     ("Нужен перезапуск", "Restarts Flingport"),
-    ("Значок в трее · Win+Shift+C", "Tray icon · Win+Shift+C"), ("Значок в трее", "Tray icon"),
-    ("Компактная панель", "Compact panel"),
+    ("Значок в трее", "Icon in the tray"),
+    ("Компактный вид", "Compact view"),
     ("Уведомлять о связи", "Notify about the connection"),
     ("ТВ пропал или вернулся", "TV lost or back"),
     ("Отправка вкладок браузера", "Casting browser tabs"),
-    ("Кнопка в панели и подсказка про расширение", "Panel button and the extension hint"),
+    ("Кнопка «Отправить эту вкладку» в панели", "The “Cast this tab” button in the panel"),
     ("Сборка ", "Build "), ("из исходников", "from source"), ("есть несохранённые изменения", "uncommitted changes"),
     ("Пройти знакомство снова", "Take the tour again"),
     ("Только то, что играет, громкость и выбор ТВ.", "Only what's playing, the volume and the TV switcher."),
@@ -97,16 +97,16 @@ PHRASES = [
     ("ТВ не выбран", "No TV selected"),
     ("пульт связан", "remote paired"), ("пульт не связан", "remote not paired"),
     ("ADB подключён", "ADB connected"),
-    ("Клавиатура как пульт", "Keyboard as the remote"),
-    ("Fling Agent не установлен: «Установить» в панели, под приложениями",
-     "Fling Agent isn't installed: “Install” in the panel, under the apps"),
+    ("Управлять с клавиатуры", "Control from the keyboard"),
+    ("Fling Agent не установлен",
+     "Fling Agent isn't installed"),
     ("Fling Agent: проверяю…", "Fling Agent: checking…"),
     ("проверка по ADB", "ADB check"),
     (" (вернул настройки сна)", " (put the sleep settings back)"),
     ("мало места", "low storage"), ("мало памяти", "low memory"), ("перегрев", "overheating"),
     ("слабый Wi‑Fi", "weak Wi‑Fi"), ("отладка выключена", "debugging off"),
-    ("При открытой панели: стрелки, Enter, Пробел, Backspace, Home, +/−. Esc — закрыть",
-     "Panel open: arrows, Enter, Space, Backspace, Home, +/−. Esc closes"),
+    ("Пока панель открыта. Список клавиш — F1",
+     "While the panel is open. F1 lists the keys"),
     ("ADB-консоль…", "ADB console…"),
     # Casting
     ("Отправить вкладку", "Cast the tab"),
@@ -135,14 +135,14 @@ PHRASES = [
     ("Проверить обновления", "Check for updates"), ("Проверяю…", "Checking…"),
     ("У вас последняя версия.", "You have the latest version."),
     ("Доступна версия ", "Version available: "), ("Скачать", "Download"),
-    ("Репозиторий пока закрыт, автопроверка недоступна. Проверьте «Выпуски» на GitHub.",
-     "The repository is private for now; automatic checks are unavailable. See “Releases” on GitHub."),
-    ("Не удалось связаться с GitHub.", "Couldn't reach GitHub."),
+    ("Проверить не удалось. Откройте «Выпуски» ниже.",
+     "Couldn't check. Open “Releases” below."),
+    ("Нет связи с GitHub. Попробуйте позже.", "GitHub can't be reached. Try again later."),
     ("Анимации", "Animations"), ("Всегда", "Always"), ("Выключены", "Off"),
-    ("Анимации выключены переменной окружения FLING_NO_MOTION.",
-     "Animations are switched off by the FLING_NO_MOTION environment variable."),
+    ("Выключены переменной FLING_NO_MOTION",
+     "Turned off by the FLING_NO_MOTION variable"),
     ("Кроме открытия окон — оно как в системе", "Except window open/close, which follows the system"),
-    ("Сейчас в системе анимации включены.", "Animations are on in the system now."),
+    ("В системе сейчас включены", "On in the system now"),
     ("В системе сейчас выключены", "Off in the system now"),
     ("Скопировать сведения", "Copy details"), ("Скопировано", "Copied"),
     ("Версии для отчёта о проблеме", "Versions for a bug report"),
@@ -565,7 +565,7 @@ def agent_line(state, ip: str) -> str:
         if not state.adb_ok():
             return ""
         import fling_tvicons as TI
-        return F.tr("Fling Agent не установлен: «Установить» в панели, под приложениями") if not TI.allowed(state.conf)             else F.tr("Fling Agent: проверяю…")
+        return F.tr("Fling Agent не установлен") if not TI.allowed(state.conf)             else F.tr("Fling Agent: проверяю…")
     probs = [(c, d) for c, d in res["problems"] if c not in AG.FIXABLE]
     name = "Fling Agent" if res.get("source") == "app" else F.tr("проверка по ADB")
     if not probs:
@@ -1200,13 +1200,13 @@ class SettingsWindow(QWidget):
     def _motion_text(self):
         m = F.MO.mode()
         if F.MO.forced_off():
-            s = "Анимации выключены переменной окружения FLING_NO_MOTION."
+            s = "Выключены переменной FLING_NO_MOTION"
         elif m == "off":
             s = ""                                         # nothing to add
         elif m == "on":
             s = "Кроме открытия окон — оно как в системе"
         elif F.MO.system():
-            s = "Сейчас в системе анимации включены."
+            s = "В системе сейчас включены"
         else:
             s = "В системе сейчас выключены"
         s = F.tr(s)
@@ -1444,24 +1444,24 @@ class SettingsWindow(QWidget):
         box, lay = card()
         self.t_login = toggle_row(
             "Запускать при входе",
-            "Значок в трее · Win+Shift+C" if sys.platform == "win32" else "Значок в трее",
+            "Значок в трее",
             F.login_enabled(), lambda on: on != F.login_enabled() and F.toggle_login())
         lay.addWidget(self.t_login)
         lay.addWidget(self._hr())
         lay.addWidget(toggle_row("Уведомлять о связи", "ТВ пропал или вернулся",
                                  bool(self.state.conf.get("notify_tv", True)), self._set_notify_tv))
         lay.addWidget(self._hr())
-        lay.addWidget(toggle_row("Компактная панель", "Только то, что играет, громкость и выбор ТВ.",
+        lay.addWidget(toggle_row("Компактный вид", "Только то, что играет, громкость и выбор ТВ.",
                                  bool(self.state.conf.get("compact")), self._set_compact))
         lay.addWidget(self._hr())
         lay.addWidget(toggle_row("Отправка вкладок браузера",
-                                 "Кнопка в панели и подсказка про расширение",
+                                 "Кнопка «Отправить эту вкладку» в панели",
                                  not self.state.conf.get("hide_tabs"), self._set_tabs))
         v.addWidget(box)
 
         box, lay = card()
         lay.addWidget(F.label("Климат", 12.5, weight=QFont.Weight.DemiBold))
-        lay.addWidget(note("Home Assistant → виджет «Климат»"))
+        lay.addWidget(note("Температура из Home Assistant в виджете"))
         row = QHBoxLayout()
         row.addWidget(button("Настроить климат…", self._open_climate))
         row.addStretch(1)
@@ -1520,8 +1520,8 @@ class SettingsWindow(QWidget):
 
         box, lay = card()
         lay.addWidget(toggle_row(
-            "Клавиатура как пульт",
-            "При открытой панели: стрелки, Enter, Пробел, Backspace, Home, +/−. Esc — закрыть",
+            "Управлять с клавиатуры",
+            "Пока панель открыта. Список клавиш — F1",
             self._kb_on(), self._set_kb))
         lay.addWidget(toggle_row(                     # fling_keepawake: the box stays on the network asleep
             "Включать ТВ по сети",
@@ -1542,7 +1542,7 @@ class SettingsWindow(QWidget):
         v.addWidget(box)
         row = QHBoxLayout(); row.setSpacing(8)
         row.addWidget(button("ADB-консоль…", lambda: F.open_adb_console(self.holder or self, self.state)))
-        row.addWidget(button("Ключи и разрешения…", lambda: self.show_page("keys")))
+        row.addWidget(button("Ключи…", lambda: self.show_page("keys")))
         row.addStretch(1)
         v.addLayout(row)
         v.addStretch(1)
@@ -1572,30 +1572,30 @@ class SettingsWindow(QWidget):
         t = tva.tv()
         mode = tva.mode()
         if not tva._box():
-            self.tva_note.setText(F.tr("Для приставок Android TV (Mi TV Stick и т. п.), вставленных в телевизор."))
+            self.tva_note.setText(F.tr("Для приставок Android TV, вставленных в телевизор."))
         elif mode == "off":
-            self.tva_note.setText(F.tr("Выключено: − / + меняют громкость самой приставки."))
+            self.tva_note.setText(F.tr("− / + меняют громкость приставки."))
         elif t and mode == "net":
-            text = F.tr("По сети: ползунок и − / + меняют громкость телевизора «%s» (0–100).") % TA.clean_name(t.get("name", ""))
+            text = F.tr("Ползунок и − / + меняют громкость «%s».") % TA.clean_name(t.get("name", ""))
             if t.get("kind") == "samsung":
-                text += " " + F.tr("По HDMI-CEC телевизоры Samsung громкость от приставки не принимают.")
+                text += " " + F.tr("Samsung не принимает громкость по HDMI-CEC.")
             self.tva_note.setText(text)
         elif t:
-            self.tva_note.setText(F.tr("По сети на «%s»: − / + и без звука. Ползунок — только у приставки.") % TA.clean_name(t.get("name", "")))
+            self.tva_note.setText(F.tr("«%s»: только − / + и без звука, без ползунка.") % TA.clean_name(t.get("name", "")))
         elif mode == "cec":
             self.tva_note.setText(F.tr("HDMI-CEC: − / + через приставку, без ползунка"))
         elif pref == "cec":
             self.tva_note.setText(F.tr("HDMI-CEC на приставке не включился: нужен ADB («Подключение…»)."))
         else:
-            text = F.tr("ТВ не найден — добавьте его в «Подключение…»")
+            text = F.tr("ТВ не найден. Добавьте его: «Выбрать ТВ» → «+».")
             if tva.cec_offered():                            # not behind a Samsung alone: it ignores CEC volume
-                text += " " + F.tr("Если у телевизора нет управления по сети, выберите HDMI-CEC.")
+                text += " " + F.tr("Не управляется по сети — выберите HDMI-CEC.")
             self.tva_note.setText(text)
         avr = tva.audio_system()
         if avr and tva._box() and mode != "cec":             # the sound's volume is the receiver's, not the TV's
             self.tva_note.setText(self.tva_note.text() + " " + (
-                F.tr("Звук идёт через ресивер или саундбар «%s»: его громкость — по HDMI-CEC.") if avr.get("active")
-                else F.tr("К приставке по HDMI подключён ресивер или саундбар «%s»: его громкость — по HDMI-CEC."))
+                F.tr("Звук идёт через «%s»: его громкость — по HDMI-CEC.") if avr.get("active")
+                else F.tr("К приставке подключён «%s»: его громкость — по HDMI-CEC."))
                 % (avr.get("name") or "HDMI"))
         self.tva_btn.setText(F.tr("Авто") if pref is None else F.tr("Выкл.") if pref == "off" else "HDMI-CEC" if pref == "cec"
                              else TA.clean_name((t or {}).get("name", pref))[:22])
@@ -1881,17 +1881,17 @@ class SettingsWindow(QWidget):
             self.b_update.setEnabled(True)
             code = reply.attribute(QNetworkRequest.Attribute.HttpStatusCodeAttribute)
             if code == 404:
-                self.update_msg.setText(F.tr("Репозиторий пока закрыт, автопроверка недоступна. Проверьте «Выпуски» на GitHub."))
+                self.update_msg.setText(F.tr("Проверить не удалось. Откройте «Выпуски» ниже."))
                 return
             if reply.error() != QNetworkReply.NetworkError.NoError or code != 200:
-                self.update_msg.setText(F.tr("Не удалось связаться с GitHub."))
+                self.update_msg.setText(F.tr("Нет связи с GitHub. Попробуйте позже."))
                 return
             try:
                 data = json.loads(bytes(reply.readAll()))
                 tag = str(data.get("tag_name") or "").lstrip("vV")
                 url = str(data.get("html_url") or LINKS["releases"])
             except Exception:
-                self.update_msg.setText(F.tr("Не удалось связаться с GitHub."))
+                self.update_msg.setText(F.tr("Нет связи с GitHub. Попробуйте позже."))
                 return
             self.update_msg.setText(self.update_text(tag, url))
         reply.finished.connect(done)
@@ -1939,7 +1939,7 @@ class SettingsWindow(QWidget):
         elif st.startswith("error:"):
             text = F.tr("Не получилось: ") + st[6:][:200]
         elif up.ready:
-            text = F.tr("Версия %s скачана и проверена. Установится, когда панель будет закрыта.") % up.ready[0]
+            text = F.tr("Версия %s готова. Установится, когда панель закрыта.") % up.ready[0]
         elif rel:
             url = rel["page"] if rel["page"].startswith("https://github.com/") else LINKS["releases"]
             text = (F.tr("Доступна версия ") + rel["version"] + " · "
