@@ -25,7 +25,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Changed
 
-- Windows, LIVE: far fewer buttons. Under the picture are back, home, pause, volume and the remote, with their names; the mouse, keyboard, sound, window size, quality and power are in one "Settings" menu, in words. The numbers at the top are gone: "Lagging" appears only when the picture does lag.
+- Windows, LIVE: the panel's own remote stands beside the picture — the arrows, back, home, pause, volume, each with its name. Clicking the picture presses there, the right button is Back, the wheel scrolls, the keyboard types; one line under the picture says so. The mouse and keyboard modes are gone; sound, window size, the cursor on the TV, quality and power are on one page, "Screen and sound". A large window no longer runs off a small or zoomed screen.
+- Windows and Linux, the panel: fewer buttons, all with names. Settings, the app catalog, the compact view and the guide are under "Menu"; pinning the remote and the Android TV keys are under "More" beside "Power". The connection icons at the foot show only when something needs a look. Rows, switches and the volume bar are larger, and the cards take the theme's own tint.
 - macOS, the panel: a switch under the arrows, "Control from the keyboard", beside the choice of arrow keys or WASD, instead of a tiny "⌨ esc" in the header. Off, the keys stay with the Mac.
 - macOS, the menu bar: the Flingport logo redrawn sharp for that size, its dot green or red for whether your TV answers, and no clock beside it. It moves only when something changes, and with the panel closed the TV is asked what plays every 10 seconds, not every 2.
 - macOS, the TV list ("Devices": boxes, speakers and media players are found too): a small window over "Switch" at the panel's foot instead of a system menu; the panel stays open behind it. Each TV has a dot (answers or not), its kind or "Offline"; + adds one by its address or from Tailscale in the same window; a right click forgets a TV of any kind. It says why nothing is found: no network, no permission for the local network, a VPN in the way. With no TVs it shows what to check, with the animated picture of the TV's menus from the Android app.
@@ -48,6 +49,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
+- Windows, LIVE: when the TV could not be reached, the window stayed on "Connecting…". It now says why and has a "Try again" button.
 - Android, Samsung and Panasonic TVs: the pause key only ever sent "play". It now pauses and plays in turn, from the app, the tile and the home-screen remotes.
 - A network TV without the key pressed (an audio track key, colour keys on a Roku): the remote says so instead of staying silent.
 - Samsung TVs: "Subtitles" and "Settings" on the remote did nothing on the computer and the Mac, nor did "Settings" on Android.

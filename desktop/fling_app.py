@@ -51,7 +51,7 @@ from PyQt6.QtWidgets import (QApplication, QGraphicsOpacityEffect, QGridLayout, 
                              QLineEdit, QMenu, QPushButton, QSizePolicy,
                              QSystemTrayIcon, QVBoxLayout, QWidget, QFrame,
                              QSlider, QToolButton, QScrollArea, QStyle, QStyleOptionButton,
-                             QAbstractButton, QAbstractScrollArea)
+                             QAbstractButton, QAbstractScrollArea, QStackedWidget)
 import fling_media as M                      # formats, queues, slideshows, resume, recent casts
 M.F = sys.modules[__name__]
 
@@ -3889,7 +3889,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Связать", "Pair"), ("Связать", "Pair"),
     ("На ТВ: YouTube → Настройки → «Подключить телефон / Связать с ТВ по коду». ",
      "On the TV: YouTube → Settings → “Link with TV code”. "),
-    ("НА ТЕЛЕВИЗОРЕ", "ON THE TV"),
+    ("На телевизоре", "On the TV"),
     ("Нет открытой вкладки браузера", "No browser tab open"), ("Нет открытой страницы", "No page open"),
     ("Нет parecord/pw-record для записи микрофона.", "parecord/pw-record not found for the microphone."),
     ("Остановить трансляцию", "Stop casting"),
@@ -3917,18 +3917,19 @@ EN_PHRASES = [  # longest first is applied automatically
     ("LIVE — экран ТВ вживую, управление мышью", "LIVE — the TV screen live, control it with the mouse"),
     ("Щёлкните по экрану ТВ — мышь станет курсором на ТВ. Alt — вернуть мышь. Клавиатура в окне печатает на ТВ.",
      "Click the TV screen — the mouse becomes a pointer on the TV. Alt gives it back. The keyboard types on the TV."),
-    ("Мышь нажимает прямо на картинку", "The mouse clicks right on the picture"),
-    ("Мышь двигает курсор на ТВ", "The mouse moves a cursor on the TV"),
-    ("Клавиатура печатает на ТВ", "The keyboard types on the TV"),
-    ("Звук ТВ на этом компьютере", "The TV's sound on this computer"),
+    ("Мышь: щелчок — нажать, правая кнопка — назад, колесо — листать. Клавиатура печатает на ТВ.",
+     "Mouse: click to press, right button for Back, wheel to scroll. The keyboard types on the TV."),
+    ("Меню", "Menu"), ("Каталог приложений для ТВ", "TV app catalog"), ("Клавиши Android TV", "Android TV keys"),
+    ("Экран и звук", "Screen and sound"), ("К пульту", "To the remote"), ("Звук слышно", "Sound plays from"),
+    ("Из ТВ", "The TV"), ("Из компьютера", "This computer"), ("Курсор на экране ТВ", "Cursor on the TV screen"),
+    ("Скрыт", "Hidden"), ("Виден", "Shown"), ("Малый", "Small"), ("Средний", "Medium"), ("Большой", "Large"),
+    ("Качество", "Quality"), ("Чётче", "Sharper"), ("Быстрее", "Faster"), ("Экономно", "Saver"),
+    ("Повторить", "Try again"), ("Выйти из полного экрана", "Exit full screen"), ("Закрыть LIVE", "Close LIVE"),
     ("Качество видео", "Video quality"), ("Размер окна", "Window size"), ("Тормозит", "Lagging"),
     ("Включить или выключить ТВ", "Turn the TV on or off"),
-    ("Мышь, клавиатура, звук, размер и качество", "Mouse, keyboard, sound, size and quality"),
     ("Перезапустить видео", "Restart the video"), ("Подключаюсь к экрану ТВ…", "Connecting to the TV screen…"),
-    ("Экран ТВ не появился. Откройте «Настройки» → «Перезапустить видео».",
-     "The TV screen didn't appear. Open “Settings” → “Restart the video”."),
+    ("Экран ТВ не появился.", "The TV screen didn't appear."),
     ("Экран ТВ закрыт.", "The TV screen is closed."),
-    ("Откройте «Настройки» → «Перезапустить видео».", "Open “Settings” → “Restart the video”."),
     ("Питание", "Power"), ("Тише", "Volume down"), ("Громче", "Volume up"),
     ("Закрыть  (Esc)", "Close  (Esc)"), ("Меньше", "Smaller"), ("Больше", "Larger"),
     ("ADB подключён · видео идёт", "ADB connected · the video is live"),
@@ -3976,8 +3977,8 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Видео может запаздывать: ", "The video may lag: "), ("Снижаю до 960 px · 30 к/с…", "Stepping down to 960 px · 30 fps…"),
     ("Попробуйте 960 px · 30 к/с.", "Try 960 px · 30 fps."),
     ("Это уже минимальное качество — проверьте Wi-Fi.", "This is already the lowest quality — check the Wi-Fi."),
-    ("Сеть не успевала — снизил до 960 px · 30 к/с. Качество — справа вверху.",
-     "The network couldn't keep up — stepped down to 960 px · 30 fps. Quality: top right."),
+    ("Сеть не успевала — снизил до 960 px · 30 к/с. Качество — в «Экран и звук».",
+     "The network couldn't keep up — stepped down to 960 px · 30 fps. Quality is in “Screen and sound”."),
 
     ("Пульт и что играет", "The remote and what's playing"),
     ("Экран ТВ вживую, управление мышью", "The TV screen live, control it with the mouse"),
@@ -4387,7 +4388,7 @@ EN_PHRASES += [   # keyboard capture modes and the key guide
     ("Только клавиши пульта", "Remote keys only"),
     ("Вся клавиатура", "The whole keyboard"), ("Только клавиши пульта", "Only the remote's keys"),
     ("Не захватывать клавиатуру", "Don't capture the keyboard"), ("Не захватывать", "Don't capture"),
-    ("Какие клавиши что делают", "Which key does what"), ("Захват", "Capture"),
+    ("Какие клавиши что делают", "Which key does what"), ("Режим", "Mode"),
     ("«%s» не управляет ТВ · F1 — справка", "“%s” does nothing on the TV · F1 help"),
     ("Пока открыта панель, клавиатура управляет ТВ", "While the panel is open, the keyboard drives the TV"),
     ("Стрелки или W A S D — навигация · Enter — OK · Backspace — назад · H — домой · Пробел — пауза · + / − — громкость · M — без звука · < > — перемотка · цифровой блок 8 2 4 6 5 — тоже стрелки и OK.",
@@ -4395,8 +4396,8 @@ EN_PHRASES += [   # keyboard capture modes and the key guide
     ("Чтобы печатать в другой программе, нажмите Esc: панель закроется и клавиатура вернётся. Или выберите, как захватывать:",
      "To type in another app, press Esc: the panel closes and the keyboard is released. Or choose how to capture:"),
     ("Ввести текст", "Type text"), ("Понятно", "Got it"),
-    ("Пока панель открыта, клавиатура управляет ТВ: стрелки или WASD, Enter, Пробел, Backspace, H, +/−. Esc закрывает панель. F1 — подсказка.\n«Захват» — вся клавиатура, только клавиши пульта или без захвата. Flingport запомнит выбор.",
-     "While the panel is open, the keyboard drives the TV: arrows or WASD, Enter, Space, Backspace, H, +/−. Esc closes the panel. F1 for help.\n“Capture”: the whole keyboard, only the remote's keys, or none. Flingport remembers the choice."),
+    ("Пока панель открыта, клавиатура управляет ТВ: стрелки или WASD, Enter, Пробел, Backspace, H, +/−. Esc закрывает панель. F1 — подсказка.\n«Режим» — вся клавиатура, только клавиши пульта или без захвата. Flingport запомнит выбор.",
+     "While the panel is open, the keyboard drives the TV: arrows or WASD, Enter, Space, Backspace, H, +/−. Esc closes the panel. F1 for help.\n“Mode”: the whole keyboard, only the remote's keys, or none. Flingport remembers the choice."),
 ]
 EN_PHRASES += [   # keyboard captured strip
     ("Клавиатура захвачена, Esc — выход", "Keyboard captured, Esc to exit"),
@@ -5209,7 +5210,7 @@ def app_css() -> str:
         "{background:none;width:0;height:0}"
         f"QMenu{{background:{c(T.surface2)};color:{c(T.fg)};border:1px solid {c(T.outline)};"
         "border-radius:8px;padding:4px}"
-        "QMenu::item{padding:5px 18px 5px 12px;border-radius:5px}"
+        "QMenu::item{padding:8px 20px 8px 12px;border-radius:6px}"
         f"QMenu::item:selected{{background:{c(T.primary_container)};color:{c(T.on_primary_container)}}}"
         f"QMenu::item:disabled{{color:{c(T.fg_a(0.4))}}}"
         f"QMenu::separator{{height:1px;background:{c(T.fg_a(0.1))};margin:4px 6px}}"
@@ -5725,7 +5726,7 @@ def flag_icon(code, w=22, h=15):
 
 
 class CornerBar(QWidget):
-    """Top-right corner of the panel: the guide (?) and the compact-mode toggle."""
+    """The panel's top row: Remote | LIVE, the second window, and the menu (settings, catalog, view, guide)."""
     def __init__(self, panel):
         super().__init__()
         self.panel = panel
@@ -5733,35 +5734,34 @@ class CornerBar(QWidget):
         self.tabs = SectionSwitch("remote", lambda: None, panel.go_live)
         lay.addWidget(self.tabs)
         lay.addStretch(1)
-        self.compact = QToolButton()
-        self.compact.setIconSize(QSize(14, 14))
-        self.compact.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.compact.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.compact.setStyleSheet("QToolButton{border:none;border-radius:6px;padding:2px}")
-        self.compact.clicked.connect(panel.toggle_compact)
         self.side = SidePill()                          # the second window: casting, widgets, the menu
         self.side.clicked.connect(lambda: panel.show_side(panel._side != "open"))
-        self.help = QToolButton()                       # "How to use" guide
-        self.help.setIcon(glyph("help", 15, T.fg_a(0.6))); self.help.setIconSize(QSize(15, 15))
-        self.help.setToolTip("Как пользоваться")
-        self.help.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.help.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.help.setStyleSheet(self.compact.styleSheet())
-        self.help.clicked.connect(lambda: open_help(panel))
-        self.gear = QToolButton()                       # Settings: appearance, options, About
-        import fling_settings
-        self.gear.setIcon(fling_settings.icon("gear", 15, T.fg_a(0.6))); self.gear.setIconSize(QSize(15, 15))
-        self.gear.setToolTip("Настройки Flingport")
-        self.gear.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.gear.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.gear.setStyleSheet(self.compact.styleSheet())
-        self.gear.clicked.connect(lambda: open_settings(panel))
         lay.addWidget(self.side)
-        lay.addSpacing(2)                               # the pill stands apart from the plain icons
-        for b in (self.help, self.gear, self.compact):
-            b.setFixedSize(26, 26)
-            Wash(b, T.acc_a(0.2), 6)                    # hover fades in, as on the keys below
-            lay.addWidget(b)
+        lay.addSpacing(2)
+        # one named button for what isn't the remote: four grey icons said nothing
+        self.menu = QToolButton()
+        self.menu.setText(tr("Меню") + " ▾")
+        self.menu.setFont(font(12))
+        self.menu.setFixedHeight(26)
+        self.menu.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.menu.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.menu.setStyleSheet("QToolButton{border:none;border-radius:6px;padding:0 6px;"
+                                f"color:{Theme.css(T.fg_a(0.8))};background:transparent}}")
+        self.menu.clicked.connect(self._open_menu)
+        Wash(self.menu, T.acc_a(0.2), 6)
+        lay.addWidget(self.menu)
+
+    def fill_menu(self, m):
+        p = self.panel
+        m.addAction(tr("Настройки"), lambda: open_settings(p))
+        m.addAction(tr("Каталог приложений для ТВ"), lambda: fling_tools.open_window(tab="catalog"))
+        m.addAction(tr("Полный вид" if p.state.conf.get("compact") else "Компактный вид"), p.toggle_compact)
+        m.addAction(tr("Как пользоваться"), lambda: open_help(p))
+
+    def _open_menu(self):
+        m = QMenu(self.panel)
+        self.fill_menu(m)
+        m.exec(self.menu.mapToGlobal(self.menu.rect().bottomLeft()))
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -5772,8 +5772,8 @@ class CornerBar(QWidget):
         (a 280 px panel) leave room for its icon only, still on the accent pill."""
         lay = self.layout()
         m = lay.contentsMargins()
-        others = self.tabs.sizeHint().width() + sum(b.width() for b in (self.help, self.gear, self.compact))
-        need = m.left() + m.right() + others + self.side.full_width() + 2 + 4 * lay.spacing() + 8
+        others = self.tabs.sizeHint().width() + self.menu.sizeHint().width()
+        need = m.left() + m.right() + others + self.side.full_width() + 2 + 3 * lay.spacing()
         self.side.set_wide(self.width() >= need)
 
     def sync(self, compact, side="off", playing=False):
@@ -5781,18 +5781,16 @@ class CornerBar(QWidget):
         self.side.set_state(side == "open", playing and side == "closed")
         self.side.setToolTip("Скрыть трансляцию и виджеты" if side == "open" else
                              "Показать, что играет на ТВ" if playing else "Показать трансляцию и виджеты")
-        self.compact.setIcon(glyph("expand" if compact else "compact", 14, T.fg_a(0.6)))
-        self.compact.setToolTip("Полный вид" if compact else "Компактный вид")
 
 
 class SidePill(QPushButton):
     """The corner's button for the second window (casting, widgets, the menu): an icon and a short
     word on an accent pill, so the extra window is never a grey icon among others (as on the Mac).
-    Hidden: the accent at 13 % (20 % under the mouse); open: filled with the accent, white text;
+    Hidden: the accent at 13 % (20 % under the mouse); open: filled like a chosen tab;
     hidden while something plays: the accent at 26 % and a dot on its corner that pulses once when
-    it lights. The word is drawn here: "Окно" as a phrase of its own would turn up inside longer
+    it lights. The word is drawn here: a phrase of its own would turn up inside longer
     texts in English."""
-    LABEL = ("Окно", "Side")
+    LABEL = ("Трансляция", "Casting")
     H, ICON = 24, 15
 
     def __init__(self):
@@ -5839,7 +5837,7 @@ class SidePill(QPushButton):
     def colors(self) -> tuple:
         """(background, text) now, hover and press eased in."""
         if self.on:
-            bg, fg = QColor(T.accent), QColor("white")
+            bg, fg = QColor(T.primary_container), QColor(T.on_primary_container)
             hv = Theme.mix(bg, fg, 0.10)
         else:
             bg = T.acc_a(0.26 if self.badge else 0.13)
@@ -5951,7 +5949,7 @@ def logo_pixmap(size=64, casting=False, dpr=1.0, link=True, wave=None, tray=Fals
 
 # ---------------------------------------------------------------- widgets (PanelRows.swift / RemoteView.swift)
 
-SEG_H = 24                             # every segmented control: groove height, radii
+SEG_H = 28                             # every segmented control: groove height, radii
 SEG_R = 8
 SEG_PILL_R = 6
 ICON_BTN = 24                          # every small icon button (close, ⋯, a row's tools)
@@ -6200,7 +6198,7 @@ class MenuRow(QPushButton):
         self.k = label(shortcut or "", 12.5, T.fg_a(0.3))
         self.k.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
         lay.addWidget(self.ic); lay.addWidget(self.t); lay.addStretch(1); lay.addWidget(self.k)
-        self.setFixedHeight(25)
+        self.setFixedHeight(30)
         self.setStyleSheet("QPushButton{border:none;background:transparent}")
         Wash(self, T.acc_a(0.2), 5, inset=6)         # the highlight fades in; darker while pressed
         self.set_accented(accented)
@@ -6261,12 +6259,12 @@ class SlimSlider(QSlider):
     def paintEvent(self, e):
         p = QPainter(self)
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        w, h, k = self.width(), self.height(), 11
+        w, h, k = self.width(), self.height(), 14
         f = self._tw.v if self._tw is not None else self._frac()
         y = h / 2
         p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(T.tonal); p.drawRoundedRect(QRectF(0, y - 2, w, 4), 2, 2)
-        p.setBrush(T.primary); p.drawRoundedRect(QRectF(0, y - 2, w * f, 4), 2, 2)
+        p.setBrush(T.tonal); p.drawRoundedRect(QRectF(0, y - 3, w, 6), 3, 3)
+        p.setBrush(T.primary); p.drawRoundedRect(QRectF(0, y - 3, w * f, 6), 3, 3)
         x = min(max(0, w * f - k / 2), w - k)
         p.setPen(QPen(T.bg, 2)); p.drawEllipse(QRectF(x, y - k/2, k, k))
 
@@ -7001,6 +6999,12 @@ def ring_sector(shape: str, angle: float, half: float, ok_half: float, gap: floa
     return steps
 
 
+class PowerWide(WideKey):
+    """The power key with its name, in the power key's red."""
+    RED = PowerKey.RED
+    colors = PowerKey.colors
+
+
 class DPadRing(QWidget):
     """Round pad like a physical remote: one ring around OK, the arrows chevrons on it. Anywhere
     in a quarter of the ring is that arrow; the quarter under the mouse lights up, the one held
@@ -7613,7 +7617,6 @@ class TvScreen(QObject):
         self.live_audio = False      # live picture: TV sound on this PC too (scrcpy audio, Android 11+)
         self.live_mouse = "sdk"      # live picture: sdk = the PC's mouse, exactly where it points (default);
                                      # uhid = the TV's own cursor (relative, drifts from the picture); view
-        self.live_kb = "on"          # live picture: keyboard to the TV (on) or kept on the PC (off)
         self.live_quality = "auto"   # live picture: auto / clear / smooth / saver (QUALITY)
         self.output = []             # what the running scrcpy printed so far
         self._quiet = set()          # processes we stopped ourselves: their exit is no error
@@ -7708,8 +7711,6 @@ class TvScreen(QObject):
             args.append("--no-control")
         else:
             args.append(f"--mouse={mouse}")
-            if mode == "live" and self.live_kb == "off":
-                args.append("--keyboard=disabled")
         if not audio:
             args.append("--no-audio")
         codec = None
@@ -8035,13 +8036,13 @@ def _screen_shot(widget) -> QPixmap:
 
 
 class LiveWindow(QWidget):
-    """Windows: the TV's live screen next to the tray — video first.
+    """Windows: the TV's live screen next to the tray, with the panel's own remote beside it.
 
-    A slim header (● LIVE · TV · what's on, full screen, close), the video, and under it only
-    what is pressed every day, each key with its name. The rest (mouse, keyboard, sound, size,
-    quality) is in one menu, "Настройки", in words: a row of bare icons is forgotten in a week.
-    The d-pad opens from the remote button. A tool window, not a popup: clicks on the video
-    must not close it.
+    Left: the picture. Right: a column with the ring, Back, Home, Pause and the volume, the same
+    keys in the same places as on the panel, each with its name; its second page ("Экран и звук")
+    holds what is set once. No modes: a click on the picture presses there, the right button is
+    Back, the wheel scrolls, the keyboard types, and one line under the picture says so.
+    A tool window, not a popup: clicks on the video must not close it.
 
     scrcpy draws the video (decoded on the GPU) into its own frameless window, born right
     over the video area and *owned* by this window — SDL crashes when its window is
@@ -8049,16 +8050,10 @@ class LiveWindow(QWidget):
     moves / resizes, and the owner is released before scrcpy stops."""
 
     SIZES = {"S": (640, 360), "M": (854, 480), "L": (1280, 720)}
-    # "sdk" first and the default: the PC's own pointer over the picture, every click and hover
-    # lands exactly where it points. "uhid" makes the TV draw its own cursor from relative moves
-    # with Android's acceleration — it can't stay in step with the picture, so it's the option
-    # for apps that need a real Android cursor.
-    MOUSE = (("sdk", "tap", "Мышь",
-              "Щелчок — нажатие на ТВ в этой точке. Правая кнопка — «Назад», колёсико — прокрутка."),
-             ("uhid", "cursor", "Курсор",
-              "Курсор виден на ТВ. Без Fling Agent может не совпадать с мышью."),
-             ("view", "eye", "Только смотреть",
-              "Мышь и клавиатура не управляют ТВ."))
+    SIDE_W = 232                                  # the remote's column
+    # live_mouse: "sdk" (the default) clicks exactly where the PC's pointer is; "uhid" also shows a
+    # cursor on the TV, exact with Fling Agent, else the TV's own (relative: it drifts).
+    HELP = "Мышь: щелчок — нажать, правая кнопка — назад, колесо — листать. Клавиатура печатает на ТВ."
 
     def __init__(self, state: "State"):
         super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint |
@@ -8112,12 +8107,10 @@ class LiveWindow(QWidget):
         self._feed_timer.timeout.connect(self._feed_tick)
         self.health_timer = QTimer(self, interval=2000)
         self.health_timer.timeout.connect(self._check_health)
-        self.full_btn = self._seg("full", lambda: self.set_size("F"))
-        self.full_btn.setToolTip("Во весь экран")
+        self.full_btn = self._named("full", "Во весь экран", "", lambda: self.set_size("F"))
         hl.addWidget(self.full_btn)
         hl.addSpacing(4)
-        x = self._tool("close", "Закрыть  (Esc)", self.close)
-        hl.addWidget(x)
+        hl.addWidget(self._tool("close", "Закрыть LIVE", self.close))
         root.addWidget(self.head)
 
         self.host = QWidget()
@@ -8126,47 +8119,42 @@ class LiveWindow(QWidget):
         self.host_l = QVBoxLayout(self.host); self.host_l.setContentsMargins(0, 0, 0, 0)
         self.msg = label("", 12.5, QColor(255, 255, 255, 170), wrap=True)
         self.msg.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.retry = QPushButton("Повторить")     # under the reason, when the picture didn't come
+        self.retry.setFont(font(12)); self.retry.setFixedHeight(BTN_H)
+        self.retry.setStyleSheet(primary_css(BTN_R, "padding:0 18px;"))
+        self.retry.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.retry.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.retry.clicked.connect(self.restart)
+        self.retry.hide()
+        self.host_l.setSpacing(12)
+        self.host_l.addStretch(1)
         self.host_l.addWidget(self.msg)
-        root.addWidget(padded(self.host, 8, 0, 8, 0))
-
-        bar = QWidget()
-        bl = QHBoxLayout(bar); bl.setContentsMargins(8, 6, 8, 2); bl.setSpacing(2)
-        k = lambda n: (lambda: state.tv_key(KEY[n]))
-        for icon, name, tip, fn in (("back", "Назад", "Назад", k("back")), ("home", "Домой", "Домой", k("home")),
-                                    ("playpause", "Пауза", "Пауза / Играть", k("play_pause"))):
-            bl.addWidget(self._named(icon, name, tip, fn))
-        bl.addWidget(self._sep())
-        for icon, tip, fn in (("vol_down", "Тише", k("vol_down")), ("mute", "Без звука", k("mute")),
-                              ("vol_up", "Громче", k("vol_up"))):
-            bl.addWidget(self._tool(icon, tip, fn, repeat=icon != "mute"))
-        bl.addWidget(self._sep())
-        self.remote_btn = self._named("remote", "Пульт", "Пульт: стрелки, OK, громкость", self._show_remote)
-        bl.addWidget(self.remote_btn)
-        bl.addStretch(1)
-        self.more_btn = self._named("", "Настройки", "Мышь, клавиатура, звук, размер и качество", None)
-        self.more_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        mm = QMenu(self.more_btn)
-        mm.setToolTipsVisible(True)
-        mm.aboutToShow.connect(lambda m=mm: self._more_menu(m))
-        mm.aboutToHide.connect(lambda: QTimer.singleShot(120, self._focus_picture))
-        self.more_btn.setMenu(mm)
-        bl.addWidget(self.more_btn)
-        root.addWidget(bar)
+        self.host_l.addWidget(self.retry, 0, Qt.AlignmentFlag.AlignHCenter)
+        self.host_l.addStretch(1)
+        mid = QWidget()
+        ml = QHBoxLayout(mid); ml.setContentsMargins(8, 0, 0, 0); ml.setSpacing(0)
+        ml.addWidget(self.host, 0, Qt.AlignmentFlag.AlignTop)
+        self.side = QStackedWidget()
+        self.side.setFixedWidth(self.SIDE_W)
+        self.side.addWidget(self._remote_page())
+        self.side.addWidget(self._screen_page())
+        ml.addWidget(self.side)
+        root.addWidget(mid)
         # one quiet line: what a click on the picture does right now / what's going on
-        self.hint = label("", 10.5, T.fg_a(0.5))
+        self.hint = label("", 12, T.fg_a(0.7))
         self.hint.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        self.hint_row = padded(self.hint, 14, 0, 14, 8)
+        self.hint_row = padded(self.hint, 10, 7, 14, 9)
         root.addWidget(self.hint_row)
         self.tips = None                          # the first LIVE's two tips (fling_welcome.LiveTips)
         self.status_text = ""
 
-        self.remote = None                        # the d-pad flyout, made on first use
+        self._opening = False                     # asked for the picture, scrcpy not started yet
         self._apply_size()
-        self._input_labels()
 
         sc = QShortcut(QKeySequence("Escape"), self)
-        sc.activated.connect(self.close)
+        sc.activated.connect(self._escape)
         state.screen.changed.connect(self._sync)
+        state.changed.connect(self._sync)         # a start that failed is told by the state only
         state.changed.connect(self._sync_now)
         self._sync_now()
         install_file_drop(self, state)            # files dropped on the window go to the TV
@@ -8203,69 +8191,98 @@ class LiveWindow(QWidget):
         b.setFixedHeight(30)
         return b
 
-    MOUSE_NAMES = {"sdk": "Мышь нажимает прямо на картинку", "uhid": "Мышь двигает курсор на ТВ",
-                   "view": "Только смотреть"}
+    # -- the column: the panel's remote, and its second page
 
-    def _more_menu(self, m):
-        """Everything that isn't pressed every day, in words."""
-        m.clear()
-        c = self.state.conf
+    def _key(self, name):
+        return lambda: self.state.tv_key(KEY[name])
 
-        def item(title, tip, on, checked=None):
-            a = m.addAction(tr(title), on)
-            a.setToolTip(tr(tip))
-            if checked is not None:
-                a.setCheckable(True); a.setChecked(checked)
-            return a
-        mouse = self._mouse()
-        for key, _icon, _title, tip in self.MOUSE:
-            item(self.MOUSE_NAMES[key], tip, lambda k=key: self._set_input("live_mouse", k), key == mouse)
-        m.addSeparator()
-        kb = c.get("live_kb", "on") != "off"
-        item("Клавиатура печатает на ТВ", "", lambda: self._set_input("live_kb", "off" if kb else "on"),
-             kb and mouse != "view").setEnabled(mouse != "view")
-        item("Звук ТВ на этом компьютере", "Звук на ПК — звук ТВ пойдёт на этот компьютер; на самом ТВ он может "
-             "пропасть, пока открыт LIVE. Переключение перезапускает видео.",
-             lambda: self._toggle_audio(not c.get("live_audio")), bool(c.get("live_audio")))
-        m.addSeparator()
-        sizes = m.addMenu(tr("Размер окна"))
-        for key, title in (("S", "Маленькое окно"), ("M", "Среднее окно"), ("L", "Большое окно")):
-            a = sizes.addAction(tr(title), lambda k=key: self.set_size(k))
-            a.setCheckable(True); a.setChecked(not self._full and key == self._size())
-        quality = m.addMenu(tr("Качество видео"))
-        self._quality_menu(quality)
-        m.addSeparator()
-        item("Перезапустить видео", "", self.restart)
-        item("Включить или выключить ТВ", "", lambda: self.state.tv_key(KEY["power"]))
+    def _page(self, gap):
+        w = QWidget()
+        v = QVBoxLayout(w); v.setContentsMargins(14, 0, 14, 0); v.setSpacing(gap)
+        return w, v
 
-    def _mouse(self) -> str:
-        now = self.state.conf.get("live_mouse", "sdk")
-        return now if now in self.MOUSE_NAMES else "sdk"
-
-    def _seg(self, icon, on):
-        """A toggle in a group: lit with the accent while it is the current choice."""
-        b = QToolButton()
-        b.setCheckable(True)
-        b.setIcon(live_icon(icon, 18, T.fg_a(0.85))); b.setIconSize(QSize(18, 18)); b.setFixedSize(32, 30)
-        b.setCursor(Qt.CursorShape.PointingHandCursor)
-        b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        b.setStyleSheet(f"QToolButton{{border:none;border-radius:7px;background:transparent;color:{Theme.css(T.fg_a(0.7))}}}"
-                        f"QToolButton:hover{{background:{Theme.css(T.fg_a(0.09))}}}"
-                        f"QToolButton:checked{{background:{Theme.css(T.acc_a(0.24))};color:{Theme.css(T.accent)}}}")
-        b.clicked.connect(on)
+    def _wide(self, icon, text, on, accent=False):
+        b = Pill(icon, " " + tr(text), on)
+        b.setFont(font(12, QFont.Weight.DemiBold))
+        b.setFixedHeight(32)
+        if accent:
+            b.set_accent(True)
         return b
 
-    def _sep(self):
-        s = QFrame(); s.setFixedSize(9, 18)
-        s.setStyleSheet(f"border:none;border-left:1px solid {Theme.css(T.fg_a(0.14))};margin-left:4px")
-        return s
+    def _remote_page(self):
+        w, v = self._page(10)
+        pad, _ = build_dpad(self._key)
+        pad.layout().setContentsMargins(0, 0, 0, 0)
+        v.addWidget(pad)
+        v.addWidget(self._wide("pause", "Пауза / Играть", self._key("play_pause")))
+        self.r_vol = VolumeRow(self.state)
+        self.r_vol.layout().setContentsMargins(0, 3, 0, 3)
+        v.addWidget(self.r_vol)
+        # a TV that doesn't tell its level: the three keys instead of the slider
+        self.vol_keys = QWidget()
+        h = QHBoxLayout(self.vol_keys); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(6)
+        words = ("Quieter", "Mute", "Louder") if LANG == "en" else ("Тише", "Без звука", "Громче")
+        for text, name in zip(words, ("vol_down", "mute", "vol_up")):
+            b = KeyPill(text)
+            b.setFont(font(11.5, QFont.Weight.DemiBold)); b.setFixedHeight(30)
+            if name == "mute":
+                b.clicked.connect(self._key(name))
+            else:
+                b.setAutoRepeat(True); b.setAutoRepeatDelay(350); b.setAutoRepeatInterval(140)
+                b.pressed.connect(self._key(name))
+            h.addWidget(b, 1)
+        v.addWidget(self.vol_keys)
+        v.addStretch(1)
+        self.screen_btn = self._wide("tv", "Экран и звук", lambda: self.show_page(1))
+        v.addWidget(self.screen_btn)
+        return w
+
+    def _screen_page(self):
+        w, v = self._page(4)
+
+        def group(title, names, on):
+            v.addWidget(label(title, 12, T.fg_a(0.7)))
+            seg = Segmented(names, 0, on, stretch=True)
+            v.addWidget(seg)
+            v.addSpacing(6)
+            return seg
+        self.audio_seg = group("Звук слышно", ["Из ТВ", "Из компьютера"], lambda i: self._toggle_audio(i == 1))
+        self.audio_seg.setToolTip("Звук на ПК — звук ТВ пойдёт на этот компьютер; на самом ТВ он может "
+                                  "пропасть, пока открыт LIVE. Переключение перезапускает видео.")
+        self.size_seg = group("Размер окна", ["Малый", "Средний", "Большой"], lambda i: self.set_size("SML"[i]))
+        self.mouse_seg = group("Курсор на экране ТВ", ["Скрыт", "Виден"],
+                               lambda i: self._set_mouse("uhid" if i else "sdk"))
+        self.mouse_seg.setToolTip("Курсор виден на ТВ. Без Fling Agent может не совпадать с мышью.")
+        self.quality_btn = self._wide("tv", "", lambda: None)
+        self.quality_btn.setIcon(QIcon())
+        self.quality_btn.clicked.connect(self._quality_popup)
+        v.addWidget(self.quality_btn)
+        v.addSpacing(2)
+        v.addWidget(self._wide("power", "Включить или выключить ТВ", self._key("power")))
+        v.addStretch(1)
+        v.addWidget(self._wide("back", "К пульту", lambda: self.show_page(0), accent=True))
+        return w
+
+    def show_page(self, i: int):
+        self._page_labels()
+        self.side.setCurrentIndex(i)
+
+    def _page_labels(self):
+        c = self.state.conf
+        self.audio_seg.select(1 if c.get("live_audio") else 0)
+        self.size_seg.select(-1 if self._full else "SML".index(self._size()))
+        self.mouse_seg.select(1 if c.get("live_mouse") == "uhid" else 0)
+        short = {"auto": "Авто", "clear": "Чётче", "smooth": "Быстрее", "saver": "Экономно"}
+        self.quality_btn.setText(tr("Качество") + ": " + tr(short[self._quality()]) + " ▾")
+
+    def _quality_popup(self):
+        m = QMenu(self)
+        self._quality_menu(m)
+        b = self.quality_btn
+        m.exec(b.mapToGlobal(b.rect().bottomLeft()))
+        QTimer.singleShot(120, self._focus_picture)
 
     # -- the first LIVE: two short tips in a strip at the bottom
-
-    def mouse_tip(self) -> str:
-        """What a click on the picture does in the mouse mode chosen now."""
-        now = self.state.conf.get("live_mouse", "sdk")
-        return next((t for k, _, _, t in self.MOUSE if k == now), self.MOUSE[0][3])
 
     def show_tips(self):
         """Before the window takes its place, so that it is placed with the strip."""
@@ -8294,54 +8311,25 @@ class LiveWindow(QWidget):
         QTimer.singleShot(0, self._place)
         QTimer.singleShot(0, self._focus_picture)
 
-    def _show_remote(self):
-        if self.remote is None:
-            f = QWidget(self, Qt.WindowType.Popup | Qt.WindowType.FramelessWindowHint |
-                        Qt.WindowType.NoDropShadowWindowHint)
-            f.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-            f.setStyleSheet(f"QWidget#fly{{background:{Theme.css(T.bg)};border:1px solid "
-                            f"{Theme.css(T.fg_a(0.16))};border-radius:10px}}")
-            f.setObjectName("fly")
-            fl = QVBoxLayout(f); fl.setContentsMargins(6, 6, 6, 8); fl.setSpacing(4)
-            k = lambda n: (lambda: self.state.tv_key(KEY[n]))
-            pad, _ = build_dpad(k)
-            fl.addWidget(pad)
-            self.r_vol = VolumeRow(self.state)
-            fl.addWidget(self.r_vol)
-            self.remote = f
-        self.r_vol.setVisible(bool(tv_volume_known(self.state)))
-        if self.r_vol.isVisible():
-            self.r_vol.sync()
-        f = self.remote
-        f.adjustSize()
-        b = self.remote_btn
-        pt = b.mapToGlobal(QPoint(b.width() // 2 - f.width() // 2, -f.height() - 6))
-        f.move(pt)
-        f.show()
-
-    # input choices are remembered; scrcpy takes them only at start, so switching restarts it
-    def _input_labels(self):
-        mouse = self._mouse()
-        kb_on = self.state.conf.get("live_kb", "on") != "off"
-        tip = tr(next(t for k, _, _, t in self.MOUSE if k == mouse))
-        if mouse != "view":
-            tip += " " + tr("Клавиатура печатает на ТВ." if kb_on else "Клавиатура не передаётся на ТВ.")
-        self.mode_text = tip
-        self._hint()
-
     def _hint(self):
         # one line under the keys: elide a long hint with … (full text in the tooltip), not cut mid-word
-        full = self.status_text or self.mode_text
+        full = self.status_text or tr(self.HELP)
         w = self.hint.width()
         self.hint.setText(self.hint.fontMetrics().elidedText(full, Qt.TextElideMode.ElideRight, w) if w > 40 else full)
         self.hint.setToolTip(full if self.hint.text() != full else "")
 
-    def _set_input(self, name, value):
-        if self.state.conf.get(name, {"live_mouse": "sdk", "live_kb": "on"}.get(name)) == value:
+    def _escape(self):
+        """Esc is Back while the TV is on the screen (scrcpy does the same with the keyboard on it)."""
+        if self.container:
+            self.state.tv_key(KEY["back"])
+        else:
+            self.close()
+
+    def _set_mouse(self, value):                  # scrcpy takes it only at start: the video restarts
+        if self.state.conf.get("live_mouse", "sdk") == value:
             return
-        self.state.conf[name] = value
+        self.state.conf["live_mouse"] = value
         save_conf(self.state.conf)
-        self._input_labels()
         if self.isVisible():
             self.restart()
 
@@ -8416,6 +8404,7 @@ class LiveWindow(QWidget):
     def _set_quality(self, key, note=""):
         self.state.conf["live_quality"] = key
         save_conf(self.state.conf)
+        self._page_labels()
         self._bad = 0
         if note:
             self._status(note)
@@ -8520,9 +8509,10 @@ class LiveWindow(QWidget):
         b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
 
     def _toggle_audio(self, on):
+        if bool(self.state.conf.get("live_audio")) == bool(on):
+            return
         self.state.conf["live_audio"] = bool(on)
         save_conf(self.state.conf)
-        self._input_labels()
         if self.isVisible():
             self.restart()
 
@@ -8554,18 +8544,22 @@ class LiveWindow(QWidget):
         return s if s in self.SIZES else "M"
 
     def _video_size(self):
-        if self._full:                            # the largest 16:9 that fits the screen
-            scr = (self.screen() or QGuiApplication.primaryScreen()).availableGeometry()
-            w = scr.width() - 2 - 16
-            h = scr.height() - 2 - 44 - 40 - 26 - (self.tips.sizeHint().height() if self.tips else 0)
-            w = min(w, int(h * 16 / 9)) // 2 * 2
-            return w, w * 9 // 16
-        return self.SIZES[self._size()]
+        scr = (self.screen() or QGuiApplication.primaryScreen()).availableGeometry()
+        # what is left of the screen beside the column and between the header and the line below
+        w = scr.width() - 2 - 8 - self.SIDE_W
+        h = scr.height() - 2 - 44 - 34 - (self.tips.sizeHint().height() if self.tips else 0)
+        w = min(w, int(h * 16 / 9))
+        if not self._full:                        # "Large" on a small or zoomed screen: what fits
+            w = min(w, self.SIZES[self._size()][0])
+        w = w // 2 * 2
+        return w, round(w * 9 / 16)
 
     def _apply_size(self):
         w, h = self._video_size()
         self.host.setFixedSize(w, h)
-        self.full_btn.setChecked(self._full)
+        self.side.setFixedHeight(max(h, self.side.minimumSizeHint().height()))
+        self.full_btn.setText(" " + tr("Выйти из полного экрана" if self._full else "Во весь экран"))
+        self._page_labels()
         if self.tips is not None:
             self.tips.fit()
             QTimer.singleShot(0, lambda: self.tips and self.tips.spot.follow())
@@ -8610,7 +8604,10 @@ class LiveWindow(QWidget):
         now = " — ".join(x for x in (title, sub) if x)
         self.h_now.setText(("· " + now) if now else "")
         self.h_now.setToolTip(now)
-        if self.remote is not None and self.remote.isVisible() and self.r_vol.isVisible():
+        known = tv_volume_known(s) is not None
+        self.r_vol.setVisible(known)
+        self.vol_keys.setVisible(not known)
+        if known:
             self.r_vol.sync()
 
     def show_from(self, panel):
@@ -8639,8 +8636,6 @@ class LiveWindow(QWidget):
         """Shrink back into the panel (the video stops)."""
         panel = getattr(self.state, "_panel_ref", None)
         a, ra = _screen_shot(self), self.frameGeometry()
-        if self.remote is not None:
-            self.remote.hide()
         self.close()
         if panel is None:
             return
@@ -8679,6 +8674,7 @@ class LiveWindow(QWidget):
 
     def start(self):
         self._drop_container()
+        self.retry.hide()
         self.msg.setText(tr("Подключаюсь к экрану ТВ…"))
         self.msg.show()
         self._status(tr("Подключаюсь к экрану ТВ…"))
@@ -8689,10 +8685,13 @@ class LiveWindow(QWidget):
                 c["live_mouse"] = "sdk"
             c["live_mouse_v"] = 2
             save_conf(c)
+        if c.get("live_mouse") == "view" or c.get("live_kb") == "off":   # modes of up to 0.13.4
+            c["live_mouse"] = "sdk" if c.get("live_mouse") == "view" else c.get("live_mouse", "sdk")
+            c.pop("live_kb", None)
+            save_conf(c)
         sc.live_geom = self._geom()
         sc.live_audio = bool(self.state.conf.get("live_audio"))
         sc.live_mouse = self.state.conf.get("live_mouse", "sdk")
-        sc.live_kb = self.state.conf.get("live_kb", "on")
         self._cursor_off()
         if sc.live_mouse == "uhid" and self.state.ip and _ADB:
             # "TV cursor" with Fling Agent: exact clicks (absolute mouse) and the agent draws the cursor
@@ -8709,6 +8708,8 @@ class LiveWindow(QWidget):
         self._pings, self._fps, self._fps_seen, self._bad = [], [], 0, 0
         self._health_details = ""
         self.health.hide()
+        self.state.last_error = None              # the reason shown is this start's own
+        self._opening = True
         sc.open("live", on_started=self._started)
 
     def restart(self):
@@ -8731,12 +8732,15 @@ class LiveWindow(QWidget):
         QTimer.singleShot(1500, go)               # it hangs: start anyway (open() stops it again)
 
     def _started(self, proc, title):
+        self._opening = False
         self.proc, self.title = proc, title
         self._tries = 0
-        self._find()
+        self._find(proc)
 
-    def _find(self):
+    def _find(self, proc):
         """Wait for scrcpy's window (it opens once the video starts), then adopt it."""
+        if proc is not self.proc:                 # started again meanwhile: that one looks for its own
+            return
         if self.proc is None or self.proc.state() == self.proc.ProcessState.NotRunning:
             return
         import ctypes
@@ -8744,9 +8748,9 @@ class LiveWindow(QWidget):
         if not hwnd:
             self._tries += 1
             if self._tries < 500:                 # ~20 s; looked for often: the picture is up the moment it exists
-                QTimer.singleShot(40, self._find)
+                QTimer.singleShot(40, lambda: self._find(proc))
             else:
-                self.msg.setText(tr("Экран ТВ не появился. Откройте «Настройки» → «Перезапустить видео»."))
+                self._fail(tr("Экран ТВ не появился."))
             return
         GWLP_HWNDPARENT = -8                      # owner: above this window, minimised with it
         ctypes.windll.user32.SetWindowLongPtrW(ctypes.c_void_p(hwnd), GWLP_HWNDPARENT,
@@ -8756,9 +8760,9 @@ class LiveWindow(QWidget):
         QTimer.singleShot(100, self._focus_picture)   # the keyboard goes to the TV from the start
         saver_auto = self.state.screen.live_quality == "saver" and self._quality() == "auto"
         self._status("" if not saver_auto else
-                     tr("Через Tailscale — 960 px · 30 к/с. Качество — справа вверху.")
+                     tr("Через Tailscale — 960 px · 30 к/с. Качество — в «Экран и звук».")
                      if TS.prefers_saver(self.state) and not getattr(self, "_auto_saver", False) else
-                     tr("Сеть не успевала — снизил до 960 px · 30 к/с. Качество — справа вверху."))
+                     tr("Сеть не успевала — снизил до 960 px · 30 к/с. Качество — в «Экран и звук»."))
         self.health_timer.start()
         QTimer.singleShot(300, self._check_health)
         self._delay_ms = None
@@ -8806,16 +8810,15 @@ class LiveWindow(QWidget):
         super().moveEvent(e)
         self._place()
 
-    def _keys_to_tv(self) -> bool:
-        c = self.state.conf
-        return c.get("live_kb", "on") != "off" and c.get("live_mouse", "sdk") != "view"
-
     def _focus_picture(self):
         """Typing in LIVE goes to the TV: the picture's window (scrcpy) gets the keyboard, not
         this one — before, keys reached the TV only after a click on the picture."""
+        if QApplication.mouseButtons() != Qt.MouseButton.NoButton:   # a slider or an arrow is held
+            QTimer.singleShot(120, self._focus_picture)
+            return
         if QApplication.activePopupWidget() is not None:    # a menu is open (quality, mouse…): taking the
             return                                         # focus away would close it at once
-        if self.container and self.isVisible() and self._keys_to_tv() and self.isActiveWindow():
+        if self.container and self.isVisible() and self.isActiveWindow():
             P.force_foreground(self.container)
 
     def changeEvent(self, e):
@@ -8877,22 +8880,26 @@ class LiveWindow(QWidget):
 
     def _sync(self):
         sc = self.state.screen
-        if self.isVisible() and not sc.running("live") and not sc.busy and self.proc is not None:
-            self.proc = None
+        if self.isVisible() and not sc.running("live") and not sc.busy and (self.proc is not None or self._opening):
+            self.proc, self._opening = None, False
             self._drop_container()
-            err = self.state.last_error or ""
-            self.msg.setText(tr("Экран ТВ закрыт.") + ("\n" + tr(err) if err else "") +
-                             "\n" + tr("Откройте «Настройки» → «Перезапустить видео»."))
-            self.msg.show()
-            self._status(tr("Экран ТВ закрыт."))
+            self._fail(tr("Экран ТВ закрыт."))
+
+    def _fail(self, text):
+        """No picture: the reason in its place, and the button that tries again."""
+        err = self.state.last_error or ""
+        self.msg.setText(text + ("\n" + tr(err) if err else ""))
+        self.msg.show()
+        self.retry.show()
+        self._status("")
 
     def closeEvent(self, e):
         self.proc = None
         self._cursor_off()
         self.health_timer.stop()
         self._auto_saver = False                  # next time auto starts from the top again
-        if self.remote is not None:
-            self.remote.hide()
+        self._opening = False
+        self.side.setCurrentIndex(0)
         self._drop_container()
         self.state.screen.stop()
         self._full = False
@@ -9556,7 +9563,7 @@ class Panel(QWidget):
         self.kb_row.setToolTip(
             "Пока панель открыта, клавиатура управляет ТВ: стрелки или WASD, Enter, Пробел, "
             "Backspace, H, +/−. Esc закрывает панель. F1 — подсказка.\n"
-            "«Захват» — вся клавиатура, только клавиши пульта или без захвата. Flingport запомнит выбор.")
+            "«Режим» — вся клавиатура, только клавиши пульта или без захвата. Flingport запомнит выбор.")
         self.kb_box = padded(self.kb_row, 10, 2, 10, 4)
         self.kb_box.hide()
         v.addWidget(self.kb_box)
@@ -9841,18 +9848,13 @@ class Panel(QWidget):
         self.b_tv, rl = block()
         hdr = QHBoxLayout(); hdr.setContentsMargins(14, 10, 14, 8); hdr.setSpacing(8)
         hv = QVBoxLayout(); hv.setSpacing(2)
-        lab = label("НА ТЕЛЕВИЗОРЕ", 9.5, T.fg_a(0.55), QFont.Weight.Bold)
-        f = lab.font(); f.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.8); lab.setFont(f)
-        hv.addWidget(lab)
-        self.r_now = label("", 12.5, weight=QFont.Weight.DemiBold)
+        hv.addWidget(label("На телевизоре", 12, T.fg_a(0.6)))
+        self.r_now = OneLine(14, T.fg, QFont.Weight.DemiBold)
         hv.addWidget(self.r_now)
         hdr.addLayout(hv, 1)
-        self.r_clip = KeyButton("clip", size=32, on=lambda: (self._glide_end(now=True), PIN.pin(self)))
-        self.r_clip.setToolTip("Закрепить пульт")
-        hdr.addWidget(self.r_clip)
-        self.r_more = R.more_button(self)     # ⋯: scenes, sleep timer, turn on / off
+        self.r_more = R.more_button(self)     # "Ещё": pin the remote, scenes, sleep timer, Android keys
         hdr.addWidget(self.r_more)
-        self.r_power = PowerKey(size=32, on=lambda: state.tv_key(KEY["power"]))
+        self.r_power = PowerWide("power", "Питание", 92, 32, on=lambda: state.tv_key(KEY["power"]))
         self.r_power.setToolTip("Питание")
         hdr.addSpacing(6)
         hdr.addWidget(self.r_power)
@@ -9913,7 +9915,7 @@ class Panel(QWidget):
         # Keyboard → reveal type field (sendText over Android TV Remote, as in Damion's Fling)
         ty = QVBoxLayout(); ty.setContentsMargins(12, 4, 12, 9); ty.setSpacing(5)
         tr = QHBoxLayout(); tr.setSpacing(5)
-        self.kb_btn = Pill("keyboard", " Клавиатура", self._toggle_type)
+        self.kb_btn = Pill("keyboard", " Ввести текст", self._toggle_type)
         self.kb_btn.setToolTip("Клавиатура — печать на ТВ")
         self.mic = Pill("mic", " Микрофон", state.tv_voice_toggle)
         tr.addWidget(self.kb_btn, 1)
@@ -9991,8 +9993,8 @@ class Panel(QWidget):
         self.remote_badge = AdbBadge(18, compact=True, icon="remote", tips=REMOTE_TIPS)
         self.remote_badge.clicked.connect(self._remote_badge_click)
         self.switch = QToolButton()
-        self.switch.setText("Выбрать")
-        self.switch.setFont(font(11))
+        self.switch.setText("Select TV" if LANG == "en" else "Выбрать ТВ")
+        self.switch.setFont(font(12))
         self.switch.setFixedHeight(24)
         self.switch.setCursor(Qt.CursorShape.PointingHandCursor)
         self.switch.setStyleSheet(f"QToolButton{{border:none;padding:0 3px;color:{Theme.css(T.accent)};"
@@ -10008,18 +10010,6 @@ class Panel(QWidget):
         ft.addWidget(self.ts_note)
         ft.addWidget(self.remote_badge, 0, Qt.AlignmentFlag.AlignVCenter)
         ft.addWidget(self.adb_badge, 0, Qt.AlignmentFlag.AlignVCenter)
-        # the Catalog of TV apps and the tools (adb, scrcpy), one click from the footer
-        self.tools_btn = QToolButton()
-        self.tools_btn.setIcon(line_icon("store", 16, T.fg_a(0.75)))
-        self.tools_btn.setIconSize(QSize(16, 16))
-        self.tools_btn.setFixedSize(26, 26)
-        self.tools_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.tools_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.tools_btn.setToolTip("Каталог приложений и инструменты")
-        self.tools_btn.setStyleSheet("QToolButton{border:none;border-radius:6px;background:transparent}")
-        Wash(self.tools_btn, T.fg_a(0.09), 6)
-        self.tools_btn.clicked.connect(lambda: fling_tools.open_window(tab="catalog"))
-        ft.addWidget(self.tools_btn, 0, Qt.AlignmentFlag.AlignVCenter)
         ft.addWidget(self.switch)
         fw = QWidget(); fw.setLayout(ft)
         # the TV in use is away and another one answers: switch in one click (State._think)
@@ -10211,12 +10201,12 @@ class Panel(QWidget):
         if getattr(self, "_kb_style", None) != mode:
             self._kb_style = mode
             col = T.accent if capture else T.fg_a(0.55)
-            strip.setStyleSheet(f"color:{Theme.css(col)};background:transparent")
+            strip.setStyleSheet(f"color:{Theme.css(T.fg_a(0.7))};background:transparent")
             self.kb_icon.setPixmap(glyph("keyboard", 16, col).pixmap(QSize(16, 16), self.kb_icon.devicePixelRatioF()))
             self.kb_row.setStyleSheet(
-                f"QWidget#kbrow{{background:{Theme.css(T.acc_a(0.12) if capture else T.fg_a(0.05))};"
-                "border-radius:6px}")
-            self.kb_toggle.setText(tr("Захват") + " ▾")
+                f"QWidget#kbrow{{background:{Theme.css(T.surface1)};"
+                "border-radius:8px}")
+            self.kb_toggle.setText(tr("Режим") + " ▾")
             self.kb_toggle.setStyleSheet(
                 f"QPushButton{{border:none;border-radius:5px;padding:0 8px;color:{Theme.css(col)};"
                 f"background:{Theme.css(T.fg_a(0.07))}}}")
@@ -11185,7 +11175,7 @@ class Panel(QWidget):
         self.r_power.setToolTip({True: "Выключить", False: "Включить"}.get(s.tv_on, "Питание")
                                 if s.tv_paired else "Питание")
         if s.tv_paired:
-            sub = f"Сейчас: {app_name(s.tv_app)}" if s.tv_app else ("ТВ выключен" if s.tv_on is False else "")
+            sub = app_name(s.tv_app) if s.tv_app else ("ТВ выключен" if s.tv_on is False else "")
             self.r_now.setText(sub); self.r_now.setVisible(bool(sub))
             on = s.tv_voice
             self.mic.setIcon(glyph("mic_fill" if on else "mic", 14, T.red if on else T.on_tonal))
@@ -11261,19 +11251,18 @@ class Panel(QWidget):
         if ts_text and s.tailnet.online is False:
             self.dot.setStyleSheet(f"background:{Theme.css(T.orange)};border-radius:3px")
         self.switch.setVisible(True)                   # always available: rescan / add by IP even with one TV
-        self.switch.setText("Выбрать")                 # short: the TV's name is right next to it
         link = s.remote_link()
-        self.remote_badge.setVisible(link is not None)
+        self.remote_badge.setVisible(link not in (None, "ok"))     # seen only while it needs a look
         if link is not None and self.remote_badge._state != link:
             self.remote_badge.set_state(link)
         # Keep the footer Android in sync (don't restart the Connected! animation every tick)
         if getattr(self, "adb_badge", None):
-            self.adb_badge.setVisible(not SV.is_sv(s.device))   # no ADB on Samsung / Miracast
             want = "ok" if s.adb_ok() else "off"
             if self.adb_badge._state in ("run", "err"):
                 pass
             elif self.adb_badge._state != want:
                 self.adb_badge.set_state(want)
+            self.adb_badge.setVisible(self.adb_badge._state in ("run", "need", "err") and not SV.is_sv(s.device))
             if want != "ok" and self.adb_pad_box.isVisible():
                 self.adb_pad_box.hide()
         if self.isVisible():

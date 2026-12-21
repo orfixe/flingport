@@ -139,7 +139,7 @@ def child(lang: str, theme: str, out: str):
         "size": [box.width(), box.height()], "png": picture,
         "rects": {
             "win_remote": rect(panel, panel), "win_side": rect(panel, panel.side),
-            "tabs": rect(panel, tabs), "side": rect(panel, panel.corner.side), "help": rect(panel, panel.corner.help), "gear": rect(panel, panel.corner.gear),
+            "tabs": rect(panel, tabs), "side": rect(panel, panel.corner.side), "menu": rect(panel, panel.corner.menu),
             "keys": rect(panel, panel.kb_row), "now": rect(panel, panel.b_tv), "power": rect(panel, panel.r_power),
             "pad": rect(panel, panel.b_modes), "vol": rect(panel, panel.b_vol), "apps": rect(panel, panel.grid_box),
             "agent": rect(panel, agent.parentWidget() if agent else None), "kb": rect(panel, panel.b_kb),

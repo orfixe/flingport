@@ -639,39 +639,34 @@ class PreviewPanel(QWidget):
             p.drawPixmap(QRectF(x, y, size, size), pm, QRectF(pm.rect()))
 
         y = panel.top() + 9
-        # header: "Remote | ● LIVE", the panel's segmented control, then ? / gear / compact
+        # header: "Remote | ● LIVE", the panel's segmented control, the second window, "Menu"
         tone = _a(acc, 0.30)
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(fg, 0.07))
-        p.drawRoundedRect(QRectF(L, y, 112, 22), F.SEG_R, F.SEG_R)
-        p.setBrush(tone); p.drawRoundedRect(QRectF(L + 2, y + 2, 50, 18), F.SEG_PILL_R, F.SEG_PILL_R)
-        text(L + 2, y + 2, 50, 18, "Пульт", 9.5, fg, QFont.Weight.DemiBold, Qt.AlignmentFlag.AlignHCenter)
+        p.drawRoundedRect(QRectF(L, y, 89, 22), F.SEG_R, F.SEG_R)
+        p.setBrush(tone); p.drawRoundedRect(QRectF(L + 2, y + 2, 44, 18), F.SEG_PILL_R, F.SEG_PILL_R)
+        text(L + 2, y + 2, 44, 18, "Пульт", 9.5, fg, QFont.Weight.DemiBold, Qt.AlignmentFlag.AlignHCenter)
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#ff453a"))
-        p.drawEllipse(QPointF(L + 66, y + 11), 2.5, 2.5)
-        text(L + 72, y + 2, 34, 18, "LIVE", 9.5, _a(fg, 0.7), QFont.Weight.Normal)
-        side = tr("Окно") if F.LANG != "en" else "Side"              # the second window's pill, hidden state
+        p.drawEllipse(QPointF(L + 53, y + 11), 2.5, 2.5)
+        text(L + 59, y + 2, 28, 18, "LIVE", 9.5, _a(fg, 0.7), QFont.Weight.Normal)
+        side = "Casting" if F.LANG == "en" else "Трансляция"         # the second window's pill, hidden state
         sw = QFontMetricsF(F.font(8.5, QFont.Weight.DemiBold)).horizontalAdvance(side) + 14
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(acc, 0.20))
-        p.drawRoundedRect(QRectF(R - 58 - sw, y + 2, sw, 18), 9, 9)
+        p.drawRoundedRect(QRectF(R - 50 - sw, y + 2, sw, 18), 9, 9)
         p.setPen(acc); p.setFont(F.font(8.5, QFont.Weight.DemiBold))
-        p.drawText(QRectF(R - 58 - sw, y + 2, sw, 18), int(Qt.AlignmentFlag.AlignCenter), side)
-        glyph("help", R - 50, y + 4, 14, _a(fg, 0.6))
-        icon_pm = icon("gear", 14, _a(fg, 0.6)).pixmap(QSize(14, 14))
-        p.drawPixmap(QRectF(R - 32, y + 4, 14, 14), icon_pm, QRectF(icon_pm.rect()))
-        glyph("compact", R - 14, y + 4, 13, _a(fg, 0.6))
+        p.drawText(QRectF(R - 50 - sw, y + 2, sw, 18), int(Qt.AlignmentFlag.AlignCenter), side)
+        text(R - 46, y + 2, 46, 18, tr("Меню") + " ▾", 9, _a(fg, 0.8), align=Qt.AlignmentFlag.AlignRight)
         y += 30
-        # the remote: what is on the TV with its three round keys, the modes, the ring, volume, keyboard
-        text(L, y, 120, 12, "НА ТЕЛЕВИЗОРЕ", 7.5, _a(fg, 0.55), QFont.Weight.Bold)
-        text(L, y + 13, 120, 16, "Сейчас: YouTube", 10.5, fg, QFont.Weight.DemiBold)
-        for i, (name, col) in enumerate((("power", QColor("#ff453a")), ("more", fg), ("clip", fg))):
-            q = QPointF(R - 12 - i * 30, y + 15)
-            p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(col, 0.16) if name == "power" else tone)
-            p.drawEllipse(q, 12, 12)
-            if name == "more":
-                p.setBrush(col)
-                for dx in (-4, 0, 4):
-                    p.drawEllipse(QPointF(q.x() + dx, q.y()), 1.2, 1.2)
-            else:
-                glyph(name, q.x() - 6, q.y() - 6, 12, col)
+        # the remote: what is on the TV with "More" and the power key, the modes, the ring, volume, keyboard
+        text(L, y, 120, 12, "На телевизоре", 9, _a(fg, 0.6))
+        text(L, y + 13, 120, 16, "YouTube", 11.5, fg, QFont.Weight.DemiBold)
+        red = QColor("#ff453a")
+        for word, x, kw, col, back in ((tr("Ещё") + " ▾", R - 126, 48, fg, tone), (tr("Питание"), R - 72, 72, red, _a(red, 0.16))):
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(back)
+            p.drawRoundedRect(QRectF(x, y + 3, kw, 24), 12, 12)
+            if col is red:
+                glyph("power", x + 8, y + 9, 12, col)
+            text(x + (22 if col is red else 0), y + 3, kw - (26 if col is red else 0), 24, word, 9, col,
+                 QFont.Weight.DemiBold, Qt.AlignmentFlag.AlignHCenter)
         y += 40
         # the modes: Arrows chosen
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(fg, 0.07))
@@ -710,16 +705,16 @@ class PreviewPanel(QWidget):
         y += 26
         # keyboard
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(tone); p.drawRoundedRect(QRectF(L, y, R - L, 24), 6, 6)
-        kw = QFontMetricsF(F.font(10)).horizontalAdvance(tr("Клавиатура"))
+        kw = QFontMetricsF(F.font(10)).horizontalAdvance(tr("Ввести текст"))
         glyph("keyboard", cx - kw / 2 - 12, y + 6, 12, fg)
-        text(cx - kw / 2 + 6, y, kw + 8, 24, "Клавиатура", 10, fg)
+        text(cx - kw / 2 + 6, y, kw + 8, 24, "Ввести текст", 10, fg)
         y += 36
         p.fillRect(QRectF(L, y, R - L, 1), _a(fg, 0.13)); y += 8
         # footer: status dot · TV name · switcher
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#30d158") if dark else QColor("#28c840"))
         p.drawEllipse(QPointF(L + 3, y + 9), 3, 3)
         text(L + 12, y, 130, 18, "Living room" if F.LANG == "en" else "Гостиная", 11, fg)
-        text(R - 90, y, 90, 18, "Выбрать", 10.5, acc, align=Qt.AlignmentFlag.AlignRight)
+        text(R - 90, y, 90, 18, "Select TV" if F.LANG == "en" else "Выбрать ТВ", 10.5, acc, align=Qt.AlignmentFlag.AlignRight)
         p.end()
 
 

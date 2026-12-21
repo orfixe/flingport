@@ -41,9 +41,9 @@ STEPS = {
     "remote": ("Пульт — в главном окне",
                "Стрелки, громкость и приложения ТВ. Пока панель открыта, клавиатура тоже управляет ТВ."),
     "side": ("Трансляция и виджеты",
-             "Вкладки, файлы и виджеты — во втором окне. Кнопка «Окно»."),
+             "Вкладки, файлы и виджеты — во втором окне. Кнопка «Трансляция»."),
     "settings": ("Настройки",
-                 "Тема, язык, вид панели. «?» — справка."),
+                 "Нажмите «Меню»: тема, язык, вид панели, справка."),
 }
 PIN_TEXT = "Наберите в панели код с экрана ТВ."
 ACTIONS = {"tv": "Выбрать ТВ", "pair": "Связать"}
@@ -60,17 +60,17 @@ PHRASES = [
     ("Стрелки, громкость и приложения ТВ. Пока панель открыта, клавиатура тоже управляет ТВ.",
      "Arrows, volume and the TV's apps. While the panel is open, the keyboard drives the TV too."),
     ("Трансляция и виджеты", "Casting and widgets"),
-    ("Вкладки, файлы и виджеты — во втором окне. Кнопка «Окно».",
-     "Tabs, files and widgets are in the side window. The “Side” button."),
-    ("Тема, язык, вид панели. «?» — справка.", "Theme, language, layout. “?” is the guide."),
+    ("Вкладки, файлы и виджеты — во втором окне. Кнопка «Трансляция».",
+     "Tabs, files and widgets are in the side window. The “Casting” button."),
+    ("Нажмите «Меню»: тема, язык, вид панели, справка.", "Click “Menu”: theme, language, layout, the guide."),
     ("Наберите в панели код с экрана ТВ.", "Type the code from the TV's screen in the panel."),
     ("Выбрать ТВ", "Choose TV"), ("Позже", "Later"), ("Далее", "Next"), ("Телевизор", "TV"), ("Пульт", "Remote"),
     ("Готово", "Done"), ("Пропустить", "Skip"), ("Пропустить знакомство", "Skip the tour"),
     ("Пройти знакомство снова", "Take the tour again"),
     ("Управляйте прямо по картинке", "Control it on the picture"),
-    ("Всё остальное — в «Настройках»", "Everything else is in “Settings”"),
-    ("Мышь, клавиатура, звук, размер. Тормозит — снизьте там качество. Чёрное видео YouTube и Netflix — защита от записи.",
-     "Mouse, keyboard, sound, size. Lagging? Lower the quality there. Black YouTube or Netflix video is copy protection."),
+    ("Звук, размер и качество — здесь", "Sound, size and quality are here"),
+    ("Тормозит — снизьте качество. Чёрное видео YouTube и Netflix — защита от записи.",
+     "Lagging? Lower the quality. Black YouTube or Netflix video is copy protection."),
 ]
 
 
@@ -589,7 +589,7 @@ class Coach(QWidget):
         if key == "side":
             return [p.corner.side]
         if key == "settings":
-            return [p.corner.gear]
+            return [p.corner.menu]
         return []
 
     def start(self):
@@ -786,9 +786,9 @@ class LiveTips(QWidget):
 
     def steps(self) -> list:
         w = self.live
-        return [("Управляйте прямо по картинке", w.mouse_tip(), [w.host]),
-                ("Всё остальное — в «Настройках»", "Мышь, клавиатура, звук, размер. Тормозит — снизьте там качество. "
-                 "Чёрное видео YouTube и Netflix — защита от записи.", [w.more_btn])]
+        return [("Управляйте прямо по картинке", w.HELP, [w.host]),
+                ("Звук, размер и качество — здесь", "Тормозит — снизьте качество. "
+                 "Чёрное видео YouTube и Netflix — защита от записи.", [w.screen_btn])]
 
     def fit(self):
         """As wide as the picture, and one height for every step: the window doesn't jump."""
@@ -797,7 +797,7 @@ class LiveTips(QWidget):
             self.next.setText(F.tr(t))
             wide = max(wide, self.next.sizeHint().width())
         self.next.setFixedWidth(wide)
-        w = self.live.host.width() + 16
+        w = 8 + self.live.host.width() + self.live.SIDE_W
         self.setFixedWidth(w)
         free = w - 14 - 8 - 2 * 8 - self.skip.sizeHint().width() - wide
         tall = 0

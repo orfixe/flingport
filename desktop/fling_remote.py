@@ -1182,15 +1182,17 @@ def fill_scenes_menu(sm: QMenu, state, panel):
 
 
 def more_button(panel) -> QPushButton:
-    """The "⋯" key in the remote header: scenes, sleep timer, turn on / off."""
-    b = F.KeyButton(text=" ", size=32)
-    b.setText("")
-    b.setIcon(icon("more", 16, F.T.fg))
-    b.setIconSize(QSize(16, 16))
-    b.setToolTip("Ещё: сцены, таймер сна, затемнение, включение")
+    """"Ещё" in the remote header: pin the remote, Android keys, scenes, sleep timer, turn on / off."""
+    b = F.KeyPill(F.tr("Ещё") + " ▾")
+    b.setFont(F.font(12, QFont.Weight.DemiBold))
+    b.setFixedSize(64, 32)
 
     def show():
         m = QMenu(panel)
+        m.addAction(tr("Закрепить пульт"), lambda: (panel._glide_end(now=True), F.PIN.pin(panel)))
+        if panel.state.adb_ok():
+            m.addAction(F.tr("Клавиши Android TV"), panel._adb_pad_toggle)
+        m.addSeparator()
         fill_more_menu(m, panel.state, panel)
         m.exec(b.mapToGlobal(b.rect().bottomLeft()))
     b.clicked.connect(show)
