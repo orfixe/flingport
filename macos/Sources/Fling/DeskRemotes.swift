@@ -34,7 +34,7 @@ final class DeskRemotes: ObservableObject {
             .sink { [weak self] on, tv in self?.powerIs(on, tv) }
             .store(in: &sinks)
         // what changed is told once it has settled; the same again isn't
-        state.objectWillChange
+        state.objectWillChange.merge(with: ADBGlue.shared.$nowPlaying.map { _ in () })
             .debounce(for: .milliseconds(300), scheduler: RunLoop.main)
             .sink { [weak self, weak state] _ in if let self, let state { self.tell(state) } }
             .store(in: &sinks)
@@ -74,7 +74,7 @@ final class DeskRemotes: ObservableObject {
         let b = BrowserBridge(port: UInt16(DeskRemote.ports[0]), widget: { caller.isOurs(port: $0, mine: $1) }) { _, body in
             guard let state = DeskRemotes.shared.state else { throw BridgeError("starting") }
             guard let action = body["action"] as? String else { return DeskRemotes.shared.now(state).json }
-            return try await DeskRemotes.shared.press(action, state, takesKeys: PortServices.shared.remoteTakesKeys)
+            return try await DeskRemotes.shared.press(action, level: body["level"] as? Int, state, takesKeys: PortServices.shared.remoteTakesKeys)
         }
         b.onLost = { [weak self] _ in self?.door = nil }
         Task {
@@ -109,20 +109,33 @@ final class DeskRemotes: ObservableObject {
                            muted: state.mainMuted == true, russian: Lang.isRussian)
         if let tv, let seen = state.onlineLook(tv.ip) { s.online = seen.online; s.seenAgo = -seen.at.timeIntervalSinceNow }
         if let powerSaid { s.powerAgo = -powerSaid.timeIntervalSinceNow }
-        let title = state.status.hasMedia ? state.status.title : nil
-        s.showing = state.tvCurrentApp.map(TVApp.displayName(forPackage:)) ?? title
+        let np = ADBGlue.shared.nowPlaying
+        let title = state.status.hasMedia ? state.status.title : np.isLive ? np.title : nil
+        let app = state.tvCurrentApp.map(TVApp.displayName(forPackage:))
+        let both = [app, title].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+        s.showing = both.isEmpty ? nil : String(both.joined(separator: " · ").prefix(160))
+        s.playing = state.status.hasMedia ? state.status.isPlaying : np.state == .playing
+        s.setsLevel = state.takesVolumeLevel && !state.audioChain.waiting
         // a widget that is looked at now and then: one knock, not a poll
         if tv != nil, (s.seenAgo ?? .infinity) >= DeskRemote.lookAgain { Task { await state.checkOnline() } }
         return s
     }
 
     /// Only the keys the widgets have. The answer comes when the key has gone, or says why it hasn't.
-    func press(_ action: String, _ state: AppState, takesKeys: Bool) async throws -> [String: Any] {
+    func press(_ action: String, level: Int?, _ state: AppState, takesKeys: Bool) async throws -> [String: Any] {
         guard DeskRemote.actions.contains(action) else { throw BridgeActions.Failure("unknown_action", "unknown action \(action)") }
         guard let tv = state.selectedDevice else { throw BridgeActions.Failure("no_device", "no TV is chosen") }
         if action == "look" {
             await state.checkOnline(force: true)
             state.readMainVolume()
+            return now(state).json
+        }
+        if action == "volume" {
+            guard let level, (0...100).contains(level) else { throw BridgeActions.Failure("bad_param", "level must be 0…100") }
+            guard await state.setMainVolume(level) else {
+                throw BridgeActions.Failure(DeskRemote.Failure.notSent.rawValue, "the TV takes only the volume keys")
+            }
+            try? await Task.sleep(for: .milliseconds(120))
             return now(state).json
         }
         let volume = action == "vol_up" || action == "vol_down"

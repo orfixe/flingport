@@ -323,6 +323,8 @@ if [ -e "$APP" ]; then
   OLD_COPY="$NEW/old.app"
 fi
 mv "$B" "$APP"
+# macOS keeps the replaced copy's desktop widget running; the next look starts the new one
+pkill -f "$APP/Contents/PlugIns/FlingportWidget.appex/Contents/MacOS/FlingportWidget" 2>/dev/null || true
 
 # The hash of the signed program, outside the bundle (a sealed file can't hold the hash of
 # what seals it). Flingport compares it at every start.

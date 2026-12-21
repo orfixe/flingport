@@ -80,6 +80,16 @@ struct DeskRemoteTests {
         #expect(tv(volume: 35, muted: true).level == "Muted")
     }
 
+    @Test func aLongNameGoesToItsEndAndBack() {
+        #expect(DeskRemote.slideSteps(0) == 0 && DeskRemote.slide(0, step: 3) == 0)
+        for over in [1.0, 56, 57, 300] {
+            let n = DeskRemote.slideSteps(over), way = (0...n).map { DeskRemote.slide(over, step: $0) }
+            #expect(way.first == 0 && way.last == 0 && way.max() == over)
+            #expect(way.filter { $0 == over }.count >= 2, "its end stands still long enough to be read")
+            #expect(zip(way, way.dropFirst()).allSatisfy { abs($0 - $1) <= DeskRemote.slideBy })
+        }
+    }
+
     @Test func theOfferIsForAnUpdateAndOnce() {
         let d = UserDefaults(suiteName: "dw-\(UUID().uuidString)")!
         #expect(!DeskWidgetOffer.shows(built: true, placed: false, d), "a fresh install")
@@ -97,7 +107,8 @@ struct DeskRemoteTests {
     }
 
     @Test func overTheBridge() throws {
-        for s in [tv(power: 1.5, showing: "Кино", volume: 0, muted: true), DeskRemote(russian: true)] {
+        for s in [tv(power: 1.5, showing: "Кино", volume: 0, muted: true),
+                  DeskRemote(russian: true, playing: true, setsLevel: true)] {
             #expect(DeskRemote.parse(BridgeHTTP.json(s.json)) == s)
         }
         #expect(DeskRemote.parse(Data(#"{"app":"other","muted":false}"#.utf8)) == nil)

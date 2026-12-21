@@ -21,7 +21,7 @@ public struct DeskRemote: Equatable, Sendable {
 
     /// What a widget may ask for; "look": is the TV there?
     public static let actions: Set<String> = ["power", "play_pause", "vol_up", "vol_down", "up", "down", "left", "right",
-                                              "ok", "back", "home", "look"]
+                                              "ok", "back", "home", "look", "volume"]
 
     public var tv: String?
     /// The TV answered the last look; nil: not looked at yet.
@@ -36,9 +36,15 @@ public struct DeskRemote: Equatable, Sendable {
     public var volume: Int?
     public var muted = false
     public var russian = false
+    /// Something plays on it now: the dot blinks.
+    public var playing = false
+    /// The TV takes a level, not only "louder" and "quieter": the bar can be clicked.
+    public var setsLevel = false
 
     public init(tv: String? = nil, online: Bool? = nil, seenAgo: Double? = nil, on: Bool? = nil, powerAgo: Double? = nil,
-                showing: String? = nil, volume: Int? = nil, muted: Bool = false, russian: Bool = false) {
+                showing: String? = nil, volume: Int? = nil, muted: Bool = false, russian: Bool = false,
+                playing: Bool = false, setsLevel: Bool = false) {
+        self.playing = playing; self.setsLevel = setsLevel
         self.tv = tv; self.online = online; self.seenAgo = seenAgo; self.on = on; self.powerAgo = powerAgo
         self.showing = showing; self.volume = volume; self.muted = muted; self.russian = russian
     }
@@ -46,7 +52,8 @@ public struct DeskRemote: Equatable, Sendable {
     // MARK: - between the two
 
     public var json: [String: Any] {
-        var o: [String: Any] = ["ok": true, "app": "fling", "lang": russian ? "ru" : "en", "muted": muted]
+        var o: [String: Any] = ["ok": true, "app": "fling", "lang": russian ? "ru" : "en", "muted": muted,
+                                "playing": playing, "sets_level": setsLevel]
         o["tv"] = tv; o["online"] = online; o["seen_ago"] = seenAgo; o["on"] = on; o["power_ago"] = powerAgo
         o["showing"] = showing; o["volume"] = volume
         return o
@@ -60,7 +67,8 @@ public struct DeskRemote: Equatable, Sendable {
                           seenAgo: o["seen_ago"] as? Double, on: o["on"] as? Bool,
                           powerAgo: o["power_ago"] as? Double, showing: o["showing"] as? String,
                           volume: o["volume"] as? Int, muted: o["muted"] as? Bool ?? false,
-                          russian: o["lang"] as? String == "ru")
+                          russian: o["lang"] as? String == "ru",
+                          playing: o["playing"] as? Bool ?? false, setsLevel: o["sets_level"] as? Bool ?? false)
     }
 
     /// The port that worked last time first.
@@ -70,13 +78,13 @@ public struct DeskRemote: Equatable, Sendable {
 
     /// One request over a plain socket: the app looks that socket up to see who asks, and URLSession
     /// may use something that isn't one. nil: nobody there, or no whole answer in time.
-    public static func ask(port: Int, action: String? = nil) async -> (status: Int, body: Data)? {
+    public static func ask(port: Int, action: String? = nil, level: Int? = nil) async -> (status: Int, body: Data)? {
         await withCheckedContinuation { c in
-            DispatchQueue.global(qos: .userInitiated).async { c.resume(returning: askNow(port: port, action: action)) }
+            DispatchQueue.global(qos: .userInitiated).async { c.resume(returning: askNow(port: port, action: action, level: level)) }
         }
     }
 
-    static func askNow(port: Int, action: String?) -> (status: Int, body: Data)? {
+    static func askNow(port: Int, action: String?, level: Int?) -> (status: Int, body: Data)? {
         let fd = socket(AF_INET, SOCK_STREAM, 0)
         guard fd >= 0 else { return nil }
         defer { close(fd) }
@@ -94,7 +102,9 @@ public struct DeskRemote: Equatable, Sendable {
             $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size)) }
         }
         guard up == 0 else { return nil }
-        let body = action.flatMap { try? JSONSerialization.data(withJSONObject: ["action": $0]) } ?? Data()
+        var order: [String: Any] = [:]
+        order["action"] = action; order["level"] = level
+        let body = action == nil ? Data() : (try? JSONSerialization.data(withJSONObject: order)) ?? Data()
         let head = "\(action == nil ? "GET" : "POST") \(path) HTTP/1.1\r\nHost: 127.0.0.1:\(port)\r\nX-Fling: 1\r\n"
             + "Content-Length: \(body.count)\r\nConnection: close\r\n\r\n"
         let out = [UInt8](Data(head.utf8) + body)
@@ -206,6 +216,22 @@ public struct DeskRemote: Equatable, Sendable {
         if let powerAgo { out.append(asked + (Self.stateFor - powerAgo)) }
         if let seenAgo { out.append(asked + (Self.freshFor - seenAgo)) }
         return [asked] + Set(out.dropFirst().map { $0 + 0.05 }.filter { $0 > asked }).sorted()
+    }
+
+    // MARK: - a name too long for its place
+
+    /// A widget moves only between the entries of its timeline: one each `slideEvery` seconds, a glide
+    /// of up to `slideBy` points between two. The start and the end stand still for one entry.
+    public static let slideEvery = 2.0, slideBy = 56.0
+    /// Entries of one way there and back.
+    public static func slideSteps(_ over: Double) -> Int { over <= 0 ? 0 : 2 * Int((over / slideBy).rounded(.up)) + 2 }
+    /// How far to the left the text is at `step`; after the last one it is back at its beginning.
+    public static func slide(_ over: Double, step: Int) -> Double {
+        let n = slideSteps(over)
+        guard n > 0, step > 0 else { return 0 }
+        let there = (n - 2) / 2, s = step % n
+        // 0 … there: to the end; there + 1: stands; then back
+        return s <= there ? min(over, Double(s) * slideBy) : min(over, Double(n - 1 - s) * slideBy)
     }
 
     /// The level only as the TV said it; off, it says nothing.
