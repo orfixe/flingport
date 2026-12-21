@@ -34,7 +34,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  *
  *  Nothing here runs by itself. A key is one short piece of work inside its broadcast: is the TV
  *  there (one connect, 1.5 s at most), the key, and the session closes IDLE_MS after the last key.
- *  The dot is renewed by a key, by the app while it is open, and by one alarm that never wakes the
+ *  What it shows (the app, how loud, on or off) is what the TV said last. It is renewed by a key, by the app while it is open, and by one alarm that never wakes the
  *  phone (it waits until the phone is awake anyway) and looks only with the screen on. No timer of
  *  its own, no service, no wake lock: asleep, the phone does nothing for the widget. */
 public class RemoteWidget extends AppWidgetProvider {
@@ -50,6 +50,8 @@ public class RemoteWidget extends AppWidgetProvider {
     static final String A_KEY = "app.fling.widget.KEY", A_LOOK = "app.fling.widget.LOOK";
     /** A key that didn't go says why in the name's place for this long, ms. */
     private static final long SAY_MS = 6000;
+    /** A press and "on" / "off" show in the status line for this long, ms. */
+    private static final long PRESS_MS = 1800, STATE_MS = 3000;
     /** One connect to see whether the TV is there, ms. */
     private static final int LOOK_MS = 1500;
     private static final int[][] KEYS = {
@@ -75,11 +77,27 @@ public class RemoteWidget extends AppWidgetProvider {
     /** The key didn't go: say why where the name is, and in the log. */
     private static void say(Context app, String why) {
         Diag.log("widget", "not sent: " + why);
-        prefs(app).edit().putString("w_say", why).putLong("w_say_at", System.currentTimeMillis()).apply();
+        SharedPreferences.Editor e = prefs(app).edit();
+        passing(app, e, why, SAY_MS);
+        e.apply();
         refresh(app);
         if (!named(app)) main.post(() -> android.widget.Toast.makeText(app, why, android.widget.Toast.LENGTH_SHORT).show());
         main.removeCallbacks(close);
         main.postDelayed(close, SAY_MS + 500);
+    }
+
+    /** The press shows at once, in the status line; the TV's own answer (on, off, the level) comes after it. */
+    private static void pressed(Context app, int code) {
+        final String line;
+        final Shown s = Shown.of(app);
+        if (code == Atv.POWER) line = s.power == 1 ? L.t("Выключаю…") : s.power == 0 ? L.t("Включаю…") : L.t("Питание…");
+        else if (code == Atv.PLAY_PAUSE) line = L.t("Пауза / пуск");
+        else if ((code == Atv.VOL_UP || code == Atv.VOL_DOWN) && s.vol < 0) line = says(code);   // else the level itself moves
+        else return;                                                  // arrows: the TV's screen shows it
+        SharedPreferences.Editor e = prefs(app).edit();
+        passing(app, e, line, PRESS_MS);
+        e.apply();
+        refresh(app);
     }
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("fling", Context.MODE_PRIVATE); }
@@ -130,35 +148,158 @@ public class RemoteWidget extends AppWidgetProvider {
         if (!placed(c)) c.getSystemService(AlarmManager.class).cancel(lookLater(c));
     }
 
+    /** What a widget shows: read from the settings, or made up for a picture of it (debug/java). */
+    static final class Shown {
+        String host, name, line;                    // the TV; the passing line: a press, "on", "off", why a key didn't go
+        int dot, power = -1, vol = -1, max = 100;   // power: 1 on, 0 off, -1 the TV didn't say; vol -1: it didn't say
+        boolean muted;
+        String app;
+
+        static Shown of(Context c) {
+            SharedPreferences p = prefs(c);
+            Shown s = new Shown();
+            long now = System.currentTimeMillis();
+            s.host = p.getString("host", null);
+            s.name = s.host == null ? L.t("Откройте Flingport") : p.getString("name", L.t("ТВ"));
+            s.line = now - p.getLong("w_say_at", 0) < p.getLong("w_say_for", SAY_MS) ? p.getString("w_say", null) : null;
+            s.dot = WidgetState.dot(s.host, p.getString("w_host", null), p.getBoolean("w_on", false), p.getLong("w_at", 0), now);
+            if (s.host != null && s.host.equals(p.getString("w_host", null))) {
+                s.power = p.getInt("w_power", -1);
+                s.app = p.getString("w_app", null);
+                s.vol = p.getInt("w_vol", -1);
+                s.max = p.getInt("w_max", 100);
+                s.muted = p.getBoolean("w_muted", false);
+            }
+            return s;
+        }
+
+        String status(Context c) {
+            if (line != null) return line;
+            if (host == null) return "";
+            switch (WidgetState.line(dot, power, app)) {
+                case WidgetState.L_AWAY: return L.t("Не отвечает");
+                case WidgetState.L_OFF: return "";                  // "Выключен" was said when it went off; the grey dot stays
+                case WidgetState.L_APP: return TvRemoteService.appLabel(c, app);
+                case WidgetState.L_ONLINE: return L.t("В сети");
+                default: return L.t("Обновить");
+            }
+        }
+
+        boolean silent() { return vol < 0 || power == 0; }          // off: its level says nothing
+
+        String level() { return silent() ? "" : muted ? L.t("Без звука") : WidgetState.percent(vol, max) + " %"; }
+    }
+
     private static RemoteViews views(Context c, int layout, Bundle o) {
-        SharedPreferences p = prefs(c);
-        String host = p.getString("host", null);
+        int w = o == null ? 0 : o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH);
+        int h = o == null ? 0 : o.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT);
+        return views(c, layout, w, h, Shown.of(c));
+    }
+
+    /** w, h: the room the launcher gives, dp (0: unknown). A tall widget squeezed into one row becomes
+     *  the strip, a strip pulled down becomes the tall one: keys never get too thin to hit. */
+    static RemoteViews views(Context c, int layout, int w, int h, Shown s) {
+        if (layout == R.layout.widget_remote && h > 0 && h < 124) layout = R.layout.widget_strip;
+        else if (layout == R.layout.widget_strip && h >= 140) layout = R.layout.widget_remote;
+        final String host = s.host;
         RemoteViews v = new RemoteViews(c.getPackageName(), layout);
-        String say = System.currentTimeMillis() - p.getLong("w_say_at", 0) < SAY_MS ? p.getString("w_say", null) : null;   // why the key didn't go
-        v.setTextViewText(R.id.w_name, host == null ? L.t("Откройте Flingport") : say != null ? say : p.getString("name", L.t("ТВ")));
-        int dot = WidgetState.dot(host, p.getString("w_host", null), p.getBoolean("w_on", false), p.getLong("w_at", 0),
-                System.currentTimeMillis());
-        v.setInt(R.id.w_dot, "setColorFilter", c.getColor(dot == WidgetState.ONLINE ? R.color.widget_on
-                : dot == WidgetState.OFFLINE ? R.color.widget_off : R.color.widget_unknown));
-        v.setContentDescription(R.id.w_dot, dot == WidgetState.ONLINE ? L.t("В сети")
-                : dot == WidgetState.OFFLINE ? L.t("Не отвечает") : L.t("Неизвестно"));
+        if (layout != R.layout.widget_power) {
+            v.setTextViewText(R.id.w_name, s.name);
+            v.setTextViewText(R.id.w_status, s.status(c));
+            v.setTextViewText(R.id.w_volnum, s.level());
+            final int dot = s.dot == WidgetState.ONLINE && s.power == 0 ? WidgetState.UNKNOWN : s.dot;      // on standby: there, but not lit
+            v.setInt(R.id.w_dot, "setColorFilter", c.getColor(dot == WidgetState.ONLINE ? R.color.widget_on
+                    : dot == WidgetState.OFFLINE ? R.color.widget_off : R.color.widget_unknown));
+        }
+        if (layout == R.layout.widget_remote) v.setTextViewText(R.id.w_vollabel, L.t("Громкость"));
+        if (layout == R.layout.widget_remote || layout == R.layout.widget_strip)
+            v.setProgressBar(R.id.w_bar, 100, s.silent() || s.muted ? 0 : WidgetState.percent(s.vol, s.max), false);
+        if (layout == R.layout.widget_strip)
+            v.setViewVisibility(R.id.w_play, w > 0 && w < 270 ? android.view.View.GONE : android.view.View.VISIBLE);
         PendingIntent open = PendingIntent.getActivity(c, 0,
                 new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
-        v.setOnClickPendingIntent(R.id.w_name, open);
-        v.setOnClickPendingIntent(R.id.w_dot, host == null ? open : PendingIntent.getBroadcast(c, 1,     // a tap on the dot: look now
+        PendingIntent look = host == null ? open : PendingIntent.getBroadcast(c, 1,     // a tap on the status: look now
                 new Intent(c, Keys.class).setAction(A_LOOK).putExtra("asked", true).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
-                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
+                PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        v.setOnClickPendingIntent(R.id.w_name, open);
+        v.setOnClickPendingIntent(R.id.w_status, look);
+        v.setOnClickPendingIntent(R.id.w_dot, look);
         boolean ours = Guard.genuine(c);                              // a repacked copy sends nothing, as in the app
-        String[] says = {L.t("Питание"), L.t("Влево"), L.t("Вверх"), "OK", L.t("Вниз"), L.t("Вправо"), L.t("Назад"),
-                L.t("Домой"), L.t("Тише"), L.t("Пауза"), L.t("Громче")};
-        for (int i = 0; i < KEYS.length; i++) {
-            v.setContentDescription(KEYS[i][0], says[i]);
-            v.setOnClickPendingIntent(KEYS[i][0], host == null || !ours ? open : PendingIntent.getBroadcast(c, 100 + KEYS[i][1],
-                    new Intent(c, Keys.class).setAction(A_KEY).putExtra("code", KEYS[i][1])
+        for (int[] key : KEYS) {
+            v.setContentDescription(key[0], says(key[1]));
+            v.setOnClickPendingIntent(key[0], host == null || !ours ? open : PendingIntent.getBroadcast(c, 100 + key[1],
+                    new Intent(c, Keys.class).setAction(A_KEY).putExtra("code", key[1])
                             .addFlags(Intent.FLAG_RECEIVER_FOREGROUND),      // a tap: delivered at once
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         }
         return v;
+    }
+
+    /** A key's name, for TalkBack and "sent". */
+    static String says(int code) {
+        switch (code) {
+            case Atv.POWER: return L.t("Питание");
+            case Atv.LEFT: return L.t("Влево");
+            case Atv.RIGHT: return L.t("Вправо");
+            case Atv.UP: return L.t("Вверх");
+            case Atv.DOWN: return L.t("Вниз");
+            case Atv.OK: return "OK";
+            case Atv.BACK: return L.t("Назад");
+            case Atv.HOME: return L.t("Домой");
+            case Atv.VOL_DOWN: return L.t("Тише");
+            case Atv.VOL_UP: return L.t("Громче");
+            case Atv.MUTE: return L.t("Без звука");
+            case Atv.PLAY_PAUSE: return L.t("Пауза / пуск");
+            default: return L.t("Кнопка");
+        }
+    }
+
+    private static android.widget.Toast sentToast;
+
+    /** Settings → Remote → "Say when a key was sent" (off at first). Any thread; one message at a time. */
+    static void sent(Context c, int code) {
+        if (!prefs(c).getBoolean("say_sent", false)) return;
+        final Context app = c.getApplicationContext();
+        main.post(() -> {
+            if (sentToast != null) sentToast.cancel();
+            sentToast = android.widget.Toast.makeText(app, L.f("Отправлено: %s", says(code)), android.widget.Toast.LENGTH_SHORT);
+            sentToast.show();
+        });
+    }
+
+    /** What the TV itself says (its session: the widget's or the app's). Null: nothing new about that. */
+    static void learn(Context c, String host, int[] vol, Boolean on, String app) {
+        SharedPreferences p = prefs(c);
+        if (host == null || !host.equals(p.getString("host", null))) return;
+        SharedPreferences.Editor e = p.edit();
+        boolean same = host.equals(p.getString("w_host", null)), news = !same;
+        if (!same) forget(e).putString("w_host", host).putBoolean("w_on", true).putLong("w_at", System.currentTimeMillis());
+        if (vol != null && (!same || vol[0] != p.getInt("w_vol", -1) || vol[1] != p.getInt("w_max", 100)
+                || (vol[2] != 0) != p.getBoolean("w_muted", false))) {
+            e.putInt("w_vol", vol[0]).putInt("w_max", vol[1]).putBoolean("w_muted", vol[2] != 0);
+            news = true;
+        }
+        if (on != null && (!same || (on ? 1 : 0) != p.getInt("w_power", -1))) {
+            e.putInt("w_power", on ? 1 : 0);
+            if (same && p.getInt("w_power", -1) >= 0) passing(c, e, on ? L.t("Включён") : L.t("Выключен"), STATE_MS);   // it changed: said, then gone
+            news = true;
+        }
+        if (app != null && !app.isEmpty() && (!same || !app.equals(p.getString("w_app", null)))) { e.putString("w_app", app); news = true; }
+        if (!news) return;
+        e.apply();
+        refresh(c);
+    }
+
+    /** A line in place of the status for `ms`, then the status again. The caller applies and refreshes. */
+    private static void passing(Context c, SharedPreferences.Editor e, String line, long ms) {
+        e.putString("w_say", line).putLong("w_say_at", System.currentTimeMillis()).putLong("w_say_for", ms);
+        final Context app = c.getApplicationContext();
+        main.postDelayed(() -> refresh(app), ms + 100);
+    }
+
+    /** Another TV: the last one's level and app aren't this one's. */
+    private static SharedPreferences.Editor forget(SharedPreferences.Editor e) {
+        return e.remove("w_vol").remove("w_max").remove("w_muted").remove("w_power").remove("w_app");
     }
 
     // ---------------------------------------------------------------- is the TV there
@@ -173,7 +314,10 @@ public class RemoteWidget extends AppWidgetProvider {
     }
 
     private static void mark(Context c, String host, boolean on) {
-        prefs(c).edit().putString("w_host", host).putBoolean("w_on", on).putLong("w_at", System.currentTimeMillis()).apply();
+        SharedPreferences p = prefs(c);
+        SharedPreferences.Editor e = p.edit();
+        if (!host.equals(p.getString("w_host", null))) forget(e);
+        e.putString("w_host", host).putBoolean("w_on", on).putLong("w_at", System.currentTimeMillis()).apply();
         refresh(c);
         later(c, WidgetState.AGAIN_MS);
     }
@@ -246,6 +390,7 @@ public class RemoteWidget extends AppWidgetProvider {
         }
         if (code == Atv.POWER && !Power.take(host, SystemClock.elapsedRealtime())) return;   // a double tap is one press
         Diag.log("widget", (A_KEY.equals(a) ? "tap, key " + code : "look") + " for " + host);
+        if (A_KEY.equals(a)) pressed(app, code);
         final android.content.BroadcastReceiver.PendingResult done = r.goAsync();                         // the network is never touched on the main thread
         final long at = SystemClock.elapsedRealtime();
         new Thread(() -> {
@@ -259,10 +404,29 @@ public class RemoteWidget extends AppWidgetProvider {
         }, "widget").start();
     }
 
-    private static synchronized void look(Context app, String host) {
+    private static synchronized void look(Context app, String host) throws InterruptedException {
         if (new IrRemote(app).handles(host)) return;                  // IR: no network, nothing to look for
         if (!lan(app)) { refresh(app); return; }
-        mark(app, host, there(session(app).links, host));
+        Atv fg = TvRemoteService.foregroundAtv;                       // Flingport is on screen: it tells by itself (learn)
+        if (fg != null) { mark(app, host, there(fg.links, host)); return; }
+        final Atv s = session(app);
+        boolean on = there(s.links, host);
+        mark(app, host, on);
+        if (!on) return;
+        TvLink k = s.links.of(host);
+        if (k != null) {                                              // only a TV that said yes to this phone: no question on its screen
+            if (k.allowed(host)) { k.connect(host); Thread.sleep(2500); learnLink(app, k); }
+        } else if (s.paired(host)) {                                  // a session with no key: the TV tells what is on it, and how loud
+            final CountDownLatch told = new CountDownLatch(1);
+            s.keyThen(host, 0, () -> false, v -> told.countDown());
+            if (told.await(4500, TimeUnit.MILLISECONDS)) Thread.sleep(700);
+        }
+    }
+
+    private static void learnLink(Context app, TvLink k) {
+        String host = prefs(app).getString("host", null);
+        int v = host == null ? -1 : k.volume(host);
+        if (v >= 0) learn(app, host, new int[]{v, 100, 0}, null, null);
     }
 
     private static Atv session(Context app) {
@@ -273,12 +437,22 @@ public class RemoteWidget extends AppWidgetProvider {
     private static Atv sessionLocked(Context app) {
         if (atv == null) {
             atv = new Atv(app, new Atv.Listener() {
-                public void onPower(Boolean on) {}
-                public void onApp(String pkg) {}
+                private String host() { return prefs(app).getString("host", null); }
+                public void onPower(Boolean on) {
+                    Diag.log("widget", "the TV says: " + (on == null ? "?" : on ? "on" : "off"));
+                    learn(app, host(), null, on, null);
+                }
+                public void onApp(String pkg) { learn(app, host(), null, null, pkg); }
+                @Override public void onVolume() {
+                    Atv a = atv;
+                    int[] v = a == null ? null : a.volume(host());
+                    if (v != null) Diag.log("widget", "the TV says: volume " + v[0] + " of " + v[1] + (v[2] != 0 ? ", muted" : ""));
+                    learn(app, host(), v, null, null);
+                }
                 public void onPairing(String state, String message) {}
                 public void onError(String message) { Diag.log("widget", message); }
             });
-            atv.links = new TvLinks(app, (link, state, msg) -> {});   // Samsung, LG and the rest: their own remote
+            atv.links = new TvLinks(app, (link, state, msg) -> { if (state.equals("volume") || state.equals("ready")) learnLink(app, link); });   // Samsung, LG and the rest: their own remote
         }
         main.removeCallbacks(close);
         main.postDelayed(close, WidgetState.IDLE_MS);                 // nothing stays open after the last key
@@ -295,11 +469,12 @@ public class RemoteWidget extends AppWidgetProvider {
             int c = code == Atv.PLAY_PAUSE ? playOrPause(app, ir, host) : code;
             if (!ir.has(host, c)) { say(app, L.t("У ТВ нет такой кнопки")); return; }
             ir.key(host, c);
+            sent(app, code);
             Thread.sleep(400);
             return;
         }
         Atv fg = TvRemoteService.foregroundAtv;                       // Flingport is on screen: its own session
-        if (fg != null) { fg.key(host, code); return; }
+        if (fg != null) { fg.key(host, code); return; }               // the app says "sent" itself
         if (!lan(app)) { say(app, L.t("Нет Wi-Fi")); return; }        // mobile data only: the TV can't be there
         final long now = SystemClock.elapsedRealtime();
         final boolean live = WidgetState.live(host, lastHost, lastAt, now);
@@ -311,19 +486,19 @@ public class RemoteWidget extends AppWidgetProvider {
                 TvLink off = s.links.of(host);
                 if (code == Atv.POWER && off != null) {               // asleep with its ports closed: only Wake-on-LAN reaches it
                     off.wake(host);
-                    say(app, L.t("Включаю ТВ"));
+                    say(app, L.t("Включаю…"));
                     Thread.sleep(1000);
                 } else say(app, L.t("Не отвечает"));
                 return;
             }
         }
-        boolean sent;
+        boolean left;
         String how;
         if (s.links.of(host) != null) {                               // the TV's own remote: it connects and sends by itself
             how = "link";
             s.key(host, code);
             if (!live) Thread.sleep(2000);                            // the first key: until it has left
-            sent = true;
+            left = true;
         } else if (s.paired(host)) {
             how = "remote";
             final CountDownLatch gone = new CountDownLatch(1);
@@ -331,16 +506,17 @@ public class RemoteWidget extends AppWidgetProvider {
             final AtomicInteger way = new AtomicInteger();            // who has the key: 0 nobody yet, 1 the remote, 2 given up on it
             s.keyThen(host, code, () -> way.compareAndSet(0, 1), v -> { ok[0] = v; gone.countDown(); });
             boolean said = gone.await(live ? 2500 : 4500, TimeUnit.MILLISECONDS);
-            sent = said ? ok[0] : !way.compareAndSet(0, 2);           // no answer yet, but the key is on its way: not twice
-            if (!sent && SystemClock.elapsedRealtime() - at < 6000)   // a broadcast has 10 s in all
-                sent = adbKey(app, host, code);                       // the remote didn't take it: debugging, if allowed
+            left = said ? ok[0] : !way.compareAndSet(0, 2);           // no answer yet, but the key is on its way: not twice
+            if (!left && SystemClock.elapsedRealtime() - at < 6000)   // a broadcast has 10 s in all
+                left = adbKey(app, host, code);                       // the remote didn't take it: debugging, if allowed
         } else {                                                      // not paired: debugging, if this TV already allowed the phone
             how = "adb";
-            sent = adbKey(app, host, code);
-            if (!sent) { say(app, L.t("Свяжите ТВ в приложении")); return; }
+            left = adbKey(app, host, code);
+            if (!left) { say(app, L.t("Свяжите ТВ в приложении")); return; }
         }
-        Diag.log("widget", "key " + code + " over " + how + (sent ? "" : ": didn't leave") + ", " + (SystemClock.elapsedRealtime() - now) + " ms");
-        if (!sent) { say(app, L.t("Не отправлено")); return; }
+        Diag.log("widget", "key " + code + " over " + how + (left ? "" : ": didn't leave") + ", " + (SystemClock.elapsedRealtime() - now) + " ms");
+        if (!left) { say(app, L.t("Не отправлено")); return; }
+        sent(app, code);
         lastHost = host;
         lastAt = SystemClock.elapsedRealtime();
         main.removeCallbacks(close);

@@ -12,6 +12,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Added
 - Android: remotes for the home screen — four widgets to choose from, each with a few large keys: the remote (the TV's name, power, volume, pause), one row (power, volume, pause), power with pause, and the arrows as a cross with back and home. Power is red. A dot shows whether the TV answered the last time it was looked for: green, red, or grey when that is older than 12 minutes. Nothing runs in the background for them: a key is one short connection that closes 8 seconds after the last key, and the dot is renewed by a key, by the app while it is open, and by an alarm that never wakes the phone and looks only with the screen on. Android TV, Samsung, LG and the others, and infrared TVs.
+- Android: the home-screen remotes show what the TV itself says: the app on screen and the volume as a bar with a number. A press shows at once ("Turning off…"), "On" and "Off" appear for a moment when the TV has switched; a tap on the status looks again. New look: cards, larger keys, the wallpaper's colours on Android 12 and later.
+- Android, Settings → Remote: "Say when a key was sent" — a short message once a key has left for the TV. Off at first.
 
 ### Changed
 
@@ -30,6 +32,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
+- Volume (Windows, Linux, Android): on opening, the slider no longer shows the box's own 100 % (or the casting volume) for a moment before the TV has said its level. On the computer the last known level stays, or "…" until the answer.
 - Browser extension: the right-click menu casts the player that was clicked, from where it is, and pauses it; a small muted clip no longer wins over the film you paused; a slow TV gets two minutes instead of an early "sent"; the YouTube card never casts to a TV other than the one picked.
 - Mac: one lost request no longer takes a Roku, Philips or Panasonic remote off the screen while the TV answers; a DLNA volume key does nothing when the level can't be read, instead of silencing the TV; a copy signed with the Mac's own "Fling Local" certificate starts again.
 - Documentation: what goes to the internet, how the Catalog checks apps, and who can reach the browser bridge are described as they are.

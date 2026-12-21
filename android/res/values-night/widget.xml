@@ -1,8 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="widget_bg">#1B1C22</color>
-    <color name="widget_key">#33384C</color>
-    <color name="widget_press">#33B6C4FF</color>
-    <color name="widget_fg">#E4E2EA</color>
+    <color name="widget_bg">#16171C</color>
+    <color name="widget_card">#23252D</color>
+    <color name="widget_key">#3A4258</color>
+    <color name="widget_press">#40B6C4FF</color>
+    <color name="widget_fg">#E9E7EF</color>
+    <color name="widget_dim">#A9ABB6</color>
+    <color name="widget_accent">#AFC6FF</color>
+    <color name="widget_track">#3B3E4A</color>
     <color name="widget_on">#3FB950</color>
 </resources>

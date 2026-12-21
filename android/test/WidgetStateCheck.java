@@ -38,6 +38,15 @@ public final class WidgetStateCheck {
         check("a key a second ago: the session is there", WidgetState.live("tv", "tv", 5000, 6000));
         check("a key long ago: it is closed", !WidgetState.live("tv", "tv", 5000, 5000 + WidgetState.IDLE_MS));
         check("another TV's session doesn't count", !WidgetState.live("tv", "b", 5000, 6000));
+        check("away: says so whatever was known", WidgetState.line(WidgetState.OFFLINE, 1, "a.b") == WidgetState.L_AWAY);
+        check("an old answer: nothing is claimed", WidgetState.line(WidgetState.UNKNOWN, 1, "a.b") == WidgetState.L_UNKNOWN);
+        check("on standby: off, not the last app", WidgetState.line(WidgetState.ONLINE, 0, "a.b") == WidgetState.L_OFF);
+        check("on: the app", WidgetState.line(WidgetState.ONLINE, 1, "a.b") == WidgetState.L_APP);
+        check("on, no app known", WidgetState.line(WidgetState.ONLINE, -1, null) == WidgetState.L_ONLINE);
+        check("12 of 25 is 48 %", WidgetState.percent(12, 25) == 48);
+        check("no scale: 0", WidgetState.percent(5, 0) == 0);
+        check("never over 100", WidgetState.percent(30, 25) == 100);
+
         check("a tap that waited a second still goes", !WidgetState.late(5000, 6000));
         check("a tap that waited three is dropped", WidgetState.late(5000, 8000));
         check("no key yet", !WidgetState.live("tv", null, 0, 6000));

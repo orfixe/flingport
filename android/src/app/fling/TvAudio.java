@@ -123,6 +123,11 @@ final class TvAudio {
         return at == null || SystemClock.elapsedRealtime() - at > (cecs.containsKey(box) ? CEC_AGAIN_MS : PROBE_AGAIN_MS);
     }
 
+    /** The box was never asked what it is plugged into (this run or an earlier one). */
+    boolean neverAsked(String box) {
+        return box != null && !probedAt.containsKey(box) && !prefs.contains("cecx_" + box);
+    }
+
     /** What the box's HDMI-CEC said last (remembered over restarts); empty when nothing yet. */
     TvAudioProto.Cec cec(String box) {
         if (box == null) return new TvAudioProto.Cec();
@@ -167,11 +172,23 @@ final class TvAudio {
         return t == null || SystemClock.elapsedRealtime() - t > 60_000;
     }
 
+    /** Which TV the box is plugged into is still being found out: its own level says nothing yet. */
+    boolean looking(String box, boolean enabled) {
+        return needsFind(box, enabled) && !triedAt.containsKey(box) || box != null && box.equals(finding);
+    }
+
+    private volatile String finding;
+
     /** Looks for the box's TV among the TVs Flingport knows, then on the Wi‑Fi (slow: off the main
      *  thread). Exactly one of that maker: it is the one; none or more: nothing is used. */
     void find(String box) {
         String kind = box == null ? null : kindOf(box);
         if (kind == null || kind.equals("samsung")) return;
+        finding = box;
+        try { findNow(box, kind); } finally { finding = null; }
+    }
+
+    private void findNow(String box, String kind) {
         triedAt.put(box, SystemClock.elapsedRealtime());
         List<Found> c = new ArrayList<>();
         if (kind.equals("lg")) c = of(links.webos, "webos", null, box);

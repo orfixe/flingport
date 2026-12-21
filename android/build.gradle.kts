@@ -134,6 +134,8 @@ android {
             assets.setSrcDirs(listOf("assets"))     // tv-icons.dex (tvtool/build.sh)
         }
         getByName("debug") {
+            manifest.srcFile("debug/AndroidManifest.xml")
+            java.setSrcDirs(listOf("debug/java"))       // WidgetShots
             res.setSrcDirs(listOf("debug/res"))         // app_name "Flingport debug"
         }
         getByName("github") {

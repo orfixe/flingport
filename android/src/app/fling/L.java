@@ -953,7 +953,15 @@ final class L {
         e("Свяжите ТВ в приложении", "Pair the TV in the app");
         e("Не отправлено", "Not sent");
         e("У ТВ нет такой кнопки", "This TV has no such key");
-        e("Включаю ТВ", "Turning the TV on");
+        e("Выключен", "Off");
+        e("Включён", "On");
+        e("Выключаю…", "Turning off…");
+        e("Включаю…", "Turning on…");
+        e("Питание…", "Power…");
+        e("Отправлено: %s", "Sent: %s");
+        e("Кнопка", "Key");
+        e("Сообщать о нажатиях", "Say when a key was sent");
+        e("Короткое сообщение, когда кнопка ушла на ТВ.", "A short message once a key has left for the TV.");
         e("Раз в сутки.", "Once a day.");
     }
 }
