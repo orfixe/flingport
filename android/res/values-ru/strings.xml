@@ -6,11 +6,11 @@
     <string name="settings_label">Настройки</string>
     <string name="install_label">Установить на ТВ</string>
     <string name="widget_label">Пульт ТВ</string>
-    <string name="widget_about">Питание, громкость и пауза; выше — со стрелками.</string>
+    <string name="widget_about">Питание, громкость и пауза.</string>
     <string name="widget_strip_label">Пульт ТВ: одна строка</string>
-    <string name="widget_strip_about">Питание, домой, громкость и пауза в одну строку.</string>
+    <string name="widget_strip_about">Питание, громкость и пауза в одну строку.</string>
     <string name="widget_power_label">Питание и пауза ТВ</string>
     <string name="widget_power_about">Две кнопки: питание и пауза.</string>
     <string name="widget_pad_label">Пульт ТВ со стрелками</string>
-    <string name="widget_pad_about">Стрелки крестом, назад, домой, громкость, пауза и питание.</string>
+    <string name="widget_pad_about">Стрелки крестом, назад, домой и питание.</string>
 </resources>

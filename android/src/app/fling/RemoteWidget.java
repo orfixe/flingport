@@ -18,17 +18,17 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.PowerManager;
 import android.os.SystemClock;
-import android.view.View;
 import android.widget.RemoteViews;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
 /** The remotes on the home screen. Four of them in the launcher's list, one code:
- *    RemoteWidget  the TV's name, power, the keys; made taller, the arrows too
- *    Strip         one row: power, home, volume, pause
+ *    RemoteWidget  the TV's name, power; volume and pause
+ *    Strip         one row: power, volume, pause
  *    Small         power and pause
- *    Pad           the arrows as a cross with the keys around them
+ *    Pad           the arrows as a cross, back and home
+ *  Few keys, large ones: a key a finger can't miss is the point of a widget.
  *  Power is red; a dot says whether the TV was there the last time it was looked for.
  *
  *  Nothing here runs by itself. A key is one short piece of work inside its broadcast: is the TV
@@ -47,8 +47,6 @@ public class RemoteWidget extends AppWidgetProvider {
     private static final int[] LAYOUTS = {R.layout.widget_remote, R.layout.widget_strip, R.layout.widget_power, R.layout.widget_pad};
 
     static final String A_KEY = "app.fling.widget.KEY", A_LOOK = "app.fling.widget.LOOK";
-    /** From this height the arrows fit in the first remote, dp. */
-    static final int TALL = 170;
     /** One connect to see whether the TV is there, ms. */
     private static final int LOOK_MS = 1500;
     private static final int[][] KEYS = {
@@ -113,10 +111,6 @@ public class RemoteWidget extends AppWidgetProvider {
         String host = p.getString("host", null);
         RemoteViews v = new RemoteViews(c.getPackageName(), layout);
         v.setTextViewText(R.id.w_name, host == null ? L.t("Откройте Flingport") : p.getString("name", L.t("ТВ")));
-        if (layout == R.layout.widget_remote) {
-            boolean tall = o != null && o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0) >= TALL;
-            v.setViewVisibility(R.id.w_arrows, tall ? View.VISIBLE : View.GONE);
-        }
         int dot = WidgetState.dot(host, p.getString("w_host", null), p.getBoolean("w_on", false), p.getLong("w_at", 0),
                 System.currentTimeMillis());
         v.setInt(R.id.w_dot, "setColorFilter", c.getColor(dot == WidgetState.ONLINE ? R.color.widget_on
