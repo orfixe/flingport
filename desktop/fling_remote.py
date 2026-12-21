@@ -1129,6 +1129,10 @@ class PagedMenu(QMenu):
         self._fill(self, page, lambda p: setattr(self, "_next", p))
         if self.isVisible():
             self.resize(self.width(), self.sizeHint().height())
+            # a longer or wider list than the one the menu was placed with: still all on the screen
+            full, g = self.screen().geometry(), self.geometry()
+            self.move(max(full.left(), min(g.x(), full.right() + 1 - g.width())),
+                      max(full.top(), min(g.y(), full.bottom() + 1 - g.height())))
 
     def _turn(self, a) -> bool:
         """Run a line that leads to another page here, the menu staying open."""
