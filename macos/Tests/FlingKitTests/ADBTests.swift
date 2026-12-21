@@ -150,6 +150,32 @@ __UP__
         #expect(ADBParse.nowPlaying(paused)?.state == .paused)
     }
 
+    /// Wireless debugging came back on another port (the TV restarted): the quiet reconnect follows the
+    /// port the TV announces; a TV that announces none, or refuses, is left as it is.
+    @Test func test_quiet_reconnect_follows_the_announced_port() {
+        let r = ADBScriptRunner()
+        r.on(["mdns", "services"], stdout: mdnsSample)
+        r.on(["devices"], stdout: devicesSample)
+        let store = MemoryADBPortStore(); store.ports["192.168.1.50"] = 40000
+        let c = ADBClient(executable: "adb", runner: r, store: store, probe: { _, port in port == 37123 })
+        #expect(c.reconnect(ip: "192.168.1.50") == "device")
+        #expect(store.ports["192.168.1.50"] == 37123)
+        #expect(r.calls.contains(["-P", "\(ADBClient.serverPort)", "connect", "192.168.1.50:37123"]) || r.calls.contains { $0.suffix(2) == ["connect", "192.168.1.50:37123"] })
+
+        // refused on its kept port: no other port is tried (nothing new on the TV)
+        let store2 = MemoryADBPortStore(); store2.ports["192.168.1.60"] = 5555
+        let r2 = ADBScriptRunner()
+        r2.on(["mdns", "services"], stdout: mdnsSample)
+        r2.on(["devices"], stdout: devicesSample)
+        let c2 = ADBClient(executable: "adb", runner: r2, store: store2, probe: { _, _ in true })
+        #expect(c2.reconnect(ip: "192.168.1.60") == "unauthorized")
+        #expect(!r2.calls.contains { $0.contains("mdns") })
+        // nothing announced: as before
+        let store3 = MemoryADBPortStore(); store3.ports["192.168.1.99"] = 5555
+        let c3 = ADBClient(executable: "adb", runner: r, store: store3, probe: { _, _ in true })
+        #expect(c3.reconnect(ip: "192.168.1.99") == nil && store3.ports["192.168.1.99"] == 5555)
+    }
+
     @Test func test_install_failures_in_plain_words() {
         #expect(ADBParse.installFailure(exitCode: 0, output: "Performing Streamed Install\nSuccess") == nil)
         #expect(ADBParse.installFailure(exitCode: 1, output:
