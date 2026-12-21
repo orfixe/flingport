@@ -49,6 +49,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - macOS, Samsung, LG, Roku, Philips, Panasonic and other network TVs: a key the TV doesn't have says so ("This TV has no such key") instead of doing nothing.
 - macOS: a Samsung chosen by itself shows its volume in percent, in the panel and on the widget, and takes a level.
 - macOS: removing the chosen TV from the list no longer chooses another one by itself, now, by the next search or after a restart: no TV is chosen until you pick one.
+- macOS: a DLNA device that counts its volume to 30, 50 or 60 shows and takes it in percent (it was read as 0–100); ADB comes back by itself after the TV restarted with wireless debugging on a new port, and after the router gave the TV a new address; when a VPN keeps a Samsung's or an LG's remote from connecting, the panel names the VPN.
 - macOS: with two TVs of one model and name, the chosen one off, a search no longer moves the choice to the other one; a device renamed in Google Home, or a Samsung or an LG chosen under its Cast name, stays chosen.
 - macOS: Esc closes the panel also with the keyboard switch off and during the first run. The Mac's digit keys go to the TV only while the "Numbers" page can be seen.
 - macOS, the first run: the step "Choose your TV" has the panel's foot it sends you to for adding a TV by its address; for a Samsung or an LG the pairing step says to choose "Allow" on the TV and shows what the TV answered; Return in the code field no longer presses "Next".
