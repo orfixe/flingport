@@ -3921,6 +3921,8 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Мышь: щелчок — нажать, правая кнопка — назад, колесо — листать.",
      "Mouse: click to press, right button for Back, wheel to scroll."),
     ("Клавиши: стрелки или WASD, Enter — OK, Backspace — назад.", "Keys: arrows or WASD, Enter for OK, Backspace for Back."),
+    ("Клавиши: стрелки, Enter — OK, Backspace — назад. Буквы печатают на ТВ.",
+     "Keys: arrows, Enter for OK, Backspace for Back. Letters type on the TV."),
     ("Управлять с клавиатуры", "Control from the keyboard"),
     ("Стрелки или W A S D — ход, Enter или E — OK, Backspace или Q — назад, H — домой, Пробел — пауза, "
      "+ / − — громкость, M — без звука.",
@@ -8131,6 +8133,7 @@ class LiveWindow(QWidget):
     # cursor on the TV, exact with Fling Agent, else the TV's own (relative: it drifts).
     HELP = "Мышь: щелчок — нажать, правая кнопка — назад, колесо — листать."
     HELP_KEYS = "Клавиши: стрелки или WASD, Enter — OK, Backspace — назад."
+    HELP_KEYS_ADB = "Клавиши: стрелки, Enter — OK, Backspace — назад. Буквы печатают на ТВ."
     HELP_TYPE = "Клавиатура печатает на ТВ."
 
     def __init__(self, state: "State"):
@@ -8140,6 +8143,7 @@ class LiveWindow(QWidget):
         self.proc = None
         self.title = None
         self.container = None                     # scrcpy's window once it is on the screen
+        self._menu = None                         # LIVE's own menu while it is open
         self._owned = None                        # the same window from its birth (hidden): this one owns it
         self._tries = 0
         self._blank = 0                           # health checks since then without a single frame
@@ -8175,6 +8179,7 @@ class LiveWindow(QWidget):
                                   "QToolButton::menu-indicator{image:none;width:0}")
         qm = QMenu(self.health)
         qm.aboutToShow.connect(lambda m=qm: self._quality_menu(m))
+        self._menu_keys(qm)
         qm.aboutToHide.connect(lambda: QTimer.singleShot(120, self._focus_picture))   # keys back to the TV
         self.health.setMenu(qm)
         hl.addWidget(self.health)
@@ -8360,6 +8365,7 @@ class LiveWindow(QWidget):
 
     def _quality_popup(self):
         m = QMenu(self)
+        self._menu_keys(m)
         self._quality_menu(m)
         b = self.quality_btn
         m.exec(b.mapToGlobal(b.rect().bottomLeft()))
@@ -8396,7 +8402,8 @@ class LiveWindow(QWidget):
 
     def _hint(self):
         # one line under the keys: elide a long hint with … (full text in the tooltip), not cut mid-word
-        full = self.status_text or tr(self.HELP) + " " + tr(self.HELP_KEYS if self._keys_drive() else self.HELP_TYPE)
+        full = self.status_text or tr(self.HELP) + " " + tr(
+            self.HELP_TYPE if not self._keys_drive() else self.HELP_KEYS if self.state.tv_paired else self.HELP_KEYS_ADB)
         w = self.hint.width()
         self.hint.setText(self.hint.fontMetrics().elidedText(full, Qt.TextElideMode.ElideRight, w) if w > 40 else full)
         self.hint.setToolTip(full if self.hint.text() != full else "")
@@ -8419,9 +8426,27 @@ class LiveWindow(QWidget):
         h = self._keyhook
         h.windows = frozenset(int(x) for x in (self.winId(), self.container) if x)
         h.keys = set(Panel._VK_QT) | {h.VK_ESCAPE}
-        h.swallow_all = True                      # a letter that isn't a key of the remote isn't typed either
-        h.on = self.isVisible() and self._keys_drive()
+        # a letter that isn't a key of the remote isn't typed either. Only a paired remote tells of an
+        # open text field: without it (ADB alone) letters always go to the TV, else nothing could be typed
+        h.swallow_all = self.state.tv_paired
+        if not h.swallow_all:
+            h.keys -= h.TEXT
+        h.on = self.isVisible() and self._keys_drive() and self._menu is None
         self._hint()
+
+    def _menu_keys(self, m):
+        """While a menu of LIVE is open the keys are the menu's: it doesn't become the foreground
+        window, so the hook would still send the arrows, Enter and Esc to the TV."""
+        def shown():
+            self._menu = m
+            self._sync_keys()
+
+        def hidden():
+            if self._menu is m and not m.isVisible():
+                self._menu = None
+                self._sync_keys()
+        m.aboutToShow.connect(shown)
+        m.aboutToHide.connect(lambda: QTimer.singleShot(120, hidden))    # not the Enter that chose, still held
 
     def _live_key(self, vk, repeat):
         if not self.isVisible():
@@ -8742,6 +8767,8 @@ class LiveWindow(QWidget):
         self.vol_keys.setVisible(not known)
         if known:
             self.r_vol.sync()
+        if self.isVisible():                      # paired meanwhile, another TV: whose the letters are
+            self._sync_keys()
 
     def show_from(self, panel):
         """Grow out of the panel: the panel's picture turns into this window's."""

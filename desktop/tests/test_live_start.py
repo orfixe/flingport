@@ -56,6 +56,58 @@ def sizes(lang: str, home: str) -> dict:
     return got
 
 
+def keys(lang: str, home: str) -> dict:
+    app, F = app_module(lang, home)
+    F.LiveWindow.start = lambda self: None
+    F.P.LiveKeyHook.active = property(lambda self: self.on, lambda self, v: None)   # LIVE is in front
+    from PyQt6.QtTest import QTest
+    paired = [False]
+    F.State.tv_paired = property(lambda self: paired[0])
+    st = F.State()
+    st.conf["live_tour_done"] = True
+    st.conf["live_size"] = "S"
+    F.open_live(st)
+    w = st._live
+    app.processEvents()
+    h, sent = w._keyhook, []
+    h.on_key = lambda vk, shift, rep: sent.append(vk)
+
+    def taken():
+        """W, E, comma, Z, 1 and then the arrow, Enter, Backspace, Esc: which ones the hook takes."""
+        out = []
+        for vk in (0x57, 0x45, 0xBC, 0x5A, 0x31, 0x25, 0x0D, 0x08, 0x1B):
+            out.append(int(h._event(vk, True, lambda: False, lambda: False)))
+            h._event(vk, False, lambda: False, lambda: False)
+        return "".join(map(str, out))
+    got = {"adb": taken(), "adb hint": w.hint.text().replace("\u00a0", " ")}
+    paired[0] = True
+    st.changed.emit()
+    got["paired"] = taken()
+    got["paired hint"] = w.hint.text().replace("\u00a0", " ")
+    seen = []
+
+    def in_menu():
+        m = app.activePopupWidget()
+        seen.append(taken())
+        st.changed.emit()                            # news from the TV doesn't switch it on again
+        seen.append(taken())
+        m.close()
+        seen.append(taken())                         # the Enter that chose is still held
+    w.show_page(1)
+    F.QTimer.singleShot(50, in_menu)
+    w._quality_popup()
+    QTest.qWait(200)
+    seen.append(taken())
+    m = w.health.menu()
+    m.popup(w.pos())
+    seen.append(taken())
+    m.close()
+    QTest.qWait(200)
+    seen.append(taken())
+    got["menus"] = seen
+    return got
+
+
 def start(lang: str, home: str) -> dict:
     app, F = app_module(lang, home)
     from PyQt6 import QtCore
@@ -260,6 +312,16 @@ class LiveStart(unittest.TestCase):
                    "The TV screen didn't open: E2", "The TV screen closed: E42",
                    "The TV isn't sending a picture yet. If it's asleep, turn it on.")
 
+    def test_letters_type_without_a_paired_remote_and_menus_keep_their_keys(self):
+        all_, none = "111111111", "000000000"
+        for lang, adb, paired in (("ru", "Буквы печатают на ТВ.", "стрелки или WASD"),
+                                  ("en", "Letters type on the TV.", "arrows or WASD")):
+            got = self.run_in("keys", lang)
+            self.assertEqual((got["adb"], got["paired"]), ("000001111", all_))
+            self.assertIn(adb, got["adb hint"])      # whole at the smallest size
+            self.assertIn(paired, got["paired hint"])
+            self.assertEqual(got["menus"], [none, none, none, all_, none, all_])
+
     def test_every_size_fits_a_zoomed_1080p_screen(self):
         for width, height in ((1536, 816), (1280, 672)):      # 125 % and 150 %, less the taskbar
             for name, (fits, w, h) in self.run_in("sizes", "ru", width, height).items():
@@ -268,7 +330,7 @@ class LiveStart(unittest.TestCase):
 
 if __name__ == "__main__":
     if len(sys.argv) > 4 and sys.argv[1] == "child":
-        print("RESULT " + json.dumps({"start": start, "sizes": sizes}[sys.argv[2]](sys.argv[3], sys.argv[4])))
+        print("RESULT " + json.dumps({"start": start, "sizes": sizes, "keys": keys}[sys.argv[2]](sys.argv[3], sys.argv[4])))
         sys.stdout.flush()
         os._exit(0)
     unittest.main()
