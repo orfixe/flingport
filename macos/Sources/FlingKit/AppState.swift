@@ -87,6 +87,8 @@ public final class AppState: ObservableObject {
     var volumeWait: Duration = .seconds(6)
     /// Counts the levels asked of the main volume (AppState+MainVolume): the newest one goes.
     var mainVolumeAsk = 0
+    /// Port: the addresses the search under way put on the list (AppState+Finder).
+    var addedByFind: Set<String> = []
     var samsungLevelRead: Task<Void, Never>?
     /// Development only: the volume chain the README pictures show (ShotHarness). nil in the app.
     @Published public var shotAudioChain: AudioChain?

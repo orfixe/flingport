@@ -63,9 +63,15 @@ public struct DeviceMemory {
     ///   another one is not taken for it: two "Samsung TV"s are not told apart by name (PC 4e95b4d).
     /// - `castID`: the Cast id at an address (its mDNS record), the same way after the card: the
     ///   first of the two both addresses have decides (PC same_device).
+    /// - `listedBefore`: the addresses on the list before this search (it adds TVs to `known` as they
+    ///   answer); nil: `known` is that list.
+    /// - `stillThere`: the device at an address says the Cast id it said before this search: the same
+    ///   one, whatever it is called now (renamed in Google Home; a Samsung chosen under its Cast name).
     public static func merge(found: [DeviceInfo]?, known: [DeviceInfo], selected: DeviceInfo?,
                              alsoSeen: [DeviceInfo] = [], mac: (String) -> String? = { _ in nil },
-                             castID: (String) -> String? = { _ in nil })
+                             castID: (String) -> String? = { _ in nil },
+                             stillThere: (String) -> Bool = { _ in false },
+                             listedBefore: Set<String>? = nil)
         -> (devices: [DeviceInfo], selected: DeviceInfo?) {
         guard let found, !found.isEmpty else {
             var devices = known
@@ -109,8 +115,10 @@ public struct DeviceMemory {
         guard let sel = selected else { return (devices, devices.first) }
         let there = found.first { $0.ip == sel.ip }
         let sameName = (found + alsoSeen).contains { $0.ip == sel.ip && $0.name == sel.name }
-        if there != nil, sameName { return (devices, devices.first { $0.ip == sel.ip }) }
-        if let now = moved(sel) { return (devices, now) }
+        if there != nil, sameName || stillThere(sel.ip) { return (devices, devices.first { $0.ip == sel.ip }) }
+        // by name alone, never to an address that was on the list as a TV of its own: two sets of one
+        // model, the chosen one off, are two TVs (the same guard as for the list above)
+        if let now = moved(sel), !(listedBefore ?? old).contains(now.ip) || same(sel.ip, now.ip) == true { return (devices, now) }
         if there != nil { return (devices, nil) }
         if !devices.contains(where: { $0.ip == sel.ip }) { devices.append(sel) }
         return (devices, sel)
