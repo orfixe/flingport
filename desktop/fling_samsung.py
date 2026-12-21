@@ -1390,6 +1390,8 @@ class Hub(QObject):
         if not d or is_miracast(d):
             return False
         r = self._net()
+        if r is not None and not NT.has_key(d["kind"], 223):
+            return False                              # Kodi, DLNA: no such key, and nothing said so
         if r is not None and d["kind"] == "webos" and r.state != "ready":
             # its link dropped: the off went nowhere, without a word. Back up first, then off
             if r.state in ("denied", "waiting") or not NT._webos_key(d, self.conf):

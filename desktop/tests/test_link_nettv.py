@@ -107,6 +107,15 @@ class LgOff(HubCase):
         self.assertTrue(s.last_error)
 
 
+class NoOff(HubCase):
+    def test_a_tv_without_an_off_says_so(self):
+        for kind, can in (("kodi", False), ("dlna", False), ("webos", True), ("roku", True), ("philips", True),
+                          ("viera", True)):
+            s, h, r = self.hub({"kind": kind, "ip": "192.0.2.40", "name": "TV"})
+            self.assertIs(h.power_off(), can, kind)
+            self.assertEqual(r.sent, [("key", 223)] if can else [], kind)
+
+
 class Refused(HubCase):
     def test_a_press_to_a_tv_that_refused_says_so_again(self):
         for d in (LG, SAMSUNG):
