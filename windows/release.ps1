@@ -24,7 +24,7 @@
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 param([string]$MacFrom = '', [string]$MacDir = '', [switch]$SavePassword, [switch]$ForgetPassword,
-      [switch]$NoPlatformTools)
+      [switch]$NoPlatformTools, [switch]$SkipTests)
 # Windows PowerShell 5.1 started from PowerShell 7 inherits its PSModulePath and then loads PS 7's
 # modules (Get-FileHash, Expand-Archive missing or broken): keep 5.1's own (build.ps1 does the same).
 if ($PSVersionTable.PSVersion.Major -lt 6) {
@@ -45,6 +45,21 @@ $Bin  = Join-Path $Repo 'guard\target\release'
 # A release is built from a committed tree only: the tag must match the signed files.
 $dirty = git -C $Repo status --porcelain --untracked-files=no
 if ($dirty) { throw "uncommitted changes - commit them first:`n$($dirty -join "`n")" }
+# ... and from a commit whose tests passed on GitHub (0.13.3 and 0.13.4 went out with them red).
+# -SkipTests: release anyway (no network, GitHub down).
+if (-not $SkipTests) {
+  $sha = (git -C $Repo rev-parse HEAD).Trim()
+  $gh = Get-Command gh -ErrorAction SilentlyContinue
+  $run = @()                                    # one line per run of this commit (main, a dev branch): any that passed counts
+  if ($gh) {
+    $run = & gh run list -R orfixe/flingport --workflow Tests --commit $sha --limit 5 --json conclusion -q '.[].conclusion' 2>$null
+  }
+  if (@($run) -notcontains 'success') {
+    $why = if (-not $gh) { 'gh (GitHub CLI) is not installed' } elseif (-not (@($run) | Where-Object { $_ })) { 'no finished Tests run for it on GitHub - push the commit and wait' } else { "the Tests run ended with: $(@($run) -join ', ')" }
+    throw "tests have not passed for commit $($sha.Substring(0, 7)): $why. -SkipTests releases anyway."
+  }
+  Write-Host "==> tests passed on GitHub for $($sha.Substring(0, 7))" -ForegroundColor Cyan
+}
 $apk = Join-Path $Repo 'android\Fling.apk'
 $newest = Get-ChildItem (Join-Path $Repo 'android') -Recurse -File -Include *.java, *.xml |
   Sort-Object LastWriteTime -Descending | Select-Object -First 1

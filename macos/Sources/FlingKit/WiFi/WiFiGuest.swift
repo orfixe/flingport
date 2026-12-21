@@ -156,12 +156,33 @@ public final class WiFiGuestProvider: WidgetProvider {
             let out = Pipe(), err = Pipe()
             p.standardOutput = out
             p.standardError = err
+            // both pipes are read while it runs: a pipe holds 64 KB, and a process with more to say
+            // (thousands of saved networks) would wait for a reader for ever
+            let read = PipeRead()
+            let both = DispatchGroup()
             p.terminationHandler = { p in
-                let o = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-                let e = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
-                done.resume(returning: (p.terminationStatus, o, e))
+                both.notify(queue: .global()) { done.resume(returning: (p.terminationStatus, read.out, read.err)) }
             }
-            do { try p.run() } catch { done.resume(returning: (-1, "", "")) }
+            both.enter(); both.enter()
+            do { try p.run() } catch {
+                p.terminationHandler = nil
+                done.resume(returning: (-1, "", ""))
+                return
+            }
+            DispatchQueue.global().async {
+                read.out = String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+                both.leave()
+            }
+            DispatchQueue.global().async {
+                read.err = String(decoding: err.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+                both.leave()
+            }
         }
     }
+}
+
+/// What a process wrote, filled by one reader per pipe (each sets its own field once).
+private final class PipeRead: @unchecked Sendable {
+    var out = ""
+    var err = ""
 }
