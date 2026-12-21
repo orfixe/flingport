@@ -228,7 +228,7 @@ final class StatusItemController: NSObject {
         if popover.isShown {
             scrollRemote?.resetGesture()
             popover.performClose(nil)
-        } else {
+        } else if !popover.closedByThisClick {        // port: else this click has just closed it
             PanelRoom.shared.fit(sender.window?.screen)   // port
             popover.show(relativeTo: sender.bounds, of: sender, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()

@@ -317,6 +317,35 @@ struct SamsungTests {
 
     // MARK: - AppState with a Samsung TV selected
 
+    /// Flingport starts with a Samsung remembered: one that let this Mac in connects by itself; another is
+    /// offered "Pair" and is not asked anything until that is pressed.
+    @Test func aRememberedSamsungComesBackAfterARestart() async throws {
+        for known in [true, false] {
+            let sim = try await FakeSamsungRemoteServer(mode: .allow(token: "tok"))
+            defer { sim.stop() }
+            try await withDefaults { defaults in
+                let tv = SamsungTV(ip: "127.0.0.1", name: "Sim TV", model: "QE55", mac: "aa:bb:cc:dd:ee:ff")
+                defaults.set(try JSONEncoder().encode([tv]), forKey: SamsungHub.knownKey)
+                let tokens = MemorySamsungTokens()
+                if known { tokens.setToken("tok", for: tv.tokenKey) }
+                let hub = SamsungHub(remote: SamsungRemote(tokens: tokens, tlsPort: closedPort, plainPort: Int(sim.port)),
+                                     defaults: defaults, discover: { .init(tvs: [], dlna: [:]) }, probe: { _ in nil })
+                let runner = SilentRunner()
+                let state = AppState(catt: CattClient(executable: "/usr/bin/catt", runner: runner), browsers: BrowserReader(runner: runner))
+                state.selectedDevice = tv.device
+                state.enableSamsung(hub)
+                #expect(state.hasRemoteToPair == true)
+                if !known {
+                    try await Task.sleep(for: .milliseconds(200))
+                    #expect(hub.remote.state == .off, "nothing appears on the TV by itself")
+                    await state.startTVPairing()
+                }
+                let paired = await until { state.tvPaired }
+                #expect(paired)
+            }
+        }
+    }
+
     @Test func appStateRoutesTheRemoteAppsAndCastsToASamsung() async throws {
         let sim = try await FakeSamsungRemoteServer(mode: .allow(token: "tok"))
         defer { sim.stop() }
