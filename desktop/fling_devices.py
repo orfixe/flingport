@@ -24,7 +24,7 @@ F = None          # fling_app, set by it before the first window
 PHRASES = [
     ("Flingport — устройства", "Flingport — devices"),
     ("Устройства", "Devices"),
-    ("Искать снова", "Search again"),
+    ("Искать снова", "Search again"), ("Не найдено", "Not found"),
     ("Ищу устройства…", "Looking for devices…"),
     ("Ищу ещё…", "Still looking…"),
     ("Ищу экраны Miracast…", "Looking for Miracast displays…"),
@@ -298,6 +298,8 @@ class DevicePicker(QWidget):
         self.spin = Spinner(14)
         self.spin.hide()
         head.addWidget(self.spin)
+        self.again = F.IconBtn(F.line_icon("refresh", F.ICON_PX, T.accent), "Искать снова", self.search, focus=True)
+        head.addWidget(self.again)
         self.plus = F.IconBtn(F.R.icon("plus", F.ICON_PX, T.accent), "Добавить устройство",
                               lambda: self.show_add(self.add_box.isHidden()), focus=True)
         head.addWidget(self.plus)
@@ -486,6 +488,7 @@ class DevicePicker(QWidget):
         self.empty.setVisible(nothing)
         (self.howto.play if nothing and self.isVisible() else self.howto.stop)()
         self.spin.set_running(s.scanning)
+        self.again.setVisible(not s.scanning and not nothing and not adding)   # the empty list has its own button
         text, col = self._say()
         self.status.setText(F.typo_ru(F.tr(text)))
         self.status.setStyleSheet(f"color:{_css(col)};background:transparent")
@@ -499,11 +502,13 @@ class DevicePicker(QWidget):
             return self._error, T.red
         if self._added_ip:
             return F.tr("Проверяю {ip}…").replace("{ip}", self._added_ip), T.fg_a(0.7)
+        if s.search_note in ("offline", "vpn") and not s.net_scanning:
+            return SAID[s.search_note], T.orange
         if s.scanning:
             return ("Ищу экраны Miracast…" if not s.net_scanning else "Ищу ещё…" if s.devices
                     else "Ищу устройства…"), T.fg_a(0.7)
-        if s.search_note in ("offline", "vpn"):
-            return SAID[s.search_note], T.orange
+        if s.search_note and s.devices and not any(s.tv_status(d) for d in s.devices):
+            return "Не найдено", T.fg_a(0.7)          # none of the TVs on the list answers either
         return (SAID["none"] if s.search_note and not s.devices else ""), T.fg_a(0.7)
 
     def _kind(self, d, online) -> str:
