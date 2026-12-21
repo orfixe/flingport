@@ -59,7 +59,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Windows and Linux: a Samsung, an LG, a Roku or a Philips that is off can be turned on from the panel, and a running sleep timer can be cancelled there.
 - Windows and Linux, the TV list: a key to search again is always there, and it says when none of the TVs answered.
 - Windows and Linux: the guide, the ADB console and "Optimise TV" keep their size each time they open, fit a zoomed screen and no longer come up in the screen's top left corner; a menu's longer page stays on the screen.
-- Windows, LIVE: when the TV could not be reached, the window stayed on "Connecting…". It now says why and has a "Try again" button.
+- Windows, LIVE: when the TV could not be reached, the window stayed on "Connecting…". It now says why and has a "Try again" button. "Large" fits a 1080p screen at 150 %, arrows and Enter work in LIVE's own menus, and on a TV connected by debugging alone the letters type on the TV.
 - Android, Samsung and Panasonic TVs: the pause key only ever sent "play". It now pauses and plays in turn, from the app, the tile and the home-screen remotes.
 - A network TV without the key pressed (an audio track key, colour keys on a Roku): the remote says so instead of staying silent.
 - Samsung TVs: "Subtitles" and "Settings" on the remote did nothing on the computer and the Mac, nor did "Settings" on Android.
