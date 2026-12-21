@@ -51,7 +51,8 @@ final class Roku extends NetTv {
             return;
         }
         String k = NetTvProto.rokuKey(code);
-        if (k != null) send(h, () -> post(h, NetTvProto.rokuKeyPath(k)));
+        if (k == null) { say(L.t("На этом ТВ нет такой кнопки")); return; }
+        send(h, () -> post(h, NetTvProto.rokuKeyPath(k)));
     }
 
     @Override public void powerOff(String h) { if (offOnce(h)) send(h, () -> post(h, NetTvProto.rokuKeyPath("PowerOff"))); }

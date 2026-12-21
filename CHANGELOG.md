@@ -48,6 +48,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Fixed
 - Android, Samsung and Panasonic TVs: the pause key only ever sent "play". It now pauses and plays in turn, from the app, the tile and the home-screen remotes.
+- Windows, Linux, Android, a network TV without the key pressed (an audio track key, colour keys on a Roku): the remote says so instead of staying silent.
 - Samsung TVs: "Subtitles" and "Settings" on the remote did nothing on the computer and the Mac, nor did "Settings" on Android.
 - Windows, Linux: with a receiver or soundbar between the box and a Samsung TV, volume over HDMI-CEC is no longer switched off each time ADB connects.
 - Android, the player card: YouTube started on the TV shows the video's cover again; without one Android coloured the card after Flingport's icon. The buttons beside pause show ±30 s when that is what they do.

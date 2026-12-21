@@ -63,6 +63,7 @@ HELD_S = 4.0          # a key / text pressed while the remote's link was down go
 
 BROWSER_APP = "org.tizen.browser"
 
+NO_KEY = "На этом ТВ нет такой кнопки"
 PHRASES = [
     ("Flingport — Smart View", "Flingport — Smart View"),
     ("Smart View…", "Smart View…"),
@@ -131,6 +132,7 @@ PHRASES = [
     ("Этот ТВ не принимает файлы", "This TV doesn't take files"),
     ("Этот ТВ не включается по сети", "This TV can't be turned on over the network"),
     ("Этого приложения нет на ТВ.", "This app isn't on the TV."),
+    (NO_KEY, "This TV has no such key"),
     ("Нет соединения с ТВ", "No connection to the TV"),
     ("На этот ТВ можно отправить видео, музыку или фото.", "This TV takes videos, music and photos."),
     ("Это приложение Flingport не знает на Samsung — откройте его пультом.",
@@ -1177,6 +1179,12 @@ class Hub(QObject):
             return
         self._quiet = False                             # a key was pressed: no answer is said
         r = self._net()
+        if code != WAKEUP and not (NT.has_key(d["kind"], int(code)) if r is not None else int(code) in ANDROID_KEYS):
+            if int(code) not in (66, 67, 111):          # typing keys: nobody pressed them on the remote
+                self._say(NO_KEY)
+            return
+        if self._msg == F.tr(NO_KEY):
+            self._clear()
         if r is not None:
             if code == WAKEUP or (code == 26 and r.state in ("off", "error")):
                 self.power_on()
@@ -1190,9 +1198,7 @@ class Hub(QObject):
         if int(code) == 85:                       # one play / pause button here, two keys on the TV
             name = "KEY_PAUSE" if self._pause_next else "KEY_PLAY"
         else:
-            name = ANDROID_KEYS.get(int(code))
-        if not name:
-            return
+            name = ANDROID_KEYS[int(code)]
         if not self.samsung.key(name):
             self._hold("key", code)
             self._reconnect()

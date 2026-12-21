@@ -47,7 +47,7 @@ final class Viera extends NetTv {
 
     @Override public void key(String h, int code) {
         String k = NetTvProto.vieraKey(code == Atv.PLAY_PAUSE ? PauseTurn.next(prefs, h) : code);
-        if (k == null) return;
+        if (k == null) { say(L.t("На этом ТВ нет такой кнопки")); return; }
         boolean volume = code == Atv.VOL_UP || code == Atv.VOL_DOWN || code == Atv.MUTE;
         send(h, () -> { call(h, NetTvProto.VIERA_NRC_PATH, NetTvProto.vieraSendKey(k)); if (volume) readVolume(h); });
     }
