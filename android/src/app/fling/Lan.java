@@ -101,7 +101,7 @@ final class Lan {
             for (LanRule.Net a : addresses(n))
                 try {
                     InetAddress ip = InetAddress.getByAddress(a.addr);
-                    if (a.addr.length == 4 && a.bits >= 16 && ip.isSiteLocalAddress()) return ip.getHostAddress();
+                    if (a.addr.length == 4 && ip.isSiteLocalAddress()) return ip.getHostAddress();
                 } catch (IOException ignored) {}
         return null;
     }
