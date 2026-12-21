@@ -35,6 +35,18 @@ class Profile(unittest.TestCase):
         names = [w[0] for w in CEC.wanted(CEC.parse(bad))]
         self.assertEqual(sorted(names), ["tv_send_standby_on_sleep", "volume_control_enabled"])
 
+    def test_receiver_behind_a_samsung_keeps_its_volume(self):
+        on = GOOD.replace("volume_control_enabled (int): 0", "volume_control_enabled (int): 1")
+        self.assertEqual([w[0] for w in CEC.wanted(CEC.parse(on))], ["volume_control_enabled"])
+        avr = on + "    CEC: logical_address: 0x05 device_type: 5 cec_version: 5 vendor_id: 41185 display_name: AVR\n"
+        self.assertEqual(CEC.wanted(CEC.parse(avr)), [])
+        old = "getCecLocalDeviceTypes: 4\n" + avr[avr.index("    CEC:"):]          # Android 11 and older
+        self.assertNotIn("volume_control_enabled", [w[0] for w in CEC.wanted(CEC.parse(old))])
+
+    def test_the_persons_choice_is_not_undone(self):
+        on = GOOD.replace("volume_control_enabled (int): 0", "volume_control_enabled (int): 1")
+        self.assertEqual(CEC.wanted(CEC.parse(on), cec_chosen=True), [])
+
     def test_not_samsung_volume_left_alone(self):
         lg = GOOD.replace("vendor_id: 240 display_name: TV", "vendor_id: 57489 display_name: TV") \
                  .replace("volume_control_enabled (int): 0", "volume_control_enabled (int): 1")
