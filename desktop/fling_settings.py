@@ -419,8 +419,7 @@ def button(text, on, primary=False, icon_name=None):
     T = F.T
     b.setStyleSheet(F.primary_css() if primary else F.secondary_css())
     if icon_name:
-        b.setIcon(icon(icon_name, 14, T.on_primary if primary else T.on_tonal))
-        b.setIconSize(QSize(14, 14))
+        F.lead_icon(b, icon(icon_name, 14, T.on_primary if primary else T.on_tonal), 14)
     b.clicked.connect(on)
     return b
 
@@ -647,25 +646,22 @@ class PreviewPanel(QWidget):
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#ff453a"))
         p.drawEllipse(QPointF(L + 53, y + 11), 2.5, 2.5)
         text(L + 59, y + 2, 28, 18, "LIVE", 9.5, _a(fg, 0.7), QFont.Weight.Normal)
-        side = "Casting" if F.LANG == "en" else "Трансляция"         # the second window's pill, hidden state
-        sw = QFontMetricsF(F.font(8.5, QFont.Weight.DemiBold)).horizontalAdvance(side) + 14
-        p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(acc, 0.20))
-        p.drawRoundedRect(QRectF(R - 50 - sw, y + 2, sw, 18), 9, 9)
-        p.setPen(acc); p.setFont(F.font(8.5, QFont.Weight.DemiBold))
-        p.drawText(QRectF(R - 50 - sw, y + 2, sw, 18), int(Qt.AlignmentFlag.AlignCenter), side)
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(acc, 0.20))       # the second window's button, hidden state
+        p.drawRoundedRect(QRectF(R - 80, y + 2, 26, 18), 9, 9)
+        glyph("windows2", R - 73, y + 5, 12, acc)
         text(R - 46, y + 2, 46, 18, tr("Меню") + " ▾", 9, _a(fg, 0.8), align=Qt.AlignmentFlag.AlignRight)
         y += 30
         # the remote: what is on the TV with "More" and the power key, the modes, the ring, volume, keyboard
         text(L, y, 120, 12, "На телевизоре", 9, _a(fg, 0.6))
         text(L, y + 13, 120, 16, "YouTube", 11.5, fg, QFont.Weight.DemiBold)
         red = QColor("#ff453a")
-        for word, x, kw, col, back in ((tr("Ещё") + " ▾", R - 126, 48, fg, tone), (tr("Питание"), R - 72, 72, red, _a(red, 0.16))):
-            p.setPen(Qt.PenStyle.NoPen); p.setBrush(back)
-            p.drawRoundedRect(QRectF(x, y + 3, kw, 24), 12, 12)
-            if col is red:
-                glyph("power", x + 8, y + 9, 12, col)
-            text(x + (22 if col is red else 0), y + 3, kw - (26 if col is red else 0), 24, word, 9, col,
-                 QFont.Weight.DemiBold, Qt.AlignmentFlag.AlignHCenter)
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(tone)
+        p.drawEllipse(QRectF(R - 108, y + 3, 24, 24))
+        glyph("more", R - 102, y + 9, 12, fg)
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(red, 0.16))
+        p.drawRoundedRect(QRectF(R - 72, y + 3, 72, 24), 12, 12)
+        glyph("power", R - 67, y + 9, 12, red)
+        text(R - 50, y + 3, 46, 24, "Питание", 9, red, QFont.Weight.DemiBold, Qt.AlignmentFlag.AlignHCenter)
         y += 40
         # the modes: Arrows chosen
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(fg, 0.07))
@@ -1528,6 +1524,7 @@ class SettingsWindow(QWidget):
             "Клавиатура как пульт",
             "При открытой панели: стрелки, Enter, Пробел, Backspace, Home, +/−. Esc — закрыть",
             self._kb_on(), self._set_kb))
+        lay.addWidget(self._hr())
         lay.addWidget(toggle_row(                     # fling_keepawake: the box stays on the network asleep
             "Включать ТВ по сети",
             "Приставка не теряет сеть во сне; расход чуть выше",

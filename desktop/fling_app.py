@@ -4883,6 +4883,9 @@ BTN_H = 28
 BTN_R = 8
 CARD_R = 12
 PANEL_R = 14                           # the panel and its second window
+EDGE_KEY = 12                          # the panel's side edge: keys, switches, strips and separators
+EDGE_TEXT = 14                         # …and words, icons and sliders, 2 px in
+ICON_GAP = 5                           # a button's icon and its word
 
 # One motion for every widget: short, eased out, and none when it is off (fling_motion).
 # ANIM_MS: a widget (a pill, a fade, a knob); WINDOW_MS: a window that grows, shrinks or slides
@@ -5462,6 +5465,22 @@ class ClampLabel(QWidget):
             QWidget.setToolTip(self, tip)          # the title itself: not through tr()
 
 
+def lead_icon(b, ic: QIcon, size: int):
+    """The icon before a button's word, ICON_GAP further from it: Qt itself leaves the two touching.
+    The gap is in the picture, so a word changed later keeps it."""
+    b.setIconSize(QSize(size + (0 if ic.isNull() else ICON_GAP), size))
+    if not ic.isNull():
+        k = b.devicePixelRatioF()
+        pm = QPixmap(round((size + ICON_GAP) * k), round(size * k))
+        pm.setDevicePixelRatio(k)
+        pm.fill(Qt.GlobalColor.transparent)
+        p = QPainter(pm)
+        p.drawPixmap(0, 0, ic.pixmap(QSize(size, size), k))
+        p.end()
+        ic = QIcon(pm)
+    b.setIcon(ic)
+
+
 def padded(w, l=14, t=0, r=14, b=0):
     box = QWidget()
     lay = QVBoxLayout(box)
@@ -5785,7 +5804,7 @@ class CornerBar(QWidget):
     def __init__(self, panel):
         super().__init__()
         self.panel = panel
-        lay = QHBoxLayout(self); lay.setContentsMargins(12, 7, 10, 0); lay.setSpacing(4)
+        lay = QHBoxLayout(self); lay.setContentsMargins(EDGE_KEY, 7, 4, 0); lay.setSpacing(4)     # "Menu"'s word ends at EDGE_TEXT
         self.tabs = SectionSwitch("remote", lambda: None, panel.go_live)
         lay.addWidget(self.tabs)
         lay.addStretch(1)
@@ -5844,7 +5863,10 @@ class CornerBar(QWidget):
     def _open_menu(self):
         m = R.PagedMenu(self.panel, lambda m, page, go: self.fill_menu(m, page, go))   # its pages turn in place
         m.setMinimumWidth(m.sizeHint().width())
-        m.exec(self.menu.mapToGlobal(self.menu.rect().bottomLeft()))
+        at = self.menu.mapToGlobal(self.menu.rect().bottomLeft())
+        edge = self.panel.mapToGlobal(QPoint(self.panel.width() - EDGE_KEY, 0)).x()    # inside the panel, as "⋯" does
+        at.setX(min(at.x(), edge - m.sizeHint().width()))
+        m.exec(at)
         m.deleteLater()
 
     def resizeEvent(self, e):
@@ -7320,7 +7342,7 @@ class KeyboardRow(QWidget):
     TIP = ("Стрелки или W A S D — ход, Enter или E — OK, Backspace или Q — назад, H — домой, "
            "Пробел — пауза, + / − — громкость, M — без звука.")
 
-    def __init__(self, on, changed, margins=(14, 4, 14, 6)):
+    def __init__(self, on, changed, margins=(EDGE_KEY, 4, EDGE_KEY, 6)):
         super().__init__()
         import fling_settings
         fling_settings.F = sys.modules[__name__]
@@ -7529,7 +7551,7 @@ class VolumeRow(QWidget):
         self._ramp.timeout.connect(self._ramp_step)
         self.num = label("50%", 11, T.fg_a(0.75), QFont.Weight.DemiBold)
         self.num.setFont(font(11, QFont.Weight.DemiBold, mono=True))
-        self.num.setFixedWidth(48)
+        self.num.setFixedWidth(self.num.fontMetrics().horizontalAdvance("100%") + 2)   # no dead space after the slider
         self.num.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         lay.addWidget(self.ic); lay.addWidget(self.slider, 1); lay.addWidget(self.num)
         self._updating = False
@@ -9796,13 +9818,13 @@ class Panel(QWidget):
             "Пока панель открыта, клавиатура управляет ТВ: стрелки или WASD, Enter, Пробел, "
             "Backspace, H, +/−. Esc закрывает панель. F1 — подсказка.\n"
             "«Режим» — вся клавиатура, только клавиши пульта или без захвата. Flingport запомнит выбор.")
-        self.kb_box = padded(self.kb_row, 10, 2, 10, 4)
+        self.kb_box = padded(self.kb_row, EDGE_KEY, 2, EDGE_KEY, 4)
         self.kb_box.hide()
         v.addWidget(self.kb_box)
         # the compact view: Back, Home and Power in one row. No keyboard switch and no strip
         # there: the keyboard goes on as the full view's switch left it
         self.c_keys = QWidget()
-        ck = QVBoxLayout(self.c_keys); ck.setContentsMargins(14, 8, 14, 0); ck.setSpacing(4)
+        ck = QVBoxLayout(self.c_keys); ck.setContentsMargins(EDGE_KEY, 8, EDGE_KEY, 0); ck.setSpacing(4)
         ckr = QHBoxLayout(); ckr.setSpacing(8)
         c_back = WideKey("back", "Назад", on=lambda: state.tv_key(KEY["back"])); c_back.setToolTip("Назад  (Backspace / Delete)")
         c_home = WideKey("home", "Домой", on=lambda: state.tv_key(KEY["home"])); c_home.setToolTip("Домой  (Home / H)")
@@ -9818,14 +9840,14 @@ class Panel(QWidget):
         self.kb_help.setObjectName("kbhelp")
         self.kb_help.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.kb_help.setStyleSheet(f"QWidget#kbhelp{{background:{Theme.css(T.surface1)};border-radius:8px}}")
-        hl = QVBoxLayout(self.kb_help); hl.setContentsMargins(10, 8, 10, 8); hl.setSpacing(6)
+        hl = QVBoxLayout(self.kb_help); hl.setContentsMargins(8, 8, 8, 8); hl.setSpacing(6)
         hl.addWidget(label("Пока открыта панель, клавиатура управляет ТВ", 11, T.fg, QFont.Weight.DemiBold, wrap=True))
         hl.addWidget(label("Стрелки или W A S D — навигация · Enter или E — OK · Backspace или Q — назад · H — домой · "
                            "Пробел — пауза · + / − — громкость · M — без звука · < > — перемотка · "
                            "цифровой блок 8 2 4 6 5 — тоже стрелки и OK.", 10.5, T.fg_a(0.75), wrap=True))
         hl.addWidget(label("Чтобы печатать в другой программе, нажмите Esc: панель закроется и клавиатура вернётся. Или выберите, как захватывать:", 10.5, T.fg_a(0.75), wrap=True))
         def hbtn(text, fn, bold=False):
-            b = TonalButton(6, "padding:4px 10px;")
+            b = TonalButton(6, "padding:4px 8px;")          # two fit a row at the smallest keys
             b.setText(text)
             b.setFont(font(10.5, QFont.Weight.DemiBold if bold else QFont.Weight.Normal))
             b.setCursor(Qt.CursorShape.PointingHandCursor); b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -9840,7 +9862,7 @@ class Panel(QWidget):
         r2.addStretch(1)
         r2.addWidget(hbtn("Понятно", lambda: self._kb_help(False), bold=True))
         hl.addLayout(r1); hl.addLayout(r2)
-        self.kb_help_box = padded(self.kb_help, 10, 0, 10, 4)
+        self.kb_help_box = padded(self.kb_help, EDGE_KEY, 0, EDGE_KEY, 4)
         self.kb_help.hide()
         v.addWidget(self.kb_help_box)
 
@@ -9948,7 +9970,7 @@ class Panel(QWidget):
         self.i_title = plain(label("", 12.5, weight=QFont.Weight.DemiBold, wrap=True))
         self.i_host = plain(label("", 11, T.fg_a(0.55)))
         self.i_kind = label("", 11, T.green)
-        box = QWidget(); bl = QVBoxLayout(box); bl.setContentsMargins(14, 10, 14, 6); bl.setSpacing(3)
+        box = QWidget(); bl = QVBoxLayout(box); bl.setContentsMargins(EDGE_TEXT, 10, EDGE_TEXT - (ICON_BTN - ICON_PX) // 2, 6); bl.setSpacing(3)
         th = QHBoxLayout(); th.setContentsMargins(0, 0, 0, 0); th.setSpacing(6)
         th.addWidget(self.i_title, 1)
         # always reachable: not everyone casts browser tabs (Settings → General brings it back)
@@ -10048,7 +10070,7 @@ class Panel(QWidget):
         pair.setCursor(Qt.CursorShape.PointingHandCursor)
         pair.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         pair.clicked.connect(state.start_pairing)
-        prow = QHBoxLayout(); prow.setContentsMargins(14, 5, 8, 3); prow.setSpacing(4)
+        prow = QHBoxLayout(); prow.setContentsMargins(EDGE_KEY, 5, 8, 3); prow.setSpacing(4)
         prow.addWidget(pair, 1)
         # the remote already works (ADB): the user may say pairing isn't wanted for this TV
         no = self.r_setup_no = QPushButton(); no.setText("Не нужно")
@@ -10095,7 +10117,7 @@ class Panel(QWidget):
 
         # the remote, as blocks: On the TV · Apps · Arrows and modes · Volume · Keyboard and mic
         self.b_tv, rl = block()
-        hdr = QHBoxLayout(); hdr.setContentsMargins(14, 10, 14, 8); hdr.setSpacing(8)
+        hdr = QHBoxLayout(); hdr.setContentsMargins(EDGE_TEXT, 10, EDGE_KEY, 8); hdr.setSpacing(8)
         hv = QVBoxLayout(); hv.setSpacing(2)
         hv.addWidget(label("На телевизоре", 12, T.fg_a(0.6)))
         self.r_now = OneLine(14, T.fg, QFont.Weight.DemiBold)
@@ -10230,13 +10252,14 @@ class Panel(QWidget):
         v = v_main
         self.adb_pad = None                # the green Android's keys, built on first open
         self.adb_pad_box = QWidget()
-        QVBoxLayout(self.adb_pad_box).setContentsMargins(10, 4, 10, 6)
+        QVBoxLayout(self.adb_pad_box).setContentsMargins(EDGE_KEY, 4, EDGE_KEY, 6)
         self.adb_pad_box.hide()
         v.addWidget(self.adb_pad_box)
         v.addWidget(Separator())
 
         # footer: status dot · TV name · ADB android · switcher
-        ft = QHBoxLayout(); ft.setContentsMargins(14, 5, 14, 9); ft.setSpacing(7)
+        # the button's own padding is past the edge: its word ends at EDGE_TEXT, like the rest
+        ft = QHBoxLayout(); ft.setContentsMargins(EDGE_TEXT, 5, 6, 9); ft.setSpacing(7)
         self.dot = QLabel(); self.dot.setFixedSize(6, 6)
         self.dev_name = NameLabel(11.5)
         # the TV's name opens the same list as "Choose": every TV with its status, one click away
@@ -10279,7 +10302,7 @@ class Panel(QWidget):
         Wash(self.suggest_btn, T.acc_a(0.09), 6)     # 10 % at rest, about 18 % under the pointer
         self.suggest_btn.clicked.connect(lambda: self.state.suggest and self.state.select_device(self.state.suggest))
         self.suggest_btn.hide()
-        v.addWidget(padded(self.suggest_btn, 10, 2, 10, 0))
+        v.addWidget(padded(self.suggest_btn, EDGE_KEY, 2, EDGE_KEY, 0))
         v.addWidget(fw)
         # theme and language right on the panel: a moon with Auto | Light | Dark, a globe with RU | EN
         import fling_settings
@@ -10507,6 +10530,7 @@ class Panel(QWidget):
         box = getattr(self, "kb_help", None)
         if box is None or box.isVisibleTo(self) == show:
             return
+        self.kb_help_box.layout().setContentsMargins(EDGE_KEY, 8 if show else 0, EDGE_KEY, 4)   # off the tabs above it
         box.setVisible(show)
         QTimer.singleShot(0, self.place)
 
@@ -11232,6 +11256,9 @@ class Panel(QWidget):
             for b in self.modes.findChildren(KeyButton):
                 if not isinstance(b.parent(), DPadRing):
                     b.set_scale(k)
+            for b in self.modes.findChildren(KeyPill):          # the word keys beside them: as tall
+                if b.property("baseH"):
+                    b.setFixedHeight(round(b.property("baseH") * k))
             for ring in self.modes.findChildren(DPadRing):
                 ring.set_scale(LY.ring_scale(lay))
         self.modes.pin(lay["pad"])
@@ -12568,8 +12595,10 @@ def _primary_css() -> str:
     return primary_css(BTN_R, "padding:0 14px;")
 
 
-def _link_css() -> str:
-    return (f"QPushButton{{border:none;background:transparent;padding:0 4px;color:{Theme.css(T.accent)}}}"
+def _link_css(first=False) -> str:
+    """`first`: nothing before it in the row, so its word starts where the lines above do."""
+    pad = "0 4px 0 0" if first else "0 4px"
+    return (f"QPushButton{{border:none;background:transparent;padding:{pad};color:{Theme.css(T.accent)}}}"
             f"QPushButton:hover{{text-decoration:underline}}")
 
 
@@ -12636,7 +12665,6 @@ class StepCard(QFrame):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setFixedHeight(BTN_H if i == 0 else 24)
             b.setFont(font(12 if i == 0 else 11.5, QFont.Weight.DemiBold if i == 0 else QFont.Weight.Normal))
-            b.setIconSize(QSize(14, 14))
             b.clicked.connect(lambda _=False, i=i: self._fns[i] and self._fns[i]())
             b.hide()
             acts.addWidget(b)
@@ -12690,11 +12718,11 @@ class StepCard(QFrame):
             ic = a[2] if len(a) > 2 else None
             b.setText(a[0])
             if i:
-                b.setStyleSheet(_link_css() if ic == "link" else small_button_css())
-                b.setIcon(line_icon(ic, 14, T.fg_a(0.75)) if ic and ic != "link" else QIcon())
+                b.setStyleSheet(_link_css(not any(acts[:i])) if ic == "link" else small_button_css())
+                lead_icon(b, line_icon(ic, 14, T.fg_a(0.75)) if ic and ic != "link" else QIcon(), 14)
             else:
                 b.setStyleSheet(_primary_css() if lead else small_button_css())
-                b.setIcon(line_icon(ic, 14, T.on_primary if lead else T.fg_a(0.75)) if ic else QIcon())
+                lead_icon(b, line_icon(ic, 14, T.on_primary if lead else T.fg_a(0.75)) if ic else QIcon(), 14)
             b.show()
         return True
 
@@ -12747,16 +12775,15 @@ class SetupWindow(QWidget):
         head = QHBoxLayout(); head.setSpacing(10)
         head.addWidget(h1("Подключение ТВ"), 1)
         self.done_mark = DoneMark()                     # pops in with "Всё подключено"
-        head.addWidget(self.done_mark, 0, Qt.AlignmentFlag.AlignBottom)
+        head.addWidget(self.done_mark, 0, Qt.AlignmentFlag.AlignVCenter)
         self.progress = label("", 11.5, T.fg_a(0.55), QFont.Weight.DemiBold)
-        head.addWidget(self.progress, 0, Qt.AlignmentFlag.AlignBottom)
+        head.addWidget(self.progress, 0, Qt.AlignmentFlag.AlignVCenter)
         v.addLayout(head)
         self.bar = StepsBar()
         v.addWidget(self.bar)
         # one button that says what it does: "Find a TV" or "Connect “Living room”" (sync)
         self.go = QPushButton()
         self.go.setFixedHeight(BTN_H); self.go.setFont(font(12, QFont.Weight.DemiBold))
-        self.go.setIconSize(QSize(15, 15))
         self.go.setCursor(Qt.CursorShape.PointingHandCursor)
         self.go.setStyleSheet(primary_css())
         self.go.clicked.connect(self.run_all)
@@ -12845,8 +12872,7 @@ class SetupWindow(QWidget):
             b = QToolButton()
             b.setText(tr(title))
             danger = act == "reboot"
-            b.setIcon(line_icon(icon, 15, T.red if danger else T.fg_a(0.8)))
-            b.setIconSize(QSize(15, 15))
+            lead_icon(b, line_icon(icon, 15, T.red if danger else T.fg_a(0.8)), 15)
             b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)   # three equal columns
             b.setToolTip(tr(title))
@@ -12950,13 +12976,13 @@ class SetupWindow(QWidget):
                 # a quiet button: the step below that needs you has the blue one
                 short = name if len(name) <= 24 else name[:23] + "…"
                 self.go.setText(tr("Подключить «%s»") % short)
-                self.go.setIcon(line_icon("bolt", 15, T.accent))
+                lead_icon(self.go, line_icon("bolt", 15, T.accent), 15)
                 self.go.setStyleSheet(outline_css())
                 self.go.setToolTip(tr("Свяжет пульт и включит ADB для этого ТВ. Что нажать на ТВ, "
                                       "написано в шагах ниже."))
             else:
                 self.go.setText(tr("Найти телевизор"))   # the only thing to do: the blue button
-                self.go.setIcon(line_icon("search", 15, T.on_primary))
+                lead_icon(self.go, line_icon("search", 15, T.on_primary), 15)
                 self.go.setStyleSheet(primary_css())
                 self.go.setToolTip(tr("Ищет телевизоры в этой сети."))
             # no TV yet: step 1's own "Find TV" is the one button; all done: nothing to press
@@ -13434,11 +13460,12 @@ class SetupWindow(QWidget):
         while g.count():
             g.takeAt(0).widget().deleteLater()
         for r, (k, v) in enumerate(rows):
-            g.addWidget(label(k, 11, T.fg_a(0.5)), r, 0)
+            if k:
+                g.addWidget(label(k, 11, T.fg_a(0.5)), r, 0)
             val = plain(label("", 11, T.fg_a(0.85)))
             val.setText(v)
             val.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            g.addWidget(val, r, 1)
+            g.addWidget(val, r, *((1, 1, 1) if k else (0, 1, 2)))     # a line of its own starts at the edge
 
 
 # ---------------------------------------------------------------- "How to use" window
