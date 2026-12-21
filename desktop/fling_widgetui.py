@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-"""Widgets on the panel: the cards, their web views and Settings → Widgets. What a widget is and
+"""Widgets on the panel: the cards, their web views and Settings → Mini apps. What a widget is and
 what it may do: fling_widgets; its way to the internet: fling_widgetnet.
 
 The web view is the system's, never bundled:
@@ -34,7 +34,9 @@ F = None          # the fling_app module (bind)
 
 NAMES = {"MMM-FlingPortKeys": ("Быстрые кнопки", "Quick keys"),
          "MMM-FlingPortClimate": ("Климат", "Climate"), "MMM-FlingPortAbout": ("Что это за фильм", "What's on"),
-         "MMM-FlingPortFavorites": ("Избранное для ТВ", "Favourites for the TV"), "weather": ("Погода", "Weather"),
+         "MMM-FlingPortFavorites": ("Избранное для ТВ", "Favourites for the TV"),
+         "MMM-FlingPortNow": ("Сейчас на ТВ", "Now on TV"), "MMM-FlingPortBreak": ("Перерыв", "Break"),
+         "MMM-FlingPortVolume": ("Громкость", "Volume"), "weather": ("Погода", "Weather"),
          "MMM-APOD": ("Астрофото дня", "Astronomy picture of the day"), "MMM-SolarPicture": ("Солнце сейчас", "The Sun now"),
          "MMM-WiFiPassword": ("Wi-Fi для гостей", "Wi-Fi for guests"), "MMM-MCHF-Luna": ("Луна сейчас", "The Moon now")}
 PERMISSION_TEXT = {
@@ -53,30 +55,34 @@ KEEP_MS = 120_000                     # the pages stay loaded this long after th
 PING_MS, HUNG_PINGS = 5000, 3         # no answer to three pings in a row: the page hangs
 
 PHRASES = [
-    ("Виджеты", "Widgets"), ("На панели", "On the panel"), ("В комплекте с FlingPort", "Included with FlingPort"),
+    ("Мини-приложения", "Mini apps"), ("На панели", "On the panel"), ("В комплекте с FlingPort", "Included with FlingPort"),
     (PERMISSION_TEXT["state"], "See what plays on the TV, its name and volume"),
     (PERMISSION_TEXT["keys"], "Press remote keys"), (PERMISSION_TEXT["volume"], "Change the volume"),
     (PERMISSION_TEXT["launch"], "Open links on the TV"), (PERMISSION_TEXT["climate"], "See the room temperature"),
     (PERMISSION_TEXT["climate.set"], "Change the temperature on the thermostat"),
     ("Модули MagicMirror² (zip или папка) во втором окне. FlingPort с проектом не связан.",
      "MagicMirror² modules (zip or folder) in the side window. Not affiliated with the project."),
-    ("Виджетов пока нет.", "No widgets yet."), ("Найти модули…", "Find modules…"),
+    ("Мини-приложений пока нет.", "No mini apps yet."), ("Найти модули…", "Find modules…"),
     ("Добавить zip…", "Add a zip…"), ("Добавить папку…", "Add a folder…"),
     ("Модуль в zip (*.zip)", "Module in a zip (*.zip)"), ("Папка модуля", "The module's folder"),
-    ("Добавить виджет", "Add a widget"), ("Добавить", "Add"), ("Обновить виджет", "Update the widget"),
-    ("Виджет не добавлен", "The widget was not added"),
+    ("Добавить мини-приложение", "Add a mini app"), ("Добавить", "Add"),
+    ("Обновить мини-приложение", "Update the mini app"),
+    ("Мини-приложение не добавлено", "The mini app was not added"),
     ("Модуль может не работать: ему нужна серверная часть MagicMirror (node_helper.js), а во FlingPort её нет.",
      "The module may not work: it needs MagicMirror's server part (node_helper.js), which FlingPort doesn't have."),
-    ("Виджет сможет:", "The widget will be able to:"), ("Доступа к ТВ виджет не просит.", "The widget asks for no access to the TV."),
+    ("Мини-приложение сможет:", "The mini app will be able to:"),
+    ("Доступа к ТВ мини-приложение не просит.", "The mini app asks for no access to the TV."),
     ("Сайты, которые упоминает модуль. Отметьте, куда ему можно подключаться:",
      "Sites the module mentions. Tick the ones it may connect to:"),
-    ("Сайты, куда виджету можно подключаться:", "Sites the widget may connect to:"),
-    ("Без отмеченных сайтов у виджета нет доступа в интернет.", "With no site ticked the widget has no internet access."),
-    ("Настройки виджета (JSON)", "Widget settings (JSON)"), ("Вставить настройки модуля", "Insert the module's defaults"),
+    ("Сайты, куда мини-приложению можно подключаться:", "Sites the mini app may connect to:"),
+    ("Без отмеченных сайтов у мини-приложения нет доступа в интернет.",
+     "With no site ticked the mini app has no internet access."),
+    ("Настройки мини-приложения (JSON)", "Mini app settings (JSON)"),
+    ("Вставить настройки модуля", "Insert the module's defaults"),
     ("Высота карточки", "Card height"), ("по содержимому", "fits the content"),
     ("Настроить…", "Set up…"), ("Выключить виджет", "Turn the widget off"), ("Свернуть виджет", "Fold the widget"), ("Развернуть виджет", "Unfold the widget"), ("Загрузить виджет заново", "Reload the widget"),
     ("Хочет подключиться к {h}: разрешить", "Wants to connect to {h}: Allow"),
-    ("Удалить виджет «{n}» вместе с его данными?", "Remove the widget “{n}” and its data?"),
+    ("Удалить мини-приложение «{n}» вместе с его данными?", "Remove the mini app “{n}” and its data?"),
     ("Виджет загружается…", "The widget is loading…"), ("Запустить снова", "Start again"),
     ("Виджет остановился.", "The widget stopped."), ("Виджет перестал отвечать и остановлен.", "The widget hung and was stopped."),
     ("Не удалось открыть виджет.", "The widget could not be opened."),
@@ -1073,7 +1079,7 @@ def provider_changed(namespace: str) -> None:
                                          if cards.open else None)
 
 
-# ---------------------------------------------------------------- Settings → Widgets
+# ---------------------------------------------------------------- Settings → Mini apps
 
 def _check(text, on):
     b = QCheckBox(F.tr(text))
@@ -1113,12 +1119,13 @@ class AddDialog(_Dialog):
 
     def __init__(self, pkg: W.Package, old: dict | None, parent=None, start: dict | None = None):
         super().__init__(parent, title_of(pkg.name) + (f" {pkg.version}" if pkg.version else ""),
-                         "Обновить виджет" if old else "Добавить")
+                         "Обновить мини-приложение" if old else "Добавить")
         import fling_settings as S
         if pkg.helper:
             self.body.addWidget(F.label("Модуль может не работать: ему нужна серверная часть MagicMirror "
                                         "(node_helper.js), а во FlingPort её нет.", 12, F.T.orange, wrap=True))
-        self.body.addWidget(S.section("Виджет сможет:" if pkg.permissions else "Доступа к ТВ виджет не просит."))
+        self.body.addWidget(S.section("Мини-приложение сможет:" if pkg.permissions
+                                      else "Доступа к ТВ мини-приложение не просит."))
         self.perms = self.ticks([(p, True) for p in pkg.permissions], PERMISSION_TEXT)
         start = start or {}                           # a bundled module: what it needs is ticked already
         allowed = (old or start).get("hosts", [])
@@ -1127,7 +1134,7 @@ class AddDialog(_Dialog):
         if hosts:
             self.body.addWidget(S.note("Сайты, которые упоминает модуль. Отметьте, куда ему можно подключаться:", 11.5))
             self.hosts = self.ticks([(h, h in allowed) for h in hosts])
-        self.body.addWidget(S.note("Без отмеченных сайтов у виджета нет доступа в интернет."))
+        self.body.addWidget(S.note("Без отмеченных сайтов у мини-приложения нет доступа в интернет."))
 
     def approved(self) -> tuple[list, list]:
         return ([p for p, b in self.perms.items() if b.isChecked()], [h for h, b in self.hosts.items() if b.isChecked()])
@@ -1144,7 +1151,7 @@ class SetupDialog(_Dialog):
             asks = W.Package(W.read_package(library.folder(record["module"]))).permissions
         except W.WidgetError:
             asks = []
-        self.body.addWidget(S.section("Настройки виджета (JSON)"))
+        self.body.addWidget(S.section("Настройки мини-приложения (JSON)"))
         self.edit = QPlainTextEdit()
         self.edit.setFont(F.font(12, mono=True))
         self.edit.setMinimumHeight(170)
@@ -1170,12 +1177,12 @@ class SetupDialog(_Dialog):
         self.body.addLayout(row)
         self.perms = {}
         if asks:
-            self.body.addWidget(S.section("Виджет сможет:"))
+            self.body.addWidget(S.section("Мини-приложение сможет:"))
             self.perms = self.ticks([(p, p in record["permissions"]) for p in asks], PERMISSION_TEXT)
         hosts = [*record["hosts"], *library.suggested_hosts(record["module"])][:W.MAX_HOSTS]
         self.hosts = {}
         if hosts:
-            self.body.addWidget(S.section("Сайты, куда виджету можно подключаться:"))
+            self.body.addWidget(S.section("Сайты, куда мини-приложению можно подключаться:"))
             self.hosts = self.ticks([(h, h in record["hosts"]) for h in hosts])
 
     @staticmethod
@@ -1205,7 +1212,7 @@ class SetupDialog(_Dialog):
 
 
 class WidgetsPage(QWidget):
-    """Settings → Widgets."""
+    """Settings → Mini apps."""
 
     def __init__(self, state, cards: Cards | None):
         super().__init__()
@@ -1213,7 +1220,7 @@ class WidgetsPage(QWidget):
         self.S, self.state = S, state
         self.library = cards.library if cards is not None else W.Library()
         v = QVBoxLayout(self); v.setContentsMargins(*F.PAGE_MARGINS); v.setSpacing(F.PAGE_SPACING)
-        v.addWidget(S.heading("Виджеты"))
+        v.addWidget(S.heading("Мини-приложения"))
         v.addWidget(S.note("Модули MagicMirror² (zip или папка) во втором окне. FlingPort с проектом не связан."))
         v.addWidget(S.section("На панели"))
         box, self.mine = S.card(); v.addWidget(box)
@@ -1260,12 +1267,15 @@ class WidgetsPage(QWidget):
             up.setVisible(i > 0); down.setVisible(i < n - 1)
             h.addWidget(S.button("Настроить…", lambda _=False, m=name: self.setup(m)))
             h.addWidget(S.button("Удалить", lambda _=False, m=name: self._remove(m)))
-            sw = S.Toggle(r["enabled"])
+            sw = S.Toggle(False)
+            sw.blockSignals(True)
+            sw.setChecked(r["enabled"])
+            sw.blockSignals(False)
             sw.toggled.connect(lambda on, m=name: QTimer.singleShot(0, lambda: lib.update(m, enabled=on)))
             h.addWidget(sw)
             self.mine.addWidget(w)
         if not n:
-            self.mine.addWidget(S.note("Виджетов пока нет."))
+            self.mine.addWidget(S.note("Мини-приложений пока нет."))
         left = [p for p in W.bundled() if lib.get(os.path.basename(p)) is None]
         for path in left:
             w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0)
@@ -1279,7 +1289,8 @@ class WidgetsPage(QWidget):
     # --- adding
     def _pick_zip(self):
         d = os.path.join(P.HOME, "Downloads")
-        path, _ = QFileDialog.getOpenFileName(self, F.tr("Добавить виджет"), d if os.path.isdir(d) else P.HOME,
+        path, _ = QFileDialog.getOpenFileName(self, F.tr("Добавить мини-приложение"),
+                                              d if os.path.isdir(d) else P.HOME,
                                               F.tr("Модуль в zip (*.zip)"))
         if path:
             self.add(path)
@@ -1303,7 +1314,8 @@ class WidgetsPage(QWidget):
 
     def _refuse(self, text: str):
         """Why not, and another file right there."""
-        m = QMessageBox(QMessageBox.Icon.Warning, "FlingPort", F.tr("Виджет не добавлен"), parent=self.window())
+        m = QMessageBox(QMessageBox.Icon.Warning, "FlingPort", F.tr("Мини-приложение не добавлено"),
+                        parent=self.window())
         m.setInformativeText(F.tr(text))
         other = m.addButton(F.tr("Добавить zip…"), QMessageBox.ButtonRole.AcceptRole)
         m.addButton(F.tr("Отмена"), QMessageBox.ButtonRole.RejectRole)
@@ -1317,6 +1329,6 @@ class WidgetsPage(QWidget):
             SetupDialog(self.library, r, self.window()).exec()
 
     def _remove(self, name: str):
-        q = F.tr("Удалить виджет «{n}» вместе с его данными?").replace("{n}", title_of(name))
+        q = F.tr("Удалить мини-приложение «{n}» вместе с его данными?").replace("{n}", title_of(name))
         if F.ask(self.window(), q, "Удалить"):
             self.library.remove(name)

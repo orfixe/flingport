@@ -1,6 +1,7 @@
 """FlingPort mini-apps (Now / Break / Volume): catalog, package shape, permissions, no auto-panel."""
 import json, os, tempfile, unittest
 
+import fling_widgetui as U
 import fling_widgets as W
 
 MINI = ("MMM-FlingPortNow", "MMM-FlingPortBreak", "MMM-FlingPortVolume")
@@ -36,6 +37,14 @@ class MiniAppsCatalog(unittest.TestCase):
             self.assertEqual(own[name]["title"]["en"], en)
             self.assertEqual(own[name].get("hosts"), [])
             self.assertFalse(own[name].get("enabled"))  # not auto-added
+            self.assertEqual(U.NAMES[name], (ru, en), name)
+
+    def test_settings_section_is_mini_apps(self):
+        self.assertIn(("Мини-приложения", "Mini apps"), U.PHRASES)
+        self.assertIn(("Мини-приложений пока нет.", "No mini apps yet."), U.PHRASES)
+        self.assertIn(("Добавить мини-приложение", "Add a mini app"), U.PHRASES)
+        self.assertIn(("Удалить мини-приложение «{n}» вместе с его данными?",
+                       "Remove the mini app “{n}” and its data?"), U.PHRASES)
 
     def test_in_own_mac_json(self):
         mac = mac_own_modules()

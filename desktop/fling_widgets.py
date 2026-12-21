@@ -543,9 +543,13 @@ class Library:
 
     def update(self, name: str, **kw) -> None:
         r = self.get(name)
-        if r:
-            self.records[self.records.index(r)] = clean_record({**r, **kw, "module": r["module"]})
-            self.save()
+        if not r:
+            return
+        new = clean_record({**r, **kw, "module": r["module"]})
+        if new is None or new == r:
+            return                                   # no-op: fill() must not re-enter via save→listeners
+        self.records[self.records.index(r)] = new
+        self.save()
 
     def move(self, name: str, step: int) -> None:
         r = self.get(name)

@@ -38,7 +38,7 @@ struct SettingsView: View {
             case .queue: return "Files & queue"
             case .layout: return "Panel layout"
             case .keys: return "TV keys"
-            case .widgets: return "Widgets"
+            case .widgets: return "Mini apps"
             case .shortcuts: return "Shortcuts"
             }
         }

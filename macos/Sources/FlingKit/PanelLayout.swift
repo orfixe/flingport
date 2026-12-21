@@ -27,7 +27,7 @@ public struct PanelLayout: Codable, Equatable, Sendable {
     public static let blocks: [(id: String, name: String)] = [
         ("cast", "Now playing and casting"), ("tv", "On the TV"), ("apps", "Apps"),
         ("modes", "Arrows and modes"), ("volume", "Volume"), ("keyboard", "Keyboard"),
-        ("widgets", "Widgets"),
+        ("widgets", "Mini apps"),
     ]
     public static let ids = blocks.map(\.id)
     public static let tileChoices = [0, 2, 3, 4, 5]

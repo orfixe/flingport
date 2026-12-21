@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""The widget cards on the panel and Settings → Widgets, with a web view that only remembers.
+"""The widget cards on the panel and Settings → Mini apps, with a web view that only remembers.
 Run: python -m unittest discover -s desktop/tests"""
 import json
 import os
@@ -205,42 +205,45 @@ class CardsTest(unittest.TestCase):
 
     def test_bundled_widgets_install(self):
         page = self.page()
-        with unittest.mock.patch.object(U.AddDialog, "exec", lambda d: QDialog.DialogCode.Accepted):
-            for path in W.bundled():
-                try:
-                    W.Package(W.read_package(path))
-                except W.WidgetError:
-                    continue  # legacy register/file case skew on older Flingport* folders
+        bundled = W.bundled()
+        self.assertTrue(bundled)
+        # QMessageBox.exec would hang CI if Package/add refused; mock as a safety net.
+        with (unittest.mock.patch.object(U.QMessageBox, "exec", return_value=0),
+              unittest.mock.patch.object(U.AddDialog, "exec", lambda d: QDialog.DialogCode.Accepted)):
+            for path in bundled:
                 self.assertIsNotNone(page.add(path), path)
         installed = {r["module"] for r in self.lib.records}
-        # Legacy MMM-Flingport* folders register as MMM-FlingPort*; Package needs matching names.
-        # Mini-apps and catalog samples that parse must all be installed.
-        for path in W.bundled():
-            try:
-                W.Package(W.read_package(path))
-            except W.WidgetError:
-                continue
+        self.assertEqual(len(self.lib.records), len(bundled))
+        for path in bundled:
             self.assertIn(os.path.basename(path), installed, path)
-        if fav := self.lib.get("MMM-FlingPortFavorites") or self.lib.get("MMM-FlingportFavorites"):
-            self.assertEqual(fav["hosts"], ["i.ytimg.com"])                          # own.json
-            if fav.get("config", {}).get("items"):
-                self.assertEqual(fav["config"]["items"][0]["name"], "YouTube")
-        if about := self.lib.get("MMM-FlingPortAbout") or self.lib.get("MMM-FlingportAbout"):
-            self.assertIn("en.wikipedia.org", about["hosts"])
-            self.assertEqual(about["permissions"], ["state"])
+        fav = self.lib.get("MMM-FlingPortFavorites")
+        self.assertIsNotNone(fav)
+        self.assertEqual(fav["hosts"], ["i.ytimg.com"])                          # own.json
+        if fav.get("config", {}).get("items"):
+            self.assertEqual(fav["config"]["items"][0]["name"], "YouTube")
+        about = self.lib.get("MMM-FlingPortAbout")
+        self.assertIsNotNone(about)
+        self.assertIn("en.wikipedia.org", about["hosts"])
+        self.assertEqual(about["permissions"], ["state"])
         with open(os.path.join(W.assets(), "modules", "own.json"), encoding="utf-8") as f:
             own = {m["module"]: (m["title"]["ru"], m["title"]["en"]) for m in json.load(f)["modules"]}
-        # UI section titles (NAMES) stay with the product; own.json may list more mini-apps
         for k, v in U.NAMES.items():
-            if k.startswith("MMM-FlingPort") and k in own:
+            if k.startswith("MMM-FlingPort"):
                 self.assertEqual(own[k], v, k)
         for mini in ("MMM-FlingPortNow", "MMM-FlingPortBreak", "MMM-FlingPortVolume"):
             self.assertIn(mini, own)
+            self.assertIn(mini, U.NAMES)
+            self.assertEqual(U.NAMES[mini], own[mini], mini)
             self.assertIn(mini, installed)
+        self.assertIn(("Мини-приложения", "Mini apps"), U.PHRASES)
+        self.assertIn(("Мини-приложений пока нет.", "No mini apps yet."), U.PHRASES)
+        self.assertNotIn(("Виджеты", "Widgets"), U.PHRASES)
+        self.assertNotIn(("Виджетов пока нет.", "No widgets yet."), U.PHRASES)
         self.assertEqual(self.lib.get("weather")["config"]["weatherProvider"], "openmeteo")     # catalog.json
         self.assertEqual(self.lib.get("weather")["hosts"], ["api.open-meteo.com"])              # without it there is no weather
-        if climate := self.lib.get("MMM-FlingPortClimate") or self.lib.get("MMM-FlingportClimate"):
-            self.assertEqual(set(climate["permissions"]), {"climate", "climate.set"})
+        climate = self.lib.get("MMM-FlingPortClimate")
+        self.assertIsNotNone(climate)
+        self.assertEqual(set(climate["permissions"]), {"climate", "climate.set"})
         self.assertEqual(self.lib.get("MMM-WiFiPassword")["hosts"], [])
         self.assertFalse(page.more_box.isVisibleTo(page))
 
