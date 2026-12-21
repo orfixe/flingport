@@ -125,6 +125,35 @@ import Testing
         #expect(gw.snapshot().lines.first?.error == "the port is taken by another program")
     }
 
+    /// The port was busy when the gateway started; freed, the next check makes the forward anew.
+    @Test func aForwardThatFailedIsMadeAnewAtTheNextCheck() async throws {
+        let (tv, tvPort) = try await echoTV()
+        defer { tv.cancel() }
+        let (busy, listen) = try await echoTV()                 // another program on the gateway's port
+        let gw = TailnetGateway(allow: { _ in true })
+        defer { gw.stop() }
+        let targets = [GatewayTarget(ip: "127.0.0.1", name: "TV", ports: [GatewayPort("ADB", listen: listen, tv: tvPort)])]
+        gw.apply(host: "127.0.0.1", targets: targets)
+        #expect(await until { !(gw.snapshot().lines.first?.error ?? "").isEmpty })
+        gw.apply(host: "127.0.0.1", targets: targets)           // still busy: still said
+        #expect(await until { !(gw.snapshot().lines.first?.error ?? "").isEmpty })
+        busy.cancel()
+        try await Task.sleep(nanoseconds: 200_000_000)
+        gw.apply(host: "127.0.0.1", targets: targets)
+        #expect(await until { gw.snapshot().lines.first?.error == "" })
+        #expect(await talk(listen, "key 22") == "key 22")
+    }
+
+    /// An address the Mac doesn't have (the tunnel is down): shown as an error, not as working.
+    @Test func anAddressTheMacDoesNotHaveIsAnError() async throws {
+        let listen = try await freePort()
+        let gw = TailnetGateway(allow: { _ in true })
+        defer { gw.stop() }
+        gw.apply(host: "192.0.2.77", targets: [GatewayTarget(ip: "127.0.0.1", name: "TV",
+                                                             ports: [GatewayPort("ADB", listen: listen, tv: 9)])])
+        #expect(await until { !(gw.snapshot().lines.first?.error ?? "").isEmpty })
+    }
+
     @Test func standardPortsAsOnThePC() {
         #expect(GatewayPorts.ports(.androidTV).map(\.listen) == [5555, 6466, 6467, 8009, 8008])
         #expect(GatewayPorts.ports(.samsung).map(\.listen) == [8001, 8002, 9197])
