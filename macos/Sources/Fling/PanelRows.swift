@@ -149,7 +149,11 @@ struct MenuRow: View {
 struct VolumeRow: View {
     @ObservedObject var state: AppState
 
-    var body: some View {
+    @ViewBuilder var body: some View {
+        if state.castVolumeWaiting { VolumeWaitRow().padding(.vertical, 3) } else { slider }   // port: no number before the TV's
+    }
+
+    private var slider: some View {
         HStack(spacing: 9) {
             Image(systemName: state.volume == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
                 .font(.system(size: 10.5))

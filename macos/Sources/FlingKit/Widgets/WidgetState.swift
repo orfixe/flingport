@@ -176,7 +176,7 @@ public final class AppStateWidgetTV: WidgetTV {
         s.app = state.tvCurrentApp.map { TVApp.displayName(forPackage: $0) }
         if state.status.hasMedia { s.title = state.status.title }
         s.playing = state.status.isPlaying
-        if let hop { s.volume = hop.percent } else if castVolume { s.volume = state.volume }
+        if let hop { s.volume = hop.percent } else if castVolume, !state.castVolumeWaiting { s.volume = state.volume }
         return s
     }
 

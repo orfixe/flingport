@@ -49,6 +49,7 @@ public final class AppState: ObservableObject {
     /// Opening it brings the remote session up, so the TV can say a field opened before any key.
     @Published public var panelIsOpen = false {
         didSet {
+            if panelIsOpen, !oldValue { waitForVolumes() }
             guard panelIsOpen, !oldValue, tvPaired, usesATVSession else { return }
             Task { await connectTV() }
         }
@@ -70,7 +71,18 @@ public final class AppState: ObservableObject {
     /// Port: the level as the TV reported it, before `fixedVolume` decides whether it is shown.
     private(set) var reportedTVVolume: TVVolume?
     /// Port: what the chosen box last said about its HDMI-CEC bus over ADB (`audioChain`).
-    @Published public private(set) var cecVolume: CECVolume?
+    /// Kept per box for the run: chosen again, its chain is there at once.
+    public var cecVolume: CECVolume? { selectedDevice.flatMap { cecKnown[$0.ip] } }
+    @Published private var cecKnown: [String: CECVolume] = [:]
+    /// Port: will this TV say so soon (`ADBController.asksCEC`, set by the app)?
+    public var cecAnswers: (String) -> Bool = { _ in false }
+    /// Port: AppState+VolumeWait.swift — levels not known yet are "…", not a number.
+    @Published var levelWaitFor: String?
+    var levelWaitTask: Task<Void, Never>?
+    @Published public internal(set) var castVolumeWaiting = false
+    var castWaitTask: Task<Void, Never>?
+    var castVolumes: [String: Int] = [:]
+    var volumeWait: Duration = .seconds(6)
     /// Development only: the volume chain the README pictures show (ShotHarness). nil in the app.
     @Published public var shotAudioChain: AudioChain?
     /// Port: the TV / receiver behind a box over its own network remote (AudioBehindBox.swift).
@@ -153,7 +165,7 @@ public final class AppState: ObservableObject {
     private var interactionGeneration = 0
     private var volumeTask: Task<Void, Never>?
     /// Port: when the slider last asked for a level (see `apply`).
-    private var volumeAskedAt: Date?
+    private(set) var volumeAskedAt: Date?
     /// Port: how long a level asked from the slider stands against what the device reports.
     public static let volumeSettle: TimeInterval = 3
 
@@ -305,6 +317,7 @@ public final class AppState: ObservableObject {
         tabMedia = fast.media
         probeHint = fast.probeHint
         apply(tab: fast.tab, status: fast.status)
+        if knownDevice != nil { castAnswered(fast.status) }
         Task { await self.checkOnline() }
 
         guard needsScan else { return }
@@ -347,7 +360,7 @@ public final class AppState: ObservableObject {
         // Before the choice is dropped: a watcher of it may have more to say (the sleep timer).
         if let old, next == nil { lastError = TVConnectionText.addressTaken(old.name) }
         selectedDevice = next
-        if next?.ip != old?.ip { samsungSelectionChanged(); netTVSelectionChanged() }
+        if next?.ip != old?.ip { samsungSelectionChanged(); netTVSelectionChanged(); waitForCastVolume() }
         deviceMemory?.save(selected: next, known: devices)
         refreshTVPaired()
         if moved {
@@ -362,6 +375,7 @@ public final class AppState: ObservableObject {
             }.value
             guard gen == interactionGeneration else { return }
             apply(tab: tab, status: status ?? .empty)
+            castAnswered(status)
         }
     }
 
@@ -375,6 +389,7 @@ public final class AppState: ObservableObject {
         }.value
         guard gen == interactionGeneration else { return }
         apply(tab: tab, status: status ?? .empty)
+        castAnswered(status)
     }
 
     /// Best-effort: a failed probe never blocks casting by URL.
@@ -428,6 +443,7 @@ public final class AppState: ObservableObject {
         deviceMemory?.save(selected: device, known: devices)
         samsungSelectionChanged()
         netTVSelectionChanged()
+        if switching { waitForCastVolume() }
         refreshTVPaired()
         // The previous TV's session and any retry wait end now.
         if switching { await closeLeftSession(keeping: device.ip) }
@@ -444,7 +460,8 @@ public final class AppState: ObservableObject {
         volumeAskedAt = nil
         tvVolume = nil
         reportedTVVolume = nil
-        cecVolume = nil
+        endLevelWait()
+        endCastVolumeWait()
         tvIsOn = nil
         tvCurrentApp = nil
         keyHold?.cancel()
@@ -793,19 +810,27 @@ public final class AppState: ObservableObject {
 
     /// Port: the level the TV reported; a box on HDMI-CEC fixed volume shows the volume keys.
     func gotTVVolume(_ volume: TVVolume?) {
+        let first = reportedTVVolume == nil
         reportedTVVolume = volume
         tvVolume = fixedVolume.shown(volume, host: selectedDevice?.ip ?? "")
+        if volume == nil { endLevelWait() } else if first { waitForLevel() }
     }
 
     /// Port: what the box says over ADB about its HDMI-CEC volume (nil: it didn't answer).
     /// A box that passes its volume keys on gets the keys and no slider of its own; one that
     /// doesn't keeps its slider, whatever a stuck walk suggested. The bus (TV, receiver) goes
     /// to `audioChain`, which picks the main volume control.
+    /// No answer takes nothing back: one lost read must not put the box's own level up as the TV's.
     public func gotCECVolume(host: String, _ cec: CECVolume?) {
-        fixedVolume.told(host: host, keysOnly: cec?.keysOnly)
+        guard let cec else {
+            if host == selectedDevice?.ip { endLevelWait() }
+            return
+        }
+        fixedVolume.told(host: host, keysOnly: cec.keysOnly)
+        cecKnown[host] = cec
         guard host == selectedDevice?.ip, !isSamsungSelected, !isNetTVSelected else { return }
-        cecVolume = cec
         tvVolume = fixedVolume.shown(reportedTVVolume, host: host)
+        endLevelWait()
     }
 
     /// Awaits the walk in flight. For tests.
@@ -1066,6 +1091,7 @@ public final class AppState: ObservableObject {
                     self?.atvLinkDropped()           // port: the TV dropped the session
                     self?.tvVolume = nil
                     self?.reportedTVVolume = nil
+                    self?.endLevelWait()
                     self?.tvVolumeTarget = nil
                     self?.tvIsOn = nil
                     self?.tvCurrentApp = nil
@@ -1089,6 +1115,8 @@ public final class AppState: ObservableObject {
         volume = min(100, max(0, level))
         let target = volume
         volumeAskedAt = Date()
+        if let ip = selectedDevice?.ip { castVolumes[ip] = target }
+        endCastVolumeWait()
         volumeTask?.cancel()
         if isSamsungSelected { return }      // port: Samsung volume is the remote's Vol keys
         if isNetTVSelected { netTV?.setVolume(target); return }
@@ -1190,6 +1218,7 @@ public final class AppState: ObservableObject {
         saveDeviceMemory()
         samsungSelectionChanged()
         netTVSelectionChanged()
+        waitForCastVolume()
         refreshTVPaired()
         let next = selectedDevice?.ip
         Task { await self.closeLeftSession(keeping: next) }
