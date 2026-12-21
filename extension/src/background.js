@@ -219,7 +219,7 @@ async function reportActiveTab(force = false) {
   try { media = await probeTab(tab.id); } catch (e) { media = null; }   // the tab is reported either way
   const yt = media ? await youtubeChoices(tab) : {};
   const r = await fling("/v1/tab", {
-    url: tab.url, title: tab.title || "", browser: browserName(),
+    url: castTarget(tab, media).url, title: tab.title || "", browser: browserName(),
     media: media ? {
       time: media.time, duration: media.duration, paused: media.paused, ended: media.ended, src: media.src || "",
       ...(yt.audio_track ? { audio_track: yt.audio_track } : {}),
@@ -398,8 +398,15 @@ async function castFromOffer(tab, ip) {
   if (ip) {
     const st = await fling("/v1/status");
     if (st && st.ok && st.device && st.device.ip !== ip) {
-      await fling("/v1/action", { action: "select_device", ip });
-      await new Promise((r) => setTimeout(r, 400));      // Flingport switches the TV first
+      let now = await fling("/v1/action", { action: "select_device", ip }, 5000);
+      for (let i = 0; i < 10 && now && now.ok && (!now.device || now.device.ip !== ip); i++) {   // it switches the TV first
+        await new Promise((r) => setTimeout(r, 400));
+        now = await fling("/v1/status");
+      }
+      if (!now || !now.ok || !now.device || now.device.ip !== ip) {      // never to the TV that wasn't picked
+        await failBadge(now);
+        return { ok: false, error: now && now.error };
+      }
     }
   }
   return castTab(tab, "now");
@@ -432,7 +439,7 @@ if (api.alarms) {
 // the biggest embedded player from a known video site (a YouTube/Vimeo/VK/Rutube/Twitch/Dailymotion
 // iframe in a blog or news page: its frame is another site's, so its clock can't be read, but its
 // address is what the TV should play instead of the article's).
-function probeMedia() {
+function probeMedia(clicked) {
   const direct = /\.(mp4|m4v|webm|mkv|mp3|m4a|aac|ogg|oga|wav|flac|m3u8|mpd)(\?|#|$)/i;
   const all = [];
   const walk = (root, depth) => {
@@ -454,7 +461,11 @@ function probeMedia() {
     const ad = twitchAd || !!m.closest(".ad-showing, .ad-interrupting");
     const dur = Number.isFinite(m.duration) && !ad ? m.duration : 0;
     const time = ad ? 0 : m.currentTime || 0;
-    const score = (m.paused ? 0 : 1e9) + (time > 0 ? 1e8 : 0) + area;
+    // the one that was clicked; else what plays with sound; a small muted clip (an ad, a preview) comes
+    // after a film paused halfway
+    const quiet = m.muted && area < 200000;
+    const score = (clicked && (m.currentSrc || m.src) === clicked ? 1e12 : 0)
+      + (m.paused ? 0 : quiet ? 5e7 : 1e9) + (time > 0 && !quiet ? 1e8 : 0) + area;
     if (!best || score > best.score) {
       const src = m.currentSrc || m.src || "";
       best = {
@@ -504,20 +515,23 @@ function withTimeout(p, ms) {
   return Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("timeout")), ms))]);
 }
 
-async function inject(tabId, func) {
+async function inject(tabId, func, args = []) {
   try {
-    return await withTimeout(api.scripting.executeScript({ target: { tabId, allFrames: true }, func }), 1500);
+    return await withTimeout(api.scripting.executeScript({ target: { tabId, allFrames: true }, func, args }), 1500);
   } catch (e) {
     try {   // some frames refused (cross-origin player) or never answered: the top frame alone still helps
-      return await withTimeout(api.scripting.executeScript({ target: { tabId }, func }), 1000);
+      return await withTimeout(api.scripting.executeScript({ target: { tabId }, func, args }), 1000);
     } catch (e2) {
       return [];
     }
   }
 }
 
-async function probeTab(tabId) {
-  const results = await inject(tabId, probeMedia);
+// clicked: {src, frameId} of the player under a right-click; its frame's answer is the one taken.
+async function probeTab(tabId, clicked = null) {
+  let results = await inject(tabId, probeMedia, [(clicked && clicked.src) || ""]);
+  const own = clicked && (results || []).filter((r) => r && r.result && r.frameId === clicked.frameId);
+  if (own && own.length) results = own;
   let best = null;
   for (const r of results || []) {
     const m = r && r.result;
@@ -643,10 +657,16 @@ async function sendCast(body) {
     const r = await fling("/v1/action", { action: "cast", ...body }, 5000);
     let last = r;
     if (r && r.ok && !r.error) {
-      for (let i = 0; i < 25; i++) {
+      let lost = 0;
+      for (let i = 0; i < 120; i++) {                      // the app gives a slow TV up to two minutes
         await new Promise((res) => setTimeout(res, 1000));
         const st = await fling("/v1/status");
-        if (!st || st.offline) continue;
+        if (!st || st.offline) {
+          if (++lost < 5) continue;
+          last = st || { ok: false, offline: true };       // the app is gone: that isn't "sent"
+          break;
+        }
+        lost = 0;
         last = st;
         if (st.error || !st.casting) break;
       }
@@ -662,14 +682,15 @@ async function sendCast(body) {
 // mode: "auto"  — where the page's player is (if well into the video), else the link's timestamp;
 //       "start" — from the beginning;
 //       "now"   — exactly where the page's player is.
-async function castTab(tab, mode = "auto") {
+// clicked: the player under a right-click; its own file goes to the TV when it is one.
+async function castTab(tab, mode = "auto", clicked = null) {
   if (!tab || !isWeb(tab.url)) {
     const why = api.i18n.getMessage("notWebPage");
     await flash("!", "#ff9f0a", why);
     return { ok: false, error: why };
   }
-  const media = await probeTab(tab.id);
-  const target = castTarget(tab, media);
+  const media = await probeTab(tab.id, clicked);
+  const target = clicked && clicked.file ? { url: clicked.src, embedded: false } : castTarget(tab, media);
   const start = startPoint(mode, media, target.embedded ? target.url : tab.url);
   const yt = await youtubeChoices(tab);
   const r = await sendCast({
@@ -770,13 +791,13 @@ menus?.onClicked.addListener((info, tab) => {
   const incognito = !!(tab && tab.incognito);
   switch (info.menuItemId) {
     case "fling-page": return castTab(tab);
-    case "fling-page-now":
-    case "fling-media-now": return castTab(tab, "now");
+    case "fling-page-now": return castTab(tab, "now");
+    case "fling-media-now": return castTab(tab, "now", { src: info.srcUrl || "", frameId: info.frameId || 0 });
     case "fling-link": return castUrl(info.linkUrl, info.linkText || "", incognito);
     case "fling-video":
     case "fling-audio":
       // a plain file: cast it; a blob:/MSE player: cast the page, resume position included
-      return isWeb(info.srcUrl) ? castUrl(info.srcUrl, tab && tab.title, incognito) : castTab(tab);
+      return castTab(tab, "auto", { src: info.srcUrl || "", frameId: info.frameId || 0, file: isWeb(info.srcUrl) });
     case "fling-text": return typeOnTv(info.selectionText);
     default: return undefined;
   }
