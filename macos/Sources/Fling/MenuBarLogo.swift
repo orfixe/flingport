@@ -4,14 +4,15 @@
 import AppKit
 import FlingKit
 
-/// Port: Flingport in the menu bar: a TV remote, drawn for 18 points (the PC's logo,
-/// desktop/fling_app.py `logo_pixmap`, blurs at this size), in one colour as menu-bar icons are. Its big
-/// key tells the state: green while the chosen TV answers (and while casting), red when it doesn't. The
-/// remote is dimmed until the TV has answered once.
+/// Port: the Flingport logo in the menu bar: a TV and the dots thrown into it, the last one through a gap
+/// in its frame. Drawn for 18 points (the PC's logo, desktop/fling_app.py `logo_pixmap`, blurs at this
+/// size), in one colour as menu-bar icons are. The dot in the TV tells the state: green while the chosen
+/// TV answers (and while casting), red when it doesn't. The logo is dimmed until the TV has answered once.
 enum MenuBarLogo {
     enum Look: Equatable { case normal, unchecked, connected, casting, unreachable }
 
-    /// Frames of the "signal" animation: the big key shrinks, grows and comes back. nil: the still logo.
+    /// Frames of the "signal" animation: 0 to 2 light the thrown dots one by one, 3 swells the dot in the
+    /// TV. nil: the still logo.
     static let frames = 4
     private static var cache: [String: NSImage] = [:]
 
@@ -26,23 +27,32 @@ enum MenuBarLogo {
     private static func draw(_ look: Look, frame: Int?) -> NSImage {
         let size = NSSize(width: 18, height: 18)
         let img = NSImage(size: size, flipped: true) { _ in
-            func key(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) {
-                NSBezierPath(ovalIn: NSRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)).fill()
+            func oval(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> NSBezierPath {
+                NSBezierPath(ovalIn: NSRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r))
             }
             // dimmed until the TV answers, and while it doesn't (the PC's grey body)
             let ink = look == .unchecked || look == .unreachable ? NSColor.labelColor.withAlphaComponent(0.45) : NSColor.labelColor
-            // every edge on a half point: sharp on a Retina screen
             ink.set()
-            let body = NSBezierPath(roundedRect: NSRect(x: 4.25, y: 0.75, width: 9.5, height: 16.5), xRadius: 3.25, yRadius: 3.25)
-            body.lineWidth = 1.5
-            body.stroke()
-            for y in [10.5, 13.5] { key(7.25, y, 1); key(10.75, y, 1) }
+            NSGraphicsContext.saveGraphicsState()
+            let gap = NSBezierPath(rect: NSRect(origin: .zero, size: size))
+            gap.append(oval(8, 6, 2.75))
+            gap.windingRule = .evenOdd
+            gap.addClip()
+            // every edge on a half point: sharp on a Retina screen
+            let tv = NSBezierPath(roundedRect: NSRect(x: 1.25, y: 6.25, width: 15.5, height: 10.5), xRadius: 3, yRadius: 3)
+            tv.lineWidth = 1.5
+            tv.stroke()
+            NSGraphicsContext.restoreGraphicsState()
+            for (i, (x, y, r)) in ([(2, 1.75, 0.9), (5, 3.25, 1.2), (8, 6, 1.5)] as [(CGFloat, CGFloat, CGFloat)]).enumerated() {
+                ink.withAlphaComponent(ink.alphaComponent * (frame == nil || frame == i ? 1 : 0.3)).setFill()
+                oval(x, y, r).fill()
+            }
             switch look {
             case .casting, .connected: NSColor.systemGreen.setFill()
             case .unreachable: NSColor.systemRed.setFill()
-            case .normal, .unchecked: break
+            case .normal, .unchecked: ink.setFill()
             }
-            key(9, 5.75, frame.map { [1.75, 2.25, 2.75, 2.25][$0 % 4] } ?? 2.25)
+            oval(12, 11.5, frame == 3 ? 2.9 : 2.5).fill()
             return true
         }
         // one colour: macOS tints it for light / dark bars; the coloured dots need it off
