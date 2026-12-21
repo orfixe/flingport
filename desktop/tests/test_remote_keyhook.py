@@ -86,6 +86,51 @@ class RemoteOnlyMode(unittest.TestCase):
     def test_without_the_hook_the_panel_keeps_the_keys(self):
         self.assertEqual(self.panel("remote", hook=False), (False, [True]))
 
+    def hook(self, mode):
+        """The keys the hook takes with the panel open, a remote ready and `mode` chosen."""
+        from types import SimpleNamespace
+        from unittest import mock
+        import fling_app as A
+        h = P.RemoteKeyHook(lambda *a: None)
+        f = SimpleNamespace(_keyhook=h, _visible_field=lambda: None, isVisible=lambda: True, _was_editing=False,
+                            state=SimpleNamespace(remote_ready=True, panel="idle"), side=None, _view=None,
+                            _kb_mode=lambda: mode, _picking=lambda: False, _kb_help=lambda on: None,
+                            _show_kb_strip=lambda on, m: None, _VK_QT=A.Panel._VK_QT, _HELP_VK=A.Panel._HELP_VK)
+        with mock.patch.object(A.R, "numbers_mode", lambda p: False), \
+                mock.patch.object(A.QApplication, "activeWindow", staticmethod(lambda: None)):
+            A.Panel._update_keyhook(f)
+        return h
+
+    def test_remote_only_leaves_what_is_typed_in_a_text(self):
+        h = self.hook("remote")
+        taken = [k for k in (*b"WASDHMPQ", 0xBC, 0xBE) if h._event(k, True, lambda: False, lambda: False)]
+        self.assertEqual(taken, [])
+        for k in (UP, OK, 0x20, 0x08, 0x24, 0xBB, 0xBD):
+            self.assertTrue(h._event(k, True, lambda: False, lambda: False), hex(k))
+
+    def test_whole_keyboard_takes_the_letters(self):
+        h = self.hook("all")
+        self.assertTrue(all(h._event(k, True, lambda: False, lambda: False) for k in b"WASDHMPQ"))
+
+    def test_not_captured_takes_only_esc(self):
+        self.assertEqual(self.hook("off").keys, {0x1B})
+
+    def test_not_captured_no_key_drives_the_tv_with_the_panel_in_focus(self):
+        from types import SimpleNamespace
+        from PyQt6.QtCore import QEvent, Qt
+        from PyQt6.QtGui import QKeyEvent
+        import fling_app as A
+        sent = []
+        for mode in ("off", "all"):
+            f = SimpleNamespace(_picking=lambda: False, _view=None, _editing=lambda: False, _kb_mode=lambda: mode,
+                                state=SimpleNamespace(remote_ready=True, panel="idle"),
+                                _remote_key=lambda name: sent.append((mode, name)) or True, layout_now={})
+            ev = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_Up, Qt.KeyboardModifier.NoModifier, "", False)
+            from unittest import mock
+            with mock.patch.object(A.R, "digit_key", lambda p, k: False):
+                A.Panel._handle_key(f, ev)
+        self.assertEqual([m for m, _ in sent], ["all"])
+
 
 if __name__ == "__main__":
     unittest.main()
