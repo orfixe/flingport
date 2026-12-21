@@ -690,9 +690,6 @@ final class L {
         // TV chooser (DevicePicker)
         e("GitHub ограничил число проверок с этого адреса. Попробуйте через час.", "GitHub limited checks from this address. Try again in an hour.");
         e("Устройства с отладкой по сети", "Devices with network debugging");
-        e("экран LIVE, без пульта и Cast", "LIVE screen, no remote or Cast");
-        e("экран LIVE", "LIVE screen");
-        e("ещё не знает этот телефон", "doesn't know this phone yet");
         e("Tailscale включён", "Tailscale is on");
         e("Tailscale выключен", "Tailscale is off");
         e("Tailscale не установлен", "Tailscale isn't installed");
@@ -939,110 +936,7 @@ final class L {
         e("Нужно число от 0 до 100.", "Enter a number from 0 to 100.");
         e("Громкость %s", "Volume %s");
         e("Ввод текста", "Typing");
-        // climate (ClimateActivity)
-        e("Климат", "Climate");
-        e("Температура в комнате и термостат из Home Assistant. Их показывает виджет «Климат».",
-                "The room temperature and the thermostat from Home Assistant, shown by the Climate widget.");
-        e("Адрес Home Assistant", "Home Assistant address");
-        e("Долгосрочный токен доступа", "Long-lived access token");
-        e("Токен сохранён. Вставьте новый, чтобы заменить.", "The token is saved. Paste a new one to replace it.");
-        e("Создаётся в Home Assistant: ваш профиль → Безопасность → Долгосрочные токены доступа.",
-                "Made in Home Assistant: your profile → Security → Long-lived access tokens.");
-        e("Открыть профиль Home Assistant", "Open the Home Assistant profile");
-        e("На телефоне нет браузера.", "There's no browser on this phone.");
-        e("Проверить связь", "Test");
-        e("Проверяю Home Assistant…", "Checking Home Assistant…");
-        e("Связь есть. Выберите, что показывать.", "Connected. Choose what to show.");
-        e("Связь есть, но в Home Assistant нет ни термостатов, ни датчиков температуры и влажности.",
-                "Connected, but Home Assistant has no thermostats and no temperature or humidity sensors.");
-        e("Какие термостаты показывать", "Thermostats to show");
-        e("Отдельный датчик температуры", "Separate temperature sensor");
-        e("Отдельный датчик влажности", "Separate humidity sensor");
-        e("Без отдельного датчика", "No separate sensor");
-        e("С одним термостатом значения датчика показываются на нём, иначе отдельно.",
-                "With one thermostat, the sensor's values show on it; otherwise on their own.");
-        e("Отметьте термостат или выберите датчик.", "Turn on a thermostat or choose a sensor.");
-        e("Забыть Home Assistant", "Forget Home Assistant");
-        e("Сохранено. Температура появится в виджете.", "Saved. The temperature will show in the widget.");
-        e("Home Assistant забыт. Токен удалён с этого телефона; в Home Assistant его можно отозвать в профиле.",
-                "Home Assistant is forgotten. The token is deleted from this phone; you can revoke it in your Home Assistant profile.");
-        e("Адрес без шифрования (http): токен могут увидеть те, кто подключён к вашей сети.",
-                "This address isn't encrypted (http): people on your network could see the token.");
-        e("Вставьте токен для этого адреса.", "Paste the token for this address.");
-        e("Это не похоже на адрес. Пример: http://homeassistant.local:8123",
-                "That doesn't look like an address. Example: http://homeassistant.local:8123");
-        e("Этот адрес не в домашней сети: для него нужен https://, иначе токен уйдёт без шифрования.",
-                "This address is outside the home network: it needs https://, or the token would travel unencrypted.");
-        e("Home Assistant не отвечает. Проверьте адрес и порт (обычно :8123) и что телефон в той же сети. Если имя с .local не находится, введите IP-адрес.",
-                "Home Assistant doesn't answer. Check the address and the port (usually :8123), and that the phone is on the same network. If a .local name isn't found, enter the IP address.");
-        e("Защищённое соединение не установлено: сертификату не доверяет система или по этому адресу нужен http://.",
-                "No secure connection: the system doesn't trust the certificate, or this address needs http://.");
-        e("Этот адрес перенаправляет на другой. Введите тот, который остаётся в строке браузера.",
-                "This address redirects to another one. Enter the one that stays in the browser's address bar.");
-        e("По этому адресу отвечает не Home Assistant.",
-                "Something other than Home Assistant answers at this address.");
-        e("Home Assistant не принял токен. Создайте новый в профиле и вставьте его целиком.",
-                "Home Assistant didn't accept the token. Make a new one in the profile and paste all of it.");
-        e("Home Assistant заблокировал этот телефон после неудачных входов. Уберите его адрес из ip_bans.yaml и перезапустите Home Assistant.",
-                "Home Assistant blocked this phone after failed logins. Remove its address from ip_bans.yaml and restart Home Assistant.");
-        e("Home Assistant просит подождать. Повторите через минуту.",
-                "Home Assistant asks to wait. Try again in a minute.");
-        e("Сохранённый токен не открывается, например после переноса данных на другой телефон. Вставьте токен ещё раз.",
-                "The saved token can't be opened, for example after moving to another phone. Paste the token again.");
-        e("Токен не удалось сохранить или удалить: не хватает места или не отвечает хранилище ключей Android. Повторите ещё раз.",
-                "The token couldn't be saved or deleted: there's no space left, or Android's key storage doesn't answer. Try again.");
-        e("Термостат и температура", "Thermostat and temperature");
-        // widgets (WidgetsPanel, WidgetSettings)
-        e("Виджеты", "Widgets");
-        e("Добавить: %s", "Add: %s");
-        e("Добавить из файла", "Add from a file");
-        e("Карточки под пультом. Подходят модули MagicMirror²: ZIP с GitHub.", "Cards under the remote. MagicMirror² modules work: a ZIP from GitHub.");
-        e("Карточки под пультом.", "Cards under the remote.");
-        e("Не удалось сохранить.", "Couldn't save.");
-        e("Возможно, на телефоне нет места.", "The phone may be out of space.");
-        e("Виджет не добавлен", "The widget wasn't added");
         e("Выбрать другой файл", "Choose another file");
-        e("Виджет слишком большой: до 5 МБ в архиве, 20 МБ без сжатия, 200 файлов.", "The widget is too big: up to 5 MB zipped, 20 MB unpacked, 200 files.");
-        e("В архиве есть ссылки или пути за пределы папки виджета.", "The archive has links or paths that lead out of the widget's folder.");
-        e("В архиве нет модуля MagicMirror².", "There's no MagicMirror² module in the archive.");
-        e("Виджет просит разрешение, которого нет в этой версии Flingport.", "The widget asks for a permission this version of Flingport doesn't have.");
-        e("Это не ZIP, или файл повреждён.", "It isn't a ZIP, or the file is damaged.");
-        e("Виджетов уже 12", "There are 12 widgets already");
-        e("Удалите один из списка, чтобы добавить новый.", "Remove one from the list to add a new one.");
-        e("Заменит установленный. Настройки и данные виджета останутся.", "Replaces the installed one. The widget's settings and data stay.");
-        e("Модулю нужна серверная часть MagicMirror, Flingport её не запускает. Может не работать.", "The module needs a MagicMirror server part, which Flingport doesn't run. It may not work.");
-        e("Доступа к ТВ и интернету нет.", "No access to the TV or the internet.");
-        e("Что разрешить виджету:", "What the widget may do:");
-        e("Подключаться к %s", "Connect to %s");
-        e("Добавить «%s»?", "Add “%s”?");
-        e("Всё равно добавить", "Add anyway");
-        e("Видеть, что идёт на ТВ", "See what's on the TV");
-        e("Нажимать кнопки пульта", "Press remote keys");
-        e("Менять громкость", "Change the volume");
-        e("Открывать ссылки на ТВ", "Open links on the TV");
-        e("Видеть температуру в доме", "See the temperature at home");
-        e("Менять температуру в доме", "Change the temperature at home");
-        e("Настройки (config)", "Settings (config)");
-        e("Высота: 40–400, 0 — по содержимому", "Height: 40–400, 0 fits the content");
-        e("Удалить виджет", "Remove the widget");
-        e("Настройки длиннее 64 КБ.", "The settings are longer than 64 KB.");
-        e("Ошибка в строке %s: нужен JSON.", "Mistake in line %s: JSON is needed.");
-        e("Высота — от 40 до 400 или 0.", "The height is 40 to 400, or 0.");
-        e("Вместе с настройками и данными виджета.", "With the widget's settings and data.");
-        e("Файлы виджета повреждены.", "The widget's files are damaged.");
-        e("Для виджетов нужен Android System WebView 72 или новее.", "Widgets need Android System WebView 72 or newer.");
-        e("Открыть в Google Play", "Open in Google Play");
-        e("Flingport закрылся с ошибкой, когда виджеты работали.", "Flingport closed with an error while the widgets were running.");
-        e("Разрешить «%s» подключаться?", "Let “%s” connect?");
-        e("Удалить виджет «%s»?", "Remove “%s”?");
-        e("Виджет остановился.", "The widget stopped.");
-        e("Запустить", "Start");
-        e("Выключить", "Turn off");
-        e("Меню виджета", "Widget menu");
-        e("Меню виджета: есть запрос на подключение", "Widget menu: it wants to connect");
-        e("Хочет подключиться к %s: разрешить", "Wants to connect to %s: allow");
-        e("Запустить заново", "Restart");
-        e("Настроить виджет", "Widget settings");
         // self-check (Guard)
         e("Эта копия Flingport изменена и не работает с ТВ.", "This copy of Flingport was modified and won't work with a TV.");
         e("Скачать Flingport с GitHub", "Get Flingport from GitHub");

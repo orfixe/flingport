@@ -88,27 +88,22 @@ android {
         create("github") {
             dimension = "store"
             buildConfigField("boolean", "SELF_UPDATE", "true")
-            buildConfigField("boolean", "WIDGET_FILES", "true")
             buildConfigField("String", "SIGNERS", "\"$githubSigners\"")
             // release APKs are signed by build.sh (apksigner, key rotation), not here
             signingConfig = null
         }
         // F-Droid builds the app from source and signs it with its own key (android/fdroid/,
         // docs/packages.md): no self-update (the store updates it) and no signer pin, since the
-        // pinned key would refuse F-Droid's. Otherwise the GitHub APK: user widgets, exact alarm.
+        // pinned key would refuse F-Droid's. Otherwise the GitHub APK: exact alarm.
         create("fdroid") {
             dimension = "store"
             buildConfigField("boolean", "SELF_UPDATE", "false")
-            buildConfigField("boolean", "WIDGET_FILES", "true")
             buildConfigField("String", "SIGNERS", "\"\"")
             signingConfig = null
         }
         create("play") {
             dimension = "store"
             buildConfigField("boolean", "SELF_UPDATE", "false")
-            // Play: "a webview with added JavaScript Interface that loads untrusted web content" is a violation,
-            // so only the widgets that come with the app
-            buildConfigField("boolean", "WIDGET_FILES", "false")
             buildConfigField("String", "SIGNERS", "\"\"")      // Play signs the app with its own key
             signingConfig = signingConfigs.getByName("upload")
         }
@@ -169,17 +164,6 @@ android {
     }
 }
 
-// The widgets that come with Flingport are the PC's: one copy in git, desktop/mm/modules.
-abstract class WidgetModules : DefaultTask() {
-    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val from: DirectoryProperty
-    @get:OutputDirectory abstract val into: DirectoryProperty
-    @TaskAction fun copy() {
-        into.get().asFile.deleteRecursively()
-        from.get().asFile.copyRecursively(into.get().asFile.resolve("mm-modules"))
-    }
-}
-val widgetModules = tasks.register<WidgetModules>("widgetModules") { from.set(file("../desktop/mm/modules")) }
-
 // The licences travel inside the APK (assets/licenses/): the port's LICENSE, NOTICE, CREDITS and
 // THIRD-PARTY-NOTICES, the Apache-2.0 text (AndroidX, Material, scrcpy-server) and openscreen's
 // BSD licence (the Cast root certificates). One copy in git: the repository's own files.
@@ -199,7 +183,6 @@ val licenceFiles = tasks.register<LicenceFiles>("licenceFiles") {
 }
 androidComponents {
     onVariants {
-        it.sources.assets?.addGeneratedSourceDirectory(widgetModules, WidgetModules::into)
         it.sources.assets?.addGeneratedSourceDirectory(licenceFiles, LicenceFiles::into)
     }
 }
@@ -208,6 +191,5 @@ dependencies {
     implementation("androidx.core:core:1.19.1")
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("androidx.activity:activity:1.13.0")
-    implementation("androidx.webkit:webkit:1.14.0")          // WidgetView.seal: the proxy of the web view
     implementation("com.google.android.material:material:1.14.0")
 }

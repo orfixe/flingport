@@ -104,8 +104,6 @@ public class SettingsActivity extends Activity {
         buildPanel();
         buildBehaviour();
         buildYoutube();
-        buildWidgets();
-        buildClimate();
         buildKeys();
         buildLanguage();
         buildAbout();
@@ -573,30 +571,6 @@ public class SettingsActivity extends Activity {
                 restyle();
             }));
         }
-    }
-
-    // ------------------------------------------------------------ climate
-
-    private void buildClimate() {
-        section(L.t("Климат"));
-        card().addView(ui.row(L.t("Термостат и температура"), "gear", "Home Assistant", false, v -> ClimateActivity.open(this)));
-    }
-
-    // ------------------------------------------------------------ widgets
-
-    private WidgetSettings widgets;
-
-    private void buildWidgets() {
-        section(L.t("Виджеты"));
-        widgets = new WidgetSettings(this, ui, card());
-        String one = getIntent().getStringExtra("widget");           // from the card's menu
-        getIntent().removeExtra("widget");
-        if (one != null) root.post(() -> widgets.edit(one));
-    }
-
-    @Override protected void onActivityResult(int req, int res, android.content.Intent data) {
-        super.onActivityResult(req, res, data);
-        if (req == WidgetSettings.REQ_FILE && res == RESULT_OK && data != null) widgets.picked(data.getData());
     }
 
     // ------------------------------------------------------------ keys and permissions

@@ -572,8 +572,6 @@ final class DevicePicker {
         else if (p != null && p.adb) tags.add("ADB");
         if (Tailnet.isTailnetHost(d.host)) tags.add(p != null && p.any() ? "Tailscale · " + p.ms + " " + L.t("мс") : "Tailscale");
         else if (host.manual(d)) tags.add(L.t("добавлен по IP"));
-        if (adbOnlyDev) tags.add(who == null ? L.t("ещё не знает этот телефон")
-                : p != null && (p.remote || p.cast) ? L.t("экран LIVE") : L.t("экран LIVE, без пульта и Cast"));
         if (!tags.isEmpty()) {
             TextView tg = ui.text(String.join("  ·  ", tags), 12, ui.accent, false);
             tg.setPadding(0, ui.dp(4), 0, 0);

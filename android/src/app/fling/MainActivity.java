@@ -465,8 +465,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         connectDevice();
         updater.resumed();                                           // back from "Install unknown apps": offer the update again
         if (BuildConfig.SELF_UPDATE) updater.checkDaily();             // quiet; speaks only if newer (GitHub build)
-        widgets.show(true);
-        syncWidgets();
         main.post(poll);
         main.post(tick);
         probeDelay = PROBE_MIN;
@@ -485,7 +483,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         main.removeCallbacks(probe);
         watchNetwork(false);
         discovery.stop();
-        widgets.show(false);
         if (dictation != null) dictation.cancel();
         holdUp(heldKey);
         if (mouseBox != null) mouseBox.show(false, null, adbOk());   // unplug the mouse from the TV
@@ -501,8 +498,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         cast.disconnect();
         atv.disconnect();
         fast.destroy();
-        widgets.destroy();
-        WidgetApi.unregister(widgetClimate);
         if (mouseBox != null) mouseBox.destroy();
         net.shutdownNow();
     }
@@ -516,47 +511,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             main.postDelayed(this, 1500);
         }
     };
-
-    private WidgetsPanel widgets;
-
-    /** What the widgets' checked calls do here: the same as the remote's own keys. */
-    private final WidgetsPanel.Tv widgetTv = new WidgetsPanel.Tv() {
-        @Override public String key(int code) { if (host == null) return "offline"; tvKey(code); return null; }
-        @Override public String volume(int level) {
-            if (host == null || ir.handles(host)) return host == null ? "offline" : "unavailable";
-            runCustom(new CustomKeys.Key("v", String.valueOf(level), "", ""));
-            return null;
-        }
-        @Override public String launch(String url) {
-            if (host == null || ir.handles(host)) return host == null ? "offline" : "unavailable";
-            castLink(url, null);
-            return null;
-        }
-    };
-
-    private final WidgetProvider widgetClimate = new WidgetClimate(new WidgetClimate.App() {
-        @Override public ClimateHub hub() { return Climate.hub(MainActivity.this); }
-        @Override public void listen(Runnable r) { Climate.listen(r); }
-        @Override public void unlisten(Runnable r) { Climate.unlisten(r); }
-        @Override public void setup(WidgetApi.Reply r) {
-            main.post(() -> {
-                if (!resumed) { r.fail("unavailable"); return; }
-                ClimateActivity.open(MainActivity.this);
-                r.ok(null);
-            });
-        }
-    });
-
-    private void syncWidgets() {
-        if (!widgets.any()) return;
-        Cast.Status v = view();
-        boolean media = v != null && v.hasMedia() && !v.stuck();
-        String title = !media ? null : v.title != null ? v.title : ytTitles.get(String.valueOf(v.contentId));
-        AudioChain.Hop m = mainHop;
-        int vol = m != null && m.known() ? m.pct() : v != null ? v.volume : -1;
-        widgets.state(WidgetApi.state(host == null ? null : nz(devName, host), L.t("Телевизор"), host != null && linkState() == LINK_UP,
-                appName(tvApp), title, media && v.playing(), vol, L.english() ? "en" : "ru", ui.dark, ui.accent, widgets.motion()));
-    }
 
     private int linkVolSeen = -1;
     private final Runnable tick = new Runnable() {
@@ -4549,10 +4503,21 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         buildTvCard();
         root.removeView(tvCard);                                     // the remote: right under the header
         root.addView(tvCard, root.indexOfChild(headerBox) + 1);
-        WidgetApi.register(widgetClimate);
-        widgets = new WidgetsPanel(this, ui, widgetTv);              // the widgets: right under the remote
-        root.addView(widgets.box, root.indexOfChild(tvCard) + 1, Ui.lp(-1, -2));
         applyLayout();
+        bg(this::dropWidgetFiles);
+    }
+
+    /** Widgets are gone from the phone app: what they kept goes too — their files and the Home
+     *  Assistant address and token of the Climate widget. */
+    private void dropWidgetFiles() {
+        try {
+            java.io.File dir = new java.io.File(getFilesDir(), "widgets");
+            java.io.File[] all = dir.listFiles();
+            if (all != null) for (java.io.File f : all) f.delete();
+            dir.delete();
+            new java.io.File(getFilesDir(), "climate.vault").delete();
+            if (android.os.Build.VERSION.SDK_INT >= 24) deleteSharedPreferences("climate");
+        } catch (Exception ignored) {}
     }
 
     private void addCard(LinearLayout c) { root.addView(c, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 14)); }
@@ -6006,7 +5971,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         boolean any = false;                                         // a Chromecast: nothing to pair, no remote, no empty card
         for (View v : new View[]{startingBox, pinBox, setupBox, pinFail, ctlBox, samBox}) any |= v.getVisibility() == View.VISIBLE;
         tvCard.setVisibility(any ? View.VISIBLE : View.GONE);
-        syncWidgets();
     }
 
     /** An IR TV: the remote's keys, digits and channels; nothing that needs the network. */
