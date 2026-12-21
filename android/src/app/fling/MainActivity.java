@@ -2610,6 +2610,28 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (!d.host.equals(host)) return;
         if (d.id != null) prefs.edit().putString("host_id", d.id).apply();   // followed when the address changes
         else prefs.edit().remove("host_id").apply();
+        keepChosen();
+    }
+
+    private String kept;
+
+    /** The chosen TV, found by the search, is saved with the added ones: switched off, it stays in the
+     *  list as offline and can be taken off it there. TVs never chosen (a neighbour's) aren't kept. */
+    private void keepChosen() {
+        if (host == null || demo) return;
+        for (Discovery.Device d : lastFound) {
+            if (!d.host.equals(host) || d.id == null) continue;
+            String key = d.host + " " + d.id + " " + d.name;
+            if (key.equals(kept)) return;
+            kept = key;
+            List<Discovery.Device> manual = manualDevices();
+            for (Discovery.Device m : manual)
+                if (m.host.equals(d.host) && d.id.equals(m.id) && m.name.equals(d.name)) return;
+            manual.removeIf(m -> m.host.equals(d.host) || d.id.equals(m.id));
+            manual.add(new Discovery.Device(d.name, d.host, "manual", d.id));
+            saveManual(manual);
+            return;
+        }
     }
 
     /** The chosen TV got a new address from the router (DHCP): discovery finds its Cast id at
@@ -2624,6 +2646,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         }
         if (here != null && (id == null || here.id == null || id.equals(here.id))) {   // still where it was
             if (id == null && here.id != null) prefs.edit().putString("host_id", here.id).apply();   // chosen before ids were kept
+            keepChosen();
             return;
         }
         if (moved == null) return;
@@ -2691,7 +2714,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     // ================================================================ several TVs
 
-    /** TVs added by IP are stored as a JSON array [{name, host, id?}] in prefs "manual" (id: the Cast id). */
+    /** TVs added by IP, and the chosen ones the search found (keepChosen), are stored as a JSON array [{name, host, id?}] in prefs "manual" (id: the Cast id). */
     private List<Discovery.Device> manualDevices() {
         List<Discovery.Device> out = new ArrayList<>();
         List<JSONObject> l = Saved.list(prefs.getString("manual", "[]"), "host");
@@ -3168,6 +3191,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         List<Discovery.Device> manual = manualDevices();
         manual.removeIf(x -> x.host.equals(d.host));
         saveManual(manual);
+        kept = null;
         devices.removeIf(x -> x.host.equals(d.host) && isManual(x));   // discovered copies stay
         if (d.host.equals(host)) {
             if (!devices.isEmpty()) selectDevice(devices.get(0));   // fall back to another TV

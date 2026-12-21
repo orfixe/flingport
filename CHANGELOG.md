@@ -37,6 +37,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
+- Android, the TV list: the TV you use stays in it when it is off, as "offline"; hold its row to take it off the list.
+- Android: a Samsung TV behind a box no longer asks "Allow?" each time the app opens. Its volume and mute need no permission.
+- Android, Windows, Linux and the browser extension: the search says "devices" rather than "TVs"; it finds boxes, speakers and players too.
 - macOS, the TV search: it runs on its own, so the panel keeps refreshing while it looks, and a second search finds new TVs without a restart. TVs join the list as they answer, below the known ones; choosing one meanwhile no longer throws the rest away. A known TV that doesn't answer stays on the list as offline: before, Chromecasts disappeared when their search failed and an LG or a Samsung was remembered. Chromecast and Google TV are found over mDNS directly, no longer by a 10-second catt scan.
 - macOS, "Add TV by IP…": all kinds of TV are asked at once, the answer comes within about 4 seconds, and Google TV and Chromecast can be added this way too. A TV is taken by its own answer, not by an open port.
 - macOS with a VPN or a system proxy: TVs at home are searched for and asked through Wi-Fi or Ethernet and without the proxy; Tailscale addresses go the usual way. An open port in a VPN's tunnel no longer passes for a TV, its remote or ADB. When macOS or the VPN keeps Flingport off the home network, adding by IP says so.
