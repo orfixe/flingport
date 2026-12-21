@@ -83,7 +83,7 @@ final class FlingPanel: NSObject, NSWindowDelegate {
     }
 
     /// The windows' frosted background with the panel's rounded corners.
-    private static func glass() -> NSVisualEffectView {
+    static func glass() -> NSVisualEffectView {
         let glass = NSVisualEffectView()
         glass.material = .popover
         glass.state = .active
@@ -229,7 +229,7 @@ final class FlingPanel: NSObject, NSWindowDelegate {
     var panelWindow: NSWindow { window }
 }
 
-/// Marker: windows that may take the keys without closing the panel (none yet).
+/// Marker: windows that may take the keys without closing the panel (TVPickerWindow).
 protocol PanelChildWindow {}
 
 /// Port: whether the panel wants its second window now (PanelView sets it: the button in its corner,

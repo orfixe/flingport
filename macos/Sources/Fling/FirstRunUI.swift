@@ -72,8 +72,9 @@ struct FirstRunView: View {
             VStack(spacing: 2) {
                 if state.devices.isEmpty {
                     HStack(spacing: 7) {
-                        BusyMark()
-                        Text(tr("Looking for TVs…")).font(.system(size: 11.5)).foregroundStyle(.secondary)
+                        if !state.tvSearch.ended { BusyMark() }
+                        Text(tr(TVFindText.line(state.tvSearch) ?? TVFindText.searching)).font(.system(size: 11.5)).foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 8)

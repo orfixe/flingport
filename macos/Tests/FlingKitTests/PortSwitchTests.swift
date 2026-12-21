@@ -8,17 +8,14 @@ import Foundation
 import Testing
 @testable import FlingKit
 
-/// `catt scan` answers with `scan`; everything else is silent. Records the calls.
+/// Silent. Records the calls.
 private final class ScanRunner: ProcessRunning, @unchecked Sendable {
     private let lock = NSLock()
     private var calls: [[String]] = []
-    private let scan: String
-    init(scan: String = "") { self.scan = scan }
 
     func run(_ executable: String, _ args: [String], timeout: TimeInterval) throws -> ProcessResult {
         lock.lock(); calls.append(args); lock.unlock()
-        let out = args.contains("scan") ? scan : ""
-        return ProcessResult(exitCode: 0, stdout: out, stderr: "", timedOut: false)
+        return ProcessResult(exitCode: 0, stdout: "", stderr: "", timedOut: false)
     }
     func run(_ executable: String, _ args: [String]) throws -> String { "" }
     var all: [[String]] { lock.lock(); defer { lock.unlock() }; return calls }
@@ -72,6 +69,12 @@ private final class Opened: @unchecked Sendable {
         return (state, remote)
     }
 
+    private func finds(_ state: AppState, _ tvs: [DeviceInfo]) {
+        state.finder.sources = { [TVFindSource { report in report(tvs.map { TVFound($0, way: .cast) }); return .finished }] }
+        state.finder.hasNetwork = { true }
+        state.reach = { _, _ in true }
+    }
+
     /// The TV turns off and on until the panel hears of it (it may subscribe after the handshake).
     private func hearsPower(_ state: AppState, _ opened: Opened) async -> Bool {
         for i in 0..<200 where state.tvIsOn == nil {
@@ -122,11 +125,12 @@ private final class Opened: @unchecked Sendable {
     @Test func thePairingFollowsTheChosenTVToItsNewAddress() async throws {
         let (store, dir) = try makeStore(paired: [bedroom.ip])
         defer { try? FileManager.default.removeItem(at: dir) }
-        let scan = "Scanning Chromecasts...\n192.0.2.20 - Bedroom - Demo\n192.0.2.10 - Kitchen - Demo\n"
-        let (state, _) = makeState(ScanRunner(scan: scan), store)
+        let (state, _) = makeState(ScanRunner(), store)
+        finds(state, [DeviceInfo(ip: "192.0.2.20", name: "Bedroom", model: "Demo"),
+                      DeviceInfo(ip: "192.0.2.10", name: "Kitchen", model: "Demo")])
         state.devices = [bedroom]
         state.selectedDevice = bedroom
-        await state.refresh()
+        await state.findTVs()
         #expect(state.selectedDevice?.ip == "192.0.2.20")
         #expect(state.tvPaired)
         #expect(store.pairedHosts() == ["192.0.2.20"], "the TV at the old address isn't paired")
@@ -135,12 +139,12 @@ private final class Opened: @unchecked Sendable {
     @Test func anotherTVOnTheOldAddressIsLeftToTheUser() async throws {
         let (store, dir) = try makeStore(paired: [bedroom.ip])
         defer { try? FileManager.default.removeItem(at: dir) }
-        let scan = "Scanning Chromecasts...\n192.0.2.10 - Kitchen - Demo\n"
-        let (state, _) = makeState(ScanRunner(scan: scan), store)
+        let (state, _) = makeState(ScanRunner(), store)
+        finds(state, [DeviceInfo(ip: "192.0.2.10", name: "Kitchen", model: "Demo")])
         state.devices = [bedroom]
         state.selectedDevice = bedroom
         state.applyTVRemote(paired: true, isOn: true, currentApp: "com.example.app")
-        await state.refresh()
+        await state.findTVs()
         #expect(state.selectedDevice == nil)
         #expect(!state.tvPaired)
         #expect(state.tvIsOn == nil)

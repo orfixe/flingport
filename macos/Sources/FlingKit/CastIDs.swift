@@ -6,7 +6,7 @@ import Network
 /// Port (desktop same_device / moved_device): a Cast device's own id, the `id=` of its
 /// `_googlecast._tcp` mDNS record. It stays when the router gives the TV another address, so the
 /// chosen TV is followed by it (DeviceMemory.merge) even before its network card is known at the
-/// new address. catt's scan doesn't give it: it is read from mDNS here, by address.
+/// new address.
 public final class CastIDBook: @unchecked Sendable {
     public static let shared = CastIDBook()
     private let defaults: UserDefaults
@@ -41,52 +41,90 @@ public enum CastIDBrowse {
         let id = raw.lowercased().replacingOccurrences(of: "-", with: "").trimmingCharacters(in: .whitespaces)
         return id.count >= 8 && id.allSatisfy(\.isHexDigit) ? id : nil
     }
+}
 
-    /// Address → Cast id of every Cast device that answers mDNS within `wait`. Each one is reached
-    /// once over TCP, only to learn the address its record points to.
-    public static func find(wait: TimeInterval = 2.5) async -> [String: String] {
-        let queue = DispatchQueue(label: "flingport.castid")
-        let found = Box()
-        let browser = NWBrowser(for: .bonjourWithTXTRecord(type: service, domain: nil), using: .tcp)
+/// Cast devices over mDNS: address, name, model and id from the record itself. Each is reached once
+/// over TCP, on the network that answered, only to learn its address: a stale record isn't listed.
+enum CastBrowse {
+    /// kDNSServiceErr_PolicyDenied: macOS keeps the app off the local network (Apple TN3179).
+    static let policyDenied: DNSServiceErrorType = -65570
+
+    static func run(wait: TimeInterval = 4, report: @escaping TVFindSource.Report) async -> TVFindSource.Outcome {
+        let queue = DispatchQueue(label: "flingport.castbrowse")
+        let box = Box()
+        let browser = NWBrowser(for: .bonjourWithTXTRecord(type: CastIDBrowse.service, domain: nil), using: .tcp)
+        browser.stateUpdateHandler = { st in
+            switch st {
+            case .waiting(let e), .failed(let e):
+                if case .dns(let code) = e, code == policyDenied { box.end(.denied) } else if case .failed = st { box.end(.failed) }
+            case .ready: box.end(.finished)
+            default: break
+            }
+        }
         browser.browseResultsChangedHandler = { results, _ in
             for r in results {
-                guard case .bonjour(let txt) = r.metadata, let id = normalized(txt["id"]),
-                      found.start(id) else { continue }
-                let tcp = NWParameters.tcp                       // IPv4: the id is kept by the TV's IPv4 address
-                (tcp.defaultProtocolStack.internetProtocol as? NWProtocolIP.Options)?.version = .v4
-                let c = NWConnection(to: r.endpoint, using: tcp)
-                found.keep(c)
-                c.stateUpdateHandler = { st in
-                    if case .ready = st {
-                        if let ep = c.currentPath?.remoteEndpoint, case .hostPort(.ipv4(let a), _) = ep {
-                            found.set(a.debugDescription, id)
-                        }
-                        c.cancel()
-                    }
-                    if case .failed = st { c.cancel() }
+                guard case .bonjour(let txt) = r.metadata, case .service(let service, _, _, _) = r.endpoint,
+                      let tv = record(service: service, txt: ["id": txt["id"], "fn": txt["fn"], "md": txt["md"]].compactMapValues { $0 }),
+                      box.start(service) else { continue }
+                resolve(r, service: service, left: 3, queue: queue, box: box) { ip in
+                    report([TVFound(DeviceInfo(ip: ip, name: tv.name, model: tv.model), way: .cast, castID: tv.id)])
                 }
-                c.start(queue: queue)
             }
         }
         browser.start(queue: queue)
-        try? await Task.sleep(nanoseconds: UInt64(wait * 1_000_000_000))
+        try? await Task.sleep(for: .seconds(wait))
         browser.cancel()
-        return found.done()
+        return box.done()
+    }
+
+    /// Name, model and id of a record; nil for a group of speakers (it has the address of one of them).
+    static func record(service: String, txt: [String: String]) -> (name: String, model: String, id: String?)? {
+        let model = txt["md"] ?? ""
+        if model == "Google Cast Group" { return nil }
+        let name = txt["fn"].flatMap { $0.isEmpty ? nil : $0 } ?? service
+        return (name, model, CastIDBrowse.normalized(txt["id"]))
+    }
+
+    private static func resolve(_ r: NWBrowser.Result, service: String, left: Int, queue: DispatchQueue, box: Box,
+                                found: @escaping @Sendable (String) -> Void) {
+        let tcp = NWParameters.tcp                               // IPv4: TVs are kept by it
+        (tcp.defaultProtocolStack.internetProtocol as? NWProtocolIP.Options)?.version = .v4
+        // the network the answer came by, whatever a VPN says about the address
+        if let card = r.interfaces.first(where: { $0.type != .loopback }) { tcp.requiredInterface = card }
+        let c = NWConnection(to: r.endpoint, using: tcp)
+        guard box.keep(c) else { return }
+        c.stateUpdateHandler = { [weak c] st in
+            switch st {
+            case .ready:
+                if case .hostPort(.ipv4(let a), _)? = c?.currentPath?.remoteEndpoint {
+                    found(a.debugDescription.split(separator: "%").first.map(String.init) ?? a.debugDescription)
+                }
+                c?.cancel()
+            case .failed, .waiting:                              // a lost packet, a TV waking up
+                c?.cancel()
+                guard left > 1 else { return }
+                queue.asyncAfter(deadline: .now() + 0.7) { resolve(r, service: service, left: left - 1, queue: queue, box: box, found: found) }
+            default: break
+            }
+        }
+        c.start(queue: queue)
     }
 
     private final class Box: @unchecked Sendable {
         private let lock = NSLock()
         private var started = Set<String>()
-        private var byIP: [String: String] = [:]
         private var conns: [NWConnection] = []
-        func start(_ id: String) -> Bool { lock.withLock { started.insert(id).inserted } }
-        func keep(_ c: NWConnection) { lock.withLock { conns.append(c) } }
-        func set(_ ip: String, _ id: String) { lock.withLock { byIP[ip] = id } }
-        func done() -> [String: String] {
+        private var over = false
+        private var outcome = TVFindSource.Outcome.finished
+        func start(_ id: String) -> Bool { lock.withLock { !over && started.insert(id).inserted } }
+        func keep(_ c: NWConnection) -> Bool { lock.withLock { if !over { conns.append(c) }; return !over } }
+        func end(_ o: TVFindSource.Outcome) { lock.withLock { outcome = o } }
+        func done() -> TVFindSource.Outcome {
             lock.withLock {
-                for c in conns { c.cancel() }
+                over = true
+                conns.forEach { $0.cancel() }
                 conns = []
-                return byIP
+                return outcome
             }
         }
     }

@@ -93,7 +93,7 @@ Fling.app/Contents/MacOS/Fling --verify-release SHA256SUMS.txt Fling Info.plist
 - files / folders / m3u / pls as a **queue**, **photo slideshows**, subtitles, resume
   (`MediaFiles.swift`, `MediaQueue.swift` — one lasting `catt cast` per item);
 - "Now on TV" **notifications** when the video / track changes; a **Settings** window.
-- **Add TV by IP…** / **Forget a TV** in the TV chooser (Samsung, LG, Roku, Philips, Panasonic);
+- TV chooser: **+** adds a TV by its address or from Tailscale, a right click forgets one (any kind);
 - **Kodi** (JSON-RPC; its web server login kept in the Keychain), any other **DLNA renderer** and
   **Fire TV** over ADB as TVs of their own, each with only the remote blocks it can use
   (`Sources/FlingKit/NetTV/KodiProto.swift`, `DLNAProto.swift`, `FireTVProto.swift`, `MediaTVDriver.swift`);

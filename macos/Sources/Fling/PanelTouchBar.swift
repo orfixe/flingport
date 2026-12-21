@@ -148,7 +148,7 @@ final class PanelTouchBar: NSObject, NSTouchBarDelegate {
             return pop
         case ID.pair:
             if s.selectedDevice == nil {
-                return button(id, "magnifyingglass", tr("Find TVs")) { await s.refresh() }
+                return button(id, "magnifyingglass", tr("Find TVs")) { s.startFinding(); await s.refresh() }
             }
             return button(id, "dot.radiowaves.left.and.right", tr("Pair")) { await s.startTVPairing() }
         default: return nil

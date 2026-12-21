@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 orfixe and the Fling port contributors
+import Foundation
+
+/// Port: the search for TVs and the list it fills. Known TVs are on the list from the start, new
+/// ones are added below as they answer, and one that doesn't answer stays, shown offline.
+public extension AppState {
+
+    /// "Search again", the list opened: joins a search under way.
+    func startFinding() { finder.start() }
+
+    /// The same, until its end.
+    func findTVs() async { await finder.start().value }
+
+    /// The list was closed.
+    func cancelFinding() { finder.cancel() }
+
+    /// Called now and then while the panel is open, and at launch: a search when there is a reason.
+    func autoFind(now: Date = Date()) {
+        guard !finder.running else { return }
+        guard let last = finder.startedAt else { startFinding(); return }
+        let away = selectedDevice.map { tvOnline[$0.ip] == false && !$0.isTailnet } ?? true
+        let wait: TimeInterval = finder.phase != .done || !devices.contains { !$0.isTailnet } ? 30 : away ? 60 : .infinity
+        if now.timeIntervalSince(last) > wait { startFinding() }
+    }
+
+    internal func makeFinder() -> TVFinder {
+        let f = TVFinder { [weak self] in self?.findSources() ?? [] }
+        f.onPhase = { [weak self] in self?.tvSearch = $0 }
+        f.onFound = { [weak self] in self?.listFound($0) }
+        f.onEnd = { [weak self] in await self?.finishFind($0) }
+        return f
+    }
+
+    private func findSources() -> [TVFindSource] {
+        var out = [TVFindSource { await CastBrowse.run(report: $0) }]
+        if let samsung { out.append(TVFindSource { report in await samsung.find(report: report); return .finished }) }
+        if let netTV { out.append(TVFindSource { report in await netTV.find(report: report); return .finished }) }
+        return out
+    }
+
+    /// A TV as listed: a Samsung or an LG seen over Cast goes by its own name.
+    private func listed(_ f: TVFound) -> DeviceInfo {
+        netTV?.tv(ip: f.device.ip)?.device ?? samsung?.tv(ip: f.device.ip)?.device ?? f.device
+    }
+
+    /// Answers of a search under way: only additions and new names. Whether the chosen TV moved, or
+    /// another one has its address now, is decided at the end, when all are seen.
+    internal func listFound(_ batch: [TVFound]) {
+        var list = devices
+        for f in batch {
+            let d = listed(f)
+            if let i = list.firstIndex(where: { $0.ip == d.ip }) {
+                if d.ip == selectedDevice?.ip, list[i].name != d.name { continue }
+                list[i] = DeviceMemory.fresher(d, over: list[i])
+            } else {
+                let moved = f.castID.map { id in list.contains { CastIDBook.shared.id(for: $0.ip) == id } } ?? false
+                if !moved { list.append(d) }
+            }
+        }
+        if list != devices { devices = list }
+    }
+
+    /// Everything a finished search saw (nothing: it failed or there is none; the list stays).
+    internal func finishFind(_ all: [TVFound]) async {
+        let ids = Dictionary(all.compactMap { f in f.castID.map { (f.device.ip, $0) } }, uniquingKeysWith: { $1 })
+        let old = selectedDevice
+        func merged() -> (devices: [DeviceInfo], selected: DeviceInfo?) {
+            DeviceMemory.merge(found: all.map(listed), known: devices, selected: old, alsoSeen: all.map(\.device),
+                               mac: { TVMACBook.shared.mac(for: $0) },
+                               castID: { ids[$0] ?? CastIDBook.shared.id(for: $0) })
+        }
+        var next = merged()
+        // The router gave the chosen TV a new address: its pairing goes along (upstream PR #16).
+        // A tailnet address stays the TV's own. The user may choose another TV meanwhile: then the
+        // list is all this search still says.
+        if let old, let new = next.selected, old.ip != new.ip, !old.isTailnet {
+            await atv?.movePairing(from: old.ip, to: new.ip)
+        } else if let old, next.selected == nil {
+            await atv?.doubtPairing(host: old.ip)               // the TV there now may be another
+        }
+        let still = selectedDevice == old
+        next = merged()
+        CastIDBook.shared.learn(ids)                            // after: the old address's id found the TV
+        let list = TailnetTVStore.shared.merged(into: next.devices)
+        if list != devices { devices = list }
+        guard still else { saveDeviceMemory(); return }
+        guard !devices.isEmpty else { return }
+        // away from home (nothing found, nothing chosen) a saved TV — e.g. on the tailnet — is picked
+        let chosen = next.selected ?? (old == nil ? devices.first : nil)
+        let changed = old?.ip != chosen?.ip
+        if changed { interactionGeneration += 1 }               // a status read under way is the old TV's
+        if changed, old != nil { leaveTV() }
+        // Before the choice is dropped: a watcher of it may have more to say (the sleep timer).
+        if let old, chosen == nil { lastError = TVConnectionText.addressTaken(old.name) }
+        if chosen != old { selectedDevice = chosen }
+        if changed { samsungSelectionChanged(); netTVSelectionChanged(); waitForCastVolume() }
+        saveDeviceMemory()
+        refreshTVPairedState()
+        Task { await self.checkOnline(force: true) }
+        guard changed else { return }
+        if old != nil {
+            if chosen == nil { apply(tab: tab, status: .empty) }  // what plays there is the other TV's
+            await closeLeftSession(keeping: chosen?.ip)
+        }
+        guard selectedDevice == chosen else { return }
+        Task { await self.refreshStatus() }
+    }
+
+    /// "Forget this TV": off the list, with what Flingport kept about it. One still on the network
+    /// comes back with the next search.
+    func forgetTV(ip: String) async {
+        if TailnetTVStore.shared.entry(ip: ip) != nil { removeTailnetTV(ip: ip); return }
+        samsung?.forget(ip: ip)
+        await forgetNetTV(ip: ip)
+    }
+
+    // MARK: - a TV by its address
+
+    /// "Add TV by IP…": every kind of TV is asked at once and accepted by its own answer, never by
+    /// an open port. nil when added and chosen, else the line to show.
+    func addTV(ip raw: String) async -> String? {
+        let parsed = Self.parseTVAddress(raw, own: TVReachability.localIPv4())
+        guard let ip = parsed.ip else { return parsed.why }
+        let start = ContinuousClock.now
+        let deadline = start + addLimit
+        let samsung = self.samsung, netTV = self.netTV, google = self.googleAt
+        let asSamsung = Task { await samsung?.look(at: ip) }
+        let asGoogle = Task { await google(ip) }
+        let asNet = Task { await netTV?.look(at: ip) }
+        // a Fire TV is told by ADB, which may still have to start
+        let adb = Task { netTV == nil ? false : await NetTVNet.answers(ip, ports: [5555], timeout: 1) }
+        defer { asSamsung.cancel(); asGoogle.cancel(); asNet.cancel(); adb.cancel() }
+
+        if let tv = await value(of: asSamsung, by: deadline) ?? nil {
+            samsung?.keep(tv)
+            await addFound(tv.device)
+            return nil
+        }
+        let hit = await value(of: asGoogle, by: deadline) ?? nil
+        if let hit, hit.remote { await addGoogle(hit.tv); return nil }
+        let patience = await value(of: adb, by: deadline) == true ? start + addLimit * 2 : deadline
+        if let tv = await value(of: asNet, by: patience) ?? nil {
+            netTV?.remember([tv])
+            await addFound(tv.device)
+            return nil
+        }
+        if let hit { await addGoogle(hit.tv); return nil }
+        if LocalNet.card(for: ip) != nil {
+            if await LocalNet.denied(ip) { return TVFindText.noPermission }
+            if TVReachability.tunnelled(ip) { return TVFindText.vpnBlocks }
+        }
+        return NetTVText.nothingAt(ip)
+    }
+
+    private func addGoogle(_ f: TVFound) async {
+        if let id = f.castID { CastIDBook.shared.learn([f.device.ip: id]) }
+        await addFound(f.device)
+    }
+
+    private func addFound(_ d: DeviceInfo) async {
+        if let i = devices.firstIndex(where: { $0.ip == d.ip }) { devices[i] = d } else { devices.append(d) }
+        await select(device: d)
+    }
+}
+
+/// The search's lines, in one place for L10n.
+public enum TVFindText {
+    public static let searching = "Looking for TVs…"
+    public static let empty = "No TVs found."
+    /// The same with known TVs on the list.
+    public static let nobodyAnswered = "No TV answered just now."
+    public static let noNetwork = "This Mac isn't connected to a network."
+    public static let noPermission = "macOS doesn't let Flingport onto the local network. Allow it in System Settings → Privacy & Security → Local Network."
+    public static let vpnBlocks = "The VPN on this Mac keeps Flingport out of your home network. Turn it off, or allow local network access in its settings."
+
+    /// Why a search has nothing to show, nil when it does.
+    public static func line(_ p: TVFindPhase) -> String? {
+        switch p {
+        case .idle, .done: return nil
+        case .searching: return searching
+        case .empty: return empty
+        case .noNetwork: return noNetwork
+        case .noPermission: return noPermission
+        case .vpnBlocks: return vpnBlocks
+        }
+    }
+}

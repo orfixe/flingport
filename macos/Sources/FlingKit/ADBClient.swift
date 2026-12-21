@@ -290,7 +290,16 @@ public final class ADBClient: @unchecked Sendable {
         return brightest < 8
     }
 
-    /// Does anything accept TCP on ip:port within 1.5 s?
+    /// ADB's first packet ("CNXN", host::). adbd answers it at once; nothing shows on the TV.
+    static let hello: Data = {
+        let payload = Data("host::\0".utf8)
+        let words: [UInt32] = [0x4E58_4E43, 0x0100_0000, 4096, UInt32(payload.count),
+                               payload.reduce(0) { $0 + UInt32($1) }, 0x4E58_4E43 ^ 0xFFFF_FFFF]
+        return words.reduce(into: Data()) { d, w in withUnsafeBytes(of: w.littleEndian) { d.append(contentsOf: $0) } } + payload
+    }()
+
+    /// Does ADB answer on ip:port? In time to connect: 1.5 s. A VPN in TUN mode takes every
+    /// connection itself: there the port has to answer ADB's hello.
     public static func tcpOpen(_ ip: String, _ port: Int) -> Bool {
         let fd = socket(AF_INET, SOCK_STREAM, 0)
         guard fd >= 0 else { return false }
@@ -308,13 +317,21 @@ public final class ADBClient: @unchecked Sendable {
                 connect(fd, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
             }
         }
-        if rc == 0 { return true }
-        guard errno == EINPROGRESS else { return false }
-        var pfd = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
-        guard poll(&pfd, 1, 1500) == 1 else { return false }
-        var err: Int32 = 0
-        var len = socklen_t(MemoryLayout<Int32>.size)
-        getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len)
-        return err == 0
+        if rc != 0 {
+            guard errno == EINPROGRESS else { return false }
+            var pfd = pollfd(fd: fd, events: Int16(POLLOUT), revents: 0)
+            guard poll(&pfd, 1, 1500) == 1 else { return false }
+            var err: Int32 = 0
+            var len = socklen_t(MemoryLayout<Int32>.size)
+            getsockopt(fd, SOL_SOCKET, SO_ERROR, &err, &len)
+            guard err == 0 else { return false }
+        }
+        guard TVReachability.tunnelled(ip) else { return true }
+        let sent = hello.withUnsafeBytes { send(fd, $0.baseAddress, $0.count, 0) }
+        guard sent == hello.count else { return false }
+        var heard = pollfd(fd: fd, events: Int16(POLLIN), revents: 0)
+        guard poll(&heard, 1, 2000) == 1 else { return false }
+        var byte: UInt8 = 0
+        return recv(fd, &byte, 1, 0) == 1
     }
 }

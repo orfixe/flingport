@@ -17,6 +17,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Changed
 
+- macOS, the TV list: a small window over "Switch" at the panel's foot instead of a system menu; the panel stays open behind it. Each TV has a dot (answers or not), its kind or "Offline"; + adds one by its address or from Tailscale in the same window; a right click forgets a TV of any kind. It says why nothing is found: no network, no permission for the local network, a VPN in the way. With no TVs it shows what to check, with the animated picture of the TV's menus from the Android app.
 - Android, Settings → Appearance: the colour card no longer stretches over the whole screen and hides the colour's name and the animations.
 - Android, Settings: a list of categories instead of one scroll of 46 items — Appearance (theme, accent colour, animations, the panel's layout), Remote, TV (the helper, sharp LIVE, YouTube), Keys and permissions, Updates, Help, About — and the language. No setting is lost or reset.
 - Android, the TV list: the tag is "Remote" instead of "Android TV Remote", so a TV's tags fit one line.
@@ -32,6 +33,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
+- macOS, the TV search: it runs on its own, so the panel keeps refreshing while it looks, and a second search finds new TVs without a restart. TVs join the list as they answer, below the known ones; choosing one meanwhile no longer throws the rest away. A known TV that doesn't answer stays on the list as offline: before, Chromecasts disappeared when their search failed and an LG or a Samsung was remembered. Chromecast and Google TV are found over mDNS directly, no longer by a 10-second catt scan.
+- macOS, "Add TV by IP…": all kinds of TV are asked at once, the answer comes within about 4 seconds, and Google TV and Chromecast can be added this way too. A TV is taken by its own answer, not by an open port.
+- macOS with a VPN or a system proxy: TVs at home are searched for and asked through Wi-Fi or Ethernet and without the proxy; Tailscale addresses go the usual way. An open port in a VPN's tunnel no longer passes for a TV, its remote or ADB. When macOS or the VPN keeps Flingport off the home network, adding by IP says so.
 - Volume (Windows, Linux, Android): on opening, the slider no longer shows the box's own 100 % (or the casting volume) for a moment before the TV has said its level. The last known level stays, or "…" until the answer.
 - Volume: the same rule everywhere — the panel, the widgets, scenes, the API, the Android home-screen remotes: with a box plugged into a TV Flingport can reach, it is that TV's level that is shown and set, not the box's. All sliders show percent.
 - Browser extension: the right-click menu casts the player that was clicked, from where it is, and pauses it; a small muted clip no longer wins over the film you paused; a slow TV gets two minutes instead of an early "sent"; the YouTube card never casts to a TV other than the one picked.

@@ -365,38 +365,23 @@ public enum TailnetError: Error, Equatable, CustomStringConvertible {
 }
 
 public enum TailnetProbe {
-    /// Can a TCP connection to host:port be opened within `timeout`?
-    public static func isOpen(_ host: String, port: UInt16, timeout: TimeInterval = 2.5) async -> Bool {
-        await connectTime(host, port: port, timeout: timeout) != nil
+    /// Does Cast, the remote or ADB itself answer there? An open port alone may be a VPN's.
+    static func answers(_ host: String, port: UInt16, timeout: TimeInterval = 5) async -> Bool {
+        if port == 5555 { return await TVReachability.talksBack(host: host, port: port, timeout: timeout) }
+        return await LocalNet.certificate(host, port: port, timeout: timeout) != nil
     }
 
-    /// Milliseconds to open a TCP connection, nil when it doesn't open in time.
-    public static func connectTime(_ host: String, port: UInt16, timeout: TimeInterval = 2.5) async -> Double? {
-        guard let p = NWEndpoint.Port(rawValue: port) else { return nil }
-        let conn = NWConnection(host: NWEndpoint.Host(host), port: p, using: .tcp)
+    /// Milliseconds until the TV's remote answers, nil when it doesn't in time.
+    static func answerTime(_ host: String, port: UInt16, timeout: TimeInterval) async -> Double? {
         let start = Date()
-        let once = Once()
-        return await withCheckedContinuation { (cont: CheckedContinuation<Double?, Never>) in
-            let finish: @Sendable (Double?) -> Void = { v in
-                if once.fire() { conn.cancel(); cont.resume(returning: v) }
-            }
-            conn.stateUpdateHandler = { state in
-                switch state {
-                case .ready: finish(Date().timeIntervalSince(start) * 1000)
-                case .failed, .waiting, .cancelled: finish(nil)
-                default: break
-                }
-            }
-            conn.start(queue: .global(qos: .userInitiated))
-            DispatchQueue.global().asyncAfter(deadline: .now() + timeout) { finish(nil) }
-        }
+        return await answers(host, port: port, timeout: timeout) ? Date().timeIntervalSince(start) * 1000 : nil
     }
 
     /// What a tailnet address offers. Any of Cast / remote / ADB answering is enough.
     public static func probe(ip: String, name: String?) async throws -> TailnetTV {
         var open: [UInt16: Bool] = [:]
         await withTaskGroup(of: (UInt16, Bool).self) { group in
-            for port in Tailnet.tvPorts { group.addTask { (port, await isOpen(ip, port: port)) } }
+            for port in Tailnet.tvPorts { group.addTask { (port, await answers(ip, port: port)) } }
             for await (port, ok) in group { open[port] = ok }
         }
         guard open.values.contains(true) else { throw TailnetError.nothingAnswers(ip) }
@@ -411,7 +396,7 @@ public enum TailnetProbe {
         guard let url = URL(string: "http://\(ip):8008/ssdp/device-desc.xml") else { return nil }
         var req = URLRequest(url: url)
         req.timeoutInterval = 4
-        guard let (data, _) = try? await URLSession.shared.data(for: req),
+        guard let (data, _) = try? await TVHTTP.data(for: req, timeout: 4),
               let xml = String(data: data, encoding: .utf8),
               let a = xml.range(of: "<friendlyName>"), let b = xml.range(of: "</friendlyName>", range: a.upperBound..<xml.endIndex)
         else { return nil }
@@ -436,12 +421,6 @@ public enum TailnetProbe {
         }
         guard ok else { throw TailnetError.notFound(t) }
         return (String(cString: buf), nil)
-    }
-
-    private final class Once: @unchecked Sendable {
-        private let lock = NSLock()
-        private var done = false
-        func fire() -> Bool { lock.lock(); defer { lock.unlock() }; if done { return false }; done = true; return true }
     }
 }
 
@@ -544,7 +523,7 @@ public final class TailnetLinkMonitor: ObservableObject {
                     self.cli = .some(cli)
                 }
                 var r = await Task.detached { cli?.ping(next) }.value
-                if r == nil, let ms = await TailnetProbe.connectTime(next, port: 6466, timeout: 3) {
+                if r == nil, let ms = await TailnetProbe.answerTime(next, port: 6466, timeout: 5) {
                     r = TailnetPing(ms: ms, direct: nil, relay: "")
                 }
                 guard !Task.isCancelled, self.ip == next else { return }

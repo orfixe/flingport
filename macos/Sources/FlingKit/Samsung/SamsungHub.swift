@@ -18,7 +18,7 @@ public final class SamsungHub {
 
     public private(set) var known: [SamsungTV]
     private let defaults: UserDefaults
-    private let discover: () async -> SamsungDiscovery.Found
+    private let discover: (@escaping @Sendable (SamsungTV) -> Void) async -> SamsungDiscovery.Found
     private let probe: (String) async -> SamsungTV?
     private var dlnaLocation: [String: String] = [:]
     private var dlnaControl: [String: URL] = [:]
@@ -40,7 +40,7 @@ public final class SamsungHub {
                 probe: ((String) async -> SamsungTV?)? = nil) {
         self.remote = remote ?? SamsungRemote()
         self.defaults = defaults
-        self.discover = discover ?? { await SamsungDiscovery.discover() }
+        self.discover = discover.map { all in { _ in await all() } } ?? { await SamsungDiscovery.discover(onTV: $0) }
         self.probe = probe ?? { await SamsungDiscovery.info(ip: $0) }
         self.known = (defaults.data(forKey: Self.knownKey))
             .flatMap { try? JSONDecoder().decode([SamsungTV].self, from: $0) } ?? []
@@ -54,24 +54,39 @@ public final class SamsungHub {
     public var current: SamsungTV? { remote.tv }
     public var ready: Bool { remote.state == .ready }
 
-    /// Samsung TVs on the network plus the ones Flingport knew (offline ones stay listed).
-    public func scan() async -> [SamsungTV] {
-        let found = await discover()
-        dlnaLocation.merge(found.dlna) { $1 }
-        var all = found.tvs
-        let missing = known.filter { k in !all.contains { $0.ip == k.ip || (!k.mac.isEmpty && $0.mac == k.mac) } }
-        for var k in missing {
-            if let again = await probe(k.ip) { all.append(again) } else { k.isOn = false; all.append(k) }
+    /// The search for the list: TVs that answer, each as it does; the known ones are asked directly
+    /// at the same time (a TV that missed the search is still there).
+    func find(report: @escaping TVFindSource.Report) async {
+        let kept = known.map(\.ip)
+        await withTaskGroup(of: Void.self) { group in
+            for ip in kept {
+                group.addTask { @MainActor in
+                    guard let tv = await self.probe(ip), !Task.isCancelled else { return }
+                    self.heard([tv], report)
+                }
+            }
+            group.addTask { @MainActor in
+                let found = await self.discover { tv in Task { @MainActor in self.heard([tv], report) } }
+                self.dlnaLocation.merge(found.dlna) { $1 }
+                self.heard(found.tvs, report)
+            }
         }
-        remember(all)
-        return all
     }
 
-    /// Add by IP: is a Samsung answering there?
-    public func add(ip: String) async -> SamsungTV? {
-        guard let tv = await probe(ip) else { return nil }
-        remember([tv])
-        return tv
+    private func heard(_ tvs: [SamsungTV], _ report: TVFindSource.Report) {
+        guard !tvs.isEmpty else { return }
+        remember(tvs)
+        report(tvs.map { TVFound($0.device, way: .samsung) })
+    }
+
+    /// Is a Samsung answering there? Nothing is kept yet (`keep`).
+    func look(at ip: String) async -> SamsungTV? { await probe(ip) }
+    func keep(_ tv: SamsungTV) { remember([tv]) }
+
+    func forget(ip: String) {
+        if remote.tv?.ip == ip { select(ip: nil) }
+        known.removeAll { $0.ip == ip }
+        if let data = try? JSONEncoder().encode(known) { defaults.set(data, forKey: Self.knownKey) }
     }
 
     private func remember(_ tvs: [SamsungTV]) {

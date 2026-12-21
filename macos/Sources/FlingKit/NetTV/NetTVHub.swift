@@ -169,33 +169,52 @@ public final class NetTVHub {
 
     // MARK: - finding TVs
 
-    /// Network TVs on the Wi-Fi plus the ones seen before (offline ones stay listed).
-    public func scan() async -> [NetTV] {
-        let targets = Array(Set(NetTVKind.allCases.flatMap(\.searchTargets)))
-        let answers = await Task.detached(priority: .userInitiated) { NetTVNet.ssdp(targets: targets, timeout: 3) }.value
-        var byIP: [String: [String]] = [:]
-        for a in answers { byIP[a.ip, default: []].append(a.text) }
-        var found: [NetTV] = []
-        await withTaskGroup(of: NetTV?.self) { group in
-            for (ip, texts) in byIP where !Self.isSamsungAnswer(texts) {
-                let auth = media.kodiAuth(ip)                    // port: a Kodi that has a login keeps its name
-                group.addTask { await Self.identify(ip: ip, ssdp: texts, auth: auth) }
+    /// The search for the list: TVs that answer, each as it does.
+    func find(report: @escaping TVFindSource.Report) async {
+        let targets = Array(Set(NetTVKind.allCases.flatMap(\.searchTargets))).map(SamsungProtocol.mSearch)
+        let heard = SSDPAnswers()
+        await withTaskGroup(of: Void.self) { group in
+            for await a in NetTVNet.answers(to: targets, timeout: 3) where heard.add(a.ip, a.text) {
+                let ip = a.ip, auth = media.kodiAuth(ip)         // port: a Kodi that has a login keeps its name
+                group.addTask {
+                    // one TV answers several times, as several things: what it is takes them all
+                    try? await Task.sleep(for: .milliseconds(600))
+                    var known = 0
+                    while !Task.isCancelled {
+                        let texts = heard.texts(ip)
+                        guard texts.count > known else { return }
+                        known = texts.count
+                        if !Self.isSamsungAnswer(texts), let tv = await Self.identify(ip: ip, ssdp: texts, auth: auth) {
+                            await self.remember([tv])
+                            report([TVFound(tv.device, way: .net)])
+                            return
+                        }
+                    }
+                }
             }
-            for await tv in group { if let tv { found.append(tv) } }
         }
-        remember(found)
-        let ips = Set(found.map(\.ip))
-        return found + known.filter { !ips.contains($0.ip) }
     }
 
-    /// Add by IP: is one of these TVs answering there?
-    public func add(ip: String) async -> NetTV? {
+    private final class SSDPAnswers: @unchecked Sendable {
+        private let lock = NSLock()
+        private var byIP: [String: [String]] = [:]
+        /// True for the first answer from `ip`.
+        func add(_ ip: String, _ text: String) -> Bool {
+            lock.withLock {
+                if byIP[ip]?.contains(text) == true { return false }
+                byIP[ip, default: []].append(text)
+                return byIP[ip]?.count == 1
+            }
+        }
+        func texts(_ ip: String) -> [String] { lock.withLock { byIP[ip] ?? [] } }
+    }
+
+    /// Is one of these TVs answering there? Nothing is kept yet (`remember`).
+    func look(at ip: String) async -> NetTV? {
         let texts = await Task.detached {
             NetTVNet.ssdp(targets: [NetTVProto.webosST, NetTVProto.rendererST, FireTVProto.dialST], timeout: 1.2, only: ip)
         }.value.map(\.text)
-        guard let tv = await Self.identify(ip: ip, ssdp: texts, auth: media.kodiAuth(ip), adb: media.adb(), byIP: true) else { return nil }
-        remember([tv])
-        return tv
+        return await Self.identify(ip: ip, ssdp: texts, auth: media.kodiAuth(ip), adb: media.adb(), byIP: true)
     }
 
     nonisolated static func isSamsungAnswer(_ texts: [String]) -> Bool {
@@ -205,58 +224,78 @@ public final class NetTVHub {
     /// What kind of network TV answers at `ip`, nil when none (or an Android TV).
     nonisolated static func identify(ip: String, ssdp: [String], auth: String? = nil, adb: ADBClient? = nil,
                                      byIP: Bool = false) async -> NetTV? {
-        if await NetTVNet.answers(ip, ports: [6466], timeout: 0.6) { return nil }   // Android TV: the normal remote
+        // all are asked at once; the order below is which one it is when several answer
+        async let android = NetTVNet.answers(ip, ports: [6466], timeout: 0.6)
+        async let fire = MediaTVDriver.findFireTV(ip: ip, ssdp: ssdp, adb: adb)
+        async let lg = findWebOS(ip: ip, ssdp: ssdp)
+        async let roku = findRoku(ip: ip)
+        async let kodi = MediaTVDriver.findKodi(ip: ip, ports: [KodiProto.defaultPort], auth: auth)
+        async let philips = findPhilips(ip: ip)
+        async let viera = findViera(ip: ip)
+        if await android { return nil }                                  // Android TV: the normal remote
         // port: a Fire TV (DIAL names Amazon; by IP, ADB says so) is driven over ADB, even with Kodi on it
-        if let f = await MediaTVDriver.findFireTV(ip: ip, ssdp: ssdp, adb: adb) { return f.tv }
-        let joined = ssdp.joined(separator: "\n")
-        // LG: the SSDP answer or the UPnP description says so, and the SSAP port answers
-        if await NetTVNet.answers(ip, ports: NetTVKind.webos.ports) {
-            for text in ssdp {
-                guard let loc = NetTVProto.header(text, "LOCATION"), let u = URL(string: loc), u.scheme == "http",
-                      let x = try? await NetTVNet.text("GET", "http://\(ip):\(u.port ?? 80)\(u.path)", timeout: 2.5),
-                      let d = NetTVProto.webosDescribe(x, saidWebOS: NetTVProto.saysWebOS(text)) else { continue }
-                var tv = NetTV(kind: .webos, ip: ip, name: d.0, model: d.1.isEmpty ? "LG" : "LG \(d.1)")
-                tv.uuid = d.2
-                return tv
-            }
-            if NetTVProto.saysWebOS(joined) { return NetTV(kind: .webos, ip: ip, name: "LG webOS TV", model: "LG") }
-        }
-        if await NetTVNet.answers(ip, ports: NetTVKind.roku.ports),
-           let x = try? await NetTVNet.text("GET", "http://\(ip):8060/query/device-info", timeout: 2.5),
-           let i = NetTVProto.rokuInfo(x) {
-            var tv = NetTV(kind: .roku, ip: ip, name: i.name, model: "Roku \(i.model)".trimmingCharacters(in: .whitespaces))
-            tv.mac = NetTVProto.mac(i.mac) ?? ""
-            return tv
-        }
-        if let k = await MediaTVDriver.findKodi(ip: ip, ports: [KodiProto.defaultPort], auth: auth) {
+        if let f = await fire { return f.tv }
+        if let tv = await lg { return tv }
+        if let tv = await roku { return tv }
+        if let k = await kodi {
             await MediaTVDriver.found(k)
             return k.tv
         }
-        if await NetTVNet.answers(ip, ports: NetTVKind.philips.ports) {
-            for path in ["system", "1/system"] {
-                guard let x = try? await NetTVNet.text("GET", "http://\(ip):1925/\(path)", timeout: 2.5),
-                      let s = NetTVProto.philipsSystem(x) else { continue }
-                var tv = NetTV(kind: .philips, ip: ip, name: s.0, model: "Philips \(s.1)".trimmingCharacters(in: .whitespaces))
-                tv.api = s.2
-                if let n = try? await NetTVNet.text("GET", "http://\(ip):1925/\(s.2)/network/devices", timeout: 2.5) {
-                    let macs = NetTVProto.philipsMACs(n)
-                    tv.mac = macs.first ?? ""
-                    tv.mac2 = macs.count > 1 ? macs[1] : ""
-                }
-                return tv
-            }
-        }
-        if await NetTVNet.answers(ip, ports: NetTVKind.viera.ports),
-           let x = try? await NetTVNet.text("GET", "http://\(ip):55000\(NetTVProto.vieraDesc)", timeout: 2.5),
-           let v = NetTVProto.vieraInfo(x) {
-            return NetTV(kind: .viera, ip: ip, name: v.0, model: "Panasonic \(v.1)".trimmingCharacters(in: .whitespaces))
-        }
+        if let tv = await philips { return tv }
+        if let tv = await viera { return tv }
         // port: nothing else here — any other MediaRenderer (not a player on a PC, phone or NAS)
         if !ssdp.isEmpty || byIP, let d = await MediaTVDriver.findDLNA(ip: ip, ssdp: ssdp, auth: auth) {
             await MediaTVDriver.found(d)
             return d.tv
         }
         return nil
+    }
+
+    /// LG: the SSDP answer or the UPnP description says so, and the SSAP port answers.
+    private nonisolated static func findWebOS(ip: String, ssdp: [String]) async -> NetTV? {
+        guard !ssdp.isEmpty, await NetTVNet.answers(ip, ports: NetTVKind.webos.ports) else { return nil }
+        for text in ssdp {
+            guard let loc = NetTVProto.header(text, "LOCATION"), let u = URL(string: loc), u.scheme == "http",
+                  let x = try? await NetTVNet.text("GET", "http://\(ip):\(u.port ?? 80)\(u.path)", timeout: 2.5),
+                  let d = NetTVProto.webosDescribe(x, saidWebOS: NetTVProto.saysWebOS(text)) else { continue }
+            var tv = NetTV(kind: .webos, ip: ip, name: d.0, model: d.1.isEmpty ? "LG" : "LG \(d.1)")
+            tv.uuid = d.2
+            return tv
+        }
+        return NetTVProto.saysWebOS(ssdp.joined(separator: "\n")) ? NetTV(kind: .webos, ip: ip, name: "LG webOS TV", model: "LG") : nil
+    }
+
+    private nonisolated static func findRoku(ip: String) async -> NetTV? {
+        guard await NetTVNet.answers(ip, ports: NetTVKind.roku.ports),
+              let x = try? await NetTVNet.text("GET", "http://\(ip):8060/query/device-info", timeout: 2.5),
+              let i = NetTVProto.rokuInfo(x) else { return nil }
+        var tv = NetTV(kind: .roku, ip: ip, name: i.name, model: "Roku \(i.model)".trimmingCharacters(in: .whitespaces))
+        tv.mac = NetTVProto.mac(i.mac) ?? ""
+        return tv
+    }
+
+    private nonisolated static func findPhilips(ip: String) async -> NetTV? {
+        guard await NetTVNet.answers(ip, ports: NetTVKind.philips.ports) else { return nil }
+        for path in ["system", "1/system"] {
+            guard let x = try? await NetTVNet.text("GET", "http://\(ip):1925/\(path)", timeout: 2.5),
+                  let s = NetTVProto.philipsSystem(x) else { continue }
+            var tv = NetTV(kind: .philips, ip: ip, name: s.0, model: "Philips \(s.1)".trimmingCharacters(in: .whitespaces))
+            tv.api = s.2
+            if let n = try? await NetTVNet.text("GET", "http://\(ip):1925/\(s.2)/network/devices", timeout: 2.5) {
+                let macs = NetTVProto.philipsMACs(n)
+                tv.mac = macs.first ?? ""
+                tv.mac2 = macs.count > 1 ? macs[1] : ""
+            }
+            return tv
+        }
+        return nil
+    }
+
+    private nonisolated static func findViera(ip: String) async -> NetTV? {
+        guard await NetTVNet.answers(ip, ports: NetTVKind.viera.ports),
+              let x = try? await NetTVNet.text("GET", "http://\(ip):55000\(NetTVProto.vieraDesc)", timeout: 2.5),
+              let v = NetTVProto.vieraInfo(x) else { return nil }
+        return NetTV(kind: .viera, ip: ip, name: v.0, model: "Panasonic \(v.1)".trimmingCharacters(in: .whitespaces))
     }
 
     // MARK: - selection and state
@@ -800,6 +839,6 @@ public enum NetTVText {
     public static let ownAddress = "That is this Mac's own address, not the TV's. The TV's IP is on the TV: Settings → Network."
     /// "Add TV by IP…" found nothing it can drive at this address.
     public static func nothingAt(_ ip: String) -> String {
-        "No Samsung, LG, Roku, Philips, Panasonic, Kodi, Fire TV or DLNA renderer answers at " + ip + ". Google TV and Chromecast are found on the network by themselves."
+        "No Samsung, LG, Roku, Philips, Panasonic, Kodi, Fire TV or DLNA renderer answers at " + ip + ". No Google TV or Chromecast answers there either."
     }
 }
