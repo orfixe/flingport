@@ -10,6 +10,7 @@ import org.json.JSONObject;
 
 import java.util.concurrent.ExecutorService;
 import java.util.List;
+import java.util.Map;
 import java.util.function.Consumer;
 
 /** Samsung (Samsung.java) as a TvLink: each call goes straight to it. What only a
@@ -40,7 +41,7 @@ final class SamsungLink implements TvLink {
 
     @Override public boolean answered(String host, String reply) {
         JSONObject i = Samsung.info(host, 2500);
-        if (i == null) return false;
+        if (i == null || sam.stillElsewhere(i)) return false;
         boolean fresh = !handles(host);
         sam.remember(i);
         if (fresh) claim.accept(host);                     // new here: no other system keeps it
@@ -54,9 +55,10 @@ final class SamsungLink implements TvLink {
 
     @Override public void forget(String host) { sam.forget(host); }
     @Override public void connect(String host) { sam.connect(host); }
-    @Override public void disconnect() { sam.disconnect(); }
     @Override public boolean asks() { return true; }
     @Override public void ask(String host) { sam.ask(host); }
+    @Override public Map<String, String> ids() { return sam.ids(); }
+    @Override public void disconnect() { sam.disconnect(); }
     @Override public void key(String host, int code) {
         sam.key(host, code);
         if (code == Atv.VOL_UP || code == Atv.VOL_DOWN || code == Atv.MUTE) volAt = SystemClock.elapsedRealtime() - VOL_FRESH + 500;

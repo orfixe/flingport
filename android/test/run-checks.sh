@@ -54,6 +54,7 @@ S=src/app/fling
     run TalkBackCheck  $S/TalkBack.java test/TalkBackCheck.java
     run TilesCheck     $S/WebOsProto.java $S/SamsungProto.java $S/Tiles.java test/TilesCheck.java
     run TvFinderCheck  $S/LanRule.java $S/Ssdp.java $S/TvFinder.java $S/WebOsProto.java test/TvFinderCheck.java
+    run TvBookCheck    $S/TvBook.java $S/Saved.java $S/WebOsProto.java test/jvm/switch/app/fling/JsonText.java $(find test/jvm/switch/org -name "*.java") test/TvBookCheck.java
     run TvMovesCheck   $S/TvMoves.java test/TvMovesCheck.java
     run TvAudioCheck   $S/WebOsProto.java $S/NetTvProto.java $S/TvAudioProto.java test/TvAudioCheck.java
     run WebOsCheck     $S/WebOsProto.java test/WebOsCheck.java
@@ -61,4 +62,4 @@ S=src/app/fling
 } | tee "$out/result.txt"
 
 awk '/^CHECKS/ { n++; total += $3; if ($4 != "0") bad++ }
-     END { printf "android checks: %d programs, %d checks, %d with failures\n", n, total, bad; exit (n == 27 && bad == 0) ? 0 : 1 }' "$out/result.txt"
+     END { printf "android checks: %d programs, %d checks, %d with failures\n", n, total, bad; exit (n == 28 && bad == 0) ? 0 : 1 }' "$out/result.txt"

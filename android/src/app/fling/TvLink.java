@@ -62,6 +62,8 @@ interface TvLink extends Ssdp.Asker {
 
     /** First steps wait until the TV has allowed this phone (a step of its own). */
     default boolean asks() { return false; }
+    /** Address → what the TV there is known by whatever its address (MAC, uuid), of the saved TVs. */
+    default java.util.Map<String, String> ids() { return java.util.Collections.emptyMap(); }
     /** How fast the remote's port answers (ms), or -1; only for ports the app doesn't check anyway. */
     default long pingMs(String host, int timeoutMs) { return -1; }
     /** The TV's own apps as tiles {name, link, id}; null: this system has no such list. */
