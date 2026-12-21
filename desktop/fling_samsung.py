@@ -1195,6 +1195,9 @@ class Hub(QObject):
         self._quiet = False                             # asked for by a key, a tile, a link
         d = self.device
         r = self._net()
+        if self.remote.state == "denied":               # the press goes nowhere: say why again, not nothing
+            (self._on_remote("denied") if r is None else self._on_net(r, "denied"))
+            return
         if r is not None:
             if r.state in ("off", "error"):
                 r.connect_to(d)
