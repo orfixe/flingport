@@ -50,7 +50,7 @@ enum RUCasting {
         "Files & queue": "Файлы и очередь",
         "Language": "Язык",
         "As the system": "Как в системе",
-        "Flingport restarts in the chosen language.": "Flingport перезапустится на выбранном языке.",
+        "Restarts Flingport": "Нужен перезапуск",
         "Casting browser tabs": "Отправка вкладок браузера",
         "The tab, “Cast this tab” and the browser extension hint in the panel.":
             "Вкладка, кнопка «Отправить эту вкладку» и подсказка про расширение в панели.",
@@ -69,23 +69,23 @@ enum RUCasting {
         "Show the side window": "Показать второе окно (вкладки, виджеты)",
         "Show what plays on the TV": "Показать, что играет на ТВ",
         "Hide the side window": "Скрыть второе окно",
-        "Keep the link with a sleeping TV": "Не терять связь со спящим ТВ",
-        "The box can be switched on from the computer or a phone. Asleep it uses a little more power.":
-            "Приставку можно будет включать с компьютера или телефона. Во сне она потребляет чуть больше.",
-        "When the chosen TV stops answering or comes back.":
-            "Когда выбранный ТВ перестаёт отвечать или снова выходит на связь.",
+        "Wake the TV over the network": "Включать ТВ по сети",
+        "The box stays online asleep; slightly more power":
+            "Приставка не теряет сеть во сне; расход чуть выше",
+        "TV lost or back":
+            "ТВ пропал или вернулся",
         "TV “{name}” is reachable": "ТВ «{name}» на связи",
         "TV “{name}” is not responding": "ТВ «{name}» не отвечает",
         "Flingport — {name}": "Flingport — {name}",
         "{name} · not reachable": "{name} · нет связи",
-        "When the TV starts another video or track and the panel is closed.":
-            "Когда на ТВ начинается другое видео или трек, а панель закрыта.",
+        "Only with the panel closed":
+            "Только при закрытой панели",
         "Cast the current tab": "Отправить вкладку",
-        "Works everywhere, even with the panel closed. Chrome and Safari are read directly; other browsers through the Flingport extension. ⌘⇧C works too once Flingport has Accessibility access.":
-            "Работает везде, даже когда панель закрыта. Chrome и Safari Flingport читает сам, другие браузеры — через расширение Flingport. ⌘⇧C тоже работает, если дать Flingport доступ к Универсальному доступу.",
-        "Link with the browser extension": "Связь с расширением браузера",
-        "The extension tells Flingport which tab is open, casts it from where the page's video is, and adds a Flingport button to the browser. Takes effect after Flingport restarts.":
-            "Расширение сообщает Flingport, какая вкладка открыта, отправляет её с того же места видео и добавляет кнопку Flingport в браузер. Изменение вступит в силу после перезапуска Flingport.",
+        "Works with the panel closed. Other browsers need the extension; ⌘⇧C needs Accessibility access.":
+            "Работает и при закрытой панели. Другим браузерам нужно расширение, для ⌘⇧C — Универсальный доступ.",
+        "Browser extension": "Расширение браузера",
+        "Sees the open tab, keeps the video position, adds a browser button. Needs a restart.":
+            "Видит вкладку, помнит место в видео, добавляет кнопку. Нужен перезапуск.",
         "The bridge couldn't start: %@": "Связь с расширением не запустилась: %@",
         "Listening on 127.0.0.1:%d — this Mac only.": "Слушаю 127.0.0.1:%d — только этот Mac.",
         "Install the extension": "Установка расширения",
@@ -107,9 +107,9 @@ enum RUCasting {
         "Slideshow: next photo after": "Слайд-шоу: следующее фото через",
         "%d s": "%d с",
         "Resume where you left off": "Продолжать с того же места",
-        "Films and episodes of 10 minutes or more continue from the same place next time.":
-            "Фильмы и серии от 10 минут в следующий раз продолжатся с того же места.",
-        "Files from this Mac: videos (mp4, m4v, mov, webm, mkv), music, photos (heic, webp and tiff are converted), m3u / pls playlists and whole folders. Subtitles next to a video (film.srt, film.en.srt, Subs/…) are picked up automatically; srt and ass are converted for the TV.":
-            "Файлы с этого Mac: видео (mp4, m4v, mov, webm, mkv), музыка, фото (heic, webp и tiff конвертируются), плейлисты m3u / pls и целые папки. Субтитры рядом с видео (film.srt, film.ru.srt, Subs/…) подхватываются сами; srt и ass конвертируются для ТВ.",
+        "For videos of 10 minutes or more":
+            "Для видео от 10 минут",
+        "Videos, music, photos, m3u/pls playlists, folders. Subtitles next to a video load automatically.":
+            "Видео, музыка, фото, плейлисты m3u/pls, папки. Субтитры рядом с видео подхватываются сами.",
     ]
 }

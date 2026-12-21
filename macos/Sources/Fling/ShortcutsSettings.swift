@@ -25,7 +25,7 @@ struct ShortcutsSettings: View {
     var body: some View {
         Form {
             Section {
-                Text(tr("Shortcuts work everywhere, even with the panel closed. Click a field, then press the combination; Esc cancels, ⌫ clears."))
+                Text(tr("Work with the panel closed. Click a field, press keys; Esc cancels, ⌫ clears."))
                     .font(.system(size: 11)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
@@ -48,7 +48,7 @@ struct ShortcutsSettings: View {
         Section {
             Toggle(tr("The Mac's media and volume keys control the TV"),
                    isOn: Binding(get: { mediaKeys.enabled }, set: { mediaKeys.setEnabled($0) }))
-            Text(tr("Play/pause, previous, next, volume and mute go to the chosen TV instead of the Mac. With no TV chosen, or with ⌘ ⌥ ⌃ or ⇧ held, they work on the Mac as before."))
+            Text(tr("Go to the chosen TV. With no TV, or with ⌘ ⌥ ⌃ ⇧ held, they work on the Mac."))
                 .font(.system(size: 11)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             if mediaKeys.enabled && !mediaKeys.trusted {

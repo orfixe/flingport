@@ -29,7 +29,7 @@ enum KeysText {
     static let unreadableMore = "The file is kept. Restore sets it aside and takes the keys saved by earlier versions; TVs paired since then will ask again."
     static let badIdentity = "This Mac's key for Android TV can't be read."
     static let badIdentityMore = "The file is kept. Restore sets it aside and takes the copy of an earlier version; without one, pair the TVs again."
-    static let about = "TVs that let this Mac in. Flingport recognises them at a new address and doesn't ask again."
+    static let about = "TVs that allowed this Mac. Recognised at a new address too."
     static let storage = "Kept on this Mac in files only your user account can read. Kodi logins are in the Keychain."
     static let file = "The file has everything needed to control these TVs. It is encrypted with your passphrase; Kodi logins aren't in it."
     static let wrong = "Wrong passphrase, or the file was changed."

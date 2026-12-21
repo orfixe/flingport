@@ -397,7 +397,7 @@ struct WidgetSettings: View {
     var body: some View {
         Form {
             Section {
-                note("Cards in the second window, beside the remote. MagicMirror² modules fit: a zip file or a folder. Flingport is not connected with the MagicMirror² project.")
+                note("MagicMirror² modules (zip or folder) in the side window. Not affiliated with the project.")
             }
             Section(tr("On the panel")) {
                 if center.widgets.isEmpty {

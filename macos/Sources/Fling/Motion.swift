@@ -84,10 +84,10 @@ struct MotionSettings: View {
 
     private var note: String {
         switch motion.mode {
-        case .on: return "Flingport animates even with “Reduce motion” on. Windows and menus are drawn by macOS and follow it."
+        case .on: return "Even with “Reduce motion” on."
         case .off: return "Everything changes at once, with no movement. Windows and menus are drawn by macOS and follow it."
         case .system:
-            return motion.reduce ? "“Reduce motion” is on in macOS now, so Flingport does not animate either."
+            return motion.reduce ? "Off: “Reduce motion” is on in macOS"
                                  : "Animations are on in macOS now."
         }
     }
@@ -99,12 +99,12 @@ enum MotionRU {
         "As in the system": "Как в системе",
         "Always": "Всегда",
         "Working…": "Идёт работа…",
-        "Flingport animates even with “Reduce motion” on. Windows and menus are drawn by macOS and follow it.":
-            "Flingport анимирует, даже если включено «Уменьшить движение». Окна и меню рисует macOS — они как в ней.",
+        "Even with “Reduce motion” on.":
+            "Даже при «Уменьшить движение».",
         "Everything changes at once, with no movement. Windows and menus are drawn by macOS and follow it.":
             "Всё меняется сразу, без движения. Окна и меню рисует macOS — они как в ней.",
-        "“Reduce motion” is on in macOS now, so Flingport does not animate either.":
-            "Сейчас в macOS включено «Уменьшить движение», поэтому Flingport тоже не анимирует.",
+        "Off: “Reduce motion” is on in macOS":
+            "Выключены: в macOS «Уменьшить движение»",
         "Animations are on in macOS now.": "Сейчас в macOS анимации включены.",
     ]
 }

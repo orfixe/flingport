@@ -9,8 +9,8 @@ enum ShortcutsRU {
     static let exact: [String: String] = {
         var t: [String: String] = [
             "Shortcuts": "Сочетания клавиш",
-            "Shortcuts work everywhere, even with the panel closed. Click a field, then press the combination; Esc cancels, ⌫ clears.":
-                "Сочетания работают везде, даже при закрытой панели. Нажмите на поле, затем нужные клавиши; Esc — отмена, ⌫ — очистить.",
+            "Work with the panel closed. Click a field, press keys; Esc cancels, ⌫ clears.":
+                "Работают и при закрытой панели. Нажмите на поле и клавиши; Esc — отмена, ⌫ — очистить.",
             "Press keys…": "Нажмите клавиши…",
             "Not set": "Не задано",
             "Click, then press the combination": "Нажмите, затем нужное сочетание",
@@ -22,8 +22,8 @@ enum ShortcutsRU {
             "{c} is already set for “{a}”.": "{c} уже назначено на «{a}».",
             "Scene: ": "Сцена: ",
             "The Mac's media and volume keys control the TV": "Медиаклавиши и громкость Мака управляют телевизором",
-            "Play/pause, previous, next, volume and mute go to the chosen TV instead of the Mac. With no TV chosen, or with ⌘ ⌥ ⌃ or ⇧ held, they work on the Mac as before.":
-                "Пауза, предыдущее, следующее, громкость и «без звука» уходят на выбранный телевизор, а не на Мак. Если телевизор не выбран или зажата ⌘ ⌥ ⌃ или ⇧, клавиши работают на Маке как обычно.",
+            "Go to the chosen TV. With no TV, or with ⌘ ⌥ ⌃ ⇧ held, they work on the Mac.":
+                "Уходят на выбранный ТВ. Без ТВ или с ⌘ ⌥ ⌃ ⇧ — работают на Маке.",
             "Needs Accessibility access to take the keys from the Mac.": "Чтобы забирать клавиши у Мака, нужен «Универсальный доступ».",
             "Allow…": "Разрешить…",
             "macOS did not let Flingport take the keys. Switch the setting off and on again.":

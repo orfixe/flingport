@@ -55,7 +55,7 @@ struct FirstRunView: View {
         VStack(alignment: .leading, spacing: 10) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 56, height: 56)
             Text(tr("Welcome to Flingport")).font(.system(size: 17, weight: .semibold))
-            Text(tr("Videos and tabs from your Mac on the TV, and the TV's remote right here: arrows, volume, apps and typing."))
+            Text(tr("Videos and tabs on the TV, its remote on your Mac."))
                 .font(.system(size: 12)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             buttons(primary: "Get started")
@@ -66,7 +66,7 @@ struct FirstRunView: View {
     private var chooseTV: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(tr("Choose your TV")).font(.system(size: 15, weight: .semibold))
-            Text(tr("Flingport looks for Chromecast and Google TV on this network. A TV it doesn't find can be added by its IP address at the panel's foot."))
+            Text(tr("Pick your TV. Not listed? Add it by IP at the panel's foot."))
                 .font(.system(size: 11.5)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             VStack(spacing: 2) {
@@ -104,7 +104,7 @@ struct FirstRunView: View {
     private var pair: some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(tr("Pair the remote")).font(.system(size: 15, weight: .semibold))
-            Text(tr("Once, so the arrows, apps and typing reach the TV: the TV shows a code, type it here."))
+            Text(tr("The TV shows a code — type it here. Once."))
                 .font(.system(size: 11.5)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             RemoteView(state: state)                // the real pairing: Pair, the code, the error
@@ -158,8 +158,8 @@ struct TourOverlay: View {
     @State private var cardHeight: CGFloat = 130
 
     private static let texts: [(title: String, body: String)] = [
-        ("The remote", "Arrows, volume, apps and typing. While the panel is open, the Mac's keyboard drives the TV too."),
-        ("The second window", "Casting, browser tabs and widgets open beside the panel. This button shows or hides it; it lights up when something plays."),
+        ("The remote", "Arrows, volume, apps, typing. The Mac's keyboard works too."),
+        ("The second window", "Casting, tabs and widgets. This button shows or hides the window."),
         ("Settings", "Themes, the language, the size of the keys and what the panel shows."),
     ]
 
@@ -227,28 +227,28 @@ private struct CardHeight: PreferenceKey {
 enum FirstRunRU {
     static let exact: [String: String] = [
         "Welcome to Flingport": "Добро пожаловать в Flingport",
-        "Videos and tabs from your Mac on the TV, and the TV's remote right here: arrows, volume, apps and typing.":
-            "Видео и вкладки с Mac — на телевизор, а пульт ТВ — прямо здесь: стрелки, громкость, приложения и набор текста.",
+        "Videos and tabs on the TV, its remote on your Mac.":
+            "Видео и вкладки — на ТВ, пульт — на Mac.",
         "Get started": "Начать",
         "Choose your TV": "Выберите телевизор",
-        "Flingport looks for Chromecast and Google TV on this network. A TV it doesn't find can be added by its IP address at the panel's foot.":
-            "Flingport ищет Chromecast и Google TV в этой сети. ТВ, который не нашёлся, можно добавить по IP-адресу внизу панели.",
+        "Pick your TV. Not listed? Add it by IP at the panel's foot.":
+            "Выберите ТВ. Нет в списке — добавьте по IP внизу панели.",
         "Looking for TVs…": "Ищем телевизоры…",
         "Next step": "Далее",
         "Pair the remote": "Сопрягите пульт",
-        "Once, so the arrows, apps and typing reach the TV: the TV shows a code, type it here.":
-            "Один раз, чтобы стрелки, приложения и набор текста доходили до ТВ: телевизор покажет код — введите его здесь.",
+        "The TV shows a code — type it here. Once.":
+            "ТВ покажет код — введите его здесь. Один раз.",
         "Skip": "Пропустить",
         "Skip the introduction; ⋯ → “Take the tour again” brings it back":
             "Пропустить знакомство; вернуть его — ⋯ → «Пройти знакомство снова»",
         "Done": "Готово",
         "Step %d of %d": "Шаг %d из %d",
         "The remote": "Пульт",
-        "Arrows, volume, apps and typing. While the panel is open, the Mac's keyboard drives the TV too.":
-            "Стрелки, громкость, приложения и набор текста. Пока панель открыта, ТВ слушается и клавиатуры Mac.",
+        "Arrows, volume, apps, typing. The Mac's keyboard works too.":
+            "Стрелки, громкость, приложения, текст. Клавиатура Mac тоже работает.",
         "The second window": "Второе окно",
-        "Casting, browser tabs and widgets open beside the panel. This button shows or hides it; it lights up when something plays.":
-            "Трансляция, вкладки браузера и виджеты открываются рядом с панелью. Эта кнопка показывает и прячет окно; она подсвечивается, когда что-то играет.",
+        "Casting, tabs and widgets. This button shows or hides the window.":
+            "Трансляция, вкладки и виджеты. Кнопка показывает и прячет окно.",
         "Settings": "Настройки",
         "Themes, the language, the size of the keys and what the panel shows.":
             "Темы, язык, размер кнопок и то, что видно на панели.",
