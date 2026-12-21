@@ -636,11 +636,12 @@ final class WebOs implements TvLink {
     // ------------------------------------------------------------ turning the TV on
 
     @Override public void wake(String h) {
-        if (!wakeQuietly(h)) l.onLink(this, "info", L.t("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Flingport его запомнил."));
+        if (!wakeQuietly(h, () -> l.onLink(this, "info", L.t("Включаю ТВ…")))) l.onLink(this, "info", L.t("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Flingport его запомнил."));
     }
 
-    /** Wake-on-LAN to the TV's network cards (works when the TV's own setting for it is on). */
-    private boolean wakeQuietly(String h) {
+    /** Wake-on-LAN to the TV's network cards (works when the TV's own setting for it is on); `sent` runs
+     *  once a packet has gone. False: no card is known. */
+    private boolean wakeQuietly(String h, Runnable sent) {
         JSONObject e = entry(h);
         final List<byte[]> packets = new ArrayList<>();
         if (e != null) for (String k : new String[]{"mac", "mac2"}) {
@@ -648,7 +649,7 @@ final class WebOs implements TvLink {
             if (p != null) packets.add(p);
         }
         if (packets.isEmpty()) return false;
-        bgPool.execute(() -> Lan.wake(h, packets));
+        bgPool.execute(() -> { if (Lan.wake(h, packets)) sent.run(); });
         return true;
     }
 

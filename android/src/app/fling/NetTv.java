@@ -79,7 +79,7 @@ abstract class NetTv implements TvLink {
         throw new IOException(L.t("Этот ТВ не принимает файлы"));
     }
     @Override public void wake(String h) {
-        if (!wol(h)) say(L.t("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Flingport его запомнил."));
+        if (!wol(h, () -> say(L.t("Включаю ТВ…")))) say(L.t("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Flingport его запомнил."));
     }
 
     protected void say(String message) { l.onLink(this, "info", message); }
@@ -281,7 +281,10 @@ abstract class NetTv implements TvLink {
     // ------------------------------------------------------------ turning the TV on
 
     /** Wake-on-LAN to the TV's network cards ("mac", "mac2" of its entry); false when none is known. */
-    protected boolean wol(String h) {
+    protected boolean wol(String h) { return wol(h, () -> {}); }
+
+    /** `sent` runs once a packet has gone. */
+    protected boolean wol(String h, Runnable sent) {
         JSONObject e = entry(h);
         final List<byte[]> packets = new ArrayList<>();
         if (e != null) for (String k : new String[]{"mac", "mac2"}) {
@@ -289,7 +292,7 @@ abstract class NetTv implements TvLink {
             if (p != null) packets.add(p);
         }
         if (packets.isEmpty()) return false;
-        bg.execute(() -> Lan.wake(h, packets));
+        bg.execute(() -> { if (Lan.wake(h, packets)) sent.run(); });
         return true;
     }
 }
