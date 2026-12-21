@@ -157,14 +157,15 @@ class Howto(QWidget):
 
 class TvRow(QAbstractButton):
     """Dot, name, what it is (or that it is off), ✓ on the chosen one; the address in the tooltip.
-    A TV added by hand can be taken off the list: ✕ while the pointer or the focus is on the row."""
+    A TV that is off or was added by hand can be taken off the list: ✕ while the pointer or the
+    focus is on the row."""
     remove = pyqtSignal()
 
     def __init__(self):
         super().__init__()
         T = F.T
         self._shown = None
-        self.current = self.manual = False
+        self.current = self.leaves = False
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.setFixedHeight(ROW_H)
@@ -192,7 +193,7 @@ class TvRow(QAbstractButton):
             return
         self._shown = what
         T = F.T
-        self.current, self.manual = current, bool(d.get("manual"))
+        self.current, self.leaves = current, bool(d.get("manual")) or online is False
         name = F.TA.clean_name(d.get("name") or d["ip"])
         self.name.setText(name)
         self.kind.setText(kind)
@@ -205,7 +206,7 @@ class TvRow(QAbstractButton):
         self.update()
 
     def _hover(self):
-        self.x.setVisible(self.manual and (self.underMouse() or self.hasFocus()))
+        self.x.setVisible(self.leaves and (self.underMouse() or self.hasFocus()))
         self.update()
 
     def enterEvent(self, e):
@@ -227,7 +228,7 @@ class TvRow(QAbstractButton):
     def keyPressEvent(self, e):
         if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
             self.click()
-        elif e.key() == Qt.Key.Key_Delete and self.manual:
+        elif e.key() == Qt.Key.Key_Delete and self.leaves:
             self.remove.emit()
         else:
             super().keyPressEvent(e)
