@@ -2882,6 +2882,13 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     }
 
     /** What the device at h says over ADB, never asking it "Allow debugging?"; null: nothing. */
+    /** Off the main thread. What the device at `ip` says it is, asked without a prompt on its
+     *  screen; null when it doesn't know this phone or says nothing. */
+    private AdbWho adbWho(String ip) {
+        if (demo) return null;
+        try { return AdbWho.parse(adb.shellQuiet(ip, AdbWho.ASK)); } catch (Exception e) { return null; }
+    }
+
     private TvMoves.Ident identAt(String h) {
         TvMoves.Ident c = identOf.get(h);
         if (c != null) return c;
@@ -3060,6 +3067,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             public boolean renamed(Discovery.Device d) { return MainActivity.this.renamed(d); }
             public void rename(Discovery.Device d, String name) { renameTv(d, name); }
             public void adbFound(String ip) { MainActivity.this.adbFound(ip); }
+            public AdbWho adbWho(String ip) { return MainActivity.this.adbWho(ip); }
             public void rescan() {
                 discovery.stop(); discovery.start();
                 links.discover(() -> main.post(() -> onDevices(lastFound)));
@@ -3131,7 +3139,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             main.post(() -> showError(L.f("По адресу %s нет ТВ, которым Flingport умеет управлять.", ip)));
             return;
         }
-        if (adbOnly) name = L.t("Устройство с ADB") + " " + ip;
+        if (adbOnly) {                                               // its own name, if it already knows this phone
+            AdbWho w = adbWho(ip);
+            name = w != null ? w.name : L.t("Устройство Android") + " " + ip;
+        }
         if (tv) try {   // the TV's own name from its DIAL device description
             java.net.HttpURLConnection c = (java.net.HttpURLConnection)
                     new java.net.URL("http://" + ip + ":8008/ssdp/device-desc.xml").openConnection();

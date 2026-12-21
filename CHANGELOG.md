@@ -10,6 +10,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+### Changed
+
+- Android, the TV search: a device found by network debugging names itself — the name its owner gave it, its maker and model, a TV or a phone icon — when it already knows this phone (asked over ADB without a prompt on its screen). One that doesn't is "Android device" with "doesn't know this phone yet", not a bare "ADB device". The list keeps a steady order, named ones first. A device added by its address is named the same way.
+
 ### Fixed
 - Windows, Linux: the guide's "Getting started" picture — the number of "Remote | LIVE" no longer hides under the number of the Side button, and its line no longer runs across that button; a number whose way to the margin is taken sits on the corner of its own frame.
 - Windows, Linux: the panel drawn in Settings → Appearance shows the arrows ring and the Side button, as the panel itself does.
