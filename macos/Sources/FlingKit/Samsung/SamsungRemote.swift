@@ -111,6 +111,14 @@ public final class SamsungRemote {
         }
     }
 
+    /// The TV chosen before the last quit: connected when it let this Mac in, else only kept in mind (no
+    /// "Allow?" on its screen by itself), so that "Pair" has somebody to ask.
+    func resume(_ tv: SamsungTV) {
+        guard self.tv == nil else { return }
+        self.tv = tv
+        if hasToken { connect(tv) }
+    }
+
     public func close() {
         teardown()
         state = .off

@@ -112,6 +112,9 @@ public final class SamsungHub {
         }
     }
 
+    /// Flingport starts with this TV chosen.
+    func resume(ip: String) { if let tv = tv(ip: ip) { remote.resume(tv) } }
+
     /// The setup row's "Set Up Power…" for a Samsung: connect, the TV asks Allow.
     public func connect() {
         guard let tv = remote.tv else { return }

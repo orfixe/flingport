@@ -12,6 +12,7 @@ public extension AppState {
         netTV = hub
         hub.onChange = { [weak self] in self?.netTVChanged() }
         hub.onMessage = { [weak self] line in self?.netTVMessage(line) }
+        if let tv = selectedNetTV { hub.select(ip: tv.ip, asking: false) }      // remembered from the last run
     }
 
     /// The selected TV when it is one of these.
@@ -24,6 +25,14 @@ public extension AppState {
 
     /// The selected TV is Kodi: live typing sends it the whole field (LiveTyping).
     var netTVTypingSetsWholeField: Bool { selectedNetTV?.kind.textSetsWholeField ?? false }
+
+    /// Is there a remote to pair with, for `PairOffer`? A Samsung or an LG asks on its own screen; it has no
+    /// Android TV port to look for.
+    public var hasRemoteToPair: Bool? {
+        if isSamsungSelected { return true }
+        if isNetTVSelected { return netTV?.asksNothing == false }
+        return selectedDevice.flatMap { hasRemotePort[$0.ip] }
+    }
 
     /// The status line for the panel, nil for other TVs. A TV that answers on the network while
     /// its remote didn't connect is not "doesn't answer": its remote is off (desktop f0575dd).

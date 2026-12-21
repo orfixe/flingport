@@ -42,6 +42,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Fixed
 - macOS, Samsung, LG, Roku, Philips, Panasonic and other network TVs: a key the TV doesn't have says so ("This TV has no such key") instead of doing nothing.
+- macOS: with a Samsung or an LG chosen, a restart left the remote unconnected and the panel said only "Online": a TV that let this Mac in connects by itself again, any other shows "Pair".
+- macOS: a click on the menu-bar icon closes the open panel; it closed and opened again.
 - macOS, Samsung TVs: the Subtitles and Settings keys of the remote send their keys; they did nothing.
 - Windows: text is easier on the eyes: letters no longer have red and blue edges, the smallest ones are a size larger, grey lines are brighter (Linux too).
 - Windows and Linux: a media player (DLNA) that is gone is said to be gone in about 4 s instead of 8.
