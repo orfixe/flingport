@@ -25,6 +25,8 @@ case "${1:-}" in
   tui) shift
        tui="$(dirname "$SELF")/fling-tui"; [[ -x $tui ]] || tui="$HOME/.local/bin/fling-tui"
        exec "$tui" "$@" ;;
+  live-diagnose)               # it measures the Windows app's own LIVE window
+       echo "fling: LIVE diagnostics is only in Flingport for Windows." >&2; exit 1 ;;
   -h|--help) sed -n "s/^#   fling/fling/p" "$SELF"; exit ;;
 esac
 LOG="$HOME/.cache/fling"          # the app's own log folder (fling_platform.CACHE)

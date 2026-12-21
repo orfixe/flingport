@@ -55,6 +55,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
+- Linux: LIVE says why the TV screen can't open, and the panel stays until it does; if the screen is already open, its window comes to the front where the system allows it.
+- Linux: the shortcut for sending a tab is shown only where it is set; elsewhere Settings gives the command to assign. The keyboard switch on the panel follows the one in Settings.
+- Linux: the installer and packages add what the pictures of the TV's menus and notifications need; the gateway page mentions firewalld and ufw.
 - Taking the chosen TV off the list no longer chooses another one by itself, now, by the next search or after a restart; Flingport asks which TV to use.
 - Android: Samsung, LG, Roku, Philips and Panasonic TVs can be taken off the list; a chosen Samsung or LG is found again after the router gives it a new address.
 - Android: dialogs keep their buttons on the screen with a large font or many rows, an error with two buttons is readable on a narrow screen, and small keys are easier to hit.
