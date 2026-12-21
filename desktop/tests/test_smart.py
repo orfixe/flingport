@@ -521,7 +521,7 @@ class LastTv(Base):
     def test_tv_screen_asked_for_the_last_tv_is_not_started(self):
         s = self.state()
         jobs, started = [], []
-        s.bg = lambda fn, done=None: jobs.append(done)
+        s.bg = lambda fn, done=None, own=False: jobs.append(done)
         s.screen._start = lambda exe, ip, *a, **k: started.append(ip)
         s.screen.open("screen")
         s.device = dict(TV_B)
@@ -531,7 +531,7 @@ class LastTv(Base):
     def test_tv_screen_asked_again_for_this_tv_opens_it(self):
         s = self.state()
         jobs, started = [], []
-        s.bg = lambda fn, done=None: jobs.append(done)
+        s.bg = lambda fn, done=None, own=False: jobs.append(done)
         s.screen._start = lambda exe, ip, *a, **k: started.append(ip)
         s.conf["live_enc"] = {A_IP: {}, B_IP: {}}
         s.screen.open("live")
