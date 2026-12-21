@@ -617,7 +617,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
                 L.t("Громкость, пауза, клавиатура и мышь. С мышью палец двигает курсор на ТВ.")));
         steps.add(new Tour.Step(handle, L.t("Пульт"), L.t("Скрывает и возвращает кнопки.")));   // sideways only
         steps.add(new Tour.Step(chipRow, L.t("Если что-то не так"),
-                L.t("Здесь видна задержка. Чёрное видео в YouTube или Netflix — защита от записи, меню при этом видно.")));
+                L.t("Чёрное видео — DRM. Пульт работает; SmartTube обычно зеркалится без чёрного экрана.")));
         root.post(() -> { if (!isFinishing()) Tour.start(this, ui, null, steps, null); });   // after the keys have their places
     }
 
