@@ -43,18 +43,46 @@ enum Live {
 
     static func bind(_ state: AppState) -> TVScreen {
         Live.state = state
+        // leaving a TV must stop scrcpy (AppState.leaveTV); desktop restarts LiveWindow
+        state.onLeaveTV = { Live.screen.stop() }
         return screen
     }
 
     static func toggle(_ mode: LiveMode, _ state: AppState) {
         state.lastError = nil
-        bind(state).toggle(mode, ip: state.selectedDevice?.ip)
+        let s = bind(state)
+        s.placement = panelPlacement(mode: mode, quality: s.options.quality)
+        s.toggle(mode, ip: state.selectedDevice?.ip)
     }
 
     static func set(_ change: (inout LiveOptions) -> Void, _ state: AppState) {
         var o = screen.options
         change(&o)
-        bind(state).setOptions(o, ip: state.selectedDevice?.ip)
+        let s = bind(state)
+        s.placement = panelPlacement(mode: .screen, quality: o.quality)
+        s.setOptions(o, ip: state.selectedDevice?.ip)
+    }
+
+    /// scrcpy on the panel's screen (or under the cursor), SDL top-left coords.
+    static func panelPlacement(mode: LiveMode, quality: LiveQuality) -> LiveWindowFrame? {
+        let screens = NSScreen.screens
+        guard !screens.isEmpty else { return nil }
+        let globalMaxY = screens.map(\.frame.maxY).max() ?? 0
+        let screen = panelScreen() ?? NSScreen.main ?? screens[0]
+        let v = screen.visibleFrame
+        return Scrcpy.windowFrame(visibleMinX: v.minX, visibleMinY: v.minY,
+                                  visibleWidth: v.width, visibleHeight: v.height,
+                                  globalMaxY: globalMaxY,
+                                  mode: mode, maxVideoSize: quality.spec.size)
+    }
+
+    /// The open panel's screen when shown; else the screen under the mouse (like Windows LIVE).
+    private static func panelScreen() -> NSScreen? {
+        for w in NSApp.windows where w.isVisible && w.delegate is FlingPanel {
+            if let s = w.screen { return s }
+        }
+        let p = NSEvent.mouseLocation
+        return NSScreen.screens.first { NSMouseInRect(p, $0.frame, false) }
     }
 
     private static func report(_ error: LiveError) {
