@@ -1812,7 +1812,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** Phone files to CastService, which serves them over Wi-Fi and plays them on the TV, in order. */
     private void castLocal(ArrayList<Uri> uris, String type) {
-        if (host == null) { pendingLocal = uris; pendingLocalType = type; say(L.t("Ищу телевизор…")); return; }
+        if (host == null) { pendingLocal = uris; pendingLocalType = type; say(L.t("Ищу устройства…")); return; }
         pendingLocal = null;
         if (ir.handles(host)) { say(L.t("По ИК трансляции нет")); return; }
         final TvLink own = own();
@@ -1934,7 +1934,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** Where a link goes: Cast for streams, the TV's own apps for everything else. */
     private void castLink(String url, String title) {
-        if (host == null) { pendingAutoCast = true; say(L.t("Ищу телевизор…")); return; }
+        if (host == null) { pendingAutoCast = true; say(L.t("Ищу устройства…")); return; }
         if (ir.handles(host)) { say(L.t("По ИК трансляции нет")); return; }
         String id = youtubeId(url);
         final TvLink k = own();
@@ -5788,9 +5788,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             chevron.setBounds(0, 0, ui.dp(14), ui.dp(14));
         }
         if (host == null) {
-            pathChip.setText(L.t("Ищу телевизор в сети…"));
+            pathChip.setText(L.t("Ищу устройства…"));
             pathChip.setCompoundDrawablesRelative(null, null, chevron, null);
-            tvRow.setContentDescription(L.t("Ищу телевизор в сети…") + ". " + L.t("Сменить"));
+            tvRow.setContentDescription(L.t("Ищу устройства…") + ". " + L.t("Сменить"));
         } else {
             pathChip.setText(nz(devName, host));
             int ls = linkState();

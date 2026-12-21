@@ -141,7 +141,7 @@ final class L {
         e("Подсказки повторяет кнопка «?».", "The “?” button shows these tips again.");
         e("Как пользоваться", "How to use");
         e("Понятно", "Got it");
-        e("Адрес телевизора", "The TV's address");
+        e("Адрес устройства", "The device's address");
         e("Добавить", "Add");
         // remote access (Tailscale) and the path chip
         e("Удалённый доступ", "Remote access");
@@ -193,7 +193,6 @@ final class L {
         e("Код состоит из цифр 0–9 и букв A–F", "The code uses digits 0–9 and letters A–F");
         // main screen
         e("В отправленном нет ссылки.", "There's no link in what was shared.");
-        e("Ищу телевизор…", "Looking for the TV…");
         e("Чтобы открыть YouTube на ТВ, один раз нажмите «Связать» ниже.", "To open YouTube on the TV, tap “Pair” below once.");
         e("Эту страницу можно открыть на ТВ после того, как вы нажмёте «Связать» ниже.", "This page opens on the TV once you tap “Pair” below.");
         e("Отмена", "Cancel");
@@ -325,7 +324,6 @@ final class L {
         e("Распознавание речи не сработало (код %d).", "Speech recognition failed (code %d).");
         e("Сменить", "Switch");
         e("Flingport для Android", "Flingport for Android");
-        e("Ищу телевизор в сети…", "Looking for a TV on the network…");
         e("Пульт и трансляция на телевизор", "Remote and casting for your TV");
         e("Воспроизводится", "Playing");
         e("видеофайл · Chromecast", "video file · Chromecast");
@@ -648,7 +646,7 @@ final class L {
         e("В сети", "Online");
         e("Wi‑Fi", "Wi‑Fi");
         e("Искать снова", "Search again");
-        e("Ищу телевизоры…", "Looking for TVs…");
+        e("Ищу устройства…", "Looking for devices…");
         e("Вернуть название ТВ", "Use the TV's own name");
         e("Открыть", "Open");
         e("ТВ включён и подключён к той же сети Wi‑Fi, что и телефон. Гостевая сеть не подходит.",
@@ -659,15 +657,16 @@ final class L {
                 "Android TV and Google TV: Settings → System → About → press “Android TV OS build” 7 times. Then System → Developer options → “USB debugging” or “Wireless debugging”.");
         e("Проверяю %s…", "Checking %s…");
         e("Сейчас выбран", "Selected");
-        e("Добавить телевизор", "Add a TV");
+        e("Добавить устройство", "Add a device");
         e("Назад к списку", "Back to the list");
         e("IP-адрес ТВ", "The TV's IP address");
         e("Найти", "Find");
         e("не в сети", "offline");
         e("Адрес и название", "Address and name");
         e("Телевизоры", "TVs");
-        e("Телевизоры не найдены", "No TVs found");
-        e("ТВ из списка не отвечают: выключены или спят.", "The TVs in the list don't answer: off or asleep.");
+        e("Устройства", "Devices");
+        e("Устройства не найдены", "No devices found");
+        e("Устройства из списка не отвечают: выключены или спят.", "The devices in the list don't answer: off or asleep.");
         e("Убрать из списка", "Remove from the list");
         e("Установить", "Install");
         e("Устройство Android", "Android device");
