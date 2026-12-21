@@ -13,10 +13,7 @@ import org.json.JSONObject;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.DatagramPacket;
-import java.net.DatagramSocket;
 import java.net.HttpURLConnection;
-import java.net.InetAddress;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -292,18 +289,7 @@ abstract class NetTv implements TvLink {
             if (p != null) packets.add(p);
         }
         if (packets.isEmpty()) return false;
-        bg.execute(() -> {
-            try (DatagramSocket s = Lan.udp(h)) {
-                s.setBroadcast(true);
-                List<String> targets = new ArrayList<>();
-                targets.add("255.255.255.255");
-                String[] parts = h.split("\\.");
-                if (parts.length == 4 && h.matches("[\\d.]+")) targets.add(parts[0] + "." + parts[1] + "." + parts[2] + ".255");
-                for (int k = 0; k < 3; k++)
-                    for (byte[] p : packets) for (String t : targets) for (int port : new int[]{9, 7})
-                        s.send(new DatagramPacket(p, p.length, InetAddress.getByName(t), port));
-            } catch (Exception ignored) {}
-        });
+        bg.execute(() -> Lan.wake(h, packets));
         return true;
     }
 }

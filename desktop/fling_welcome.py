@@ -232,7 +232,7 @@ class Welcome(QWidget):
         head.addStretch(1)
         self.lang_label = QLabel()
         self.lang_label.setFont(F.font(12))
-        self.lang_label.setStyleSheet(f"color:{_css(T.fg_a(0.6))};background:transparent")
+        self.lang_label.setStyleSheet(f"color:{_css(T.fg_a(0.7))};background:transparent")
         head.addWidget(self.lang_label)
         # each item in its own language: nothing mixed on one line
         self.langs = F.Segmented(["Русский", "English"], 0 if self.lang == "ru" else 1,
@@ -264,7 +264,7 @@ class Welcome(QWidget):
         self.skip.setFixedHeight(36)
         self.skip.setCursor(Qt.CursorShape.PointingHandCursor)
         self.skip.setStyleSheet(f"QPushButton{{border:none;border-radius:{F.BTN_R}px;background:transparent;"
-                                f"color:{_css(T.fg_a(0.65))};padding:0 12px}}"
+                                f"color:{_css(T.fg_a(0.7))};padding:0 12px}}"
                                 f"QPushButton:hover{{color:{_css(T.fg)}}}")
         self.skip.clicked.connect(lambda: self._finish(skipped=True))
         nav.addWidget(self.skip)
@@ -550,7 +550,7 @@ class Coach(QWidget):
         b.setCursor(Qt.CursorShape.PointingHandCursor)
         b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         b.setStyleSheet(f"QPushButton{{border:none;border-radius:{F.BTN_R}px;background:transparent;"
-                        f"color:{_css(T.fg_a(0.62))};padding:0 8px}}"
+                        f"color:{_css(T.fg_a(0.7))};padding:0 8px}}"
                         f"QPushButton:hover{{color:{_css(T.fg)};background:{_css(T.fg_a(0.06))}}}")
         b.clicked.connect(on)
         return b

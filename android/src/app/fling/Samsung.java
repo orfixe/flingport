@@ -18,10 +18,7 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
-import java.net.DatagramPacket;
-import java.net.DatagramSocket;
 import java.net.HttpURLConnection;
-import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
 import java.net.URL;
@@ -579,16 +576,7 @@ final class Samsung {
             for (int i = 0; i < 6; i++) p[i] = (byte) 0xff;
             for (int r = 0; r < 16; r++)
                 for (int i = 0; i < 6; i++) p[6 + r * 6 + i] = (byte) Integer.parseInt(mac.substring(i * 2, i * 2 + 2), 16);
-            try (DatagramSocket s = Lan.udp(h)) {
-                s.setBroadcast(true);
-                String[] parts = h.split("\\.");
-                List<String> targets = new ArrayList<>();
-                targets.add("255.255.255.255");
-                if (parts.length == 4) targets.add(parts[0] + "." + parts[1] + "." + parts[2] + ".255");
-                for (int k = 0; k < 3; k++)
-                    for (String t : targets) for (int port : new int[]{9, 7})
-                        s.send(new DatagramPacket(p, p.length, InetAddress.getByName(t), port));
-            } catch (Exception ignored) {}
+            Lan.wake(h, java.util.Collections.singletonList(p));
         });
     }
 

@@ -337,7 +337,7 @@ public class CastService extends Service implements Cast.Listener {
     /** The app that plays, by the name the TV gives it; or null. A session that tells nothing about
      *  itself may be left from long ago: then the app on the TV's screen now, as in MainActivity. */
     private String appName() {
-        String onScreen = tvApp == null ? null : TvRemoteService.appLabel(this, tvApp);
+        String onScreen = tvApp == null ? null : TvIcons.appLabel(this, tvApp);
         if (st.stuck() && onScreen != null) return onScreen;
         return st.appName != null ? st.appName : onScreen;
     }
