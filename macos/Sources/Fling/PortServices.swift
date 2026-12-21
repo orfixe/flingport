@@ -80,6 +80,7 @@ final class PortServices: ObservableObject {
             self.sendYouTubeChoices(track: track, captions: captions, url: url)
         }
         if settings.bridge { startBridge() }
+        DeskRemotes.shared.start(state)
         if settings.hotkey { setHotkey(true) }
         pollTimer = Timer.scheduledTimer(withTimeInterval: 3, repeats: true) { [weak self] _ in
             Task { @MainActor in await self?.tick() }

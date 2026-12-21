@@ -91,6 +91,7 @@ struct PanelView: View {
                     FirstRunView(state: state, step: step)   // port: welcome, the TV, pairing (FirstRunUI.swift)
                 } else {
                     PanelHeader(state: state)     // port: LIVE, menu, Settings (PanelHeader.swift)
+                    if firstRun.step == nil { DeskWidgetOfferCard() }   // port: once after an update
                     let lay = layoutStore.layout
                     // port: the parts this page shows; no line under the last (the footer has one)
                     let parts = lay.parts.filter { lay.shows($0) && $0 != "widgets" && !($0 == "cast" && sideExists && castInColumn) }

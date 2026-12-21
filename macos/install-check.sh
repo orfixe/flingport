@@ -12,7 +12,7 @@ mkdir -p "$T/home/.local/bin" "$T/bin" "$T/bad" "$T/rel"
 tr -d '\r' < "$HERE/install.sh" > "$T/install.sh"
 
 stub() { printf '#!/bin/sh\n%s\n' "$3" > "$1/$2"; chmod +x "$1/$2"; }
-stub "$T/bin" pkill 'exit 0'                              # never the Flingport that runs on this computer
+stub "$T/bin" pkill 'echo "$2" >> "$HOME/pkill.txt"'                              # never the Flingport that runs on this computer
 stub "$T/bin" security 'exit 0'
 stub "$T/bin" curl 'exit 22'                              # no network: catt can't be installed
 stub "$T/bin" uv 'exit 1'
@@ -65,5 +65,20 @@ ok "the last step fails: an error" '! run "$T/bad" FLING_PORT_UNVERIFIED=1'
 ok "the old app is back" 'grep -q 1.0.0 "$APP/Contents/Info.plist" && [ -x "$APP/Contents/MacOS/Fling" ] && clean'
 ok "an unsigned release is refused" '! run "$T/bin" && grep -q "no signed file list" "$T/out.txt" && grep -q 1.0.0 "$APP/Contents/Info.plist"'
 ok "an update" 'run "$T/bin" FLING_PORT_UNVERIFIED=1 && grep -q 1.1.0 "$APP/Contents/Info.plist" && clean'
+ok "the replaced copy's desktop widget is stopped too" 'grep -qF "$APP/Contents/PlugIns/FlingportWidget.appex/Contents/MacOS/FlingportWidget" "$T/home/pkill.txt"'
 if $real; then ok "its signature holds" 'codesign --verify --strict "$APP"'; fi
+# the desktop remotes come in the zip: kept, and signed for the sandbox a widget needs (the app stays without one)
+if $real; then
+  Z="$T/z/Fling.app/Contents"; X="$Z/PlugIns/FlingportWidget.appex/Contents"
+  mkdir -p "$Z/MacOS" "$Z/Resources" "$X/MacOS"
+  cp /usr/bin/true "$Z/MacOS/Fling"; echo x > "$Z/Resources/x"; cp /usr/bin/true "$X/MacOS/FlingportWidget"
+  plist 1.2.0; mv "$T/rel/Info.plist" "$Z/Info.plist"; rm "$T/rel/Fling"
+  sed -e 's/>Fling</>FlingportWidget</' -e 's/installcheck/installcheck.widget/' -e 's/APPL/XPC!/' "$Z/Info.plist" > "$X/Info.plist"
+  ditto -c -k --keepParent "$Z/PlugIns/FlingportWidget.appex" "$Z/Resources/desktop-widget.zip"; rm -rf "$Z/PlugIns"
+  codesign --force -s - "$T/z/Fling.app" 2>/dev/null            # a signature bound to its Info.plist, as the release's
+  ditto -c -k --keepParent "$T/z/Fling.app" "$T/rel/Flingport.app.zip"
+  ok "an update from the zip" 'run "$T/bin" FLING_PORT_UNVERIFIED=1 && grep -q 1.2.0 "$APP/Contents/Info.plist"'
+  ok "the widgets are there, sandboxed" 'codesign -d --entitlements - "$APP/Contents/PlugIns/FlingportWidget.appex" 2>&1 | grep -q app-sandbox'
+  ok "the app itself isn't" '! codesign -d --entitlements - "$APP" 2>&1 | grep -q app-sandbox && codesign --verify --deep --strict "$APP"'
+fi
 echo "install.sh: $n checks"

@@ -4,16 +4,15 @@
 import AppKit
 import FlingKit
 
-/// Port: the Flingport logo in the menu bar, the same drawing as the PC tray icon
-/// (desktop/fling_app.py `logo_pixmap`: a TV, three dots of the cast wave, a dot in the TV),
-/// in one colour as menu-bar icons are. The dot in the TV tells the state:
+/// Port: Flingport in the menu bar: the logo's TV and its dots, drawn for 18 points (the PC's drawing,
+/// desktop/fling_app.py `logo_pixmap`, blurs at this size), in one colour as menu-bar icons are. The dot in the TV tells the state:
 /// green while the chosen TV answers (and while casting, then with the animation), red when it doesn't. The whole logo is dimmed
 /// until the TV has answered once.
 enum MenuBarLogo {
     enum Look: Equatable { case normal, unchecked, connected, casting, unreachable }
 
-    /// Frames of the "signal" animation (as the PC tray, desktop/fling_app.py): 0…2 light one wave
-    /// dot each, far to near; 3 dims them and swells the dot in the TV. nil: the still logo.
+    /// Frames of the "signal" animation: 0 and 1 light the wave's dots, far to near, 2 swells the dot
+    /// of the state, 3 rests. nil: the still logo.
     static let frames = 4
     private static var cache: [String: NSImage] = [:]
 
@@ -28,33 +27,28 @@ enum MenuBarLogo {
     private static func draw(_ look: Look, frame: Int?) -> NSImage {
         let size = NSSize(width: 18, height: 18)
         let img = NSImage(size: size, flipped: true) { _ in
-            // the 64-unit grid of the PC logo; its drawing (x 11…53, y 10…53) centred in 18 pt
-            let k: CGFloat = 17 / 43
-            func p(_ x: CGFloat, _ y: CGFloat) -> NSPoint { NSPoint(x: 9 + (x - 32) * k, y: 9 + (y - 31.5) * k) }
             func oval(_ x: CGFloat, _ y: CGFloat, _ r: CGFloat) -> NSBezierPath {
-                let c = p(x, y)
-                return NSBezierPath(ovalIn: NSRect(x: c.x - r * k, y: c.y - r * k, width: 2 * r * k, height: 2 * r * k))
+                NSBezierPath(ovalIn: NSRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r))
             }
             // dimmed until the TV answers, and while it doesn't (the PC's grey body)
             let ink = look == .unchecked || look == .unreachable ? NSColor.labelColor.withAlphaComponent(0.45) : NSColor.labelColor
-            ink.setStroke()
-            let o = p(13, 26)
-            let tv = NSBezierPath(roundedRect: NSRect(x: o.x, y: o.y, width: 38 * k, height: 25 * k),
-                                  xRadius: 6 * k, yRadius: 6 * k)
-            tv.lineWidth = 4 * k
+            // every edge on a half point: sharp on a Retina screen
+            ink.set()
+            let tv = NSBezierPath(roundedRect: NSRect(x: 1.25, y: 2.25, width: 15.5, height: 10.5), xRadius: 2.75, yRadius: 2.75)
+            tv.lineWidth = 1.5
             tv.stroke()
-            for (i, (x, y, r, a)) in ([(16.5, 12.5, 2.4, 0.55), (23.5, 16.0, 3.0, 0.75), (30.5, 21.5, 3.6, 0.9)] as [(CGFloat, CGFloat, CGFloat, CGFloat)]).enumerated() {
-                let lit = frame == i
-                let alpha = frame == nil ? a : lit ? 1 : 0.27
-                ink.withAlphaComponent(ink.alphaComponent * alpha).setFill()
-                oval(x, y, lit ? r + 1.25 : r).fill()
+            NSBezierPath(roundedRect: NSRect(x: 5.5, y: 14.5, width: 7, height: 1.5), xRadius: 0.75, yRadius: 0.75).fill()
+            for (i, (x, y, r)) in ([(4.75, 5.5, 0.9), (7.5, 6.7, 1.25)] as [(CGFloat, CGFloat, CGFloat)]).enumerated() {
+                let lit = frame == nil || frame == i
+                ink.withAlphaComponent(ink.alphaComponent * (lit ? 1 : 0.3)).setFill()
+                oval(x, y, frame == i ? r + 0.35 : r).fill()
             }
             switch look {
             case .casting, .connected: NSColor.systemGreen.setFill()
             case .unreachable: NSColor.systemRed.setFill()
             default: ink.setFill()
             }
-            oval(37.5, 35, frame == 3 ? 8 : 6.5).fill()
+            oval(11.75, 8.5, frame == 2 ? 2.6 : 2.1).fill()
             return true
         }
         // one colour: macOS tints it for light / dark bars; the coloured dots need it off

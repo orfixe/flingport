@@ -38,6 +38,11 @@ enum WidgetsRU {
         "MagicMirror² modules (zip or folder) in the side window. Not affiliated with the project.":
             "Модули MagicMirror² (zip или папка) во втором окне. Flingport с проектом не связан.",
         "On the panel": "На панели",
+        "On the desktop": "На рабочем столе",
+        "Got it": "Понятно",
+        "New: a TV remote on your desktop": "Новое: пульт ТВ на рабочем столе",
+        "Right-click the desktop → Edit Widgets… → Flingport. Three sizes: power, volume, arrows.":
+            "Правый щелчок по рабочему столу → «Изменить виджеты…» → Flingport. Три размера: питание, громкость, стрелки.",
         "Delete": "Удалить",
         "Add a zip…": "Добавить zip…",
         "Add a folder…": "Добавить папку…",

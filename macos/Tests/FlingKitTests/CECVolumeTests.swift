@@ -79,6 +79,71 @@ struct CECVolumeTests {
         #expect(ADBClient.cecCommand.components(separatedBy: "__FLING__").count == 6)
     }
 
+    // MARK: - switching it
+
+    @Test func whoCanBeSwitchedToHDMICEC() {
+        func bus(_ vendor: Int?, receiver: String? = nil, tvItself: Bool = false) -> Bool {
+            var c = CECVolume(forwarding: false, audioSystem: receiver)
+            c.tv = true; c.tvVendor = vendor; c.selfIsTV = tvItself
+            return c.canForward
+        }
+        #expect(bus(0x00E091) && bus(nil), "an LG, and a TV that names no maker")
+        #expect(!bus(CECVolume.samsungVendor), "a Samsung ignores it")
+        #expect(bus(CECVolume.samsungVendor, receiver: ""), "a receiver takes the keys whatever the TV")
+        #expect(!bus(0x00E091, tvItself: true))
+    }
+
+    /// The command itself, in a real shell with stand-ins for the box's tools.
+    @Test func theSwitchFallsBackOnlyOnAnOlderAndroid() throws {
+        func sent(_ on: Bool, cmd: String) throws -> String {
+            let p = Process(), out = Pipe()
+            p.executableURL = URL(fileURLWithPath: "/bin/sh")
+            p.arguments = ["-c", "cmd() { \(cmd); }; settings() { echo \"settings $*\"; }; " + ADBClient.cecSwitchCommand(on)]
+            p.standardOutput = out
+            try p.run(); p.waitUntilExit()
+            return String(decoding: out.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+                .trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        #expect(try sent(true, cmd: "echo volume_control_enabled = 1") == "")
+        #expect(try sent(true, cmd: "echo Unknown command: cec_setting") == "settings put global hdmi_control_volume_control_enabled 1")
+        #expect(try sent(false, cmd: "return 255") == "settings put global hdmi_control_volume_control_enabled 0")
+    }
+
+    @MainActor private func box(_ runner: ADBScriptRunner) async -> ADBController {
+        let name = "cec-\(UUID().uuidString)"
+        let c = ADBController(locate: { "/adb" }, makeClient: {
+            ADBClient(executable: $0, runner: runner, store: UserDefaultsADBPortStore(defaults: UserDefaults(suiteName: name)!),
+                      probe: { _, _ in true })
+        })
+        runner.on(["devices"], stdout: "List of devices attached\n192.0.2.9:5555\tdevice\n")
+        c.use(ip: "192.0.2.9")
+        await c.connect()
+        await c.settle()
+        return c
+    }
+
+    @MainActor @Test func itWorkedOnlyWhenTheBoxSaysSo() async {
+        for (answer, worked) in [("1", true), ("0", false)] {
+            let r = ADBScriptRunner()
+            r.on(["cec_setting set"])
+            r.on(["cec_setting get"], stdout: output(setting: "volume_control_enabled = \(answer)", cec: "hdmi_cec_enabled = 1"))
+            let c = await box(r)
+            #expect(c.connectedClient != nil)
+            #expect(!r.calls.joined().contains { $0.contains("cec_setting set") }, "never by itself")
+            var told: CECVolume?
+            c.onCECVolume = { _, cec in told = cec }
+            #expect(await c.setCECVolume(true) == worked)
+            #expect(told?.forwarding == worked, "the panel hears what the box says")
+            #expect(!c.switchingCEC)
+        }
+    }
+
+    @MainActor @Test func withoutADBNothingIsSwitched() async {
+        let c = ADBController(locate: { nil })
+        c.use(ip: "192.0.2.9")
+        #expect(await c.setCECVolume(true) == false)
+    }
+
     // MARK: - the slider
 
     @Test func whatTheBoxSaysDecidesNotAStuckWalk() {

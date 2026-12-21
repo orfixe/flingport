@@ -402,6 +402,9 @@ struct WidgetSettings: View {
             Section {
                 note("MagicMirror² modules (zip or folder) in the side window. Not affiliated with the project.")
             }
+            if DeskRemotes.shared.built {         // port: the Mac's own widgets (DesktopWidget)
+                Section(tr("On the desktop")) { note(DeskWidgetOfferCard.how) }
+            }
             Section(tr("On the panel")) {
                 if center.widgets.isEmpty {
                     Text(tr("No widgets yet.")).foregroundStyle(.secondary)

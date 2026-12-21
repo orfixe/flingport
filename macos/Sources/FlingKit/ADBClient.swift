@@ -191,7 +191,7 @@ public final class ADBClient: @unchecked Sendable {
     }
 
     /// The box's HDMI-CEC volume: its forwarding setting (Android 12+, then older) and its bus.
-    /// Reads only — Flingport never switches the forwarding itself.
+    /// Reads only; the forwarding is switched by `setCECVolume`, when the person asks for it.
     public static let cecCommand =
         "cmd hdmi_control cec_setting get volume_control_enabled 2>&1; echo __FLING__; "
         + "cmd hdmi_control cec_setting get hdmi_cec_enabled 2>&1; echo __FLING__; "
@@ -206,6 +206,21 @@ public final class ADBClient: @unchecked Sendable {
     public static let audioOutputCommand =
         "dumpsys audio 2>&1 | grep -E '^- STREAM_|^ +(Muted|Max|streamVolume|Current|Devices):|"
         + "mFixedVolumeDevices|mFullVolumeDevices|mUseFixedVolume|mBluetoothName|type:0x'"
+
+    /// The box passes its volume keys on over HDMI-CEC, or keeps them (PC: enable_cec_volume):
+    /// Android 12+ has `cec_setting`, older ones the global setting. What came of it, `cecVolume` says.
+    public static func cecSwitchCommand(_ on: Bool) -> String {
+        let v = on ? "1" : "0"
+        return "r=$(cmd hdmi_control cec_setting set volume_control_enabled \(v) 2>&1) || r=error; "
+            + "case \"$r\" in *[Uu]nknown*|*[Ee]rror*|*[Ee]xception*|*[Ii]nvalid*|*'ot found'*) "
+            + "settings put global hdmi_control_volume_control_enabled \(v);; esac"
+    }
+
+    /// Switches it and reads it back; nil: the box didn't answer.
+    public func setCECVolume(ip: String, on: Bool) -> CECVolume? {
+        guard let r = try? shell(ip, Self.cecSwitchCommand(on), timeout: 8), !r.timedOut else { return nil }
+        return cecVolume(ip: ip)
+    }
 
     /// nil when the TV didn't answer over ADB.
     public func cecVolume(ip: String) -> CECVolume? {

@@ -123,6 +123,7 @@ private struct GeneralSettings: View {
                 Note("App names and icons. Installs Fling Agent on the TV over ADB.")
                 Toggle(tr("Wake the TV over the network"), isOn: $s.keepTVNet)   // port: TVKeepAwake
                 Note("The box stays online asleep; slightly more power")
+                if let state = PortServices.shared.state { CECVolumeSetting(state: state, adb: ADBGlue.shared) }
             }
             Section {   // port: as the PC, Settings → General (was in Widgets)
                 HStack {

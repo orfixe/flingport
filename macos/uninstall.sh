@@ -34,6 +34,7 @@ gone() {   # gone <path>…: removes what exists and says so
 # the running copy first (only this one: a Flingport somewhere else keeps running)
 for a in "$APP" "$H/Applications/Fling Port.app"; do
   pkill -f "$a/Contents/MacOS/Fling" 2>/dev/null || true
+  pkill -f "$a/Contents/PlugIns/FlingportWidget.appex/Contents/MacOS/FlingportWidget" 2>/dev/null || true
 done
 
 # Older builds put the Android TV remote identity into the login keychain; its certificate is
@@ -58,6 +59,9 @@ gone "$APP" "$H/Applications/Fling Port.app" \
   "$L/Saved Application State/$ID.savedState" \
   "$L/Preferences/$ID.plist" \
   "$L/Logs/Fling Port" "$L/Logs/Fling.log" "$L/Logs/Fling.log.1"
+
+# the desktop remotes' own folder: macOS guards it and may keep it (it holds only a port and the language)
+rm -rf "$L/Containers/$ID.widget" 2>/dev/null || true
 
 # Open at login (SMAppService) is registered for the app itself: with the app gone macOS has
 # nothing to start, and drops the entry from Login Items.
