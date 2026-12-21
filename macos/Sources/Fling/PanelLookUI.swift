@@ -264,11 +264,13 @@ struct NowPlayingCover: View {
 /// while it plays (motion off: once a second).
 struct GlidingProgress: View {
     let status: CastStatus
+    /// A closed panel keeps its views: 30 pictures a second nobody sees took a tenth of a processor.
+    var shown = true
     @State private var reportedAt = Date()
     @ObservedObject private var motion = Motion.shared
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: motion.on ? 1.0 / 30 : 1, paused: !status.isPlaying)) { ctx in
+        TimelineView(.animation(minimumInterval: motion.on ? 1.0 / 30 : 1, paused: !status.isPlaying || !shown)) { ctx in
             let at = NowPlayingCard.position(elapsed: status.elapsed, duration: status.duration,
                                              playing: status.isPlaying, reportedAt: reportedAt, now: ctx.date)
             let frac = NowPlayingCard.progress(elapsed: status.elapsed, duration: status.duration,

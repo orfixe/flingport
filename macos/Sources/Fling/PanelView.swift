@@ -250,7 +250,7 @@ struct PanelView: View {
             }
             .padding(.horizontal, 14).padding(.top, 10)
 
-            GlidingProgress(status: state.status)   // port: glides between reports (PanelLookUI.swift)
+            GlidingProgress(status: state.status, shown: state.panelIsOpen)   // port: glides between reports (PanelLookUI.swift)
                 .padding(.horizontal, 14).padding(.top, 8).padding(.bottom, 5)
 
             CastTransport(state: state)      // port: −30 s, play / pause, +30 s as keys (PanelRows.swift)
