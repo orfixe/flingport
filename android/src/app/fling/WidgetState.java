@@ -72,4 +72,35 @@ final class WidgetState {
     static boolean live(String host, String lastHost, long lastAt, long now) {
         return host != null && host.equals(lastHost) && now >= lastAt && now - lastAt < IDLE_MS;
     }
+
+    /** How long "Подключаюсь…" must last before the in-app recheck key appears, ms. */
+    static final long RECHECK_CONNECTING_MS = 5_000L;
+
+    /**
+     * Show a durable "check connection" / "reconnect" control for the *selected* TV.
+     * Offline: always (user rechecks; no power/volume replay). Connecting: only after a wait,
+     * so a fast handoff does not flash the button. IR-only / no host: never.
+     */
+    static boolean offerRecheck(boolean hasHost, boolean irOnly, boolean offline, boolean connecting,
+                                long connectingForMs) {
+        if (!hasHost || irOnly) return false;
+        if (offline) return true;
+        return connecting && connectingForMs >= RECHECK_CONNECTING_MS;
+    }
+
+    /** True → label "Check connection"; false → "Reconnect" (still connecting). */
+    static boolean recheckIsCheck(boolean offline) { return offline; }
+
+    /** TalkBack on the widget status/dot: invite a look when the TV is away or the answer is stale. */
+    static boolean inviteRecheck(int dot) {
+        return dot == OFFLINE || dot == UNKNOWN;
+    }
+
+    /**
+     * Status text for the widget: never keep another TV's "online"/"app" when the chosen host
+     * no longer matches what was last seen (or when nothing is chosen).
+     */
+    static int lineFor(String host, String seenHost, boolean on, long at, long now, int power, String app) {
+        return line(dot(host, seenHost, on, at, now), power, app);
+    }
 }

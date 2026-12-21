@@ -60,5 +60,24 @@ public final class WidgetStateCheck {
         check("a tap that waited a second still goes", !WidgetState.late(5000, 6000));
         check("a tap that waited three is dropped", WidgetState.late(5000, 8000));
         check("no key yet", !WidgetState.live("tv", null, 0, 6000));
+
+        check("offline: offer recheck", WidgetState.offerRecheck(true, false, true, false, 0));
+        check("offline is a check, not reconnect", WidgetState.recheckIsCheck(true));
+        check("connecting under 5 s: no button", !WidgetState.offerRecheck(true, false, false, true, 4999));
+        check("connecting 5 s: reconnect button", WidgetState.offerRecheck(true, false, false, true, 5000)
+                && !WidgetState.recheckIsCheck(false));
+        check("no host: no recheck", !WidgetState.offerRecheck(false, false, true, false, 0));
+        check("IR-only: no recheck", !WidgetState.offerRecheck(true, true, true, false, 0));
+        check("up and idle: no recheck", !WidgetState.offerRecheck(true, false, false, false, 0));
+
+        check("TalkBack invites when away", WidgetState.inviteRecheck(WidgetState.OFFLINE));
+        check("TalkBack invites when stale", WidgetState.inviteRecheck(WidgetState.UNKNOWN));
+        check("TalkBack quiet when online", !WidgetState.inviteRecheck(WidgetState.ONLINE));
+        check("cleared host: no stuck online",
+                WidgetState.lineFor(null, "tv", true, t, t + min, 1, "a.b") == WidgetState.L_UNKNOWN);
+        check("other host: no stuck online",
+                WidgetState.lineFor("b", "tv", true, t, t + min, 1, "a.b") == WidgetState.L_UNKNOWN);
+        check("same host still online",
+                WidgetState.lineFor("tv", "tv", true, t, t + min, 1, "a.b") == WidgetState.L_APP);
     }
 }
