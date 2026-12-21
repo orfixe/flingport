@@ -55,6 +55,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
+- Flingport now says so when it turns on "Wireless debugging" on the TV (once per TV, so that ADB survives a restart of the TV); on Android it no longer turns it on again at every start of the app.
 - Windows and Linux: a TV that went to sleep or lost power no longer stays "connected" over ADB: keys went nowhere and "Turn on" didn't wake it.
 - Windows and Linux: after the computer slept, ADB connects again before a command, a screenshot, an APK or LIVE, and TVs are no longer reported as "not responding" while the computer's own Wi-Fi comes up.
 - Windows and Linux: after a TV restart its new Wireless debugging port is found by itself; with two TVs each keeps its own port, also after the router gives the TV a new address.

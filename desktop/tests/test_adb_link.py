@@ -120,6 +120,21 @@ class Link(WithAdb):
         self.adb.links[s] = "offline"
         self.assertEqual(A.adb_state(IP, force=True), "device")
 
+    def test_wireless_debugging_is_not_switched_on_silently(self):
+        for was, code, notices in (("0", 0, 1), ("1", 0, 0), ("0", 1, 0)):      # off; already on; the TV refused
+            conf, said = {}, []
+
+            def run(cmd, **kw):
+                put = "settings put" in cmd[-1]
+                return subprocess.CompletedProcess(cmd, code if put else 0, "" if put else f"34\n{was}\n", "")
+            with mock.patch.object(A.P, "run", run), mock.patch.object(A.P, "notify", said.append), \
+                    mock.patch.object(A, "save_conf", lambda c: None), mock.patch.object(A, "LANG", "en"):
+                A._adb_wifi_once(IP, f"{IP}:5555", conf)
+            self.assertEqual(len(said), notices)
+            self.assertEqual(conf.get("adb_wifi_checked"), None if code else [IP])
+            for text in said:
+                self.assertNotRegex(text, "[а-яё]")
+
     def test_a_busy_tv_keeps_its_link(self):
         s = self.up()
         self.adb.slow.add(s)                                # LIVE may be running over it

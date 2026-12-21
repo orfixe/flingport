@@ -4515,6 +4515,10 @@ EN_PHRASES += [   # plain-words errors
     ("Команда ADB не сработала: ", "The ADB command failed: "), ("ТВ не ответил", "the TV didn't answer"),
 ]
 EN_PHRASES += [   # the TV list by kind, and the switch suggestion
+    ("На ТВ включена «Беспроводная отладка»: с ней ADB работает и после перезагрузки ТВ. "
+     "Выключить её можно в настройках ТВ «Для разработчиков».",
+     "“Wireless debugging” was turned on for the TV, so ADB keeps working after the TV restarts. "
+     "You can turn it off in the TV's Developer options."),
     ("Android TV и Google TV", "Android TV and Google TV"), ("Повтор экрана (Miracast)", "Screen mirroring (Miracast)"),
     ("«{a}» не в сети — переключиться на «{b}»", "“{a}” is offline — switch to “{b}”"),
     # ADB, the simple way
@@ -12217,6 +12221,10 @@ class Panel(QWidget):
 _ADB_WON: dict[str, int] = {}       # ip → the port adb_state last got in through (for the log)
 
 
+WIFI_ADB_ON = ("На ТВ включена «Беспроводная отладка»: с ней ADB работает и после перезагрузки ТВ. "
+               "Выключить её можно в настройках ТВ «Для разработчиков».")
+
+
 def _adb_wifi_once(ip: str, serial: str, conf: dict):
     """Once per TV, over a working 5555: Android 11+'s Wireless debugging on, if it is off.
     The TV accepts the same key on that TLS port without a pairing code, so Flingport still gets in
@@ -12234,6 +12242,7 @@ def _adb_wifi_once(ip: str, serial: str, conf: dict):
             if w.returncode != 0:
                 return
             print(f"adb: {ip} Wireless debugging switched on (a second way in after a reboot)", flush=True)
+            P.notify(tr(WIFI_ADB_ON))                 # a setting of the TV was changed: never silently
         with _CONF_LOCK:
             done = conf.setdefault("adb_wifi_checked", [])
             if ip not in done:

@@ -800,8 +800,16 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** "topResumedActivity=ActivityRecord{… u0 com.netflix.ninja/.MainActivity …}" → the package. */
     private static final Pattern TOP_APP = Pattern.compile("u0 ([A-Za-z][\\w.]*)/");
 
-    /** TVs whose Wireless debugging was looked at in this run (turned on once if it was off). */
-    private final java.util.Set<String> wifiDebugChecked = java.util.concurrent.ConcurrentHashMap.newKeySet();
+    /** What the TV prints back when its Wireless debugging was off and is now on. */
+    private static final String WIFI_ADB_ON = "__WIFI_ADB_ON__";
+
+    /** Wireless debugging is switched on once per TV, not at every start: switched off on the TV, it stays off. */
+    private boolean wifiDebugChecked(String h) { return prefs.getStringSet("adb_wifi_checked", java.util.Collections.emptySet()).contains(h); }
+
+    private synchronized void wifiDebugDone(String h) {
+        java.util.Set<String> all = new java.util.HashSet<>(prefs.getStringSet("adb_wifi_checked", java.util.Collections.emptySet()));
+        if (all.add(h)) prefs.edit().putStringSet("adb_wifi_checked", all).apply();
+    }
 
     /** A shell command on the TV: over the open fast channel's link when it is up (no new
      *  connection, no new handshake for the TV's weak CPU), else over a new ADB connection. */
@@ -841,7 +849,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         adbBusy = true;
         // a long quiet period after a refused / closed link (below)
         adbNext = now + (adbSame < 3 ? 3000 : adbSame < 8 ? 6000 : 10000);
-        final boolean wifiCheck = !wifiDebugChecked.contains(h);
+        final boolean wifiCheck = !wifiDebugChecked(h);
         final int n = tvNo;
         bg(() -> {
             Cast.Status r = null;
@@ -851,15 +859,20 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             try {
                 StringBuilder cmd = new StringBuilder();
                 if (wifiCheck)            // a second way in: Wireless debugging takes this key without a code, and survives a closed 5555 after a reboot
-                    cmd.append("[ \"$(settings get global adb_wifi_enabled)\" = 0 ] && settings put global adb_wifi_enabled 1; ");
+                    cmd.append("[ \"$(settings get global adb_wifi_enabled)\" = 0 ] && settings put global adb_wifi_enabled 1 && echo " + WIFI_ADB_ON + "; ");
                 cmd.append(Adb.NOW_PLAYING)
                         // the app in front, as the TV's activity manager says: the remote's IME report can be stale
                         .append("; echo __TOP__; dumpsys activity activities | grep -m1 -E 'topResumedActivity|mResumedActivity'")
                         .append("; echo __VOL__; cmd media_session volume --stream 3 --get");
                 String out = sh(h, cmd.toString());
                 int ti = out.indexOf("__TOP__"), vi = out.indexOf("__VOL__");
+                if (wifiCheck && out.contains(WIFI_ADB_ON)) {     // a setting of the TV was changed: never silently
+                    out = out.replace(WIFI_ADB_ON, "");
+                    runOnUiThread(() -> toast(L.t("На ТВ включена «Беспроводная отладка»: с ней ADB работает и после перезагрузки ТВ. Выключить её можно в настройках ТВ «Для разработчиков».")));
+                    ti = out.indexOf("__TOP__"); vi = out.indexOf("__VOL__");
+                }
                 if (ti < 0 || vi < ti) throw new java.io.IOException("no output");
-                if (wifiCheck) wifiDebugChecked.add(h);
+                if (wifiCheck) wifiDebugDone(h);
                 r = adb.nowPlayingFrom(h, out.substring(0, ti));
                 java.util.regex.Matcher tm = TOP_APP.matcher(out.substring(ti, vi));
                 if (tm.find()) top = tm.group(1);
