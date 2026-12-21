@@ -735,9 +735,9 @@ REMOTE_KEYS = {
     "down": _qt_keys("Key_Down", "Key_S", "Key_Cyrillic_Yeru", "Key_2"),
     "left": _qt_keys("Key_Left", "Key_A", "Key_Cyrillic_Ef", "Key_4"),
     "right": _qt_keys("Key_Right", "Key_D", "Key_Cyrillic_Ve", "Key_6"),
-    "ok": _qt_keys("Key_Return", "Key_Enter", "Key_Select", "Key_5"),
+    "ok": _qt_keys("Key_Return", "Key_Enter", "Key_Select", "Key_5", "Key_E"),
     # Escape closes the panel (see shortcuts) — Backspace / Delete / BrowserBack go to the TV
-    "back": _qt_keys("Key_Backspace", "Key_Delete", "Key_Back", "Key_0"),
+    "back": _qt_keys("Key_Backspace", "Key_Delete", "Key_Back", "Key_0", "Key_Q"),
     "home": _qt_keys("Key_Home", "Key_H", "Key_Cyrillic_Ha", "Key_3"),
     # not Key_VolumeUp / Down / Mute: the laptop's own volume keys stay with the laptop
     "vol_up": _qt_keys("Key_Plus", "Key_Equal", "Key_BracketRight"),
@@ -754,6 +754,7 @@ _REMOTE_REPEAT = {"up", "down", "left", "right", "vol_up", "vol_down"}
 # RU layout letters on the physical WASD / H / M / P keys (Qt may lack Cyrillic Key_* enums)
 _REMOTE_BY_TEXT = {
     "ц": "up", "w": "up",
+    "у": "ok", "e": "ok", "й": "back", "q": "back",
     "ф": "left", "a": "left",
     "ы": "down", "s": "down",
     "в": "right", "d": "right",
@@ -3917,8 +3918,14 @@ EN_PHRASES = [  # longest first is applied automatically
     ("LIVE — экран ТВ вживую, управление мышью", "LIVE — the TV screen live, control it with the mouse"),
     ("Щёлкните по экрану ТВ — мышь станет курсором на ТВ. Alt — вернуть мышь. Клавиатура в окне печатает на ТВ.",
      "Click the TV screen — the mouse becomes a pointer on the TV. Alt gives it back. The keyboard types on the TV."),
-    ("Мышь: щелчок — нажать, правая кнопка — назад, колесо — листать. Клавиатура печатает на ТВ.",
-     "Mouse: click to press, right button for Back, wheel to scroll. The keyboard types on the TV."),
+    ("Мышь: щелчок — нажать, правая кнопка — назад, колесо — листать.",
+     "Mouse: click to press, right button for Back, wheel to scroll."),
+    ("Клавиши: стрелки или WASD, Enter — OK, Backspace — назад.", "Keys: arrows or WASD, Enter for OK, Backspace for Back."),
+    ("Управлять с клавиатуры", "Control from the keyboard"),
+    ("Стрелки или W A S D — ход, Enter или E — OK, Backspace или Q — назад, H — домой, Пробел — пауза, "
+     "+ / − — громкость, M — без звука.",
+     "Arrows or W A S D move, Enter or E is OK, Backspace or Q is Back, H is Home, Space pauses, "
+     "+ / − change the volume, M mutes."),
     ("Меню", "Menu"), ("Каталог приложений для ТВ", "TV app catalog"), ("Клавиши Android TV", "Android TV keys"),
     ("Экран и звук", "Screen and sound"), ("К пульту", "To the remote"), ("Звук слышно", "Sound plays from"),
     ("Из ТВ", "The TV"), ("Из компьютера", "This computer"), ("Курсор на экране ТВ", "Cursor on the TV screen"),
@@ -4391,8 +4398,8 @@ EN_PHRASES += [   # keyboard capture modes and the key guide
     ("Какие клавиши что делают", "Which key does what"), ("Режим", "Mode"),
     ("«%s» не управляет ТВ · F1 — справка", "“%s” does nothing on the TV · F1 help"),
     ("Пока открыта панель, клавиатура управляет ТВ", "While the panel is open, the keyboard drives the TV"),
-    ("Стрелки или W A S D — навигация · Enter — OK · Backspace — назад · H — домой · Пробел — пауза · + / − — громкость · M — без звука · < > — перемотка · цифровой блок 8 2 4 6 5 — тоже стрелки и OK.",
-     "Arrows or W A S D — move · Enter — OK · Backspace — back · H — home · Space — pause · + / − — volume · M — mute · < > — seek · numpad 8 2 4 6 5 — arrows and OK too."),
+    ("Стрелки или W A S D — навигация · Enter или E — OK · Backspace или Q — назад · H — домой · Пробел — пауза · + / − — громкость · M — без звука · < > — перемотка · цифровой блок 8 2 4 6 5 — тоже стрелки и OK.",
+     "Arrows or W A S D — move · Enter or E — OK · Backspace or Q — back · H — home · Space — pause · + / − — volume · M — mute · < > — seek · numpad 8 2 4 6 5 — arrows and OK too."),
     ("Чтобы печатать в другой программе, нажмите Esc: панель закроется и клавиатура вернётся. Или выберите, как захватывать:",
      "To type in another app, press Esc: the panel closes and the keyboard is released. Or choose how to capture:"),
     ("Ввести текст", "Type text"), ("Понятно", "Got it"),
@@ -7229,6 +7236,37 @@ def build_dpad(key):
                "ok": ok, "back": back, "home": home}
 
 
+class KeyboardRow(QWidget):
+    """Under the arrows, as on the Mac: one switch that says what it switches. Does this computer's
+    keyboard move the TV? The arrow keys and W A S D both do."""
+    TIP = ("Стрелки или W A S D — ход, Enter или E — OK, Backspace или Q — назад, H — домой, "
+           "Пробел — пауза, + / − — громкость, M — без звука.")
+
+    def __init__(self, on, changed, margins=(14, 4, 14, 6)):
+        super().__init__()
+        import fling_settings
+        fling_settings.F = sys.modules[__name__]
+        h = QHBoxLayout(self); h.setContentsMargins(*margins); h.setSpacing(9)
+        self.sw = fling_settings.Toggle(on)
+        self.sw.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.sw.setAccessibleName(tr("Управлять с клавиатуры"))
+        self.sw.clicked.connect(lambda _=False: changed(self.sw.isChecked()))
+        self.text = OneLine(12, T.fg)
+        self.text.setText("Управлять с клавиатуры")
+        self.text.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.text.mousePressEvent = lambda e: self.sw.click()
+        h.addWidget(self.sw); h.addWidget(self.text, 1)
+        self.setToolTip(self.TIP)
+
+    def set_on(self, on: bool):
+        if self.sw.isChecked() != on:
+            self.sw.setChecked(on)
+
+    def say(self, text: str = ""):
+        """A short note in the row's place ("that key does nothing"), then its name again."""
+        self.text.setText(text or "Управлять с клавиатуры")
+
+
 def key_bar(*keys):
     """Compact row of round icon buttons: keys = (glyph, tooltip, callback, size, accented)."""
     w = QWidget()
@@ -8053,7 +8091,9 @@ class LiveWindow(QWidget):
     SIDE_W = 232                                  # the remote's column
     # live_mouse: "sdk" (the default) clicks exactly where the PC's pointer is; "uhid" also shows a
     # cursor on the TV, exact with Fling Agent, else the TV's own (relative: it drifts).
-    HELP = "Мышь: щелчок — нажать, правая кнопка — назад, колесо — листать. Клавиатура печатает на ТВ."
+    HELP = "Мышь: щелчок — нажать, правая кнопка — назад, колесо — листать."
+    HELP_KEYS = "Клавиши: стрелки или WASD, Enter — OK, Backspace — назад."
+    HELP_TYPE = "Клавиатура печатает на ТВ."
 
     def __init__(self, state: "State"):
         super().__init__(None, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint |
@@ -8149,6 +8189,9 @@ class LiveWindow(QWidget):
         self.status_text = ""
 
         self._opening = False                     # asked for the picture, scrcpy not started yet
+        self._keyhook = P.LiveKeyHook(lambda vk, shift, rep: state.bridge.call.emit(
+            lambda: self._live_key(vk, rep)))
+        state.field_changed.connect(self._sync_keys)
         self._apply_size()
 
         sc = QShortcut(QKeySequence("Escape"), self)
@@ -8210,10 +8253,12 @@ class LiveWindow(QWidget):
         return b
 
     def _remote_page(self):
-        w, v = self._page(10)
-        pad, _ = build_dpad(self._key)
+        w, v = self._page(8)
+        pad, self._dpad = build_dpad(self._key)
         pad.layout().setContentsMargins(0, 0, 0, 0)
         v.addWidget(pad)
+        self.kb_switch = KeyboardRow(self._keys_on(), self._set_keys, margins=(0, 0, 0, 0))
+        v.addWidget(self.kb_switch)
         v.addWidget(self._wide("pause", "Пауза / Играть", self._key("play_pause")))
         self.r_vol = VolumeRow(self.state)
         self.r_vol.layout().setContentsMargins(0, 3, 0, 3)
@@ -8313,10 +8358,47 @@ class LiveWindow(QWidget):
 
     def _hint(self):
         # one line under the keys: elide a long hint with … (full text in the tooltip), not cut mid-word
-        full = self.status_text or tr(self.HELP)
+        full = self.status_text or tr(self.HELP) + " " + tr(self.HELP_KEYS if self._keys_drive() else self.HELP_TYPE)
         w = self.hint.width()
         self.hint.setText(self.hint.fontMetrics().elidedText(full, Qt.TextElideMode.ElideRight, w) if w > 40 else full)
         self.hint.setToolTip(full if self.hint.text() != full else "")
+
+    # -- the computer's keyboard: the remote's keys, or typing on the TV
+
+    def _keys_on(self) -> bool:
+        return self.state.conf.get("live_keys", True) is not False
+
+    def _keys_drive(self) -> bool:
+        """The switch is on and the TV has no text field open: then the letters are for that field."""
+        return self._keys_on() and self.state.tv_field is None
+
+    def _set_keys(self, on: bool):
+        self.state.conf["live_keys"] = bool(on)
+        save_conf(self.state.conf)
+        self._sync_keys()
+
+    def _sync_keys(self, *_):
+        h = self._keyhook
+        h.windows = frozenset(int(x) for x in (self.winId(), self.container) if x)
+        h.keys = set(Panel._VK_QT) | {h.VK_ESCAPE}
+        h.swallow_all = True                      # a letter that isn't a key of the remote isn't typed either
+        h.on = self.isVisible() and self._keys_drive()
+        self._hint()
+
+    def _live_key(self, vk, repeat):
+        if not self.isVisible():
+            return
+        name = "back" if vk == P.RemoteKeyHook.VK_ESCAPE else _REMOTE_BY_QT.get(Panel._VK_QT.get(vk))
+        if name is None or name not in KEY or (repeat and name not in _REMOTE_REPEAT):
+            return
+        if vk == P.RemoteKeyHook.VK_ESCAPE:
+            self._escape()
+            return
+        self.state.tv_key(KEY[name])
+        b = self._dpad.get(name)
+        if b is not None and b.isVisible():
+            b.setDown(True)
+            QTimer.singleShot(120, lambda: b.setDown(False))
 
     def _escape(self):
         """Esc is Back while the TV is on the screen (scrcpy does the same with the keyboard on it)."""
@@ -8665,6 +8747,8 @@ class LiveWindow(QWidget):
         super().showEvent(e)
         if self.tips is not None:                 # the outline knows its place only now
             QTimer.singleShot(0, lambda: self.tips and self.tips.show_step())
+        self._keyhook.start()
+        self._sync_keys()
         if self.container is None and not self.state.screen.running("live") and not self.state.screen.busy:
             QTimer.singleShot(50, self.start)     # after the layout settles: scrcpy is born in place
 
@@ -8756,6 +8840,7 @@ class LiveWindow(QWidget):
         ctypes.windll.user32.SetWindowLongPtrW(ctypes.c_void_p(hwnd), GWLP_HWNDPARENT,
                                                ctypes.c_void_p(int(self.winId())))
         self.container = int(hwnd)
+        self._sync_keys()
         self.msg.hide()                           # it was born in place: no move needed now
         QTimer.singleShot(100, self._focus_picture)   # the keyboard goes to the TV from the start
         saver_auto = self.state.screen.live_quality == "saver" and self._quality() == "auto"
@@ -8892,6 +8977,11 @@ class LiveWindow(QWidget):
         self.msg.show()
         self.retry.show()
         self._status("")
+
+    def hideEvent(self, e):
+        super().hideEvent(e)
+        self._keyhook.on = False
+        self._keyhook.stop()
 
     def closeEvent(self, e):
         self.proc = None
@@ -9575,7 +9665,7 @@ class Panel(QWidget):
         self.kb_help.setStyleSheet(f"QWidget#kbhelp{{background:{Theme.css(T.surface1)};border-radius:8px}}")
         hl = QVBoxLayout(self.kb_help); hl.setContentsMargins(10, 8, 10, 8); hl.setSpacing(6)
         hl.addWidget(label("Пока открыта панель, клавиатура управляет ТВ", 11, T.fg, QFont.Weight.DemiBold, wrap=True))
-        hl.addWidget(label("Стрелки или W A S D — навигация · Enter — OK · Backspace — назад · H — домой · "
+        hl.addWidget(label("Стрелки или W A S D — навигация · Enter или E — OK · Backspace или Q — назад · H — домой · "
                            "Пробел — пауза · + / − — громкость · M — без звука · < > — перемотка · "
                            "цифровой блок 8 2 4 6 5 — тоже стрелки и OK.", 10.5, T.fg_a(0.75), wrap=True))
         hl.addWidget(label("Чтобы печатать в другой программе, нажмите Esc: панель закроется и клавиатура вернётся. Или выберите, как захватывать:", 10.5, T.fg_a(0.75), wrap=True))
@@ -9873,6 +9963,8 @@ class Panel(QWidget):
         # modes: Arrows (the pad) · Touchpad · Numbers · Media
         self.modes = R.ModeStack(state, pad)
         rl.addWidget(self.modes)              # keyboard keys: in each button's tooltip
+        self.kb_switch = KeyboardRow(self._kb_capture(), lambda on: self._set_kb_mode("all" if on else "off"))
+        rl.addWidget(self.kb_switch)
         self.b_vol, rl = block()              # the whole volume block moves / hides as one
         # TV volume: the level the TV reports, as a slider; TVs that don't report one keep the keys
         self.r_vol = VolumeRow(state)
@@ -10082,6 +10174,7 @@ class Panel(QWidget):
               0xBC: Qt.Key.Key_Comma, 0xBE: Qt.Key.Key_Period,
               # WASD and the letter keys (the same codes on the Russian layout)
               0x57: Qt.Key.Key_W, 0x41: Qt.Key.Key_A, 0x53: Qt.Key.Key_S, 0x44: Qt.Key.Key_D,
+              0x45: Qt.Key.Key_E, 0x51: Qt.Key.Key_Q,
               0x48: Qt.Key.Key_H, 0x4D: Qt.Key.Key_M, 0x50: Qt.Key.Key_P,
               0x2E: Qt.Key.Key_Delete,
               # the numpad (NumLock on): 8 2 4 6 arrows, 5 OK, 0 back, 3 home
@@ -10193,6 +10286,8 @@ class Panel(QWidget):
         if mode is True or mode is False:            # older callers
             mode = "all" if mode else "off"
         capture = mode != "off"
+        self.kb_switch.set_on(capture)
+        on = on and not self.kb_switch.isVisibleTo(self)     # the switch says it; the strip only where it isn't
         text = self._KB_TEXT[mode]
         if getattr(self, "_kb_hint_until", 0) > time.time():
             text = None                              # a "that key does nothing" hint is showing
@@ -10229,8 +10324,11 @@ class Panel(QWidget):
             self._kb_help(True)
             return
         self._kb_hint_until = now + 3.5
-        self.kb_strip.setText(tr("«%s» не управляет ТВ · F1 — справка") % P.key_name(vk))
-        QTimer.singleShot(3600, lambda: (setattr(self, "_kb_hint_until", 0), self._update_keyhook()))
+        note = tr("«%s» не управляет ТВ · F1 — справка") % P.key_name(vk)
+        self.kb_strip.setText(note)
+        self.kb_switch.say(note)
+        QTimer.singleShot(3600, lambda: (setattr(self, "_kb_hint_until", 0), self.kb_switch.say(),
+                                         self._update_keyhook()))
 
     def _kb_help(self, show: bool):
         box = getattr(self, "kb_help", None)

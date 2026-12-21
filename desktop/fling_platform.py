@@ -1448,10 +1448,10 @@ class RemoteKeyHook:
     VK_RETURN, VK_BACK, VK_SPACE, VK_HOME, VK_ESCAPE = 0x0D, 0x08, 0x20, 0x24, 0x1B
     VK_OEM_PLUS, VK_OEM_MINUS, VK_ADD, VK_SUBTRACT = 0xBB, 0xBD, 0x6B, 0x6D
     VK_OEM_COMMA, VK_OEM_PERIOD = 0xBC, 0xBE
-    # the letter keys of the remote: W A S D (arrows), H (home), M (mute), P (play/pause). Virtual-key
+    # the letter keys of the remote: W A S D (arrows), E (OK), Q (back), H (home), M (mute), P (play/pause). Virtual-key
     # codes are the key's place, so the Russian layout (Ц Ф Ы В) gives the same ones. Without the hook
     # they only work while the panel has the focus.
-    VK_LETTERS = {0x57, 0x41, 0x53, 0x44, 0x48, 0x4D, 0x50}
+    VK_LETTERS = {0x57, 0x41, 0x53, 0x44, 0x45, 0x51, 0x48, 0x4D, 0x50}
     KEYS = {VK_LEFT, VK_UP, VK_RIGHT, VK_DOWN, VK_RETURN, VK_BACK, VK_SPACE, VK_HOME,
             VK_ESCAPE, VK_OEM_PLUS, VK_OEM_MINUS, VK_ADD, VK_SUBTRACT,
             VK_OEM_COMMA, VK_OEM_PERIOD} | VK_LETTERS
@@ -1573,6 +1573,24 @@ class RemoteKeyHook:
         print("remote keys: hook off", flush=True)
         self._tid = None
         self._down.clear()
+
+
+class LiveKeyHook(RemoteKeyHook):
+    """The same keys while LIVE is in front: its window or scrcpy's picture (another process, so the
+    keys never reach Qt). `windows`: their handles, `on`: the switch; both set from the Qt thread."""
+    windows: frozenset = frozenset()
+    on = False
+
+    @property
+    def active(self) -> bool:
+        if not self.on or not IS_WIN:
+            return False
+        import ctypes
+        return int(ctypes.windll.user32.GetForegroundWindow() or 0) in self.windows
+
+    @active.setter
+    def active(self, v):
+        self.on = bool(v)
 
 
 class MouseEdgeRelease:

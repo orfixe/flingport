@@ -140,7 +140,7 @@ def child(lang: str, theme: str, out: str):
         "rects": {
             "win_remote": rect(panel, panel), "win_side": rect(panel, panel.side),
             "tabs": rect(panel, tabs), "side": rect(panel, panel.corner.side), "menu": rect(panel, panel.corner.menu),
-            "keys": rect(panel, panel.kb_row), "now": rect(panel, panel.b_tv), "power": rect(panel, panel.r_power),
+            "keys": rect(panel, panel.kb_switch), "now": rect(panel, panel.b_tv), "power": rect(panel, panel.r_power),
             "pad": rect(panel, panel.b_modes), "vol": rect(panel, panel.b_vol), "apps": rect(panel, panel.grid_box),
             "agent": rect(panel, agent.parentWidget() if agent else None), "kb": rect(panel, panel.b_kb),
             "remote": rect(panel, panel.b_tv, panel.b_modes, panel.b_vol),
