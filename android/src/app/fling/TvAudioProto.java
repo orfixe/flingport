@@ -194,28 +194,63 @@ final class TvAudioProto {
         return null;
     }
 
-    /** {manufacturer, friendlyName, the RenderingControl control URL, modelName} from a device description
-     *  fetched from `location`; null when it has no RenderingControl. */
+    /** {manufacturer, friendlyName, the RenderingControl control URL, modelName, the URL of that service's
+     *  own description ("" none)} from a device description fetched from `location`; null when it has no
+     *  RenderingControl. */
     static String[] renderer(String xml, String location) {
         if (xml == null) return null;
         Matcher m = Pattern.compile("<service>(.*?)</service>", Pattern.DOTALL).matcher(xml);
-        String ctl = null;
+        String ctl = null, scpd = "";
         while (m.find()) {
             String s = m.group(1);
             if (!WebOsProto.xml(s, "serviceType").contains(":service:RenderingControl:")) continue;
             ctl = WebOsProto.xml(s, "controlURL");
+            scpd = WebOsProto.xml(s, "SCPDURL");
             break;
         }
         if (ctl == null || ctl.isEmpty()) return null;
         try {
             String base = WebOsProto.xml(xml, "URLBase");
-            URL u = new URL(new URL(base.startsWith("http://") ? base : location), ctl);
+            URL from = new URL(base.startsWith("http://") ? base : location), u = new URL(from, ctl);
             if (!"http".equals(u.getProtocol())) return null;
             return new String[]{WebOsProto.xml(xml, "manufacturer"), WebOsProto.xml(xml, "friendlyName"), u.toString(),
-                    WebOsProto.xml(xml, "modelName")};
+                    WebOsProto.xml(xml, "modelName"), scpd.isEmpty() ? "" : new URL(from, scpd).toString()};
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /** {min, max} of the renderer's own volume scale, from its RenderingControl description; 0–100 when it
+     *  doesn't say (a TV with 0–50 took "80" as its loudest, or refused it). */
+    static int[] range(String scpd) {
+        Matcher m = Pattern.compile("<stateVariable\\b[^>]*>(.*?)</stateVariable>", Pattern.DOTALL).matcher(scpd == null ? "" : scpd);
+        while (m.find()) {
+            String v = m.group(1);
+            if (!WebOsProto.xml(v, "name").equals("Volume")) continue;
+            String lo = WebOsProto.xml(v, "minimum").trim(), hi = WebOsProto.xml(v, "maximum").trim();
+            if (!lo.matches("\\d{1,5}")) lo = "0";
+            if (hi.matches("\\d{1,5}") && Integer.parseInt(hi) > Integer.parseInt(lo)) return new int[]{Integer.parseInt(lo), Integer.parseInt(hi)};
+        }
+        return new int[]{0, 100};
+    }
+
+    /** The level on the renderer's own scale from a GetVolume answer, -1 none. */
+    static int rawVolume(String xml) {
+        String v = WebOsProto.xml(xml, "CurrentVolume").trim();
+        return v.matches("\\d{1,5}") ? Integer.parseInt(v) : -1;
+    }
+
+    static String[] setRawVolume(int raw) {
+        return NetTvProto.soap(NetTvProto.UPNP_RC, "SetVolume", "InstanceID", "0", "Channel", "Master", "DesiredVolume", String.valueOf(raw));
+    }
+
+    /** A level of the scale min…max as 0–100 (-1 stays) and back. */
+    static int to100(int raw, int min, int max) {
+        return raw < 0 ? -1 : (int) Math.round((Math.min(max, Math.max(min, raw)) - min) * 100.0 / (max - min));
+    }
+
+    static int from100(int level, int min, int max) {
+        return min + (int) Math.round(Math.max(0, Math.min(100, level)) * (max - min) / 100.0);
     }
 
     static String[] getMute() { return NetTvProto.soap(NetTvProto.UPNP_RC, "GetMute", "InstanceID", "0", "Channel", "Master"); }
@@ -249,5 +284,13 @@ final class TvAudioProto {
     static int stepped(int level, int code) {
         if (level < 0) return -1;
         return Math.max(0, Math.min(100, level + (code == VOL_UP ? 1 : code == VOL_DOWN ? -1 : 0)));
+    }
+
+    /** The same where the TV's own scale is min…max: one step of that scale. On a scale shorter than
+     *  0–100 one hundredth can round back to where it was, and the key would do nothing. */
+    static int stepped(int level, int code, int min, int max) {
+        int to = stepped(level, code), was = from100(level, min, max);
+        if (to < 0 || to == level || from100(to, min, max) != was) return to;
+        return to100(Math.max(min, Math.min(max, was + (code == VOL_UP ? 1 : -1))), min, max);
     }
 }
