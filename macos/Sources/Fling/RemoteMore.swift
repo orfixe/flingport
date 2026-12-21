@@ -24,20 +24,21 @@ struct RemoteMoreMenu: View {
                     Divider()
                     Button(tr("Stop the scene: ") + running) { extras.stopScene() }
                 }
-                Divider()
-                Button(tr("New scene…")) { SceneEditorWindow.open(extras, scene: nil) }
-                Menu(tr("Ready-made scenes")) {
-                    ForEach(extras.readyMadeScenes) { sc in
-                        Button(tr(sc.name)) { SceneEditorWindow.open(extras, scene: nil, template: sc) }
-                    }
-                }
+                // port: one list, as on the PC — menus inside menus covered one another and the panel
                 if !extras.scenes.isEmpty {
-                    Menu(tr("Edit")) {
+                    Section(tr("Edit")) {
                         ForEach(extras.scenes) { sc in
-                            Button(sc.name) { SceneEditorWindow.open(extras, scene: sc) }
+                            Button(sc.name + "…") { SceneEditorWindow.open(extras, scene: sc) }
                         }
                     }
                 }
+                Section(tr("Ready-made scenes")) {
+                    ForEach(extras.readyMadeScenes) { sc in
+                        Button(tr(sc.name) + "…") { SceneEditorWindow.open(extras, scene: nil, template: sc) }
+                    }
+                }
+                Divider()
+                Button(tr("New scene…")) { SceneEditorWindow.open(extras, scene: nil) }
             }
             Menu(sleepTitle) {
                 ForEach(SleepTimerMath.choices, id: \.self) { m in
@@ -125,22 +126,19 @@ enum RemoteStatusMenu {
             scenes.addItem(.separator())
             scenes.addItem(item(tr("Stop the scene: ") + running) { extras.stopScene() })
         }
+        // one list, as in the panel: no menus inside this one
+        if !extras.scenes.isEmpty {
+            scenes.addItem(.separator())
+            scenes.addItem(.sectionHeader(title: tr("Edit")))
+            for sc in extras.scenes { scenes.addItem(item(sc.name + "…") { SceneEditorWindow.open(extras, scene: sc) }) }
+        }
+        scenes.addItem(.separator())
+        scenes.addItem(.sectionHeader(title: tr("Ready-made scenes")))
+        for sc in extras.readyMadeScenes {
+            scenes.addItem(item(tr(sc.name) + "…") { SceneEditorWindow.open(extras, scene: nil, template: sc) })
+        }
         scenes.addItem(.separator())
         scenes.addItem(item(tr("New scene…")) { SceneEditorWindow.open(extras, scene: nil) })
-        let ready = NSMenu()
-        for sc in extras.readyMadeScenes {
-            ready.addItem(item(tr(sc.name)) { SceneEditorWindow.open(extras, scene: nil, template: sc) })
-        }
-        let readyItem = NSMenuItem(title: tr("Ready-made scenes"), action: nil, keyEquivalent: "")
-        readyItem.submenu = ready
-        scenes.addItem(readyItem)
-        if !extras.scenes.isEmpty {
-            let edit = NSMenu()
-            for sc in extras.scenes { edit.addItem(item(sc.name) { SceneEditorWindow.open(extras, scene: sc) }) }
-            let editItem = NSMenuItem(title: tr("Edit"), action: nil, keyEquivalent: "")
-            editItem.submenu = edit
-            scenes.addItem(editItem)
-        }
         let scenesItem = NSMenuItem(title: tr("Scenes"), action: nil, keyEquivalent: "")
         scenesItem.submenu = scenes
 
