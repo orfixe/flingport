@@ -1881,6 +1881,7 @@ def _text_key(text, tip, on, w=None, h=26):
     b.setToolTip(tip or "")
     b.setFont(F.font(11))
     b.setFixedHeight(h)
+    b.setProperty("baseH", h)          # grows with the round keys beside it (Panel.apply_layout)
     if w:
         b.setFixedWidth(w)
     b.clicked.connect(on)
@@ -2186,36 +2187,40 @@ class ModeStack(QWidget):
 
     def _num_page(self, key):
         w = QWidget()
-        row = QHBoxLayout(w); row.setContentsMargins(12, 8, 12, 4); row.setSpacing(14)
-        g = QGridLayout(); g.setSpacing(5)
+        # one grid, so the word keys stand level with the digits at every key size: digits, channels, words
+        g = QGridLayout(w); g.setContentsMargins(12, 8, 12, 4); g.setSpacing(8)
+        mid = Qt.AlignmentFlag.AlignCenter
         for i, d in enumerate("123456789"):
-            g.addWidget(F.KeyButton(text=d, size=30, on=key(d)), i // 3, i % 3)
+            g.addWidget(F.KeyButton(text=d, size=30, on=key(d)), 1 + i // 3, 1 + i % 3, mid)
         back = F.KeyButton("back", size=30, on=key("back")); back.setToolTip("Назад")
         ok = F.KeyButton(text="OK", size=30, accented=True, on=key("ok")); ok.setToolTip("OK")
-        g.addWidget(back, 3, 0); g.addWidget(F.KeyButton(text="0", size=30, on=key("0")), 3, 1); g.addWidget(ok, 3, 2)
-        row.addStretch(1)
-        row.addLayout(g)
+        g.addWidget(back, 4, 1, mid); g.addWidget(F.KeyButton(text="0", size=30, on=key("0")), 4, 2, mid)
+        g.addWidget(ok, 4, 3, mid)
         ch = QVBoxLayout(); ch.setSpacing(5)
         up = F.KeyButton("up", size=30, on=key("ch_up"), repeat=True); up.setToolTip("Канал +")
         dn = F.KeyButton("down", size=30, on=key("ch_down"), repeat=True); dn.setToolTip("Канал −")
         lab = F.label("CH", 10, F.T.fg_a(0.5), QFont.Weight.Bold)
         lab.setAlignment(Qt.AlignmentFlag.AlignCenter)
         ch.addStretch(1); ch.addWidget(up); ch.addWidget(lab); ch.addWidget(dn); ch.addStretch(1)
-        row.addLayout(ch)
-        fn = QVBoxLayout(); fn.setSpacing(5)
-        for title, tip, name in (("Источник", "Источник сигнала (HDMI, антенна…)", "input"),
-                                 ("Телегид", "Телепрограмма", "guide"),
-                                 ("Инфо", "Сведения о передаче", "info"),
-                                 ("Настройки", "Настройки", "settings")):
-            fn.addWidget(_text_key(title, tip, key(name), w=96, h=30))
-        row.addLayout(fn)
-        row.addStretch(1)
+        g.addLayout(ch, 1, 5, 4, 1)
+        for i, (title, tip, name) in enumerate((("Источник", "Источник сигнала (HDMI, антенна…)", "input"),
+                                                ("Телегид", "Телепрограмма", "guide"),
+                                                ("Инфо", "Сведения о передаче", "info"),
+                                                ("Настройки", "Настройки", "settings"))):
+            g.addWidget(_text_key(title, tip, key(name), w=96, h=30), 1 + i, 7, mid)
+        for c in (0, 8):                      # in the middle of the page, the keys 8 px apart
+            g.setColumnStretch(c, 1)
+        for c in (4, 6):                      # the three groups a little apart
+            g.setColumnMinimumWidth(c, 8)
+        for r in (0, 5):
+            g.setRowStretch(r, 1)
         return w
 
     def _media_page(self, key):
         s = self.s
         w = QWidget()
         v = QVBoxLayout(w); v.setContentsMargins(12, 10, 12, 4); v.setSpacing(10)
+        v.addStretch(1)                       # in the middle of the page, like the digits
         r1 = QHBoxLayout(); r1.setSpacing(10)
         play = lambda: s.toggle_play() if s.panel == "casting" else controller(s).key(K["play_pause"])
         r1.addStretch(1)
