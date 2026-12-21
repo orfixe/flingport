@@ -27,6 +27,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - When GitHub's API refuses (its hourly limit), scrcpy's download falls back to the release page.
 - README: the extension has no remote or wheel arrows since 0.13.2 (the Russian table still promised them); the Mac installer's description; the Homebrew command.
 - The tests badge counts the Linux install job, and the PC count is written when tests fail; tests also run on dev/** branches.
+- Android, the TV as the phone's speaker: stopped while it was still connecting, the phone's volume no longer stays at zero.
+- Android: editing the remote no longer writes over a change made in Settings → Panel layout meanwhile.
+- macOS, Wi-Fi for guests: after an update that changes the module's files the installed copy is replaced by the new one (every request was refused and the widget said the Mac has no saved networks); a network named like `constructor` is no longer always "hidden".
+- macOS, remote access: a port whose listener failed is opened again at the next check, and one that is not listening is shown as an error.
+- Notices: the FFmpeg build the Tools window downloads, the Rust crates in `fling-guard.exe`, and the Wi-Fi module.
 - Tests: two tests of the first run and of dragging widgets passed only on a Russian system and failed on GitHub's English one.
 
 ## [0.13.4] - 2026-12-21

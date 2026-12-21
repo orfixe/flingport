@@ -20,7 +20,7 @@ Module.register("MMM-FlingportWiFi", {
 	start () {
 		this.networks = null;          // null: not read yet
 		this.chosen = null;
-		this.hidden = {};              // ssid → true, kept in the store (names only)
+		this.hidden = Object.create(null);              // ssid → true, kept in the store (names only)
 		this.card = null;              // the last wifi.card answer
 		this.busy = false;
 		this.error = "";
@@ -28,7 +28,7 @@ Module.register("MMM-FlingportWiFi", {
 		if (typeof globalThis.__flingportCall !== "function") return;
 		Promise.all([this.store("get", { key: "chosen" }), this.store("get", { key: "hidden" })]).then(([c, h]) => {
 			if (typeof c === "string") this.chosen = c;
-			if (h && typeof h === "object") this.hidden = h;
+			if (h && typeof h === "object") this.hidden = Object.assign(Object.create(null), h);   // a network named "constructor" is not hidden
 		}).catch(() => {}).finally(() => this.load());
 	},
 
