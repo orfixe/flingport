@@ -5672,7 +5672,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         steps.add(new Tour.Step(blocks.get("modes"), L.t("Кнопки · Тачпад · Мышь"),
                 L.t("Тачпад: свайп — стрелки, касание — OK. Мышь: курсор на ТВ, нужна отладка.")));
         if (analogBuilt) steps.add(new Tour.Step(blocks.get("pad"), L.t("Аналоговый пульт"),
-                L.t("Нажмите у края круга или ведите палец: стрелка в ту сторону, чем дальше — тем чаще. В центре касание — OK, удержание — «Назад». Кнопки возвращаются в Настройках.")));
+                L.t("Край круга — стрелки, центр — OK, удержание — «Назад». Кнопки возвращаются в Настройках → «Дополнительно».")));
         steps.add(new Tour.Step(blocks.get("volume"), L.t("Громкость"),
                 L.t("Кнопки громкости телефона тоже работают.")));
         steps.add(new Tour.Step(blocks.get("type"), L.t("Ввод текста"),
