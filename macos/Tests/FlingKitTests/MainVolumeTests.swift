@@ -192,6 +192,32 @@ import Testing
         #expect(await until { tv.sets.last == 20 })
     }
 
+    /// A TV behind the box that counts its volume to 20: each key moves it by one of its own steps.
+    @Test func aShortScaleBehindTheBoxMovesByOneOfItsSteps() async throws {
+        let s = try make(TV(nil), paired: false)
+        var r = DLNARenderer(name: "Demo Living Room", maker: "Samsung", model: "", avt: "", avtService: "")
+        r.rc = "http://192.0.2.20:9197/rc"; r.rcService = NetTVProto.upnpRC; r.volumeMax = 20
+        let renderer = r
+        let raw = Locked(10)
+        s.behindBox = BehindBoxVolume(send: { req in
+            let body = req.body ?? ""
+            if let at = body.range(of: "<DesiredVolume>"), let v = Int(body[at.upperBound...].prefix { $0.isNumber }) { raw.mutate { $0 = v } }
+            return "<CurrentVolume>\(raw.get())</CurrentVolume><CurrentMute>0</CurrentMute>"
+        }, findRenderer: { _ in renderer }, webosKeys: { [:] }, samsungKeys: NoKeys(), stepGap: .zero)
+        s.gotCECVolume(host: box.ip, cec)
+        #expect(await until { s.mainVolume == .level(50) })
+        let c = try #require(s.behindBoxFound.tv)
+        #expect(s.behindBox.step(c) == 5)
+        await s.pressTVKeyUnpaired(ATVKeyCode.volumeUp)
+        #expect(await until { raw.get() == 11 }, "one step up, not a press that rounds to nothing")
+        #expect(await until { s.mainVolume == .level(55) })
+        await s.pressTVKeyUnpaired(ATVKeyCode.volumeDown)
+        await s.pressTVKeyUnpaired(ATVKeyCode.volumeDown)
+        #expect(await until { raw.get() == 9 })
+        await s.behindBox.key(c, ATVKeyCode.volumeUp)
+        #expect(await until { raw.get() == 10 })
+    }
+
     /// The Samsung itself is chosen, no box: its level is shown and set in percent.
     @Test func aChosenSamsungShowsAndTakesItsLevel() async throws {
         let tv = TV(30)

@@ -140,7 +140,5 @@ always an Android TV, even when it also speaks DLNA or DIAL.
 2. **Casting and ADB under such a VPN** likewise: both are other programs with their own sockets.
 3. **Widgets:** a key for a Samsung, LG or Roku counts as sent before the TV answers; the widget
    waits 5 s, the volume up to 12 s.
-4. **A TV behind a box with a volume scale that isn't 0–100** is stepped in percent; on a short
-   scale a step may round to nothing.
-5. **Philips sets with Android TV** (HTTPS on 1926 with its own pairing) are driven only as
+4. **Philips sets with Android TV** (HTTPS on 1926 with its own pairing) are driven only as
    Android TVs.
