@@ -150,7 +150,10 @@ struct VolumeRow: View {
     @ObservedObject var state: AppState
 
     @ViewBuilder var body: some View {
-        if state.castVolumeWaiting { VolumeWaitRow().padding(.vertical, 3) } else { slider }   // port: no number before the TV's
+        // port: the TV behind the box or the device's own level when known, not the Cast volume over it
+        if state.audioChain.waiting || !state.mainIsCast { VolumeChainView(state: state) }
+        else if state.castVolumeWaiting { VolumeWaitRow().padding(.vertical, 3) }   // no number before the TV's
+        else { slider }
     }
 
     private var slider: some View {
@@ -165,10 +168,10 @@ struct VolumeRow: View {
                 set: { state.setVolume(Int($0.rounded())) }
             ))
 
-            Text(tr("\(state.volume)"))
+            Text(verbatim: "\(state.volume)%")
                 .font(.system(size: 10.5).monospacedDigit())
                 .foregroundStyle(.tertiary)
-                .frame(width: 20, alignment: .trailing)
+                .frame(width: 32, alignment: .trailing)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 3)

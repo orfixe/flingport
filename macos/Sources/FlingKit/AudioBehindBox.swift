@@ -207,6 +207,14 @@ public final class BehindBoxVolume {
     private var busy: Set<String> = []
     private var readAt: [String: Date] = [:]
     private var lg: WebOSSession?
+    /// Asked and no level came (this long at most): its keys, not "…".
+    private var silent: Set<String> = []
+    private var firstAnswer: [String: Task<Void, Never>] = [:]
+    private var misses: [String: Int] = [:]
+    var answerWait: Duration = .seconds(6)
+    /// The LG's socket closes when nobody asked for a while (the panel's block asks every 8 s).
+    private var lgIdle: Task<Void, Never>?
+    var lgIdleAfter: Duration = .seconds(20)
     /// RenderingControl refused SetVolume here (this session).
     private var upnpSetFails: Set<String> = []
     /// A Samsung's SetVolume was tried once with the level it has (nothing changes).
@@ -239,6 +247,16 @@ public final class BehindBoxVolume {
         }
     }
 
+    /// Its level was never read and may still come.
+    public func unread(_ c: BehindBox.Candidate) -> Bool {
+        c.way != .roku && levels[c.host] == nil && !silent.contains(c.host)
+    }
+
+    private func noLevel(_ host: String) {
+        guard levels[host] == nil, silent.insert(host).inserted else { return }
+        onChange?()
+    }
+
     /// A Samsung that could be allowed to take its volume keys (no token yet).
     public func canPair(_ c: BehindBox.Candidate) -> Bool { c.way == .samsung && !samsungKeys.hasToken(c.keyID) }
 
@@ -260,6 +278,14 @@ public final class BehindBoxVolume {
         if !force, let at = readAt[c.host], Date().timeIntervalSince(at) < 4 { return }
         guard !busy.contains(c.host) else { return }
         readAt[c.host] = Date()
+        if unread(c), firstAnswer[c.host] == nil {
+            let host = c.host, limit = answerWait
+            firstAnswer[host] = Task { [weak self] in
+                try? await Task.sleep(for: limit)
+                self?.firstAnswer[host] = nil
+                self?.noLevel(host)
+            }
+        }
         var got: TVVolume?
         switch c.way {
         case .samsung, .viera, .upnp:
@@ -286,6 +312,15 @@ public final class BehindBoxVolume {
             return
         }
         guard wanted[c.host] == nil, !busy.contains(c.host) else { return }   // not over a level asked since
+        if got == nil {                               // one lost answer: the last level stays
+            misses[c.host, default: 0] += 1
+            if levels[c.host] != nil, misses[c.host, default: 0] < 2 { return }
+            if levels[c.host] != nil { levels[c.host] = nil; onChange?() }
+            noLevel(c.host)
+            return
+        }
+        misses[c.host] = 0
+        silent.remove(c.host)
         if levels[c.host] != got { levels[c.host] = got; onChange?() }
     }
 
@@ -405,6 +440,8 @@ public final class BehindBoxVolume {
 
     /// Nothing behind a box is shown any more: the LG's socket closes.
     public func leave() {
+        lgIdle?.cancel()
+        lgIdle = nil
         lg?.close()
         lg = nil
     }
@@ -439,6 +476,12 @@ public final class BehindBoxVolume {
     /// The LG's own socket (not the panel's), with the key Flingport already has.
     @discardableResult
     private func session(_ c: BehindBox.Candidate) -> WebOSSession {
+        lgIdle?.cancel()
+        let idle = lgIdleAfter
+        lgIdle = Task { [weak self] in
+            try? await Task.sleep(for: idle)
+            if !Task.isCancelled { self?.leave() }
+        }
         if let lg, lg.host == c.host, lg.state != .off, lg.state != .error, lg.state != .denied { return lg }
         lg?.close()
         let keys = self.keys
@@ -447,6 +490,7 @@ public final class BehindBoxVolume {
         s.onVolume = { [weak self] v, m in
             guard let self else { return }
             let t = TVVolume(level: v, max: 100, muted: m)
+            self.silent.remove(host)
             if self.levels[host] != t { self.levels[host] = t; self.onChange?() }
         }
         s.connect(host: c.host, keyID: c.keyID)

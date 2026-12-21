@@ -44,22 +44,26 @@ final class PanelTouchBar: NSObject, NSTouchBarDelegate {
     /// A new bar when what it shows changes; else only the sliders move.
     func refresh() {
         let m = Self.mode(panel: state.panel, paired: state.tvPaired, hasTV: state.selectedDevice != nil)
-        let slider = state.tvVolume != nil && !state.audioChain.waiting    // port: the keys until the level is known
-        if m != mode || (m == .remote && slider != volumeSlider) {
+        let v = state.mainVolume
+        let slider = v != .keys                            // port: the main volume, as the panel's
+        if m != mode || slider != volumeSlider {
             mode = m
             volumeSlider = slider
             install(make())
             return
         }
-        if let v = volume, let tv = state.tvVolume, tv.max > 0, !v.slider.isHighlighted {
-            v.slider.doubleValue = Double(tv.level) / Double(tv.max) * 100
-        } else if let v = volume, m == .casting, !v.slider.isHighlighted {
-            v.slider.doubleValue = Double(state.volume)
-        }
+        if let item = volume, !item.slider.isHighlighted { show(v, in: item) }
         if let t = time, let d = state.status.duration, d > 0, !t.slider.isHighlighted {
             t.slider.maxValue = d
             t.slider.doubleValue = state.status.elapsed ?? 0
         }
+    }
+
+    /// "…" and nothing to drag until the level is known.
+    private func show(_ v: MainVolume, in item: NSSliderTouchBarItem) {
+        item.slider.isEnabled = v.percent != nil
+        item.label = v == .waiting ? "…" : tr("Volume")
+        item.slider.doubleValue = Double(v.percent ?? 0)
     }
 
     // MARK: the bar
@@ -76,11 +80,11 @@ final class PanelTouchBar: NSObject, NSTouchBarDelegate {
 
     /// The items for the current mode (Mode as the panel shows it).
     var identifiers: [NSTouchBarItem.Identifier] {
+        let vol: [NSTouchBarItem.Identifier] = volumeSlider == true ? [ID.volume] : [ID.volDown, ID.volUp]
         switch mode ?? .noTV {
         case .remote:
-            let vol: [NSTouchBarItem.Identifier] = volumeSlider == true ? [ID.volume] : [ID.volDown, ID.volUp]
             return [ID.back, ID.home, ID.play, .fixedSpaceSmall] + vol + [ID.mute, .flexibleSpace, ID.power]
-        case .casting: return [ID.rewind, ID.play, ID.forward, .fixedSpaceSmall, ID.time, ID.castVolume]
+        case .casting: return [ID.rewind, ID.play, ID.forward, .fixedSpaceSmall, ID.time] + (volumeSlider == true ? [ID.castVolume] : vol)
         case .unpaired, .noTV: return [ID.pair]
         }
     }
@@ -109,8 +113,8 @@ final class PanelTouchBar: NSObject, NSTouchBarDelegate {
             (item.view as? NSButton)?.bezelColor = NSColor.systemRed.withAlphaComponent(0.55)
             return item
         case ID.volume:
-            let item = slider(id, tr("Volume"), max: 100) { v in s.setTVVolume(Int(v / 100 * Double(s.tvVolume?.max ?? 100))) }
-            if let tv = s.tvVolume, tv.max > 0 { item.slider.doubleValue = Double(tv.level) / Double(tv.max) * 100 }
+            let item = slider(id, tr("Volume"), max: 100) { v in Task { await s.setMainVolume(Int(v)) } }
+            show(s.mainVolume, in: item)
             volume = item
             return item
         case ID.rewind:
@@ -135,8 +139,8 @@ final class PanelTouchBar: NSObject, NSTouchBarDelegate {
             pop.collapsedRepresentationImage = NSImage(systemSymbolName: "speaker.wave.2", accessibilityDescription: tr("Volume"))
             pop.customizationLabel = tr("Volume")
             let inner = NSTouchBar()
-            let item = slider(ID.volume, tr("Volume"), max: 100) { v in s.setVolume(Int(v)) }
-            item.slider.doubleValue = Double(s.volume)
+            let item = slider(ID.volume, tr("Volume"), max: 100) { v in Task { await s.setMainVolume(Int(v)) } }
+            show(s.mainVolume, in: item)
             volume = item
             inner.defaultItemIdentifiers = [ID.volume]
             inner.templateItems = [item]

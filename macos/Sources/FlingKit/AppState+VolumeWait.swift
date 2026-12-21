@@ -19,10 +19,11 @@ extension AppState {
         waitForCastVolume()
     }
 
-    /// Only for a box that will be asked over ADB: with none, its level is all there is.
-    func waitForLevel() {
+    /// Only for a box that will be asked over ADB: with none, its level is all there is. Without
+    /// the remote the Cast level is the box's own as well.
+    public func waitForLevel() {
         guard let ip = selectedDevice?.ip, !isSamsungSelected, !isNetTVSelected,
-              reportedTVVolume != nil, cecVolume == nil, cecAnswers(ip) else { return }
+              reportedTVVolume != nil || !tvPaired, cecVolume == nil, cecAnswers(ip) else { return }
         levelWaitTask?.cancel()
         levelWaitFor = ip
         let limit = volumeWait

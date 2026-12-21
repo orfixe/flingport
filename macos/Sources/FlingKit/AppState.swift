@@ -49,7 +49,7 @@ public final class AppState: ObservableObject {
     /// Opening it brings the remote session up, so the TV can say a field opened before any key.
     @Published public var panelIsOpen = false {
         didSet {
-            if panelIsOpen, !oldValue { waitForVolumes() }
+            if panelIsOpen, !oldValue { waitForVolumes(); readMainVolume() }
             guard panelIsOpen, !oldValue, tvPaired, usesATVSession else { return }
             Task { await connectTV() }
         }
@@ -83,6 +83,8 @@ public final class AppState: ObservableObject {
     var castWaitTask: Task<Void, Never>?
     var castVolumes: [String: Int] = [:]
     var volumeWait: Duration = .seconds(6)
+    /// Counts the levels asked of the main volume (AppState+MainVolume): the newest one goes.
+    var mainVolumeAsk = 0
     /// Development only: the volume chain the README pictures show (ShotHarness). nil in the app.
     @Published public var shotAudioChain: AudioChain?
     /// Port: the TV / receiver behind a box over its own network remote (AudioBehindBox.swift).
@@ -701,13 +703,18 @@ public final class AppState: ObservableObject {
     }
 
     /// False when the key certainly didn't reach the TV (Android TV remote only).
+    /// Port: a volume key goes to the TV behind the box when that one is the main volume; `own`: to
+    /// the chosen device itself.
     @discardableResult
-    public func pressTVKey(_ code: Int32) async -> Bool {
+    public func pressTVKey(_ code: Int32, own: Bool = false) async -> Bool {
+        if !own, Self.volumeKeys.contains(code), mainIsBehindBox { await stepBehindBox(code); return true }
         if PowerKey.toggles(code) { return await pressPowerKey() }     // port: guarded, never twice
         if isSamsungSelected { samsungKey(code); return true }
         if isNetTVSelected { netTV?.key(code); return true }
         return await sendATV { atv, host in try await atv.pressKey(code, host: host) } == nil
     }
+
+    static let volumeKeys: Set<Int32> = [ATVKeyCode.volumeUp, ATVKeyCode.volumeDown, ATVKeyCode.volumeMute]
 
     /// Port: an arrow held with the mouse. The key goes at once; still held 350 ms later, an
     /// Android TV gets the real key down (it repeats the key itself) and the key up on release,
@@ -831,6 +838,7 @@ public final class AppState: ObservableObject {
         guard host == selectedDevice?.ip, !isSamsungSelected, !isNetTVSelected else { return }
         tvVolume = fixedVolume.shown(reportedTVVolume, host: host)
         endLevelWait()
+        readMainVolume()
     }
 
     /// Awaits the walk in flight. For tests.
@@ -961,6 +969,8 @@ public final class AppState: ObservableObject {
     /// into the void: one attempt only when the TV may still trust this Mac,
     /// otherwise say (once) what to press.
     public func pressTVKeyUnpaired(_ code: Int32) async {
+        // the TV behind the box has a remote of its own
+        if Self.volumeKeys.contains(code), mainIsBehindBox { await pressTVKey(code); return }
         // A Samsung, LG, Roku… has no pairing mark: "not paired" here is a link that is down. The
         // key brings it back, unless that would put a question on the TV's screen.
         if isSamsungSelected, let hub = samsung {
