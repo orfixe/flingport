@@ -108,12 +108,8 @@ public extension AppState {
         netTV?.forget(ip: ip)
         devices.removeAll { $0.ip == ip }
         deviceMemory?.forget(ip: ip)                    // the chosen one too: no TV may be left to choose
-        if selectedDevice?.ip == ip, let next = devices.first {
-            await select(device: next)
-        } else {
-            if selectedDevice?.ip == ip { selectedDevice = nil; refreshTVPairedState() }
-            saveDeviceMemory()
-        }
+        // the chosen one: none is chosen after it, the person picks (no other TV by itself)
+        if selectedDevice?.ip == ip { dropChoice() } else { saveDeviceMemory() }
     }
 
     // MARK: - routing (called from AppState)
