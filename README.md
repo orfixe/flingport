@@ -108,7 +108,7 @@ connect everything*. The steps are in [Connecting the TV](#connecting-the-tv).
     <td align="center" colspan="3"><img src="docs/screenshots/panel-en.png" width="684" alt="The panel with the remote and its second window"><br><sub>The remote, and a second window beside it: casting, files, widgets</sub></td>
   </tr>
   <tr>
-    <td align="center" width="33%"><img src="docs/screenshots/tv-chooser-en.png" alt="The TV chooser with TVs on Tailscale"><br><sub>TV chooser: search, cards, TVs on Tailscale</sub></td>
+    <td align="center" width="33%"><img src="docs/screenshots/tv-chooser-en.png" alt="The TV chooser with TVs on Tailscale"><br><sub>Device list: TVs, boxes and players at home and on Tailscale</sub></td>
     <td align="center" colspan="2"><img width="342" src="docs/screenshots/catalog-en.png" alt="Tools: the Catalog of official TV apps"><br><sub>Catalog: official TV apps, verified before install</sub></td>
   </tr>
   <tr>
@@ -197,7 +197,7 @@ too: ZeroTier, NetBird, WireGuard. See [docs/tailscale.md](docs/tailscale.md).
 
 ### Windows and appearance
 - On the computer the main panel holds the remote; casting, files and widgets are in a second window
-  beside it. A button in the panel's corner hides that window.
+  beside it. The *Casting* button at the top of the panel hides that window.
 - Widgets (on the computer and the Mac): quick keys, climate, “What's on”, favourites, weather, Wi-Fi for guests (on the Mac) and
   [MagicMirror²](widgets/README.md) modules.
 - On the Mac: remotes for the desktop and Notification Center — three widgets, small to large.

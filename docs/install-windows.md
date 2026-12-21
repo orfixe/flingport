@@ -121,16 +121,16 @@ Flingport in Safari → Settings → Extensions.
 | Cast a link | copy it → "Cast copied link", or right-click the link → "Cast link to TV" |
 | Pause / seek | Space, ← / → in the panel or the extension popup |
 | Install an app on the TV | Android badge in the panel → *Install APK…*, or right-click an `.apk` in Explorer → *Install on TV (Flingport)*. Needs ADB (*Connection…* → ADB) |
-| TV arrows | the arrow keys on the keyboard while the panel is open, the arrows in the panel, or scroll over the panel |
+| TV arrows | the arrow keys or W A S D while the panel is open (the switch *Control from the keyboard*), the arrows in the panel, or scroll over the panel |
 | Remote modes | under the app grid: Arrows, Mouse (click the pad: the mouse drives the TV's pointer; Alt or Esc gives it back), Numbers, Media |
 | Favourite apps, scenes, sleep timer | pin apps per TV; the **…** menu in the remote has scenes, the sleep timer and Turn on / Turn off |
 | Files, playlists, slideshows | drop files or folders on the panel, or *Send files…*: they play as a queue with shuffle / repeat; subtitles next to a video are found automatically |
-| TV screen (LIVE) | **LIVE** at the top of the panel: the TV's screen in the panel, the mouse as the TV pointer (scrcpy, needs ADB) |
+| TV screen (LIVE) | **LIVE** at the top of the panel: the TV's screen, with the remote's named keys beside it; a click presses there, the right button is Back (scrcpy, needs ADB) |
 | Apps for the TV | *Tools… → Catalog* (or `fling catalog`): install, update, open or remove VLC, Kodi, Jellyfin, Tailscale and more, from official sources |
 | Away from home | remote access over Tailscale: *Settings → Remote access* and the **Via Tailscale** group in the TV chooser — see [Remote access over Tailscale](tailscale.md) |
-| Settings, themes | the gear in the panel's corner or *Settings…* in the tray menu: 11 themes, accent colour, "As the system", remote and casting options, About |
+| Settings, themes | *Menu* at the top of the panel or *Settings…* in the tray menu: 11 themes, accent colour, "As the system", remote and casting options, About |
 | Next-video notifications | on by default (green bell); click "Notify when the video changes" to turn off (red bell) |
-| Guide, compact view | the **?** and ⤡ buttons in the panel's top-right corner. Compact view keeps the artwork and ⏪ ⏯ ⏩ ⏹ keys — labels show on hover |
+| Guide, compact view | *Menu* at the top of the panel. Compact view keeps the artwork and ⏪ ⏯ ⏩ ⏹ keys — labels show on hover |
 | Language, light / dark | the globe (RU \| EN) and the moon (Auto \| Light \| Dark) at the bottom of the panel |
 | Start with Windows | "Start at login" |
 | Commands | `fling`, `fling setup`, `fling settings`, `fling about`, `fling tools`, `fling catalog`, `fling cast-tab`, `fling clip`, `fling screenshot`, `fling install-apk app.apk`, `fling send file…`, `fling play file/folder/playlist…`, `fling slideshow folder`, `fling next` / `fling prev`, `fling scene "Name"`, `fling sleep-timer 30`, `fling tv-on` / `fling tv-off`, `fling help`, `fling quit` |

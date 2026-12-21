@@ -13387,13 +13387,16 @@ class HelpTray(QWidget):
             p.setPen(QPen(T.fg_a(0.75), 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
             p.drawPolyline([QPointF(cx - 4.5, y + 2), QPointF(cx, y - 2.5), QPointF(cx + 4.5, y + 2)])
         states = ((True, "ТВ на связи"), (False, "Не отвечает"), (None, "Не проверено"))
-        w = self.width() / len(states)
+        p.setFont(font(11))
+        wide = [27 + p.fontMetrics().horizontalAdvance(tr(text)) + 1 for _link, text in states]   # icon, gap, its words
+        gap = max(6, (self.width() - sum(wide)) / (len(states) - 1))
+        x0 = -gap
         for i, (link, text) in enumerate(states):
-            x0 = i * w
+            x0 += gap + (wide[i - 1] if i else 0)
             p.drawPixmap(QRectF(x0, 56, 22, 22), logo_pixmap(22, dpr=dpr, link=link, tray=True), QRectF(0, 0, 22 * dpr, 22 * dpr))
             p.setPen(T.fg_a(0.75))
             p.setFont(font(11))
-            p.drawText(QRectF(x0 + 28, 56, w - 30, 22), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, tr(text))
+            p.drawText(QRectF(x0 + 27, 56, wide[i] - 26, 22), Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, tr(text))
 
 
 class HelpWindow(QWidget):

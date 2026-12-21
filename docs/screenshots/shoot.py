@@ -180,6 +180,7 @@ def child(lang: str, shots: list[str]):
             card.box.addWidget(card.view)
             print("widget card", card.record["module"], w, flush=True)
         WG.Card.start = start
+    A.Panel._watch_tick = lambda self: None   # the real mouse of whoever shoots: a click elsewhere hid the panel
     panel = A.Panel(state)
     state._panel_ref = panel
     state.panel_visible = panel.isVisible
