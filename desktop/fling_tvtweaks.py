@@ -1112,7 +1112,8 @@ def _make_window_class():
             bt.addWidget(F.label("Внимание", 13, T.red, QFont.Weight.Bold))
             bt.addWidget(F.label(WARNING, 12, T.red, QFont.Weight.DemiBold, wrap=True))
             bt.addWidget(F.label(DISCLAIMER, 11.5, T.red, wrap=True))
-            bt.addWidget(F.label("Flingport только отключает приложения (pm disable-user): ничего не удаляет и не стирает данные. Отключается только то, что вы выберете.",
+            bt.addWidget(F.label("Flingport только отключает то, что вы выберете: ничего не удаляет и не стирает "
+                                 "данные.",
                                  11, T.fg_a(0.7), wrap=True))
             bl.addLayout(bt, 1)
             v.addWidget(ban)
@@ -1150,8 +1151,7 @@ def _make_window_class():
             F, T = _F, _F.T
             b = QPushButton(); b.setText(_tr(text))
             b.setFixedHeight(F.BTN_H); b.setFont(F.font(12, QFont.Weight.DemiBold))
-            b.setIcon(F.line_icon(icon, 14, QColor_white() if danger else T.fg_a(0.8)))
-            b.setIconSize(QSize(14, 14))
+            F.lead_icon(b, F.line_icon(icon, 14, QColor_white() if danger else T.fg_a(0.8)), 14)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             if danger:
                 b.setStyleSheet(f"QPushButton{{border:none;border-radius:{F.BTN_R}px;padding:0 16px;"
@@ -1302,11 +1302,10 @@ def _make_window_class():
             if self.busy:
                 return
             if not ip:
-                self._say("Телевизор не выбран — выберите его в панели Flingport.", _F.T.orange)
+                self._say("ТВ не выбран. Нажмите «Выбрать ТВ» в панели.", _F.T.orange)
                 return
             if not force and not s.adb_ok():
-                self._say("ADB к этому ТВ не подключён. Подключите его в «Подключение ТВ» → ADB и нажмите "
-                          "«Проверить».", _F.T.orange)
+                self._say("ADB не подключён. Откройте «Подключение…» → шаг 3, затем нажмите «Проверить».", _F.T.orange)
                 return
             self.busy = True
             self._sync_buttons()
@@ -1356,7 +1355,7 @@ def _make_window_class():
             by = {r: [o for o in det.offers if o.tweak.risk == r] for r in RISKS}
             on = sum(1 for o in det.offers if not o.disabled)
             if det.offers:
-                self._say(_tr("Найдено на ТВ: {n}, из них включено: {on}. Ничего не отмечено — выберите сами.")
+                self._say(_tr("Найдено: {n}, включено: {on}. Отметьте, что отключить.")
                           .format(n=len(det.offers), on=on))
             else:
                 self._say("На этом ТВ нет приложений из списков Flingport — чистить нечего.")

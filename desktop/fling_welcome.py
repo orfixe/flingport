@@ -37,15 +37,15 @@ STEPS = {
     "tv": ("Выберите телевизор",
            "Выберите ТВ из списка или добавьте по IP."),
     "pair": ("Свяжите пульт",
-             "ТВ покажет код из 6 знаков — наберите его в панели. Один раз."),
+             "Введите в панели код с экрана ТВ. Это нужно один раз."),
     "remote": ("Пульт — в главном окне",
                "Стрелки, громкость и приложения ТВ. Пока панель открыта, клавиатура тоже управляет ТВ."),
     "side": ("Трансляция и виджеты",
-             "Вкладки, файлы и виджеты — во втором окне. Кнопка «Трансляция»."),
+             "Эта кнопка открывает второе окно: вкладки, файлы и виджеты."),
     "settings": ("Настройки",
                  "Нажмите «Меню»: тема, язык, вид панели, справка."),
 }
-PIN_TEXT = "Наберите в панели код с экрана ТВ."
+PIN_TEXT = "Введите в панели код с экрана ТВ."
 ACTIONS = {"tv": "Выбрать ТВ", "pair": "Связать"}
 HEADS = {"tv": "Телевизор", "pair": "Пульт"}
 TOUR = ("remote", "side", "settings")
@@ -54,17 +54,17 @@ PHRASES = [
     ("Выберите телевизор", "Choose your TV"),
     ("Выберите ТВ из списка или добавьте по IP.", "Pick your TV from the list or add it by IP."),
     ("Свяжите пульт", "Pair the remote"),
-    ("ТВ покажет код из 6 знаков — наберите его в панели. Один раз.",
-     "The TV shows a 6-character code — type it in the panel. Once."),
+    ("Введите в панели код с экрана ТВ. Это нужно один раз.",
+     "Enter the code from the TV screen in the panel. Only once."),
     ("Пульт — в главном окне", "The remote is the main window"),
     ("Стрелки, громкость и приложения ТВ. Пока панель открыта, клавиатура тоже управляет ТВ.",
      "Arrows, volume and the TV's apps. While the panel is open, the keyboard drives the TV too."),
     ("Трансляция и виджеты", "Casting and widgets"),
-    ("Вкладки, файлы и виджеты — во втором окне. Кнопка «Трансляция».",
-     "Tabs, files and widgets are in the side window. The “Casting” button."),
+    ("Эта кнопка открывает второе окно: вкладки, файлы и виджеты.",
+     "This button opens the second window: tabs, files and widgets."),
     ("Нажмите «Меню»: тема, язык, вид панели, справка.", "Click “Menu”: theme, language, layout, the guide."),
-    ("Наберите в панели код с экрана ТВ.", "Type the code from the TV's screen in the panel."),
-    ("Выбрать ТВ", "Choose TV"), ("Позже", "Later"), ("Далее", "Next"), ("Телевизор", "TV"), ("Пульт", "Remote"),
+    ("Введите в панели код с экрана ТВ.", "Enter the code from the TV screen in the panel."),
+    ("Выбрать ТВ", "Select TV"), ("Позже", "Later"), ("Далее", "Next"), ("Телевизор", "TV"), ("Пульт", "Remote"),
     ("Готово", "Done"), ("Пропустить", "Skip"), ("Пропустить знакомство", "Skip the tour"),
     ("Пройти знакомство снова", "Take the tour again"),
     ("Управляйте прямо по картинке", "Control it on the picture"),

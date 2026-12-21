@@ -474,7 +474,7 @@ class LayoutPage(QWidget):
         body.addLayout(left, 1)
 
         right = QVBoxLayout(); right.setSpacing(6)
-        right.addWidget(F.label("Предпросмотр", 11, T.fg_a(0.55), QFont.Weight.DemiBold))
+        right.addWidget(section("Предпросмотр"))
         self.shot = PanelShot(panel)
         right.addWidget(self.shot)
         right.addStretch(1)

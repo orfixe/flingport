@@ -1062,7 +1062,7 @@ register(Tool(
 
 register(Tool(
     key="scrcpy", title="scrcpy",
-    purpose="Экран ТВ в окне Flingport и мышь компьютера на ТВ (LIVE).",
+    purpose="LIVE: экран ТВ на компьютере и мышь на ТВ.",
     license="Apache-2.0", license_url="https://github.com/Genymobile/scrcpy/blob/master/LICENSE",
     homepage="https://github.com/Genymobile/scrcpy",
     exe="scrcpy", dir="scrcpy", version_args=("--version",),
@@ -1101,14 +1101,13 @@ EN_PHRASES = [
     ("Flingport — инструменты", "Flingport — Tools"),
     ("Инструменты…", "Tools…"),
     ("Инструменты", "Tools"),
-    ("Программы для ADB и экрана ТВ. Flingport использует уже установленные копии, а если их нет — скачает и установит.",
-     "Programs for ADB and the TV screen. Flingport uses copies already installed; "
-     "if there are none, it downloads and installs them."),
+    ("Программы для ADB и LIVE. Flingport берёт установленные копии или скачивает свои.",
+     "Programs for ADB and LIVE. Flingport uses installed copies or downloads its own."),
     ("Ищу на компьютере…", "Searching this computer…"),
     ("ADB: что играет на ТВ, снимки экрана, установка APK и ADB-консоль.",
      "ADB: what's playing on the TV, screenshots, installing APKs and the ADB console."),
-    ("Экран ТВ в окне Flingport и мышь компьютера на ТВ (LIVE).",
-     "The TV screen in a Flingport window and the computer's mouse on the TV (LIVE)."),
+    ("LIVE: экран ТВ на компьютере и мышь на ТВ.",
+     "LIVE: the TV screen on the computer and the mouse on the TV."),
     ("Отправка видео и ссылок на ТВ по Cast.", "Sending videos and links to the TV over Cast."),
     ("Прямые ссылки на видео с сайтов для отправки на ТВ.",
      "Direct video links from websites for sending to the TV."),
@@ -1694,7 +1693,7 @@ class ToolsPage(QWidget):
             head.addWidget(self.again, 0, Qt.AlignmentFlag.AlignVCenter)
             v.addLayout(head)
         if not embedded:
-            v.addWidget(_F.label("Программы для ADB и экрана ТВ. Flingport использует уже установленные копии, а если их нет — скачает и установит.",
+            v.addWidget(_F.label("Программы для ADB и LIVE. Flingport берёт установленные копии или скачивает свои.",
                                  11.5, T.fg_a(0.6), wrap=True))
         self.cards = {k: ToolCard(self, TOOLS[k]) for k in self.keys}
         for k in self.keys:

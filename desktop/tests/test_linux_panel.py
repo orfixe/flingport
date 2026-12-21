@@ -49,7 +49,7 @@ class Live(LinuxPanel):
         with mock.patch.object(type(self.s), "ip", None):
             self.panel.go_live()
         self.assertTrue(self.panel.isVisible())
-        self.assertIn("Телевизор не выбран", self.s.last_error)
+        self.assertIn("ТВ не выбран", self.s.last_error)
         self.assertEqual(self.said, [])
 
     def test_the_panel_waits_for_scrcpy_and_shows_the_error(self):

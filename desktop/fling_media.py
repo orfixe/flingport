@@ -777,7 +777,7 @@ class Media(QObject):
                 s._set(last_error="Нечего отправить")
             return
         if not s.ip:
-            s._set(last_error="Телевизор не выбран — нажмите «Выбрать» внизу панели.")
+            s._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
             return
         if r["apk"]:
             s.tv_install_apk(r["apk"])
@@ -1270,7 +1270,7 @@ class Media(QObject):
             return
         ip = s.ip
         if not ip:
-            s._set(last_error="Телевизор не выбран — нажмите «Выбрать» внизу панели.")
+            s._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
             return
         self._halt()
         gen = self.gen
