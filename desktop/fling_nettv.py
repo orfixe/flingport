@@ -929,21 +929,28 @@ def wake(mac: str, ip: str | None = None) -> bool:
     if len(hexs) != 12:
         return False
     packet = b"\xff" * 6 + bytes.fromhex(hexs) * 16
-    targets = {"255.255.255.255"}
+    usual = {"255.255.255.255"}
     if ip and ip.count(".") == 3:
-        targets.add(".".join(ip.split(".")[:3] + ["255"]))
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-        for _ in range(3):
-            for t in targets:
-                for port in (9, 7):
-                    try:
-                        s.sendto(packet, (t, port))
-                    except OSError:
-                        pass
-    finally:
-        s.close()
+        usual.add(".".join(ip.split(".")[:3] + ["255"]))
+    # by the system's own choice of network and by every home card: with a VPN that choice is the tunnel
+    ways = [(None, usual)] + [(c["ip"], {"255.255.255.255", str(c["net"].broadcast_address)}) for c in home_cards()]
+    for src, targets in ways:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        try:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
+            if src:
+                s.bind((src, 0))
+            for _ in range(3):
+                for t in targets:
+                    for port in (9, 7):
+                        try:
+                            s.sendto(packet, (t, port))
+                        except OSError:
+                            pass
+        except OSError:                                 # an address that just went away
+            pass
+        finally:
+            s.close()
     return True
 
 
@@ -1656,6 +1663,8 @@ PHRASES = [
     ("Логин", "Login"), ("Пароль", "Password"),
     ("Kodi просит пароль веб-сервера", "Kodi asks for its web server password"),
     ("Этот ТВ не меняет громкость по сети", "This TV doesn't change its volume over the network"),
+    ("ТВ не включился по сети. Включите его пультом и разрешите включение по сети в настройках ТВ.",
+     "The TV didn't turn on over the network. Turn it on with its remote and allow turning on over the network in the TV's settings."),
     ("Roku не принимает команды по сети. На Roku: Settings → System → Advanced system settings → Control by mobile apps: Enabled.",
      "Roku doesn't take commands over the network. On the Roku: Settings → System → Advanced system settings → Control by mobile apps: Enabled."),
     ("Этот Panasonic принимает кнопки только после связывания по коду, Flingport этого не умеет.",

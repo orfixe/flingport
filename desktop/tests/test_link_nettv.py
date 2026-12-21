@@ -2,6 +2,7 @@
 """The link to a TV with its own network remote after something broke: the TV or this computer
 slept, the TV refused, a VPN stands in the way. No TV and no network: remotes are stand-ins.
 Run: python -m unittest discover -s desktop/tests"""
+import ipaddress
 import os
 import sys
 import types
@@ -14,6 +15,7 @@ from test_tv_switch import APP, Base, TV_A  # noqa: E402,F401
 import fling_app as A  # noqa: E402
 import fling_nettv as NT  # noqa: E402
 import fling_samsung as SV  # noqa: E402
+import fling_tvaudio as TA  # noqa: E402
 
 CHECK_ONLINE = A.State.check_online                       # Base replaces it
 LG = {"kind": "webos", "ip": "192.0.2.31", "name": "LG", "model": "LG"}
@@ -110,6 +112,85 @@ class Refused(HubCase):
             h.key(19)
             self.assertIn("не разрешил", s.last_error or "", d["kind"])
             self.assertEqual((r.connects, h._held), (0, []))
+
+
+class Held(HubCase):
+    """A tile or a link pressed while the link was down: opened once it is back, not lost."""
+    def test_a_tile(self):
+        for d in (LG, SAMSUNG):
+            s, h, r = self.hub(d, "off")
+            h.launch("netflix://")
+            self.assertEqual((r.connects, r.sent), (1, []), d["kind"])
+            r.to("ready")
+            self.assertEqual([x[0] for x in r.sent], ["launch"], d["kind"])
+
+    def test_a_page(self):
+        for d in (LG, SAMSUNG):
+            s, h, r = self.hub(d, "off")
+            h.cast_url("https://example.com/")
+            self.assertIsNone(s.last_error)                      # it may well answer: said only if it doesn't
+            r.to("ready")
+            self.assertEqual([x[0] for x in r.sent], ["launch"], d["kind"])
+            r.to("off")
+            h.cast_url("https://example.com/")
+            r.to("error")
+            self.assertIn("не отвечает", s.last_error)
+
+
+class TurnOn(HubCase):
+    def test_a_tv_that_didnt_wake_is_said(self):
+        s, h, r = self.hub(dict(LG, mac="aa:bb:cc:dd:ee:02"), "error")
+        later = []
+        with mock.patch.object(NT, "wake", lambda mac, ip: True), \
+                mock.patch.object(SV, "QTimer", types.SimpleNamespace(singleShot=lambda ms, f: later.append(f))):
+            h.power_on()
+            while later:
+                later.pop(0)()
+                r.to("error")
+        self.assertIn("не включился", s.last_error)
+
+    def test_kodi_isnt_told_to_be_turned_on_once(self):
+        s, h, r = self.hub({"kind": "kodi", "ip": "192.0.2.40", "name": "Kodi"}, "error", key=False)
+        h.power_on()
+        self.assertIn("не включается по сети", s.last_error)
+
+
+class BehindAVpn(unittest.TestCase):
+    CARD = {"ip": "192.0.2.5", "name": "Ethernet", "vpn": False, "net": ipaddress.ip_network("192.0.2.0/25"), "index": 7}
+
+    def test_a_magic_packet_leaves_by_the_home_card_too(self):
+        sent = []
+
+        class Sock:
+            def __init__(self, *_a):
+                self.src = None
+
+            def setsockopt(self, *_a):
+                pass
+
+            def bind(self, at):
+                self.src = at[0]
+
+            def sendto(self, data, to):
+                sent.append((self.src, to))
+
+            def close(self):
+                pass
+        with mock.patch.object(NT.socket, "socket", Sock), mock.patch.object(NT, "home_cards", lambda: [self.CARD]):
+            self.assertTrue(NT.wake("aa:bb:cc:dd:ee:02", "192.0.2.31"))
+        self.assertIn((None, ("255.255.255.255", 9)), sent)
+        self.assertIn(("192.0.2.5", ("255.255.255.255", 9)), sent)
+        self.assertIn(("192.0.2.5", ("192.0.2.127", 9)), sent)   # the network's own broadcast address
+        self.assertIs(SV.wake, NT.wake)
+
+    def test_a_file_is_offered_at_the_home_address(self):
+        with mock.patch.object(NT, "detour", lambda ip: self.CARD):
+            self.assertEqual(SV.local_ip_for("192.0.2.31"), "192.0.2.5")     # not the tunnel's
+
+    def test_no_sweep_where_every_address_answers(self):
+        with mock.patch.object(NT, "fakes_connects", lambda ip: True), \
+                mock.patch.object(NT, "connect", lambda *a, **k: self.fail("asked")):
+            self.assertEqual(TA._subnet_8001("192.0.2.50"), [])
 
 
 class Relink(HubCase):

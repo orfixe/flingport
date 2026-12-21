@@ -217,27 +217,7 @@ def discover(timeout: float = 3.0) -> list[dict]:
 
 # ---- Wake-on-LAN
 
-def wake(mac: str, ip: str | None = None) -> bool:
-    mac = re.sub(r"[^0-9a-fA-F]", "", mac or "")
-    if len(mac) != 12:
-        return False
-    packet = b"\xff" * 6 + bytes.fromhex(mac) * 16
-    targets = {"255.255.255.255"}
-    if ip and ip.count(".") == 3:
-        targets.add(".".join(ip.split(".")[:3] + ["255"]))
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-        for _ in range(3):
-            for t in targets:
-                for port in (9, 7):
-                    try:
-                        s.sendto(packet, (t, port))
-                    except OSError:
-                        pass
-    finally:
-        s.close()
-    return True
+wake = NT.wake
 
 
 # ---- mirroring (Miracast)
@@ -790,6 +770,10 @@ def play_url(control: str, url: str, title: str, mime: str) -> None:
 
 
 def local_ip_for(ip: str) -> str:
+    """This computer's address as the TV can reach it: the home card's, when a VPN has the route."""
+    card = NT.detour(ip)
+    if card:
+        return card["ip"]
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         s.connect((ip, 9))
@@ -1011,7 +995,7 @@ class Hub(QObject):
         self._pause_next = True          # play / pause is two keys on a Samsung: the next press pauses
         self._off_busy = False           # power_off is asking the TV whether it is on
         self._off_when_ready = None      # (ip, until): turn it off as soon as its link is back (Samsung, LG)
-        self._held: list[tuple] = []     # (ip, "key" | "text", value, when): pressed while the link was down
+        self._held: list[tuple] = []     # (ip, "key" | "text" | "launch" | "cast", value, when): pressed while the link was down
         self._asked: set = set()         # addresses of TVs that put "Allow?" up and weren't answered yet
 
     def _save(self):
@@ -1250,7 +1234,7 @@ class Hub(QObject):
             self._reconnect()
 
     def _hold(self, what: str, value):
-        """A key or a text the remote couldn't send: its link was down (the TV dropped it in
+        """A key, a text, an app or a page the remote couldn't send: its link was down (the TV dropped it in
         standby, Wi-Fi blinked). The press starts the reconnect and goes once the link is back,
         if that is within HELD_S: it used to start the reconnect and vanish, so the first press
         after every drop did nothing. Power never waits: a toggle that lands late turns the TV
@@ -1269,6 +1253,10 @@ class Hub(QObject):
                 continue                            # another TV now, or no longer what the person wants
             if what == "key":
                 self.key(value)
+            elif what == "launch":
+                self.launch(value)
+            elif what == "cast":
+                self.cast_url(value)
             else:
                 self.text(value)
 
@@ -1309,6 +1297,7 @@ class Hub(QObject):
         r = self._net()
         if r is not None:
             if not r.launch(link):
+                self._hold("launch", link)
                 self._reconnect()
             return
         own = parse_tizen(link)
@@ -1328,7 +1317,8 @@ class Hub(QObject):
         if sent:
             self._pause_next = True                 # something new plays: the next press pauses
         else:
-            self._reconnect()                       # the link dropped: back up for the next press
+            self._hold("launch", link)              # the link dropped: opened once it is back
+            self._reconnect()
 
     def power_on(self):
         d = self.device
@@ -1343,7 +1333,9 @@ class Hub(QObject):
             if d["kind"] == "roku":
                 r.key(NT.WAKEUP)                          # a Roku TV that sleeps lightly answers this
             if not NT.wake(d.get("mac") or "", d["ip"]):
-                if d["kind"] != "roku":
+                if d["kind"] in ("kodi", "dlna"):         # they never tell a MAC address
+                    self._say("Этот ТВ не включается по сети")
+                elif d["kind"] != "roku":
                     self._say("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Flingport его запомнил.")
                 return
             self._say(_t("Включаю {name}…", name=d["name"]))
@@ -1357,6 +1349,8 @@ class Hub(QObject):
                     r.connect_to(d)
                 if tries["n"] < 8:
                     QTimer.singleShot(2500, again)
+                elif r.state not in ("waiting", "denied"):
+                    self._say("ТВ не включился по сети. Включите его пультом и разрешите включение по сети в настройках ТВ.")
             QTimer.singleShot(2500, again)
             return
         if not d.get("mac"):
@@ -1438,9 +1432,8 @@ class Hub(QObject):
             path = urllib.parse.urlparse(url).path.lower()
             if path.endswith(_MEDIA_EXT):
                 self._play_net(r, url, title or urllib.parse.urlparse(url).netloc, mimetypes.guess_type(path)[0] or "video/mp4")
-            elif not r.launch(url):                       # YouTube → its app; a page → the TV's browser, if it has one
-                self._reconnect()
-                self._say("ТВ не отвечает — он выключен или в другой сети.")
+            else:                                         # YouTube → its app; a page → the TV's browser, if it has one
+                self.launch(url)
             return
         path = urllib.parse.urlparse(url).path.lower()
         if path.endswith(_MEDIA_EXT):
@@ -1451,8 +1444,8 @@ class Hub(QObject):
         if yid and self.samsung.launch("111299001912", 2, f"v={yid.group(1)}"):
             return
         if not self.samsung.launch(BROWSER_APP, 4, url):
+            self._hold("cast", url)
             self._reconnect()
-            self._say("ТВ не отвечает — он выключен или в другой сети.")
 
     def send_files(self, paths):
         d = self.device
