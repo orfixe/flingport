@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Flingport on the computer against a TV, end to end: every step acts through Flingport and
+"""FlingPort on the computer against a TV, end to end: every step acts through FlingPort and
 is checked on the TV itself over adb. A virtual TV (an Android TV emulator) or a real one with
 network debugging already allowed for this computer:
 

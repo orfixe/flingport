@@ -467,7 +467,7 @@ class Back(Link):
         self.check(True)
         self.assertEqual(asked, [A_IP])
         s.sv._on_remote("error")
-        self.assertIsNone(s.last_error)                               # Flingport's own try: no error line
+        self.assertIsNone(s.last_error)                               # FlingPort's own try: no error line
         s.sv._reconnect()                                             # a key press found the link down
         s.sv._on_remote("error")
         self.assertTrue(s.last_error)

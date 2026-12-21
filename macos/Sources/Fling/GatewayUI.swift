@@ -76,7 +76,7 @@ final class GatewayController: ObservableObject {
         let forwarding = !targets.isEmpty && !host.isEmpty
         if forwarding, awake == nil {
             awake = ProcessInfo.processInfo.beginActivity(options: [.idleSystemSleepDisabled],
-                                                          reason: "Flingport gateway to the TV")
+                                                          reason: "FlingPort gateway to the TV")
         } else if !forwarding, let a = awake {
             ProcessInfo.processInfo.endActivity(a); awake = nil
         }

@@ -3,18 +3,18 @@
 /*
  * Wi-Fi for guests: a QR code that joins a network this Mac has saved. Pick the network, press the
  * button, macOS asks for the Mac's password, and the code appears. The kind of network (WPA, WEP,
- * open) and the escaping of the code are worked out by Flingport, not typed by hand.
- * Flingport for Mac only ("wifi.*" on the bridge, for this bundled module alone). No network requests.
- * A password read once is kept by Flingport in the Mac's Keychain, so macOS asks only the first time
+ * open) and the escaping of the code are worked out by FlingPort, not typed by hand.
+ * FlingPort for Mac only ("wifi.*" on the bridge, for this bundled module alone). No network requests.
+ * A password read once is kept by FlingPort in the Mac's Keychain, so macOS asks only the first time
  * ("Forget the password" removes it); this page's own store holds names only.
  */
-Module.register("MMM-FlingportWiFi", {
+Module.register("MMM-FlingPortWiFi", {
 	defaults: {
 		qrSize: 180,               // px
 		showPassword: false        // the password's text under the code at once (else behind a button)
 	},
 
-	getStyles () { return [this.file("MMM-FlingportWiFi.css")]; },
+	getStyles () { return [this.file("MMM-FlingPortWiFi.css")]; },
 
 	getTranslations () { return { en: "translations/en.json", ru: "translations/ru.json" }; },
 
@@ -23,7 +23,7 @@ Module.register("MMM-FlingportWiFi", {
 		this.chosen = null;
 		this.hidden = Object.create(null);              // ssid → true, kept in the store (names only)
 		this.card = null;              // the last wifi.card answer
-		this.kept = [];                // networks whose password Flingport keeps: no question from macOS
+		this.kept = [];                // networks whose password FlingPort keeps: no question from macOS
 		this.shown = false;            // the code was on screen last time: it comes back by itself
 		this.busy = false;
 		this.error = "";
@@ -80,7 +80,7 @@ Module.register("MMM-FlingportWiFi", {
 	/// "Hide" and "Another network": back to the list; the code doesn't come back by itself.
 	forget () { this.card = null; this.reveal = false; this.error = ""; this.setShown(false); this.updateDom(); },
 
-	/// "Forget the password": Flingport drops what it kept; macOS asks again next time.
+	/// "Forget the password": FlingPort drops what it kept; macOS asks again next time.
 	async drop (ssid) {
 		try { await this.call("wifi.forget", { ssid }); } catch (e) { /* nothing was kept */ }
 		this.kept = this.kept.filter((n) => n !== ssid);

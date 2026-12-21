@@ -3,7 +3,7 @@
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import Foundation
 
-/// Port: a system-wide key combination for one Flingport action (Settings → Shortcuts).
+/// Port: a system-wide key combination for one FlingPort action (Settings → Shortcuts).
 /// `keyCode` is the key's position (kVK_*), so a Russian layout works too; `modifiers` are
 /// Carbon's (cmdKey, shiftKey, optionKey, controlKey) as RegisterEventHotKey takes them.
 public struct KeyCombo: Codable, Hashable, Sendable {
@@ -136,14 +136,14 @@ public struct HotkeyAction: Hashable, Sendable, Identifiable {
 public enum HotkeyProblem: Equatable, Sendable {
     /// Plain keys and ⌘ / ⇧ alone would take typing and every app's own shortcuts.
     case needsModifier
-    /// macOS or Flingport itself uses it.
+    /// macOS or FlingPort itself uses it.
     case reserved(String)
-    /// Another Flingport action has it (its id).
+    /// Another FlingPort action has it (its id).
     case usedBy(String)
 }
 
 /// The shortcuts the user set, by action id. None is set out of the box; ⌃⌥⌘C (cast the tab)
-/// stays Flingport's own, as before.
+/// stays FlingPort's own, as before.
 public struct HotkeyBindings: Codable, Equatable, Sendable {
     public var combos: [String: KeyCombo] = [:]
 
@@ -151,12 +151,12 @@ public struct HotkeyBindings: Codable, Equatable, Sendable {
 
     public static let castTabCombo = KeyCombo(keyCode: 8, modifiers: KeyCombo.control | KeyCombo.option | KeyCombo.command)
 
-    /// Combinations macOS, or Flingport's built-in shortcuts, keep for themselves.
+    /// Combinations macOS, or FlingPort's built-in shortcuts, keep for themselves.
     public static let reserved: [KeyCombo: String] = {
         let c = KeyCombo.command, s = KeyCombo.shift, o = KeyCombo.option, k = KeyCombo.control
         return [
-            castTabCombo: "Flingport: cast the current tab",
-            KeyCombo(keyCode: 8, modifiers: c | s): "Flingport: cast the current tab",
+            castTabCombo: "FlingPort: cast the current tab",
+            KeyCombo(keyCode: 8, modifiers: c | s): "FlingPort: cast the current tab",
             KeyCombo(keyCode: 20, modifiers: c | s): "macOS: screenshot",
             KeyCombo(keyCode: 21, modifiers: c | s): "macOS: screenshot",
             KeyCombo(keyCode: 23, modifiers: c | s): "macOS: screenshot",

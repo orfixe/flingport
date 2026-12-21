@@ -3,7 +3,7 @@
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import Foundation
 
-/// Port: putting a helper app (keyboard, agent) on a TV other Flingport builds may have been at.
+/// Port: putting a helper app (keyboard, agent) on a TV other FlingPort builds may have been at.
 /// Another build's copy signed with another key is replaced (uninstall, install); a newer
 /// copy (INSTALL_FAILED_VERSION_DOWNGRADE) is kept and counts as done. As on the PC and Android.
 public enum TVHelperInstall {

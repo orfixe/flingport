@@ -26,5 +26,5 @@ struct DeskWidgetOfferCard: View {
         }
     }
 
-    static let how = "Right-click the desktop → Edit Widgets… → Flingport. Three sizes: power, volume, arrows."
+    static let how = "Right-click the desktop → Edit Widgets… → FlingPort. Three sizes: power, volume, arrows."
 }

@@ -117,7 +117,7 @@ final class Tls {
     private static void savePins() {                               // with PINS locked
         if (pinFile == null) return;
         try (java.io.FileOutputStream out = new java.io.FileOutputStream(pinFile)) {
-            PINS.store(out, "Flingport: TV certificate pins (SHA-256)");
+            PINS.store(out, "FlingPort: TV certificate pins (SHA-256)");
         } catch (IOException ignored) {
         }
     }
@@ -159,7 +159,7 @@ final class Tls {
     }
 
     /** What the TV at this address knows a remote by: the certificate it was paired with (this phone's,
-     *  or one imported from another Flingport), else this phone's own. */
+     *  or one imported from another FlingPort), else this phone's own. */
     static Identity identity(Context ctx, String host) throws Exception {
         KeyBook.Atv a = KeyVault.need(ctx, b -> {
             KeyBook.Tv t = b.at(host);
@@ -205,7 +205,7 @@ final class Tls {
         TrustManager[] pinned = {new X509TrustManager() {
             public void checkClientTrusted(X509Certificate[] c, String a)
                     throws java.security.cert.CertificateException {
-                throw new java.security.cert.CertificateException("Flingport is the client here");
+                throw new java.security.cert.CertificateException("FlingPort is the client here");
             }
             public void checkServerTrusted(X509Certificate[] c, String a)
                     throws java.security.cert.CertificateException {

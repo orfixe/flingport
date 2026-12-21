@@ -17,7 +17,7 @@ public extension NetTVHub {
     var kodiLoginAsked: Bool { selected.map { $0.kind == .kodi && media.askingLogin == $0.ip } ?? false }
     var kodiLoginWrong: Bool { media.loginWasWrong }
 
-    /// The login for the selected Kodi: kept in the Keychain, then Flingport connects again.
+    /// The login for the selected Kodi: kept in the Keychain, then FlingPort connects again.
     func kodiLogin(user: String, password: String) {
         guard let tv = selected, tv.kind == .kodi else { return }
         media.logins.save(user: user.trimmingCharacters(in: .whitespaces), password: password, for: tv.ip)

@@ -11,7 +11,7 @@ import AppKit
 /// Russian. Strings with nothing in the table pass through unchanged.
 ///
 /// Language: follows macOS by default; the "Language" row in the panel and the
-/// right-click menu switches it and relaunches Flingport (stored in UserDefaults).
+/// right-click menu switches it and relaunches FlingPort (stored in UserDefaults).
 enum Lang {
     private static let key = "lang"   // "ru" | "en"; absent = follow the system
 
@@ -105,12 +105,12 @@ private enum RU {
         "Allow ⌘⇧C in other apps…": "Разрешить ⌘⇧C в других приложениях…",
         "Space": "Пробел",
         // panel
-        "Flingport needs permission": "Flingport нужно разрешение",
+        "FlingPort needs permission": "FlingPort нужно разрешение",
         "Grant access": "Дать доступ",
         "Open Settings": "Открыть Настройки",
-        "Flingport needs catt": "Flingport нужен catt",
-        "The Cast engine isn't installed. Install it once and Flingport will find it.":
-            "Движок трансляции не установлен. Установите его один раз — Flingport его найдёт.",
+        "FlingPort needs catt": "FlingPort нужен catt",
+        "The Cast engine isn't installed. Install it once and FlingPort will find it.":
+            "Движок трансляции не установлен. Установите его один раз — FlingPort его найдёт.",
         "Copy install command": "Скопировать команду установки",
         "No page open": "Нет открытой страницы",
         "Drop the widget here": "Отпустите виджет здесь",
@@ -127,7 +127,7 @@ private enum RU {
         "Cast clipboard URL": "Отправить ссылку из буфера",
         "Open at Login": "Запускать при входе",
         "✓ Open at Login": "✓ Запускать при входе",
-        "Quit Flingport": "Выйти из Flingport",
+        "Quit FlingPort": "Выйти из FlingPort",
         "Playing": "Воспроизводится",
         "Pause": "Пауза",
         "Play": "Играть",
@@ -153,7 +153,7 @@ private enum RU {
             "Захват клавиатуры выключен — нажмите, чтобы управлять ТВ с клавиатуры Mac",
         "off": "выкл",
         "Pair once with the TV to unlock apps, the d-pad, and typing.":
-            "Один раз свяжите Flingport с ТВ — откроются приложения, стрелки и ввод текста.",
+            "Один раз свяжите FlingPort с ТВ — откроются приложения, стрелки и ввод текста.",
         "Turn on": "Включить",
         "Set Up Power…": "Настроить питание…",
         "ON THE TV": "НА ТВ",
@@ -245,8 +245,8 @@ private enum RU {
         (#"^Certificate problem \((.*)\)\.$"#, "Проблема с сертификатом ($1)."),
         (#"^Turn on (.+) ▸ Develop ▸ Allow JavaScript from Apple Events to resume videos where you left off\.$"#,
          "Включите в $1 ▸ Разработка ▸ «Разрешить JavaScript из событий Apple», чтобы видео продолжалось с того же места."),
-        (#"^macOS asks separately for each app\. Flingport needs (.+) so it can read the address of your frontmost tab\.$"#,
-         "macOS спрашивает отдельно для каждого приложения. Flingport нужен доступ к $1, чтобы читать адрес открытой вкладки."),
+        (#"^macOS asks separately for each app\. FlingPort needs (.+) so it can read the address of your frontmost tab\.$"#,
+         "macOS спрашивает отдельно для каждого приложения. FlingPort нужен доступ к $1, чтобы читать адрес открытой вкладки."),
     ].map { (try! NSRegularExpression(pattern: $0.0, options: [.dotMatchesLineSeparators]), $0.1) }
 
     /// How the onboarding pattern above starts.

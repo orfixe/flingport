@@ -24,11 +24,11 @@ enum WidgetsRU {
         "Widget menu": "Меню виджета",
         "The widget wants to connect to the internet": "Виджет хочет подключиться к интернету",
         "Wants to connect to %@: Allow": "Хочет подключиться к %@: разрешить",
-        "Included with Flingport": "В комплекте с Flingport",
+        "Included with FlingPort": "В комплекте с FlingPort",
         "Choose a module's zip file or folder": "Выберите zip-файл или папку модуля",
         "Needs a MagicMirror server part, may not work.": "Нужна серверная часть MagicMirror, может не работать.",
-        "A widget is a MagicMirror² module: its zip file (GitHub: Code → Download ZIP) or its folder. Flingport is not connected with the MagicMirror² project.":
-            "Виджет — это модуль MagicMirror²: его zip-файл (GitHub: Code → Download ZIP) или папка. Flingport не связан с проектом MagicMirror².",
+        "A widget is a MagicMirror² module: its zip file (GitHub: Code → Download ZIP) or its folder. FlingPort is not connected with the MagicMirror² project.":
+            "Виджет — это модуль MagicMirror²: его zip-файл (GitHub: Code → Download ZIP) или папка. FlingPort не связан с проектом MagicMirror².",
         "Widgets can't see your files, your home network or your TVs' logins, and connect only to the addresses you allow.":
             "Виджеты не видят ваши файлы, домашнюю сеть и ключи телевизоров и подключаются только к разрешённым вами адресам.",
         "Add %@?": "Добавить %@?",
@@ -36,13 +36,13 @@ enum WidgetsRU {
         "Remove the widget “%@” and its data?": "Удалить виджет «%@» вместе с его данными?",
         // port: Settings → Widgets as on the PC (fling_widgetui.WidgetsPage)
         "MagicMirror² modules (zip or folder) in the side window. Not affiliated with the project.":
-            "Модули MagicMirror² (zip или папка) во втором окне. Flingport с проектом не связан.",
+            "Модули MagicMirror² (zip или папка) во втором окне. FlingPort с проектом не связан.",
         "On the panel": "На панели",
         "On the desktop": "На рабочем столе",
         "Got it": "Понятно",
         "New: a TV remote on your desktop": "Новое: пульт ТВ на рабочем столе",
-        "Right-click the desktop → Edit Widgets… → Flingport. Three sizes: power, volume, arrows.":
-            "Правый щелчок по рабочему столу → «Изменить виджеты…» → Flingport. Три размера: питание, громкость, стрелки.",
+        "Right-click the desktop → Edit Widgets… → FlingPort. Three sizes: power, volume, arrows.":
+            "Правый щелчок по рабочему столу → «Изменить виджеты…» → FlingPort. Три размера: питание, громкость, стрелки.",
         "Delete": "Удалить",
         "Add a zip…": "Добавить zip…",
         "Add a folder…": "Добавить папку…",
@@ -51,8 +51,8 @@ enum WidgetsRU {
         "The module's folder": "Папка модуля",
         "Module in a zip": "Модуль в zip",
         "Set up climate…": "Настроить климат…",
-        "This module has a server part (node_helper.js) for a MagicMirror. Flingport never runs it, so the module may not work.":
-            "У модуля есть серверная часть (node_helper.js) для MagicMirror. Flingport её не запускает, поэтому модуль может не работать.",
+        "This module has a server part (node_helper.js) for a MagicMirror. FlingPort never runs it, so the module may not work.":
+            "У модуля есть серверная часть (node_helper.js) для MagicMirror. FlingPort её не запускает, поэтому модуль может не работать.",
         "It can't control the TV or see what is playing.": "Он не может управлять телевизором и не видит, что играет.",
         "It will be able to:": "Он сможет:",
         "Addresses found in it. Tick the ones it may connect to; you can do it later too.":
@@ -74,19 +74,19 @@ enum WidgetsRU {
         "This is not a MagicMirror² module: no file in it calls Module.register.":
             "Это не модуль MagicMirror²: ни один файл в нём не вызывает Module.register.",
         "The module's main file is missing:": "Нет главного файла модуля:",
-        "Flingport can't use a module with this name:": "Flingport не может использовать модуль с таким именем:",
+        "FlingPort can't use a module with this name:": "FlingPort не может использовать модуль с таким именем:",
         "The module's zip file is damaged.": "Zip-файл модуля повреждён.",
         "The module is too big: at most 5 MB packed, 20 MB unpacked and 200 files.":
             "Модуль слишком большой: не больше 5 МБ в архиве, 20 МБ без сжатия и 200 файлов.",
         "The module has a file with a forbidden name:": "В модуле есть файл с недопустимым именем:",
         "The module contains a link to another file:": "В модуле есть ссылка на другой файл:",
-        "The module asks for something this Flingport doesn't know:": "Модуль просит то, чего этот Flingport не знает:",
+        "The module asks for something this FlingPort doesn't know:": "Модуль просит то, чего этот FlingPort не знает:",
         "The module couldn't be saved:": "Не удалось сохранить модуль:",
         "The settings must be JSON in curly braces: {\"name\": \"value\"}.": "Настройки должны быть JSON в фигурных скобках: {\"имя\": \"значение\"}.",
         "This macOS can't keep widgets apart from the home network, so they stay off.":
             "Эта macOS не может отделить виджеты от домашней сети, поэтому они выключены.",
-        "This Flingport was installed without its widget files. Install it again from the app's zip file.":
-            "Flingport установлен без файлов для виджетов. Установите его заново из zip-файла приложения.",
+        "This FlingPort was installed without its widget files. Install it again from the app's zip file.":
+            "FlingPort установлен без файлов для виджетов. Установите его заново из zip-файла приложения.",
         "The widget stopped working.": "Виджет перестал работать.",
         "The widget doesn't respond.": "Виджет не отвечает.",
         "The widget couldn't be opened.": "Не удалось открыть виджет.",

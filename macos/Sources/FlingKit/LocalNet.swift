@@ -113,7 +113,7 @@ public enum LocalNet {
         func stop() { connection?.stateUpdateHandler = nil; connection?.cancel(); connection = nil }
     }
 
-    /// macOS keeps Flingport off the local network (System Settings → Privacy → Local Network).
+    /// macOS keeps FlingPort off the local network (System Settings → Privacy → Local Network).
     static func denied(_ host: String, timeout: TimeInterval = 1) async -> Bool {
         let queue = DispatchQueue(label: "flingport.denied")
         return await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in

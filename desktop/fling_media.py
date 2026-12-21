@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-"""What Flingport can cast and how: local media formats, subtitles, queues (several files,
+"""What FlingPort can cast and how: local media formats, subtitles, queues (several files,
 folders, m3u / pls playlists), photo slideshows, resume where you left off, recent casts,
 playback speed and start-at-timestamp links.
 
 fling_app.py only calls in through small hooks (State.media, Panel widgets, tray menu,
 CLI verbs). It sets ``F`` to itself at import: this module must not ``import fling_app``,
-because when Flingport runs as a script that would load a second copy of the app.
+because when FlingPort runs as a script that would load a second copy of the app.
 
 Playing one item = one lasting ``catt cast`` process (catt serves a local file over HTTP
 for exactly as long as the TV plays it, ``-b`` keeps it alive for web links). When the
@@ -40,7 +40,7 @@ F = None          # the fling_app module (set by fling_app right after its impor
 VIDEO = {"mp4", "m4v", "mov", "webm", "mkv"}
 AUDIO = {"mp3", "m4a", "aac", "flac", "wav", "ogg", "oga", "opus"}
 IMAGE = {"jpg", "jpeg", "png", "gif", "bmp"}
-# Pictures Flingport re-encodes to JPEG first: Cast can't show them (or catt sends the
+# Pictures FlingPort re-encodes to JPEG first: Cast can't show them (or catt sends the
 # wrong type, as for webp). Only if this Qt build can read them, see image_ok().
 IMAGE_CONVERT = {"webp", "tif", "tiff", "heic", "heif", "avif"}
 # Containers Chromecast can't play: copied to the TV over ADB and opened in its own player.
@@ -498,7 +498,7 @@ F_SEND_MAX = 4 * 1024 ** 3
 
 
 def cli_args(args: list[str]) -> list[str]:
-    """`fling play` / `fling slideshow` arguments as the running Flingport will get them: web links
+    """`fling play` / `fling slideshow` arguments as the running FlingPort will get them: web links
     and plain numbers (slideshow seconds) as they are, everything else as an absolute path.
     Tabs would split the command, so they are dropped."""
     out = []
@@ -643,7 +643,7 @@ class Media(QObject):
         self.slide = QTimer(self, singleShot=True)
         self.slide.timeout.connect(lambda: self._advance(auto=True))
         self.speed = 1.0
-        # tracking what Flingport cast, for resume / finished detection
+        # tracking what FlingPort cast, for resume / finished detection
         self.cur_key = None
         self.armed_at = 0.0
         self.stale_cid = None
@@ -710,7 +710,7 @@ class Media(QObject):
 
     @property
     def owns_playback(self) -> bool:
-        """The TV plays what Flingport sent (not YouTube from a phone, not the TV's own app)."""
+        """The TV plays what FlingPort sent (not YouTube from a phone, not the TV's own app)."""
         st = self.state.status or {}
         return bool(self.cur_key and self.lock_cid and st.get("content_id") == self.lock_cid
                     and not st.get("lounge") and not st.get("tvm"))
@@ -869,7 +869,7 @@ class Media(QObject):
         return r
 
     def before_cast(self):
-        """Another cast replaces whatever Flingport's queue was playing."""
+        """Another cast replaces whatever FlingPort's queue was playing."""
         if self.phase in ("loading", "playing", "showing"):
             self._halt()
             self.phase = "stopped" if self.count > 1 else "idle"
@@ -988,7 +988,7 @@ class Media(QObject):
         self._save()
 
     def restart_item(self):
-        """'Start over' for whatever Flingport plays now."""
+        """'Start over' for whatever FlingPort plays now."""
         if self.current and self.phase in ("playing", "stopped"):
             self._start(start_at=0)
         else:
@@ -1586,7 +1586,7 @@ class ElidedLabel(QLabel):
 
 
 class QueueStrip(QWidget):
-    """One line under the progress bar while Flingport plays a queue, a slideshow or a local film:
+    """One line under the progress bar while FlingPort plays a queue, a slideshow or a local film:
     "3 of 12 · next: …" (or the subtitles in use) with prev / play / next, shuffle, repeat
     and a ⋯ menu (queue list, speed, subtitles, slideshow interval)."""
 

@@ -87,7 +87,7 @@ public actor AndroidTVRemote {
     public private(set) var waitingKeys = 0
     /// Host -> when the TV last refused this Mac (after the retries).
     private var refusedAt: [String: Date] = [:]
-    /// Hosts whose pairing mark Flingport dropped in this run: one later attempt
+    /// Hosts whose pairing mark FlingPort dropped in this run: one later attempt
     /// may still find the TV trusts the certificate, which restores the mark. The vault
     /// remembers them across restarts (`hasDroppedMark`).
     private var droppedMarks: Set<String> = []
@@ -196,7 +196,7 @@ public actor AndroidTVRemote {
         return try await task.value
     }
 
-    /// Port: not marked paired, but worth one attempt — Flingport dropped the mark
+    /// Port: not marked paired, but worth one attempt — FlingPort dropped the mark
     /// itself earlier, and the TV may trust this Mac all the same.
     public func mayTry(host: String) -> Bool {
         store.hasIdentity(for: host) && (droppedMarks.contains(host) || store.hasDroppedMark(host))

@@ -13,8 +13,8 @@ import java.net.Inet4Address;
 import java.net.InetAddress;
 import java.util.Locale;
 
-/** Remote access over Tailscale, ZeroTier or NetBird. Flingport embeds no VPN code: that network's
- *  official app puts the phone on it, and Flingport talks to the TV by its address there (Tailscale:
+/** Remote access over Tailscale, ZeroTier or NetBird. FlingPort embeds no VPN code: that network's
+ *  official app puts the phone on it, and FlingPort talks to the TV by its address there (Tailscale:
  *  100.x.y.z or a MagicDNS name) like to any other address. */
 final class Tailnet {
     private Tailnet() {}

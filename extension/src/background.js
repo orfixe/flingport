@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 orfixe and the Fling port contributors
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-// Flingport browser extension — background.
-// Talks only to the Flingport desktop app on this computer (http://127.0.0.1:47613, or the next
-// free port up to 47622 when another program has 47613 — Flingport moves there by itself).
+// FlingPort browser extension — background.
+// Talks only to the FlingPort desktop app on this computer (http://127.0.0.1:47613, or the next
+// free port up to 47622 when another program has 47613 — FlingPort moves there by itself).
 // Chrome/Edge run this as a service worker, Firefox and Safari as an event page.
 "use strict";
 
@@ -37,13 +37,13 @@ function browserName() {
 }
 
 // ------------------------------------------------------------ the desktop app
-// Before anything is sent, the program on the port must say it is Flingport (/v1/ping →
+// Before anything is sent, the program on the port must say it is FlingPort (/v1/ping →
 // "app": "fling"): another program that happens to listen there gets only that GET, never
-// a tab's address. Flingport takes 47613, or the next free port up to 47622 if another program
+// a tab's address. FlingPort takes 47613, or the next free port up to 47622 if another program
 // has it; a port set by hand in the options is the only one asked.
 
 const PORT_RANGE = 10;
-let bridge = null;                       // { port, at } of the Flingport found last
+let bridge = null;                       // { port, at } of the FlingPort found last
 
 async function isFling(port, ms = 700) {
   const ctl = new AbortController();
@@ -245,7 +245,7 @@ api.tabs.onRemoved.addListener((id) => askedYt.delete(id));
 
 // ------------------------------------------------------------ YouTube: "Cast to <TV>?" on the page
 // Only with the optional youtube.com permission (the popup's "Offer to cast YouTube videos" asks for
-// it). Once per video per tab, never in private windows, only when Flingport answers and has a TV. The
+// it). Once per video per tab, never in private windows, only when FlingPort answers and has a TV. The
 // card names the TV and, with several, lets you pick one; it lives in a closed shadow root, so the
 // page's styles and scripts don't reach it, and it goes away by itself after 20 s.
 
@@ -614,7 +614,7 @@ function startPoint(mode, media, url) {
 
 // ------------------------------------------------------------ badge
 
-const DEFAULT_TITLE = "Flingport";
+const DEFAULT_TITLE = "FlingPort";
 let badgeTimer = null, titleTimer = null;
 
 async function flash(text, color, why) {
@@ -625,7 +625,7 @@ async function flash(text, color, why) {
     if (text !== "…") badgeTimer = setTimeout(() => api.action.setBadgeText({ text: "" }), 2500);
     // the reason stays in the button's tooltip for a while (no notifications permission needed)
     clearTimeout(titleTimer);
-    await api.action.setTitle({ title: why ? `Flingport: ${why}` : DEFAULT_TITLE });
+    await api.action.setTitle({ title: why ? `FlingPort: ${why}` : DEFAULT_TITLE });
     if (why) titleTimer = setTimeout(() => api.action.setTitle({ title: DEFAULT_TITLE }), 15000);
   } catch (e) { /* Safari may not support badges on all versions */ }
 }
@@ -736,7 +736,7 @@ async function volumeStep(dir) {
   if (st.remote && (st.remote.ready ?? st.remote.paired) && st.remote.on !== false) {
     return quick({ action: "key", key: dir > 0 ? "vol_up" : "vol_down" });
   }
-  // Flingport steps from the level the TV has now; one that can't is given a level, never a guessed one
+  // FlingPort steps from the level the TV has now; one that can't is given a level, never a guessed one
   if (Array.isArray(st.features) && st.features.includes("volume_step")) return quick({ action: "volume_step", delta: dir * 2 });
   if (typeof st.volume !== "number") return undefined;
   const level = Math.max(0, Math.min(100, st.volume + dir * VOL_STEP));

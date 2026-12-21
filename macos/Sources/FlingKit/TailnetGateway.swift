@@ -6,7 +6,7 @@ import Network
 /// Port (desktop fling_gateway.py): this Mac as a gateway to the TVs at home, over Tailscale.
 ///
 /// Tailscale on the TV is no longer needed: the Mac at home is on the tailnet and on the TV's
-/// network, so Flingport forwards the TV's ports from the Mac's tailnet address to the TV. A phone
+/// network, so FlingPort forwards the TV's ports from the Mac's tailnet address to the TV. A phone
 /// or a laptop away from home adds the TV by the *Mac's* Tailscale address and gets the remote,
 /// ADB and Cast as if it were the TV.
 ///
@@ -16,7 +16,7 @@ import Network
 ///  * listens only on this Mac's Tailscale address, never on every interface, the home network
 ///    or the internet, and accepts only tailnet addresses as the other end;
 ///  * TCP_NODELAY on both legs: a key press is a few bytes and goes at once;
-///  * every TV keeps its standard ports, so Flingport elsewhere finds them by itself. Two TVs
+///  * every TV keeps its standard ports, so FlingPort elsewhere finds them by itself. Two TVs
 ///    that need the same port can't share one address: the second one's clashing ports are
 ///    reported, not taken.
 public enum GatewayKind: String, Sendable, CaseIterable {

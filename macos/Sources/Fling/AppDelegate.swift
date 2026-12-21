@@ -31,13 +31,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         GatewayController.shared.start(state: state)   // port: this Mac as a gateway to the TV (GatewayUI.swift)
     }
 
-    /// Port: an APK opened with Flingport from Finder ("Open With") is installed on the TV.
+    /// Port: an APK opened with FlingPort from Finder ("Open With") is installed on the TV.
     func application(_ application: NSApplication, open urls: [URL]) {
         let apks = urls.filter { $0.pathExtension.lowercased() == "apk" }
         if !apks.isEmpty { ADBGlue.install(apks) }
     }
 
-    /// Port: stops Flingport's own adb server only (Android Studio's is left alone).
+    /// Port: stops FlingPort's own adb server only (Android Studio's is left alone).
     func applicationWillTerminate(_ notification: Notification) {
         ADBGlue.shutdown()
     }

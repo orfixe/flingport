@@ -224,7 +224,7 @@ public enum Scrcpy {
     }
 }
 
-/// Finds adb / scrcpy on a Mac where Flingport runs from Finder (PATH is only /usr/bin:/bin).
+/// Finds adb / scrcpy on a Mac where FlingPort runs from Finder (PATH is only /usr/bin:/bin).
 /// adb comes from ADBLocator (the ADB panel's lookup) unless FLING_ADB / ADB override it,
 /// so LIVE and the ADB panel always use the same adb and the same server (ADBClient.serverPort).
 public enum LiveTools {
@@ -296,7 +296,7 @@ public struct LiveADB {
     }
 
     private func adbRun(_ args: [String], timeout: TimeInterval = 8) -> String {
-        // Flingport's own adb server, never Android Studio's on 5037 (see ADBClient)
+        // FlingPort's own adb server, never Android Studio's on 5037 (see ADBClient)
         guard let r = try? runner.run(adb, ["-P", String(ADBClient.serverPort)] + args, timeout: timeout) else { return "" }
         return r.stdout + r.stderr
     }
@@ -341,7 +341,7 @@ public final class TVScreen: ObservableObject {
     @Published public var options: LiveOptions { didSet { save() } }
 
     /// Window titles (translated by the app).
-    public var title: (LiveMode) -> String = { $0 == .screen ? "Flingport — TV screen" : "Flingport — TV cursor" }
+    public var title: (LiveMode) -> String = { $0 == .screen ? "FlingPort — TV screen" : "FlingPort — TV cursor" }
     public var onError: ((LiveError) -> Void)?
     /// Text scrcpy couldn't type, for the TV remote.
     public var onUntypable: ((String) -> Void)?
@@ -432,8 +432,8 @@ public final class TVScreen: ObservableObject {
         p.executableURL = URL(fileURLWithPath: exe)
         p.arguments = args
         var env = ProcessInfo.processInfo.environment
-        env["ADB"] = adb      // one adb server: the one Flingport found, not whatever is on PATH
-        env["ANDROID_ADB_SERVER_PORT"] = String(ADBClient.serverPort)   // …and Flingport's own server
+        env["ADB"] = adb      // one adb server: the one FlingPort found, not whatever is on PATH
+        env["ANDROID_ADB_SERVER_PORT"] = String(ADBClient.serverPort)   // …and FlingPort's own server
         let dirs = [(adb as NSString).deletingLastPathComponent, (exe as NSString).deletingLastPathComponent,
                     "/opt/homebrew/bin", "/usr/local/bin"]
         env["PATH"] = (dirs + [env["PATH"] ?? "/usr/bin:/bin"]).joined(separator: ":")
@@ -519,7 +519,7 @@ public final class TVScreen: ObservableObject {
         }
     }
 
-    /// On quit: only Flingport's own scrcpy, stopped before Flingport is gone (up to ~1.5 s).
+    /// On quit: only FlingPort's own scrcpy, stopped before FlingPort is gone (up to ~1.5 s).
     public func stopForQuit() {
         guard let p = process, p.isRunning else { return }
         quiet.insert(ObjectIdentifier(p))

@@ -29,7 +29,7 @@ final class MediaTVDriver {
     private(set) var askingLogin: String?
     private(set) var loginWasWrong = false
     private(set) var nowPlaying: MediaNowPlaying?
-    /// DLNA: what Flingport last told the renderer (for play / pause when it won't say its state).
+    /// DLNA: what FlingPort last told the renderer (for play / pause when it won't say its state).
     private var dlnaPlaying = false
     static let renderersKey = "dlnaRenderers", kodiPortsKey = "kodiPorts"
 
@@ -174,7 +174,7 @@ final class MediaTVDriver {
     /// answers; players on a PC, phone or NAS (and this Mac itself) are not listed.
     nonisolated static func findDLNA(ip: String, ssdp: [String], auth: String?) async -> Found? {
         if NetTVNet.localIPv4().contains(ip) { return nil }
-        if await NetTVNet.answers(ip, ports: [8009], timeout: 0.4) { return nil }   // Cast: Flingport's usual way (as the PC)
+        if await NetTVNet.answers(ip, ports: [8009], timeout: 0.4) { return nil }   // Cast: FlingPort's usual way (as the PC)
         guard let r = await findRenderer(ip: ip, ssdp: ssdp) else { return nil }
         if DLNAProto.isKodi(maker: r.maker, model: r.model) {
             var ports = DLNAProto.presentationPort(r).map { [$0] } ?? []

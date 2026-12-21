@@ -62,7 +62,7 @@ import java.util.zip.ZipFile;
  *  The file is read on the phone first (name, version, icon), then pushed to the TV and handed
  *  to `pm`. Several files go one after another.
  *  Extras: "host", "port" (5555), or EXTRA_STREAM uris (Share); no uris → the file picker.
- *  The activity is exported for Share: "host" / "port" are taken only from Flingport's own screens
+ *  The activity is exported for Share: "host" / "port" are taken only from FlingPort's own screens
  *  (Guard.fromFling), and only other apps' content:// files are read. */
 public class InstallActivity extends Activity {
     private static final int REQ_PICK = 1;
@@ -109,7 +109,7 @@ public class InstallActivity extends Activity {
         cache.mkdirs();
         Intent i = getIntent();
         if (!Guard.genuine(this)) { Guard.showBlocked(this, ui); return; }
-        boolean ours = Guard.fromFling(i);                  // another app can't aim Flingport at another address
+        boolean ours = Guard.fromFling(i);                  // another app can't aim FlingPort at another address
         host = ours ? i.getStringExtra("host") : null;
         if (host == null) host = getSharedPreferences("fling", MODE_PRIVATE).getString("host", null);
         port = ours ? i.getIntExtra("port", 5555) : 5555;
@@ -301,7 +301,7 @@ public class InstallActivity extends Activity {
             ArrayList<Uri> l = i.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
             if (l != null) for (Uri u : l) if (u != null) out.add(u);
         } else if (Guard.fromFling(i)) {
-            ArrayList<Uri> l = i.getParcelableArrayListExtra(Intent.EXTRA_STREAM);   // started by Flingport with files
+            ArrayList<Uri> l = i.getParcelableArrayListExtra(Intent.EXTRA_STREAM);   // started by FlingPort with files
             if (l != null) {
                 for (Uri u : l) if (u != null) out.add(u);
             } else {
@@ -315,8 +315,8 @@ public class InstallActivity extends Activity {
                 if (u != null) out.add(u);
             }
         i.removeExtra(Intent.EXTRA_STREAM);   // not again on a new intent
-        // other apps' content only: a file:// URI or Flingport's own provider would be read with
-        // Flingport's rights (its private files, the reports) and pushed to the TV
+        // other apps' content only: a file:// URI or FlingPort's own provider would be read with
+        // FlingPort's rights (its private files, the reports) and pushed to the TV
         out.removeIf(u -> !"content".equals(u.getScheme()) || u.getAuthority() == null
                 || u.getAuthority().equals(BuildConfig.APPLICATION_ID + ".files"));
         return out;

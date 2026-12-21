@@ -558,7 +558,7 @@ public final class SwitchCheck {
         tvField();
     }
 
-    /** The keyboard Flingport up to 0.13.0 put on the TV is taken off. */
+    /** The keyboard FlingPort up to 0.13.0 put on the TV is taken off. */
     private static void oldKeyboard() {
         try {
             List<String> ran = new ArrayList<>();

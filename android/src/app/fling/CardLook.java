@@ -5,13 +5,13 @@ package app.fling;
 /** The player card in the notification shade as the person set it up: its colour and the four
  *  buttons around pause. Plain Java, kept in prefs "fling" / "card" as one line:
  *    v1;c=teal;auto;fwd30;k:26:Питание:power;none
- *  Anything unknown reads as "auto", so an older or newer Flingport opens it safely.
+ *  Anything unknown reads as "auto", so an older or newer FlingPort opens it safely.
  *
  *  Android draws the card itself; an app gives it the picture (the colour comes from that) and up
  *  to four buttons besides pause. LEFT and RIGHT stand beside pause, C and D at the edges. */
 final class CardLook {
     static final int LEFT = 0, RIGHT = 1, C = 2, D = 3, SLOTS = 4;
-    /** Buttons Flingport knows by itself; the rest is a CustomKeys entry: "k:code:name:icon", "a:package:name:icon". */
+    /** Buttons FlingPort knows by itself; the rest is a CustomKeys entry: "k:code:name:icon", "a:package:name:icon". */
     static final String AUTO = "auto", NONE = "none", PREV = "prev", NEXT = "next", BACK30 = "back30", FWD30 = "fwd30",
             CLOSE = "close", STOP = "stop";
     static final String[] OWN = {PREV, NEXT, BACK30, FWD30, CLOSE, STOP};

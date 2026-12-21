@@ -8,7 +8,7 @@ import Foundation
 /// android/src/app/fling/AudioChain.java and desktop/fling_tvaudio.py decide it). Pure: the
 /// panel only draws it, `AudioChainTests` checks the choices.
 ///
-/// One hop is the main one — the device that really sets the loudness and that Flingport can
+/// One hop is the main one — the device that really sets the loudness and that FlingPort can
 /// reach; the main slider (or − 🔇 + when its level isn't known) goes there. The others are a
 /// tap away under it. A box at its top isn't the main one when a TV or a receiver behind it can
 /// be reached: turning the box down only throws sound away.
@@ -168,7 +168,7 @@ public struct AudioChain: Equatable, Sendable {
                          level: -1, max: -1) : nil
         let main: Hop?
         if receiverOn, f.receiverHost != nil || f.selfFixed { main = receiver(f, viaDevice: f.selfFixed) }
-        else if receiverOn { main = nil }          // a receiver Flingport can't reach: the box is all there is
+        else if receiverOn { main = nil }          // a receiver FlingPort can't reach: the box is all there is
         else if let tv, tv.via != .none { main = tv }
         else { main = nil }
         guard let main else {                      // nothing behind the box to reach: the box's own volume
@@ -198,7 +198,7 @@ public struct AudioChain: Equatable, Sendable {
         return t.range(of: #"^(?i)(tv|avr|audio( system)?|soundbar|receiver|hdmi)$"#, options: .regularExpression) != nil
     }
 
-    /// A TV's maker from its CEC vendor id (the IEEE OUI), nil: one Flingport doesn't name.
+    /// A TV's maker from its CEC vendor id (the IEEE OUI), nil: one FlingPort doesn't name.
     public static func tvMaker(vendor: Int?) -> String? {
         switch vendor {
         case 0x0000F0: return "Samsung"

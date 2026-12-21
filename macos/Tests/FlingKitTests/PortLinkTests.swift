@@ -275,7 +275,7 @@ private func waitUntil(_ timeout: TimeInterval = 2, _ cond: () -> Bool) async ->
     }
 
     /// Port: without the paired remote ADB adds the text (`input text`) and Dels go over ADB
-    /// too, in the TV's own keyboard (Flingport's keyboard for the TV is gone).
+    /// too, in the TV's own keyboard (FlingPort's keyboard for the TV is gone).
     @MainActor @Test func withoutTheRemoteADBAddsTheTextAndDeletes() async {
         let state = AppState(catt: nil, browsers: BrowserReader(runner: Quiet()))
         state.selectedDevice = demoTV

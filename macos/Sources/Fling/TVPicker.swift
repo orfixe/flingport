@@ -117,7 +117,7 @@ final class TVPickerWindow: NSPanel, NSWindowDelegate, PanelChildWindow {
             guard let self, Self.open === self, !self.isKeyWindow else { return }
             let panel = self.parent
             self.dismiss()
-            // another Flingport window took the keys (Settings): the panel goes too, as without this one
+            // another FlingPort window took the keys (Settings): the panel goes too, as without this one
             if let key = NSApp.keyWindow, key !== panel { (panel?.delegate as? FlingPanel)?.performClose(nil) }
         }
     }
@@ -127,7 +127,7 @@ final class TVPickerWindow: NSPanel, NSWindowDelegate, PanelChildWindow {
         super.sendEvent(event)
     }
 
-    /// Flingport has no Edit menu: ⌘V and the like by hand.
+    /// FlingPort has no Edit menu: ⌘V and the like by hand.
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command {
             let action: Selector? = switch event.keyCode {            // by position: a Russian layout too
@@ -462,8 +462,8 @@ enum PickerRU {
         TVFindText.empty: "Устройства не найдены",
         TVFindText.nobodyAnswered: "Не найдено",
         TVFindText.noNetwork: "Mac не подключён к сети.",
-        TVFindText.noPermission: "macOS не пускает Flingport в локальную сеть. Разрешите: Системные настройки → Конфиденциальность и безопасность → Локальная сеть.",
-        TVFindText.vpnBlocks: "VPN на этом Mac не пускает Flingport в домашнюю сеть. Выключите его или разрешите в нём доступ к локальной сети.",
+        TVFindText.noPermission: "macOS не пускает FlingPort в локальную сеть. Разрешите: Системные настройки → Конфиденциальность и безопасность → Локальная сеть.",
+        TVFindText.vpnBlocks: "VPN на этом Mac не пускает FlingPort в домашнюю сеть. Выключите его или разрешите в нём доступ к локальной сети.",
         "The TV is on and on the same network as this Mac.": "ТВ включён и в той же сети, что и этот Mac.",
         "Android TV: Settings → About → press “Build” 7 times, then Developer options → Network debugging.":
             "Android TV: Настройки → Об устройстве → 7 раз нажмите «Сборка», затем Для разработчиков → Отладка по сети.",

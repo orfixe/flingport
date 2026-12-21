@@ -33,7 +33,7 @@ final class Licences {
     /** What a file is, in a line. */
     static String describe(String path) {
         switch (path.substring(path.lastIndexOf('/') + 1)) {
-            case "LICENSE": return L.t("Лицензия Flingport (MIT)");
+            case "LICENSE": return L.t("Лицензия FlingPort (MIT)");
             case "NOTICE": return L.t("Уведомление об авторстве");
             case "CREDITS.md": return L.t("Авторы и благодарности");
             case "THIRD-PARTY-NOTICES.md": return L.t("Сторонние компоненты");
@@ -65,7 +65,7 @@ final class Licences {
             return;
         }
         LinearLayout col = ui.col();
-        TextView intro = ui.text(L.t("Flingport распространяется по лицензии MIT и использует компоненты с открытым кодом. Нажмите на файл, чтобы прочитать его."),
+        TextView intro = ui.text(L.t("FlingPort распространяется по лицензии MIT и использует компоненты с открытым кодом. Нажмите на файл, чтобы прочитать его."),
                 14, ui.fgA(0.7f), false);
         intro.setLineSpacing(ui.dp(2), 1f);
         col.addView(intro, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 8));

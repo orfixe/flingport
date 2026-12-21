@@ -11,7 +11,7 @@ import java.util.List;
  *  soundbar (as desktop/fling_tvaudio.py reads them). Plain Java, no Android: the screen only
  *  draws it, and android/test/AudioChainCheck.java checks the choices on a JVM.
  *
- *  One hop is the main one — the device that really sets the loudness and that Flingport can
+ *  One hop is the main one — the device that really sets the loudness and that FlingPort can
  *  reach; the phone's volume keys and the main slider (or − 🔇 + when its level isn't known) go
  *  there. The others are a tap away under it. A box at its top isn't the main one when a TV or
  *  a receiver behind it can be reached: turning the box down only throws sound away. */
@@ -115,7 +115,7 @@ final class AudioChain {
                 : f.tv ? new Hop(TV, f.tvName, null, f.selfFixed ? VIA_DEVICE : VIA_NONE, -1, -1) : null;
         Hop main;
         if (avrOn && (f.avrHost != null || f.selfFixed)) main = avr(f, f.selfFixed);
-        else if (avrOn) main = null;               // a receiver Flingport can't reach: the box is all there is
+        else if (avrOn) main = null;               // a receiver FlingPort can't reach: the box is all there is
         else if (tv != null && tv.via != VIA_NONE) main = tv;
         else main = null;
         if (main == null) {                        // nothing behind the box to reach: the box's own volume

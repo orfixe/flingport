@@ -25,7 +25,7 @@ F = None          # fling_app, set by run() / start_tour()
 
 # The welcome, before translation is installed: (Russian, English)
 UI = {
-    "title": ("Добро пожаловать в Flingport", "Welcome to Flingport"),
+    "title": ("Добро пожаловать в FlingPort", "Welcome to FlingPort"),
     "body": ("Видео и вкладки\u00a0— на телевизор, пульт ТВ\u00a0— на компьютере.",
              "Videos and tabs on the TV, the TV's remote on your computer."),
     "lang": ("Язык", "Language"),
@@ -204,7 +204,7 @@ class Art(QWidget):
 
 
 class Welcome(QWidget):
-    """One page: what Flingport is, the language, «Начать» or «Пропустить»."""
+    """One page: what FlingPort is, the language, «Начать» or «Пропустить»."""
     W, H = 520, 410
 
     def __init__(self, lang: str | None):
@@ -229,7 +229,7 @@ class Welcome(QWidget):
         logo.setStyleSheet("background:transparent")
         logo.setPixmap(F.logo_pixmap(30, dpr=self.devicePixelRatioF() or 1.0))
         head.addWidget(logo)
-        name = QLabel("Flingport")
+        name = QLabel("FlingPort")
         name.setFont(F.font(15, QFont.Weight.DemiBold))
         name.setStyleSheet(f"color:{_css(T.fg)};background:transparent")
         head.addWidget(name)
@@ -340,7 +340,7 @@ class Welcome(QWidget):
 
 def needed(conf: dict) -> bool:
     """First run: not done yet on this computer and no TV remembered — whoever updates from an older
-    Flingport (TVs in fling.json, or the old welcome seen) is not asked again."""
+    FlingPort (TVs in fling.json, or the old welcome seen) is not asked again."""
     if conf.get("first_run_done") or conf.get("welcome_done"):
         return False
     return not conf.get("device") and not conf.get("devices")

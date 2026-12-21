@@ -1,4 +1,4 @@
-"""How Flingport finds the command that starts it again (restart, login entry) on Linux / macOS
+"""How FlingPort finds the command that starts it again (restart, login entry) on Linux / macOS
 from source: $FLING_LAUNCHER from the launcher script, the ~/.local install, or plain Python."""
 import os
 import shlex
@@ -49,7 +49,7 @@ class Launcher(unittest.TestCase):
             self.assertEqual(P.launcher(), [os.path.abspath(exe)])
 
     def test_env_launcher_missing_is_ignored(self):
-        os.environ[P.LAUNCHER_ENV] = os.path.join(self.home, "gone", "Flingport.AppImage")
+        os.environ[P.LAUNCHER_ENV] = os.path.join(self.home, "gone", "FlingPort.AppImage")
         script = os.path.join(self.home, "src", "desktop", "fling_app.py")
         with self.argv(script):
             self.assertEqual(P.launcher(), [sys.executable, os.path.abspath(script)])
@@ -68,7 +68,7 @@ class Launcher(unittest.TestCase):
 
     @unittest.skipIf(P.IS_WIN, "self_command on Windows is the branded Fling.exe / pythonw")
     def test_self_command_and_restart_use_launcher(self):
-        exe = make_exe(os.path.join(self.home, "Fling port", "Flingport.AppImage"))
+        exe = make_exe(os.path.join(self.home, "Fling port", "FlingPort.AppImage"))
         os.environ[P.LAUNCHER_ENV] = exe
         self.assertEqual(P.self_command("tray", "--login"), [exe, "tray", "--login"])
         cmd = P.restart_command(4242)

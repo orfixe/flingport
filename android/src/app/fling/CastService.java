@@ -434,7 +434,7 @@ public class CastService extends Service implements Cast.Listener {
                 .putString(MediaMetadata.METADATA_KEY_TITLE, title())
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, text())
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, stuck ? 0 : (long) (st.duration * 1000));
-        // the video's cover; without one the icon of the app that plays, as the TV itself has it — not Flingport's
+        // the video's cover; without one the icon of the app that plays, as the TV itself has it — not FlingPort's
         Integer color = cardColor(this, look.color);
         if (color != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ART, onCard(icon, color));
         else if (art != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ART, art);
@@ -526,7 +526,7 @@ public class CastService extends Service implements Cast.Listener {
     }
 
     /** The icon of the app that plays, as read from the TV for the tiles (TvIcons); none known: null,
-     *  and Android shows Flingport's own. Only icons the TV gave — no other company's logo ships here. */
+     *  and Android shows FlingPort's own. Only icons the TV gave — no other company's logo ships here. */
     private void loadIcon() {
         String name = appName();
         String pkg = null;

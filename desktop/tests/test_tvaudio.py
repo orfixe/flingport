@@ -398,12 +398,12 @@ class TvAudioTest(unittest.TestCase):
         self.assertIsNone(tva.tv())
         self.assertFalse(tva.key(24))                        # the box gets the key, forwards it
         self.assertIsNone(tva.box_volume())                  # its keys move the TV now: no slider
-        tva2, _s = self.make([SAMSUNG], 0x00E091, conf=s.conf)   # Flingport restarted: the choice stands, nothing is sent
+        tva2, _s = self.make([SAMSUNG], 0x00E091, conf=s.conf)   # FlingPort restarted: the choice stands, nothing is sent
         tva2._tick()
         self.assertEqual(self.cec_cmds(), [])
         self.assertEqual(tva2.mode(), "cec")
         self.F.cmds.clear()
-        tva2.set_pref(None)                                  # Auto again: what Flingport turned on goes off
+        tva2.set_pref(None)                                  # Auto again: what FlingPort turned on goes off
         self.assertEqual(self.cec_cmds()[0][-2:], ["volume_control_enabled", "0"])
         self.assertFalse(tva2.cec_on())
         self.assertIsNotNone(tva2.box_volume())
@@ -411,11 +411,11 @@ class TvAudioTest(unittest.TestCase):
     def test_a_box_that_forwards_by_its_own_setting_has_no_slider(self):
         self.backends()
         tva, s = self.make([SAMSUNG], 0x00E091)
-        tva._fwd[BOX["ip"]] = True                           # read from the box, not set by Flingport
+        tva._fwd[BOX["ip"]] = True                           # read from the box, not set by FlingPort
         self.assertTrue(tva.cec_on())
         self.assertEqual(tva.mode(), "cec")
         self.assertIsNone(tva.box_volume())
-        tva.set_pref(None)                                   # Auto doesn't undo a setting that isn't Flingport's
+        tva.set_pref(None)                                   # Auto doesn't undo a setting that isn't FlingPort's
         self.assertEqual(self.cec_cmds(), [])
         tva.set_pref("off")                                  # "the box's own volume" does
         self.assertEqual(self.cec_cmds()[0][-2:], ["volume_control_enabled", "0"])

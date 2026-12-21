@@ -15,10 +15,10 @@ import FlingKit
 /// window, never while a text field ("Type on TV", pairing code) is being
 /// edited, never with ⌘ / ⌃ / ⌥ held.
 ///
-/// Flingport is a menu-bar (accessory) app, so macOS keeps the keyboard on the
+/// FlingPort is a menu-bar (accessory) app, so macOS keeps the keyboard on the
 /// frontmost app even with the panel open. When the keys can do something (a TV
 /// chosen, or casting) the app is activated while the panel is shown and handed
-/// back when it closes; Esc closes the panel. While Flingport is active the global
+/// back when it closes; Esc closes the panel. While FlingPort is active the global
 /// ⌘⇧C monitor never fires (it only sees other apps' events), so ⌘⇧C and ⌘. are
 /// handled here too (upstream PRs #15, #16).
 @MainActor
@@ -87,7 +87,7 @@ final class KeyRemote {
         self.isTarget = isTarget
         monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self else { return event }
-            // Any Flingport window: while Flingport is active the global ⌘⇧C monitor is silent.
+            // Any FlingPort window: while FlingPort is active the global ⌘⇧C monitor is silent.
             if self.handleShortcut(event) { return nil }
             guard self.isTarget(event), self.handle(event) else { return event }
             return nil   // consumed: the TV got it
@@ -117,7 +117,7 @@ final class KeyRemote {
                 if enabled { self.panelShown() } else { self.updateCapture() }
             }
         }
-        // the keyboard is ours only while Flingport is the active app
+        // the keyboard is ours only while FlingPort is the active app
         for name in [NSApplication.didBecomeActiveNotification, NSApplication.didResignActiveNotification] {
             observers.append(nc.addObserver(forName: name, object: nil, queue: .main) { [weak self] _ in
                 MainActor.assumeIsolated { self?.updateCapture() }
@@ -152,7 +152,7 @@ final class KeyRemote {
         NSApp.activate(ignoringOtherApps: true)
     }
 
-    /// Give the keyboard back to the app the user was in, unless a real Flingport
+    /// Give the keyboard back to the app the user was in, unless a real FlingPort
     /// window (onboarding, …) is still open.
     private func panelClosed() {
         KeyCapture.shared.on = false
@@ -240,7 +240,7 @@ final class KeyRemote {
     }
 }
 
-/// Whether the Mac keyboard drives the TV right now (panel open and Flingport active);
+/// Whether the Mac keyboard drives the TV right now (panel open and FlingPort active);
 /// RemoteView shows a "keyboard captured" strip while it is.
 @MainActor
 final class KeyCapture: ObservableObject {

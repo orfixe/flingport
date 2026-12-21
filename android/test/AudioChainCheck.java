@@ -155,7 +155,7 @@ public final class AudioChainCheck {
         c = AudioChain.decide(f);
         eq("avr keys on net: via", c.main.via, AudioChain.VIA_NET);
         check("avr keys on net: keys", !c.main.known());
-        // a receiver Flingport can't reach (CEC only, the box keeps its keys): the box, not the TV
+        // a receiver FlingPort can't reach (CEC only, the box keeps its keys): the box, not the TV
         f.avrHost = null;
         c = AudioChain.decide(f);
         eq("avr unreachable: main", c.main.kind, AudioChain.BOX);

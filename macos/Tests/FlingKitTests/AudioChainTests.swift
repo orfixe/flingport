@@ -128,7 +128,7 @@ struct AudioChainTests {
         c = AudioChain.decide(f)
         #expect(c.main?.via == .network)
         #expect(c.main?.known == false)
-        // a receiver Flingport can't reach (CEC only, the box keeps its keys): the box, not the TV
+        // a receiver FlingPort can't reach (CEC only, the box keeps its keys): the box, not the TV
         f.receiverHost = nil
         c = AudioChain.decide(f)
         #expect(c.main?.kind == .box)

@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-"""Flingport for Linux and Windows — tray caster + TV remote. A port of the macOS
-Flingport panel (menu-bar popover) to KDE Plasma and Windows: cast the current
+"""FlingPort for Linux and Windows — tray caster + TV remote. A port of the macOS
+FlingPort panel (menu-bar popover) to KDE Plasma and Windows: cast the current
 browser tab to a Chromecast / Google TV via catt, and drive the TV over the
 Android TV Remote protocol (androidtvremote2).  OS-specific code lives in
 fling_platform.py; the browser extensions talk to fling_bridge.py."""
@@ -71,7 +71,7 @@ GW.F = sys.modules[__name__]
 import fling_samsung as SV           # Smart View for Samsung TVs: mirroring, remote, apps, DLNA
 import fling_tvaudio as TA           # the TV behind an Android TV box: its volume, not the box's
 import fling_fastkeys as FK          # ADB keys over one open scrcpy control session
-import fling_keys as KV             # the key vault: what lets Flingport into each TV
+import fling_keys as KV             # the key vault: what lets FlingPort into each TV
 import fling_keys_ui as KUI         # Settings → Keys
 import fling_layout as LY           # the panel layout: block order, hidden blocks, tiles, key size
 import fling_iconfit as FIT         # drawn icons optically bigger inside their boxes
@@ -96,7 +96,7 @@ SEEK = 30
 GLOBAL_SHORTCUT = P.GLOBAL_SHORTCUT
 SHORTCUT_LABEL = P.SHORTCUT_LABEL
 VERSION = "0.13.5"
-P.UA = P.user_agent(VERSION)              # every request Flingport makes introduces itself this way
+P.UA = P.user_agent(VERSION)              # every request FlingPort makes introduces itself this way
 
 # ---------------------------------------------------------------- config
 
@@ -137,7 +137,7 @@ def _keep_bad_conf(raw: bytes) -> None:
 _CONF_LOCK = threading.Lock()   # the UI thread and the YouTube (asyncio) thread both save
 
 def show_cast_hotkey(panel, got: str | None) -> None:
-    """The key that really works, everywhere Flingport names it; none: no key shown."""
+    """The key that really works, everywhere FlingPort names it; none: no key shown."""
     global SHORTCUT_LABEL
     SHORTCUT_LABEL = got or ""
     for row in (panel.c_cast, panel.i_cast):
@@ -200,7 +200,7 @@ _LIVE_CONF: dict | None = None  # State.conf once the app runs (see State.__init
 
 
 def live_conf() -> dict:
-    """The settings Flingport runs with. Code that changes settings writes into this dict and saves
+    """The settings FlingPort runs with. Code that changes settings writes into this dict and saves
     it: a fresh load_conf() copy saved on its own was overwritten by the next save of State.conf
     (the ADB port that worked was forgotten that way), or overwrote what State had changed."""
     return _LIVE_CONF if _LIVE_CONF is not None else load_conf()
@@ -232,10 +232,10 @@ def classify(raw: str | None) -> tuple[str, str | None]:
         return "direct", None
     if host in EXTRACTABLE:
         return "site", None
-    # Flingport blocks these; yt-dlp knows ~1800 sites, so let the user try.
+    # FlingPort blocks these; yt-dlp knows ~1800 sites, so let the user try.
     return "maybe", None
 
-# files dropped on Flingport / `fling send`: what goes where — see fling_media.route()
+# files dropped on FlingPort / `fling send`: what goes where — see fling_media.route()
 SEND_MAX = M.F_SEND_MAX                      # adb push of bigger files is slow and /sdcard may be FAT
 
 
@@ -325,7 +325,7 @@ BROWSER_TAB_TTL = 180      # s: the extensions re-report the active tab every mi
 
 
 def current_tab(browser_tab: dict | None) -> dict | None:
-    """The tab to cast: what a Flingport browser extension last reported, else Firefox's session store."""
+    """The tab to cast: what a FlingPort browser extension last reported, else Firefox's session store."""
     if browser_tab and time.monotonic() - browser_tab.get("at", 0) < BROWSER_TAB_TTL:
         return browser_tab
     try:
@@ -360,7 +360,7 @@ def catt_run(args: list[str], timeout: float = 25) -> str:
     return out
 
 def _is_ipv4(ip: str) -> bool:
-    """Cast/ADB in Flingport use IPv4 only — drop IPv6 / scoped addresses from discovery."""
+    """Cast/ADB in FlingPort use IPv4 only — drop IPv6 / scoped addresses from discovery."""
     parts = (ip or "").split(".")
     return len(parts) == 4 and all(p.isdigit() and int(p) <= 255 for p in parts)
 
@@ -445,7 +445,7 @@ def cast_scan(known: frozenset = frozenset(), limit: float = 5.0, emit=None, sto
     """The list catt_scan() gives, found inside this process (pychromecast — what catt uses):
     no `catt scan` process (in the setup build a whole second Fling.exe), and no fixed wait.
     A TV answers the search in a fraction of a second, so the search ends 1 s after the last
-    answer once every Cast device Flingport already knew (`known`: their addresses) has answered,
+    answer once every Cast device FlingPort already knew (`known`: their addresses) has answered,
     not sooner than 1.5 s; a known TV that stays silent gets the full `limit`, as before.
     `emit([tv])` gets each TV as it answers, and again once its maker is known; `stop`
     (a threading.Event) ends the search."""
@@ -558,7 +558,7 @@ class CastLink:
     what catt uses). The TV pushes its status, so the 2-second refresh only reads it:
     no `catt info` process (in the setup build a whole second Fling.exe) every poll.
     Without pychromecast (install.ps1 keeps catt in its own env) `available` is False
-    and Flingport asks catt as before."""
+    and FlingPort asks catt as before."""
     BACKDROP = "E8C28D3C"
 
     def __init__(self):
@@ -826,7 +826,7 @@ def _tap_remote_messages(tap) -> bool:
     """`tap(protocol, message)` for every message a TV sends over the Android TV Remote session.
     The library reads only the counters out of the text-field messages and has no callback for
     them, so its handler is wrapped once (a private name: if a later version lacks it, nothing
-    is told about the TV's field and typing goes on by Flingport's own count)."""
+    is told about the TV's field and typing goes on by FlingPort's own count)."""
     _REMOTE_TAPS.append(tap)
     if len(_REMOTE_TAPS) > 1:
         return True
@@ -1038,7 +1038,7 @@ class ATV(QObject):
                 return                                # closed on purpose (quit, update, new pairing)
             if e and P.UPDATING:
                 print(f"remote: {type(e).__name__} while updating — ignored", flush=True)
-                return                                # Flingport is closing for the setup: no verdict now
+                return                                # FlingPort is closing for the setup: no verdict now
             if e and quiet and self.unreachable(e):
                 print(f"remote: {host} doesn't answer ({type(e).__name__})", flush=True)
                 return
@@ -1066,9 +1066,9 @@ class ATV(QObject):
         if n == "InvalidAuth":
             return ("ТВ забыл этот компьютер. Нажмите «Связать» и введите код с экрана ТВ.")
         if n == "CannotConnect":
-            return "Пульт не отвечает: ТВ выключен или в другой сети. Flingport подключится сам."
+            return "Пульт не отвечает: ТВ выключен или в другой сети. FlingPort подключится сам."
         if n == "ConnectionClosed":
-            return "Связь с ТВ прервалась. Flingport переподключится сам."
+            return "Связь с ТВ прервалась. FlingPort переподключится сам."
         if isinstance(e, (asyncio.TimeoutError, TimeoutError)):
             return "ТВ не ответил. Попробуйте ещё раз."
         if n == "VoiceSessionInProgress":
@@ -1246,7 +1246,7 @@ class ATV(QObject):
 
     def close(self, timeout: float = 2.0):
         """Close the remote session politely (quit, update), so the TV doesn't keep a
-        half-open one that trips the next Flingport's first connect. Blocks up to `timeout`."""
+        half-open one that trips the next FlingPort's first connect. Blocks up to `timeout`."""
         async def run():
             self._give_up()                         # a connect in progress drops its own remote
             r, self.remote, self.connected = self.remote, None, False
@@ -1355,7 +1355,7 @@ class ATV(QObject):
     # goes (a key inject without a field, or an empty batch edit with ime_counter 0). Seen on
     # Google TV 14. So the field's text is the TV's word, not a guess: the type field is brought
     # to it one step at a time, each step waiting for the TV's answer. A TV that answers nothing
-    # gets the change at once, by Flingport's own count of what it has typed.
+    # gets the change at once, by FlingPort's own count of what it has typed.
     def _field_info(self, settled: bool):
         if self._fld is None:
             return None
@@ -1386,7 +1386,7 @@ class ATV(QObject):
             if ki.HasField("text_field_status"):
                 self._fld = {"password": KB.is_password(ki.app_info.int2)}
                 v = ki.text_field_status.value
-                # dots in place of the text: typing goes by Flingport's own count from an empty field
+                # dots in place of the text: typing goes by FlingPort's own count from an empty field
                 self._have, self._silent, self._opaque = ("" if KB.masked(v) else v), False, KB.masked(v)
                 if not self._pumping():
                     self._want = None                  # a new field: nothing of the last one is owed
@@ -2391,7 +2391,7 @@ class State(QObject):
     }
 
     def send_files(self, paths: list[str]):
-        """Files / folders dropped on Flingport or `fling send`: install, play (a queue for several
+        """Files / folders dropped on FlingPort or `fling send`: install, play (a queue for several
         videos, songs or photos; playlists and folders too) or copy them to the TV."""
         if SV.is_sv(self.device):
             self.sv.send_files(paths)
@@ -2521,7 +2521,7 @@ class State(QObject):
             print("keepawake:", e, flush=True)
         try:                                 # the keyboard earlier versions put on the TV
             if KB.forget_tv_keyboard(lambda a, t: adb_cmd(ip, a, timeout=int(t))):
-                print(f"typing: {ip} Flingport's old keyboard taken off the TV", flush=True)
+                print(f"typing: {ip} FlingPort's old keyboard taken off the TV", flush=True)
         except Exception as e:
             print("typing:", e, flush=True)
 
@@ -2673,7 +2673,7 @@ class State(QObject):
         # Quiet while the TV is refusing / ADB is off — polling would re-prompt
         if _adb_cached(ip) in ("unauthorized", "closed", "missing", "offline"):
             return
-        # A TV Flingport has never had debugging with (the first one found may be a neighbour's):
+        # A TV FlingPort has never had debugging with (the first one found may be a neighbour's):
         # an `adb connect` nobody asked for would put "Allow debugging?" on its screen
         if ip not in _ADB_HELD and ip not in (self.conf.get("adb_ports") or {}) and not self.atv.paired(ip):
             return
@@ -3626,7 +3626,7 @@ class State(QObject):
         self._catt(["ffwd" if s > 0 else "rewind", str(abs(s))])
 
     def stop(self):
-        self.media.stop()                    # ends Flingport's own file server / queue item
+        self.media.stop()                    # ends FlingPort's own file server / queue item
         if self.yt_live and self.lounge.command("pause"):
             self._on_yt({"state": "PAUSED"})
             return
@@ -3818,7 +3818,7 @@ class State(QObject):
         if SV.is_sv(self.device):                 # Samsung: its own network remote
             self.sv.key(code)
             return
-        if code in (24, 25, 164) and self.tva.key(code):   # a box on a TV Flingport drives: the TV's volume
+        if code in (24, 25, 164) and self.tva.key(code):   # a box on a TV FlingPort drives: the TV's volume
             return
         # Same path as upstream Fling: Android TV Remote / BT — not ADB keyevents
         if self.tv_paired and self.ip and self.atv.retrying(self.ip) and self.adb_ok():
@@ -3939,8 +3939,8 @@ class State(QObject):
     def tv_text(self, s, whole=False):
         """Text into the TV's focused field. The paired remote first: it types into the TV's own
         keyboard. Over ADB alone, Latin goes as `input text`; only another alphabet needs
-        Flingport's keyboard on the TV for a moment. (`whole` is kept for callers; the way no
-        longer depends on it: it used to send every text through Flingport's keyboard.)"""
+        FlingPort's keyboard on the TV for a moment. (`whole` is kept for callers; the way no
+        longer depends on it: it used to send every text through FlingPort's keyboard.)"""
         if not s:
             return
         if SV.is_sv(self.device):
@@ -4020,13 +4020,13 @@ EN_PHRASES = [  # longest first is applied automatically
     ("⏳  Связываюсь с ТВ…", "⏳  Contacting the TV…"),
     (" Без звука", " Mute"), (" Громче", " Vol +"), (" Тише", " Vol −"),
     (" Клавиатура", " Keyboard"), (" Микрофон", " Mic"), ("Тема", "Theme"), ("Язык", "Language"),
-    ("Нужно расширение Flingport в браузере", "Needs the Flingport browser extension"),
+    ("Нужно расширение FlingPort в браузере", "Needs the FlingPort browser extension"),
     ("Буфер обмена пуст", "Clipboard is empty"),
     ("Введите 12 цифр с экрана:", "Enter the 12 digits shown on screen:"),
     ("Введите код с экрана телевизора", "Enter the code from the TV screen"),
     ("Питание", "Power"), ("Питание", "Power"), ("Выключить", "Turn off"),
     ("Включить", "Turn on"), ("Выключить", "Turn off"),
-    ("Воспроизводится", "Playing"), ("Выйти из Flingport", "Quit Flingport"),
+    ("Воспроизводится", "Playing"), ("Выйти из FlingPort", "Quit FlingPort"),
     ("Остановить голосовой поиск", "Stop voice search"),
     ("Голосовой поиск уже идёт.", "Voice search is already running."), ("Голосовой поиск", "Voice search"),
     ("Без него нет трансляции. Установите его один раз.",
@@ -4098,8 +4098,8 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Нет parecord/pw-record для записи микрофона.", "parecord/pw-record not found for the microphone."),
     ("Остановить трансляцию", "Stop casting"),
     ("Откройте вкладку в браузере и попробуйте снова.", "Open a tab in your browser, then try again."),
-    ("Чтобы Flingport видел вкладки Chrome и Edge, нужно один раз добавить в браузер расширение Flingport.",
-     "For Flingport to see Chrome and Edge tabs, add the Flingport extension to the browser once."),
+    ("Чтобы FlingPort видел вкладки Chrome и Edge, нужно один раз добавить в браузер расширение FlingPort.",
+     "For FlingPort to see Chrome and Edge tabs, add the FlingPort extension to the browser once."),
     ("Установить расширение…", "Install the extension…"),
     # files sent to the TV
     ("Отпустите — отправлю на ТВ", "Drop — I'll send it to the TV"),
@@ -4113,9 +4113,9 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Файл на ТВ: Download/", "File on the TV: Download/"), ("Копирую на ТВ: ", "Copying to the TV: "),
     # TV screen (scrcpy), ADB console
     ("В отдельном окне", "In a separate window"),
-    ("ADB-консоль…", "ADB console…"), ("Журнал Flingport", "Flingport log"),
-    ("Flingport — экран ТВ", "Flingport — TV screen"),
-    ("Flingport — ADB-консоль", "Flingport — ADB console"), ("ADB-консоль", "ADB console"),
+    ("ADB-консоль…", "ADB console…"), ("Журнал FlingPort", "FlingPort log"),
+    ("FlingPort — экран ТВ", "FlingPort — TV screen"),
+    ("FlingPort — ADB-консоль", "FlingPort — ADB console"), ("ADB-консоль", "ADB console"),
     ("Разработчик", "Developer"), ("Закрыть", "Close app"), ("Консоль", "Console"),
     ("Оптимизация", "Optimise"), ("Перезагрузка", "Reboot"),
     ("LIVE — экран ТВ вживую, управление мышью", "LIVE — the TV screen live, control it with the mouse"),
@@ -4144,7 +4144,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Экран ТВ закрыт.", "The TV screen is closed."),
     ("ТВ пока не передаёт картинку. Если он спит, включите его.",
      "The TV isn't sending a picture yet. If it's asleep, turn it on."),
-    ("Диагностика LIVE есть только в Flingport для Windows.", "LIVE diagnostics is only in Flingport for Windows."),
+    ("Диагностика LIVE есть только в FlingPort для Windows.", "LIVE diagnostics is only in FlingPort for Windows."),
     ("Экран ТВ уже открыт в своём окне.", "The TV screen is already open in its own window."),
     ("Питание", "Power"), ("Тише", "Volume down"), ("Громче", "Volume up"),
     ("Закрыть  (Esc)", "Close  (Esc)"), ("Меньше", "Smaller"), ("Больше", "Larger"),
@@ -4253,11 +4253,11 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Разрешение экрана", "Screen size"), ("Свободное место", "Free space"), ("Память", "Memory"),
     ("Сеть", "Network"), ("Логи: последние 300 строк", "Logs: last 300 lines"),
     ("Логи вживую: только ошибки", "Live logs: errors only"),
-    ("Расширение Flingport добавлено в браузер.", "The Flingport extension is added to the browser."),
+    ("Расширение FlingPort добавлено в браузер.", "The FlingPort extension is added to the browser."),
     ("Добавляю расширение в браузер — не трогайте мышь и клавиатуру пару секунд…",
      "Adding the extension to the browser — don't touch the mouse or keyboard for a few seconds…"),
-    ("Папка расширения не найдена — переустановите Flingport.", "The extension folder is missing — reinstall Flingport."),
-    ("Расширение Flingport для Chrome", "Flingport extension for Chrome"), ("Один раз в Chrome:", "Once, in Chrome:"),
+    ("Папка расширения не найдена — переустановите FlingPort.", "The extension folder is missing — reinstall FlingPort."),
+    ("Расширение FlingPort для Chrome", "FlingPort extension for Chrome"), ("Один раз в Chrome:", "Once, in Chrome:"),
     ("1. На открывшейся странице «Расширения» включите «Режим разработчика» (справа вверху).",
      "1. On the Extensions page that opened, turn on “Developer mode” (top right)."),
     ("2. Нажмите «Загрузить распакованное расширение».", "2. Click “Load unpacked”."),
@@ -4280,8 +4280,8 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Отправляю…", "Casting…"), ("Пауза / Играть", "Play / Pause"), ("Пауза", "Pause"),
     ("Предыдущее видео", "Previous video"), ("Следующее видео", "Next video"), ("Пробел", "Space"),
     ("Проверьте код — он действует несколько минут.", "Check the code — it's valid for a few minutes."),
-    ("Свяжите Flingport с ТВ один раз — заработают приложения, стрелки и ввод текста.",
-     "Pair Flingport with the TV once to get apps, arrows and typing."),
+    ("Свяжите FlingPort с ТВ один раз — заработают приложения, стрелки и ввод текста.",
+     "Pair FlingPort with the TV once to get apps, arrows and typing."),
     ("Связать с YouTube на ТВ — видеть, что играет", "Link YouTube on the TV — see what's playing"),
     ("Связать с YouTube, чтобы видеть, что играет", "Link YouTube to see what's playing"),
     ("Включить", "Turn on"),
@@ -4290,7 +4290,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Сменить", "Switch"), ("Выбрать…", "Select…"), ("ТВ выключен", "TV is off"),
     ("Текст попадёт в активное поле ввода на телевизоре", "Lands in whatever text field is focused on the TV"),
     ("Печатается в поле ввода на телевизоре. Enter — поиск или ввод", "Typed into the field focused on the TV. Enter searches or goes on"),
-    ("Телевизор больше не доверяет этому компьютеру — свяжите Flingport с ТВ заново.",
+    ("Телевизор больше не доверяет этому компьютеру — свяжите FlingPort с ТВ заново.",
      "The TV no longer trusts this computer — pair with the TV again."),
     ("Телевизор закрыл соединение.", "The TV closed the connection."),
     ("ТВ не ставит паузу через Chromecast. Нажмите «Связать»: пауза пойдёт с пульта.",
@@ -4302,7 +4302,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Уже отправляю…", "Already sending…"), ("ТВ не выбран", "No TV selected"),
     ("Устройство", "Device"), ("Это не веб-страница", "Not a web page"),
     ("catt не ответил вовремя и был остановлен. Попробуйте ещё раз.", "catt did not finish in time and was stopped. Try again."),
-    ("catt не установлен", "catt is not installed"), ("Flingport нужен catt", "Flingport needs catt"),
+    ("catt не установлен", "catt is not installed"), ("FlingPort нужен catt", "FlingPort needs catt"),
     ("YouTube на ТВ не отвечает", "YouTube on the TV isn't answering"),
     ("Не удалось связать с YouTube: ", "Couldn't link YouTube: "),
     ("Не удалось связаться с ТВ", "Couldn't reach the TV"), ("Нельзя отправить: ", "Can't cast: "),
@@ -4313,10 +4313,10 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Подключить как Bluetooth-пульт…", "Connect as Bluetooth remote…"),
     ("Подключить как Bluetooth-пульт", "Connect as Bluetooth remote"),
     ("BLUETOOTH-ПУЛЬТ", "BLUETOOTH REMOTE"),
-    ("1. На ТВ: Настройки → Пульты и аксессуары → Добавить аксессуар.\n2. Выберите «Flingport Remote».\n3. Если KDE спросит про сопряжение — подтвердите.",
-     "1. On the TV: Settings → Remotes & Accessories → Pair accessory.\n2. Choose “Flingport Remote”.\n3. If KDE asks to confirm pairing — accept."),
+    ("1. На ТВ: Настройки → Пульты и аксессуары → Добавить аксессуар.\n2. Выберите «FlingPort Remote».\n3. Если KDE спросит про сопряжение — подтвердите.",
+     "1. On the TV: Settings → Remotes & Accessories → Pair accessory.\n2. Choose “FlingPort Remote”.\n3. If KDE asks to confirm pairing — accept."),
     ("✓ Подключено: ", "✓ Connected: "),
-    ("⏳ «Flingport Remote» виден телевизору — ждёт подключения (3 мин).", "⏳ “Flingport Remote” is visible to the TV — waiting for it (3 min)."),
+    ("⏳ «FlingPort Remote» виден телевизору — ждёт подключения (3 мин).", "⏳ “FlingPort Remote” is visible to the TV — waiting for it (3 min)."),
     ("Служба Bluetooth-пульта не запущена.", "The Bluetooth remote service isn't running."),
     ("Окно сопряжения закрылось — нажмите «Подключить как Bluetooth-пульт» ещё раз.", "The pairing window closed — click “Connect as Bluetooth remote” again."),
     ("Bluetooth-пульт · ", "Bluetooth remote · "), ("Готово", "Done"),
@@ -4327,7 +4327,7 @@ EN_PHRASES = [  # longest first is applied automatically
 EN_PHRASES += [   # tray icon state, the start-at-login question
     (" · нет связи", " · not reachable"), ("ТВ на связи", "TV reachable"), ("Не отвечает", "Not responding"), ("Не проверено", "Not checked"),
     ("» на связи", "” is reachable"), ("» не отвечает", "” is not responding"),
-    ("Flingport запустился при входе в систему.", "Flingport started at login."),
+    ("FlingPort запустился при входе в систему.", "FlingPort started at login."),
     ("Включить снова: Настройки → «Запускать при входе».",
      "To turn it back on: Settings → “Start at login”."),
     ("Отключить автозапуск", "Turn off start at login"), ("Оставить", "Keep"),
@@ -4335,8 +4335,8 @@ EN_PHRASES += [   # tray icon state, the start-at-login question
 EN_PHRASES += [   # rows that had no English text yet
     ("Как сделать свой виджет", "How to make your own widget"),
     ("Снимок экрана", "Screenshot"), ("Сделать снимок", "Take screenshot"), ("Как пользоваться", "How to use"),
-    ("Подключение…", "Connection…"), ("Flingport — подключение ТВ", "Flingport — Connect TV"),
-    ("Flingport — как пользоваться", "Flingport — How to use"),
+    ("Подключение…", "Connection…"), ("FlingPort — подключение ТВ", "FlingPort — Connect TV"),
+    ("FlingPort — как пользоваться", "FlingPort — How to use"),
     ("Сменить", "Switch"), ("Выбрать…", "Select…"), ("Выбрать", "Select"),
     ("Компактный вид", "Compact view"), ("Пауза / Играть", "Play / Pause"), ("Полный вид", "Full view"),
     ("Уведомления включены", "Notifications on"), ("Уведомления выключены", "Notifications off"),
@@ -4366,11 +4366,11 @@ EN_PHRASES += [   # Connect TV window, TV menu, screenshots
     ('По адресу ', 'At '),
     ('Ввести логин и пароль…', 'Enter login and password…'),
     ("Можно и с клавиатуры, в любой раскладке.", "You can also type it, in any keyboard layout."),
-    ('Flingport — подключение ТВ', 'Flingport — Connect TV'),
+    ('FlingPort — подключение ТВ', 'FlingPort — Connect TV'),
     ('Подключение ТВ', 'Connect TV'),
     ('Не проверено — нажмите «Подключить», когда будете у ТВ.', 'Not checked yet — press “Connect” when you are at the TV.'),
-    ("На экране ТВ появился запрос — нажмите «Разрешить» (лучше с галочкой «Всегда»). Повторно Flingport сам не спросит.",
-     "The TV is asking for permission — choose “Allow” (ideally with “Always”). Flingport won't ask again by itself."),
+    ("На экране ТВ появился запрос — нажмите «Разрешить» (лучше с галочкой «Всегда»). Повторно FlingPort сам не спросит.",
+     "The TV is asking for permission — choose “Allow” (ideally with “Always”). FlingPort won't ask again by itself."),
     ('ADB не найден на этом компьютере. Скачайте Android platform-tools ', 'ADB was not found on this computer. Download Android platform-tools '),
     ('zip для этой ОС', 'zip for this OS'),
     ('страница Google', "Google's page"),
@@ -4410,8 +4410,8 @@ EN_PHRASES += [   # Connect TV window, TV menu, screenshots
     ('Связано. Подключаюсь по порту подключения…', 'Paired. Connecting on the connection port…'),
     ("ADB на ТВ не отвечает на этом порту. На ТВ: «Для разработчиков» → включите «Отладка по USB» и «Беспроводная отладка». Впишите с экрана ТВ порт сопряжения и код и нажмите «Связать». Порт из строки «IP-адрес и порт» (часто не 5555) впишите в поле «Порт подключения» и нажмите «Проверить».",
      "ADB on the TV doesn't answer on this port. On the TV: “Developer options” → turn on “USB debugging” and “Wireless debugging”. Enter the pairing port and code from the TV screen and press “Pair”. Enter the port from “IP address & port” (often not 5555) in “Connection port” and press “Check”."),
-    ("На экране ТВ появился запрос — нажмите «Разрешить» (лучше с галочкой «Всегда»), затем «Проверить». Повторно Flingport сам не спросит.",
-     "The TV is asking for permission — choose “Allow” (ideally with “Always”), then press “Check”. Flingport won't ask again by itself."),
+    ("На экране ТВ появился запрос — нажмите «Разрешить» (лучше с галочкой «Всегда»), затем «Проверить». Повторно FlingPort сам не спросит.",
+     "The TV is asking for permission — choose “Allow” (ideally with “Always”), then press “Check”. FlingPort won't ask again by itself."),
     ('Подключено (', 'Connected ('),
     ('): панель видит, что играет на ТВ.', '): the panel sees what the TV is playing.'),
     ('Подключаюсь к ТВ по ADB (', 'Connecting to the TV over ADB ('),
@@ -4470,7 +4470,7 @@ EN_PHRASES += [   # Connect TV window, TV menu, screenshots
     ('Подключён: ', 'Connected: '),
     ('✓ Подключено: ', '✓ Connected: '),
     ('Bluetooth-пульт · ', 'Bluetooth remote · '),
-    ('Виден ТВ 3 минуты. На ТВ: Настройки → Пульты и аксессуары → Добавить → «Flingport Remote».', 'Visible to the TV for 3 minutes. On the TV: Settings → Remotes & Accessories → Pair → “Flingport Remote”.'),
+    ('Виден ТВ 3 минуты. На ТВ: Настройки → Пульты и аксессуары → Добавить → «FlingPort Remote».', 'Visible to the TV for 3 minutes. On the TV: Settings → Remotes & Accessories → Pair → “FlingPort Remote”.'),
     ('Не нужен, если пульт связан.', 'Not needed when the remote is paired.'),
     ('Снимок экрана: подтвердите на ТВ «Разрешить отладку».', 'Screenshot: confirm “Allow debugging” on the TV.'),
     ("Для снимка экрана нужен ADB: «Подключение…» → шаг 3.", "Screenshots need ADB: “Connection…” → step 3."),
@@ -4515,23 +4515,23 @@ EN_PHRASES += [   # the TV behind a box (fling_tvaudio), keys and permissions
      "“%s” is connected to the box: its volume is set over HDMI-CEC."),
 ]
 EN_PHRASES += [   # guard
-    ("Защита Flingport (fling-guard.exe) не найдена или не запускается, поэтому Flingport не запущен. "
-     "Установите Flingport заново со страницы релизов на GitHub и проверьте компьютер антивирусом.",
-     "Flingport's guard (fling-guard.exe) is missing or doesn't start, so Flingport didn't start. "
-     "Install Flingport again from the releases page on GitHub and scan the computer for malware."),
-    ("Защита Flingport остановилась и не запускается снова, поэтому Flingport закрывается. "
-     "Перезапустите Flingport; если это повторится, установите его заново со страницы релизов на GitHub.",
-     "Flingport's guard stopped and won't start again, so Flingport is closing. "
-     "Start Flingport again; if it happens again, install it again from the releases page on GitHub."),
-    ("Файлы Flingport изменены после установки, поэтому Flingport не запущен. "
-     "Установите Flingport заново со страницы релизов на GitHub и проверьте компьютер антивирусом.",
-     "Flingport's files were changed after installation, so Flingport was not started. "
-     "Install Flingport again from the GitHub releases page and scan the computer for malware."),
+    ("Защита FlingPort (fling-guard.exe) не найдена или не запускается, поэтому FlingPort не запущен. "
+     "Установите FlingPort заново со страницы релизов на GitHub и проверьте компьютер антивирусом.",
+     "FlingPort's guard (fling-guard.exe) is missing or doesn't start, so FlingPort didn't start. "
+     "Install FlingPort again from the releases page on GitHub and scan the computer for malware."),
+    ("Защита FlingPort остановилась и не запускается снова, поэтому FlingPort закрывается. "
+     "Перезапустите FlingPort; если это повторится, установите его заново со страницы релизов на GitHub.",
+     "FlingPort's guard stopped and won't start again, so FlingPort is closing. "
+     "Start FlingPort again; if it happens again, install it again from the releases page on GitHub."),
+    ("Файлы FlingPort изменены после установки, поэтому FlingPort не запущен. "
+     "Установите FlingPort заново со страницы релизов на GitHub и проверьте компьютер антивирусом.",
+     "FlingPort's files were changed after installation, so FlingPort was not started. "
+     "Install FlingPort again from the GitHub releases page and scan the computer for malware."),
 ]
 EN_PHRASES += [   # updates (fling_update)
-    ("Новая версия Flingport %s: Настройки → О программе.", "Flingport %s is available — Settings → About."),
-    ("Обновление Flingport не скачалось: ", "The Flingport update didn't download: "),
-    ("Обновление до %s, Flingport перезапустится.", "Updating to %s, Flingport will restart."),
+    ("Новая версия FlingPort %s: Настройки → О программе.", "FlingPort %s is available — Settings → About."),
+    ("Обновление FlingPort не скачалось: ", "The FlingPort update didn't download: "),
+    ("Обновление до %s, FlingPort перезапустится.", "Updating to %s, FlingPort will restart."),
     ("Обновление до %s не установилось, работает прежняя версия. Повторить: Настройки → О программе.",
      "The update to %s wasn't installed, the version you had is running. Try again: Settings → About."),
     ("Установить", "Install"), ("Установить сейчас", "Install now"), ("Скачать", "Download"),
@@ -4559,9 +4559,9 @@ EN_PHRASES += [   # plain-words errors
      "The remote isn't paired. Click “Pair” and enter the code from the TV screen."),
     ("ТВ забыл этот компьютер. Нажмите «Связать» и введите код с экрана ТВ.",
      "The TV has forgotten this computer. Click “Pair” and enter the code from the TV screen."),
-    ("Пульт не отвечает: ТВ выключен или в другой сети. Flingport подключится сам.",
-     "The remote isn't answering: the TV is off or on another network. Flingport connects by itself."),
-    ("Связь с ТВ прервалась. Flingport переподключится сам.", "The connection to the TV dropped. Flingport reconnects by itself."),
+    ("Пульт не отвечает: ТВ выключен или в другой сети. FlingPort подключится сам.",
+     "The remote isn't answering: the TV is off or on another network. FlingPort connects by itself."),
+    ("Связь с ТВ прервалась. FlingPort переподключится сам.", "The connection to the TV dropped. FlingPort reconnects by itself."),
     ("ТВ не ответил. Попробуйте ещё раз.", "The TV didn't answer. Try again."),
     ("Пульт переподключается. Нажмите ещё раз через пару секунд.",
      "The remote is reconnecting. Press again in a couple of seconds."),
@@ -4582,11 +4582,11 @@ EN_PHRASES += [   # the TV list by kind, and the switch suggestion
     ("Обычно порты находятся сами. На ТВ: «Беспроводная отладка» → «IP-адрес и порт».",
      "Usually the ports are found by themselves. On the TV: “Wireless debugging” → “IP address & port”."),
     ("Сначала выберите ТВ выше или впишите IP.", "Choose a TV above first, or type its IP."),
-    ("На экране ТВ отметьте «Всегда разрешать с этого компьютера» и нажмите «Разрешить». Flingport подключится автоматически.",
-     "On the TV screen, tick “Always allow from this computer” and press “Allow”. Flingport connects automatically."),
+    ("На экране ТВ отметьте «Всегда разрешать с этого компьютера» и нажмите «Разрешить». FlingPort подключится автоматически.",
+     "On the TV screen, tick “Always allow from this computer” and press “Allow”. FlingPort connects automatically."),
     ("ТВ пока не пускает по ADB.", "The TV doesn't let ADB in yet."),
-    ("Включите на ТВ отладку, Flingport подключится:\n1. Настройки → Об устройстве → 7 раз нажмите «Сборка».\n2. Настройки → Для разработчиков → «Отладка по сети» (или «Отладка по USB»).\nНа Android 11+: «Беспроводная отладка» → «Подключить по коду», код с ТВ впишите здесь.",
-     "Turn on debugging on the TV — Flingport notices by itself:\n1. Settings → About → press “Build” 7 times.\n2. Settings → Developer options → “Network debugging” (or “USB debugging”).\nOn Android 11+: “Wireless debugging” → “Pair with pairing code” — the TV shows a code, type it here."),
+    ("Включите на ТВ отладку, FlingPort подключится:\n1. Настройки → Об устройстве → 7 раз нажмите «Сборка».\n2. Настройки → Для разработчиков → «Отладка по сети» (или «Отладка по USB»).\nНа Android 11+: «Беспроводная отладка» → «Подключить по коду», код с ТВ впишите здесь.",
+     "Turn on debugging on the TV — FlingPort notices by itself:\n1. Settings → About → press “Build” 7 times.\n2. Settings → Developer options → “Network debugging” (or “USB debugging”).\nOn Android 11+: “Wireless debugging” → “Pair with pairing code” — the TV shows a code, type it here."),
     ("ТВ показывает код сопряжения.", "The TV shows a pairing code."),
     ("На экране ТВ открыто сопряжение — впишите 6 цифр с экрана и нажмите «Связать».",
      "The TV is showing a pairing code — type the 6 digits and press “Pair”."),
@@ -4627,13 +4627,13 @@ EN_PHRASES += [   # keyboard captured strip
     ("Светлое", "Light"), ("Цвет акцента", "Accent colour"), ("Системный", "System"),
     ("Синий", "Blue"), ("Фиолетовый", "Purple"), ("Зелёный", "Green"), ("Оранжевый", "Orange"),
     ("Отключить", "Disable"), ("Захватить", "Capture"),
-    ("Настройки Flingport", "Flingport settings"), ("Настройки…", "Settings…"),
-    ("О программе Flingport", "About Flingport"),
-    ("Пока панель открыта, стрелки, Enter, Пробел, Backspace, Home и +/− управляют ТВ.\nEsc закрывает панель.\nЧтобы печатать в другой программе, нажмите «Отключить»: ТВ останется на кнопках панели. Flingport запомнит выбор.",
+    ("Настройки FlingPort", "FlingPort settings"), ("Настройки…", "Settings…"),
+    ("О программе FlingPort", "About FlingPort"),
+    ("Пока панель открыта, стрелки, Enter, Пробел, Backspace, Home и +/− управляют ТВ.\nEsc закрывает панель.\nЧтобы печатать в другой программе, нажмите «Отключить»: ТВ останется на кнопках панели. FlingPort запомнит выбор.",
      "While the panel is open, the arrows, Enter, Space, Backspace, Home and +/− control the TV.\n"
      "Esc closes the panel.\n"
      "To type in another app, press “Disable”: the TV stays on the panel's buttons. "
-     "Flingport remembers the choice."),
+     "FlingPort remembers the choice."),
 ]
 EN_PHRASES += [   # installing an APK on the TV
     ("Установить APK", "Install an APK"),
@@ -4676,7 +4676,7 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
      "Or add the TV by IP. The address is on the TV: Settings → Network."),
     ("Выбрать другой…", "Choose another…"), ("Выбрать из списка…", "Choose from the list…"),
     ("Найти", "Find"),
-    ("Flingport найдёт ТВ в вашей сети.", "Flingport finds the TV on your network."),
+    ("FlingPort найдёт ТВ в вашей сети.", "FlingPort finds the TV on your network."),
     ("Ничего не нашлось.", "Nothing found."),
     ("Подключите компьютер и ТВ к одному роутеру.",
      "Connect the computer and the TV to the same router."),
@@ -4734,23 +4734,23 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("На экране ТВ появился вопрос «Разрешить отладку по сети?».", "The TV screen asks “Allow network debugging?”."),
     ("Отметьте «Всегда разрешать с этого компьютера» и нажмите «Разрешить».",
      "Tick “Always allow from this computer” and press “Allow”."),
-    ("Flingport подключится сам.", "Flingport connects by itself."),
+    ("FlingPort подключится сам.", "FlingPort connects by itself."),
     ("Проверить снова", "Check again"),
     ("Введите 6 цифр с экрана ТВ:",
      "Enter the 6 digits from the TV screen:"),
-    ("Включите на ТВ отладку. Flingport подключится сам.",
-     "Turn on debugging on the TV. Flingport connects by itself."),
+    ("Включите на ТВ отладку. FlingPort подключится сам.",
+     "Turn on debugging on the TV. FlingPort connects by itself."),
     ("Настройки → Система → Об устройстве → 7 раз нажмите «Сборка».",
      "Settings → System → About → press “Build” 7 times."),
     ("Настройки → Система → Для разработчиков → включите «Отладка по USB» (или «Отладка по сети»).",
      "Settings → System → Developer options → turn on “USB debugging” (or “Network debugging”)."),
-    ("Android 11+: «Беспроводная отладка» → «Подключить по коду». Flingport попросит код.",
-     "Android 11+: “Wireless debugging” → “Pair device with pairing code”. Flingport asks for the code."),
+    ("Android 11+: «Беспроводная отладка» → «Подключить по коду». FlingPort попросит код.",
+     "Android 11+: “Wireless debugging” → “Pair device with pairing code”. FlingPort asks for the code."),
     ("Fire TV: «My Fire TV» → «About» → 7 раз нажмите на имя, затем «Developer options» → «ADB debugging».",
      "Fire TV: “My Fire TV” → “About” → press the name 7 times, then “Developer options” → “ADB debugging”."),
     ("Открыть настройки на ТВ", "Open settings on the TV"),
-    ("Связь пропала. Flingport переподключится сам.",
-     "The link dropped. Flingport reconnects by itself."),
+    ("Связь пропала. FlingPort переподключится сам.",
+     "The link dropped. FlingPort reconnects by itself."),
     ("Название и обложка того, что играет, LIVE и установка приложений.",
      "The title and artwork of what's playing, LIVE and app installs."),
     ("Сведения", "Info"), ("Переподключить", "Reconnect"),
@@ -4763,16 +4763,16 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("Модель", "Model"), ("Экран", "Screen"), ("Хранилище", "Storage"), ("Адрес", "Address"),
     ("свободно {free} из {total}", "{free} free of {total}"),
     # Optimise TV (fling_tvtweaks.py)
-    ("Flingport — оптимизация ТВ", "Flingport — optimise TV"), ("Оптимизация…", "Optimise…"),
+    ("FlingPort — оптимизация ТВ", "FlingPort — optimise TV"), ("Оптимизация…", "Optimise…"),
     ("Оптимизация ТВ", "Optimise TV"), ("Внимание", "Warning"),
-    ("Все изменения вы вносите на свой риск. Flingport и его авторы не несут ответственности "
+    ("Все изменения вы вносите на свой риск. FlingPort и его авторы не несут ответственности "
      "за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций.",
-     "You make all changes at your own risk. Flingport and its authors accept no liability for the "
+     "You make all changes at your own risk. FlingPort and its authors accept no liability for the "
      "consequences of anything you do to your TV, including malfunctions and lost features."),
-    ("Flingport не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».",
-     "Flingport hasn't been tested on this TV; things may break. “Restore all” undoes any change."),
-    ("Flingport только отключает то, что вы выберете: ничего не удаляет и не стирает данные.",
-     "Flingport only disables what you choose: it uninstalls nothing and wipes no data."),
+    ("FlingPort не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».",
+     "FlingPort hasn't been tested on this TV; things may break. “Restore all” undoes any change."),
+    ("FlingPort только отключает то, что вы выберете: ничего не удаляет и не стирает данные.",
+     "FlingPort only disables what you choose: it uninstalls nothing and wipes no data."),
     ("Проверить", "Check"), ("Вернуть всё", "Restore all"), ("Отключить выбранное", "Disable selected"),
     ("Показать", "Show"),
     ("Безопасно", "Safe"), ("Осторожно", "Caution"), ("Для опытных", "Expert"),
@@ -4782,13 +4782,13 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
      "Some feature goes away — the description says which."),
     ("Системные части, на которые опираются некоторые ТВ. Только если понимаете, что делаете.",
      "System parts some TVs rely on. Only if you know what you are doing."),
-    ("Источник: ", "Source: "), ("отключено Flingport", "disabled by Flingport"), ("уже отключено", "already off"),
-    ("изменено Flingport", "changed by Flingport"), ("уже 0,5", "already 0.5"),
+    ("Источник: ", "Source: "), ("отключено FlingPort", "disabled by FlingPort"), ("уже отключено", "already off"),
+    ("изменено FlingPort", "changed by FlingPort"), ("уже 0,5", "already 0.5"),
     ("Анимации быстрее (×0,5)", "Faster animations (×0.5)"),
     ("Окна, переходы и анимации интерфейса в два раза короче. Сейчас: ",
      "Window, transition and UI animations take half as long. Now: "),
-    (". Прежние значения Flingport запомнит и вернёт кнопкой «Вернуть всё».",
-     ". Flingport keeps the old values and puts them back with “Restore all”."),
+    (". Прежние значения FlingPort запомнит и вернёт кнопкой «Вернуть всё».",
+     ". FlingPort keeps the old values and puts them back with “Restore all”."),
     ("ТВ не выбран. Нажмите «Выбрать ТВ» в панели.", "No TV selected. Click “Select TV” in the panel."),
     ("ADB не подключён. Откройте «Подключение…» → шаг 3, затем нажмите «Проверить».",
      "ADB isn't connected. Open “Connection…” → step 3, then press “Check”."),
@@ -4802,8 +4802,8 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
      "After a firmware update the TV may turn apps back on — disable them again."),
     ("Найдено: {n}, включено: {on}. Отметьте, что отключить.",
      "Found: {n}, still on: {on}. Tick what to disable."),
-    ("На этом ТВ нет приложений из списков Flingport — чистить нечего.",
-     "This TV has none of the apps on Flingport's lists — nothing to clean up."),
+    ("На этом ТВ нет приложений из списков FlingPort — чистить нечего.",
+     "This TV has none of the apps on FlingPort's lists — nothing to clean up."),
     ("Ускорение интерфейса", "Faster interface"),
     ("Выбран другой телевизор — нажмите «Проверить».", "Another TV is chosen — press “Check”."),
     ("Ничего не выбрано.", "Nothing selected."), ("…и ещё {n}", "…and {n} more"),
@@ -4814,9 +4814,9 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("Анимации: не вышло.", "Animations: failed."), ("Анимации: как было.", "Animations: as before."),
     ("Если что-то работает не так — нажмите «Вернуть всё».", "If something misbehaves, press “Restore all”."),
     ("Выполнено не всё — подробности ниже.", "Not everything worked — see below."),
-    ("Готово.", "Done."), ("Flingport ничего не менял на этом ТВ.", "Flingport hasn't changed anything on this TV."),
-    ("Включить обратно всё, что Flingport изменил на «{tv}» ({n})?",
-     "Turn back on everything Flingport changed on “{tv}” ({n})?"),
+    ("Готово.", "Done."), ("FlingPort ничего не менял на этом ТВ.", "FlingPort hasn't changed anything on this TV."),
+    ("Включить обратно всё, что FlingPort изменил на «{tv}» ({n})?",
+     "Turn back on everything FlingPort changed on “{tv}” ({n})?"),
     ("Включаю {i} из {n}: {pkg}…", "Enabling {i} of {n}: {pkg}…"),
     ("Включено обратно: {ok} из {n}.", "Turned back on: {ok} of {n}."),
 ]
@@ -4927,9 +4927,9 @@ def cover_url(st: dict) -> str | None:
 
 def track_notice(st: dict, tv_app: str | None, tv_name: str) -> tuple:
     """The "another video plays" notice: (title, text, picture). On top the video's name; under it
-    whose it is, the app and the TV it plays on. The picture is what plays, not Flingport's mark:
+    whose it is, the app and the TV it plays on. The picture is what plays, not FlingPort's mark:
     the video's cover when the panel has it loaded (cut square), else the playing app's icon as the
-    TV gave it for the tiles (YouTube's for YouTube), else None: Flingport's own."""
+    TV gave it for the tiles (YouTube's for YouTube), else None: FlingPort's own."""
     title = (st.get("title") or "").strip()
     bits = []
     for b in (st.get("subtitle"), app_name(tv_app) if tv_app else st.get("app"), tv_name):
@@ -4958,7 +4958,7 @@ NC.F = sys.modules[__name__]
 ACCENTS = fling_themes.ACCENTS
 
 def system_dark(app) -> bool:
-    """The system's own light/dark choice (before Flingport overrides anything)."""
+    """The system's own light/dark choice (before FlingPort overrides anything)."""
     try:
         cs = app.styleHints().colorScheme()
         if cs == Qt.ColorScheme.Dark:
@@ -4985,7 +4985,7 @@ def system_accent() -> QColor | None:
 
 
 def apply_color_scheme(app, conf: dict) -> None:
-    """The theme chosen in Flingport: make Qt's own widgets (menus, fields, dialogs) match."""
+    """The theme chosen in FlingPort: make Qt's own widgets (menus, fields, dialogs) match."""
     dark = fling_themes.scheme_dark(conf)
     try:
         app.styleHints().setColorScheme({True: Qt.ColorScheme.Dark, False: Qt.ColorScheme.Light}
@@ -5381,7 +5381,7 @@ def add_confirm(row, ok, cancel):
         row.addWidget(b)
 
 
-def ask(parent, text, action, info="", risky=True, title="Flingport") -> bool:
+def ask(parent, text, action, info="", risky=True, title="FlingPort") -> bool:
     """A question whose button names the action; Cancel is the default."""
     from PyQt6.QtWidgets import QMessageBox
     box = QMessageBox(parent)
@@ -5416,7 +5416,7 @@ def h1(text: str):
 
 
 def window_base(w, title: str | None = None):
-    """Window background in the theme's colour and the Flingport icon."""
+    """Window background in the theme's colour and the FlingPort icon."""
     if title:
         w.setWindowTitle(title)
     w.setWindowIcon(tray_icon())
@@ -7687,7 +7687,7 @@ def small_button(text, on):
 def tv_volume_known(s: "State"):
     """The TV's own volume, if the paired TV reports one ({"level", "max", "muted"}).
     Not every TV does (sound through a soundbar / receiver, some makers) — then None.
-    An Android TV box plugged into a TV Flingport drives: that TV's own 0–100 (fling_tvaudio);
+    An Android TV box plugged into a TV FlingPort drives: that TV's own 0–100 (fling_tvaudio);
     None when the TV gets only − / + (a Roku, HDMI-CEC forwarding): the keys, no slider."""
     tva = getattr(s, "tva", None)
     if tva is not None and tva.active():
@@ -7700,7 +7700,7 @@ def tv_volume_known(s: "State"):
 
 def volume_asked(s: "State") -> bool:
     """The level isn't known yet and the answer is on its way: "…" rather than a level that
-    isn't the TV's (the box's top, the Cast volume, the 50 % Flingport starts with)."""
+    isn't the TV's (the box's top, the Cast volume, the 50 % FlingPort starts with)."""
     if s.tva.asking():
         return True
     if SV.is_sv(getattr(s, "device", None)):          # driven directly, it tells no level: its keys at once
@@ -7730,7 +7730,7 @@ class VolumeRow(QWidget):
     """Volume slider. With the TV reporting its volume over the remote session it shows and
     sets the TV's own level on the TV's scale; otherwise the Cast volume (catt).
     kind="box": the Android TV box's own volume, shown under the TV's when the box sits on a
-    TV Flingport drives directly (fling_tvaudio); `caption()` labels the two rows."""
+    TV FlingPort drives directly (fling_tvaudio); `caption()` labels the two rows."""
     def __init__(self, state: State, kind: str = "main"):
         super().__init__()
         self.state = state
@@ -7940,7 +7940,7 @@ def scrcpy_download() -> str:
 QUALITY = LV.QUALITY
 # Ask the TV's encoder for low latency: realtime priority and at most one frame held
 # (MediaCodec KEY_PRIORITY / KEY_LATENCY). A TV whose encoder refuses them gets the plain
-# start again, and Flingport remembers that TV (conf "live_plain").
+# start again, and FlingPort remembers that TV (conf "live_plain").
 LOW_LATENCY = "priority:int=0,latency:int=1"
 
 
@@ -7977,7 +7977,7 @@ class TvScreen(QObject):
 
     def toggle(self, mode="screen"):
         """Open the window; the same menu item again closes it. On Windows the TV screen
-        opens inside a Flingport window (LiveWindow) with the remote beside it."""
+        opens inside a FlingPort window (LiveWindow) with the remote beside it."""
         if mode == "screen" and P.IS_WIN:
             open_live(self.state)
             return
@@ -8005,7 +8005,7 @@ class TvScreen(QObject):
     def bring_forward(self):
         """scrcpy's own window to the front, by a tool that can do it (X11 and XWayland only);
         without one a notice says that it is open."""
-        title = tr("Flingport — экран ТВ")
+        title = tr("FlingPort — экран ТВ")
         for tool, args in (("wmctrl", ["-F", "-a", title]),
                            ("xdotool", ["search", "--name", f"^{re.escape(title)}$", "windowactivate"])):
             exe = shutil.which(tool)
@@ -8082,7 +8082,7 @@ class TvScreen(QObject):
     def _start(self, exe, ip, mode, mouse, h264=False):
         """h264=True: the TV's H.265 encoder just failed, use H.264 this time."""
         from PyQt6.QtCore import QProcess, QProcessEnvironment
-        title = tr("Flingport — экран ТВ")
+        title = tr("FlingPort — экран ТВ")
         if mode == "live":                       # a unique title: LiveWindow finds the window by it
             title = f"fling-live-{os.getpid()}-{int(time.monotonic() * 1000)}"
         audio = mode == "live" and self.live_audio
@@ -8106,7 +8106,7 @@ class TvScreen(QObject):
                 args.append(f"--video-codec-options={LOW_LATENCY}")
         if mode == "live":
             args.append("--print-fps")           # LiveWindow reads it: frames shown / skipped
-        if mode == "live":                       # born off-screen and frameless, then moved into Flingport
+        if mode == "live":                       # born off-screen and frameless, then moved into FlingPort
             # born frameless right over LiveWindow's video area: resizing a window that SDL
             # created off-screen crashes scrcpy (divide by zero), moving an on-screen one is fine
             x, y, w, h = self.live_geom or (100, 100, 960, 540)
@@ -8115,7 +8115,7 @@ class TvScreen(QObject):
         p = QProcess(self)
         env = QProcessEnvironment.systemEnvironment()
         if os.path.isfile(_ADB):
-            env.insert("ADB", _ADB)              # one adb server: Flingport's, not scrcpy's own copy
+            env.insert("ADB", _ADB)              # one adb server: FlingPort's, not scrcpy's own copy
         for k, val in (KV.adb_env(_ADB) or {}).items():
             env.insert(k, val)
         p.setProcessEnvironment(env)
@@ -8327,7 +8327,7 @@ def live_icon(name: str, size: int = 18, color=None, _fit=True) -> QIcon:
 
 
 class SectionSwitch(Segmented):
-    """"Пульт | ● LIVE" — the two sections of the Flingport window. Each window shows its own
+    """"Пульт | ● LIVE" — the two sections of the FlingPort window. Each window shows its own
     section chosen; a click on the other one switches windows."""
 
     def __init__(self, current: str, on_remote, on_live):
@@ -8469,7 +8469,7 @@ class LiveWindow(QWidget):
         self.translucent = P.translucent_ok(state.conf)
         if self.translucent:
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.setWindowTitle(tr("Flingport — экран ТВ"))
+        self.setWindowTitle(tr("FlingPort — экран ТВ"))
         self.setWindowIcon(tray_icon())
         root = QVBoxLayout(self); root.setContentsMargins(1, 1, 1, 1); root.setSpacing(0)
         root.setSizeConstraint(QVBoxLayout.SizeConstraint.SetFixedSize)
@@ -9505,7 +9505,7 @@ class AdbConsole(QWidget):
         self.proc = None
         self.hist = list(state.conf.get("adb_history") or [])[-self.MAX_HISTORY:]
         self.hpos = len(self.hist)
-        window_base(self, tr("Flingport — ADB-консоль"))
+        window_base(self, tr("FlingPort — ADB-консоль"))
         install_file_drop(self, state)
         fit_window(self, 760, 540)
         v = QVBoxLayout(self); v.setContentsMargins(*PAGE_MARGINS); v.setSpacing(PAGE_SPACING)
@@ -9823,7 +9823,7 @@ def install_extension(parent=None, state=None):
         _ext_busy = False
         print("extension install:", res, flush=True)
         if res in ("ok", "already"):
-            notify_send("Расширение Flingport добавлено в браузер.")
+            notify_send("Расширение FlingPort добавлено в браузер.")
         else:
             _install_extension_by_hand(parent, d)
 
@@ -9836,7 +9836,7 @@ def _install_extension_by_hand(parent, d):
     clipboard, Explorer shows the folder, the browser opens its extensions page."""
     from PyQt6.QtWidgets import QMessageBox
     if not d:
-        QMessageBox.warning(parent, "Flingport", tr("Папка расширения не найдена — переустановите Flingport."))
+        QMessageBox.warning(parent, "FlingPort", tr("Папка расширения не найдена — переустановите FlingPort."))
         return
     QApplication.clipboard().setText(d)
     if P.IS_WIN:
@@ -9847,7 +9847,7 @@ def _install_extension_by_hand(parent, d):
     else:
         P.open_path(os.path.dirname(d))
     box = QMessageBox(parent)
-    box.setWindowTitle(tr("Расширение Flingport для Chrome"))
+    box.setWindowTitle(tr("Расширение FlingPort для Chrome"))
     box.setIcon(QMessageBox.Icon.Information)
     box.setText(tr("Один раз в Chrome:"))
     box.setInformativeText(
@@ -10000,7 +10000,7 @@ class Panel(QWidget):
         kind = (Qt.WindowType.Tool | Qt.WindowType.WindowStaysOnTopHint if P.IS_WIN or P.IS_LINUX
                 else Qt.WindowType.Popup)
         super().__init__(None, kind | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
-        self._view = None                  # a Flingport window shown in place of the panel (present)
+        self._view = None                  # a FlingPort window shown in place of the panel (present)
         self._devices = None               # the TV chooser (_picker_toggle), made on first use
         self._view_box = None
         self._view_anim = None             # sliding in or out
@@ -10016,7 +10016,7 @@ class Panel(QWidget):
         self.translucent = P.translucent_ok(state.conf)
         if self.translucent:
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.setWindowTitle("Flingport")
+        self.setWindowTitle("FlingPort")
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.state = state
         self.hidden_at = 0.0
@@ -10116,7 +10116,7 @@ class Panel(QWidget):
         # setup (catt missing)
         self.setup = QWidget()
         sl = QVBoxLayout(self.setup); sl.setContentsMargins(14, 14, 14, 14); sl.setSpacing(8)
-        sl.addWidget(label("Flingport нужен catt", 13, weight=QFont.Weight.DemiBold))
+        sl.addWidget(label("FlingPort нужен catt", 13, weight=QFont.Weight.DemiBold))
         sl.addWidget(label("Без него нет трансляции. Установите его один раз.", 11.5, T.fg_a(0.55), wrap=True))
         sl.addWidget(small_button("Скопировать команду установки",
                                   lambda: QApplication.clipboard().setText("uv tool install catt")))
@@ -10250,7 +10250,7 @@ class Panel(QWidget):
         self.i_why = label("", 11, T.fg_a(0.6), wrap=True)
         self.i_why_box = padded(self.i_why, 14, 0, 14, 7)
         il.addWidget(self.i_why_box)
-        # no browser extension has ever talked to Flingport: one line with a link
+        # no browser extension has ever talked to FlingPort: one line with a link
         self.i_ext = QWidget()
         eh = QHBoxLayout(self.i_ext); eh.setContentsMargins(14, 0, 14, 0); eh.setSpacing(6)
         ext = QToolButton()                             # the title above already says what is missing
@@ -10307,7 +10307,7 @@ class Panel(QWidget):
 
         self.r_setup = QWidget()
         sl = QVBoxLayout(self.r_setup); sl.setContentsMargins(0, 0, 0, 4); sl.setSpacing(0)
-        self.r_setup_hint = padded(label("Свяжите Flingport с ТВ один раз — заработают приложения, стрелки и ввод текста.",
+        self.r_setup_hint = padded(label("Свяжите FlingPort с ТВ один раз — заработают приложения, стрелки и ввод текста.",
                                          11, T.fg_a(0.55), wrap=True), 14, 10, 14, 6)
         sl.addWidget(self.r_setup_hint)
         self.r_setup_wake = MenuRow("Включить", icon="power", on=state.wake)
@@ -10359,7 +10359,7 @@ class Panel(QWidget):
         bl2 = QVBoxLayout(self.r_bt); bl2.setContentsMargins(14, 6, 14, 8); bl2.setSpacing(6)
         bl2.addWidget(label("BLUETOOTH-ПУЛЬТ", 9.5, T.fg_a(0.55), QFont.Weight.Bold))
         bl2.addWidget(label("1. На ТВ: Настройки → Пульты и аксессуары → Добавить аксессуар.\n"
-                            "2. Выберите «Flingport Remote».\n"
+                            "2. Выберите «FlingPort Remote».\n"
                             "3. Если KDE спросит про сопряжение — подтвердите.", 11, T.fg, wrap=True))
         self.r_bt_state = label("", 11, T.fg_a(0.55), wrap=True)
         bl2.addWidget(self.r_bt_state)
@@ -10494,12 +10494,12 @@ class Panel(QWidget):
         self.sv_mirror = MenuRow("Повтор экрана", icon="play_on_tv", accented=True,
                                  on=lambda: (self.hide(), state.sv.mirror()))
         sb.addWidget(self.sv_mirror)
-        # TV only / extend / duplicate is Windows' own Win+P: Flingport doesn't repeat it
+        # TV only / extend / duplicate is Windows' own Win+P: FlingPort doesn't repeat it
         v.addWidget(self.sv_box)
         self.setup_row = MenuRow("Подключение…", icon="tv", on=self.open_setup)
         v.addWidget(self.setup_row)
         # Notify / start-at-login live only in the tray menu — keeps the panel short
-        v.addWidget(MenuRow("Выйти из Flingport", icon="quit", shortcut="Ctrl+Q", on=QApplication.quit))
+        v.addWidget(MenuRow("Выйти из FlingPort", icon="quit", shortcut="Ctrl+Q", on=QApplication.quit))
         v = v_main
         self.adb_pad = None                # the green Android's keys, built on first open
         self.adb_pad_box = QWidget()
@@ -10672,7 +10672,7 @@ class Panel(QWidget):
         self._show_kb_strip((h.active or self._picking()) and tv, mode)      # no jump under the chooser
 
     # Keyboard capture, one switch with three modes (conf "kb_mode"):
-    #   all     the whole keyboard goes to Flingport while the panel is open (default): remote keys
+    #   all     the whole keyboard goes to FlingPort while the panel is open (default): remote keys
     #           drive the TV, any other key shows what to press instead
     #   remote  only the remote's keys; the rest still types in the app behind the panel
     #   off     nothing is taken; the remote is the panel's buttons (Esc still closes it)
@@ -10900,7 +10900,7 @@ class Panel(QWidget):
         elif et == QEvent.Type.FocusOut and isinstance(obj, QLineEdit) and self._owns(obj):
             QTimer.singleShot(0, self._grab_keys)
         if et == QEvent.Type.KeyPress and self.isVisible():
-            # Ignore keys meant for another Flingport window (Connect TV / help)
+            # Ignore keys meant for another FlingPort window (Connect TV / help)
             fw = QApplication.focusWidget()
             if fw is not None and not self._owns(fw):
                 return super().eventFilter(obj, e)
@@ -11246,7 +11246,7 @@ class Panel(QWidget):
         sb.setValue(min(sb.maximum(), self.adb_pad_box.mapTo(self.body, QPoint(0, 0)).y()))
 
     def open_view(self, w):
-        """Show Flingport window `w` in place of the panel: the panel grows to the window's size
+        """Show FlingPort window `w` in place of the panel: the panel grows to the window's size
         (right and bottom edges stay), the window slides in; ← or Esc goes back."""
         if self._view is w:
             return
@@ -11666,7 +11666,7 @@ class Panel(QWidget):
             if page:
                 set_verbatim(self.i_title, page)
             else:
-                self.i_title.setText("Нужно расширение Flingport в браузере" if no_ext else
+                self.i_title.setText("Нужно расширение FlingPort в браузере" if no_ext else
                                      "Нет открытой страницы" if not s.tab else url)
             self.i_host.setText(host_of(url))
             kind, reason = classify(url)
@@ -11740,7 +11740,7 @@ class Panel(QWidget):
         if s.bt.get("connected"):
             self.r_bt_state.setText(f"✓ Подключено: {s.bt.get('peer') or 'ТВ'}")
         elif s.bt.get("pairing"):
-            self.r_bt_state.setText("⏳ «Flingport Remote» виден телевизору — ждёт подключения (3 мин).")
+            self.r_bt_state.setText("⏳ «FlingPort Remote» виден телевизору — ждёт подключения (3 мин).")
         elif not s.bt.get("running"):
             self.r_bt_state.setText("Служба Bluetooth-пульта не запущена.")
         else:
@@ -12273,7 +12273,7 @@ class Panel(QWidget):
         """The panel or its second window became active, or stopped being."""
         other = QApplication.activeWindow()
         if other is not None and other not in (self, self.side) and not isinstance(other, QMenu):
-            self._ungrab_keys()              # another Flingport window has the keyboard
+            self._ungrab_keys()              # another FlingPort window has the keyboard
         elif P.IS_LINUX and other is None:
             QTimer.singleShot(150, self._hide_if_away)   # another program is active
         else:
@@ -12369,7 +12369,7 @@ WIFI_ADB_ON = ("На ТВ включена «Беспроводная отлад
 
 def _adb_wifi_once(ip: str, serial: str, conf: dict):
     """Once per TV, over a working 5555: Android 11+'s Wireless debugging on, if it is off.
-    The TV accepts the same key on that TLS port without a pairing code, so Flingport still gets in
+    The TV accepts the same key on that TLS port without a pairing code, so FlingPort still gets in
     after a reboot closes 5555 (adb_state finds the new port over mDNS). Only this one setting,
     only from 0, and only once: a TV where the user switches it off again stays that way."""
     try:
@@ -13079,7 +13079,7 @@ class SetupWindow(QWidget):
         super().__init__(None, Qt.WindowType.Window)
         from PyQt6.QtWidgets import QScrollArea
         self.state = state
-        window_base(self, tr("Flingport — подключение ТВ"))
+        window_base(self, tr("FlingPort — подключение ТВ"))
         fit_window(self, 560, 620, 500)
         self.auto = False                 # "Find and connect everything" is running
         self._searched = False            # a search ran since the window opened
@@ -13133,7 +13133,7 @@ class SetupWindow(QWidget):
         # the remote's code, while the TV shows it
         self.pin = code_field("A1B2C3", False, self._pin)
         self.remote_card.slot.addWidget(self.pin, 0, Qt.AlignmentFlag.AlignLeft)
-        # ADB pairing code (Android 11+ "Pair with code"; Flingport sees the window by mDNS)
+        # ADB pairing code (Android 11+ "Pair with code"; FlingPort sees the window by mDNS)
         self.wcode = code_field("123456", True, self.adb_pair)
         self.adb_card.slot.addWidget(self.wcode, 0, Qt.AlignmentFlag.AlignLeft)
         self.adb_card.slot.addWidget(self._manual_box())
@@ -13349,7 +13349,7 @@ class SetupWindow(QWidget):
                                     "Включите ТВ.",
                                     "Или добавьте ТВ по IP. Адрес — на ТВ: Настройки → Сеть."),
                         primary=("Найти и выбрать…", self._picker, "search"))
-        return dict(st="off", info="Flingport найдёт ТВ в вашей сети.",
+        return dict(st="off", info="FlingPort найдёт ТВ в вашей сети.",
                     primary=("Найти и выбрать…", self._picker, "search"))
 
     def _remote_view(self) -> dict:
@@ -13443,7 +13443,7 @@ class SetupWindow(QWidget):
             return dict(st="need", info="Ждём «Разрешить» на экране ТВ…",
                         help_lines=("На экране ТВ появился вопрос «Разрешить отладку по сети?».",
                                     "Отметьте «Всегда разрешать с этого компьютера» и нажмите «Разрешить».",
-                                    "Flingport подключится сам."),
+                                    "FlingPort подключится сам."),
                         extras=(("Проверить снова", self._adb_ask_again, "refresh"),))
         if ph == "code":
             return dict(st="need", info="Введите 6 цифр с экрана ТВ:",
@@ -13451,11 +13451,11 @@ class SetupWindow(QWidget):
         if ph == "enable":
             on_tv = (("Открыть настройки на ТВ", lambda: s.tv_key(KEY["settings"]), "gear")
                      if s.tv_paired else None)
-            return dict(st="need", info="Включите на ТВ отладку. Flingport подключится сам.",
+            return dict(st="need", info="Включите на ТВ отладку. FlingPort подключится сам.",
                         help_lines=("Настройки → Система → Об устройстве → 7 раз нажмите «Сборка».",
                                     "Настройки → Система → Для разработчиков → включите «Отладка по USB» "
                                     "(или «Отладка по сети»).",
-                                    "Android 11+: «Беспроводная отладка» → «Подключить по коду». Flingport "
+                                    "Android 11+: «Беспроводная отладка» → «Подключить по коду». FlingPort "
                                     "попросит код.",
                                     "Fire TV: «My Fire TV» → «About» → 7 раз нажмите на имя, затем «Developer "
                                     "options» → «ADB debugging»."),
@@ -13464,7 +13464,7 @@ class SetupWindow(QWidget):
             return dict(st="fail", info=msg or "ТВ пока не пускает по ADB.",
                         primary=("Попробовать снова", self.adb_connect, "refresh"), extras=(manual,))
         if ph == "ok":                                  # it worked, then the link dropped
-            return dict(st="off", info="Связь пропала. Flingport переподключится сам.",
+            return dict(st="off", info="Связь пропала. FlingPort переподключится сам.",
                         primary=connect, extras=(manual,))
         return dict(st="off", info="Название и обложка того, что играет, LIVE и установка приложений.",
                     primary=connect, extras=(manual,))
@@ -13849,7 +13849,7 @@ _HELP_PM: dict = {}
 
 
 class HelpShot(QWidget):
-    """A picture of a Flingport window from fling_help_shots, cut to some of its parts, with the
+    """A picture of a FlingPort window from fling_help_shots, cut to some of its parts, with the
     parts the text names outlined and numbered in the margin."""
     GUTTER = HELP_BADGE + 8
 
@@ -13985,7 +13985,7 @@ class HelpWindow(QWidget):
         import fling_settings
         if fling_settings.F is None:                           # its icons ask the theme through it
             fling_settings.F = sys.modules[__name__]
-        window_base(self, tr("Flingport — как пользоваться"))
+        window_base(self, tr("FlingPort — как пользоваться"))
         fit_window(self, 864, 640, 740, 460)
         self._lang = "en" if LANG == "en" else "ru"
         self._variant = f"{self._lang}-{'dark' if T.dark else 'light'}"
@@ -14111,7 +14111,7 @@ class HelpWindow(QWidget):
 
 
 def present(w):
-    """Show a Flingport window: in place of the panel while the panel is open, else on its own."""
+    """Show a FlingPort window: in place of the panel while the panel is open, else on its own."""
     panel = PANEL[0] if PANEL else None
     if panel is not None and panel.isVisible():
         panel.open_view(w)
@@ -14141,10 +14141,10 @@ def ask_login(state):
     state.conf["login_asked"] = True
     save_conf(state.conf)
     box = state._login_box = QMessageBox()
-    box.setWindowTitle("Flingport")
+    box.setWindowTitle("FlingPort")
     box.setWindowIcon(tray_icon())
     box.setIcon(QMessageBox.Icon.Question)
-    box.setText(tr("Flingport запустился при входе в систему."))
+    box.setText(tr("FlingPort запустился при входе в систему."))
     box.setInformativeText(tr("Включить снова: Настройки → «Запускать при входе»."))
     off = box.addButton(tr("Отключить автозапуск"), QMessageBox.ButtonRole.DestructiveRole)
     keep = box.addButton(tr("Оставить"), QMessageBox.ButtonRole.RejectRole)
@@ -14204,7 +14204,7 @@ class Tray(QObject):
         self._wave_timer = QTimer(interval=240)
         self._wave_timer.timeout.connect(self._wave_tick)
         self.icon = QSystemTrayIcon(tray_icon(*self._casting, tray=True))
-        self.icon.setToolTip("Flingport")
+        self.icon.setToolTip("FlingPort")
         self.menu = QMenu()
         self.menu.aboutToShow.connect(self.build_menu)
         self.icon.setContextMenu(self.menu)
@@ -14215,7 +14215,7 @@ class Tray(QObject):
                 pic = QIcon(icon) if icon is not None and not isinstance(icon, QIcon) else icon   # a file or a pixmap
                 if pic is None or pic.isNull():
                     pic = tray_icon()
-                show = lambda: self.icon.showMessage(title or "Flingport", msg, pic, 4000)
+                show = lambda: self.icon.showMessage(title or "FlingPort", msg, pic, 4000)
                 if threading.current_thread() is threading.main_thread():
                     show()
                 else:                      # a worker thread (catt output, toolkit jobs): widgets only on the UI thread
@@ -14275,7 +14275,7 @@ class Tray(QObject):
         # Now-playing over ADB is one adb.exe start (plus its conhost) per read. Not needed while
         # the YouTube link reports it or the TV says it is off; with the panel open and nothing
         # playing, every 6 s is enough to notice a video that starts. While it plays: every 4 s —
-        # the clock runs on by itself between reads (State.status), and Flingport's own pause / seek
+        # the clock runs on by itself between reads (State.status), and FlingPort's own pause / seek
         # ask for a read right away.
         # With Fling Agent's push only a check now and then.
         every = 15 if st.agent_push else 2 if playing else 3
@@ -14299,11 +14299,11 @@ class Tray(QObject):
         self._wave_sync()
         if casting:
             title = s.status.get("title") or "Воспроизводится"
-            self.icon.setToolTip(f"Flingport — {s.elapsed_label}  {title}")
+            self.icon.setToolTip(f"FlingPort — {s.elapsed_label}  {title}")
         elif s.device:
-            self.icon.setToolTip(f"Flingport — {s.device['name']}" + (" · нет связи" if link is False else ""))
+            self.icon.setToolTip(f"FlingPort — {s.device['name']}" + (" · нет связи" if link is False else ""))
         else:
-            self.icon.setToolTip("Flingport")
+            self.icon.setToolTip("FlingPort")
         self._track_changed()
 
     def _show_icon(self):
@@ -14370,7 +14370,7 @@ class Tray(QObject):
 
         def pause():
             if casting:
-                s.toggle_play()                    # what Flingport sent
+                s.toggle_play()                    # what FlingPort sent
             else:
                 s.tv_key(85)                       # whatever plays on the TV: its play / pause key
 
@@ -14434,7 +14434,7 @@ class Tray(QObject):
         m.addAction("Как пользоваться…", lambda: open_help(self.panel))
         m.addAction("Отчёт для разработчика…", lambda: make_report(self.state))
         m.addSeparator()
-        m.addAction("Выйти из Flingport", QApplication.quit)
+        m.addAction("Выйти из FlingPort", QApplication.quit)
 
 
 def make_report(state=None):
@@ -14468,9 +14468,9 @@ _restarting = False
 
 
 def guard_watch(app):
-    """The guard must stay up while Flingport runs (a release build): if it stops — killed by
+    """The guard must stay up while FlingPort runs (a release build): if it stops — killed by
     hand, crashed — start it again once; if that fails or it stops again within a minute,
-    stop Flingport's helpers and quit with a plain message. Quiet during an update (the guard
+    stop FlingPort's helpers and quit with a plain message. Quiet during an update (the guard
     steps aside for the setup) and a theme / language restart."""
     if not P.guard_required() or P.guard_alive() is None:
         return
@@ -14488,9 +14488,9 @@ def guard_watch(app):
         timer.stop()
         P.kill_helpers()
         from PyQt6.QtWidgets import QMessageBox
-        QMessageBox.critical(None, "Flingport", tr(
-            "Защита Flingport остановилась и не запускается снова, поэтому Flingport закрывается. "
-            "Перезапустите Flingport; если это повторится, установите его заново со страницы релизов на GitHub."))
+        QMessageBox.critical(None, "FlingPort", tr(
+            "Защита FlingPort остановилась и не запускается снова, поэтому FlingPort закрывается. "
+            "Перезапустите FlingPort; если это повторится, установите его заново со страницы релизов на GitHub."))
         app.quit()
     timer = QTimer(app)
     timer.setInterval(5000)
@@ -14500,21 +14500,21 @@ def guard_watch(app):
 
 
 def restart_ui():
-    """Start a fresh Flingport and quit this one (language / appearance changes)."""
+    """Start a fresh FlingPort and quit this one (language / appearance changes)."""
     global _restarting
     if _restarting:
         return
     _restarting = True
     P.restart_app()
     # Closing can hang on a TV that doesn't answer (the Cast link, the remote session): the new
-    # Flingport waits for this one, so don't let it wait forever — leave in 4 s whatever happens.
+    # FlingPort waits for this one, so don't let it wait forever — leave in 4 s whatever happens.
     threading.Timer(4.0, lambda: P.hard_exit(0)).start()
     QApplication.quit()
 
 
 def follow_system_scheme(app):
     """Appearance "as the system": restart when Windows / KDE switches light ↔ dark or the
-    accent colour — once no Flingport window is open (see fling_themes.SystemWatch)."""
+    accent colour — once no FlingPort window is open (see fling_themes.SystemWatch)."""
     app._fling_watch = fling_themes.SystemWatch(app, load_conf, restart_ui,
                                                 lambda: system_dark(app), system_accent)
 
@@ -14537,7 +14537,7 @@ def send_to_running(cmd: str) -> bool:
     sock.flush()
     sock.waitForBytesWritten(400)
     # The server answers "ok" once it has handled the command. No answer means the other
-    # Flingport is shutting down (after a theme / language restart): don't hand the command to a
+    # FlingPort is shutting down (after a theme / language restart): don't hand the command to a
     # dying process — start this one instead.
     data = b""
     if sock.waitForReadyRead(1500):
@@ -14569,7 +14569,7 @@ def bridge_handler(state: "State", panel: "Panel"):
         apps = tv_apps()
         return {
             "ok": True, "app": "fling", "version": VERSION, "os": P.OS_NAME, "lang": LANG,
-            "protocol": ACT.PROTOCOL, "features": list(ACT.FEATURES),   # none: an older Flingport
+            "protocol": ACT.PROTOCOL, "features": list(ACT.FEATURES),   # none: an older FlingPort
             "catt": state.catt_ok,
             "device": ({"name": state.device["name"], "ip": state.device["ip"]} if state.device else None),
             "devices": [{"name": d["name"], "ip": d["ip"]} for d in state.devices],
@@ -14731,7 +14731,7 @@ def catt_main(args):
     try:
         return cm()
     except OSError as e:
-        # The Flingport that started us went away (an update or restart closed it) and took our
+        # The FlingPort that started us went away (an update or restart closed it) and took our
         # pipe with it: Windows reports the write as EINVAL (22) or EPIPE. Nobody reads us
         # any more — exit quietly instead of PyInstaller's "Unhandled exception" window.
         import errno
@@ -14769,7 +14769,7 @@ def main():
         if not (old and P.wait_pid_exit(int(old), 30)):
             time.sleep(1.2)
     cmd = sys.argv[1] if len(sys.argv) > 1 else "show"
-    if cmd.lower().endswith(".apk") and os.path.isfile(cmd):     # "Open with Flingport" on an .apk
+    if cmd.lower().endswith(".apk") and os.path.isfile(cmd):     # "Open with FlingPort" on an .apk
         cmd = "install-apk"
         sys.argv.insert(1, cmd)
     if cmd == "install-apk":                       # `fling install-apk app.apk [split2.apk …]`
@@ -14797,17 +14797,17 @@ def main():
         return 0
     if send_to_running(cmd):
         return 0
-    if cmd == "quit":                              # nothing running to quit: don't start Flingport for it
+    if cmd == "quit":                              # nothing running to quit: don't start FlingPort for it
         return 0                                   # (the uninstaller and the setup call `Fling.exe quit`)
     guard = P.start_guard()                        # see fling_platform: guard
     if guard == "tampered" or (guard == "missing" and P.guard_required()):
         from PyQt6.QtWidgets import QMessageBox
-        QMessageBox.critical(None, "Flingport", tr(
-            "Файлы Flingport изменены после установки, поэтому Flingport не запущен. "
-            "Установите Flingport заново со страницы релизов на GitHub и проверьте компьютер антивирусом.")
+        QMessageBox.critical(None, "FlingPort", tr(
+            "Файлы FlingPort изменены после установки, поэтому FlingPort не запущен. "
+            "Установите FlingPort заново со страницы релизов на GitHub и проверьте компьютер антивирусом.")
             if guard == "tampered" else tr(
-            "Защита Flingport (fling-guard.exe) не найдена или не запускается, поэтому Flingport не запущен. "
-            "Установите Flingport заново со страницы релизов на GitHub и проверьте компьютер антивирусом."))
+            "Защита FlingPort (fling-guard.exe) не найдена или не запускается, поэтому FlingPort не запущен. "
+            "Установите FlingPort заново со страницы релизов на GitHub и проверьте компьютер антивирусом."))
         return 2
     conf0 = load_conf()
     apply_color_scheme(app, conf0)
@@ -14910,7 +14910,7 @@ def main():
         elif c == "live-diagnose":                         # `fling live-diagnose`: LIVE diagnostics now
             w = getattr(state, "_live", None)
             if not P.IS_WIN:                               # it measures LiveWindow's picture
-                notify_send("Диагностика LIVE есть только в Flingport для Windows.")
+                notify_send("Диагностика LIVE есть только в FlingPort для Windows.")
             elif w is not None and w.isVisible():
                 w._diagnose()
         elif c in ("tv-on", "tv-off"):
@@ -14941,7 +14941,7 @@ def main():
     QLocalServer.removeServer(SOCKET)
     server = QLocalServer()
     # Only this user may talk to it: "send\t<file>" / "play\t<file>" would otherwise let any
-    # local account make this Flingport push or serve this user's files (Unix socket / named pipe).
+    # local account make this FlingPort push or serve this user's files (Unix socket / named pipe).
     server.setSocketOptions(QLocalServer.SocketOption.UserAccessOption)
     server.listen(SOCKET)
     def incoming():
@@ -15006,13 +15006,13 @@ def main():
                 fling_welcome.start_tour(sys.modules[__name__], panel)
         QTimer.singleShot(700, _tour)
     guard_watch(app)
-    # LIVE windows a killed Flingport left streaming the TV: close them (off the UI thread)
+    # LIVE windows a killed FlingPort left streaming the TV: close them (off the UI thread)
     if not P.PROFILE:
         threading.Thread(target=P.reap_orphan_live, daemon=True, name="fling-reap-live").start()
     rc = app.exec()
     # Quit means quit now. Worker threads (a `catt scan` still running, the YouTube loop)
     # would otherwise keep the process alive for seconds after the windows are gone; a
-    # restarted Flingport then found this dying copy on the socket and exited too. Settings are
+    # restarted FlingPort then found this dying copy on the socket and exited too. Settings are
     # written atomically (save_conf), so nothing is half-saved.
     P.hard_exit(rc)
     return rc

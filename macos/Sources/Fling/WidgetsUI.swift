@@ -40,7 +40,7 @@ enum WidgetGlue {
     }
 
     static let notNeeded = bundled.mapValues(\.notNeeded)
-    static let wifiModule = "MMM-FlingportWiFi"
+    static let wifiModule = "MMM-FlingPortWiFi"
 
     /// The same files with the same bytes (the installed copy of a bundled module, untouched).
     static func sameFiles(_ a: URL, _ b: URL) -> Bool {
@@ -69,7 +69,7 @@ enum WidgetGlue {
         center.tv = AppStateWidgetTV(state: state, look: { look() },
                                      cast: { await PortServices.shared.castLink($0, start: MediaFiles.urlStart($0)) })
         center.register(climate, for: "climate")
-        // port: Wi-Fi for guests, for Flingport's own bundled module only (WiFiGuest.swift)
+        // port: Wi-Fi for guests, for FlingPort's own bundled module only (WiFiGuest.swift)
         let wifi = WiFiGuestProvider(keep: KeychainWiFiGuestKeep())      // read once, then kept in the Keychain
         // macOS's password window is another program's: the panel waits for the answer under it
         wifi.asking = { on in Task { @MainActor in PortServices.shared.holdPanel(on) } }
@@ -258,7 +258,7 @@ final class WidgetColumn: ObservableObject {
     func isCollapsed(_ id: String) -> Bool { collapsed.contains(id) }
     func toggle(_ id: String) { if !collapsed.insert(id).inserted { collapsed.remove(id) } }
 
-    /// "MMM-FlingportKeys" → "Flingport Keys", "weather" → "Weather".
+    /// "MMM-FlingPortKeys" → "FlingPort Keys", "weather" → "Weather".
     static func title(_ module: String) -> String {
         var m = module.hasPrefix("MMM-") ? String(module.dropFirst(4)) : module
         m = m.replacingOccurrences(of: "-", with: " ").replacingOccurrences(of: "_", with: " ")
@@ -396,7 +396,7 @@ struct WidgetSettings: View {
     @State private var readError: WidgetError?
 
     /// Port: the same page as the PC's Settings → Widgets (fling_widgetui.WidgetsPage): what it is,
-    /// the widgets on the panel, the ways to add one, and the ones included with Flingport.
+    /// the widgets on the panel, the ways to add one, and the ones included with FlingPort.
     var body: some View {
         Form {
             Section {
@@ -431,7 +431,7 @@ struct WidgetSettings: View {
             let bundled = WidgetGlue.bundled
             let offered = WidgetGlue.samples.filter { url in !center.widgets.contains { $0.id == url.lastPathComponent } }
             if !offered.isEmpty {
-                Section(tr("Included with Flingport")) {
+                Section(tr("Included with FlingPort")) {
                     ForEach(offered, id: \.self) { url in
                         HStack {
                             Text(verbatim: bundled[url.lastPathComponent]?.title ?? url.lastPathComponent)
@@ -565,7 +565,7 @@ private struct WidgetApproval: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(String(format: tr(old == nil ? "Add %@?" : "Replace %@?"), module.name)).font(.headline)
             if module.needsServer {
-                Text(tr("This module has a server part (node_helper.js) for a MagicMirror. Flingport never runs it, so the module may not work."))
+                Text(tr("This module has a server part (node_helper.js) for a MagicMirror. FlingPort never runs it, so the module may not work."))
                     .foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
             if module.permissions.isEmpty {

@@ -6,7 +6,7 @@ import FlingKit
 /// equivalents, live only while a surface is open. (Port: ⌃⌥⌘C too, GlobalHotkey.swift,
 /// which needs no permission.)
 ///
-/// macOS passes other apps' keystrokes to a global monitor only once Flingport is
+/// macOS passes other apps' keystrokes to a global monitor only once FlingPort is
 /// allowed under Privacy & Security › Accessibility (`AXIsProcessTrusted`).
 /// Settings › Casting and the right-click menu offer that (`ShortcutAccess`); when it is
 /// granted the monitor is installed again, so it works without a relaunch (upstream PR #17).
@@ -55,7 +55,7 @@ final class GlobalShortcuts {
     }
 }
 
-/// Whether ⌘⇧C reaches Flingport from other apps, and the way to allow it.
+/// Whether ⌘⇧C reaches FlingPort from other apps, and the way to allow it.
 enum ShortcutAccess {
     static let title = "Allow ⌘⇧C in other apps…"
     static var granted: Bool { AXIsProcessTrusted() }

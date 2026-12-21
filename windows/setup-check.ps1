@@ -2,7 +2,7 @@
 .SYNOPSIS
   Checks fling.iss: an install, an update, and updates that fail - the installed version must come back.
   Builds small setups (define SetupCheck: no shortcuts, no registry) and runs them in a temporary folder.
-  The installed Flingport is not touched. Needs Inno Setup 6.
+  The installed FlingPort is not touched. Needs Inno Setup 6.
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File windows\setup-check.ps1
 #>

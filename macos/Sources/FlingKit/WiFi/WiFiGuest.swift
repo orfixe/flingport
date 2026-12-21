@@ -4,7 +4,7 @@
 // Port (macOS): "Wi-Fi for guests" — a QR code that joins a Wi-Fi network this Mac has saved.
 // The list of saved networks comes from `networksetup` (no password asked); a network's password
 // from the System keychain through `security`, which makes macOS ask for an administrator's
-// password each time. Only Flingport's own bundled widget gets it (WidgetBridge.ownWiFiModule).
+// password each time. Only FlingPort's own bundled widget gets it (WidgetBridge.ownWiFiModule).
 // What kind a network is (open, WEP, WPA, with an account) comes from the Mac's own saved profile
 // of it (CoreWLAN), so a network whose password is not in the keychain is not taken for an open one.
 import CoreImage
@@ -143,7 +143,7 @@ public enum WiFiSaved {
     }
 }
 
-/// Port: the passwords the person has let Flingport read once, kept so macOS doesn't ask for the Mac's
+/// Port: the passwords the person has let FlingPort read once, kept so macOS doesn't ask for the Mac's
 /// password each time the code is shown. Only networks whose code was shown; "Forget" removes one.
 public protocol WiFiGuestKeep: Sendable {
     func password(_ ssid: String) -> String?
@@ -153,9 +153,9 @@ public protocol WiFiGuestKeep: Sendable {
     func names() -> [String]
 }
 
-/// The login Keychain ("Flingport · Wi-Fi for guests" in Keychain Access), as KeychainKodiLogins.
+/// The login Keychain ("FlingPort · Wi-Fi for guests" in Keychain Access), as KeychainKodiLogins.
 public struct KeychainWiFiGuestKeep: WiFiGuestKeep {
-    static let service = "Flingport · Wi-Fi for guests"
+    static let service = "FlingPort · Wi-Fi for guests"
     public init() {}
 
     private func query(_ ssid: String?) -> [String: Any] {
@@ -256,7 +256,7 @@ public final class WiFiGuestProvider: WidgetProvider {
         var password: String?
         var kept = false
         if saved != .open, !fresh, let keep {
-            // the Keychain may ask to let this Flingport in (after an update): its window, like macOS's
+            // the Keychain may ask to let this FlingPort in (after an update): its window, like macOS's
             asking?(true)
             password = keep.password(ssid)
             asking?(false)

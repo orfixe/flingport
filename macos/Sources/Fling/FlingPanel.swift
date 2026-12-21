@@ -29,7 +29,7 @@ final class FlingPanel: NSObject, NSWindowDelegate {
     private weak var anchor: NSView?
     private var sizeWatch: NSKeyValueObservation?
     private var outsideClicks: Any?
-    /// While macOS brings Flingport forward the new window loses the keys for a moment: not a
+    /// While macOS brings FlingPort forward the new window loses the keys for a moment: not a
     /// click elsewhere. Losing them this soon after opening doesn't close the panel.
     private var shownAt = Date.distantPast
     private let side: SideWindow
@@ -235,7 +235,7 @@ final class FlingPanel: NSObject, NSWindowDelegate {
         side.orderFront(nil)
     }
 
-    /// Another Flingport window took the keys (Settings, a dialog): the panel goes, as a popover.
+    /// Another FlingPort window took the keys (Settings, a dialog): the panel goes, as a popover.
     func windowDidResignKey(_ notification: Notification) {
         guard isShown, holds == 0 else { return }
         DispatchQueue.main.async { [weak self] in

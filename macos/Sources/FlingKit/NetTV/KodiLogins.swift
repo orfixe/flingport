@@ -12,9 +12,9 @@ public protocol KodiLoginStore: AnyObject {
     func remove(for ip: String)
 }
 
-/// The Keychain: an internet password per Kodi address ("Flingport · Kodi" in Keychain Access).
+/// The Keychain: an internet password per Kodi address ("FlingPort · Kodi" in Keychain Access).
 public final class KeychainKodiLogins: KodiLoginStore {
-    public static let label = "Flingport · Kodi"
+    public static let label = "FlingPort · Kodi"
     public init() {}
 
     private func query(_ ip: String) -> [String: Any] {

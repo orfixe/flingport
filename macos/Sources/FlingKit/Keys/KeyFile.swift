@@ -5,7 +5,7 @@ import Foundation
 import CommonCrypto
 import CryptoKit
 
-/// The *.flingkeys file: TV keys moved from one Flingport to another (PC, Mac, phone), always
+/// The *.flingkeys file: TV keys moved from one FlingPort to another (PC, Mac, phone), always
 /// under a passphrase. The same format on every platform (desktop fling_keyfile.py):
 /// AES-256-GCM, PBKDF2-HMAC-SHA256, AAD "flingport-keys:1", the tag after the ciphertext, the
 /// passphrase in UTF-8 after NFC. Bytes in, bytes out: no files and no network here.

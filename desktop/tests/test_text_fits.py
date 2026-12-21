@@ -4,7 +4,7 @@ button is cut, in Russian and in English, at each key size and at two Windows sc
 window is as tall as the panel, and a window shown in the panel keeps the size it asked for.
 
 The windows are the real ones, drawn off screen on demo data (documentation addresses, no TV, no
-network). One process per language and scaling: Flingport reads both once, at start.
+network). One process per language and scaling: FlingPort reads both once, at start.
 Run: python -m unittest discover -s desktop/tests"""
 import json
 import os

@@ -51,11 +51,11 @@ PAGES = (   # key, sidebar title, icon, tile colour
     ("keys", "Ключи", "key", "#ff375f") ,
     ("cast", "Трансляция", "cast", "#30b158"),
     ("tailscale", "Удалённый доступ", "globe", "#5e5ce6"),
-    ("about", "О программе", "info", None),          # None: the Flingport logo
+    ("about", "О программе", "info", None),          # None: the FlingPort logo
 )
 
 PHRASES = [
-    ("Flingport — настройки", "Flingport — Settings"),
+    ("FlingPort — настройки", "FlingPort — Settings"),
     ("Оформление", "Appearance"), ("Основные", "General"), ("Пульт", "Remote"),
     ("Трансляция", "Casting"), ("О программе", "About"),
     ("Климат", "Climate"), ("Настроить климат…", "Set up climate…"),
@@ -83,7 +83,7 @@ PHRASES = [
     ("YouTube · Гостиная", "YouTube · Living room"),   # the TV name alone is not a phrase: real TV names stay as they are
     # General
     ("Язык", "Language"),
-    ("Нужен перезапуск", "Restarts Flingport"),
+    ("Нужен перезапуск", "Restarts FlingPort"),
     ("Значок в трее", "Icon in the tray"),
     ("Компактный вид", "Compact view"),
     ("Уведомлять о связи", "Notify about the connection"),
@@ -93,7 +93,7 @@ PHRASES = [
     ("Сборка ", "Build "), ("из исходников", "from source"), ("есть несохранённые изменения", "uncommitted changes"),
     ("Пройти знакомство снова", "Take the tour again"),
     ("Маленькая панель: что играет, главные кнопки, громкость.", "A small panel: what's playing, the main keys, the volume."),
-    ("Как пользоваться", "How to use"), ("Журнал Flingport", "Flingport log"), ("Папка настроек", "Settings folder"),
+    ("Как пользоваться", "How to use"), ("Журнал FlingPort", "FlingPort log"), ("Папка настроек", "Settings folder"),
     # Remote
     ("ТВ не выбран", "No TV selected"),
     ("пульт связан", "remote paired"), ("пульт не связан", "remote not paired"),
@@ -362,7 +362,7 @@ ICONS = frozenset({"gear", "palette", "sliders", "remote", "cast", "globe", "moo
 
 def tile_icon(name, tint, size=22) -> QIcon:
     """macOS-like sidebar tile: a white line icon on a coloured rounded square
-    (tint None = the Flingport logo)."""
+    (tint None = the FlingPort logo)."""
     k = _dpr() * 2
     pm = QPixmap(int(size * k), int(size * k)); pm.setDevicePixelRatio(k)
     pm.fill(Qt.GlobalColor.transparent)
@@ -598,7 +598,7 @@ def toggle_row(title, desc, on, changed):
 # ---------------------------------------------------------------- the panel, in miniature
 
 class PreviewPanel(QWidget):
-    """A small drawing of the Flingport panel in a given palette: header, what is on the TV,
+    """A small drawing of the FlingPort panel in a given palette: header, what is on the TV,
     the modes, the d-pad, volume, the keyboard key and the footer."""
 
     W, H = 256, 390
@@ -945,7 +945,7 @@ class SettingsWindow(QWidget):
         super().__init__(None, Qt.WindowType.Window)
         T = F.T
         self.state, self.holder = state, holder
-        self.setWindowTitle(F.tr("Flingport — настройки"))
+        self.setWindowTitle(F.tr("FlingPort — настройки"))
         self.setWindowIcon(F.tray_icon())
         pal = self.palette(); pal.setColor(self.backgroundRole(), T.bg); self.setPalette(pal)
         self.setAutoFillBackground(True)
@@ -962,7 +962,7 @@ class SettingsWindow(QWidget):
         logo.setFixedSize(30, 30)
         brand.addWidget(logo)
         bt = QVBoxLayout(); bt.setSpacing(0)
-        bt.addWidget(F.label("Flingport", 14, weight=QFont.Weight.Bold))
+        bt.addWidget(F.label("FlingPort", 14, weight=QFont.Weight.Bold))
         bt.addWidget(F.label(F.tr("Версия ") + F.VERSION, 10.5, T.fg_a(0.5)))
         brand.addLayout(bt, 1)
         sl.addLayout(brand)
@@ -1473,7 +1473,7 @@ class SettingsWindow(QWidget):
 
         row = QHBoxLayout(); row.setSpacing(8)
         row.addWidget(button("Как пользоваться…", lambda: F.open_help(self.holder or self)))
-        row.addWidget(button("Журнал Flingport", lambda: F.P.open_path(F.P.LOG)))
+        row.addWidget(button("Журнал FlingPort", lambda: F.P.open_path(F.P.LOG)))
         row.addWidget(button("Отчёт для разработчика…", lambda: F.make_report(self.state)))
         row.addWidget(button("Папка настроек", lambda: F.P.open_path(os.path.dirname(F.CONF))))
         row.addStretch(1)
@@ -1754,7 +1754,7 @@ class SettingsWindow(QWidget):
         logo = QLabel(); logo.setPixmap(F.logo_pixmap(84, dpr=_dpr())); logo.setFixedSize(84, 84)
         top.addWidget(logo, 0, Qt.AlignmentFlag.AlignTop)
         tv = QVBoxLayout(); tv.setSpacing(3)
-        tv.addWidget(F.label("Flingport", 26, weight=QFont.Weight.Bold))
+        tv.addWidget(F.label("FlingPort", 26, weight=QFont.Weight.Bold))
         tv.addWidget(F.label(F.tr("Версия ") + F.VERSION + " · " + F.P.OS_NAME, 12, T.fg_a(0.6)))
         b = F.P.build_info()
         parts = [F.tr("Сборка ") + (b["commit"] or "?")]
@@ -1866,7 +1866,7 @@ class SettingsWindow(QWidget):
     def system_info() -> str:
         from PyQt6.QtCore import QT_VERSION_STR, PYQT_VERSION_STR
         osname = f"{platform.system()} {platform.release()} ({platform.version()})"
-        return (f"Flingport {F.VERSION} · {osname} · Python {platform.python_version()} · "
+        return (f"FlingPort {F.VERSION} · {osname} · Python {platform.python_version()} · "
                 f"Qt {QT_VERSION_STR} · PyQt {PYQT_VERSION_STR} · {F.LANG} · "
                 f"build {F.P.build_info()['commit'] or '?'}"
                 + (" · frozen" if getattr(sys, "frozen", False) else ""))

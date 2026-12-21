@@ -57,7 +57,7 @@ import Testing
         #expect(app == "com.google.Chrome")
     }
 
-    /// The panel activates Flingport to take the keyboard; the browser behind it still counts.
+    /// The panel activates FlingPort to take the keyboard; the browser behind it still counts.
     @Test func flingportInFrontReportsTheAppBeforeIt() {
         let app = FrontmostAppTracker.pick(current: own, own: own, lastOther: "com.apple.Safari")
         #expect(app == "com.apple.Safari")

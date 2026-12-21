@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 """The "another video plays" notice: the video's name, whose it is and where it plays, with a
-picture of what plays (the cover, else the app's icon from the TV) in place of Flingport's mark."""
+picture of what plays (the cover, else the app's icon from the TV) in place of FlingPort's mark."""
 import os
 import sys
 import unittest
@@ -36,8 +36,8 @@ class TrackNotice(unittest.TestCase):
             head, text, pic = F.track_notice(st, YT, "Living room")
         self.assertEqual(head, "Big Buck Bunny")
         self.assertEqual(text, "Blender · YouTube · Living room")
-        self.assertNotIn("Flingport", head + text)
-        self.assertIsNone(pic)                                     # nothing known: Flingport's own mark
+        self.assertNotIn("FlingPort", head + text)
+        self.assertIsNone(pic)                                     # nothing known: FlingPort's own mark
 
     def test_nothing_said_twice(self):
         st = {"title": "News", "subtitle": "YouTube", "app": "YouTube"}

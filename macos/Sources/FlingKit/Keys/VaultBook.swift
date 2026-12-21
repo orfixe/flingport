@@ -129,7 +129,7 @@ struct VaultBook: Codable, Equatable, Sendable {
         let known = tvs.firstIndex { $0.atv != nil && TVIDs.compare($0.ids, ids) == .same }
         if let here {
             // It let in the certificate kept for this one TV alone: it is that TV, even if the
-            // other Flingport knew it by another of its MACs.
+            // other FlingPort knew it by another of its MACs.
             if accepted, tvs[here].atv?.cert != nil, known == nil || known == here {
                 if TVIDs.compare(tvs[here].ids, ids) == .different { tvs[here].ids = ids } else { tvs[here].learn(ids) }
                 tvs[here].atv?.paired = true

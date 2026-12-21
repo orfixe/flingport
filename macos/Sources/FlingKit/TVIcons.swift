@@ -49,7 +49,7 @@ public enum TVIcons {
     /// Blocking: call off the main actor.
     public static func runHelper(_ args: String, ip: String, adb: ADBClient, dex: String,
                                  timeout: TimeInterval = 60) throws -> String {
-        guard let local = FileManager.default.contents(atPath: dex) else { throw TVAgentError("tv-icons.dex is missing from this Flingport") }
+        guard let local = FileManager.default.contents(atPath: dex) else { throw TVAgentError("tv-icons.dex is missing from this FlingPort") }
         let want = SHA256.hash(data: local).map { String(format: "%02x", $0) }.joined()
         let have = (try? adb.shell(ip, "sha256sum \(devicePath) 2>/dev/null", timeout: 8))?.stdout ?? ""
         if !have.trimmingCharacters(in: .whitespaces).hasPrefix(want) {

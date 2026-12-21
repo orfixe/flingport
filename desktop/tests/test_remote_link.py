@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""The footer's remote icon: the same five states for every kind of TV Flingport drives.
+"""The footer's remote icon: the same five states for every kind of TV FlingPort drives.
 Run: python -m unittest discover -s desktop/tests"""
 import os
 import sys

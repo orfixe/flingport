@@ -25,7 +25,7 @@ enum KeysGlue {
 }
 
 enum KeysText {
-    static let unreadable = "Flingport can't read its saved TV keys."
+    static let unreadable = "FlingPort can't read its saved TV keys."
     static let unreadableMore = "The file is kept. Restore sets it aside and takes the keys saved by earlier versions; TVs paired since then will ask again."
     static let badIdentity = "This Mac's key for Android TV can't be read."
     static let badIdentityMore = "The file is kept. Restore sets it aside and takes the copy of an earlier version; without one, pair the TVs again."
@@ -33,15 +33,15 @@ enum KeysText {
     static let storage = "Kept on this Mac in files only your user account can read. Kodi logins are in the Keychain."
     static let file = "The file has everything needed to control these TVs. It is encrypted with your passphrase; Kodi logins aren't in it."
     static let wrong = "Wrong passphrase, or the file was changed."
-    static let notAFile = "This isn't a Flingport key file, or it is damaged."
-    static let newer = "This file is from a newer Flingport. Update Flingport on this Mac."
+    static let notAFile = "This isn't a FlingPort key file, or it is damaged."
+    static let newer = "This file is from a newer FlingPort. Update FlingPort on this Mac."
     static let tooBig = "This file is too big for a key file."
     static let short = "The passphrase needs at least 8 characters."
     static let notSame = "The passphrases differ."
     static let nothing = "No keys to export yet."
     static let notSaved = "The keys couldn't be saved. Check the free space on the disk and try again."
     static let failed = "That didn't work. Try again."
-    static let adbLater = "ADB keys work after Flingport restarts."
+    static let adbLater = "ADB keys work after FlingPort restarts."
 
     static func of(_ error: Error) -> String {
         switch error {
@@ -151,7 +151,7 @@ final class KeysModel: ObservableObject {
             step = nil
             let p = NSSavePanel()
             if let type = UTType(filenameExtension: KeyFile.fileExtension) { p.allowedContentTypes = [type] }
-            p.nameFieldStringValue = "Flingport.\(KeyFile.fileExtension)"
+            p.nameFieldStringValue = "FlingPort.\(KeyFile.fileExtension)"
             guard p.runModal() == .OK, let url = p.url else { return }
             do {
                 try data.write(to: url, options: .atomic)

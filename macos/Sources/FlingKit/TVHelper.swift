@@ -3,7 +3,7 @@
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import Foundation
 
-/// Port (desktop "Помощник на ТВ" / conf `tv_helper`): what Flingport puts on the TV over ADB, and
+/// Port (desktop "Помощник на ТВ" / conf `tv_helper`): what FlingPort puts on the TV over ADB, and
 /// only after the person said yes — Fling Agent (TVAgent) and the one-off icon reader (TVIcons).
 /// With it the app tiles show the TV's own names and icons, "Add an app" lists every
 /// app on the TV, tiles open apps by their launcher entry, and the "⋯" menu can dim the picture.

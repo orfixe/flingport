@@ -4,7 +4,7 @@ package app.fling;
 
 import android.os.Build;
 
-/** How Flingport for Android introduces itself to servers (GitHub, YouTube): the same format as the
+/** How FlingPort for Android introduces itself to servers (GitHub, YouTube): the same format as the
  *  computer app — the project's public page, the Android version, nothing about the person.
  *    FlingPort/0.8.1 (Android 14; app; +https://github.com/orfixe/flingport) */
 public final class UserAgent {

@@ -38,19 +38,19 @@ enum RUCasting {
         "Next in queue": "Следующий в очереди",
         "Previous in queue": "Предыдущий в очереди",
         "The queue is waiting — press ▶ to carry on.": "Очередь ждёт — нажмите ▶, чтобы продолжить.",
-        "Firefox, Edge, Brave…: add the Flingport browser extension to cast their tabs, from where the video is.":
-            "Firefox, Edge, Brave…: установите расширение Flingport, чтобы отправлять их вкладки — с того же места видео.",
+        "Firefox, Edge, Brave…: add the FlingPort browser extension to cast their tabs, from where the video is.":
+            "Firefox, Edge, Brave…: установите расширение FlingPort, чтобы отправлять их вкладки — с того же места видео.",
         "How": "Как",
         "Hide": "Скрыть",
         "Settings…": "Настройки…",
         // Settings
-        "Flingport Settings": "Настройки Flingport",
+        "FlingPort Settings": "Настройки FlingPort",
         "General": "Общие",
         "Casting": "Трансляция",
         "Files & queue": "Файлы и очередь",
         "Language": "Язык",
         "As the system": "Как в системе",
-        "Restarts Flingport": "Нужен перезапуск",
+        "Restarts FlingPort": "Нужен перезапуск",
         "Casting browser tabs": "Отправка вкладок браузера",
         "The tab, “Cast this tab” and the browser extension hint in the panel.":
             "Вкладка, кнопка «Отправить эту вкладку» и подсказка про расширение в панели.",
@@ -76,7 +76,7 @@ enum RUCasting {
             "ТВ пропал или вернулся",
         "TV “{name}” is reachable": "ТВ «{name}» на связи",
         "TV “{name}” is not responding": "ТВ «{name}» не отвечает",
-        "Flingport — {name}": "Flingport — {name}",
+        "FlingPort — {name}": "FlingPort — {name}",
         "{name} · not reachable": "{name} · нет связи",
         "Only with the panel closed":
             "Только при закрытой панели",
@@ -98,7 +98,7 @@ enum RUCasting {
         "Show extension folder": "Показать папку расширения",
         "Open Chrome extensions": "Расширения Chrome",
         "Open Edge extensions": "Расширения Edge",
-        "✓ An extension has connected to Flingport.": "✓ Расширение уже подключалось к Flingport.",
+        "✓ An extension has connected to FlingPort.": "✓ Расширение уже подключалось к FlingPort.",
         "Repeat": "Повтор",
         "Off": "Выкл",
         "The whole queue": "Вся очередь",

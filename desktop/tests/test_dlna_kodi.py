@@ -25,7 +25,7 @@ IP = "127.0.0.1"
 
 
 class _Kodi(BaseHTTPRequestHandler):
-    """Kodi's /jsonrpc: answers the calls Flingport makes, records them."""
+    """Kodi's /jsonrpc: answers the calls FlingPort makes, records them."""
     login = None                                         # ("kodi", "pw"): wants Basic auth
     calls: list = []
     players: list = []
