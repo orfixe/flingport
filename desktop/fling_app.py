@@ -5745,6 +5745,20 @@ class CornerBar(QWidget):
         self.side = SidePill()                          # the second window: casting, widgets, the menu
         self.side.clicked.connect(lambda: panel.show_side(panel._side != "open"))
         lay.addWidget(self.side)
+        # the compact view: the way back to the whole remote, in sight (it is in "Меню" too)
+        self.full = QToolButton()
+        self.full.setIcon(glyph("expand", 16, T.fg_a(0.8)))
+        self.full.setIconSize(QSize(16, 16))
+        self.full.setFixedSize(28, 26)
+        self.full.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.full.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.full.setStyleSheet("QToolButton{border:none;border-radius:6px;padding:0;background:transparent}")
+        Wash(self.full, T.acc_a(0.2), 6)
+        self.full.setToolTip("Полный вид")
+        self.full.setAccessibleName(tr("Полный вид"))
+        self.full.clicked.connect(lambda: panel.toggle_compact())
+        self.full.hide()
+        lay.addWidget(self.full)
         lay.addSpacing(2)
         # one named button for what isn't the remote: four grey icons said nothing
         self.menu = QToolButton()
@@ -5801,6 +5815,7 @@ class CornerBar(QWidget):
 
     def sync(self, compact, side="off", playing=False):
         self.side.setVisible(side != "off")
+        self.full.setVisible(bool(compact))
         self.side.set_state(side == "open", playing and side == "closed")
         self.side.setToolTip("Скрыть трансляцию и виджеты" if side == "open" else
                              "Показать, что играет на ТВ" if playing else "Показать трансляцию и виджеты")
