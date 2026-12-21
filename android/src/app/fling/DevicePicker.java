@@ -63,6 +63,7 @@ final class DevicePicker {
         void forget(Discovery.Device d);
         boolean renamed(Discovery.Device d);            // has a name given here ("Reset" takes it back)
         void rename(Discovery.Device d, String name);   // empty: back to the TV's own name
+        AdbWho adbWho(String ip);                       // off the main thread: what the device says it is; null when it doesn't know this phone
         void adbFound(String ip);                       // the sweep found ADB here: a saved TV at a new address?
         void rescan();                                  // restart mDNS + SSDP
         void tailscaleHelp();                           // install / open Tailscale
@@ -92,6 +93,7 @@ final class DevicePicker {
     private final ExecutorService pool = Executors.newFixedThreadPool(24);
     private final Map<String, Probe> probes = new HashMap<>();
     private final Map<String, String> adbOnly = new HashMap<>();   // host → name, from the sweep
+    private final Map<String, AdbWho> adbWho = new HashMap<>();    // host → what it said about itself (it knows this phone)
     private long searchUntil;
     private int generation;
     private boolean syncPosted;
@@ -230,7 +232,7 @@ final class DevicePicker {
 
         // ADB-only devices
         LinearLayout ab = ui.col();
-        ab.addView(ui.label(L.t("ADB · отладка по сети")), ui.margins(Ui.lp(-1, -2), 12, 12, 12, 8));
+        ab.addView(ui.label(L.t("Устройства с отладкой по сети")), ui.margins(Ui.lp(-1, -2), 12, 12, 12, 8));
         adbList = ui.col();
         ab.addView(adbList, Ui.lp(-1, -2));
         adbBox = ab;
@@ -288,6 +290,7 @@ final class DevicePicker {
     private void search() {
         final int gen = ++generation;
         searchUntil = SystemClock.elapsedRealtime() + SEARCH_MS;
+        adbWho.clear();
         adbOnly.clear();                                  // this search's ADB devices only (the Wi‑Fi may have changed)
         radar.start();
         host.rescan();
@@ -370,7 +373,8 @@ final class DevicePicker {
                 main.post(() -> {
                     if (gen != generation || adbOnly.size() >= ADB_MAX) return;
                     Diag.log("scan", "ADB at " + ip + (n == null ? "" : " (" + n + ")"));
-                    adbOnly.put(ip, n == null ? L.t("Устройство с ADB") : n);
+                    adbOnly.put(ip, n == null ? L.t("Устройство Android") : n);
+                    askWho(gen, ip);
                     Probe p = probes.get(ip);
                     if (p == null) { p = new Probe(); probes.put(ip, p); }
                     p.adb = true;
@@ -381,6 +385,38 @@ final class DevicePicker {
                 });
             });
         }
+    }
+
+    /** The device names itself (its own name, maker and model, a TV or a phone) when it already
+     *  knows this phone; nothing shows on its screen. Until then its card has the router's name. */
+    private void askWho(int gen, String ip) {
+        pool.execute(() -> {
+            if (gen != generation) return;
+            final AdbWho w = host.adbWho(ip);
+            if (w == null) return;
+            main.post(() -> {
+                if (gen != generation || !adbOnly.containsKey(ip)) return;
+                Diag.log("scan", "ADB at " + ip + " is " + w.name);
+                adbOnly.put(ip, w.name);
+                adbWho.put(ip, w);
+                requestSync();
+            });
+        });
+    }
+
+    /** Found ADB devices in a steady order: the ones that named themselves first, then by address. */
+    private List<String> adbOrder() {
+        List<String> hosts = new ArrayList<>(adbOnly.keySet());
+        java.util.Collections.sort(hosts, (x, y) -> {
+            boolean kx = adbWho.containsKey(x), ky = adbWho.containsKey(y);
+            if (kx != ky) return kx ? -1 : 1;
+            return Integer.compare(lastOctet(x), lastOctet(y));
+        });
+        return hosts;
+    }
+
+    private static int lastOctet(String ip) {
+        try { return Integer.parseInt(ip.substring(ip.lastIndexOf('.') + 1)); } catch (Exception e) { return 0; }
     }
 
     /** The phone's IPv4 on Wi‑Fi (not the VPN): {address, prefix}. A VPN network also carries
@@ -446,9 +482,9 @@ final class DevicePicker {
         homeEmpty.setVisibility(home.isEmpty() && !s ? View.VISIBLE : View.GONE);
 
         adbList.removeAllViews();
-        for (Map.Entry<String, String> e : adbOnly.entrySet()) {
-            if (listed.contains(e.getKey())) continue;                // already a TV card above
-            Discovery.Device d = new Discovery.Device(e.getValue(), e.getKey(), "adb");
+        for (String h : adbOrder()) {
+            if (listed.contains(h)) continue;                         // already a TV card above
+            Discovery.Device d = new Discovery.Device(adbOnly.get(h), h, "adb");
             adbList.addView(card(d), ui.margins(Ui.lp(-1, -2), 0, 0, 0, 8));
         }
         adbBox.setVisibility(adbList.getChildCount() > 0 ? View.VISIBLE : View.GONE);
@@ -502,7 +538,9 @@ final class DevicePicker {
         LinearLayout r = ui.row();
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(ui.dp(14), ui.dp(12), ui.dp(10), ui.dp(12));
-        r.addView(ui.icon(adbOnlyDev ? "phone" : "tv_play", current ? ui.accent : ui.fgA(0.7f), 24), Ui.lp(ui.dp(26), ui.dp(26)));
+        AdbWho who = adbOnlyDev ? adbWho.get(d.host) : null;
+        boolean handheld = who != null && who.kind != AdbWho.TV;      // unknown: a box more often than a phone
+        r.addView(ui.icon(handheld ? "phone" : "tv_play", current ? ui.accent : ui.fgA(0.7f), 24), Ui.lp(ui.dp(26), ui.dp(26)));
         LinearLayout t = ui.col();
         t.setPadding(ui.dp(12), 0, ui.dp(8), 0);
         TextView name = ui.text(d.name, 16, ui.fg, true);
@@ -511,6 +549,7 @@ final class DevicePicker {
         t.addView(name);
         List<String> bits = new ArrayList<>();
         String model = d.model == null || "manual".equals(d.model) || adbOnlyDev ? null : d.model;
+        if (who != null && who.model != null) model = who.model;
         if (model != null && !model.isEmpty() && !model.equals(d.name)) bits.add(model);
         bits.add(d.host);
         TextView sub = ui.text(String.join(" · ", bits), 12, ui.fgA(0.55f), false);
@@ -528,10 +567,12 @@ final class DevicePicker {
         if (own != null) tags.add(own.tag() + (own.allowed(d.host) ? " ✓" : ""));
         else if (host.paired(d.host)) tags.add("Android TV Remote ✓");
         else if (p != null && p.remote) tags.add("Android TV Remote");
-        if (p != null && p.adb) tags.add("ADB");
+        if (adbOnlyDev) tags.add(who != null ? "ADB ✓" : "ADB");
+        else if (p != null && p.adb) tags.add("ADB");
         if (Tailnet.isTailnetHost(d.host)) tags.add(p != null && p.any() ? "Tailscale · " + p.ms + " " + L.t("мс") : "Tailscale");
         else if (host.manual(d)) tags.add(L.t("добавлен по IP"));
-        if (adbOnlyDev) tags.add(L.t("LIVE и ADB, без пульта и Cast"));
+        if (adbOnlyDev) tags.add(who == null ? L.t("ещё не знает этот телефон")
+                : p != null && (p.remote || p.cast) ? L.t("экран LIVE") : L.t("экран LIVE, без пульта и Cast"));
         if (!tags.isEmpty()) {
             TextView tg = ui.text(String.join("  ·  ", tags), 12, ui.accent, false);
             tg.setPadding(0, ui.dp(4), 0, 0);

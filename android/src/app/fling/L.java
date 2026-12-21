@@ -689,8 +689,10 @@ final class L {
 
         // TV chooser (DevicePicker)
         e("GitHub ограничил число проверок с этого адреса. Попробуйте через час.", "GitHub limited checks from this address. Try again in an hour.");
-        e("ADB · отладка по сети", "ADB · network debugging");
-        e("LIVE и ADB, без пульта и Cast", "LIVE and ADB, no remote or Cast");
+        e("Устройства с отладкой по сети", "Devices with network debugging");
+        e("экран LIVE, без пульта и Cast", "LIVE screen, no remote or Cast");
+        e("экран LIVE", "LIVE screen");
+        e("ещё не знает этот телефон", "doesn't know this phone yet");
         e("Tailscale включён", "Tailscale is on");
         e("Tailscale выключен", "Tailscale is off");
         e("Tailscale не установлен", "Tailscale isn't installed");
@@ -723,7 +725,7 @@ final class L {
         e("Телевизоры не найдены", "No TVs found");
         e("Убрать из списка", "Remove from the list");
         e("Установить", "Install");
-        e("Устройство с ADB", "ADB device");
+        e("Устройство Android", "Android device");
         // infrared remote (IrRemote, IrUi)
         e("ИК", "IR");
         e("ИК-пульт", "IR remote");
