@@ -82,7 +82,7 @@ final class PhilipsTv extends NetTv {
             return;
         }
         String k = NetTvProto.philipsKey(code);
-        if (k == null) return;
+        if (k == null) { say(L.t("На этом ТВ нет такой кнопки")); return; }
         boolean volume = code == Atv.VOL_UP || code == Atv.VOL_DOWN || code == Atv.MUTE;
         send(h, () -> { press(h, k); if (volume) readVolume(h); });
     }

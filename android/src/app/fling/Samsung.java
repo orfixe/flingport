@@ -518,7 +518,7 @@ final class Samsung {
 
     void key(String h, int code) {
         String k = keyName(code == Atv.PLAY_PAUSE ? PauseTurn.next(prefs, h) : code);
-        if (k == null) return;
+        if (k == null) { l.onSamsung("info", L.t("На этом ТВ нет такой кнопки")); return; }
         try {
             send(h, new JSONObject().put("method", "ms.remote.control").put("params", new JSONObject()
                     .put("Cmd", "Click").put("DataOfCmd", k).put("Option", "false").put("TypeOfRemote", "SendRemoteKey")));

@@ -1661,6 +1661,19 @@ KODI_KEYS = {19: ("Input.Up", {}), 20: ("Input.Down", {}), 21: ("Input.Left", {}
 KODI_PLAY = {85: "toggle", 126: True, 127: False}
 
 
+_DLNA_CODES = {85, 86, 87, 88, 126, 127, VOLUME_UP, VOLUME_DOWN, VOLUME_MUTE}
+
+
+def has_key(kind: str, code: int) -> bool:
+    """Does a TV of this kind have the key? One it hasn't goes nowhere: the panel says so."""
+    if kind == "dlna":
+        return code in _DLNA_CODES
+    if kind == "webos":
+        return code in WEBOS_KEYS or code in (26, 66, 67, 85, 223)
+    keys = {"roku": ROKU_KEYS, "philips": PHILIPS_KEYS, "viera": VIERA_KEYS, "kodi": KODI_KEYS}.get(kind)
+    return keys is None or code in keys or kind == "kodi" and code in KODI_PLAY
+
+
 class KodiError(Exception):
     """Kodi answered with a JSON-RPC error."""
 

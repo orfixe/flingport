@@ -285,6 +285,7 @@ final class L {
         e("Разрешите на ТВ", "Allow on the TV");
         e("Телевизор спросит разрешение на своём экране.", "The TV asks for permission on its screen.");
         e("Этого приложения нет на ТВ.", "This app isn't on the TV.");
+        e("На этом ТВ нет такой кнопки", "This TV has no such key");
         e("Забыть", "Forget");
         // Updater
         e("У вас последняя версия (%s).", "You have the latest version (%s).");

@@ -37,7 +37,7 @@ def hub(device, state="ready", net=None):
         state=state, key=lambda name: keys.append(name) or sam.state == "ready",
         launch=lambda aid, typ=2, meta="": calls.append(("launch", aid)) or sam.state == "ready",
         connect_to=lambda d: calls.append(("connect", d["ip"])))
-    h = types.SimpleNamespace(device=device, samsung=sam, apps=[], bridge=_Now(), _pause_next=True,
+    h = types.SimpleNamespace(device=device, samsung=sam, apps=[], bridge=_Now(), _pause_next=True, _msg=None,
                               _off_busy=False, _off_when_ready=None, _held=[],
                               _net=lambda: net, _reconnect=lambda: calls.append(("reconnect",)),
                               _say=lambda t: said.append(t), _clear=lambda: None)
@@ -162,6 +162,24 @@ class RemoteMenu(unittest.TestCase):
 
 
 class SamsungKeys(unittest.TestCase):
+    def test_a_key_the_tv_hasnt_is_said(self):
+        import fling_nettv as NT
+        for kind, code, has in (("roku", 183, False), ("roku", 23, True), ("webos", 222, False), ("webos", 85, True),
+                                ("kodi", 85, True), ("dlna", 19, False), ("philips", 222, False), ("viera", 222, False)):
+            self.assertIs(NT.has_key(kind, code), has, (kind, code))
+        h, sam = SV.Hub.__new__(SV.Hub), unittest.mock.Mock(state="ready")
+        h.__dict__.update(samsung=sam, _msg=None, _quiet=False, _pause_next=True)
+        said = []
+        h._say, h._clear = (lambda t: (said.append(t), setattr(h, "_msg", SV.F.tr(t)))), lambda: setattr(h, "_msg", None)
+        with unittest.mock.patch.object(SV.Hub, "device", {"kind": "samsung", "ip": "192.0.2.5"}, create=True), \
+                unittest.mock.patch.object(SV.Hub, "_net", lambda s: None):
+            h.key(222)
+            self.assertEqual(said, [SV.NO_KEY])
+            sam.key.assert_not_called()
+            h.key(175)
+        sam.key.assert_called_once_with("KEY_CAPTION")
+        self.assertIsNone(h._msg)
+
     def test_the_remotes_keys_exist_on_a_samsung(self):
         import fling_remote as R
         names = [n for n in R.K if n not in ("audio", "wakeup")]      # it has no audio track key; waking is Wake-on-LAN

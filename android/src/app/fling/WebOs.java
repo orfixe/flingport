@@ -579,7 +579,8 @@ final class WebOs implements TvLink {
             pauseNext = !pauseNext;
         }
         else b = WebOsProto.buttonFor(code);
-        if (b != null) button(h, b);
+        if (b == null) { l.onLink(this, "info", L.t("На этом ТВ нет такой кнопки")); return; }
+        button(h, b);
     }
 
     /** The pointer on the TV's screen (the same socket as the keys). */
