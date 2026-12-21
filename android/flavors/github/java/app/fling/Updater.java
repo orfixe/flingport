@@ -471,7 +471,7 @@ final class Updater {
 
     static Notification.Builder note(Context ctx, String channel) {
         channels(ctx);
-        Intent open = new Intent(ctx, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Intent open = new Intent(ctx, Flingport.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         return new Notification.Builder(ctx, channel)
                 .setSmallIcon(R.drawable.ic_n_update)
                 .setColor(ctx.getColor(R.color.acc_blue))
@@ -489,7 +489,7 @@ final class Updater {
     static void notifyAvailable(Context ctx, Release r) {
         String have = installedVersion(ctx);
         ctx.getSharedPreferences("fling", Context.MODE_PRIVATE).edit().putString("upd_offer", r.json()).apply();   // fromIntent()
-        Intent open = new Intent(ctx, MainActivity.class).setAction(ACTION_OFFER)
+        Intent open = new Intent(ctx, Flingport.class).setAction(ACTION_OFFER)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         String text = L.f("Установлена %s.", have);
         Notification n = note(ctx, CH_UPDATES)
