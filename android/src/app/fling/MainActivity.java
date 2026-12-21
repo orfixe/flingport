@@ -499,6 +499,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     @Override protected void onDestroy() {
         destroyed = true;
         if (blocked) { super.onDestroy(); return; }
+        DevicePicker.leave(this);
         if (setupDlg != null) setupDlg.dismiss();  // comes back after the restart
         main.removeCallbacksAndMessages(null);    // pending polls, ticks and result posts
         super.onDestroy();
@@ -3022,9 +3023,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         return !nameClash(d) ? d.name : ir.handles(d.host) ? d.name + " (" + L.t("ИК") + ")" : d.name + " (" + d.host + ")";
     }
 
-    /** The TV chooser (DevicePicker): Wi‑Fi, ADB and Tailscale in one screen, searching at once. */
+    /** The TV chooser (DevicePicker): a small window under the TV's name, searching at once. */
     private void openPicker() {
-        DevicePicker.show(this, ui, new DevicePicker.Host() {
+        DevicePicker.show(this, ui, tvRow, new DevicePicker.Host() {
             public List<Discovery.Device> devices() { return devices; }
             public String current() { return host; }
             public boolean paired(String h) { return atv.paired(h); }
@@ -3064,15 +3065,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 sync();
             }
         });
-    }
-
-    private void askIp() {
-        EditText e = ui.field("192.168.1.50", false);   // example address, not a real one
-        e.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
-        ui.ask(this, L.t("Адрес телевизора"),
-                L.t("Адрес из настроек сети ТВ"),
-                e, new String[]{L.t("Добавить"), L.t("Отмена")},
-                new Runnable[]{() -> addByIp(e.getText().toString().trim()), null});
     }
 
     /** Checks there is a Cast device or a Google TV remote at the address, asks the TV its
@@ -3204,7 +3196,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                             ? L.t("Tailscale включён. Добавьте ТВ по адресу из Tailscale.")
                             : L.t("Tailscale выключен. Включите его, чтобы управлять телевизором вне дома."),
                     null, new String[]{L.t("Добавить по адресу…"), L.t("Открыть Tailscale"), L.t("Отмена")},
-                    new Runnable[]{this::askIp, () -> Tailnet.open(this), null});
+                    new Runnable[]{DevicePicker::add, () -> Tailnet.open(this), null});
         }
     }
 
