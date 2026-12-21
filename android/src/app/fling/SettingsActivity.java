@@ -498,7 +498,7 @@ public class SettingsActivity extends Activity {
             im.setImageResource(CastService.iconRes(id));
             im.setColorFilter(ui.fg);
             f.addView(im, new FrameLayout.LayoutParams(ui.dp(24), ui.dp(24), Gravity.CENTER));
-            f.setContentDescription(id);
+            f.setContentDescription(iconName(id));
             f.setOnClickListener(v -> { chosen[0] = id; paint.run(); });
             cells.add(f);
             row.addView(f, ui.margins(new LinearLayout.LayoutParams(0, ui.dp(48), 1), 3, 0, 3, 0));
@@ -509,6 +509,37 @@ public class SettingsActivity extends Activity {
             l.slots[slot] = CardLook.slot(kind, value, t.isEmpty() ? label : t.length() > 24 ? t.substring(0, 24) : t, chosen[0]);
             saveCard(l);
         }, null});
+    }
+
+    /** CardLook.ICONS in words, for TalkBack. */
+    private static String iconName(String id) {
+        switch (id) {
+            case "heart": return L.t("Сердце");
+            case "bolt": return L.t("Молния");
+            case "power": return L.t("Питание");
+            case "home": return L.t("Домой");
+            case "back": return L.t("Назад");
+            case "up": return L.t("Вверх");
+            case "down": return L.t("Вниз");
+            case "left": return L.t("Влево");
+            case "right": return L.t("Вправо");
+            case "ok": return "OK";
+            case "play": return L.t("Пауза / пуск");
+            case "next": return L.t("Следующий");
+            case "prev": return L.t("Предыдущий");
+            case "stop": return L.t("Стоп");
+            case "back30": return L.t("Назад на 30 с");
+            case "fwd30": return L.t("Вперёд на 30 с");
+            case "spk_plus": return L.t("Громче");
+            case "spk_minus": return L.t("Тише");
+            case "spk_slash": return L.t("Без звука");
+            case "moon": return L.t("Луна");
+            case "more": return L.t("Меню");
+            case "search": return L.t("Поиск");
+            case "tv": return L.t("Телевизор");
+            case "keyboard": return L.t("Клавиатура");
+            default: return L.t("Звезда");
+        }
     }
 
     // ------------------------------------------------------------ the app's icon
@@ -748,6 +779,7 @@ public class SettingsActivity extends Activity {
             top.addView(num);
             r.addView(top);
             Ui.Slider s = ui.new Slider();
+            s.setContentDescription(L.t("Чувствительность"));
             int v0 = prefs.getInt("pointer_sens", MainActivity.SENS_DEFAULT);
             num.setText(String.format(java.util.Locale.ROOT, "%.1f×", MainActivity.sensOf(v0)));
             s.format = v -> String.format(java.util.Locale.ROOT, "%.1f×", MainActivity.sensOf(v));

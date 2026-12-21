@@ -864,7 +864,14 @@ final class Ui {
         }
 
         private void describe() {
-            if (android.os.Build.VERSION.SDK_INT >= 30) setStateDescription(on ? "✓" : "—");
+            if (android.os.Build.VERSION.SDK_INT >= 30) setStateDescription(on ? L.t("Включено") : L.t("Выключено"));
+        }
+
+        @Override public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo info) {
+            super.onInitializeAccessibilityNodeInfo(info);
+            info.setClassName("android.widget.Switch");
+            info.setCheckable(true);
+            info.setChecked(on);
         }
 
         @Override protected void onMeasure(int w, int h) { setMeasuredDimension(dp(52), dp(32)); }
