@@ -90,6 +90,35 @@ struct DeskRemoteTests {
         }
     }
 
+    @Test func itGoesOnUntilTheNextLook() {
+        for over in [40.0, 130, 900] {
+            let n = DeskRemote.slideSteps(over), whole = DeskRemote.lookAgain
+            let ticks = DeskRemote.slideTicks(n, for: whole)
+            #expect(ticks == ticks.sorted() && ticks.count <= DeskRemote.slideMost && ticks.count >= n)
+            #expect(ticks.first == DeskRemote.slideRest)
+            let steps = ticks.map { DeskRemote.slideStep(n, at: $0, for: whole) }
+            #expect(Array(steps.prefix(n)) == Array(1..<n) + [0], "every round goes there and back, then rests")
+            #expect(DeskRemote.slideStep(n, at: 0, for: whole) == 0)
+        }
+        #expect(DeskRemote.slideTicks(DeskRemote.slideSteps(130), for: 600).last! > 500, "not twice and then never again")
+        #expect(DeskRemote.slideTicks(0, for: 600).isEmpty && DeskRemote.slideStep(0, at: 9, for: 600) == 0)
+    }
+
+    @Test func timeThatGoesByIsNoNews() {
+        let old = DeskRemote(tv: "TV", seenAgo: 1, on: true, playing: true, position: 100, length: 600)
+        func now(_ at: Double?, playing: Bool = true) -> DeskRemote {
+            DeskRemote(tv: "TV", seenAgo: 31, on: true, playing: playing, position: at, length: 600)
+        }
+        #expect(!now(130).differs(from: old, ago: 30))
+        #expect(now(300).differs(from: old, ago: 30), "wound on")
+        #expect(now(130, playing: false).differs(from: old, ago: 30), "paused")
+        #expect(now(nil).differs(from: old, ago: 30))
+        let still = now(130, playing: false)
+        #expect(!still.differs(from: still, ago: 500))
+        #expect(DeskRemote.clock(65) == "1:05" && DeskRemote.clock(3725.9) == "1:02:05")
+        #expect(DeskRemote(on: false, position: 5).shownPosition == nil)
+    }
+
     @Test func theOfferIsForAnUpdateAndOnce() {
         let d = UserDefaults(suiteName: "dw-\(UUID().uuidString)")!
         #expect(!DeskWidgetOffer.shows(built: true, placed: false, d), "a fresh install")
@@ -108,7 +137,7 @@ struct DeskRemoteTests {
 
     @Test func overTheBridge() throws {
         for s in [tv(power: 1.5, showing: "Кино", volume: 0, muted: true),
-                  DeskRemote(russian: true, playing: true, setsLevel: true)] {
+                  DeskRemote(russian: true, playing: true, setsLevel: true, position: 12.5, length: 600)] {
             #expect(DeskRemote.parse(BridgeHTTP.json(s.json)) == s)
         }
         #expect(DeskRemote.parse(Data(#"{"app":"other","muted":false}"#.utf8)) == nil)
