@@ -7,7 +7,7 @@
 #
 # Drawn off screen, so nothing from the desktop gets in. The copy that shoots has its own bundle
 # id: the installed Flingport's settings and keychain are never read, and its settings are
-# deleted afterwards. Out: mac-panel / mac-shortcuts / mac-key-styles -{en,ru}[-light].png
+# deleted afterwards. Out: mac-panel / mac-shortcuts / mac-key-styles -{en,ru}[-light].png, mac-keyboard-{en,ru}.gif
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/../.." && pwd)"
@@ -24,6 +24,12 @@ for lang in en ru; do
     defaults delete "$ID" >/dev/null 2>&1 || true
     FLING_SHOT_THEME=$theme "$BIN" --shots "$HERE" -lang "$lang"
   done
+done
+# the film behind "?" beside the Keyboard switch: mac-keyboard-{en,ru}.gif (needs ffmpeg)
+for lang in en ru; do
+  mkdir "$TMP/$lang"
+  FLING_SHOT_KEYS=1 "$BIN" --shots "$TMP/$lang" -lang "$lang"
+  ffmpeg -v error -y -framerate 15 -i "$TMP/$lang/keys-%03d.png" -vf "split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" "$HERE/mac-keyboard-$lang.gif"
 done
 # the style samples are eight remotes: half size keeps them near the other PNGs
 for f in "$HERE"/mac-key-styles-*.png; do sips --resampleWidth 1600 "$f" >/dev/null; done
