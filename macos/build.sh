@@ -64,6 +64,7 @@ python3 "$EXT_OUT/build.py" chrome firefox >/dev/null
   cp "$BIN" "$APP/Contents/MacOS/Fling"
   # Port-specific plist (own bundle id) — not upstream com.damionrashford.fling
   cp "$ROOT/macos/Info.plist" "$APP/Contents/Info.plist"
+  cp "$ROOT/macos/Flingport.icns" "$APP/Contents/Resources/"
   mkdir -p "$APP/Contents/Resources/extension"
   cp -R "$EXT_OUT/dist/chrome" "$EXT_OUT/dist/firefox" "$APP/Contents/Resources/extension/"
   # The TV helper (TVHelper.swift): Fling Agent and the app-icon reader, put on the TV only
@@ -92,12 +93,30 @@ python3 "$EXT_OUT/build.py" chrome firefox >/dev/null
   # Hardened runtime (macOS guard): no code injection through DYLD_* variables, no
   # unsigned libraries, no debugger attach. The entitlements re-allow the microphone
   # (voice search) and Apple Events (browser tab) under it.
-  codesign --force --deep --options runtime --entitlements "$ROOT/macos/Fling.entitlements" --sign "$SIGN_ID" "$APP"
+  # The remotes for the Mac's desktop. Signed first and on its own: a widget runs only in a sandbox,
+  # and --deep would give it the app's entitlements instead.
+  "$ROOT/macos/build-widget.sh" "$APP" || { echo "WARNING: the desktop widgets didn't build: the app is WITHOUT them"; rm -rf "$APP/Contents/PlugIns"; }
+  if [ -d "$APP/Contents/PlugIns" ]; then
+    codesign --force --options runtime --entitlements "$ROOT/macos/DesktopWidget/Widget.entitlements" --sign "$SIGN_ID" \
+      "$APP/Contents/PlugIns/FlingportWidget.appex"
+  fi
+  codesign --force --options runtime --entitlements "$ROOT/macos/Fling.entitlements" --sign "$SIGN_ID" "$APP"
   codesign --verify --strict --verbose "$APP"
   echo "built: $APP"
 )
 
-ditto -c -k --sequesterRsrc --keepParent "$WORK/fling/build/Fling.app" "$OUT/Fling.app.zip"
+# In the zip the widget is packed (Resources/desktop-widget.zip); install.sh unpacks it into PlugIns.
+# Installers up to 0.13.3 take the first Info.plist they find in the zip: a second one, the widget's,
+# could be it, and the update would stop.
+ZIPPED="$WORK/zip/Fling.app"
+mkdir -p "$WORK/zip"
+cp -R "$WORK/fling/build/Fling.app" "$ZIPPED"
+if [ -d "$ZIPPED/Contents/PlugIns" ]; then
+  ditto -c -k --keepParent "$ZIPPED/Contents/PlugIns/FlingportWidget.appex" "$ZIPPED/Contents/Resources/desktop-widget.zip"
+  rm -rf "$ZIPPED/Contents/PlugIns"
+  codesign --force --options runtime --entitlements "$ROOT/macos/Fling.entitlements" --sign "$SIGN_ID" "$ZIPPED"
+fi
+ditto -c -k --sequesterRsrc --keepParent "$ZIPPED" "$OUT/Fling.app.zip"
 cp -R "$WORK/fling/build/Fling.app" "$OUT/Fling.app"
 cp "$WORK/fling/build/Fling.app/Contents/MacOS/Fling" "$OUT/Fling"
 cp "$ROOT/macos/Info.plist" "$OUT/Info.plist"

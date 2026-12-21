@@ -77,6 +77,16 @@ extension AppState {
         atvLink.reconnectNow(host: ip, connect: atvConnect(atv, ip))
     }
 
+    /// For the desktop widget: the remote of a TV that answers is connected if nothing has tried yet.
+    /// As `remoteBack`: nothing shows on the TV, and one that is down keeps its own waits.
+    public func linkQuietly() {
+        if isSamsungSelected || isNetTVSelected {
+            guard let ip = selectedDevice?.ip, linkedQuietly != ip else { return }
+            linkedQuietly = ip
+            remoteBack()
+        } else if usesATVSession, atvLink.phase == .idle { remoteBack() }
+    }
+
     // MARK: - the Mac slept, or lost its network
 
     /// The Mac is going to sleep: a check that fails around it says nothing about the TV.

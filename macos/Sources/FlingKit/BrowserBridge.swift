@@ -119,6 +119,15 @@ public enum BridgeHTTP {
         }
     }
 
+    /// The desktop remotes' own door (DeskRemotes): one path, no browser of any kind.
+    public static func routeWidget(_ r: Request, port: UInt16) -> Route {
+        guard hostOK(r.headers["host"], port: port), r.headers["origin"] == nil, r.headers["x-fling"] == "1",
+              r.path == DeskRemote.path, ["GET", "POST"].contains(r.method) else {
+            return .reply(code: 403, json: ["error": "not the widget"], origin: nil)
+        }
+        return .dispatch(path: r.path, body: r.method == "GET" ? Data() : r.body, origin: nil)
+    }
+
     static let reasons = [200: "OK", 204: "No Content", 400: "Bad Request", 403: "Forbidden", 404: "Not Found",
                           409: "Conflict", 429: "Too Many Requests",
                           405: "Method Not Allowed", 413: "Payload Too Large", 431: "Request Header Fields Too Large",
@@ -165,12 +174,15 @@ public final class BrowserBridge: @unchecked Sendable {
     private let fixed: Bool
     private let allowedIDs: Set<String>
     private let handler: Handler
+    /// Set for the desktop remotes: is the program at the other end (its TCP port) Flingport's own widget?
+    private let widget: (@Sendable (_ from: UInt16, _ to: UInt16) -> Bool)?
     private let queue = DispatchQueue(label: "fling-bridge")
     /// The bridge was listening and stopped (called on the main actor, with the reason).
     public var onLost: (@MainActor @Sendable (String) -> Void)?
 
     public init(port: UInt16 = BridgeHTTP.defaultPort, fixed: Bool = false, allowedIDs: Set<String> = [],
-                handler: @escaping Handler) {
+                widget: (@Sendable (_ from: UInt16, _ to: UInt16) -> Bool)? = nil, handler: @escaping Handler) {
+        self.widget = widget
         _port = port
         self.fixed = fixed
         self.allowedIDs = Set(allowedIDs.map { $0.lowercased() })
@@ -280,7 +292,13 @@ public final class BrowserBridge: @unchecked Sendable {
     }
 
     private func handle(_ c: NWConnection, _ r: BridgeHTTP.Request) {
-        switch BridgeHTTP.route(r, port: port, allowedIDs: allowedIDs) {
+        if let widget {
+            guard case .hostPort(_, let from) = c.endpoint, widget(from.rawValue, port) else {
+                send(c, BridgeHTTP.response(code: 403, body: BridgeHTTP.errorJSON(["error": "not the widget"]), origin: nil))
+                return
+            }
+        }
+        switch widget == nil ? BridgeHTTP.route(r, port: port, allowedIDs: allowedIDs) : BridgeHTTP.routeWidget(r, port: port) {
         case .reply(let code, let fields, let origin):
             send(c, BridgeHTTP.response(code: code, body: BridgeHTTP.errorJSON(fields), origin: origin))
         case .preflight(let origin):

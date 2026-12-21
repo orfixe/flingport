@@ -8,6 +8,8 @@
     <key>CFBundleIdentifier</key><string>app.orfixe.flingport</string>
     <key>CFBundleExecutable</key><string>Fling</string>
     <key>CFBundlePackageType</key><string>APPL</string>
+    <!-- in Finder and in the list of desktop widgets; drawn by macos/tools/make_icon.swift -->
+    <key>CFBundleIconFile</key><string>Flingport</string>
     <key>CFBundleShortVersionString</key><string>0.13.5</string>
     <key>CFBundleVersion</key><string>65</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>

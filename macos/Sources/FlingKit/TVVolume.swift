@@ -51,6 +51,14 @@ public struct CECVolume: Equatable, Sendable {
         self.audioSystemActive = audioSystemActive
     }
 
+    /// "Volume over HDMI-CEC" can be switched on for this box (PC: fling_tvaudio.cec_offered): with a
+    /// receiver or soundbar on the bus always, else behind any TV but a Samsung, which acknowledges CEC
+    /// volume and does nothing. Never for a TV itself.
+    public var canForward: Bool {
+        !selfIsTV && (audioSystem != nil || tvVendor != Self.samsungVendor)
+    }
+    public static let samsungVendor = 0x0000F0
+
     /// The box's own level is held at its top (it passes its volume keys on): no slider of it.
     /// nil: not known. A receiver in System Audio doesn't fix the box's level: which control
     /// is the main one is `AudioChain`'s choice.
