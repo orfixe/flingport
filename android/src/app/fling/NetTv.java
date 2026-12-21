@@ -5,7 +5,6 @@ package app.fling;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.net.wifi.WifiManager;
 import android.os.SystemClock;
 
 import org.json.JSONArray;
@@ -18,14 +17,11 @@ import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.HttpURLConnection;
 import java.net.InetAddress;
-import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -68,8 +64,6 @@ abstract class NetTv implements TvLink {
 
     // ------------------------------------------------------------ what each system says
 
-    /** SSDP search targets that find this system's TVs. */
-    abstract String[] searchTargets();
     /** What to remember about the TV at this address ({name, model, …}; "host" is added here);
      *  null when it isn't one of this system. Blocking. */
     abstract JSONObject identify(String h) throws Exception;
@@ -174,72 +168,32 @@ abstract class NetTv implements TvLink {
 
     // ------------------------------------------------------------ finding TVs
 
-    private static boolean androidTv(String h) { return Tailnet.connectMs(h, 6466, 500) >= 0; }
+    /** An Android TV's remote is there: its own answer, not a connect a VPN accepted for it. */
+    private static boolean androidTv(String h) { return Tailnet.talksBackMs(h, 6466, 500) >= 0; }
 
     private JSONObject ours(String h) {
         try {
-            if (androidTv(h)) return null;                 // Flingport's normal remote drives it
+            if (pingMs(h, 1500) < 0) return null;          // another maker's device
             JSONObject i = identify(h);
-            return i == null ? null : i.put("host", h);
+            if (i == null || androidTv(h)) return null;    // Flingport's normal remote drives an Android TV
+            return i.put("host", h);
         } catch (Exception e) {
             return null;
         }
     }
 
-    @Override public boolean probe(String h) {
-        if (pingMs(h, 1500) < 0) return false;
+    @Override public Runnable probe(String h) {
+        JSONObject i = ours(h);
+        return i == null ? null : () -> { remember(i); claim.accept(h); };
+    }
+
+    @Override public boolean answered(String h, String reply) {
         JSONObject i = ours(h);
         if (i == null) return false;
+        boolean fresh = !handles(h);
         remember(i);
-        claim.accept(h);
+        if (fresh) claim.accept(h);
         return true;
-    }
-
-    @Override public void discover(Runnable changed) {
-        bg.execute(() -> {
-            boolean any = false;
-            for (String h : ssdp(searchTargets(), 3000)) {
-                if (pingMs(h, 800) < 0) continue;          // another maker's device answered the search
-                JSONObject i = ours(h);
-                if (i == null) continue;
-                boolean fresh = !handles(h);
-                remember(i);
-                if (fresh) claim.accept(h);
-                any = true;
-            }
-            if (any && changed != null) changed.run();
-        });
-    }
-
-    /** The addresses that answer an SSDP search for these targets. */
-    protected List<String> ssdp(String[] targets, int waitMs) {
-        Map<String, Boolean> out = new LinkedHashMap<>();
-        WifiManager.MulticastLock lock = null;
-        try {
-            WifiManager wifi = (WifiManager) ctx.getSystemService(Context.WIFI_SERVICE);
-            lock = wifi.createMulticastLock("fling-ssdp-" + id());
-            lock.setReferenceCounted(false);
-            lock.acquire();
-            try (DatagramSocket s = new DatagramSocket()) {
-                s.setSoTimeout(400);
-                InetAddress to = InetAddress.getByName("239.255.255.250");
-                for (String st : targets) {
-                    byte[] m = WebOsProto.search(st).getBytes(StandardCharsets.US_ASCII);
-                    for (int k = 0; k < 2; k++) s.send(new DatagramPacket(m, m.length, to, 1900));
-                }
-                long end = System.currentTimeMillis() + waitMs;
-                byte[] buf = new byte[4096];
-                while (System.currentTimeMillis() < end && out.size() < 64) {
-                    DatagramPacket p = new DatagramPacket(buf, buf.length);
-                    try { s.receive(p); } catch (SocketTimeoutException t) { continue; }
-                    out.put(p.getAddress().getHostAddress(), true);
-                }
-            }
-        } catch (Exception ignored) {
-        } finally {
-            if (lock != null) try { lock.release(); } catch (Exception ignored) {}
-        }
-        return new ArrayList<>(out.keySet());
     }
 
     // ------------------------------------------------------------ requests
@@ -250,7 +204,7 @@ abstract class NetTv implements TvLink {
     }
 
     protected static byte[] httpBytes(String method, String url, String body, String type, String[] headers, int timeoutMs, int limit) throws IOException {
-        HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+        HttpURLConnection c = Lan.open(new URL(url));
         try {
             c.setConnectTimeout(timeoutMs);
             c.setReadTimeout(timeoutMs);
@@ -339,7 +293,7 @@ abstract class NetTv implements TvLink {
         }
         if (packets.isEmpty()) return false;
         bg.execute(() -> {
-            try (DatagramSocket s = new DatagramSocket()) {
+            try (DatagramSocket s = Lan.udp(h)) {
                 s.setBroadcast(true);
                 List<String> targets = new ArrayList<>();
                 targets.add("255.255.255.255");

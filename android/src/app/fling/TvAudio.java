@@ -268,7 +268,7 @@ final class TvAudio {
             lock = wifi.createMulticastLock("fling-ssdp-tvaudio");
             lock.setReferenceCounted(false);
             lock.acquire();
-            try (DatagramSocket s = new DatagramSocket()) {
+            try (DatagramSocket s = Lan.udp(null)) {
                 s.setSoTimeout(400);
                 InetAddress to = InetAddress.getByName("239.255.255.250");
                 for (String st : new String[]{WebOsProto.ST_RENDERER, RC}) {
@@ -519,7 +519,7 @@ final class TvAudio {
                 + "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>"
                 + "<u:" + action + " xmlns:u=\"" + RC + "\"><InstanceID>0</InstanceID><Channel>Master</Channel>" + args
                 + "</u:" + action + "></s:Body></s:Envelope>";
-        HttpURLConnection c = (HttpURLConnection) new URL("http://" + ip + ":9197/upnp/control/RenderingControl1").openConnection();
+        HttpURLConnection c = Lan.open(new URL("http://" + ip + ":9197/upnp/control/RenderingControl1"));
         c.setConnectTimeout(2500);
         c.setReadTimeout(2500);
         c.setDoOutput(true);

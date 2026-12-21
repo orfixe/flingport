@@ -29,7 +29,7 @@ final class Roku extends NetTv {
     @Override public String tag() { return "Roku"; }
     @Override public String label() { return "Roku"; }
     @Override public int[] ports() { return new int[]{NetTvProto.ROKU_PORT}; }
-    @Override String[] searchTargets() { return new String[]{NetTvProto.ROKU_ST}; }
+    @Override public String[] targets() { return new String[]{NetTvProto.ROKU_ST}; }
 
     private static String at(String h, String path) { return "http://" + h + ":" + NetTvProto.ROKU_PORT + path; }
 

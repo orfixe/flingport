@@ -6,14 +6,13 @@ package app.fling;
 import android.os.SystemClock;
 import android.content.Context;
 
+import org.json.JSONObject;
+
 import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Set;
 import java.util.function.Consumer;
 
-/** Samsung (Samsung.java, untouched) as a TvLink: each call goes straight to it. What only a
+/** Samsung (Samsung.java) as a TvLink: each call goes straight to it. What only a
  *  Samsung has (DLNA transport keys, Smart View mirroring, the TV behind a box) is still used
  *  through `sam` itself. */
 final class SamsungLink implements TvLink {
@@ -36,24 +35,21 @@ final class SamsungLink implements TvLink {
     @Override public boolean allowed(String host) { return sam.hasToken(host); }
     @Override public boolean linked(String host) { return sam.linked(host); }
 
-    @Override public boolean probe(String host) {
-        if (!sam.probe(host)) return false;
-        claim.accept(host);
+    /** Its own target, and the renderer's: some sets answer only that. */
+    @Override public String[] targets() { return new String[]{"urn:samsung.com:device:RemoteControlReceiver:1", WebOsProto.ST_RENDERER}; }
+
+    @Override public boolean answered(String host, String reply) {
+        JSONObject i = Samsung.info(host, 2500);
+        if (i == null) return false;
+        boolean fresh = !handles(host);
+        sam.remember(i);
+        if (fresh) claim.accept(host);                     // new here: no other system keeps it
         return true;
     }
 
-    @Override public void discover(Runnable changed) {
-        final Set<String> before = hosts();
-        sam.discover(() -> {
-            for (String h : hosts()) if (!before.contains(h)) claim.accept(h);   // new here: no other system keeps it
-            if (changed != null) changed.run();
-        });
-    }
-
-    private Set<String> hosts() {
-        Set<String> s = new HashSet<>();
-        for (Discovery.Device d : sam.known()) s.add(d.host);
-        return s;
+    @Override public Runnable probe(String host) {
+        JSONObject i = Samsung.info(host, 2500);
+        return i == null ? null : () -> { sam.remember(i); claim.accept(host); };
     }
 
     @Override public void forget(String host) { sam.forget(host); }

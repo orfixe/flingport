@@ -8,7 +8,6 @@ import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.net.wifi.WifiManager;
 import android.provider.Settings;
 import android.util.Base64;
 
@@ -25,12 +24,11 @@ import java.net.HttpURLConnection;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Socket;
-import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.ArrayList;
-import java.util.LinkedHashSet;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -90,10 +88,19 @@ final class Samsung {
         return out;
     }
 
+    private volatile Object[] hosts;                       // {the saved list, its addresses}: read once
+
+    @SuppressWarnings("unchecked")
     boolean handles(String h) {
         if (h == null) return false;
-        for (Discovery.Device d : known()) if (d.host.equals(h)) return true;
-        return false;
+        String saved = prefs.getString("tvs", "[]");
+        Object[] s = hosts;
+        if (s == null || !saved.equals(s[0])) {
+            Set<String> in = new HashSet<>();
+            for (Discovery.Device d : known()) in.add(d.host);
+            hosts = s = new Object[]{saved, in};
+        }
+        return ((Set<String>) s[1]).contains(h);
     }
 
     private JSONObject entry(String h) {
@@ -104,7 +111,7 @@ final class Samsung {
         return null;
     }
 
-    private synchronized void remember(JSONObject info) {
+    synchronized void remember(JSONObject info) {
         try {
             JSONArray a = new JSONArray(prefs.getString("tvs", "[]")), out = new JSONArray();
             String mac = info.optString("mac");
@@ -147,7 +154,7 @@ final class Samsung {
     /** http://TV:8001/api/v2/ — the TV's own description; null if it isn't a Tizen TV. Slow: off the main thread. */
     static JSONObject info(String h, int timeoutMs) {
         try {
-            HttpURLConnection c = (HttpURLConnection) new URL("http://" + h + ":" + WS + "/api/v2/").openConnection();
+            HttpURLConnection c = Lan.open(new URL("http://" + h + ":" + WS + "/api/v2/"));
             c.setConnectTimeout(timeoutMs);
             c.setReadTimeout(timeoutMs);
             try (InputStream in = c.getInputStream()) {
@@ -164,55 +171,6 @@ final class Samsung {
         } catch (Exception e) {
             return null;
         }
-    }
-
-    /** A TV added by IP: if it answers as a Samsung, remember it. Off the main thread. */
-    boolean probe(String h) {
-        JSONObject i = info(h, 2500);
-        if (i == null) return false;
-        remember(i);
-        return true;
-    }
-
-    /** SSDP search for Samsung remotes and DLNA renderers, then /api/v2 on each address. Calls back off the main thread. */
-    void discover(Runnable changed) {
-        bgPool.execute(() -> {
-            WifiManager wifi = (WifiManager) ctx.getSystemService(Context.WIFI_SERVICE);
-            WifiManager.MulticastLock lock = null;
-            Set<String> hosts = new LinkedHashSet<>();
-            try {
-                lock = wifi.createMulticastLock("fling-ssdp");
-                lock.setReferenceCounted(false);
-                lock.acquire();
-                try (DatagramSocket s = new DatagramSocket()) {
-                    s.setSoTimeout(400);
-                    InetAddress group = InetAddress.getByName("239.255.255.250");
-                    for (String st : new String[]{"urn:samsung.com:device:RemoteControlReceiver:1",
-                            "urn:schemas-upnp-org:device:MediaRenderer:1"}) {
-                        byte[] m = ("M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: \"ssdp:discover\"\r\n"
-                                + "MX: 2\r\nST: " + st + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII);
-                        for (int k = 0; k < 2; k++) s.send(new DatagramPacket(m, m.length, group, 1900));
-                    }
-                    long end = System.currentTimeMillis() + 3000;
-                    byte[] buf = new byte[4096];
-                    while (System.currentTimeMillis() < end) {
-                        DatagramPacket p = new DatagramPacket(buf, buf.length);
-                        try { s.receive(p); } catch (SocketTimeoutException t) { continue; }
-                        String text = new String(p.getData(), 0, p.getLength(), StandardCharsets.UTF_8).toLowerCase(Locale.ROOT);
-                        if (text.contains("samsung") || text.contains("mediarenderer")) hosts.add(p.getAddress().getHostAddress());
-                    }
-                }
-            } catch (Exception ignored) {
-            } finally {
-                if (lock != null) try { lock.release(); } catch (Exception ignored) {}
-            }
-            boolean any = false;
-            for (String h : hosts) {
-                JSONObject i = info(h, 2500);
-                if (i != null) { remember(i); any = true; }
-            }
-            if (any && changed != null) changed.run();
-        });
     }
 
     // ------------------------------------------------------------ the remote
@@ -368,7 +326,7 @@ final class Samsung {
         if (tls) {
             sock = Tls.connect(h, WS_TLS, null, timeoutMs);           // the TV's certificate is self-signed
         } else {
-            sock = new Socket();
+            sock = Lan.socket(h);
             sock.connect(new InetSocketAddress(h, WS), timeoutMs);
         }
         Ws[] self = new Ws[1];
@@ -621,7 +579,7 @@ final class Samsung {
             for (int i = 0; i < 6; i++) p[i] = (byte) 0xff;
             for (int r = 0; r < 16; r++)
                 for (int i = 0; i < 6; i++) p[6 + r * 6 + i] = (byte) Integer.parseInt(mac.substring(i * 2, i * 2 + 2), 16);
-            try (DatagramSocket s = new DatagramSocket()) {
+            try (DatagramSocket s = Lan.udp(h)) {
                 s.setBroadcast(true);
                 String[] parts = h.split("\\.");
                 List<String> targets = new ArrayList<>();
@@ -659,7 +617,7 @@ final class Samsung {
     private static String avTransport(String h) {
         for (String loc : new String[]{"http://" + h + ":" + DLNA + "/dmr"}) {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(loc).openConnection();
+                HttpURLConnection c = Lan.open(new URL(loc));
                 c.setConnectTimeout(3000);
                 c.setReadTimeout(3000);
                 String xml;
@@ -683,7 +641,7 @@ final class Samsung {
                 + "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>"
                 + "<u:" + action + " xmlns:u=\"" + AVT + "\"><InstanceID>0</InstanceID>" + args + "</u:" + action + ">"
                 + "</s:Body></s:Envelope>";
-        HttpURLConnection c = (HttpURLConnection) new URL(control).openConnection();
+        HttpURLConnection c = Lan.open(new URL(control));
         c.setConnectTimeout(4000);
         c.setReadTimeout(8000);
         c.setRequestMethod("POST");

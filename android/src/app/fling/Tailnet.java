@@ -6,16 +6,11 @@ package app.fling;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
-import android.net.ConnectivityManager;
-import android.net.Network;
-import android.net.NetworkCapabilities;
 import android.net.Uri;
 
 import java.net.DatagramSocket;
 import java.net.Inet4Address;
 import java.net.InetAddress;
-import java.net.InetSocketAddress;
-import java.net.Socket;
 import java.util.Locale;
 
 /** Remote access over Tailscale. Flingport embeds no VPN code: the official Tailscale app
@@ -31,20 +26,6 @@ final class Tailnet {
     static boolean installed(Context c) {
         try { c.getPackageManager().getPackageInfo(PKG, 0); return true; }   // needs <queries> on Android 11+
         catch (Exception e) { return false; }
-    }
-
-    /** Any VPN is up (Tailscale is one). Android doesn't say whose VPN it is. */
-    @SuppressWarnings("deprecation")
-    static boolean vpnActive(Context c) {
-        ConnectivityManager cm = (ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
-        if (cm == null) return false;
-        try {
-            for (Network n : cm.getAllNetworks()) {
-                NetworkCapabilities nc = cm.getNetworkCapabilities(n);
-                if (nc != null && nc.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return true;
-            }
-        } catch (Exception ignored) {}
-        return false;
     }
 
     /** 100.64.0.0/10 (Tailscale's CGNAT range) or a MagicDNS name. Pure string check, no lookup. */
@@ -63,7 +44,7 @@ final class Tailnet {
     /** True when packets to the host leave through the tailnet (the phone's source address is a
      *  100.64/10 one). Also true for a home TV reached through a subnet router. Blocking. */
     static boolean routedViaTailnet(String host) {
-        try (DatagramSocket d = new DatagramSocket()) {   // UDP "connect" sends nothing; it only picks the route
+        try (DatagramSocket d = Lan.udp(host)) {   // UDP "connect" sends nothing; it only picks the route
             d.connect(InetAddress.getByName(host), 6466);
             InetAddress a = d.getLocalAddress();
             return a instanceof Inet4Address && isTailnetHost(a.getHostAddress());
@@ -72,26 +53,27 @@ final class Tailnet {
 
     /** Milliseconds a TCP connect to host:port takes, or -1 when it fails. Blocking. */
     static long connectMs(String host, int port, int timeoutMs) {
-        try (Socket s = new Socket()) {
-            InetAddress a = InetAddress.getByName(host);   // name lookup is not part of the measurement
-            long t0 = System.nanoTime();
-            s.connect(new InetSocketAddress(a, port), timeoutMs);
-            return Math.max(1, (System.nanoTime() - t0) / 1_000_000);
-        } catch (Exception e) { return -1; }
+        try { return TalkBack.connectMs(Lan.socket(host), host, port, timeoutMs); }
+        catch (java.io.IOException e) { return -1; }
     }
 
     /** A port no real device listens on: when it "answers", something on the way (a VPN in TUN
      *  mode, a proxy) accepts every connection itself. Blocking. */
     static boolean fakesConnects(String host) {
-        return !isTailnetHost(host) && connectMs(host, 1, 600) >= 0;
+        return !isTailnetHost(host) && !Lan.sure(host) && connectMs(host, 1, 600) >= 0;
     }
 
-    /** Like connectMs, but counts only when the device itself says something back within 2 s: an
-     *  HTTP port answers a GET, a TLS one sends an alert, adbd (5555) answers an ADB hello
-     *  (TalkBack). Behind a VPN that accepts every connection, a connect alone proves nothing:
-     *  an off TV says nothing. */
+    /** No VPN on the way answers for the addresses of this network: a neighbour's port 1 says so. Blocking. */
+    static boolean honest(String own) {
+        return !fakesConnects(own.substring(0, own.lastIndexOf('.') + 1) + (own.endsWith(".1") ? 2 : 1));
+    }
+
+    /** Like connectMs, but counts only when the device itself answers in the port's own protocol
+     *  within 2 s (TalkBack). Behind a VPN that accepts every connection, a connect alone proves
+     *  nothing: an off TV says nothing. */
     static long talksBackMs(String host, int port, int timeoutMs) {
-        return TalkBack.ms(host, port, timeoutMs, 2000);
+        try { return TalkBack.ms(Lan.socket(host), host, port, timeoutMs, 2000); }
+        catch (java.io.IOException e) { return -1; }
     }
 
     /** Play Store page of the official app, or the download page when there is no store. */

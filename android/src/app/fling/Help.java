@@ -21,8 +21,8 @@ final class Help {
            + "• Настройки → «Первые шаги» проведут по подключению. Samsung и LG спросят разрешение на своём экране, Android TV покажет код.\n"
            + "• Отладка по Wi‑Fi (там же, в «Первых шагах») открывает больше: LIVE, снимки, сведения о ТВ, значки приложений на плитках и Fling Agent."},
             {"Телевизоры",
-             "• Имя ТВ вверху экрана — список ТВ. «Искать снова» — поиск ещё раз.\n"
-           + "• «Добавить по адресу» — если ТВ не нашёлся (адрес — в настройках сети ТВ).\n"
+             "• Имя ТВ вверху экрана — список ТВ. Удержание — адрес и название.\n"
+           + "• «+» в списке — если ТВ не нашёлся: введите его адрес (он в настройках сети ТВ).\n"
            + "• «Добавить по ИК» — на телефонах с ИК-портом, для ТВ без сети."},
             {"Пульт",
              "• «Кнопки», «Тачпад» или «Мышь». Кнопки громкости телефона меняют громкость ТВ.\n"
@@ -48,9 +48,9 @@ final class Help {
             {"Вне дома",
              "• Установите Tailscale на телефон.\n"
            + "• Есть дома компьютер с Flingport — включите на нём «Настройки → Удалённый доступ → Через этот компьютер» и добавьте ТВ по адресу, который он покажет. Tailscale на ТВ тогда не нужен.\n"
-           + "• Нет компьютера — поставьте Tailscale на сам ТВ и добавьте ТВ по его адресу из Tailscale: «Добавить по адресу»."},
+           + "• Нет компьютера — поставьте Tailscale на сам ТВ и добавьте ТВ по его адресу из Tailscale: «+» в списке ТВ."},
             {"Если не работает",
-             "• ТВ не нашёлся — «Искать снова» или «Добавить по адресу».\n"
+             "• ТВ не нашёлся — «Искать снова» или «+» в списке ТВ.\n"
            + "• ТВ не слушается — Настройки → «Первые шаги».\n"
            + "• Samsung или LG не слушается — Настройки → «Забыть разрешения».\n"
            + "• Нет LIVE или снимков — не включена отладка по Wi‑Fi или ТВ её не разрешил.\n"
@@ -65,8 +65,8 @@ final class Help {
            + "• Settings → “First steps” walks you through it. A Samsung or an LG asks for permission on its own screen, an Android TV shows a code.\n"
            + "• Wi‑Fi debugging (also in “First steps”) opens up more: LIVE, screenshots, TV details, app icons on the tiles and Fling Agent."},
             {"TVs",
-             "• The TV’s name at the top opens the list. “Search again” looks once more.\n"
-           + "• “Add by address” — when the TV wasn't found (the address is in the TV's network settings).\n"
+             "• The TV’s name at the top opens the list. Hold a TV for its address and name.\n"
+           + "• “+” in the list — when the TV wasn't found: type its address (it is in the TV's network settings).\n"
            + "• “Add by IR” — on phones with an IR emitter, for TVs without a network."},
             {"Remote",
              "• “Buttons”, “Touchpad” or “Mouse”. The phone's volume keys change the TV volume.\n"
@@ -92,9 +92,9 @@ final class Help {
             {"Away from home",
              "• Install Tailscale on the phone.\n"
            + "• A computer with Flingport at home? Turn on Settings → Remote access → “Through this computer” there and add the TV by the address it shows. No Tailscale on the TV needed then.\n"
-           + "• No computer: put Tailscale on the TV itself and add the TV by its Tailscale address: “Add by address”."},
+           + "• No computer: put Tailscale on the TV itself and add the TV by its Tailscale address: “+” in the TV list."},
             {"If it doesn't work",
-             "• TV not found — “Search again” or “Add by address”.\n"
+             "• TV not found — “Search again” or “+” in the TV list.\n"
            + "• The TV doesn't respond — Settings → “First steps”.\n"
            + "• A Samsung or an LG doesn't respond — Settings → “Forget permissions”.\n"
            + "• No LIVE or screenshots — Wi‑Fi debugging is off or the TV didn't allow it.\n"
