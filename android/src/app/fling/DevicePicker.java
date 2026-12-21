@@ -539,8 +539,9 @@ final class DevicePicker {
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setPadding(ui.dp(14), ui.dp(12), ui.dp(10), ui.dp(12));
         AdbWho who = adbOnlyDev ? adbWho.get(d.host) : null;
-        boolean handheld = who != null && who.kind != AdbWho.TV;      // unknown: a box more often than a phone
-        r.addView(ui.icon(handheld ? "phone" : "tv_play", current ? ui.accent : ui.fgA(0.7f), 24), Ui.lp(ui.dp(26), ui.dp(26)));
+        String pic = !adbOnlyDev ? "tv_play" : who == null ? "devices"   // not known yet: neither a TV nor a phone
+                : who.kind == AdbWho.TV ? "tv_play" : "phone";
+        r.addView(ui.icon(pic, current ? ui.accent : ui.fgA(0.7f), 24), Ui.lp(ui.dp(26), ui.dp(26)));
         LinearLayout t = ui.col();
         t.setPadding(ui.dp(12), 0, ui.dp(8), 0);
         TextView name = ui.text(d.name, 16, ui.fg, true);

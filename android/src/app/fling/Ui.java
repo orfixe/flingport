@@ -1100,6 +1100,16 @@ final class Ui {
                     c.drawRoundRect(new RectF(s * .28f, s * .1f, s * .72f, s * .9f), s * .08f, s * .08f, p);
                     fill(c, s, .44f, .38f, .44f, .62f, .62f, .5f);
                     break;
+                case "devices": {                   // a screen with a phone before it: a device not yet known to be either
+                    RectF ph = new RectF(s * .58f, s * .4f, s * .9f, s * .88f);
+                    c.save();
+                    c.clipOutRect(ph.left - s * .07f, ph.top - s * .07f, s, s);   // the screen stops short of the phone
+                    c.drawRoundRect(new RectF(s * .08f, s * .18f, s * .78f, s * .66f), s * .07f, s * .07f, p);
+                    poly(c, false, s, .24f, .82f, .5f, .82f);
+                    c.restore();
+                    c.drawRoundRect(ph, s * .06f, s * .06f, p);
+                    break;
+                }
                 case "globe": {                     // language: Material Icons "language" (Apache-2.0)
                     if (langPath == null) langPath = androidx.core.graphics.PathParser.createPathFromPathData(LANGUAGE);
                     c.save();
