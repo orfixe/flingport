@@ -3771,8 +3771,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         }
         col.addView(pickerHeader(L.t("Другое")));
         col.addView(ui.row(L.t("Приложение"), "tv_play", null, false, v -> { dlg[0].dismiss(); addCustomApp(); }));
-        col.addView(ui.row(L.t("Свой текст"), "send", null, false, v -> { dlg[0].dismiss(); addCustomText(); }));
-        col.addView(ui.row(L.t("Громкость на уровень"), "spk_wave", null, false, v -> { dlg[0].dismiss(); addCustomVolume(); }));
+        col.addView(ui.row(L.t("Свой текст"), "send", null, false, v -> { dlg[0].dismiss(); addCustomText("", null); }));
+        col.addView(ui.row(L.t("Громкость на уровень"), "spk_wave", null, false, v -> { dlg[0].dismiss(); addCustomVolume("", null); }));
         android.widget.ScrollView sv = new android.widget.ScrollView(this) {
             @Override protected void onMeasure(int w, int hs) {
                 super.onMeasure(w, Ui.listHeight(this, 0.6f, hs));
@@ -3805,29 +3805,33 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         dlg[0] = ui.ask(this, L.t("Приложение"), null, col, new String[]{L.t("Отмена")}, new Runnable[]{null});
     }
 
-    private void addCustomText() {
+    /** named, wrong: asked again, with the name typed before and what was missing. */
+    private void addCustomText(String named, String wrong) {
         final EditText text = ui.field(L.t("Введите текст"), false);
         final EditText name = ui.field(L.t("Название кнопки"), false);
+        name.setText(named);
         LinearLayout col = ui.col();
         col.addView(text);
         col.addView(name, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 0));
-        ui.ask(this, L.t("Свой текст"), L.t("Кнопка напечатает его на ТВ."), col,
+        ui.ask(this, L.t("Свой текст"), wrong != null ? wrong : L.t("Кнопка напечатает его на ТВ."), col,
                 new String[]{L.t("Добавить"), L.t("Отмена")}, new Runnable[]{() -> {
                     String t = text.getText().toString();
-                    if (t.isEmpty()) return;
                     String n = name.getText().toString().trim();
+                    if (t.isEmpty()) { addCustomText(n, L.t("Введите текст, который напечатает кнопка.")); return; }
                     custom.add(new CustomKeys.Key("t", t, n.isEmpty() ? (t.length() > 12 ? t.substring(0, 12) + "…" : t) : n, "send"));
                     saveCustom();
                 }, null});
     }
 
-    private void addCustomVolume() {
+    private void addCustomVolume(String typed, String wrong) {
         final EditText lvl = ui.field("20", false);
+        lvl.setText(typed);
+        lvl.setSelection(lvl.length());
         lvl.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        ui.ask(this, L.t("Громкость на уровень"), L.t("От 0 до 100."), lvl,
+        ui.ask(this, L.t("Громкость на уровень"), wrong != null ? wrong : L.t("От 0 до 100."), lvl,
                 new String[]{L.t("Добавить"), L.t("Отмена")}, new Runnable[]{() -> {
                     String v = lvl.getText().toString().trim();
-                    if (!CustomKeys.valid("v", v)) { say(L.t("Нужно число от 0 до 100.")); return; }
+                    if (!CustomKeys.valid("v", v)) { addCustomVolume(v, L.t("Нужно число от 0 до 100.")); return; }
                     custom.add(new CustomKeys.Key("v", v, L.f("Громкость %s", v), "spk_wave"));
                     saveCustom();
                 }, null});

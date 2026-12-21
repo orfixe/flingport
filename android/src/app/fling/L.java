@@ -972,6 +972,7 @@ final class L {
         e("Море", "Sea");
         e("Закат", "Sunset");
         e("Лес", "Forest");
+        e("Введите текст, который напечатает кнопка.", "Enter the text the key will type.");
         e("Заменить на «%s»?", "Replace with “%s”?");
         e("Заменить", "Replace");
         e("Сбросить вид панели?", "Reset the panel layout?");
