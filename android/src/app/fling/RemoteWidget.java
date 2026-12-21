@@ -155,6 +155,7 @@ public class RemoteWidget extends AppWidgetProvider {
     @Override public void onUpdate(Context c, AppWidgetManager m, int[] ids) {
         L.init(c);
         for (int id : ids) m.updateAppWidget(id, views(c, layout(), m.getAppWidgetOptions(id)));
+        if (prefs(c).getString("host", null) != null) later(c, WidgetState.AGAIN_MS);   // just placed, or a restart took the alarm
     }
 
     @Override public void onAppWidgetOptionsChanged(Context c, AppWidgetManager m, int id, Bundle o) {
@@ -439,6 +440,8 @@ public class RemoteWidget extends AppWidgetProvider {
     /** Wi-Fi, a cable or a VPN (Tailscale): a TV can be there. Mobile data alone: it can't, nothing is sent. */
     private static boolean lan(Context c) {
         try {
+            Lan.init(c);
+            if (Lan.here()) return true;                              // Wi-Fi without internet: Android's main network is the mobile one then
             ConnectivityManager cm = c.getSystemService(ConnectivityManager.class);
             NetworkCapabilities n = cm.getNetworkCapabilities(cm.getActiveNetwork());
             return n != null && (n.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || n.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)

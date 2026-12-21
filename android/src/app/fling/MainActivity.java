@@ -1529,11 +1529,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             "Нет соединения с ТВ", "ТВ не отвечает.", "ТВ не отвечает. Он включён и в той же сети?",
             "Связь с ТВ прервалась — подключаюсь снова.", "ТВ не ответил вовремя — подключаюсь снова.",
             "ТВ не принял подключение. Он включён?", "Соединение с ТВ потеряно.", "ТВ не отвечает", "ТВ не отвечает: выключен или спит.",
-            "ТВ не отвечает через Tailscale.", "ТВ не принимает пульт."};
+            "ТВ не принимает пульт."};
 
     private static boolean linkError(String m) {
         if (m == null) return false;
         for (String x : LINK_ERRORS) if (L.t(x).equals(m)) return true;
+        for (Tailnet.Net n : Tailnet.Net.values()) if (L.f("ТВ не отвечает через %s.", n.title).equals(m)) return true;
         return false;
     }
 
@@ -5741,7 +5742,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         steps.add(new Tour.Step(blocks.get("modes"), L.t("Кнопки · Тачпад · Мышь"),
                 L.t("Тачпад: свайп — стрелки, касание — OK. Мышь: курсор на ТВ, нужна отладка.")));
         if (analogBuilt) steps.add(new Tour.Step(blocks.get("pad"), L.t("Аналоговый пульт"),
-                L.t("Край круга — стрелки, центр — OK, удержание — «Назад». Кнопки возвращаются в Настройках → «Дополнительно».")));
+                L.t("Край круга — стрелки, центр — OK, удержание — «Назад». Кнопки возвращаются в Настройках → «Пульт».")));
         steps.add(new Tour.Step(blocks.get("volume"), L.t("Громкость"),
                 L.t("Кнопки громкости телефона тоже работают.")));
         steps.add(new Tour.Step(blocks.get("type"), L.t("Ввод текста"),
