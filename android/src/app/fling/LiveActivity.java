@@ -730,6 +730,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         final TextView speedName = ui.text("", 14, ui.fg, false);
         col.addView(speedName);
         final Ui.Slider sp = ui.new Slider();
+        sp.setContentDescription(L.t("Скорость курсора"));
         sp.set(Math.round((mouse.speed - 0.5f) / 2f * 100));
         sp.format = v -> String.format(java.util.Locale.ROOT, "%.1f×", 0.5f + v * 2f / 100);
         Runnable say = () -> speedName.setText(L.f("Скорость курсора: %s×", String.format(java.util.Locale.ROOT, "%.1f", 0.5f + sp.value * 2f / 100)));
@@ -749,6 +750,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         names.addView(ui.text(L.t("Быстрый жест уводит курсор дальше, медленный — точно."), 12, ui.fgA(0.55f), false));
         row.addView(names, new LinearLayout.LayoutParams(0, -2, 1f));
         final Ui.M3Switch acc = ui.new M3Switch(mouse.accel);
+        acc.setContentDescription(L.t("Ускорение"));
         acc.onChange = () -> { mouse.accel = acc.on; p.edit().putBoolean("live_mouse_accel", acc.on).apply(); };
         row.addView(acc, new LinearLayout.LayoutParams(-2, -2));
         LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-1, -2);

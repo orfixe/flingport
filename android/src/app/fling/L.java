@@ -972,6 +972,15 @@ final class L {
         e("Море", "Sea");
         e("Закат", "Sunset");
         e("Лес", "Forest");
+        e("Включено", "On");
+        e("Выключено", "Off");
+        e("Перемотка", "Seek");
+        e("Открепить пульт", "Unpin the remote");
+        e("Скорость курсора", "Pointer speed");
+        e("Сердце", "Heart");
+        e("Молния", "Lightning");
+        e("Луна", "Moon");
+        e("Звезда", "Star");
         e("Введите текст, который напечатает кнопка.", "Enter the text the key will type.");
         e("Заменить на «%s»?", "Replace with “%s”?");
         e("Заменить", "Replace");

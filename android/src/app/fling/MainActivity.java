@@ -740,6 +740,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         row.addView(names, Ui.lpW(1));
         final Ui.M3Switch mute = ui.new M3Switch(prefs.getBoolean("speaker_mute", true));
         mute.onChange = () -> prefs.edit().putBoolean("speaker_mute", mute.on).apply();
+        mute.setContentDescription(L.t("Без звука на телефоне"));
         row.addView(mute, Ui.lp(-2, -2));
         col.addView(row, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 0));
         Runnable music = () -> speakerStart(h, false), game = () -> speakerStart(h, true);
@@ -1101,6 +1102,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private static void setIfNew(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }
 
     /** One volume block: the device's name over its slider, the number at the end. */
+    /** For TalkBack: whose volume it is. */
+    private static void nameVolume(View slider, String whose) {
+        String s = L.t("Громкость") + (whose == null || whose.isEmpty() ? "" : ": " + whose);
+        if (!s.contentEquals(slider.getContentDescription() == null ? "" : slider.getContentDescription())) slider.setContentDescription(s);
+    }
+
     private View volSliderRow(TextView label, Ui.Slider s, TextView num, boolean mute) {
         LinearLayout col = ui.col();
         col.setPadding(ui.dp(6), ui.dp(4), ui.dp(6), 0);
@@ -4644,6 +4651,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         nowSub = ui.text("", 14, ui.fgA(0.5f), false);
         nowCard.addView(nowSub, ui.margins(Ui.lp(-1, -2), 4, 4, 4, 0));
         nowProg = ui.new Slider();
+        nowProg.setContentDescription(L.t("Перемотка"));
         nowProg.listener = (v, user) -> {
             if (!user) return;
             Cast.Status cs = view();
@@ -4715,6 +4723,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         volSpk = ui.icon("spk_wave", ui.fgA(0.5f), 18);
         vol.addView(volSpk);
         castVol = ui.new Slider();
+        castVol.setContentDescription(L.t("Громкость"));
         castVol.listener = (v, user) -> {
             castVolNum.setText(v + "%");
             volPending = v;
@@ -4884,9 +4893,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         keys.addView(edit, ui.margins(Ui.lp(ui.dp(hk), ui.dp(hk)), 0, 0, 8, 0));
         pinned = prefs.getBoolean("pin_remote", false);
         final FrameLayout pin = (FrameLayout) ui.key(pinned ? "pin_fill" : "pin", null, hk, false, null);
-        pin.setContentDescription(L.t("Закрепить пульт"));
+        pin.setContentDescription(L.t(pinned ? "Открепить пульт" : "Закрепить пульт"));
         pin.setOnClickListener(v -> {
             setPinned(!pinned);
+            pin.setContentDescription(L.t(pinned ? "Открепить пульт" : "Закрепить пульт"));
             v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
             Motion.of(pin).scale(Motion.on(this) ? 0.8f : 1f).ms(90).end(() -> {
                 ((ImageView) pin.getChildAt(0)).setImageDrawable(new Ui.Glyph(pinned ? "pin_fill" : "pin", ui.onTonal, 1.3f));
@@ -6029,6 +6039,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             AudioChain ch = chain();
             AudioChain.Hop m = mainHop = ch.main;
             setIfNew(tvVolLabel, m.name);
+            nameVolume(tvVolSlider, m.name);
             tvVolRow.setVisibility(m.known() || ch.waiting ? View.VISIBLE : View.GONE);
             tvVolSlider.setEnabled(!ch.waiting);
             if (ch.waiting) { tvVolSlider.set(0); tvVolNum.setText("…"); }
@@ -6047,6 +6058,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 volRows[i].setVisibility(o != null && open ? View.VISIBLE : View.GONE);
                 if (o == null) continue;
                 setIfNew(volLabels[i], o.name);
+                nameVolume(volSliders[i], o.name);
                 if (!moving(o)) { volSliders[i].set(o.pct()); volNums[i].setText(o.pct() + "%"); }
                 line.append(line.length() == 0 ? "" : " · ").append(L.f("Громкость %s: %s из %s", o.name, String.valueOf(o.level), String.valueOf(o.max)));
             }
