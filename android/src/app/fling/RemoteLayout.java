@@ -70,6 +70,12 @@ final class RemoteLayout {
         return order.equals(o.order) && hidden.equals(o.hidden) && linkAbove == o.linkAbove && cols == o.cols && size == o.size;
     }
 
+    /** Arranged by hand: no preset brings it back. */
+    boolean byHand() {
+        for (String id : PRESETS) if (same(preset(id))) return false;
+        return true;
+    }
+
     /** After a change by hand: the preset it now equals, else "custom". */
     RemoteLayout settle() {
         preset = "custom";

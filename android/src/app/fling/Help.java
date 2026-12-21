@@ -117,8 +117,7 @@ final class Help {
         }
         ScrollView sv = new ScrollView(a) {                     // long text: scrolls, and the button stays on screen
             @Override protected void onMeasure(int w, int h) {
-                int max = (int) (getResources().getDisplayMetrics().heightPixels * 0.6f);
-                super.onMeasure(w, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST));
+                super.onMeasure(w, Ui.listHeight(this, 0.6f, h));
             }
         };
         sv.addView(col);

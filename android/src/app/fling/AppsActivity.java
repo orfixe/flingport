@@ -789,6 +789,7 @@ public class AppsActivity extends Activity {
             names.addView(ui.text(shortName, 11, ui.fgA(0.45f), false), ui.margins(Ui.lp(-1, -2), 0, 3, 0, 0));
             row.addView(names, Ui.lpW(1));
             Ui.M3Switch sw = ui.new M3Switch("1".equals(p[1]));
+            sw.setContentDescription(t.getText());
             sw.onChange = () -> {
                 final boolean want = sw.on;
                 String cmd = (want ? "pm grant " : "pm revoke ") + a.pkg + " " + p[0];
@@ -807,8 +808,7 @@ public class AppsActivity extends Activity {
         }
         ScrollView sc = new ScrollView(this) {
             @Override protected void onMeasure(int w, int hh) {
-                int max = (int) (getResources().getDisplayMetrics().heightPixels * 0.55f);
-                super.onMeasure(w, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST));
+                super.onMeasure(w, Ui.listHeight(this, 0.55f, hh));
             }
         };
         sc.addView(col);
