@@ -26,17 +26,52 @@ extension NetTVKind {
     }
 }
 
+/// Port: the keys of the remote's pages, to leave out a page that would be empty on the chosen TV.
+public extension RemoteMode {
+    /// The keys only this page has. Arrows and the touchpad are every TV's.
+    var ownKeys: [Int32] {
+        switch self {
+        case .dpad, .touch: return []
+        case .num: return (0...9).map(TVKey.digit) + [TVKey.channelUp, TVKey.channelDown, TVKey.input, TVKey.guide, TVKey.info, TVKey.settings]
+        case .media: return [TVKey.previous, TVKey.rewind, ATVKeyCode.mediaPlayPause, TVKey.fastForward, TVKey.next, TVKey.stop,
+                             TVKey.captions, TVKey.audioTrack] + RemoteMode.colours
+        }
+    }
+    static let colours: [Int32] = [TVKey.red, TVKey.green, TVKey.yellow, TVKey.blue]
+}
+
+public extension AppState {
+    /// Does the chosen TV have this key? An Android TV says nothing about its keys: all of them are shown.
+    /// The panel leaves out the keys a TV doesn't have (as its volume block leaves out a slider).
+    func hasKey(_ code: Int32) -> Bool {
+        if code == ATVKeyCode.power || code == TVKey.wakeUp { return true }
+        if isSamsungSelected { return SamsungProtocol.androidKeys[code] != nil }
+        if let tv = selectedNetTV { return tv.kind.has(key: code) }
+        return true
+    }
+
+    func hasAny(_ codes: [Int32]) -> Bool { codes.contains(where: hasKey) }
+
+    /// The remote's pages the chosen TV has keys for.
+    var remotePages: [RemoteMode] { RemoteMode.allCases.filter { $0.ownKeys.isEmpty || hasAny($0.ownKeys) } }
+
+    /// Text typed here reaches the chosen TV (a Philips and a Panasonic take none over the network).
+    var takesText: Bool {
+        guard let tv = selectedNetTV else { return true }
+        return tv.kind != .philips && tv.kind != .viera
+    }
+
+    /// The Mac's microphone can go to the TV's voice search: the Android TV remote only.
+    var hasVoiceSearch: Bool { !isSamsungSelected && !isNetTVSelected }
+}
+
 extension AppState {
     /// True, and said in the panel, when the chosen Samsung or network TV has no such key.
     /// A key it has takes the line away again.
     func lacksKey(_ code: Int32) -> Bool {
         guard !NoSuchKey.typing.contains(code) else { return false }
-        let has: Bool
-        if isSamsungSelected {
-            has = code == ATVKeyCode.power || code == TVKey.wakeUp || SamsungProtocol.androidKeys[code] != nil
-        } else if let tv = selectedNetTV {
-            has = tv.kind.has(key: code)
-        } else { return false }
+        guard isSamsungSelected || isNetTVSelected else { return false }
+        let has = hasKey(code)
         if !has { lastError = NoSuchKey.line } else if lastError == NoSuchKey.line { lastError = nil }
         return !has
     }
