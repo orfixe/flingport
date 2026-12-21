@@ -48,7 +48,7 @@ LOCKED = ("header", "connect", "warnings", "menu", "chooser", "version", "credit
 
 TILES = (0, 2, 3, 4, 5)          # 0: Flingport picks (3 with icons, 4 without)
 KEYS = {"s": 0.85, "m": 1.0, "l": 1.25}
-PANEL_W = {"s": 280, "m": 316, "l": 384}      # the panel's width goes with the keys
+PANEL_W = {"s": 308, "m": 316, "l": 384}      # the panel's width goes with the keys
 PADS = (None, "dpad", "media")   # None: the tabs; else only that page, no tabs
 RING_BIG = 1.2                   # the ring on its own ("pad": "dpad"): this much bigger
 

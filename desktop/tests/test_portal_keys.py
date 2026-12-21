@@ -290,7 +290,7 @@ class LinuxRemoteTest(M.Base):
 
     def menu_titles(self):
         m = QMenu()
-        F.R.fill_more_menu(m, self.s, self.panel)
+        F.R.fill_more_menu(m, self.s, self.panel, "keys")
         return [a.text() for a in m.actions()]
 
     def test_menu_only_with_the_portal(self):
