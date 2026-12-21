@@ -40,7 +40,7 @@ $env:JAVA_HOME = $Jdk
 $env:PATH = (Join-Path $Jdk 'bin') + ';' + $env:PATH
 
 function Get-Password {
-  if (-not (Test-Path $Pw)) { throw "no release key yet: run with -Create" }
+  if (-not (Test-Path $Pw)) { throw "the release key is not on this PC: restore its backup into $Dir (never make a new one: phones could not update)" }
   $s = Import-Clixml $Pw
   $b = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($s)
   try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($b) }
@@ -48,6 +48,10 @@ function Get-Password {
 }
 
 if ($Create) {
+  # the key exists since 0.10.12 and phones trust only it: a second one can't be used for this app
+  if ((Get-Content (Join-Path $Repo 'android\build.gradle.kts') -Raw) -match '\?: "[0-9a-f]{64}"') {
+    throw "Flingport already has a release key (its fingerprint is in android/build.gradle.kts): restore the backup into $Dir"
+  }
   if (Test-Path $Ks) { throw "the release key already exists ($Ks) - it is never replaced" }
   $debug = Join-Path $env:USERPROFILE '.android\debug.keystore'
   if (-not (Test-Path $debug)) { throw "the old signing key is missing ($debug): published APKs were signed with it" }
@@ -90,7 +94,7 @@ if ($CopyPassword) {
 }
 
 if ($Backup) {
-  if (-not (Test-Path $Ks)) { throw "no release key yet: run with -Create" }
+  if (-not (Test-Path $Ks)) { throw "the release key is not on this PC: restore its backup into $Dir (never make a new one: phones could not update)" }
   New-Item -ItemType Directory -Force -Path $Backup | Out-Null
   Copy-Item $Ks, $Lin, $Old -Destination $Backup -Force
   @"
@@ -106,7 +110,7 @@ Restore: copy these files to %LOCALAPPDATA%\Fling-release\android and recreate p
 
 if ($Agent) {
   # Fling Agent (app.fling.tv, android/tvagent) with the same release key: the TV can tell it is Flingport's
-  if (-not (Test-Path $Ks)) { throw "no release key yet: run with -Create" }
+  if (-not (Test-Path $Ks)) { throw "the release key is not on this PC: restore its backup into $Dir (never make a new one: phones could not update)" }
   $env:FLING_ANDROID_KS = $Ks
   $env:FLING_ANDROID_KS_PASS = Get-Password
   try {
@@ -120,7 +124,7 @@ if ($Agent) {
 
 if ($Build) {
   # Builds the APK (and the Play bundle) with the release key; the password stays in this process
-  if (-not (Test-Path $Ks)) { throw "no release key yet: run with -Create" }
+  if (-not (Test-Path $Ks)) { throw "the release key is not on this PC: restore its backup into $Dir (never make a new one: phones could not update)" }
   $env:FLING_ANDROID_KS = $Ks
   $env:FLING_ANDROID_KS_PASS = Get-Password
   try {

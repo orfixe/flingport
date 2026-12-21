@@ -64,8 +64,23 @@ $apk = Join-Path $Repo 'android\Fling.apk'
 $newest = Get-ChildItem (Join-Path $Repo 'android') -Recurse -File -Include *.java, *.xml |
   Sort-Object LastWriteTime -Descending | Select-Object -First 1
 if (-not (Test-Path $apk) -or $newest.LastWriteTime -gt (Get-Item $apk).LastWriteTime) {
-  throw "android\Fling.apk is older than $($newest.Name): rebuild it with android/build.sh first"
+  throw "android\Fling.apk is older than $($newest.Name): rebuild it with windows\android-key.ps1 -Build first"
 }
+
+# ... signed with the key phones already have, and of this version: a debug-signed or an old APK
+# would leave everybody unable to update
+$gradle = Get-Content (Join-Path $Repo 'android\build.gradle.kts') -Raw
+$want = [regex]::Match($gradle, '\?: "([0-9a-f]{64})"').Groups[1].Value
+$tools = Get-ChildItem (Join-Path $env:LOCALAPPDATA 'Android\Sdk\build-tools') -Directory |
+  Sort-Object { [version]($_.Name -replace '[^\d.].*$', '') } | Select-Object -Last 1
+if (-not $want -or -not $tools) { throw 'cannot check the APK: no fingerprint in build.gradle.kts or no Android build-tools' }
+$certs = (& (Join-Path $tools.FullName 'apksigner.bat') verify --print-certs $apk 2>$null) -join "`n"
+$got = [regex]::Match($certs, 'certificate SHA-256 digest: ([0-9a-f]{64})').Groups[1].Value
+if ($got -ne $want) { throw "android\Fling.apk is not signed with the release key (has '$got'): build it with windows\android-key.ps1 -Build" }
+$badge = (& (Join-Path $tools.FullName 'aapt2.exe') dump badging $apk 2>$null) -join "`n"
+$apkVer = [regex]::Match($badge, "versionName='([^']+)'").Groups[1].Value
+if ($apkVer -ne $Ver) { throw "android\Fling.apk is version '$apkVer', this release is $Ver" }
+Write-Host "==> APK: version $apkVer, release certificate" -ForegroundColor Cyan
 
 $saved = Test-Path $Store
 if ($saved) {
@@ -142,7 +157,7 @@ try {
     # GitHub's file storage drops connections in bursts on some networks: try a few times
     for ($try = 1; ; $try++) {
       gh release download $MacFrom --repo orfixe/flingport --dir $Rel `
-        --pattern Fling.app.zip --clobber
+        --pattern Flingport.app.zip --pattern Fling.app.zip --clobber
       if ($LASTEXITCODE -eq 0) {
         # the Mac installer app, when that release has one (not before 0.11.1)
         try { gh release download $MacFrom --repo orfixe/flingport --dir $Rel `
@@ -168,7 +183,9 @@ try {
   # Fling.apk, Fling.app.zip) are gone: only the updaters of versions up to 0.8.9 looked for those.
   Move-Item (Join-Path $Rel "Fling-Setup-$Ver.exe") (Join-Path $Rel "Flingport-Setup-$Ver.exe")
   Move-Item (Join-Path $Rel 'Fling.apk') (Join-Path $Rel 'Flingport.apk')
-  Move-Item (Join-Path $Rel 'Fling.app.zip') (Join-Path $Rel 'Flingport.app.zip')
+  if (Test-Path (Join-Path $Rel 'Fling.app.zip')) {          # a release since 0.13.0 has it under the new name already
+    Move-Item (Join-Path $Rel 'Fling.app.zip') (Join-Path $Rel 'Flingport.app.zip') -Force
+  }
   foreach ($b in 'chrome', 'firefox') {
     Move-Item (Join-Path $Rel "fling-$b-$Ver.zip") (Join-Path $Rel "flingport-$b-$Ver.zip")
   }

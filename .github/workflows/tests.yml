@@ -87,6 +87,10 @@ jobs:
           echo "count=$(awk '/^CHECKS/ { t += $3 } END { print t + 0 }' android.txt)" >> "$GITHUB_OUTPUT"
           exit $rc
 
+      - name: The app compiles (both stores), with its resources and manifest
+        working-directory: android
+        run: bash ./gradlew --no-daemon -q compileGithubDebugJavaWithJavac compilePlayDebugJavaWithJavac processGithubDebugResources
+
   macos:
     runs-on: macos-latest
     timeout-minutes: 30

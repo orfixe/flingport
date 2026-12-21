@@ -53,6 +53,14 @@ if [ "$RELEASE" = 1 ]; then
        || "$APKSIGNER" lineage --in Fling.apk --print-certs >/dev/null 2>&1; then
         echo "Fling.apk still carries the old key or a lineage" >&2; exit 1
     fi
+    # the certificate phones already trust (githubSigners in build.gradle.kts): with any other one,
+    # nobody's Flingport could update and Guard would refuse the TV
+    WANT="${FLING_SIGNERS:-$(sed -n 's/^ *?: "\([0-9a-f]\{64\}\)".*/\1/p' build.gradle.kts | head -1)}"
+    GOT="$("$APKSIGNER" verify --print-certs Fling.apk | sed -n 's/^.*certificate SHA-256 digest: *//p' | tr -d '\r' | head -1)"
+    if [ -z "$GOT" ] || [ "$GOT" != "$WANT" ]; then
+        rm -f Fling.apk
+        echo "Fling.apk is signed with $GOT, not with the release key $WANT" >&2; exit 1
+    fi
     cp build/outputs/bundle/playRelease/*.aab Fling-play.aab
 else
     echo "    (no release key in the environment: this computer's debug key — use windows/android-key.ps1 -Build)"

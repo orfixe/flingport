@@ -30,6 +30,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
+- Mac: one lost request no longer takes a Roku, Philips or Panasonic remote off the screen while the TV answers; a DLNA volume key does nothing when the level can't be read, instead of silencing the TV; a copy signed with the Mac's own "Fling Local" certificate starts again.
+- Documentation: what goes to the internet, how the Catalog checks apps, and who can reach the browser bridge are described as they are.
 - Windows, Linux: Flingport no longer makes a TV it has never been allowed on ask "Allow debugging?" by itself.
 - Windows, Linux: volume. Keys are never repeated blind when the level can't be read, a number is never sent on another TV's scale, a held volume key lets go as soon as the goal changes, and "Even out" raises the box only once the TV is quieter.
 - Windows, Linux: an update already downloaded waits when automatic updates are switched off or the version is skipped; a download cut off carries on from where it stopped.

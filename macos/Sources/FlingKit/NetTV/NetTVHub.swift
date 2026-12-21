@@ -304,7 +304,25 @@ public final class NetTVHub {
 
     func down(_ ip: String) {
         failedAt[ip] = Date()
-        guard current?.ip == ip else { return }
+        guard let tv = current, tv.ip == ip else { return }
+        // one lost request on weak Wi-Fi: a TV that still answers keeps its remote on the screen
+        if state == .ready, !asking {
+            asking = true
+            Task { [weak self] in
+                let there = await NetTVNet.answers(ip, ports: tv.kind.ports, timeout: 2)
+                guard let self else { return }
+                self.asking = false
+                if !there, self.current?.ip == ip { self.gone() }
+            }
+            return
+        }
+        if state != .ready { gone() }
+    }
+
+    /// The TV is asked once more after a failed request (`down`).
+    private var asking = false
+
+    private func gone() {
         volume = nil
         state = .error
         onMessage?(NetTVText.noAnswer)
