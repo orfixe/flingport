@@ -124,6 +124,7 @@ public extension AppState {
     func forgetNetTV(ip: String) async {
         netTV?.forget(ip: ip)
         devices.removeAll { $0.ip == ip }
+        deviceMemory?.forget(ip: ip)                    // the chosen one too: no TV may be left to choose
         if selectedDevice?.ip == ip, let next = devices.first {
             await select(device: next)
         } else {

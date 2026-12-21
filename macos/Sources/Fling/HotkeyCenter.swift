@@ -25,7 +25,7 @@ final class HotkeyCenter: ObservableObject {
     private var actions: [UInt32: String] = [:]
     private var handler: EventHandlerRef?
     private var castTab: (() -> Void)?
-    private var holding: (id: String, task: Task<Void, Never>)?
+    private let held = KeyRepeater()
     private var suspended = false
 
     private init() { installHandler() }
@@ -61,6 +61,7 @@ final class HotkeyCenter: ObservableObject {
 
     /// Registers what `bindings` says, after dropping the old ones.
     func apply() {
+        held.stop()                 // the held key's release will not come once it is unregistered
         for (id, ref) in refs where id != Self.castTabID { UnregisterEventHotKey(ref); refs[id] = nil }
         actions.removeAll()
         var refusedNow = Set<String>()
@@ -101,27 +102,25 @@ final class HotkeyCenter: ObservableObject {
     private func hit(_ id: UInt32, pressed: Bool) {
         if id == Self.castTabID { if pressed { castTab?() }; return }
         guard let action = actions[id] else { return }
-        if !pressed {
-            if holding?.id == action { holding?.task.cancel(); holding = nil }
-            return
-        }
+        if !pressed { held.release(action); return }
         let what = HotkeyAction.all(apps: [], scenes: []).first { $0.id == action }
         Self.run(action)
         guard what?.repeats == true else { return }
-        holding?.task.cancel()
-        holding = (action, Task { @MainActor [weak self] in        // held: again after 0.4 s, then every 0.12 s
-            try? await Task.sleep(for: .milliseconds(400))
-            while !Task.isCancelled {
-                guard self != nil else { return }
-                Self.run(action)
-                try? await Task.sleep(for: .milliseconds(120))
-            }
-        })
+        held.hold(action) { Self.run(action) }
     }
 
     /// Runs `action` on the TV as other software would (the Mac's media keys too: MediaKeyTap).
     static func run(_ action: String) {
         let body = HotkeyAction(id: action, title: "").body
-        Task { _ = try? await PortServices.shared.bridgeRequest("/v1/action", body, shortcut: true) }
+        Task {
+            do { _ = try await PortServices.shared.bridgeRequest("/v1/action", body, shortcut: true) }
+            catch let f as BridgeActions.Failure where f.code == "unavailable" {
+                // the panel is closed: a key that did nothing said nothing (once a minute at most)
+                guard Date().timeIntervalSince(saidAt) > 60 else { return }
+                saidAt = Date()
+                Notifier.shared.post(tr(TVConnectionText.notPaired))
+            } catch {}
+        }
     }
+    private static var saidAt = Date.distantPast
 }

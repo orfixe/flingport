@@ -1,4 +1,5 @@
 import Foundation
+import Security
 
 /// Errors surfaced by the Android TV remote subsystem. String payloads keep the
 /// enum Equatable so UI code can match on cases.
@@ -87,7 +88,8 @@ public actor AndroidTVRemote {
     /// Host -> when the TV last refused this Mac (after the retries).
     private var refusedAt: [String: Date] = [:]
     /// Hosts whose pairing mark Flingport dropped in this run: one later attempt
-    /// may still find the TV trusts the certificate, which restores the mark.
+    /// may still find the TV trusts the certificate, which restores the mark. The vault
+    /// remembers them across restarts (`hasDroppedMark`).
     private var droppedMarks: Set<String> = []
     /// The host a connect is waiting to retry, nil otherwise.
     public private(set) var waitingHost: String?
@@ -197,7 +199,8 @@ public actor AndroidTVRemote {
     /// Port: not marked paired, but worth one attempt — Flingport dropped the mark
     /// itself earlier, and the TV may trust this Mac all the same.
     public func mayTry(host: String) -> Bool {
-        store.hasIdentity(for: host) && droppedMarks.contains(host) && !recentlyRefused(host)
+        store.hasIdentity(for: host) && (droppedMarks.contains(host) || store.hasDroppedMark(host))
+            && !recentlyRefused(host)
     }
 
     public func recentlyRefused(_ host: String) -> Bool {
@@ -253,7 +256,9 @@ public actor AndroidTVRemote {
                 // Port: the certificate it showed is another TV's (key vault): this address isn't
                 // the paired TV any more, and its pairing is kept for where it went.
                 if wasPaired, !hasPairing(host: host) { throw ATVError.notPaired }
-                let distrusted = countRefusal(host)
+                // Port (as on Android and the PC): only an alert about the certificate counts as "no".
+                // A reset or a handshake cut short is retried, and the pairing stays.
+                let distrusted = Self.namesCertificate(detail) && countRefusal(host)
                 guard attempt < waits.count else {
                     guard distrusted || !store.pairedHosts().contains(host) else {
                         // Refused, but not for long enough to believe it: keep the pairing and
@@ -300,6 +305,15 @@ public actor AndroidTVRemote {
         refusedAt[host] = nil
         refusals[host] = nil
         return waited
+    }
+
+    /// Does the TLS failure (NWError's text, "-9825: …") name this Mac's certificate? Not a reset,
+    /// a broken pipe or -9806 (closed without a word): a TV starting up or short of memory does
+    /// those too, and a pairing lost to one is the person's to redo.
+    static func namesCertificate(_ detail: String) -> Bool {
+        guard let code = Int32(detail.prefix { $0 == "-" || ($0.isASCII && $0.isNumber) }) else { return false }
+        return [errSSLPeerBadCert, errSSLPeerUnsupportedCert, errSSLPeerCertRevoked, errSSLPeerCertExpired,
+                errSSLPeerCertUnknown, errSSLPeerUnknownCA].contains(code)
     }
 
     /// Counts one refusal by `host`; true when they have gone on for over `distrustAfter`

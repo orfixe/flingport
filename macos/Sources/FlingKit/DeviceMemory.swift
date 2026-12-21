@@ -37,6 +37,14 @@ public struct DeviceMemory {
         if let data = try? enc.encode(known.map(st)) { defaults.set(data, forKey: Self.knownKey) }
     }
 
+    /// A TV removed by hand, also when it was the chosen one and none is chosen after it
+    /// (`save` keeps the last choice then).
+    public func forget(ip: String) {
+        let now = load()
+        if now.selected?.ip == ip { defaults.removeObject(forKey: Self.selectedKey) }
+        if now.known.contains(where: { $0.ip == ip }) { save(selected: nil, known: now.known.filter { $0.ip != ip }) }
+    }
+
     /// What a finished TV search means for the list and the chosen TV.
     /// - `found` nil or empty: the search failed (cut off, crashed, timed out)
     ///   or saw nothing — that says nothing about which TVs are there, so the

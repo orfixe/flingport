@@ -57,6 +57,43 @@ public struct KeyCombo: Codable, Hashable, Sendable {
     }()
 }
 
+/// A shortcut held down: its action again after 0.4 s, then every 0.12 s, until the key is let go —
+/// or the shortcuts change: an unregistered hot key never says it was released.
+@MainActor
+public final class KeyRepeater {
+    private let delay: Duration
+    private let every: Duration
+    private var holding: (id: String, task: Task<Void, Never>)?
+
+    public init(delay: Duration = .milliseconds(400), every: Duration = .milliseconds(120)) {
+        self.delay = delay
+        self.every = every
+    }
+
+    public var heldID: String? { holding?.id }
+
+    public func hold(_ id: String, _ fire: @escaping @MainActor () -> Void) {
+        stop()
+        let delay = self.delay, every = self.every
+        holding = (id, Task { @MainActor [weak self] in
+            try? await Task.sleep(for: delay)
+            while !Task.isCancelled {
+                guard self != nil else { return }
+                fire()
+                try? await Task.sleep(for: every)
+            }
+        })
+    }
+
+    /// The key of `id` was let go; another one held since goes on.
+    public func release(_ id: String) { if holding?.id == id { stop() } }
+
+    public func stop() {
+        holding?.task.cancel()
+        holding = nil
+    }
+}
+
 /// What a shortcut can do: a bridge action (BridgeActions.swift) without a parameter, or one
 /// app tile / one scene. `id` is the bridge's action id, or "launch:<package>" / "scene:<name>"
 /// (the key the binding is stored under); `body` is what POST /v1/action would carry.

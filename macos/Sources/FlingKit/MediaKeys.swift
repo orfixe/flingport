@@ -36,6 +36,17 @@ public enum MediaKey: Equatable, Sendable, CaseIterable {
         }
     }
 
+    /// Can the chosen TV do it now? Volume and play / pause go over Cast too; mute is a key of the
+    /// remote only (catt has none); next / previous step the file queue, else are the remote's keys.
+    /// A key nothing would happen for stays the Mac's.
+    public func works(remote: Bool, queue: Bool) -> Bool {
+        switch self {
+        case .volumeUp, .volumeDown, .playPause: return true
+        case .mute: return remote
+        case .next, .previous: return remote || queue
+        }
+    }
+
     /// Volume follows the key held down; one press of the others is one press on the TV.
     public var repeats: Bool { self == .volumeUp || self == .volumeDown }
 }
@@ -79,15 +90,15 @@ public struct MediaKeyRouter: Sendable {
     public init() {}
 
     /// `enabled`: the setting. `tvChosen`: a TV is chosen and not known to be offline — without
-    /// one the keys stay the Mac's. `modifiers`: ⌘ ⌥ ⌃ or ⇧ held — then too (macOS's own ⌥⇧
+    /// one the keys stay the Mac's. `works`: the TV can do this key now (`MediaKey.works`). `modifiers`: ⌘ ⌥ ⌃ or ⇧ held — then too (macOS's own ⌥⇧
     /// fine volume steps and ⌥-to-Sound-settings keep working).
-    public mutating func decide(_ e: MediaKeyEvent, enabled: Bool, tvChosen: Bool, modifiers: Bool,
+    public mutating func decide(_ e: MediaKeyEvent, enabled: Bool, tvChosen: Bool, works: Bool = true, modifiers: Bool,
                                 now: TimeInterval) -> MediaKeyDecision {
         if !e.down {
             // a release goes where its press went, so the Mac never sees half a key
             return taken.remove(e.key) != nil ? .take(action: nil) : .passThrough
         }
-        guard enabled, tvChosen, !modifiers else {
+        guard enabled, tvChosen, works, !modifiers else {
             taken.remove(e.key)
             return .passThrough
         }

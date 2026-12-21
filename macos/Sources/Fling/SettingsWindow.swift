@@ -177,8 +177,8 @@ private struct CastingSettings: View {
                 if let err = port.bridgeError {
                     Text(String(format: tr("The bridge couldn't start: %@"), err))
                         .font(.system(size: 11)).foregroundStyle(.orange)
-                } else if s.bridge {
-                    Note(String(format: tr("Listening on 127.0.0.1:%d — this Mac only."), Int(port.bridgePort)))
+                } else if let listening = port.bridgePort {
+                    Note(String(format: tr("Listening on 127.0.0.1:%d — this Mac only."), Int(listening)))
                 }
             }
             Section(tr("Install the extension")) {

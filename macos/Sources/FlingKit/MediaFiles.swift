@@ -104,7 +104,7 @@ public enum MediaFiles {
                 else if type == .typeRegular,
                         let k = kind(ofPath: name), [.video, .audio, .image].contains(k) { out.append(p) }
             }
-            if level < depth { for s in subdirs { walk(s, level + 1) } }
+            if level < depth { for s in subdirs where !Task.isCancelled { walk(s, level + 1) } }
         }
         walk(folder, 0)
         return Array(out.prefix(limit))

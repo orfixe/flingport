@@ -165,26 +165,35 @@ public enum TVReachability {
         }
     }
 
+    /// What a TCP port says: open, refused (the device is there and hasn't got it), or nothing in time.
+    enum PortAnswer: Equatable, Sendable { case open, refused, silent }
+
     static func knock(host: String, port: UInt16, timeout: TimeInterval) async -> Bool {
-        guard let nwPort = NWEndpoint.Port(rawValue: port) else { return false }
+        await ask(host: host, port: port, timeout: timeout) == .open
+    }
+
+    static func ask(host: String, port: UInt16, timeout: TimeInterval) async -> PortAnswer {
+        guard let nwPort = NWEndpoint.Port(rawValue: port) else { return .refused }
         let connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: .tcp)
         let once = Once()
-        return await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
-            let finish: @Sendable (Bool) -> Void = { open in
+        return await withCheckedContinuation { (cont: CheckedContinuation<PortAnswer, Never>) in
+            let finish: @Sendable (PortAnswer) -> Void = { answer in
                 guard once.claim() else { return }
                 connection.stateUpdateHandler = nil
                 connection.cancel()
-                cont.resume(returning: open)
+                cont.resume(returning: answer)
             }
             connection.stateUpdateHandler = { state in
                 switch state {
-                case .ready: finish(true)
-                case .failed, .waiting, .cancelled: finish(false)   // refused, unreachable
+                case .ready: finish(.open)
+                case .failed(let e), .waiting(let e):                // refused, unreachable
+                    if case .posix(.ECONNREFUSED) = e { finish(.refused) } else { finish(.silent) }
+                case .cancelled: finish(.silent)
                 default: break
                 }
             }
             connection.start(queue: queue)
-            queue.asyncAfter(deadline: .now() + timeout) { finish(false) }
+            queue.asyncAfter(deadline: .now() + timeout) { finish(.silent) }
         }
     }
 }

@@ -156,10 +156,9 @@ import Testing
     /// The real server: a bad request is a 400 with its code, not a 500.
     @Test func test_bad_request_is_400_with_code() async throws {
         let port: UInt16 = 47_698
-        let bridge = BrowserBridge(port: port) { _, _ in throw BridgeActions.Failure("unknown_action", "unknown action x") }
-        #expect(bridge.start())
+        let bridge = BrowserBridge(port: port, fixed: true) { _, _ in throw BridgeActions.Failure("unknown_action", "unknown action x") }
+        #expect(await bridge.start() == nil)
         defer { bridge.stop() }
-        try await Task.sleep(for: .milliseconds(300))
         var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/v1/action")!)
         request.httpMethod = "POST"
         request.setValue("1", forHTTPHeaderField: "X-Fling")

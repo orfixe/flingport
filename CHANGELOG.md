@@ -75,6 +75,17 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - macOS, Wi-Fi for guests: a password with letters that are not Latin, a quote or a backslash is read as it is (it came back as hex digits); "Cancelled" is said on a Mac in any language (it was told by the English word in the answer).
 - macOS, Wi-Fi for guests: the panel stays open while macOS asks for the Mac's password and takes the keys back after it, so the code shows where it was asked for (the panel closed, and a code not looked at within two minutes was lost).
 - macOS, remote access: a TV ticked for the gateway keeps its tick when the router gives it another address (it is known by its network card and its Cast id); the gateway led nowhere until the TV was ticked again.
+- macOS, LG: text, volume, Enter, an app and "off" sent while the TV's connection is down connect to it and arrive in order (they waited for a connection nobody made, and all but the last were lost); only with a key the TV gave this Mac, so nothing is asked on its screen. "Off" after a reconnect first asks the TV whether it is on: it can wake a sleeping one. An "off" that never reached the TV (LG, Roku, Philips, Panasonic, Fire TV) no longer holds the next one back for 15 s.
+- macOS: the remote of an LG that already allowed this Mac, a Roku, a Philips or a Panasonic comes back by itself when the TV is on the network again (as Kodi's and DLNA's did).
+- macOS, Google TV / Android TV: the pairing is given up only when the TV refuses this Mac's certificate itself, as on Android and the PC, not when it resets the connection. A TV once marked as not paired is asked again quietly, once, when it answers after a restart of Flingport; if it still trusts the Mac, the pairing is back.
+- macOS: a key pressed on a Samsung, LG or Roku whose connection dropped brings it back instead of saying the remote isn't paired.
+- macOS: one lost packet no longer hides the pairing offer of an Android TV until Flingport is restarted.
+- macOS: no "TV is not responding" after the Mac slept or lost its own Wi-Fi, nor while the remote is connected; after waking the remote connects again.
+- macOS, the Mac's media keys: with no file queue, next and previous go to the TV's remote; a key the TV can't do now (mute without the remote) stays the Mac's. A shortcut that needs the remote says so when it isn't paired.
+- macOS: a big folder, or one on a network disk, is read without freezing Flingport.
+- macOS, the browser extension: when another program has port 47613 Flingport takes the next free one up to 47622, as on the PC, and Settings says "Listening" only when it listens.
+- macOS, Shortcuts: a key held while the shortcuts change no longer repeats for ever.
+- macOS, Tailscale: a TV that doesn't answer in time keeps its pairing; a removed TV no longer comes back after a restart.
 
 ## [0.13.4] - 2026-12-21
 

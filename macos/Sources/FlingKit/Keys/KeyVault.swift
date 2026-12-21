@@ -177,6 +177,7 @@ public final class KeyVault: @unchecked Sendable {
     // MARK: - the Android TV remote (through ATVCertificateStore)
 
     func pairedHosts() -> [String] { locked { book.pairedHosts } }
+    func hasDroppedMark(_ host: String) -> Bool { locked { book.hasDroppedMark(host) } }
     func importedRemote(_ host: String) -> (cert: Data, pkcs8: Data)? { locked { book.importedRemote(host) } }
     func setPaired(_ host: String, _ paired: Bool) { change { $0.setPaired(host, paired) } }
     func move(from old: String, to new: String) { change { $0.move(from: old, to: new) } }

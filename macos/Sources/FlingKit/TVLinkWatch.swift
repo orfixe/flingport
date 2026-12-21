@@ -19,7 +19,9 @@ public struct TVLinkWatch: Sendable {
     /// `online`: this check's result for `host` (nil: not checked / no TV chosen).
     public mutating func observe(host: String?, online: Bool?) -> Event? {
         if host != self.host { self.host = host; link = .unknown; fails = 0 }
-        guard host != nil, let online else { return nil }
+        guard host != nil else { return nil }
+        // not checked, or the check says nothing (the Mac slept): "two in a row" starts over
+        guard let online else { fails = 0; return nil }
         if online {
             fails = 0
             defer { link = .up }
