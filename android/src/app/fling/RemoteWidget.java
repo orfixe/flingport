@@ -135,7 +135,7 @@ public class RemoteWidget extends AppWidgetProvider {
                 new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
         v.setOnClickPendingIntent(R.id.w_name, open);
         v.setOnClickPendingIntent(R.id.w_dot, host == null ? open : PendingIntent.getBroadcast(c, 1,     // a tap on the dot: look now
-                new Intent(c, RemoteWidget.class).setAction(A_LOOK).putExtra("asked", true).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
+                new Intent(c, Keys.class).setAction(A_LOOK).putExtra("asked", true).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         boolean ours = Guard.genuine(c);                              // a repacked copy sends nothing, as in the app
         String[] says = {L.t("Питание"), L.t("Влево"), L.t("Вверх"), "OK", L.t("Вниз"), L.t("Вправо"), L.t("Назад"),
@@ -143,7 +143,7 @@ public class RemoteWidget extends AppWidgetProvider {
         for (int i = 0; i < KEYS.length; i++) {
             v.setContentDescription(KEYS[i][0], says[i]);
             v.setOnClickPendingIntent(KEYS[i][0], host == null || !ours ? open : PendingIntent.getBroadcast(c, 100 + KEYS[i][1],
-                    new Intent(c, RemoteWidget.class).setAction(A_KEY).putExtra("code", KEYS[i][1])
+                    new Intent(c, Keys.class).setAction(A_KEY).putExtra("code", KEYS[i][1])
                             .addFlags(Intent.FLAG_RECEIVER_FOREGROUND),      // a tap: delivered at once
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT));
         }
@@ -173,7 +173,7 @@ public class RemoteWidget extends AppWidgetProvider {
     }
 
     private static PendingIntent lookLater(Context c) {
-        return PendingIntent.getBroadcast(c, 2, new Intent(c, RemoteWidget.class).setAction(A_LOOK),
+        return PendingIntent.getBroadcast(c, 2, new Intent(c, Keys.class).setAction(A_LOOK),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
     }
 
@@ -205,9 +205,15 @@ public class RemoteWidget extends AppWidgetProvider {
 
     // ---------------------------------------------------------------- a key, a look
 
-    @Override public void onReceive(Context c, Intent i) {
+    /** The taps and the alarm. Not exported: a widget provider must be open to the launcher, and a key
+     *  for the TV must not be something any other app on the phone can send through it. */
+    public static class Keys extends android.content.BroadcastReceiver {
+        @Override public void onReceive(Context c, Intent i) { RemoteWidget.tapped(this, c, i); }
+    }
+
+    private static void tapped(android.content.BroadcastReceiver r, Context c, Intent i) {
         final String a = i.getAction();
-        if (!A_KEY.equals(a) && !A_LOOK.equals(a)) { super.onReceive(c, i); return; }
+        if (!A_KEY.equals(a) && !A_LOOK.equals(a)) return;
         final Context app = c.getApplicationContext();
         L.init(app);
         final String host = prefs(app).getString("host", null);
@@ -221,7 +227,7 @@ public class RemoteWidget extends AppWidgetProvider {
         }
         if (code == Atv.POWER && !Power.take(host, SystemClock.elapsedRealtime())) return;   // a double tap is one press
         Diag.log("widget", (A_KEY.equals(a) ? "tap, key " + code : "look") + " for " + host);
-        final PendingResult done = goAsync();                         // the network is never touched on the main thread
+        final android.content.BroadcastReceiver.PendingResult done = r.goAsync();                         // the network is never touched on the main thread
         new Thread(() -> {
             try {
                 if (A_KEY.equals(a)) press(app, host, code); else look(app, host);

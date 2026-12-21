@@ -160,6 +160,7 @@
         <receiver android:name=".SleepTimer" android:exported="false" />
 
         <!-- the home-screen remotes: one entry in the launcher's list each (RemoteWidget) -->
+        <receiver android:name=".RemoteWidget$Keys" android:exported="false" />   <!-- their taps: this app only -->
         <receiver
             android:name=".RemoteWidget"
             android:exported="true"
