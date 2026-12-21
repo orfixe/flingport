@@ -65,8 +65,8 @@ PHRASES = [
     ("Модуль в zip (*.zip)", "Module in a zip (*.zip)"), ("Папка модуля", "The module's folder"),
     ("Добавить виджет", "Add a widget"), ("Добавить", "Add"), ("Обновить виджет", "Update the widget"),
     ("Виджет не добавлен", "The widget was not added"),
-    ("Этому модулю нужна серверная часть MagicMirror (node_helper.js). Flingport её не запускает, поэтому модуль может не работать.",
-     "This module needs a MagicMirror server part (node_helper.js). Flingport does not run it, so the module may not work."),
+    ("Модуль может не работать: ему нужна серверная часть MagicMirror (node_helper.js), а во Flingport её нет.",
+     "The module may not work: it needs MagicMirror's server part (node_helper.js), which Flingport doesn't have."),
     ("Виджет сможет:", "The widget will be able to:"), ("Доступа к ТВ виджет не просит.", "The widget asks for no access to the TV."),
     ("Сайты, которые упоминает модуль. Отметьте, куда ему можно подключаться:",
      "Sites the module mentions. Tick the ones it may connect to:"),
@@ -1116,8 +1116,8 @@ class AddDialog(_Dialog):
                          "Обновить виджет" if old else "Добавить")
         import fling_settings as S
         if pkg.helper:
-            self.body.addWidget(F.label("Этому модулю нужна серверная часть MagicMirror (node_helper.js). Flingport её не "
-                                        "запускает, поэтому модуль может не работать.", 12, F.T.orange, wrap=True))
+            self.body.addWidget(F.label("Модуль может не работать: ему нужна серверная часть MagicMirror "
+                                        "(node_helper.js), а во Flingport её нет.", 12, F.T.orange, wrap=True))
         self.body.addWidget(S.section("Виджет сможет:" if pkg.permissions else "Доступа к ТВ виджет не просит."))
         self.perms = self.ticks([(p, True) for p in pkg.permissions], PERMISSION_TEXT)
         start = start or {}                           # a bundled module: what it needs is ticked already

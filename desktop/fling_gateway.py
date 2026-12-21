@@ -546,17 +546,15 @@ PHRASES = [
     ("Какие ТВ доступны через шлюз", "Which TVs the gateway serves"),
     ("На телефоне или ноутбуке добавьте ТВ по адресу ", "On the phone or laptop, add the TV by the address "),
     (" — это адрес этого компьютера в Tailscale.", " — that's this computer's Tailscale address."),
-    ("Tailscale на этом компьютере не подключён. Шлюз включится, когда Tailscale подключится.",
-     "Tailscale isn't connected on this computer; the gateway starts by itself once it is."),
+    ("Tailscale на компьютере не подключён. Подключите его — шлюз включится сам.",
+     "Tailscale isn't connected on this computer. Connect it and the gateway starts by itself."),
     ("Отметьте телевизоры ниже.", "Tick the TVs below."),
-    ("Телевизоров нет. Добавьте ТВ в окне «Телевизоры».",
-     "No TVs. Add one in the “TVs” window."),
+    ("ТВ нет. Добавьте его: «Выбрать ТВ» → «+».",
+     "No TVs. Add one: “Select TV” → “+”."),
     ("Разрешить в брандмауэре", "Allow in the firewall"),
     ("Брандмауэр Windows: правило есть", "Windows Firewall: the rule is in place"),
-    ("Брандмауэр Windows может не пускать устройства к шлюзу. Правило разрешит только порты ТВ и только "
-     "адреса Tailscale (100.64.0.0/10). Windows спросит разрешение администратора.",
-     "Windows Firewall may keep devices away from the gateway. The rule allows only the TV ports and only "
-     "Tailscale addresses (100.64.0.0/10). Windows will ask for administrator approval."),
+    ("Правило откроет только порты ТВ и только для адресов Tailscale (100.64.0.0/10). Нужны права администратора.",
+     "The rule opens only the TV ports, only for Tailscale addresses (100.64.0.0/10). Needs administrator rights."),
     ("Проверить", "Check"),
     ("Проверяю…", "Checking…"),
     ("ТВ отвечает через шлюз", "The TV answers through the gateway"),
@@ -713,7 +711,7 @@ def save(state):
 # ---------------------------------------------------------------- Settings → Remote access: modes + guide
 
 MODES = (
-    ("off", "Только дома", "Удалённого доступа нет: Flingport работает с ТВ в домашней сети."),
+    ("off", "Только дома", "Управлять ТВ можно только из домашней сети."),
     ("gateway", "Через этот компьютер",
      "Tailscale нужен только на этом компьютере и на телефоне. Компьютер должен быть включён."),
     ("direct", "Напрямую к ТВ",
@@ -725,33 +723,31 @@ PHRASES += [
     ("Только дома", "Home only"),
     ("Через этот компьютер", "Through this computer"),
     ("Напрямую к ТВ", "Directly to the TV"),
-    ("Удалённого доступа нет: Flingport работает с ТВ в домашней сети.",
-     "No remote access: Flingport works with the TV on the home network."),
+    ("Управлять ТВ можно только из домашней сети.",
+     "The TV can be controlled only from the home network."),
     ("Tailscale нужен только на этом компьютере и на телефоне. Компьютер должен быть включён.",
      "Tailscale is needed only on this computer and on the phone. The computer has to stay on."),
     ("Tailscale стоит на самом телевизоре, компьютер не нужен.",
      "Tailscale runs on the TV itself, no computer needed."),
     ("Подключение по шагам", "Step by step"),
     ("Сеть", "Network"),
-    ("Все три бесплатны для дома и ведут напрямую, когда это удаётся. Задержка велика — попробуйте другую.",
-     "All three are free at home and connect directly when they can. If the delay is high, try another one."),
+    ("Все три бесплатны для дома. Большая задержка — попробуйте другую.",
+     "All three are free at home. If the delay is high, try another one."),
     ("Компьютер в сети Tailscale", "This computer is on Tailscale"),
-    ("Создайте сеть на my.zerotier.com, добавьте в неё компьютер и телефон и разрешите оба (Auth).",
-     "Create a network at my.zerotier.com, join it from this computer and the phone, and authorize both (Auth)."),
-    ("Откройте NetBird и войдите. Тот же аккаунт понадобится на телефоне.",
-     "Open NetBird and sign in. The phone will need the same account."),
+    ("Создайте сеть на my.zerotier.com, добавьте компьютер и телефон и разрешите оба (Auth).",
+     "Create a network at my.zerotier.com, add this computer and the phone, and authorize both (Auth)."),
+    ("Откройте NetBird и войдите. На телефоне нужен тот же аккаунт.",
+     "Open NetBird and sign in. The phone needs the same account."),
     ("Установите там Tailscale, войдите в ту же сеть и добавьте ТВ в Flingport по адресу {ip}.",
      "Install Tailscale there, join the same network and add the TV in Flingport by the address {ip}."),
-    ("Брандмауэр Windows может не пускать устройства к шлюзу. Правило разрешит только порты ТВ и "
-     "только адреса сети Tailscale. Windows спросит разрешение администратора.",
-     "Windows Firewall may keep devices away from the gateway. The rule allows only the TV ports and only "
-     "addresses of the Tailscale network. Windows will ask for administrator approval."),
+    ("Правило откроет только порты ТВ и только для адресов сети Tailscale. Нужны права администратора.",
+     "The rule opens only the TV ports, only for addresses of the Tailscale network. Needs administrator rights."),
     ("Tailscale установлен на этом компьютере", "Tailscale is installed on this computer"),
     ("Tailscale не установлен. Установите его и войдите.",
      "Tailscale isn't installed. Install it and sign in."),
     ("Вход в Tailscale выполнен", "Signed in to Tailscale"),
-    ("Откройте Tailscale и войдите (Google, Microsoft, GitHub…). Тот же аккаунт понадобится на телефоне.",
-     "Open Tailscale and sign in (Google, Microsoft, GitHub…). The phone will need the same account."),
+    ("Откройте Tailscale и войдите. На телефоне нужен тот же аккаунт.",
+     "Open Tailscale and sign in. The phone needs the same account."),
     ("Открыть Tailscale", "Open Tailscale"),
     ("Аккаунт: ", "Account: "),
     ("ТВ для шлюза выбраны", "TVs for the gateway are chosen"),
@@ -767,13 +763,12 @@ PHRASES += [
     ("ТВ добавлен в Flingport", "The TV is added to Flingport"),
     ("Добавьте его в списке «Телевизоры в сети Tailscale» ниже.",
      "Add it in the “TVs on your tailnet” list below."),
-    ("Удалённый доступ выключен. Выберите режим выше и пройдите шаги.",
-     "Remote access is off. Pick a mode above and follow the steps."),
+    ("Выберите режим выше — здесь появятся шаги.",
+     "Pick a mode above and the steps appear here."),
     ("Не нужно на этой системе", "Not needed on this system"),
     ("Компьютер не засыпает, пока работает шлюз", "The computer stays awake while the gateway serves"),
-    ("На зарядке компьютер не уходит в сон, экран гаснет как обычно. Если закрыть крышку, компьютер уснёт.",
-     "On mains power the computer doesn't sleep; the screen turns off as usual. Closing the lid "
-     "puts it to sleep."),
+    ("Только на зарядке. Если закрыть крышку, компьютер уснёт.",
+     "On mains power only. Closing the lid still puts it to sleep."),
     ("От батареи компьютер может уснуть — подключите зарядку.",
      "On battery the computer may sleep; plug in the charger."),
     ("Выключено: когда компьютер уснёт, ТВ станет недоступен.",
@@ -787,8 +782,8 @@ PHRASES += [
     ("порт → адрес ТВ:порт и Enter, например 15555 → 192.0.2.21:5555",
      "port → TV address:port and Enter, e.g. 15555 → 192.0.2.21:5555"),
     ("Формат: 15555 → 192.0.2.21:5555", "Format: 15555 → 192.0.2.21:5555"),
-    ("Нет. Пригодится, например, для второго Android TV: 15555 → его адрес:5555.",
-     "None. Handy for a second Android TV, for example: 15555 → its address:5555."),
+    ("Нет. Пример для второго Android TV: 15555 → его адрес:5555.",
+     "None. Example for a second Android TV: 15555 → its address:5555."),
     ("Журнал подключений", "Connection log"),
     ("Скопировать состояние (JSON)", "Copy the state (JSON)"),
     ("Подключений пока не было.", "No connections yet."),
@@ -1017,7 +1012,7 @@ class _Advanced:
                 if it.widget():
                     it.widget().deleteLater()
             if not ex:
-                self.extra_lay.addWidget(S.note("Нет. Пригодится, например, для второго Android TV: 15555 → его адрес:5555."))
+                self.extra_lay.addWidget(S.note("Нет. Пример для второго Android TV: 15555 → его адрес:5555."))
             W, H = self._row_cls
             for e in ex:
                 r = W(); h = H(r); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(6)
@@ -1089,7 +1084,7 @@ def mode_section(win, v):
     v.addWidget(S.section("Подключение по шагам"))
     gbox, lay = S.card()
     lay.setSpacing(4)
-    off_note = S.note("Удалённый доступ выключен. Выберите режим выше и пройдите шаги.")
+    off_note = S.note("Выберите режим выше — здесь появятся шаги.")
     lay.addWidget(off_note)
     net_box = QWidget(); nl = QVBoxLayout(net_box); nl.setContentsMargins(0, 0, 0, 4); nl.setSpacing(4)
     nl.addWidget(F.label("Сеть", 12.5))
@@ -1097,7 +1092,7 @@ def mode_section(win, v):
     net_seg = F.Segmented([NETWORKS[k][0] for k in nets], -1, lambda i: pick_net(nets[i]), stretch=True,
                           follow=False, focus=True)
     nl.addWidget(net_seg)
-    nl.addWidget(S.note("Все три бесплатны для дома и ведут напрямую, когда это удаётся. Задержка велика — попробуйте другую."))
+    nl.addWidget(S.note("Все три бесплатны для дома. Большая задержка — попробуйте другую."))
     lay.addWidget(net_box)
     st_inst = _Step(lay, "Tailscale установлен на этом компьютере",
                     S.button("Скачать Tailscale", lambda: QDesktopServices.openUrl(QUrl(TS.DOWNLOAD)), primary=True))
@@ -1170,7 +1165,7 @@ def mode_section(win, v):
         tv_rows.clear()
         devs = [d for d in state.devices if not _is_tailnet_dev(d) and d.get("kind") != "miracast"]
         if not devs:
-            tv_lay.addWidget(S.note("Телевизоров нет. Добавьте ТВ в окне «Телевизоры»."))
+            tv_lay.addWidget(S.note("ТВ нет. Добавьте его: «Выбрать ТВ» → «+»."))
         chosen = set(state.gateway.tvs())
         for d in devs:
             row = QWidget(); h = QHBoxLayout(row); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(8)
@@ -1219,7 +1214,7 @@ def mode_section(win, v):
         login = (net or {}).get("login") or ""
         st_login.set(running if have_cli else False,
                      (_tr("Аккаунт: ") + login) if running and login else
-                     ("Откройте Tailscale и войдите (Google, Microsoft, GitHub…). Тот же аккаунт понадобится на телефоне."
+                     ("Откройте Tailscale и войдите. На телефоне нужен тот же аккаунт."
                       if have_cli and not running else ""),
                      show_btn=have_cli and not running)
         if mode == "gateway":
@@ -1227,8 +1222,9 @@ def mode_section(win, v):
             if not ours:
                 st_other.title.setText(say("Компьютер в сети Tailscale"))
                 st_other.set(bool(snap["host"]), snap["host"] or {
-                    "zerotier": "Создайте сеть на my.zerotier.com, добавьте в неё компьютер и телефон и разрешите оба (Auth).",
-                    "netbird": "Откройте NetBird и войдите. Тот же аккаунт понадобится на телефоне."}.get(cur, ""),
+                    "zerotier": "Создайте сеть на my.zerotier.com, добавьте компьютер и телефон и разрешите оба "
+                                "(Auth).",
+                    "netbird": "Откройте NetBird и войдите. На телефоне нужен тот же аккаунт."}.get(cur, ""),
                     show_btn=bool(cur) and not snap["host"])
             st_fw.title.setText(say("Брандмауэр пускает устройства Tailscale"))
             chosen = [ip for ip in state.gateway.tvs() if any(d["ip"] == ip for d in state.devices)]
@@ -1241,7 +1237,7 @@ def mode_section(win, v):
                 st_awake.w.hide()
             else:
                 st_awake.set(True if want else (None if why == "battery" else False), {
-                    "held": "На зарядке компьютер не уходит в сон, экран гаснет как обычно. Если закрыть крышку, компьютер уснёт.",
+                    "held": "Только на зарядке. Если закрыть крышку, компьютер уснёт.",
                     "battery": "От батареи компьютер может уснуть — подключите зарядку.",
                     "switched-off": "Выключено: когда компьютер уснёт, ТВ станет недоступен."}.get(why, ""),
                     show_btn=True)
@@ -1251,10 +1247,10 @@ def mode_section(win, v):
             else:
                 st_fw.set(bool(fw), "Брандмауэр Windows: правило есть" if fw else
                           "Порты или сеть шлюза поменялись — обновите правило." if fw is False and firewall_rule_exists() else
-                          "Брандмауэр Windows может не пускать устройства к шлюзу. Правило разрешит только порты ТВ и "
-                          "только адреса Tailscale (100.64.0.0/10). Windows спросит разрешение администратора." if ours else
-                          say("Брандмауэр Windows может не пускать устройства к шлюзу. Правило разрешит только порты ТВ и "
-                              "только адреса сети Tailscale. Windows спросит разрешение администратора."))
+                          "Правило откроет только порты ТВ и только для адресов Tailscale (100.64.0.0/10). Нужны "
+                          "права администратора." if ours else
+                          say("Правило откроет только порты ТВ и только для адресов сети Tailscale. Нужны права "
+                              "администратора."))
             host = snap["host"]
             ready = bool(host and any(r["ok"] for rows in snap["tvs"].values() for r in rows))
             t = info["test"]
@@ -1268,7 +1264,7 @@ def mode_section(win, v):
                                  "Установите там Tailscale, войдите в ту же сеть и добавьте ТВ в Flingport по адресу {ip}.")
                              .replace("{ip}", host))
             else:
-                st_phone.set(False, say("Tailscale на этом компьютере не подключён. Шлюз включится, когда Tailscale подключится.")
+                st_phone.set(False, say("Tailscale на компьютере не подключён. Подключите его — шлюз включится сам.")
                              if net or not ours else "")
         else:
             peers = [p for p in (net or {}).get("peers", []) if TS.tv_score(p.get("host", ""), p.get("os", "")) >= 1]
