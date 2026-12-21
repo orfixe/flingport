@@ -4080,7 +4080,7 @@ EN_PHRASES = [  # longest first is applied automatically
      "The TV did not respond. Make sure it is awake, then try again."),
     ("Телевизор не ответил.", "The TV didn't respond."),
     ("Уже отправляю…", "Already sending…"),
-    ("Уже отправляю…", "Already sending…"), ("Телевизор не найден", "No TV found"),
+    ("Уже отправляю…", "Already sending…"), ("Устройство не найдено", "No device found"),
     ("Устройство", "Device"), ("Это не веб-страница", "Not a web page"),
     ("catt не ответил вовремя и был остановлен. Попробуйте ещё раз.", "catt did not finish in time and was stopped. Try again."),
     ("catt не установлен", "catt is not installed"), ("Flingport нужен catt", "Flingport needs catt"),
@@ -4125,7 +4125,7 @@ EN_PHRASES += [   # rows that had no English text yet
     ("Не нужно", "Not needed"),
     ("Пульт уже работает — не предлагать. Связать можно позже: «Подключение…»",
      "The remote already works — don't offer this. You can pair later: “Connection…”"),
-    ("Отправить скопированную ссылку", "Cast copied link"), ("Ищу ТВ…", "Looking for TVs…"), ("Телевизор", "TV"), ("ТВ…", "TV…"),
+    ("Отправить скопированную ссылку", "Cast copied link"), ("Ищу устройства…", "Looking for devices…"), ("Телевизор", "TV"), ("ТВ…", "TV…"),
     ("Пульт", "Remote"),
 ]
 EN_PHRASES += [   # Connect TV window, TV menu, screenshots
@@ -4440,7 +4440,7 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("Всё подключено", "All connected"), ("Готово {0} из {1}", "{0} of {1} done"),
     ("1. Телевизор в сети", "1. TV on the network"), ("2. Пульт", "2. Remote"),
     ("3. ADB: что играет, снимки, команды", "3. ADB: what's playing, screenshots, commands"),
-    ("Ищу телевизоры в сети… (до 10 с)", "Looking for TVs on the network… (up to 10 s)"),
+    ("Ищу устройства в сети… (до 10 с)", "Looking for devices on the network… (up to 10 s)"),
     ("Открыть список…", "Open the list…"), ("Найти и выбрать…", "Find and choose…"),
     ("Не находится — добавьте ТВ по IP в том же окне: Настройки → Сеть на ТВ.",
      "Not found — add the TV by IP in the same window: Settings → Network on the TV."),
@@ -11156,7 +11156,7 @@ class Panel(QWidget):
         self.dev_name.setToolTip(tip); self.dot.setToolTip(tip)
         dup = bool(s.device) and sum(1 for x in s.devices if x["name"] == s.device["name"]) > 1
         self.dev_name.setText((TA.clean_name(s.device["name"]) + (f" ({s.device['ip']})" if dup else "")) if s.device
-                              else ("Ищу ТВ…" if s.scanning else "Телевизор не найден"))
+                              else ("Ищу устройства…" if s.scanning else "Устройство не найдено"))
         alt = s.suggest
         if alt and s.device:
             self.suggest_btn.setText(tr("«{a}» не в сети — переключиться на «{b}»")
@@ -12595,7 +12595,7 @@ class SetupWindow(QWidget):
         # while it searches, add by address, Tailscale TVs); this step only opens it.
         s = self.state
         if s.scanning:
-            return dict(st="run", info="Ищу телевизоры в сети… (до 10 с)",
+            return dict(st="run", info="Ищу устройства в сети… (до 10 с)",
                         extras=(("Открыть список…", self._picker, "tv"),))
         if s.device:
             d, n = s.device, len(s.devices)

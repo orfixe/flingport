@@ -147,7 +147,7 @@ final class DevicePicker {
         this.a = a; this.ui = ui; this.anchor = anchor; this.host = host;
         dlg = new Dialog(a, android.R.style.Theme_DeviceDefault_NoActionBar);
         dlg.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        dlg.setTitle(L.t("Телевизоры"));                           // TalkBack says it on opening
+        dlg.setTitle(L.t("Устройства"));                           // TalkBack says it on opening
         dlg.setContentView(build());
         Window w = dlg.getWindow();
         if (w != null) {
@@ -246,14 +246,14 @@ final class DevicePicker {
 
         LinearLayout head = ui.row();
         head.setPadding(ui.dp(12), 0, 0, 0);
-        TextView title = ui.new Fit(L.t("Телевизоры"), 17, ui.fg, true, 1);
+        TextView title = ui.new Fit(L.t("Устройства"), 17, ui.fg, true, 1);
         if (Build.VERSION.SDK_INT >= 28) title.setAccessibilityHeading(true);
         head.addView(title, Ui.lpW(1));
         spin = new Spin(a);
         head.addView(spin, ui.margins(Ui.lp(ui.dp(18), ui.dp(18)), 8, 0, 4, 0));
         plus = ui.key("plus", null, 48, false, v -> toggleAdd());
         plus.setBackground(ui.rippleOval(0));
-        plus.setContentDescription(L.t("Добавить телевизор"));
+        plus.setContentDescription(L.t("Добавить устройство"));
         head.addView(plus);
         pop.addView(head, Ui.lp(-1, -2));
 
@@ -301,7 +301,7 @@ final class DevicePicker {
         LinearLayout r = ui.row();
         r.setPadding(ui.dp(8), ui.dp(6), ui.dp(8), 0);
         addField = ui.field(L.t("IP-адрес ТВ"), false);
-        addField.setContentDescription(L.t("Адрес телевизора"));
+        addField.setContentDescription(L.t("Адрес устройства"));
         addField.setMinHeight(ui.dp(48));
         addField.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
         addField.setImeOptions(EditorInfo.IME_ACTION_DONE);
@@ -344,7 +344,7 @@ final class DevicePicker {
     private void toggleAdd() {
         adding = !adding;
         plus.setRotation(adding ? 45 : 0);                         // "+" becomes "×"
-        plus.setContentDescription(L.t(adding ? "Назад к списку" : "Добавить телевизор"));
+        plus.setContentDescription(L.t(adding ? "Назад к списку" : "Добавить устройство"));
         if (!checking) said = null;
         if (adding) {
             if (!finder.searching()) search(); else finder.sweep(Lan.ipv4());
@@ -524,11 +524,11 @@ final class DevicePicker {
 
     private static String state(int state, boolean nothing) {
         switch (state) {
-            case TvFinder.SEARCHING: return L.t("Ищу телевизоры…");
+            case TvFinder.SEARCHING: return L.t("Ищу устройства…");
             case TvFinder.FOUND: return "";
             case TvFinder.NO_WIFI: return L.t("Телефон не подключён к Wi‑Fi.");
             case TvFinder.BLOCKED: return L.t(MainActivity.VPN_BLOCKS);
-            default: return L.t(nothing ? "Телевизоры не найдены" : "ТВ из списка не отвечают: выключены или спят.");
+            default: return L.t(nothing ? "Устройства не найдены" : "Устройства из списка не отвечают: выключены или спят.");
         }
     }
 

@@ -22,13 +22,13 @@ from PyQt6.QtWidgets import (QAbstractButton, QFrame, QHBoxLayout, QLabel, QLine
 F = None          # fling_app, set by it before the first window
 
 PHRASES = [
-    ("Flingport — телевизоры", "Flingport — TVs"),
-    ("Телевизоры", "TVs"),
+    ("Flingport — устройства", "Flingport — devices"),
+    ("Устройства", "Devices"),
     ("Искать снова", "Search again"),
-    ("Ищу телевизоры…", "Looking for TVs…"),
+    ("Ищу устройства…", "Looking for devices…"),
     ("Ищу ещё…", "Still looking…"),
     ("Ищу экраны Miracast…", "Looking for Miracast displays…"),
-    ("Телевизоры не найдены", "No TVs found"),
+    ("Устройства не найдены", "No devices found"),
     ("Нет сети. Подключите компьютер к Wi‑Fi или кабелем к роутеру.",
      "No network. Connect the computer to Wi‑Fi or to the router by cable."),
     ("VPN не пускает в домашнюю сеть. Разрешите в нём доступ к локальной сети.",
@@ -43,7 +43,7 @@ PHRASES = [
     ("не в сети", "offline"),
     ("нет связи", "no connection"),
     ("Убрать из списка", "Remove from the list"),
-    ("Добавить телевизор", "Add a TV"),
+    ("Добавить устройство", "Add a device"),
     ("Назад к списку", "Back to the list"),
     ("Добавить", "Add"),
     ("IP-адрес ТВ", "The TV's IP address"),
@@ -53,7 +53,7 @@ PHRASES = [
 ]
 
 # why a search found nothing (State.search_note)
-SAID = {"none": "Телевизоры не найдены",
+SAID = {"none": "Устройства не найдены",
         "offline": "Нет сети. Подключите компьютер к Wi‑Fi или кабелем к роутеру.",
         "vpn": "VPN не пускает в домашнюю сеть. Разрешите в нём доступ к локальной сети."}
 STEPS = ("1. Включите телевизор.", "2. Подключите его к той же сети, что и компьютер.",
@@ -269,7 +269,7 @@ class DevicePicker(QWidget):
         T = F.T
         self.state = state
         self.setAttribute(Qt.WidgetAttribute.WA_NoMouseReplay)     # the click that closes it does nothing else
-        self.setWindowTitle(F.tr("Flingport — телевизоры"))
+        self.setWindowTitle(F.tr("Flingport — устройства"))
         self.round = F.P.translucent_ok(state.conf)
         if self.round:
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
@@ -294,11 +294,11 @@ class DevicePicker(QWidget):
         head = QHBoxLayout()
         head.setContentsMargins(10, 0, 2, 0)
         head.setSpacing(8)
-        head.addWidget(F.label("Телевизоры", 14, weight=QFont.Weight.DemiBold), 1)
+        head.addWidget(F.label("Устройства", 14, weight=QFont.Weight.DemiBold), 1)
         self.spin = Spinner(14)
         self.spin.hide()
         head.addWidget(self.spin)
-        self.plus = F.IconBtn(F.R.icon("plus", F.ICON_PX, T.accent), "Добавить телевизор",
+        self.plus = F.IconBtn(F.R.icon("plus", F.ICON_PX, T.accent), "Добавить устройство",
                               lambda: self.show_add(self.add_box.isHidden()), focus=True)
         head.addWidget(self.plus)
         v.addLayout(head)
@@ -427,7 +427,7 @@ class DevicePicker(QWidget):
             self.tailnet.refresh()
             self.ip.setFocus()
         self.plus.set_icon("close" if on else F.R.icon("plus", F.ICON_PX, F.T.accent))
-        self.plus.setToolTip(F.tr("Назад к списку" if on else "Добавить телевизор"))
+        self.plus.setToolTip(F.tr("Назад к списку" if on else "Добавить устройство"))
         self.sync()
         if self.isVisible():
             self.state.changed.emit()           # the panel gives the keyboard to the field, or takes it back
@@ -501,7 +501,7 @@ class DevicePicker(QWidget):
             return F.tr("Проверяю {ip}…").replace("{ip}", self._added_ip), T.fg_a(0.7)
         if s.scanning:
             return ("Ищу экраны Miracast…" if not s.net_scanning else "Ищу ещё…" if s.devices
-                    else "Ищу телевизоры…"), T.fg_a(0.7)
+                    else "Ищу устройства…"), T.fg_a(0.7)
         if s.search_note in ("offline", "vpn"):
             return SAID[s.search_note], T.orange
         return (SAID["none"] if s.search_note and not s.devices else ""), T.fg_a(0.7)
