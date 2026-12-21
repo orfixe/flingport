@@ -32,8 +32,8 @@ FILE_ERRORS = {
 
 PHRASES = [
     ("Ключи ТВ не открываются — исправить…", "TV keys can't be opened — fix…"),
-    ("Ключи ТВ не открываются: сначала откройте «Настройки → Ключи».",
-     "TV keys can't be opened: go to “Settings → Keys” first."),
+    ("Ключи ТВ не открываются. Откройте «Настройки → Ключи».",
+     "The TV keys can't be opened. Open “Settings → Keys”."),
     ("Ключи ТВ не открываются", "TV keys can't be opened"),
     ("Windows не отдаёт ключи ТВ: их зашифровал другой пользователь или другая установка Windows. "
      "Файл с ключами не тронут.",
@@ -58,35 +58,29 @@ PHRASES = [
     ("Пусто. Свяжите ТВ — ключ появится.", "Empty. Pair a TV and its key appears."),
     ("Забыть…", "Forget…"), ("Телевизор без имени", "Unnamed TV"),
     ("Забыть этот телевизор?", "Forget this TV?"),
-    ("Чтобы снова управлять им, нужно будет связать Flingport с ТВ заново.",
-     "To control it again, Flingport has to be paired with the TV anew."),
+    ("Чтобы снова управлять им, придётся связать пульт заново.",
+     "To control it again you'll have to pair the remote again."),
     ("Ключи ADB", "ADB keys"), ("Сохранено ключей: ", "Keys kept: "),
-    ("Flingport держит свои копии и запускает свой сервер adb, не трогая общий. Ключ ~/.android/adbkey, общий "
-     "для всех программ с adb, остаётся на месте.",
-     "Flingport keeps its own copies and runs its own adb server without touching the shared one. "
-     "~/.android/adbkey, the key all programs with adb share, stays where it is."),
-    ("Эта версия adb слишком старая для своего сервера Flingport: работает общий, и ключи из файла он не видит. "
-     "Обновите adb в «Инструментах».",
-     "This adb is too old for a server of Flingport's own: the shared one works, and it doesn't see keys "
-     "from a file. Update adb in “Tools”."),
+    ("У Flingport свои ключи и свой сервер adb. Общий ключ ~/.android/adbkey не меняется.",
+     "Flingport has its own keys and its own adb server. The shared key ~/.android/adbkey isn't changed."),
+    ("Эта версия adb слишком старая и не видит ключи из файла. Обновите adb в «Инструментах».",
+     "This adb version is too old to see keys from a file. Update adb in “Tools”."),
     ("Инструменты…", "Tools…"), ("Забыть копии…", "Forget the copies…"),
     ("Забыть ключи ADB, которые хранит Flingport?", "Forget the ADB keys Flingport keeps?"),
-    ("Телевизоры, которые разрешили только их, снова спросят «Разрешить отладку?». Общий ключ этого компьютера "
-     "остаётся. Чтобы его отозвать, на ТВ: Для разработчиков → «Отозвать доступ для отладки».",
-     "TVs that allowed only those ask “Allow debugging?” again. This computer's shared key stays. To revoke "
-     "it, on the TV: Developer options → “Revoke debugging authorisations”."),
+    ("ТВ, которые разрешили только их, снова спросят «Разрешить отладку?». Общий ключ компьютера останется. "
+     "Отозвать его — на ТВ: Для разработчиков → «Отозвать доступ для отладки».",
+     "TVs that allowed only these keys will ask “Allow debugging?” again. The computer's shared key stays. To "
+     "revoke it, on the TV: Developer options → “Revoke debugging authorizations”."),
     ("Перенос на другой компьютер или телефон", "Moving to another computer or phone"),
-    ("Файл под паролем: ключи телевизоров и ADB. Кто знает пароль, тот войдёт на ваши телевизоры и на все "
-     "устройства, где разрешена отладка с этого компьютера.",
-     "A file under a passphrase: the TVs' keys and the ADB keys. Whoever knows the passphrase gets into your TVs "
-     "and every device that allowed debugging from this computer."),
+    ("Ключи ТВ и ADB в файле под паролем. Файл и пароль дают доступ к вашим ТВ и всем устройствам, где разрешена "
+     "отладка с этого компьютера.",
+     "TV and ADB keys in a password-protected file. The file and password give access to your TVs and every device "
+     "that allows debugging from this computer."),
     ("Экспорт…", "Export…"), ("Импорт…", "Import…"), ("Попробовать снова", "Try again"),
     ("Начать заново…", "Start over…"),
     ("Начать с пустого списка ключей?", "Start with an empty key list?"),
-    ("Старый файл останется рядом под другим именем. Телевизоры нужно будет связать заново или взять ключи "
-     "из файла экспорта.",
-     "The old file stays beside it under another name. The TVs have to be paired anew, or the keys taken from "
-     "an exported file."),
+    ("Старый файл останется под другим именем. ТВ придётся связать заново или импортировать ключи из файла.",
+     "The old file stays under another name. You'll have to pair the TVs again or import keys from a file."),
     ("Пароль для файла", "Passphrase for the file"), ("Пароль файла", "The file's passphrase"),
     ("Пароль, не меньше 8 символов", "Passphrase, at least 8 characters"), ("Ещё раз", "Once more"),
     ("Восстановить забытый пароль нельзя.", "A forgotten passphrase can't be recovered."),
@@ -223,8 +217,8 @@ class KeysPage:
         # export / import
         box, lay = S.card()
         lay.addWidget(F.label("Перенос на другой компьютер или телефон", 12.5, weight=QFont.Weight.DemiBold))
-        lay.addWidget(S.note("Файл под паролем: ключи телевизоров и ADB. Кто знает пароль, тот войдёт на ваши "
-                             "телевизоры и на все устройства, где разрешена отладка с этого компьютера."))
+        lay.addWidget(S.note("Ключи ТВ и ADB в файле под паролем. Файл и пароль дают доступ к вашим ТВ и всем "
+                             "устройствам, где разрешена отладка с этого компьютера."))
         row = QHBoxLayout()
         row.setSpacing(8)
         self.exp = S.button("Экспорт…", self.export)
@@ -258,10 +252,8 @@ class KeysPage:
         old = bool(KV.ADB) and P.adb_available() and not KV.own_server_possible(F._ADB)
         self.adb_n.setText(F.tr("Сохранено ключей: ") + str(n))
         self.adb_note.setText(
-            "Эта версия adb слишком старая для своего сервера Flingport: работает общий, и ключи из файла он не "
-            "видит. Обновите adb в «Инструментах»." if old else
-            "Flingport держит свои копии и запускает свой сервер adb, не трогая общий. Ключ ~/.android/adbkey, "
-            "общий для всех программ с adb, остаётся на месте.")
+            "Эта версия adb слишком старая и не видит ключи из файла. Обновите adb в «Инструментах»." if old else
+            "У Flingport свои ключи и свой сервер adb. Общий ключ ~/.android/adbkey не меняется.")
         self.adb_tools.setVisible(old)
         self.adb_forget.setVisible(n > 0)
         self.exp.setEnabled(not vault.error and bool(vault.tvs or n))
@@ -299,7 +291,7 @@ class KeysPage:
 
     def _forget(self, rec):
         if not self._ask("Забыть этот телевизор?",
-                         "Чтобы снова управлять им, нужно будет связать Flingport с ТВ заново.", "Забыть"):
+                         "Чтобы снова управлять им, придётся связать пульт заново.", "Забыть"):
             return
         KV.forget_old(self.F.DATA, self.state.conf, rec)          # before the record is emptied
         KV.VAULT.forget(rec)
@@ -308,9 +300,8 @@ class KeysPage:
 
     def _forget_adb(self):
         if self._ask("Забыть ключи ADB, которые хранит Flingport?",
-                     "Телевизоры, которые разрешили только их, снова спросят «Разрешить отладку?». Общий ключ этого "
-                     "компьютера остаётся. Чтобы его отозвать, на ТВ: Для разработчиков → «Отозвать доступ для "
-                     "отладки».", "Забыть"):
+                     "ТВ, которые разрешили только их, снова спросят «Разрешить отладку?». Общий ключ компьютера "
+                     "останется. Отозвать его — на ТВ: Для разработчиков → «Отозвать доступ для отладки».", "Забыть"):
             KV.ADB.forget()
             _restart_sessions(self.F, self.state, adb=True)
             self.refresh()
@@ -324,8 +315,8 @@ class KeysPage:
 
     def _start_over(self) -> bool:
         if not self._ask("Начать с пустого списка ключей?",
-                         "Старый файл останется рядом под другим именем. Телевизоры нужно будет связать заново или "
-                         "взять ключи из файла экспорта.", "Начать заново"):
+                         "Старый файл останется под другим именем. ТВ придётся связать заново или импортировать "
+                         "ключи из файла.", "Начать заново"):
             return False
         try:
             KV.VAULT.start_over()

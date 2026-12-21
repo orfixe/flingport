@@ -352,7 +352,7 @@ def catt_run(args: list[str], timeout: float = 25) -> str:
             raise CattError(l[6:].strip())
     diag = [l for l in lines if not l.startswith("Title:")]
     if any("RequestTimeout" in l or "timed out" in l for l in diag):
-        raise CattError("Телевизор не ответил. Убедитесь, что он включён, и попробуйте снова.")
+        raise CattError("ТВ не ответил. Включите его и попробуйте ещё раз.")
     if r.returncode != 0:
         el = [l for l in err.splitlines() if l.strip()]
         raise CattError(el[-1] if el else f"catt завершился с ошибкой ({r.returncode})")
@@ -566,7 +566,7 @@ class CastLink:
         from pychromecast.discovery import get_device_info
         dev = get_device_info(ip, timeout=8)         # 4 s by HTTPS, 4 s by HTTP
         if not dev:
-            raise CattError("Телевизор не ответил. Убедитесь, что он включён, и попробуйте снова.")
+            raise CattError("ТВ не ответил. Включите его и попробуйте ещё раз.")
         # tries=None: pychromecast keeps reconnecting by itself when the TV sleeps / wakes
         cc = pychromecast.get_chromecast_from_host((ip, 8009, dev.uuid, dev.model_name, dev.friendly_name),
                                                    tries=None, retry_wait=5, timeout=6)
@@ -576,7 +576,7 @@ class CastLink:
                 cc.disconnect(timeout=1)
             except Exception:
                 pass
-            raise CattError("Телевизор не ответил. Убедитесь, что он включён, и попробуйте снова.")
+            raise CattError("ТВ не ответил. Включите его и попробуйте ещё раз.")
         print("cast link:", ip, dev.friendly_name, flush=True)
         return cc
 
@@ -884,7 +884,7 @@ class ATV(QObject):
             def emit(self, rec):
                 if str(rec.msg).startswith("Received an error from the device") \
                         and "app_link" in str(rec.args[0] if rec.args else ""):
-                    atv.error.emit("ТВ не открывает это приложение через пульт. С ADB оно откроется: «Подключение…».")
+                    atv.error.emit("Приложение не открылось. Подключите ADB: «Подключение…» → шаг 3.")
         logging.getLogger("androidtvremote2").addHandler(Refusals(logging.ERROR))
 
     def _left(self, host) -> bool:
@@ -1037,13 +1037,13 @@ class ATV(QObject):
         n = type(e).__name__
         print(f"remote: {n}: {e}", flush=True)       # the details go to the log, not to the user
         if n == "InvalidAuth":
-            return ("ТВ забыл этот компьютер (после сброса или обновления ТВ). Нажмите «Связать» и введите код с экрана ТВ.")
+            return ("ТВ забыл этот компьютер. Нажмите «Связать» и введите код с экрана ТВ.")
         if n == "CannotConnect":
-            return "Пульт не отвечает: телевизор выключен или в другой сети. Flingport подключится сам, когда ТВ появится."
+            return "Пульт не отвечает: ТВ выключен или в другой сети. Flingport подключится сам."
         if n == "ConnectionClosed":
-            return "Связь с пультом ТВ прервалась. Flingport подключится заново сам."
+            return "Связь с ТВ прервалась. Flingport переподключится сам."
         if isinstance(e, (asyncio.TimeoutError, TimeoutError)):
-            return "Телевизор не ответил вовремя. Попробуйте ещё раз."
+            return "ТВ не ответил. Попробуйте ещё раз."
         if n == "VoiceSessionInProgress":
             return "Голосовой поиск уже идёт."
         return str(e) or n
@@ -1053,7 +1053,7 @@ class ATV(QObject):
             self._tell("pairing", host, "starting", "")
             self._give_up()                        # a connect in progress or retrying ends now
             if KV.VAULT.error:                     # no new identity over keys that can't be read right now
-                self._tell("pairing", host, "failed", "Ключи ТВ не открываются: сначала откройте «Настройки → Ключи».")
+                self._tell("pairing", host, "failed", "Ключи ТВ не открываются. Откройте «Настройки → Ключи».")
                 return
             r = None
             try:
@@ -1092,7 +1092,7 @@ class ATV(QObject):
                 pass                               # closed meanwhile (quit, update): paired all the same
             except Exception as e:
                 if type(e).__name__ == "InvalidAuth":
-                    self._tell("pairing", host, "failed", "Код не совпадает — посмотрите на экран ТВ ещё раз.")
+                    self._tell("pairing", host, "failed", "Код не подошёл. Проверьте его на экране ТВ.")
                 else:
                     self._tell("pairing", host, "failed", self.message(e))
         asyncio.run_coroutine_threadsafe(run(), self.loop)
@@ -1261,7 +1261,7 @@ class ATV(QObject):
             fn(self.remote)
         return self._go(run(), host)
 
-    RECONNECTING = "Пульт ТВ переподключается — нажмите ещё раз через несколько секунд."
+    RECONNECTING = "Пульт переподключается. Нажмите ещё раз через пару секунд."
 
     def key(self, host, code):
         self._send(host, lambda r: r.send_key_command(code), stale=self.STALE_PRESS)
@@ -2215,17 +2215,17 @@ class State(QObject):
         only saves it: `show=False`)."""
         ip = self.ip
         if not ip:
-            self._set(last_error="Телевизор не выбран — нажмите «Выбрать» внизу панели.")
+            self._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
             return
         def work():
             if not P.adb_available():
-                return {"error": "Снимок экрана: ADB не установлен — откройте «Подключение…» и скачайте platform-tools."}
+                return {"error": "Снимок экрана: ADB не установлен. «Подключение…» → «Установить ADB»."}
             st = adb_state(ip, force=True)           # user asked for a shot — one connect is ok
             if st != "device":
                 return {"error": {"unauthorized": "Снимок экрана: подтвердите на ТВ «Разрешить отладку».",
-                                  "closed": "Снимок экрана работает через ADB — включите его: «Подключение…» → ADB.",
-                                  "missing": "Снимок экрана: ADB не установлен — откройте «Подключение…» и скачайте platform-tools."}
-                        .get(st, "Снимок экрана: ADB не подключён — откройте «Подключение…».")}
+                                  "closed": "Для снимка экрана нужен ADB: «Подключение…» → шаг 3.",
+                                  "missing": "Снимок экрана: ADB не установлен. «Подключение…» → «Установить ADB»."}
+                        .get(st, "Снимок экрана: ADB не подключён. «Подключение…» → шаг 3.")}
             r = P.run([_ADB, "-s", _adb_serial(ip), "exec-out", "screencap", "-p"],
                                capture_output=True, timeout=20)
             if r.returncode != 0 or not r.stdout.startswith(b"\x89PNG"):
@@ -2250,8 +2250,7 @@ class State(QObject):
             if show:
                 P.open_path(r["path"])
             if r["black"]:
-                self._say_for(ip, "Снимок чёрный: видео защищено от снимков (DRM у YouTube/Netflix). "
-                                  "Меню и главный экран ТВ снимаются нормально.", toast=True)
+                self._say_for(ip, "Снимок чёрный: видео защищено от записи. Меню ТВ снимаются нормально.", toast=True)
             else:
                 notify_send(f"Снимок экрана ТВ: {r['path']}")
                 self._say_for(ip, None)
@@ -2283,7 +2282,7 @@ class State(QObject):
         """Copy a file to the TV's Download folder (ADB), in its own thread; then() after success."""
         ip, name = self.ip, os.path.basename(path)
         if not ip:
-            self._set(last_error="Телевизор не выбран — нажмите «Выбрать» внизу панели.")
+            self._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
             return
         try:
             if os.path.getsize(path) > SEND_MAX:
@@ -2331,18 +2330,18 @@ class State(QObject):
         if not paths:
             return
         if not ip:
-            self._set(last_error="Телевизор не выбран — нажмите «Выбрать» внизу панели.")
+            self._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
             return
         name = os.path.basename(paths[0])
 
         def work():
             if not P.adb_available():
-                return {"error": "Установка APK: ADB не установлен — откройте «Подключение…» и скачайте platform-tools."}
+                return {"error": "Установка APK: ADB не установлен. «Подключение…» → «Установить ADB»."}
             st = adb_state(ip, force=True)
             if st != "device":
                 return {"error": {"unauthorized": "Установка APK: подтвердите на ТВ «Разрешить отладку».",
-                                  "closed": "Установка APK работает через ADB — включите его: «Подключение…» → ADB."}
-                        .get(st, "Установка APK: ADB не подключён — откройте «Подключение…».")}
+                                  "closed": "Для установки APK нужен ADB: «Подключение…» → шаг 3."}
+                        .get(st, "Установка APK: ADB не подключён. «Подключение…» → шаг 3.")}
             cmd = ["install-multiple", "-r"] if len(paths) > 1 else ["install", "-r"]
             try:
                 r = adb_cmd(ip, cmd + paths, timeout=600)
@@ -2468,7 +2467,7 @@ class State(QObject):
         """Everyday ADB actions once the TV is authorised."""
         ip = self.ip
         if not ip:
-            self._set(last_error="Телевизор не выбран — нажмите «Выбрать» внизу панели.")
+            self._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
             return
         serial = _adb_serial(ip)
 
@@ -3223,13 +3222,12 @@ class State(QObject):
             if via:
                 return TS.probe_tv(ip, name, via)
             if ip in SV.NT.local_ipv4():               # a host-name lookup: may take seconds, never on the UI thread
-                raise RuntimeError("Это адрес самого компьютера, а не телевизора. IP телевизора — на ТВ: Настройки → Сеть.")
+                raise RuntimeError("Это адрес компьютера. Адрес ТВ — на нём самом: Настройки → Сеть.")
             # a VPN in TUN mode accepts every connection itself: without the TV's own answer to the
             # home network's question, every check below said "yes", and a Chromecast named by its
             # address was added where there was nothing
-            vpn = RuntimeError(f"По адресу {ip} ТВ не ответил, а связь с домашней сетью идёт через VPN "
-                               f"(режим TUN). Отключите TUN или добавьте домашнюю сеть в исключения VPN "
-                               f"и попробуйте снова.")
+            vpn = RuntimeError(f"По адресу {ip} ТВ не ответил: связь идёт через VPN (режим TUN). "
+                               f"Отключите TUN или добавьте домашнюю сеть в исключения VPN.")
             tun = SV.NT.tunnelled(ip) and not SV.NT.arp_nudge(ip)
             if tun and P.IS_WIN:
                 raise vpn
@@ -3254,8 +3252,8 @@ class State(QObject):
                 return dict(own, manual=True)
             if not asks.first(*ports):
                 raise vpn if tun else RuntimeError(
-                    f"По адресу {ip} не ответил ни один ТВ. Проверьте, что телевизор включён "
-                    f"и подключён к той же сети, что и компьютер.")
+                    f"По адресу {ip} ТВ не ответил. Он должен быть включён "
+                    f"и в одной сети с компьютером.")
             if asks.first("faked") and not asks.first("talks"):
                 raise vpn
             tv_name = asks.first("name") or ip
@@ -3312,7 +3310,7 @@ class State(QObject):
     def _catt(self, args, timeout=25, after=None):
         ip = self.ip
         if not ip:
-            self._set(last_error="Телевизор не выбран — нажмите «Выбрать» внизу панели.")
+            self._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
             return
         def done(r, e):
             if ip != self.ip:                         # another TV chosen meanwhile: nothing about this one
@@ -3344,7 +3342,7 @@ class State(QObject):
             self._set(last_error="Уже отправляю…")
             return
         if not self.ip:
-            self._set(last_error="Телевизор не выбран — нажмите «Выбрать» внизу панели.")
+            self._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
             return
         if TS.cast_blocked(self.device):              # a tailnet TV whose Cast port doesn't answer
             self._set(last_error=TS.cast_blocked(self.device))
@@ -3458,8 +3456,7 @@ class State(QObject):
         want = "pause" if self.is_playing else "play"
         def check():
             if self.status.get("state") == before and self.cast_stuck:
-                self._set(last_error="Телевизор игнорирует паузу по Chromecast (так ведёт себя YouTube на ТВ). "
-                                     "Нажмите «Связать» ниже — тогда пауза пойдёт как кнопка пульта.")
+                self._set(last_error="ТВ не ставит паузу через Chromecast. Нажмите «Связать»: пауза пойдёт с пульта.")
         self._catt([want], after=lambda: QTimer.singleShot(1500, check))
 
     def seek(self, s):
@@ -3682,7 +3679,7 @@ class State(QObject):
             self.atv.key(self.ip, code)
         elif self.ip:
             # not paired and no other way to the TV: say once what to do
-            msg = "Пульт не связан с телевизором. Нажмите «Связать» и введите код с экрана ТВ."
+            msg = "Пульт не связан. Нажмите «Связать» и введите код с экрана ТВ."
             if self.last_error != msg:
                 self._set(last_error=msg)
 
@@ -3754,7 +3751,7 @@ class State(QObject):
         elif self.ip:
             self.atv.launch(self.ip, link)
 
-    _ATV_DOWN = ("ТВ забыл этот компьютер", "Пульт не отвечает", "Связь с пультом ТВ прервалась")
+    _ATV_DOWN = ("ТВ забыл этот компьютер", "Пульт не отвечает", "Связь с ТВ прервалась")
 
     def _on_atv_error(self, m):
         # The remote session is down (the TV forgot this PC, its remote service doesn't answer)
@@ -3830,8 +3827,8 @@ class State(QObject):
         Latin letters, digits and signs. Any other text needs the paired remote."""
         ip = self.ip
         if any(ord(ch) > 126 for ch in s):
-            self._set(last_error="По ADB можно печатать только латиницу и цифры. Свяжите Flingport с телевизором — "
-                                 "тогда печатается любой текст.")
+            self._set(last_error="По ADB печатаются только латиница и цифры. Свяжите пульт, чтобы вводить любой "
+                                 "текст.")
             return
         # `adb shell` joins its arguments into one line for the TV's sh: quote it; a space is %s
         arg = "'" + s.replace(" ", "%s").replace("'", "'\\''") + "'"
@@ -3850,7 +3847,7 @@ class State(QObject):
 
     def start_pairing(self):
         if not self.ip:
-            self._set(last_error="Телевизор не выбран — нажмите «Выбрать» внизу панели.")
+            self._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
             return
         self.atv.start_pairing(self.ip)
 
@@ -3869,8 +3866,8 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Воспроизводится", "Playing"), ("Выйти из Flingport", "Quit Flingport"),
     ("Остановить голосовой поиск", "Stop voice search"),
     ("Голосовой поиск уже идёт.", "Voice search is already running."), ("Голосовой поиск", "Voice search"),
-    ("Движок трансляции не установлен. Установите его один раз — Flingport его найдёт.",
-     "The Cast engine isn't installed. Install it once and Flingport will find it."),
+    ("Без него нет трансляции. Установите его один раз.",
+     "Casting doesn't work without it. Install it once."),
     ("Домой", "Home"), ("Запускать при входе", "Start at login"),
     ("или крутите колёсико / тачпад в любом месте панели", "or scroll anywhere to move around the TV"),
     ("Клавиатура: стрелки/WASD · Enter=OK · Backspace=Назад · Home · +/− громкость · Пробел пауза · колёсико",
@@ -3922,13 +3919,12 @@ EN_PHRASES = [  # longest first is applied automatically
     ("С ТВ: Беспроводная отладка → «IP-адрес и порт». Щелчок по Android — запрос ADB.",
      "From the TV: Wireless debugging → “IP address & port”. Click the Android to request ADB."),
 
-    ("и тут появятся настоящие обложка, название и время.", "and the real artwork, title and time will show here."),
+    ("ТВ не сообщает, что играет. Свяжите YouTube ниже: появятся обложка, название и время.",
+     "The TV doesn't say what's playing. Link YouTube below to see the artwork, title and time."),
     ("код не подошёл", "the code didn't work"),
-    ("Код не совпадает — посмотрите на экран ТВ ещё раз.", "That code doesn't match — check the TV screen again."),
+    ("Код не подошёл. Проверьте его на экране ТВ.", "The code didn't match. Check it on the TV screen."),
     ("Код YouTube — это 12 цифр с экрана ТВ.", "The YouTube code is the 12 digits on the TV screen."),
     ("можно отправить", "castable"), ("можно попробовать", "worth a try"),
-    ("Нажмите «Связать» ниже — тогда пауза пойдёт как кнопка пульта.",
-     "Click “Pair” below and pause will be sent as a remote button."),
     ("Напечатать на ТВ", "Type on TV"), ("Введите текст", "Type text"),
     ("Клавиатура — печать на ТВ", "Keyboard — type on the TV"),
     ("Связать", "Pair"), ("Связать", "Pair"),
@@ -3993,8 +3989,8 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Звук ТВ пойдёт на этот компьютер; на самом ТВ он может пропасть, пока открыт LIVE. Переключение перезапускает видео.",
      "The TV's sound goes to this computer; the TV itself may go quiet while LIVE is open. Switching restarts the video."),
     ("Звук с этого ТВ не передаётся", "This TV doesn't send its sound"), ("Звук на ПК", "Sound on PC"),
-    ("Щёлкните в окне — мышь станет курсором на ТВ. Alt — вернуть мышь компьютеру.",
-     "Click in the window — the mouse becomes a pointer on the TV. Alt gives the mouse back."),
+    ("Щёлкните в окне — мышь станет курсором на ТВ. Alt — вернуть мышь.",
+     "Click in the window — the mouse becomes a pointer on the TV. Alt gives it back."),
     ("Щелчки в окне — нажатия на ТВ.", "Clicks in the window tap the TV."),
     ("Экран ТВ закрылся: ", "The TV screen closed: "),
     ("Касания", "Taps"), ("Только смотреть", "Just watch"), ("Мышь", "Mouse"), ("Курсор", "Cursor"),
@@ -4042,10 +4038,8 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Маленькое окно", "Small window"), ("Среднее окно", "Medium window"), ("Большое окно", "Large window"),
     ("Во весь экран", "Full screen"), ("Без звука", "Mute"), ("Домой", "Home"),
     ("Пульт: стрелки, OK, громкость", "Remote: arrows, OK, volume"),
-    ("Звук на ПК — звук ТВ пойдёт на этот компьютер; на самом ТВ он может пропасть, пока открыт LIVE. "
-     "Переключение перезапускает видео.",
-     "Sound on PC — the TV's sound comes to this computer; the TV itself may go quiet while LIVE "
-     "is open. Switching restarts the video."),
+    ("Из компьютера: на самом ТВ звук может пропасть. Видео перезапустится.",
+     "This computer: the TV itself may go quiet. The video restarts."),
     ("Клавиатура: на ТВ — нажмите, чтобы оставить её у компьютера",
      "Keyboard: to the TV — click to keep it on the computer"),
     ("Клавиатура: у компьютера — нажмите, чтобы передавать на ТВ",
@@ -4064,12 +4058,12 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Клавиатура печатает на ТВ.", "The keyboard types on the TV."),
     ("Клавиатура не передаётся на ТВ.", "The keyboard isn't sent to the TV."),
     ("Экран ТВ: scrcpy не запустился — ", "TV screen: scrcpy didn't start — "),
-    (" работает через ADB — включите его: «Подключение…» → ADB.",
-     " works over ADB — turn it on: “Connection…” → ADB."),
-    (": ADB не установлен — откройте «Подключение…» и скачайте platform-tools.",
-     ": ADB is not installed — open “Connection…” and download platform-tools."),
+    (" работает через ADB: «Подключение…» → шаг 3.",
+     " works over ADB: “Connection…” → step 3."),
+    (": ADB не установлен. «Подключение…» → «Установить ADB».",
+     ": ADB isn't installed. “Connection…” → “Install ADB”."),
     (": подтвердите на ТВ «Разрешить отладку».", ": allow debugging on the TV."),
-    (": ADB не подключён — откройте «Подключение…».", ": ADB is not connected — open “Connection…”."),
+    (": ADB не подключён. «Подключение…» → шаг 3.", ": ADB isn't connected. “Connection…” → step 3."),
     (": установите scrcpy (sudo apt install scrcpy).", ": install scrcpy (sudo apt install scrcpy)."),
     ("Экран", "Screen"),
     ("для этого компьютера нет готовой сборки scrcpy — установите его из пакетов",
@@ -4080,16 +4074,14 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Выполнить", "Run"), ("Стоп", "Stop"), ("Быстрые команды", "Quick commands"),
     ("Скопировать вывод", "Copy output"), ("Очистить", "Clear"),
     ("ТВ не выбран   ·   ", "No TV selected   ·   "), ("ТВ не выбран.", "No TV selected."), ("ТВ: ", "TV: "),
-    ("Команда выполняется в оболочке ТВ (adb shell). adb-команды вроде logcat, install, pull пишите как есть. "
-     "↑/↓ — история.",
-     "Commands run in the TV's shell (adb shell). Type adb commands like logcat, install, pull as they are. "
-     "↑/↓ — history."),
+    ("Команды для ТВ (adb shell), а также logcat, install, pull. ↑/↓ — история.",
+     "Commands for the TV (adb shell), and logcat, install, pull. ↑/↓ — history."),
     ("Эта команда может удалить данные, перезагрузить ТВ или разорвать связь ADB.",
      "This command may delete data, restart the TV or cut the ADB link."),
-    ("консоль всегда работает с выбранным ТВ: -s, connect, pair, kill-server и другие ключи adb здесь не нужны — "
-     "подключение настраивается в «Подключение…».",
-     "the console always works with the selected TV: -s, connect, pair, kill-server and other adb options "
-     "aren't needed here — the link is set up in “Connection…”."),
+    ("консоль работает с выбранным ТВ: -s, connect, pair и kill-server здесь не нужны. Связь с ТВ — в "
+     "«Подключение…».",
+     "the console works with the chosen TV: -s, connect, pair and kill-server aren't needed. The TV's link is set "
+     "in “Connection…”."),
     ("напишите команду после shell — интерактивная оболочка здесь не открывается.",
      "type a command after shell — an interactive shell doesn't open here."),
     ("кавычки не закрыты", "unclosed quotes"),
@@ -4116,12 +4108,12 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Уведомлять о смене видео", "Notify when the video changes"), ("Сейчас на ТВ: ", "Now on TV: "), ("Сейчас на ТВ", "Now on TV"), ("Возобновить на ТВ с ", "Resume on TV at "),
     ("Отмена", "Cancel"), ("Отправить скопированную ссылку", "Cast copied link"),
     ("Отправить эту вкладку вместо текущего видео", "Cast this tab instead of the current video"), ("Отправить эту вкладку", "Cast this tab"),
-    ("Не в сети — Flingport не может связаться с этим ТВ", "Offline — Flingport can't reach this TV"),
+    ("ТВ не отвечает", "The TV isn't responding"),
     ("Каталог приложений и инструменты", "App catalog and tools"),
-    ("Нажмите, чтобы переключить телевизор", "Click to switch TVs"), ("Проверяю связь…", "Checking…"),
+    ("Выбрать другой ТВ", "Choose another TV"), ("Проверяю связь…", "Checking…"),
     ("Не в сети", "Offline"), ("В сети", "Online"),
-    ("Убрать отправку вкладок из панели — вернуть можно в Настройках",
-     "Remove tab casting from the panel — Settings brings it back"), ("Скрыть", "Hide"),
+    ("Скрыть отправку вкладок. Вернуть: Настройки → Основные",
+     "Hide tab casting. To bring it back: Settings → General"), ("Скрыть", "Hide"),
     ("Отправляю…", "Casting…"), ("Пауза / Играть", "Play / Pause"), ("Пауза", "Pause"),
     ("Предыдущее видео", "Previous video"), ("Следующее видео", "Next video"), ("Пробел", "Space"),
     ("Проверьте код — он действует несколько минут.", "Check the code — it's valid for a few minutes."),
@@ -4133,20 +4125,18 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Связать", "Pair"), ("Скопировать команду установки", "Copy install command"),
     ("Слушаю — нажмите микрофон ещё раз, когда закончите.", "Listening — click the mic again when done."),
     ("Сменить", "Switch"), ("Выбрать…", "Select…"), ("ТВ выключен", "TV is off"),
-    ("ТВ не сообщает, что сейчас играет. Свяжите с YouTube ниже — ",
-     "The TV doesn't report what's playing. Link YouTube below — "),
     ("Текст попадёт в активное поле ввода на телевизоре", "Lands in whatever text field is focused on the TV"),
     ("Печатается в поле ввода на телевизоре. Enter — поиск или ввод", "Typed into the field focused on the TV. Enter searches or goes on"),
     ("Телевизор больше не доверяет этому компьютеру — свяжите Flingport с ТВ заново.",
      "The TV no longer trusts this computer — pair with the TV again."),
     ("Телевизор закрыл соединение.", "The TV closed the connection."),
-    ("Телевизор игнорирует паузу по Chromecast (так ведёт себя YouTube на ТВ). ",
-     "The TV ignores pause over Chromecast (YouTube on the TV does that). "),
-    ("Телевизор не ответил. Убедитесь, что он включён, и попробуйте снова.",
-     "The TV did not respond. Make sure it is awake, then try again."),
+    ("ТВ не ставит паузу через Chromecast. Нажмите «Связать»: пауза пойдёт с пульта.",
+     "The TV doesn't pause over Chromecast. Click “Pair” and pause goes through the remote."),
+    ("ТВ не ответил. Включите его и попробуйте ещё раз.",
+     "The TV didn't answer. Turn it on and try again."),
     ("Телевизор не ответил.", "The TV didn't respond."),
     ("Уже отправляю…", "Already sending…"),
-    ("Уже отправляю…", "Already sending…"), ("Устройство не найдено", "No device found"),
+    ("Уже отправляю…", "Already sending…"), ("ТВ не выбран", "No TV selected"),
     ("Устройство", "Device"), ("Это не веб-страница", "Not a web page"),
     ("catt не ответил вовремя и был остановлен. Попробуйте ещё раз.", "catt did not finish in time and was stopped. Try again."),
     ("catt не установлен", "catt is not installed"), ("Flingport нужен catt", "Flingport needs catt"),
@@ -4167,8 +4157,8 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Служба Bluetooth-пульта не запущена.", "The Bluetooth remote service isn't running."),
     ("Окно сопряжения закрылось — нажмите «Подключить как Bluetooth-пульт» ещё раз.", "The pairing window closed — click “Connect as Bluetooth remote” again."),
     ("Bluetooth-пульт · ", "Bluetooth remote · "), ("Готово", "Done"),
-    ("По ADB можно печатать только латиницу и цифры. Свяжите Flingport с телевизором — тогда печатается любой текст.",
-     "Over ADB only Latin letters and digits can be typed. Pair Flingport with the TV to type any text."),
+    ("По ADB печатаются только латиница и цифры. Свяжите пульт, чтобы вводить любой текст.",
+     "Over ADB only Latin letters and digits can be typed. Pair the remote to type any text."),
     ("По Bluetooth можно печатать только латиницу и цифры.", "Over Bluetooth only Latin letters and digits can be typed."),
 ]
 EN_PHRASES += [   # tray icon state, the start-at-login question
@@ -4189,8 +4179,8 @@ EN_PHRASES += [   # rows that had no English text yet
     ("Уведомления включены", "Notifications on"), ("Уведомления выключены", "Notifications off"),
     ("Запускать при входе", "Start at login"), ("Связать", "Pair"),
     ("Не нужно", "Not needed"),
-    ("Пульт уже работает — не предлагать. Связать можно позже: «Подключение…»",
-     "The remote already works — don't offer this. You can pair later: “Connection…”"),
+    ("Больше не предлагать. Связать позже: «Подключение…»",
+     "Don't offer again. To pair later: “Connection…”"),
     ("Отправить скопированную ссылку", "Cast copied link"), ("Ищу устройства…", "Looking for devices…"), ("Телевизор", "TV"), ("ТВ…", "TV…"),
     ("Пульт", "Remote"),
 ]
@@ -4203,15 +4193,16 @@ EN_PHRASES += [   # Connect TV window, TV menu, screenshots
     ('по адресу ', 'at '),
     ('Добавить ТВ: ', 'Add TV: '),
     ('Такого адреса не бывает у телевизора (пример: 192.168.1.50).', "A TV can't have such an address (e.g. 192.168.1.50)."),
-    ('Это адрес самого компьютера, а не телевизора. IP телевизора — на ТВ: Настройки → Сеть.',
-     "That is this computer's own address, not the TV's. The TV's IP is on the TV: Settings → Network."),
-    (' ТВ не ответил, а связь с домашней сетью идёт через VPN (режим TUN). Отключите TUN или добавьте домашнюю сеть в исключения VPN и попробуйте снова.',
-     " the TV didn't answer, and traffic to the home network goes through a VPN (TUN mode). Turn TUN off or exclude the home network in the VPN, then try again."),
-    (' не ответил ни один ТВ. Проверьте, что телевизор включён и подключён к той же сети, что и компьютер.',
-     ' no TV answered. Check that the TV is on and connected to the same network as this computer.'),
+    ("Это адрес компьютера. Адрес ТВ — на нём самом: Настройки → Сеть.",
+     "That's this computer's address. The TV shows its own: Settings → Network."),
+    (" ТВ не ответил: связь идёт через VPN (режим TUN). Отключите TUN или добавьте домашнюю сеть в исключения VPN.",
+     " the TV didn't answer: traffic goes through a VPN (TUN mode). Turn TUN off or exclude the home network in "
+     "the VPN."),
+    (" ТВ не ответил. Он должен быть включён и в одной сети с компьютером.",
+     " no TV answered. It must be on and on the same network as this computer."),
     ('По адресу ', 'At '),
     ('Ввести логин и пароль…', 'Enter login and password…'),
-    ('Набирайте мышью или с клавиатуры — русская раскладка тоже подойдёт.', 'Click the keys or type — a Russian keyboard layout works too.'),
+    ("Можно и с клавиатуры, в любой раскладке.", "You can also type it, in any keyboard layout."),
     ('Flingport — подключение ТВ', 'Flingport — Connect TV'),
     ('Подключение ТВ', 'Connect TV'),
     ('Не проверено — нажмите «Подключить», когда будете у ТВ.', 'Not checked yet — press “Connect” when you are at the TV.'),
@@ -4223,8 +4214,8 @@ EN_PHRASES += [   # Connect TV window, TV menu, screenshots
     ('распакуйте папку platform-tools в ', 'unzip the platform-tools folder into '),
     (' или положите ', ' or put '),
     (' в PATH — затем нажмите «Проверить».', ' on your PATH — then press “Check”.'),
-    ('Снимок экрана: ADB не установлен — откройте «Подключение…» и скачайте platform-tools.',
-     'Screenshot: ADB is not installed — open “Connection…” and download platform-tools.'),
+    ("Снимок экрана: ADB не установлен. «Подключение…» → «Установить ADB».",
+     "Screenshot: ADB isn't installed. “Connection…” → “Install ADB”."),
     ('Сначала найдите или выберите ТВ выше — без IP ADB подключить нельзя.',
      'Find or select a TV above first — ADB needs an IP.'),
     ('порт сопряжения', 'pairing port'),
@@ -4244,8 +4235,8 @@ EN_PHRASES += [   # Connect TV window, TV menu, screenshots
      'TV IP is four numbers with dots (e.g. 192.168.1.50) or “IP:port”.'),
     ('IP ТВ — четыре числа через точку (пример: 192.168.1.50).',
      'TV IP is four numbers with dots (e.g. 192.168.1.50).'),
-    ('Впишите IP телевизора вручную или найдите ТВ выше.',
-     'Type the TV IP by hand, or find a TV above.'),
+    ("Впишите IP телевизора или найдите ТВ выше.",
+     "Type the TV's IP or find the TV above."),
     ('Впишите IP и порт с ТВ (Беспроводная отладка → «IP-адрес и порт») и нажмите «Подключить». Если ТВ показывает код сопряжения — заполните «Сопряжение» → «Связать».',
      'Type the IP and port from the TV (Wireless debugging → “IP address & port”) and press “Connect”. If the TV shows a pairing code, fill in “Pairing” → “Pair”.'),
     ('IP и порт подключения — в полях выше.', 'IP and connection port are in the fields above.'),
@@ -4265,8 +4256,8 @@ EN_PHRASES += [   # Connect TV window, TV menu, screenshots
     ('Подключить «%s»', 'Connect “%s”'),
     ('Найти телевизор', 'Find a TV'),
     ('Ищет телевизоры в этой сети.', 'Looks for TVs on this network.'),
-    ('Свяжет пульт и включит ADB для этого ТВ. Что нажать на ТВ, написано в шагах ниже.',
-     'Pairs the remote and turns on ADB for this TV. The steps below say what to press on the TV.'),
+    ("Свяжет пульт и включит ADB. Что нажать на ТВ — в шагах ниже.",
+     "Pairs the remote and turns on ADB. The steps below say what to press on the TV."),
     ('Поиск ТВ в локальной сети', 'Find the TV on the local network'),
     ('Пульт ТВ (по сети)', 'TV remote (network)'),
     ('ADB: что играет, название и обложка', "ADB: what's playing, title and artwork"),
@@ -4279,7 +4270,7 @@ EN_PHRASES += [   # Connect TV window, TV menu, screenshots
     ('Выбран: ', 'Selected: '),
     (' · найдено ', ' · found '),
     ('ТВ ещё не найден.', 'No TV found yet.'),
-    ('Связан: кнопки приложений, стрелки, пауза, ввод текста.', 'Paired: app buttons, d-pad, pause, typing.'),
+    ("Стрелки, приложения и ввод текста работают.", "Arrows, apps and typing work."),
     ('Связать заново', 'Pair again'),
     ('Связываюсь с ТВ…', 'Contacting the TV…'),
     ('Введите код, который показал ТВ (A–F и цифры; русская раскладка подойдёт).', 'Enter the code shown on the TV (A–F and digits; a Russian layout works too).'),
@@ -4319,45 +4310,46 @@ EN_PHRASES += [   # Connect TV window, TV menu, screenshots
     ('Виден ТВ 3 минуты. На ТВ: Настройки → Пульты и аксессуары → Добавить → «Flingport Remote».', 'Visible to the TV for 3 minutes. On the TV: Settings → Remotes & Accessories → Pair → “Flingport Remote”.'),
     ('Не нужен, если пульт связан.', 'Not needed when the remote is paired.'),
     ('Снимок экрана: подтвердите на ТВ «Разрешить отладку».', 'Screenshot: confirm “Allow debugging” on the TV.'),
-    ('Снимок экрана работает через ADB — включите его: «Подключение…» → ADB.', 'Screenshots work over ADB — turn it on: “Connection…” → ADB.'),
-    ('Снимок экрана: ADB не подключён — откройте «Подключение…».', "Screenshot: ADB isn't connected — open “Connection…”."),
+    ("Для снимка экрана нужен ADB: «Подключение…» → шаг 3.", "Screenshots need ADB: “Connection…” → step 3."),
+    ("Снимок экрана: ADB не подключён. «Подключение…» → шаг 3.", "Screenshot: ADB isn't connected. “Connection…” → step 3."),
     ('Снимок экрана не получился: ', 'The screenshot failed: '),
     ('Снимок экрана: ', 'Screenshot: '),
     ('нет данных', 'no data'),
-    ('Снимок чёрный: видео защищено от снимков (DRM у YouTube/Netflix). Меню и главный экран ТВ снимаются нормально.', 'The screenshot is black: the video is copy-protected (DRM on YouTube/Netflix). Menus and the home screen capture fine.'),
+    ("Снимок чёрный: видео защищено от записи. Меню ТВ снимаются нормально.", "The screenshot is black: the video is "
+                                                                                                                       "copy-protected. The TV's menus capture fine."),
     ('ТВ', 'TV'),
 ]
 EN_PHRASES += [   # the TV behind a box (fling_tvaudio), keys and permissions
     ('Громкость телевизора за приставкой', 'Volume of the TV behind the box'),
     ('Громкость самой приставки (её шаги). Обычно на максимуме, а громкость меняют на телевизоре.',
      "The box's own volume (its steps). Usually kept at the top; the volume is changed on the TV."),
-    ('Выключено: − / + меняют громкость самой приставки.', 'Off: − / + change the volume of the box itself.'),
+    ("− / + меняют громкость приставки.", "− / + change the box's volume."),
     ('Выкл. — громкость приставки', "Off — the box's volume"),
     ('Выкл.', 'Off'),
     ('Текст не ушёл на ТВ: ', 'The text did not reach the TV: '),
     ('Авто', 'Auto'),
-    ('Ключи и разрешения…', 'Keys and permissions…'),
+    ("Ключи…", "Keys…"),
     ('Громкость телевизора: ТВ Samsung не ответил по сети.', 'TV volume: the Samsung TV did not answer over the network.'),
     ('Громкость телевизора: ТВ не ответил по сети.', 'TV volume: the TV did not answer over the network.'),
-    ('Для приставок Android TV (Mi TV Stick и т. п.), вставленных в телевизор.',
-     'For Android TV boxes (Mi TV Stick and the like) plugged into a TV.'),
-    ('По сети: ползунок и − / + меняют громкость телевизора «%s» (0–100).',
-     'Over the network: the slider and − / + change the volume of the TV “%s” (0–100).'),
-    ('По HDMI-CEC телевизоры Samsung громкость от приставки не принимают.',
-     'Samsung TVs ignore volume from a box over HDMI-CEC.'),
-    ('По сети на «%s»: − / + и без звука. Ползунок — только у приставки.',
-     "Network to “%s”: − / + and mute. The slider is the box's only."),
+    ("Для приставок Android TV, вставленных в телевизор.",
+     "For Android TV boxes plugged into a TV."),
+    ("Ползунок и − / + меняют громкость «%s».",
+     "The slider and − / + change the volume of “%s”."),
+    ("Samsung не принимает громкость по HDMI-CEC.",
+     "A Samsung ignores volume over HDMI-CEC."),
+    ("«%s»: только − / + и без звука, без ползунка.",
+     "“%s”: − / + and mute only, no slider."),
     ('HDMI-CEC: − / + через приставку, без ползунка', 'HDMI-CEC: − / + through the box, no slider'),
-    ('ТВ не найден — добавьте его в «Подключение…»', 'TV not found — add it in “Connection…”'),
-    ('Если у телевизора нет управления по сети, выберите HDMI-CEC.',
-     'If the TV has no network control, choose HDMI-CEC.'),
+    ("ТВ не найден. Добавьте его: «Выбрать ТВ» → «+».", "TV not found. Add it: “Select TV” → “+”."),
+    ("Не управляется по сети — выберите HDMI-CEC.",
+     "If it has no network control, choose HDMI-CEC."),
     ('HDMI-CEC на приставке не включился: нужен ADB («Подключение…»).',
      "HDMI-CEC didn't turn on on the box: it needs ADB (“Connection…”)."),
     ('HDMI-CEC — − / + передаёт приставка', 'HDMI-CEC — the box passes − / + on'),
-    ('Звук идёт через ресивер или саундбар «%s»: его громкость — по HDMI-CEC.',
-     'The sound goes through the receiver or soundbar “%s”: its volume is set over HDMI-CEC.'),
-    ('К приставке по HDMI подключён ресивер или саундбар «%s»: его громкость — по HDMI-CEC.',
-     'A receiver or soundbar “%s” is on the box\'s HDMI: its volume is set over HDMI-CEC.'),
+    ("Звук идёт через «%s»: его громкость — по HDMI-CEC.",
+     "The sound goes through “%s”: its volume is set over HDMI-CEC."),
+    ("К приставке подключён «%s»: его громкость — по HDMI-CEC.",
+     "“%s” is connected to the box: its volume is set over HDMI-CEC."),
 ]
 EN_PHRASES += [   # guard
     ("Защита Flingport (fling-guard.exe) не найдена или не запускается, поэтому Flingport не запущен. "
@@ -4387,7 +4379,7 @@ EN_PHRASES += [   # updates (fling_update)
      "In the background, signature-checked; installs while the panel is closed"),
     ("Скачиваю и проверяю подпись…", "Downloading and checking the signature…"),
     ("Не получилось: ", "Didn't work: "),
-    ("Версия %s скачана и проверена. Установится, когда панель будет закрыта.", "Version %s is downloaded and verified. It installs once the panel is closed."),
+    ("Версия %s готова. Установится, когда панель закрыта.", "Version %s is ready. It installs once the panel is closed."),
 ]
 EN_PHRASES += [   # the report for the developer (fling_report)
     ("Отчёт для разработчика…", "Report for the developer…"),
@@ -4397,19 +4389,19 @@ EN_PHRASES += [   # the report for the developer (fling_report)
      "The report is saved in Downloads: %s. Attach it to an issue on GitHub."),
 ]
 EN_PHRASES += [   # plain-words errors
-    ("Телевизор не выбран — нажмите «Выбрать» внизу панели.", "No TV selected — click “Select” at the bottom of the panel."),
-    ("ТВ не открывает это приложение через пульт. С ADB оно откроется: «Подключение…».",
-     "The TV doesn't open this app over the remote. With ADB it opens: “Connection…”."),
-    ("Пульт не связан с телевизором. Нажмите «Связать» и введите код с экрана ТВ.",
-     "The remote isn't paired with the TV. Click “Pair” and type the code from the TV screen."),
-    ("ТВ забыл этот компьютер (после сброса или обновления ТВ). Нажмите «Связать» и введите код с экрана ТВ.",
-     "The TV has forgotten this computer (after a TV reset or update). Click “Pair” and type the code from the TV screen."),
-    ("Пульт не отвечает: телевизор выключен или в другой сети. Flingport подключится сам, когда ТВ появится.",
-     "The remote isn't answering: the TV is off or on another network. Flingport reconnects by itself when the TV is back."),
-    ("Связь с пультом ТВ прервалась. Flingport подключится заново сам.", "The connection to the TV remote dropped. Flingport reconnects by itself."),
-    ("Телевизор не ответил вовремя. Попробуйте ещё раз.", "The TV didn't answer in time. Try again."),
-    ("Пульт ТВ переподключается — нажмите ещё раз через несколько секунд.",
-     "The TV remote is reconnecting — press again in a few seconds."),
+    ("ТВ не выбран. Нажмите «Выбрать ТВ».", "No TV selected. Click “Select TV”."),
+    ("Приложение не открылось. Подключите ADB: «Подключение…» → шаг 3.",
+     "The app didn't open. Connect ADB: “Connection…” → step 3."),
+    ("Пульт не связан. Нажмите «Связать» и введите код с экрана ТВ.",
+     "The remote isn't paired. Click “Pair” and enter the code from the TV screen."),
+    ("ТВ забыл этот компьютер. Нажмите «Связать» и введите код с экрана ТВ.",
+     "The TV has forgotten this computer. Click “Pair” and enter the code from the TV screen."),
+    ("Пульт не отвечает: ТВ выключен или в другой сети. Flingport подключится сам.",
+     "The remote isn't answering: the TV is off or on another network. Flingport connects by itself."),
+    ("Связь с ТВ прервалась. Flingport переподключится сам.", "The connection to the TV dropped. Flingport reconnects by itself."),
+    ("ТВ не ответил. Попробуйте ещё раз.", "The TV didn't answer. Try again."),
+    ("Пульт переподключается. Нажмите ещё раз через пару секунд.",
+     "The remote is reconnecting. Press again in a couple of seconds."),
     ("Экран ТВ не открылся: ", "The TV screen didn't open: "),
     ("В буфере обмена нет ссылки.", "There's no link on the clipboard."),
     ("Команда ADB не сработала: ", "The ADB command failed: "), ("ТВ не ответил", "the TV didn't answer"),
@@ -4420,9 +4412,9 @@ EN_PHRASES += [   # the TV list by kind, and the switch suggestion
     # ADB, the simple way
     ("код из 6 цифр с экрана ТВ", "6-digit code from the TV screen"), ("Вручную: IP и порт…", "Manually: IP and port…"),
     ("Скрыть ручные поля", "Hide the manual fields"), ("сопряжения:", "pairing:"), ("порт", "port"),
-    ("Обычно не нужно: Flingport находит порты сам. С ТВ: Беспроводная отладка → «IP-адрес и порт».",
-     "Usually not needed: Flingport finds the ports itself. On the TV: Wireless debugging → “IP address & port”."),
-    ("Сначала выберите телевизор выше (или впишите IP вручную).", "Choose a TV above first (or type its IP by hand)."),
+    ("Обычно порты находятся сами. На ТВ: «Беспроводная отладка» → «IP-адрес и порт».",
+     "Usually the ports are found by themselves. On the TV: “Wireless debugging” → “IP address & port”."),
+    ("Сначала выберите ТВ выше или впишите IP.", "Choose a TV above first, or type its IP."),
     ("На экране ТВ отметьте «Всегда разрешать с этого компьютера» и нажмите «Разрешить». Flingport подключится автоматически.",
      "On the TV screen, tick “Always allow from this computer” and press “Allow”. Flingport connects automatically."),
     ("ТВ пока не пускает по ADB.", "The TV doesn't let ADB in yet."),
@@ -4432,8 +4424,9 @@ EN_PHRASES += [   # the TV list by kind, and the switch suggestion
     ("На экране ТВ открыто сопряжение — впишите 6 цифр с экрана и нажмите «Связать».",
      "The TV is showing a pairing code — type the 6 digits and press “Pair”."),
     ("Код сопряжения — 6 цифр с экрана ТВ.", "The pairing code is 6 digits from the TV screen."),
-    ("Окно с кодом на ТВ уже закрыто. На ТВ: Беспроводная отладка → «Подключить по коду» — и впишите новый код.",
-     "The code window on the TV is closed. On the TV: Wireless debugging → “Pair with pairing code”, then type the new code."),
+    ("Код на ТВ устарел. На ТВ: «Беспроводная отладка» → «Подключить по коду» — введите новый.",
+     "The code on the TV has expired. On the TV: “Wireless debugging” → “Pair device with pairing code”, then "
+     "enter the new one."),
     ("Ждём «Разрешить» на экране ТВ…", "Waiting for “Allow” on the TV…"),
 ]
 
@@ -4450,11 +4443,13 @@ EN_PHRASES += [   # keyboard capture modes and the key guide
     ("Пока открыта панель, клавиатура управляет ТВ", "While the panel is open, the keyboard drives the TV"),
     ("Стрелки или W A S D — навигация · Enter или E — OK · Backspace или Q — назад · H — домой · Пробел — пауза · + / − — громкость · M — без звука · < > — перемотка · цифровой блок 8 2 4 6 5 — тоже стрелки и OK.",
      "Arrows or W A S D — move · Enter or E — OK · Backspace or Q — back · H — home · Space — pause · + / − — volume · M — mute · < > — seek · numpad 8 2 4 6 5 — arrows and OK too."),
-    ("Чтобы печатать в другой программе, нажмите Esc: панель закроется и клавиатура вернётся. Или выберите, как захватывать:",
-     "To type in another app, press Esc: the panel closes and the keyboard is released. Or choose how to capture:"),
+    ("Esc закроет панель и вернёт клавиатуру компьютеру. Или выберите режим:",
+     "Esc closes the panel and gives the keyboard back. Or choose a mode:"),
     ("Ввести текст", "Type text"), ("Понятно", "Got it"),
-    ("Пока панель открыта, клавиатура управляет ТВ: стрелки или WASD, Enter, Пробел, Backspace, H, +/−. Esc закрывает панель. F1 — подсказка.\n«Режим» — вся клавиатура, только клавиши пульта или без захвата. Flingport запомнит выбор.",
-     "While the panel is open, the keyboard drives the TV: arrows or WASD, Enter, Space, Backspace, H, +/−. Esc closes the panel. F1 for help.\n“Mode”: the whole keyboard, only the remote's keys, or none. Flingport remembers the choice."),
+    ("Пока панель открыта, клавиатура управляет ТВ. F1 — список клавиш, Esc — закрыть.\n«Режим» — какие клавиши "
+     "отдать ТВ.",
+     "While the panel is open, the keyboard controls the TV. F1 lists the keys, Esc closes.\n“Mode”: which keys go "
+     "to the TV."),
 ]
 EN_PHRASES += [   # keyboard captured strip
     ("Клавиатура захвачена, Esc — выход", "Keyboard captured, Esc to exit"),
@@ -4475,12 +4470,12 @@ EN_PHRASES += [   # installing an APK on the TV
     ("Установить APK", "Install an APK"),
     ("Установить APK…", "Install APK…"),
     ("Приложения Android (*.apk);;Все файлы (*)", "Android apps (*.apk);;All files (*)"),
-    ("Установка APK: ADB не установлен — откройте «Подключение…» и скачайте platform-tools.",
-     "Installing an APK: ADB is not installed — open “Connection…” and download platform-tools."),
+    ("Установка APK: ADB не установлен. «Подключение…» → «Установить ADB».",
+     "APK install: ADB isn't installed. “Connection…” → “Install ADB”."),
     ("Установка APK: подтвердите на ТВ «Разрешить отладку».", "Installing an APK: confirm “Allow debugging” on the TV."),
-    ("Установка APK работает через ADB — включите его: «Подключение…» → ADB.",
-     "Installing an APK works over ADB — turn it on: “Connection…” → ADB."),
-    ("Установка APK: ADB не подключён — откройте «Подключение…».", "Installing an APK: ADB isn't connected — open “Connection…”."),
+    ("Для установки APK нужен ADB: «Подключение…» → шаг 3.",
+     "Installing an APK needs ADB: “Connection…” → step 3."),
+    ("Установка APK: ADB не подключён. «Подключение…» → шаг 3.", "APK install: ADB isn't connected. “Connection…” → step 3."),
     ("Установка APK: ТВ не ответил за 10 минут.", "Installing an APK: the TV didn't respond within 10 minutes."),
     ("Установка APK не удалась: ", "The APK didn't install: "),
     ("Установка APK: ", "Installing an APK: "),
@@ -4506,25 +4501,25 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("Всё подключено", "All connected"), ("Готово {0} из {1}", "{0} of {1} done"),
     ("1. Телевизор в сети", "1. TV on the network"), ("2. Пульт", "2. Remote"),
     ("3. ADB: что играет, снимки, команды", "3. ADB: what's playing, screenshots, commands"),
-    ("Ищу устройства в сети… (до 10 с)", "Looking for devices on the network… (up to 10 s)"),
+    ("Ищу ТВ в сети… (до 10 с)", "Looking for TVs on the network… (up to 10 s)"),
     ("Открыть список…", "Open the list…"), ("Найти и выбрать…", "Find and choose…"),
-    ("Не находится — добавьте ТВ по IP в том же окне: Настройки → Сеть на ТВ.",
-     "Not found — add the TV by IP in the same window: Settings → Network on the TV."),
+    ("Или добавьте ТВ по IP. Адрес — на ТВ: Настройки → Сеть.",
+     "Or add the TV by IP. The address is on the TV: Settings → Network."),
     ("Выбрать другой…", "Choose another…"), ("Выбрать из списка…", "Choose from the list…"),
     ("Найти", "Find"),
-    ("ТВ ещё не выбран. Flingport найдёт его в вашей сети.", "No TV chosen yet. Flingport finds it on your network."),
+    ("Flingport найдёт ТВ в вашей сети.", "Flingport finds the TV on your network."),
     ("Ничего не нашлось.", "Nothing found."),
-    ("Компьютер и ТВ должны быть в одной сети Wi‑Fi (или по кабелю в том же роутере).",
-     "The computer and the TV must be on the same Wi‑Fi (or cabled to the same router)."),
-    ("ТВ включён, а не в глубоком сне.", "The TV is on, not in deep sleep."),
+    ("Подключите компьютер и ТВ к одному роутеру.",
+     "Connect the computer and the TV to the same router."),
+    ("Включите ТВ.", "Turn the TV on."),
     ("Не находится — добавьте ТВ по IP: Настройки → Сеть на ТВ.",
      "Still nothing — add the TV by IP: Settings → Network on the TV."),
-    ("Сначала выберите телевизор.", "Choose a TV first."),
-    ("Miracast — только повтор экрана, пульт и ADB здесь не нужны.",
-     "Miracast is screen mirroring only: no remote or ADB needed."),
+    ("Сначала выберите ТВ.", "Choose a TV first."),
+    ("Miracast — только повтор экрана. Пульт и ADB не нужны.",
+     "Miracast only mirrors the screen. No remote or ADB needed."),
     ("Samsung: кнопки, стрелки и ввод текста работают.",
      "Samsung: buttons, arrows and typing work."),
-    ("Телевизор спрашивает, пустить ли Flingport.", "The TV is asking whether to let Flingport in."),
+    ("ТВ спрашивает разрешение.", "The TV is asking for permission."),
     ("Нажмите «Разрешить» на экране ТВ пультом от телевизора.", "Press “Allow” on the TV screen with the TV's own remote."),
     ("ТВ не разрешил подключение.", "The TV refused the connection."),
     ("На ТВ: Настройки → Общие → Диспетчер внешних устройств → Диспетчер подключения устройств.",
@@ -4536,14 +4531,14 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
      "The box to full, the TV quieter: the room stays as loud as it is"),
     ("ТВ не отвечает — ползунок меняет громкость приставки",
      "The TV doesn't answer: the slider sets the box's volume"),
-    (": пульт подключён, кнопки и стрелки работают.", ": the remote is connected, keys and arrows work."),
-    ("Подтвердите на экране ТВ пультом от телевизора.", "Confirm on the TV's screen with the TV's own remote."),
+    (": пульт подключён.", ": the remote is connected."),
+    ("Подтвердите на ТВ его пультом.", "Confirm on the TV with its own remote."),
     ("Kodi просит логин и пароль веб-сервера.", "Kodi asks for its web server login and password."),
-    ("В Kodi: Настройки → Сервисы → Управление — там имя и пароль.",
-     "In Kodi: Settings → Services → Control — the user name and password are there."),
+    ("Они в Kodi: Настройки → Сервисы → Управление.",
+     "They are in Kodi: Settings → Services → Control."),
     ("ТВ в сети, но пульт не подключился.", "The TV is online, but the remote didn't connect."),
-    ("Нажмите «Попробовать снова» и на экране ТВ выберите «Принять» пультом от телевизора.",
-     "Press “Try again” and choose “Accept” on the TV's screen with the TV's own remote."),
+    ("Нажмите «Попробовать снова» и выберите «Принять» на ТВ его пультом.",
+     "Press “Try again” and choose “Accept” on the TV with its own remote."),
     ("На Roku: Settings → System → Advanced system settings → Control by mobile apps → Network access: Default.",
      "On the Roku: Settings → System → Advanced system settings → Control by mobile apps → Network access: Default."),
     ("На Philips: при включённом эфире наберите на пульте ТВ 5646877223 — так включается JointSpace.",
@@ -4555,40 +4550,40 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("На ТВ: Настройки → Общие → Диспетчер внешних устройств → Диспетчер подключения устройств: разрешите Fling.",
      "On the TV: Settings → General → External Device Manager → Device Connection Manager: allow Fling."),
     ("Проверяю код…", "Checking the code…"),
-    ("Телевизор показал код из 6 символов — впишите его сюда:", "The TV shows a 6-character code — type it here:"),
-    ("Буквы A–F и цифры; русская раскладка тоже подойдёт.", "Letters A–F and digits; a Russian layout works too."),
+    ("Введите код с экрана ТВ:", "Enter the code from the TV screen:"),
+    ("Буквы A–F и цифры, в любой раскладке.", "Letters A–F and digits, in any keyboard layout."),
     ("Показать код заново", "Show the code again"),
-    ("Телевизор включён и в той же сети, что и компьютер?", "Is the TV on, and on the same network as the computer?"),
+    ("Проверьте, что ТВ включён и в одной сети с компьютером.", "Check that the TV is on and on the same network as this computer."),
     ("Нажмите «Попробовать снова» — на ТВ появится новый код.", "Press “Try again” — the TV shows a new code."),
-    ("Не связан. Пульт — это стрелки, кнопки приложений и ввод текста с компьютера.",
-     "Not paired. The remote gives you arrows, app buttons and typing from the computer."),
-    ("Нажмите «Связать» — на экране ТВ появится код, впишите его здесь.",
-     "Press “Pair” — a code appears on the TV screen; type it here."),
-    ("У Samsung нет ADB: пульт, приложения и повтор экрана работают по сети.",
-     "Samsung has no ADB: the remote, apps and mirroring work over the network."),
+    ("Стрелки, приложения и ввод текста с компьютера.",
+     "Arrows, apps and typing from the computer."),
+    ("Нажмите «Связать» и введите код с экрана ТВ.",
+     "Press “Pair” and enter the code from the TV screen."),
+    ("У этого ТВ нет ADB, и он не нужен.",
+     "This TV has no ADB and doesn't need it."),
     ("Установить ADB", "Install ADB"),
     ("На экране ТВ появился вопрос «Разрешить отладку по сети?».", "The TV screen asks “Allow network debugging?”."),
     ("Отметьте «Всегда разрешать с этого компьютера» и нажмите «Разрешить».",
      "Tick “Always allow from this computer” and press “Allow”."),
-    ("Flingport подключится сам, как только вы нажмёте.", "Flingport connects by itself as soon as you do."),
+    ("Flingport подключится сам.", "Flingport connects by itself."),
     ("Проверить снова", "Check again"),
-    ("На ТВ открыто «Подключить по коду» — впишите 6 цифр с экрана:",
-     "The TV shows “Pair with code” — type the 6 digits from the screen:"),
-    ("ТВ пока не пускает по ADB. Включите отладку — Flingport заметит это сам.",
-     "The TV doesn't let ADB in yet. Turn on debugging — Flingport notices by itself."),
+    ("Введите 6 цифр с экрана ТВ:",
+     "Enter the 6 digits from the TV screen:"),
+    ("Включите на ТВ отладку. Flingport подключится сам.",
+     "Turn on debugging on the TV. Flingport connects by itself."),
     ("Настройки → Система → Об устройстве → 7 раз нажмите «Сборка».",
      "Settings → System → About → press “Build” 7 times."),
     ("Настройки → Система → Для разработчиков → включите «Отладка по USB» (или «Отладка по сети»).",
      "Settings → System → Developer options → turn on “USB debugging” (or “Network debugging”)."),
-    ("Android 11+: «Беспроводная отладка» → «Подключить по коду» — Flingport увидит код на ТВ и попросит его ввести.",
-     "Android 11+: “Wireless debugging” → “Pair device with pairing code” — Flingport sees it and asks for the code."),
-    ("Fire TV: «My Fire TV» → «About» → 7 раз нажмите на имя устройства, затем «Developer options» → «ADB debugging».",
-     "Fire TV: “My Fire TV” → “About” → press the device name 7 times, then “Developer options” → “ADB debugging”."),
+    ("Android 11+: «Беспроводная отладка» → «Подключить по коду». Flingport попросит код.",
+     "Android 11+: “Wireless debugging” → “Pair device with pairing code”. Flingport asks for the code."),
+    ("Fire TV: «My Fire TV» → «About» → 7 раз нажмите на имя, затем «Developer options» → «ADB debugging».",
+     "Fire TV: “My Fire TV” → “About” → press the name 7 times, then “Developer options” → “ADB debugging”."),
     ("Открыть настройки на ТВ", "Open settings on the TV"),
-    ("Связь по ADB пропала. Flingport переподключится, или нажмите «Подключить».",
-     "The ADB link dropped — Flingport reconnects by itself, or press “Connect”."),
-    ("Не подключён. ADB показывает, что играет на ТВ, с названием и обложкой, и открывает команды ниже.",
-     "Not connected. ADB shows what the TV is playing, with title and artwork, and opens the commands below."),
+    ("Связь пропала. Flingport переподключится сам.",
+     "The link dropped. Flingport reconnects by itself."),
+    ("Название и обложка того, что играет, LIVE и установка приложений.",
+     "The title and artwork of what's playing, LIVE and app installs."),
     ("Сведения", "Info"), ("Переподключить", "Reconnect"),
     ("Для разработчиков", "Developer options"), ("Перезагрузить…", "Reboot…"),
     ("Открыл «Для разработчиков» на ТВ", "Opened “Developer options” on the TV"),
@@ -4607,9 +4602,8 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
      "consequences of anything you do to your TV, including malfunctions and lost features."),
     ("Flingport не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».",
      "Flingport hasn't been tested on this TV; things may break. “Restore all” undoes any change."),
-    ("Flingport только отключает приложения (pm disable-user): ничего не удаляет и не стирает данные. Отключается только то, что вы выберете.",
-     "Flingport only disables apps (pm disable-user) — it uninstalls nothing and wipes no data. Only what you choose "
-     "is disabled."),
+    ("Flingport только отключает то, что вы выберете: ничего не удаляет и не стирает данные.",
+     "Flingport only disables what you choose: it uninstalls nothing and wipes no data."),
     ("Проверить", "Check"), ("Вернуть всё", "Restore all"), ("Отключить выбранное", "Disable selected"),
     ("Показать", "Show"),
     ("Безопасно", "Safe"), ("Осторожно", "Caution"), ("Для опытных", "Expert"),
@@ -4626,9 +4620,9 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
      "Window, transition and UI animations take half as long. Now: "),
     (". Прежние значения Flingport запомнит и вернёт кнопкой «Вернуть всё».",
      ". Flingport keeps the old values and puts them back with “Restore all”."),
-    ("Телевизор не выбран — выберите его в панели Flingport.", "No TV chosen — choose one in Flingport's panel."),
-    ("ADB к этому ТВ не подключён. Подключите его в «Подключение ТВ» → ADB и нажмите «Проверить».",
-     "ADB to this TV isn't connected. Connect it in “Connect TV” → ADB, then press “Check”."),
+    ("ТВ не выбран. Нажмите «Выбрать ТВ» в панели.", "No TV selected. Click “Select TV” in the panel."),
+    ("ADB не подключён. Откройте «Подключение…» → шаг 3, затем нажмите «Проверить».",
+     "ADB isn't connected. Open “Connection…” → step 3, then press “Check”."),
     ("Смотрю, что установлено на ТВ…", "Looking at what's installed on the TV…"),
     ("ТВ не ответил: ", "The TV didn't answer: "), ("Неизвестный ТВ", "Unknown TV"), ("Профили: ", "Profiles: "),
     ("Это Fire OS (Amazon), а не Google TV. Часть служб Amazon защищена и не отключится, а обновление "
@@ -4637,8 +4631,8 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
      "Fire OS update may turn disabled apps back on."),
     ("После обновления прошивки ТВ может включить приложения обратно — отключите их снова.",
      "After a firmware update the TV may turn apps back on — disable them again."),
-    ("Найдено на ТВ: {n}, из них включено: {on}. Ничего не отмечено — выберите сами.",
-     "Found on the TV: {n}, still on: {on}. Nothing is ticked — choose what to disable."),
+    ("Найдено: {n}, включено: {on}. Отметьте, что отключить.",
+     "Found: {n}, still on: {on}. Tick what to disable."),
     ("На этом ТВ нет приложений из списков Flingport — чистить нечего.",
      "This TV has none of the apps on Flingport's lists — nothing to clean up."),
     ("Ускорение интерфейса", "Faster interface"),
@@ -4886,6 +4880,9 @@ BTN_H = 28
 BTN_R = 8
 CARD_R = 12
 PANEL_R = 14                           # the panel and its second window
+EDGE_KEY = 12                          # the panel's side edge: keys, switches, strips and separators
+EDGE_TEXT = 14                         # …and words, icons and sliders, 2 px in
+ICON_GAP = 5                           # a button's icon and its word
 
 # One motion for every widget: short, eased out, and none when it is off (fling_motion).
 # ANIM_MS: a widget (a pill, a fade, a knob); WINDOW_MS: a window that grows, shrinks or slides
@@ -5465,6 +5462,22 @@ class ClampLabel(QWidget):
             QWidget.setToolTip(self, tip)          # the title itself: not through tr()
 
 
+def lead_icon(b, ic: QIcon, size: int):
+    """The icon before a button's word, ICON_GAP further from it: Qt itself leaves the two touching.
+    The gap is in the picture, so a word changed later keeps it."""
+    b.setIconSize(QSize(size + (0 if ic.isNull() else ICON_GAP), size))
+    if not ic.isNull():
+        k = b.devicePixelRatioF()
+        pm = QPixmap(round((size + ICON_GAP) * k), round(size * k))
+        pm.setDevicePixelRatio(k)
+        pm.fill(Qt.GlobalColor.transparent)
+        p = QPainter(pm)
+        p.drawPixmap(0, 0, ic.pixmap(QSize(size, size), k))
+        p.end()
+        ic = QIcon(pm)
+    b.setIcon(ic)
+
+
 def padded(w, l=14, t=0, r=14, b=0):
     box = QWidget()
     lay = QVBoxLayout(box)
@@ -5788,7 +5801,7 @@ class CornerBar(QWidget):
     def __init__(self, panel):
         super().__init__()
         self.panel = panel
-        lay = QHBoxLayout(self); lay.setContentsMargins(12, 7, 10, 0); lay.setSpacing(4)
+        lay = QHBoxLayout(self); lay.setContentsMargins(EDGE_KEY, 7, 4, 0); lay.setSpacing(4)     # "Menu"'s word ends at EDGE_TEXT
         self.tabs = SectionSwitch("remote", lambda: None, panel.go_live)
         lay.addWidget(self.tabs)
         lay.addStretch(1)
@@ -5847,7 +5860,10 @@ class CornerBar(QWidget):
     def _open_menu(self):
         m = R.PagedMenu(self.panel, lambda m, page, go: self.fill_menu(m, page, go))   # its pages turn in place
         m.setMinimumWidth(m.sizeHint().width())
-        m.exec(self.menu.mapToGlobal(self.menu.rect().bottomLeft()))
+        at = self.menu.mapToGlobal(self.menu.rect().bottomLeft())
+        edge = self.panel.mapToGlobal(QPoint(self.panel.width() - EDGE_KEY, 0)).x()    # inside the panel, as "⋯" does
+        at.setX(min(at.x(), edge - m.sizeHint().width()))
+        m.exec(at)
         m.deleteLater()
 
     def resizeEvent(self, e):
@@ -7323,7 +7339,7 @@ class KeyboardRow(QWidget):
     TIP = ("Стрелки или W A S D — ход, Enter или E — OK, Backspace или Q — назад, H — домой, "
            "Пробел — пауза, + / − — громкость, M — без звука.")
 
-    def __init__(self, on, changed, margins=(14, 4, 14, 6)):
+    def __init__(self, on, changed, margins=(EDGE_KEY, 4, EDGE_KEY, 6)):
         super().__init__()
         import fling_settings
         fling_settings.F = sys.modules[__name__]
@@ -7532,7 +7548,7 @@ class VolumeRow(QWidget):
         self._ramp.timeout.connect(self._ramp_step)
         self.num = label("50%", 11, T.fg_a(0.75), QFont.Weight.DemiBold)
         self.num.setFont(font(11, QFont.Weight.DemiBold, mono=True))
-        self.num.setFixedWidth(48)
+        self.num.setFixedWidth(self.num.fontMetrics().horizontalAdvance("100%") + 2)   # no dead space after the slider
         self.num.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         lay.addWidget(self.ic); lay.addWidget(self.slider, 1); lay.addWidget(self.num)
         self._updating = False
@@ -7663,7 +7679,7 @@ def pick_apk(state: "State"):
 def _adb_ready_error(ip: str, what: str) -> str | None:
     """None when ADB to this TV works (one connect is fine: the user asked), else what to do."""
     if not P.adb_available():
-        return what + ": ADB не установлен — откройте «Подключение…» и скачайте platform-tools."
+        return what + ": ADB не установлен. «Подключение…» → «Установить ADB»."
     try:
         st = adb_state(ip, force=True)
     except subprocess.TimeoutExpired:            # adb hung on this TV: say it in words, not with adb's command line
@@ -7671,8 +7687,8 @@ def _adb_ready_error(ip: str, what: str) -> str | None:
     if st == "device":
         return None
     return {"unauthorized": what + ": подтвердите на ТВ «Разрешить отладку».",
-            "closed": what + " работает через ADB — включите его: «Подключение…» → ADB."}.get(
-        st, what + ": ADB не подключён — откройте «Подключение…».")
+            "closed": what + " работает через ADB: «Подключение…» → шаг 3."}.get(
+        st, what + ": ADB не подключён. «Подключение…» → шаг 3.")
 
 
 def _adb_quick(ip: str) -> bool:
@@ -7800,7 +7816,7 @@ class TvScreen(QObject):
         s = self.state
         ip = s.ip
         if not ip:
-            self._fail("Телевизор не выбран — нажмите «Выбрать» внизу панели.", mode)
+            self._fail("ТВ не выбран. Нажмите «Выбрать ТВ».", mode)
             return
         if self.busy:
             self._asked = (mode, on_started)         # for another TV meanwhile: done() opens that one
@@ -7983,7 +7999,7 @@ class TvScreen(QObject):
             self._on_started(p, title)
         if mode == "live":
             return
-        notify_send("Щёлкните в окне — мышь станет курсором на ТВ. Alt — вернуть мышь компьютеру."
+        notify_send("Щёлкните в окне — мышь станет курсором на ТВ. Alt — вернуть мышь."
                     if mouse == "uhid" else "Щелчки в окне — нажатия на ТВ.")
 
 
@@ -8410,8 +8426,7 @@ class LiveWindow(QWidget):
             v.addSpacing(6)
             return seg
         self.audio_seg = group("Звук слышно", ["Из ТВ", "Из компьютера"], lambda i: self._toggle_audio(i == 1))
-        self.audio_seg.setToolTip("Звук на ПК — звук ТВ пойдёт на этот компьютер; на самом ТВ он может "
-                                  "пропасть, пока открыт LIVE. Переключение перезапускает видео.")
+        self.audio_seg.setToolTip("Из компьютера: на самом ТВ звук может пропасть. Видео перезапустится.")
         self.size_seg = group("Размер окна", ["Малый", "Средний", "Большой"], lambda i: self.set_size("SML"[i]))
         self.mouse_seg = group("Курсор на экране ТВ", ["Скрыт", "Виден"],
                                lambda i: self._set_mouse("uhid" if i else "sdk"))
@@ -8704,7 +8719,8 @@ class LiveWindow(QWidget):
         self.health.setToolTip(tr("Как идёт видео") + "\n" + self._health_details + "\n" +
                                (tr("Отклик замерил Fling Agent: курсор в углу ТВ и время, когда он появился здесь.")
                                 if delay is not None else
-                                tr("Это только пинг. Ещё 50–150 мс уходит на сжатие кадра на ТВ; без Fling Agent это не замерить. Меньше всего — при 960 px · 60 к/с."))
+                                tr("Это только пинг. ТВ добавляет ещё 50–150 мс, точнее покажет Fling Agent. "
+                                   "Быстрее всего — 960 px · 60 к/с."))
                                + "\n" + tr("Нажмите — выбрать качество."))
         self._paint_health_dot(col)
         self._bad = self._bad + 1 if level == 2 else 0
@@ -9229,8 +9245,8 @@ def adb_console_args(text: str) -> tuple[list[str] | None, str | None]:
         return None, f"кавычки не закрыты ({ex})"
     first = words[0]
     if first in _ADB_FORBIDDEN or first.startswith("-"):
-        return None, ("консоль всегда работает с выбранным ТВ: -s, connect, pair, kill-server "
-                      "и другие ключи adb здесь не нужны — подключение настраивается в «Подключение…».")
+        return None, ("консоль работает с выбранным ТВ: -s, connect, pair и kill-server здесь не нужны. Связь с ТВ "
+                      "— в «Подключение…».")
     if first in ("shell", "exec-out"):
         rest = t.split(None, 1)[1] if len(words) > 1 else ""
         if not rest:
@@ -9296,8 +9312,7 @@ class AdbConsole(QWidget):
     def _head(self):
         ip = self.state.ip
         self.head.setText((tr("ТВ: ") + _adb_serial(ip) + "   ·   " if ip else tr("ТВ не выбран   ·   ")) +
-                          tr("Команда выполняется в оболочке ТВ (adb shell). adb-команды вроде logcat, "
-                             "install, pull пишите как есть. ↑/↓ — история."))
+                          tr("Команды для ТВ (adb shell), а также logcat, install, pull. ↑/↓ — история."))
 
     def showEvent(self, e):
         self._head()
@@ -9823,16 +9838,15 @@ class Panel(QWidget):
         self.kb_toggle.clicked.connect(self._toggle_kb_capture)
         kr.addWidget(self.kb_toggle)
         self.kb_row.setToolTip(
-            "Пока панель открыта, клавиатура управляет ТВ: стрелки или WASD, Enter, Пробел, "
-            "Backspace, H, +/−. Esc закрывает панель. F1 — подсказка.\n"
-            "«Режим» — вся клавиатура, только клавиши пульта или без захвата. Flingport запомнит выбор.")
-        self.kb_box = padded(self.kb_row, 10, 2, 10, 4)
+            "Пока панель открыта, клавиатура управляет ТВ. F1 — список клавиш, Esc — закрыть.\n«Режим» — какие "
+            "клавиши отдать ТВ.")
+        self.kb_box = padded(self.kb_row, EDGE_KEY, 2, EDGE_KEY, 4)
         self.kb_box.hide()
         v.addWidget(self.kb_box)
         # the compact view: Back, Home and Power in one row. No keyboard switch and no strip
         # there: the keyboard goes on as the full view's switch left it
         self.c_keys = QWidget()
-        ck = QVBoxLayout(self.c_keys); ck.setContentsMargins(14, 8, 14, 0); ck.setSpacing(4)
+        ck = QVBoxLayout(self.c_keys); ck.setContentsMargins(EDGE_KEY, 8, EDGE_KEY, 0); ck.setSpacing(4)
         ckr = QHBoxLayout(); ckr.setSpacing(8)
         c_back = WideKey("back", "Назад", on=lambda: state.tv_key(KEY["back"])); c_back.setToolTip("Назад  (Backspace / Delete)")
         c_home = WideKey("home", "Домой", on=lambda: state.tv_key(KEY["home"])); c_home.setToolTip("Домой  (Home / H)")
@@ -9848,14 +9862,14 @@ class Panel(QWidget):
         self.kb_help.setObjectName("kbhelp")
         self.kb_help.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.kb_help.setStyleSheet(f"QWidget#kbhelp{{background:{Theme.css(T.surface1)};border-radius:8px}}")
-        hl = QVBoxLayout(self.kb_help); hl.setContentsMargins(10, 8, 10, 8); hl.setSpacing(6)
+        hl = QVBoxLayout(self.kb_help); hl.setContentsMargins(8, 8, 8, 8); hl.setSpacing(6)
         hl.addWidget(label("Пока открыта панель, клавиатура управляет ТВ", 11, T.fg, QFont.Weight.DemiBold, wrap=True))
         hl.addWidget(label("Стрелки или W A S D — навигация · Enter или E — OK · Backspace или Q — назад · H — домой · "
                            "Пробел — пауза · + / − — громкость · M — без звука · < > — перемотка · "
                            "цифровой блок 8 2 4 6 5 — тоже стрелки и OK.", 10.5, T.fg_a(0.75), wrap=True))
-        hl.addWidget(label("Чтобы печатать в другой программе, нажмите Esc: панель закроется и клавиатура вернётся. Или выберите, как захватывать:", 10.5, T.fg_a(0.75), wrap=True))
+        hl.addWidget(label("Esc закроет панель и вернёт клавиатуру компьютеру. Или выберите режим:", 10.5, T.fg_a(0.75), wrap=True))
         def hbtn(text, fn, bold=False):
-            b = TonalButton(6, "padding:4px 10px;")
+            b = TonalButton(6, "padding:4px 8px;")          # two fit a row at the smallest keys
             b.setText(text)
             b.setFont(font(10.5, QFont.Weight.DemiBold if bold else QFont.Weight.Normal))
             b.setCursor(Qt.CursorShape.PointingHandCursor); b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -9870,7 +9884,7 @@ class Panel(QWidget):
         r2.addStretch(1)
         r2.addWidget(hbtn("Понятно", lambda: self._kb_help(False), bold=True))
         hl.addLayout(r1); hl.addLayout(r2)
-        self.kb_help_box = padded(self.kb_help, 10, 0, 10, 4)
+        self.kb_help_box = padded(self.kb_help, EDGE_KEY, 0, EDGE_KEY, 4)
         self.kb_help.hide()
         v.addWidget(self.kb_help_box)
 
@@ -9878,7 +9892,7 @@ class Panel(QWidget):
         self.setup = QWidget()
         sl = QVBoxLayout(self.setup); sl.setContentsMargins(14, 14, 14, 14); sl.setSpacing(8)
         sl.addWidget(label("Flingport нужен catt", 13, weight=QFont.Weight.DemiBold))
-        sl.addWidget(label("Движок трансляции не установлен. Установите его один раз — Flingport его найдёт.", 11.5, T.fg_a(0.55), wrap=True))
+        sl.addWidget(label("Без него нет трансляции. Установите его один раз.", 11.5, T.fg_a(0.55), wrap=True))
         sl.addWidget(small_button("Скопировать команду установки",
                                   lambda: QApplication.clipboard().setText("uv tool install catt")))
         v.addWidget(self.setup)
@@ -9978,11 +9992,11 @@ class Panel(QWidget):
         self.i_title = plain(label("", 12.5, weight=QFont.Weight.DemiBold, wrap=True))
         self.i_host = plain(label("", 11, T.fg_a(0.55)))
         self.i_kind = label("", 11, T.green)
-        box = QWidget(); bl = QVBoxLayout(box); bl.setContentsMargins(14, 10, 14, 6); bl.setSpacing(3)
+        box = QWidget(); bl = QVBoxLayout(box); bl.setContentsMargins(EDGE_TEXT, 10, EDGE_TEXT - (ICON_BTN - ICON_PX) // 2, 6); bl.setSpacing(3)
         th = QHBoxLayout(); th.setContentsMargins(0, 0, 0, 0); th.setSpacing(6)
         th.addWidget(self.i_title, 1)
         # always reachable: not everyone casts browser tabs (Settings → General brings it back)
-        self.i_tabs_x = IconBtn("close", "Убрать отправку вкладок из панели — вернуть можно в Настройках",
+        self.i_tabs_x = IconBtn("close", "Скрыть отправку вкладок. Вернуть: Настройки → Основные",
                                 self._hide_tabs)
         th.addWidget(self.i_tabs_x, 0, Qt.AlignmentFlag.AlignTop)
         bl.addLayout(th)
@@ -10059,7 +10073,7 @@ class Panel(QWidget):
             b.setFont(font(12, QFont.Weight.DemiBold, mono=True))
             pad.addWidget(b, i // 6, i % 6)
         pl.addLayout(pad)
-        pl.addWidget(label("Набирайте мышью или с клавиатуры — русская раскладка тоже подойдёт.", 10, T.fg_a(0.45), wrap=True))
+        pl.addWidget(label("Можно и с клавиатуры, в любой раскладке.", 10, T.fg_a(0.45), wrap=True))
         v.addWidget(self.r_pin)
 
         self.r_setup = QWidget()
@@ -10078,7 +10092,7 @@ class Panel(QWidget):
         pair.setCursor(Qt.CursorShape.PointingHandCursor)
         pair.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         pair.clicked.connect(state.start_pairing)
-        prow = QHBoxLayout(); prow.setContentsMargins(14, 5, 8, 3); prow.setSpacing(4)
+        prow = QHBoxLayout(); prow.setContentsMargins(EDGE_KEY, 5, 8, 3); prow.setSpacing(4)
         prow.addWidget(pair, 1)
         # the remote already works (ADB): the user may say pairing isn't wanted for this TV
         no = self.r_setup_no = QPushButton(); no.setText("Не нужно")
@@ -10089,7 +10103,7 @@ class Panel(QWidget):
         no.setStyleSheet(f"QPushButton{{border:none;background:transparent;padding:0 8px;color:{Theme.css(T.fg_a(0.7))}}}"
                          f"QPushButton:hover{{color:{Theme.css(T.accent)}}}")
         no.clicked.connect(self._pair_not_needed)
-        self.r_setup_no.setToolTip("Пульт уже работает — не предлагать. Связать можно позже: «Подключение…»")
+        self.r_setup_no.setToolTip("Больше не предлагать. Связать позже: «Подключение…»")
         prow.addWidget(self.r_setup_no)
         sl.addLayout(prow)
         if BT_SUPPORTED:
@@ -10125,7 +10139,7 @@ class Panel(QWidget):
 
         # the remote, as blocks: On the TV · Apps · Arrows and modes · Volume · Keyboard and mic
         self.b_tv, rl = block()
-        hdr = QHBoxLayout(); hdr.setContentsMargins(14, 10, 14, 8); hdr.setSpacing(8)
+        hdr = QHBoxLayout(); hdr.setContentsMargins(EDGE_TEXT, 10, EDGE_KEY, 8); hdr.setSpacing(8)
         hv = QVBoxLayout(); hv.setSpacing(2)
         hv.addWidget(label("На телевизоре", 12, T.fg_a(0.6)))
         self.r_now = OneLine(14, T.fg, QFont.Weight.DemiBold)
@@ -10260,13 +10274,14 @@ class Panel(QWidget):
         v = v_main
         self.adb_pad = None                # the green Android's keys, built on first open
         self.adb_pad_box = QWidget()
-        QVBoxLayout(self.adb_pad_box).setContentsMargins(10, 4, 10, 6)
+        QVBoxLayout(self.adb_pad_box).setContentsMargins(EDGE_KEY, 4, EDGE_KEY, 6)
         self.adb_pad_box.hide()
         v.addWidget(self.adb_pad_box)
         v.addWidget(Separator())
 
         # footer: status dot · TV name · ADB android · switcher
-        ft = QHBoxLayout(); ft.setContentsMargins(14, 5, 14, 9); ft.setSpacing(7)
+        # the button's own padding is past the edge: its word ends at EDGE_TEXT, like the rest
+        ft = QHBoxLayout(); ft.setContentsMargins(EDGE_TEXT, 5, 6, 9); ft.setSpacing(7)
         self.dot = QLabel(); self.dot.setFixedSize(6, 6)
         self.dev_name = NameLabel(11.5)
         # the TV's name opens the same list as "Choose": every TV with its status, one click away
@@ -10309,7 +10324,7 @@ class Panel(QWidget):
         Wash(self.suggest_btn, T.acc_a(0.09), 6)     # 10 % at rest, about 18 % under the pointer
         self.suggest_btn.clicked.connect(lambda: self.state.suggest and self.state.select_device(self.state.suggest))
         self.suggest_btn.hide()
-        v.addWidget(padded(self.suggest_btn, 10, 2, 10, 0))
+        v.addWidget(padded(self.suggest_btn, EDGE_KEY, 2, EDGE_KEY, 0))
         v.addWidget(fw)
         # theme and language right on the panel: a moon with Auto | Light | Dark, a globe with RU | EN
         import fling_settings
@@ -10538,6 +10553,7 @@ class Panel(QWidget):
         box = getattr(self, "kb_help", None)
         if box is None or box.isVisibleTo(self) == show:
             return
+        self.kb_help_box.layout().setContentsMargins(EDGE_KEY, 8 if show else 0, EDGE_KEY, 4)   # off the tabs above it
         box.setVisible(show)
         QTimer.singleShot(0, self.place)
 
@@ -11265,6 +11281,9 @@ class Panel(QWidget):
             for b in self.modes.findChildren(KeyButton):
                 if not isinstance(b.parent(), DPadRing):
                     b.set_scale(k)
+            for b in self.modes.findChildren(KeyPill):          # the word keys beside them: as tall
+                if b.property("baseH"):
+                    b.setFixedHeight(round(b.property("baseH") * k))
             for ring in self.modes.findChildren(DPadRing):
                 ring.set_scale(LY.ring_scale(lay))
         self.modes.pin(lay["pad"])
@@ -11334,8 +11353,7 @@ class Panel(QWidget):
                 # stale Cast session: its cover/title are from long ago — don't show them
                 self.c_art.set_url(None)
                 self.c_title.setText(tr(f"{app_name(s.tv_app) or st.get('app') or 'YouTube'} на ТВ"))
-                self.c_host.setText(tr("ТВ не сообщает, что сейчас играет. Свяжите с YouTube ниже — "
-                                       "и тут появятся настоящие обложка, название и время."), lines=4)
+                self.c_host.setText(tr("ТВ не сообщает, что играет. Свяжите YouTube ниже: появятся обложка, название и время."), lines=4)
             else:
                 self.c_art.set_url(art)
                 self.c_title.setText(st.get("title") or tr("Воспроизводится"))
@@ -11568,12 +11586,12 @@ class Panel(QWidget):
         on = s.tv_status(s.device)                     # a real check, not just "a TV is selected"
         col = T.green if on is True else T.red if on is False else T.fg_a(0.4)
         self.dot.setStyleSheet(f"background:{Theme.css(col)};border-radius:3px")
-        tip = ({True: "В сети", False: "Не в сети — Flingport не может связаться с этим ТВ"}.get(on, "Проверяю связь…")
-               + "\n" + tr("Нажмите, чтобы переключить телевизор")) if s.device else ""
+        tip = ({True: "В сети", False: "ТВ не отвечает"}.get(on, "Проверяю связь…")
+               + "\n" + tr("Выбрать другой ТВ")) if s.device else ""
         self.dev_name.setToolTip(tip); self.dot.setToolTip(tip)
         dup = bool(s.device) and sum(1 for x in s.devices if x["name"] == s.device["name"]) > 1
         self.dev_name.setText((TA.clean_name(s.device["name"]) + (f" ({s.device['ip']})" if dup else "")) if s.device
-                              else ("Ищу устройства…" if s.scanning else "Устройство не найдено"))
+                              else ("Ищу устройства…" if s.scanning else "ТВ не выбран"))
         alt = s.suggest
         if alt and s.device:
             self.suggest_btn.setText(tr("«{a}» не в сети — переключиться на «{b}»")
@@ -12601,8 +12619,10 @@ def _primary_css() -> str:
     return primary_css(BTN_R, "padding:0 14px;")
 
 
-def _link_css() -> str:
-    return (f"QPushButton{{border:none;background:transparent;padding:0 4px;color:{Theme.css(T.accent)}}}"
+def _link_css(first=False) -> str:
+    """`first`: nothing before it in the row, so its word starts where the lines above do."""
+    pad = "0 4px 0 0" if first else "0 4px"
+    return (f"QPushButton{{border:none;background:transparent;padding:{pad};color:{Theme.css(T.accent)}}}"
             f"QPushButton:hover{{text-decoration:underline}}")
 
 
@@ -12669,7 +12689,6 @@ class StepCard(QFrame):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setFixedHeight(BTN_H if i == 0 else 24)
             b.setFont(font(12 if i == 0 else 11.5, QFont.Weight.DemiBold if i == 0 else QFont.Weight.Normal))
-            b.setIconSize(QSize(14, 14))
             b.clicked.connect(lambda _=False, i=i: self._fns[i] and self._fns[i]())
             b.hide()
             acts.addWidget(b)
@@ -12723,11 +12742,11 @@ class StepCard(QFrame):
             ic = a[2] if len(a) > 2 else None
             b.setText(a[0])
             if i:
-                b.setStyleSheet(_link_css() if ic == "link" else small_button_css())
-                b.setIcon(line_icon(ic, 14, T.fg_a(0.75)) if ic and ic != "link" else QIcon())
+                b.setStyleSheet(_link_css(not any(acts[:i])) if ic == "link" else small_button_css())
+                lead_icon(b, line_icon(ic, 14, T.fg_a(0.75)) if ic and ic != "link" else QIcon(), 14)
             else:
                 b.setStyleSheet(_primary_css() if lead else small_button_css())
-                b.setIcon(line_icon(ic, 14, T.on_primary if lead else T.fg_a(0.75)) if ic else QIcon())
+                lead_icon(b, line_icon(ic, 14, T.on_primary if lead else T.fg_a(0.75)) if ic else QIcon(), 14)
             b.show()
         return True
 
@@ -12780,16 +12799,15 @@ class SetupWindow(QWidget):
         head = QHBoxLayout(); head.setSpacing(10)
         head.addWidget(h1("Подключение ТВ"), 1)
         self.done_mark = DoneMark()                     # pops in with "Всё подключено"
-        head.addWidget(self.done_mark, 0, Qt.AlignmentFlag.AlignBottom)
+        head.addWidget(self.done_mark, 0, Qt.AlignmentFlag.AlignVCenter)
         self.progress = label("", 11.5, T.fg_a(0.55), QFont.Weight.DemiBold)
-        head.addWidget(self.progress, 0, Qt.AlignmentFlag.AlignBottom)
+        head.addWidget(self.progress, 0, Qt.AlignmentFlag.AlignVCenter)
         v.addLayout(head)
         self.bar = StepsBar()
         v.addWidget(self.bar)
         # one button that says what it does: "Find a TV" or "Connect “Living room”" (sync)
         self.go = QPushButton()
         self.go.setFixedHeight(BTN_H); self.go.setFont(font(12, QFont.Weight.DemiBold))
-        self.go.setIconSize(QSize(15, 15))
         self.go.setCursor(Qt.CursorShape.PointingHandCursor)
         self.go.setStyleSheet(primary_css())
         self.go.clicked.connect(self.run_all)
@@ -12848,8 +12866,7 @@ class SetupWindow(QWidget):
         lay.addWidget(label("Сопряжение:", 11, T.fg_a(0.6)), 1, 2)
         lay.addWidget(self.wport, 1, 3)
         lay.setColumnStretch(1, 1)
-        lay.addWidget(label("Обычно не нужно: Flingport находит порты сам. С ТВ: Беспроводная отладка → "
-                            "«IP-адрес и порт».", 10.5, T.fg_a(0.45), wrap=True), 2, 0, 1, 4)
+        lay.addWidget(label("Обычно порты находятся сами. На ТВ: «Беспроводная отладка» → «IP-адрес и порт».", 10.5, T.fg_a(0.45), wrap=True), 2, 0, 1, 4)
         box.hide()
         return box
 
@@ -12878,8 +12895,7 @@ class SetupWindow(QWidget):
             b = QToolButton()
             b.setText(tr(title))
             danger = act == "reboot"
-            b.setIcon(line_icon(icon, 15, T.red if danger else T.fg_a(0.8)))
-            b.setIconSize(QSize(15, 15))
+            lead_icon(b, line_icon(icon, 15, T.red if danger else T.fg_a(0.8)), 15)
             b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)   # three equal columns
             b.setToolTip(tr(title))
@@ -12983,13 +12999,12 @@ class SetupWindow(QWidget):
                 # a quiet button: the step below that needs you has the blue one
                 short = name if len(name) <= 24 else name[:23] + "…"
                 self.go.setText(tr("Подключить «%s»") % short)
-                self.go.setIcon(line_icon("bolt", 15, T.accent))
+                lead_icon(self.go, line_icon("bolt", 15, T.accent), 15)
                 self.go.setStyleSheet(outline_css())
-                self.go.setToolTip(tr("Свяжет пульт и включит ADB для этого ТВ. Что нажать на ТВ, "
-                                      "написано в шагах ниже."))
+                self.go.setToolTip(tr("Свяжет пульт и включит ADB. Что нажать на ТВ — в шагах ниже."))
             else:
                 self.go.setText(tr("Найти телевизор"))   # the only thing to do: the blue button
-                self.go.setIcon(line_icon("search", 15, T.on_primary))
+                lead_icon(self.go, line_icon("search", 15, T.on_primary), 15)
                 self.go.setStyleSheet(primary_css())
                 self.go.setToolTip(tr("Ищет телевизоры в этой сети."))
             # no TV yet: step 1's own "Find TV" is the one button; all done: nothing to press
@@ -13012,7 +13027,7 @@ class SetupWindow(QWidget):
         # while it searches, add by address, Tailscale TVs); this step only opens it.
         s = self.state
         if s.net_scanning or (s.scanning and not s.device):      # Miracast alone takes up to 25 s
-            return dict(st="run", info="Ищу устройства в сети… (до 10 с)",
+            return dict(st="run", info="Ищу ТВ в сети… (до 10 с)",
                         extras=(("Открыть список…", self._picker, "tv"),))
         if s.device:
             d, n = s.device, len(s.devices)
@@ -13022,48 +13037,48 @@ class SetupWindow(QWidget):
                         extras=(("Выбрать другой…", self._picker, "tv"),))
         if self._searched:
             return dict(st="fail", info=D.SAID.get(s.search_note, "Ничего не нашлось."),
-                        help_lines=("Компьютер и ТВ должны быть в одной сети Wi‑Fi (или по кабелю в том же роутере).",
-                                    "ТВ включён, а не в глубоком сне.",
-                                    "Не находится — добавьте ТВ по IP в том же окне: Настройки → Сеть на ТВ."),
+                        help_lines=("Подключите компьютер и ТВ к одному роутеру.",
+                                    "Включите ТВ.",
+                                    "Или добавьте ТВ по IP. Адрес — на ТВ: Настройки → Сеть."),
                         primary=("Найти и выбрать…", self._picker, "search"))
-        return dict(st="off", info="ТВ ещё не выбран. Flingport найдёт его в вашей сети.",
+        return dict(st="off", info="Flingport найдёт ТВ в вашей сети.",
                     primary=("Найти и выбрать…", self._picker, "search"))
 
     def _remote_view(self) -> dict:
         s = self.state
         if not s.device:
-            return dict(st="off", info="Сначала выберите телевизор.")
+            return dict(st="off", info="Сначала выберите ТВ.")
         if SV.is_miracast(s.device):
-            return dict(st="skip", info="Miracast — только повтор экрана, пульт и ADB здесь не нужны.")
+            return dict(st="skip", info="Miracast — только повтор экрана. Пульт и ADB не нужны.")
         if SV.is_sv(s.device):                          # Samsung, LG, Roku, Philips, Panasonic, Kodi
             return self._net_remote_view(s.device)
         p = s.tv_pairing
         if s.tv_paired:
-            return dict(st="ok", info="Связан: кнопки приложений, стрелки, пауза, ввод текста.",
+            return dict(st="ok", info="Стрелки, приложения и ввод текста работают.",
                         extras=(("Связать заново", s.start_pairing, "link"),))
         if p == "starting":
             return dict(st="run", info="Связываюсь с ТВ…")
         if p == "verifying":
             return dict(st="run", info="Проверяю код…")
         if p == "pin":
-            return dict(st="need", info="Телевизор показал код из 6 символов — впишите его сюда:",
-                        help_lines=("Буквы A–F и цифры; русская раскладка тоже подойдёт.",),
+            return dict(st="need", info="Введите код с экрана ТВ:",
+                        help_lines=("Буквы A–F и цифры, в любой раскладке.",),
                         primary=("Связать", self._pin, "chain"),
                         extras=(("Показать код заново", s.start_pairing, "link"),))
         if p == "failed":
             return dict(st="fail", info=s.tv_pairing_msg or "Не вышло.",
-                        help_lines=("Телевизор включён и в той же сети, что и компьютер?",
+                        help_lines=("Проверьте, что ТВ включён и в одной сети с компьютером.",
                                     "Нажмите «Попробовать снова» — на ТВ появится новый код."),
                         primary=("Попробовать снова", s.start_pairing, "refresh"))
-        return dict(st="off", info="Не связан. Пульт — это стрелки, кнопки приложений и ввод текста с компьютера.",
-                    help_lines=("Нажмите «Связать» — на экране ТВ появится код, впишите его здесь.",),
+        return dict(st="off", info="Стрелки, приложения и ввод текста с компьютера.",
+                    help_lines=("Нажмите «Связать» и введите код с экрана ТВ.",),
                     primary=("Связать", s.start_pairing, "chain"))
 
     # what each network remote needs, in the TV's own words (fling_nettv, fling_samsung)
     _NET_HELP = {
         "samsung": ("На ТВ: Настройки → Общие → Диспетчер внешних устройств → "
                     "Диспетчер подключения устройств: разрешите Fling.",),
-        "webos": ("Нажмите «Попробовать снова» и на экране ТВ выберите «Принять» пультом от телевизора.",),
+        "webos": ("Нажмите «Попробовать снова» и выберите «Принять» на ТВ его пультом.",),
         "roku": ("На Roku: Settings → System → Advanced system settings → Control by mobile apps → "
                  "Network access: Default.",),
         "viera": ("На ТВ: Меню → Сеть → Настройки приложения TV Remote → TV Remote: Вкл.",),
@@ -13078,18 +13093,18 @@ class SetupWindow(QWidget):
         again = ("Попробовать снова", lambda: s.sv.remote.connect_to(d), "refresh")
         st = s.sv.remote.state
         if st == "ready":
-            return dict(st="ok", info=f"{name}: пульт подключён, кнопки и стрелки работают.")
+            return dict(st="ok", info=f"{name}: пульт подключён.")
         if st == "connecting":
             return dict(st="run", info="Подключаюсь к ТВ…")
         if st == "waiting":
-            return dict(st="need", info="Телевизор спрашивает, пустить ли Flingport.",
-                        help_lines=("Подтвердите на экране ТВ пультом от телевизора.",))
+            return dict(st="need", info="ТВ спрашивает разрешение.",
+                        help_lines=("Подтвердите на ТВ его пультом.",))
         tip = self._NET_HELP.get(kind, ())
         if st == "denied":
             if kind == "kodi":
                 # the button asks for them (Kodi's remote opens its login window on a retry)
                 return dict(st="fail", info="Kodi просит логин и пароль веб-сервера.",
-                            help_lines=("В Kodi: Настройки → Сервисы → Управление — там имя и пароль.",),
+                            help_lines=("Они в Kodi: Настройки → Сервисы → Управление.",),
                             primary=("Ввести логин и пароль…", again[1], "link"))
             return dict(st="fail", info="ТВ не разрешил подключение.",
                         help_lines=(*tip, "Нажмите «Попробовать снова»."), primary=again)
@@ -13104,9 +13119,9 @@ class SetupWindow(QWidget):
         manual = ("Скрыть ручные поля" if self.adb_manual.isVisible() else "Вручную: IP и порт…",
                   self._adb_toggle_manual, "link")
         if not s.device:
-            return dict(st="off", info="Сначала выберите телевизор.")
+            return dict(st="off", info="Сначала выберите ТВ.")
         if SV.is_sv(s.device):
-            return dict(st="skip", info="У Samsung нет ADB: пульт, приложения и повтор экрана работают по сети.")
+            return dict(st="skip", info="У этого ТВ нет ADB, и он не нужен.")
         if not P.adb_available():
             return dict(st="need", info=_adb_missing_html(), rich=True,
                         primary=("Установить ADB", lambda: fling_tools.open_window(install="adb"), "install"))
@@ -13120,31 +13135,30 @@ class SetupWindow(QWidget):
             return dict(st="need", info="Ждём «Разрешить» на экране ТВ…",
                         help_lines=("На экране ТВ появился вопрос «Разрешить отладку по сети?».",
                                     "Отметьте «Всегда разрешать с этого компьютера» и нажмите «Разрешить».",
-                                    "Flingport подключится сам, как только вы нажмёте."),
+                                    "Flingport подключится сам."),
                         extras=(("Проверить снова", self.adb_connect, "refresh"),))
         if ph == "code":
-            return dict(st="need", info="На ТВ открыто «Подключить по коду» — впишите 6 цифр с экрана:",
+            return dict(st="need", info="Введите 6 цифр с экрана ТВ:",
                         primary=("Связать", self.adb_pair, "chain"), extras=(manual,))
         if ph == "enable":
             on_tv = (("Открыть настройки на ТВ", lambda: s.tv_key(KEY["settings"]), "gear")
                      if s.tv_paired else None)
-            return dict(st="need", info="ТВ пока не пускает по ADB. Включите отладку — Flingport заметит это сам.",
+            return dict(st="need", info="Включите на ТВ отладку. Flingport подключится сам.",
                         help_lines=("Настройки → Система → Об устройстве → 7 раз нажмите «Сборка».",
                                     "Настройки → Система → Для разработчиков → включите «Отладка по USB» "
                                     "(или «Отладка по сети»).",
-                                    "Android 11+: «Беспроводная отладка» → «Подключить по коду» — Flingport увидит "
-                                    "код на ТВ и попросит его ввести.",
-                                    "Fire TV: «My Fire TV» → «About» → 7 раз нажмите на имя устройства, "
-                                    "затем «Developer options» → «ADB debugging»."),
+                                    "Android 11+: «Беспроводная отладка» → «Подключить по коду». Flingport "
+                                    "попросит код.",
+                                    "Fire TV: «My Fire TV» → «About» → 7 раз нажмите на имя, затем «Developer "
+                                    "options» → «ADB debugging»."),
                         primary=connect, extras=(on_tv, manual))
         if ph == "fail":
             return dict(st="fail", info=msg or "ТВ пока не пускает по ADB.",
                         primary=("Попробовать снова", self.adb_connect, "refresh"), extras=(manual,))
         if ph == "ok":                                  # it worked, then the link dropped
-            return dict(st="off", info="Связь по ADB пропала. Flingport переподключится, или нажмите «Подключить».",
+            return dict(st="off", info="Связь пропала. Flingport переподключится сам.",
                         primary=connect, extras=(manual,))
-        return dict(st="off", info="Не подключён. ADB показывает, что играет на ТВ, с названием и обложкой, "
-                                   "и открывает команды ниже.",
+        return dict(st="off", info="Название и обложка того, что играет, LIVE и установка приложений.",
                     primary=connect, extras=(manual,))
 
     def _fit_later(self):
@@ -13230,7 +13244,7 @@ class SetupWindow(QWidget):
         if raw_port and port_b is None and ip_b is None:
             return None, None, "Порт ADB — только цифры (или вставьте «IP:порт» с экрана ТВ)."
         if not ip:
-            return None, None, "Впишите IP телевизора вручную или найдите ТВ выше."
+            return None, None, "Впишите IP телевизора или найдите ТВ выше."
         if not _is_ipv4(ip):
             return None, None, "IP ТВ — четыре числа через точку (пример: 192.168.1.50)."
         return ip, port, None
@@ -13281,7 +13295,7 @@ class SetupWindow(QWidget):
         else:
             ip, port = self.state.ip, None
             if not ip or not _is_ipv4(ip):
-                self._adb_go("fail", "Сначала выберите телевизор выше (или впишите IP вручную).")
+                self._adb_go("fail", "Сначала выберите ТВ выше или впишите IP.")
                 return None, None
         self._seen_ip = ip                               # typed by hand: not "another TV"
         self._use_adb_ip(ip)
@@ -13412,8 +13426,8 @@ class SetupWindow(QWidget):
                 _MDNS["at"] = -99.0                      # the connect port appears right after pairing
                 QTimer.singleShot(1200, lambda: ip == self.state.ip and self.adb_connect())
             elif out == "no-pairing-port":
-                self._adb_go("fail", "Окно с кодом на ТВ уже закрыто. На ТВ: Беспроводная отладка → "
-                                     "«Подключить по коду» — и впишите новый код.")
+                self._adb_go("fail", "Код на ТВ устарел. На ТВ: «Беспроводная отладка» → «Подключить по коду» — "
+                                     "введите новый.")
             else:
                 self._adb_go("fail", tr("Не вышло: ") + str(out or e or ""))
         self.state.bg(work, done)
@@ -13467,11 +13481,12 @@ class SetupWindow(QWidget):
         while g.count():
             g.takeAt(0).widget().deleteLater()
         for r, (k, v) in enumerate(rows):
-            g.addWidget(label(k, 11, T.fg_a(0.5)), r, 0)
+            if k:
+                g.addWidget(label(k, 11, T.fg_a(0.5)), r, 0)
             val = plain(label("", 11, T.fg_a(0.85)))
             val.setText(v)
             val.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-            g.addWidget(val, r, 1)
+            g.addWidget(val, r, *((1, 1, 1) if k else (0, 1, 2)))     # a line of its own starts at the edge
 
 
 # ---------------------------------------------------------------- "How to use" window
