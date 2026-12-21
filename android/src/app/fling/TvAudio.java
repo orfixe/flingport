@@ -54,6 +54,7 @@ final class TvAudio {
     /** A TV of another maker found behind a box. via: webos | philips | viera | roku | upnp. */
     static final class Found {
         final String host, via, name, ctl;
+        int[] scale = {0, 100};                             // upnp: its own min, max
         Found(String host, String via, String name, String ctl) { this.host = host; this.via = via; this.name = name; this.ctl = ctl; }
     }
 
@@ -253,7 +254,13 @@ final class TvAudio {
                 if (!e.getKey().equals(new URL(r[2]).getHost())) continue;   // a control URL elsewhere: not this TV's
                 boolean dup = false;
                 for (Found f : out) if (f.host.equals(e.getKey())) dup = true;
-                if (!dup) out.add(new Found(e.getKey(), "upnp", r[1], r[2]));
+                if (dup) continue;
+                Found f = new Found(e.getKey(), "upnp", r[1], r[2]);
+                try {
+                    if (!r[4].isEmpty() && f.host.equals(new URL(r[4]).getHost()))
+                        f.scale = TvAudioProto.range(NetTv.http("GET", r[4], null, null, null, 2000));
+                } catch (Exception ignored) {}                       // it doesn't say: 0–100
+                out.add(f);
             } catch (Exception ignored) {}
         }
         return out;
@@ -368,7 +375,8 @@ final class TvAudio {
                     break;
                 }
                 case "viera": case "upnp":
-                    lv = NetTvProto.volumeOf(upnp(f, NetTvProto.getVolume()));
+                    String said = upnp(f, NetTvProto.getVolume());
+                    lv = f.via.equals("viera") ? NetTvProto.volumeOf(said) : TvAudioProto.to100(TvAudioProto.rawVolume(said), f.scale[0], f.scale[1]);
                     try { mu = Math.max(0, TvAudioProto.muteOf(upnp(f, TvAudioProto.getMute()))); } catch (Exception ignored) {}
                     break;
                 default:                                       // Roku: keys only
@@ -419,8 +427,11 @@ final class TvAudio {
                     NetTv.http("POST", philipsApi(tv) + "audio/volume", NetTvProto.philipsVolumeBody(v, s[0], s[1]), "application/json", null, 4000);
                     break;
                 }
-                case "viera": case "upnp":
+                case "viera":
                     upnp(f, NetTvProto.setVolume(v));
+                    break;
+                case "upnp":
+                    upnp(f, TvAudioProto.setRawVolume(TvAudioProto.from100(v, f.scale[0], f.scale[1])));
                     break;
                 default:
                     return false;
@@ -441,7 +452,8 @@ final class TvAudio {
         Found f = foundAt(tv);
         if (f != null && f.via.equals("roku")) { key(tv, code); return true; }
         if (!fresh(tv) && !read(tv)) return false;
-        int now = level(tv), to = TvAudioProto.stepped(now, code);
+        int[] own = f != null && f.via.equals("upnp") ? f.scale : f != null && f.via.equals("philips") ? scale.get(tv) : null;
+        int now = level(tv), to = own == null ? TvAudioProto.stepped(now, code) : TvAudioProto.stepped(now, code, own[0], own[1]);
         if (to < 0) return false;
         if (to == now || set(tv, to)) return true;
         if (f != null || !sam.hasToken(tv)) return false;
@@ -488,8 +500,8 @@ final class TvAudio {
                     case "upnp":                               // no keys: one step of the level, or the mute turned over
                         if (code == Atv.MUTE) upnp(f, TvAudioProto.setMute(TvAudioProto.muteOf(upnp(f, TvAudioProto.getMute())) != 1));
                         else {
-                            int now = fresh(tv) ? level(tv) : NetTvProto.volumeOf(upnp(f, NetTvProto.getVolume()));
-                            int to = TvAudioProto.stepped(now, code);
+                            int now = fresh(tv) ? level(tv) : TvAudioProto.to100(TvAudioProto.rawVolume(upnp(f, NetTvProto.getVolume())), f.scale[0], f.scale[1]);
+                            int to = TvAudioProto.stepped(now, code, f.scale[0], f.scale[1]);
                             if (to >= 0 && to != now) set(tv, to);
                         }
                         break;

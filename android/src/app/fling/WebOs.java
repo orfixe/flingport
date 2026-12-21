@@ -44,7 +44,7 @@ import java.util.function.Consumer;
  *  Nothing here blocks the caller: commands run on one thread in order, slow things on a pool. */
 final class WebOs implements TvLink {
     private static final int TLS_PORT = 3001, PORT = 3000;
-    private static final String REG = "reg", PTR = "ptr", VOL = "vol", APPS = "apps", NET = "net", SW = "sw", SYS = "sys";
+    private static final String REG = "reg", PTR = "ptr", VOL = "vol", APPS = "apps", NET = "net", SW = "sw", SYS = "sys", GO = "go";
     private static final int MAX_ICONS = 40, MAX_ICON_BYTES = 1 << 20;
 
     private final Context ctx;
@@ -55,7 +55,7 @@ final class WebOs implements TvLink {
     private final ExecutorService bgPool = Executors.newCachedThreadPool();
     private final Map<String, List<String[]>> appsOf = new ConcurrentHashMap<>();   // host → {title, id, icon URL}
 
-    private volatile Samsung.Ws ws, ptr;                    // the session; the socket for keys
+    private volatile Ws ws, ptr;                    // the session; the socket for keys
     private volatile String host;
     private volatile boolean ready, asking;
     private volatile int vol = -1;
@@ -304,11 +304,11 @@ final class WebOs implements TvLink {
 
     /** Asks "who is there" (the TV shows nothing): true when what answers speaks this protocol. */
     private boolean speaksSsap(String h) {
-        Samsung.Ws w = null;
+        Ws w = null;
         try {
             Object[] o = open(h, 3000);
             final CountDownLatch got = new CountDownLatch(1);
-            w = new Samsung.Ws((Socket) o[0], h + ":" + (o[1].equals("1") ? TLS_PORT : PORT), "/", t -> {
+            w = new Ws((Socket) o[0], h + ":" + (o[1].equals("1") ? TLS_PORT : PORT), "/", t -> {
                 WebOsProto.Msg m = WebOsProto.parse(t);
                 if (m != null && (m.type.equals("hello") || m.type.equals("error") || m.type.equals("response"))) got.countDown();
             }, () -> {});
@@ -343,7 +343,7 @@ final class WebOs implements TvLink {
         asking = false;
         vol = -1;
         ptrAskedAt = 0;                                     // a new session asks for its key socket at once
-        Samsung.Ws w = ws, p = ptr;
+        Ws w = ws, p = ptr;
         ws = null;
         ptr = null;
         if (w != null) w.close();
@@ -363,15 +363,16 @@ final class WebOs implements TvLink {
             l.onLink(this, "denied", KeyVault.Unavailable.message());
             return;
         }
-        Samsung.Ws w = null;
+        Ws w = null;
         try {
             whoseTv(h);
             Object[] o = open(h, 4000);
-            final Samsung.Ws[] me = new Samsung.Ws[1];
-            w = me[0] = new Samsung.Ws((Socket) o[0], h + ":" + (o[1].equals("1") ? TLS_PORT : PORT), "/",
+            final Ws[] me = new Ws[1];
+            w = me[0] = new Ws((Socket) o[0], h + ":" + (o[1].equals("1") ? TLS_PORT : PORT), "/",
                     t -> onMessage(me[0], t), () -> onClosed(me[0]));
             ws = w;
             w.start();
+            w.watch(5000, 12000);                           // an unplugged TV says no goodbye: keys must not go to it for minutes
             w.send(WebOsProto.register(REG, clientKey(h)));
         } catch (Exception e) {
             if (w != null) w.close();
@@ -382,7 +383,7 @@ final class WebOs implements TvLink {
             else l.onLink(this, "offline", L.t("ТВ не отвечает — он выключен или в другой сети."));
             return;
         }
-        final Samsung.Ws mine = w;
+        final Ws mine = w;
         bgPool.execute(() -> {                              // nothing at all in 8 s: not waiting for a person
             try { Thread.sleep(8000); } catch (InterruptedException ignored) {}
             if (ws != mine || ready || asking) return;
@@ -392,13 +393,13 @@ final class WebOs implements TvLink {
     }
 
     /** The session ended by itself (the TV went off, the Wi‑Fi dropped). */
-    private void onClosed(Samsung.Ws w) {
+    private void onClosed(Ws w) {
         if (w != ws) return;
         io.execute(() -> { if (ws == w) closeNow(); });
         l.onLink(this, "error", "");
     }
 
-    private void onMessage(Samsung.Ws w, String text) {
+    private void onMessage(Ws w, String text) {
         WebOsProto.Msg m = WebOsProto.parse(text);
         if (m == null || w != ws) return;
         final String h = host;
@@ -420,6 +421,7 @@ final class WebOs implements TvLink {
             } catch (IOException ignored) {}                 // the socket is gone: onClosed says so
         } else if (m.type.equals("error")) {
             Diag.log("webos", m.id + ": " + m.error);
+            if (m.id.startsWith(GO)) l.onLink(this, "info", L.t("ТВ отклонил команду"));
             if (!m.id.equals(REG)) return;                  // a request this TV doesn't know: nothing to do
             io.execute(() -> { if (ws == w) closeNow(); });
             if (WebOsProto.denied(m)) l.onLink(this, "denied", L.t("ТВ не разрешил подключение"));
@@ -475,7 +477,7 @@ final class WebOs implements TvLink {
         }
     }
 
-    private void askPointer(Samsung.Ws w) throws IOException {
+    private void askPointer(Ws w) throws IOException {
         long now = SystemClock.elapsedRealtime();
         if (now - ptrAskedAt < 2000) return;
         ptrAskedAt = now;
@@ -483,19 +485,19 @@ final class WebOs implements TvLink {
     }
 
     /** The socket for remote keys, at the address the TV named (always on the TV itself). */
-    private void openPointer(Samsung.Ws session, String socketPath) {
+    private void openPointer(Ws session, String socketPath) {
         String[] u = WebOsProto.socket(socketPath);
         final String h = host;
         if (u == null || h == null || ws != session) return;
-        Samsung.Ws p = null;
+        Ws p = null;
         try {
             int port = Integer.parseInt(u[1]);
             Socket s = u[0].equals("wss") ? Tls.connect(h, port, null, 4000) : plain(h, port, 4000);
-            final Samsung.Ws[] me = new Samsung.Ws[1];
-            p = me[0] = new Samsung.Ws(s, h + ":" + port, u[2], t -> {}, () -> { if (ptr == me[0]) ptr = null; });
+            final Ws[] me = new Ws[1];
+            p = me[0] = new Ws(s, h + ":" + port, u[2], t -> {}, () -> { if (ptr == me[0]) ptr = null; });
             p.start();
             if (ws != session) { p.close(); return; }       // the session ended meanwhile
-            Samsung.Ws old = ptr;
+            Ws old = ptr;
             ptr = p;
             if (old != null) old.close();
             String b = pendingButton;
@@ -512,11 +514,11 @@ final class WebOs implements TvLink {
     /** What was asked for while the session was opening (a tile, power off by the sleep timer),
      *  now that it is up; not later than 8 s after the tap. */
     @SuppressWarnings("unchecked")
-    private void sendPending(Samsung.Ws w, String h) throws IOException {
+    private void sendPending(Ws w, String h) throws IOException {
         Object[] pc = pendingCall;
         pendingCall = null;
         if (pc == null || !pc[0].equals(h) || SystemClock.elapsedRealtime() - (Long) pc[3] > 8000) return;
-        w.send(WebOsProto.request("late", (String) pc[1], (Map<String, Object>) pc[2]));
+        w.send(WebOsProto.request(WebOsProto.opens((String) pc[1]) ? GO : "late", (String) pc[1], (Map<String, Object>) pc[2]));
     }
 
     /** A request to the TV; without a session it connects first, and the last request waits
@@ -529,14 +531,14 @@ final class WebOs implements TvLink {
                 if (!h.equals(host) || ws == null) connectNow(h, false);
                 return;
             }
-            try { ws.send(WebOsProto.request("c" + (++seq), uri, payload)); }
+            try { ws.send(WebOsProto.request((WebOsProto.opens(uri) ? GO : "c") + (++seq), uri, payload)); }
             catch (Exception e) { closeNow(); l.onLink(this, "error", L.t("Связь с ТВ прервалась.")); }
         });
     }
 
     private void button(String h, String name) {
         io.execute(() -> {
-            Samsung.Ws w = ws, p = ptr;
+            Ws w = ws, p = ptr;
             if (!h.equals(host) || w == null) { pend(name); connectNow(h, false); return; }
             if (!ready) return;                             // the TV is still asking
             try {
@@ -577,7 +579,7 @@ final class WebOs implements TvLink {
     /** The pointer on the TV's screen (the same socket as the keys). */
     void pointer(String h, String line) {
         io.execute(() -> {
-            Samsung.Ws p = ptr;
+            Ws p = ptr;
             if (!up(h) || p == null) return;
             try { p.send(line); } catch (IOException e) { p.close(); if (ptr == p) ptr = null; }
         });

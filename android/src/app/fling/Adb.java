@@ -266,6 +266,7 @@ final class Adb {
                 }
             }
             s.setTcpNoDelay(true);   // keys and touches must not wait for Nagle
+            Lan.watch(s);
             s.setSoTimeout(8000);
             DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(s.getInputStream(), 64 * 1024));
             OutputStream o = s.getOutputStream();
@@ -289,6 +290,7 @@ final class Adb {
                     send(o, STLS, STLS_VERSION, 0, null);
                     javax.net.ssl.SSLSocket t;
                     try { t = AdbPair.wrap(AdbPair.tls(ks.get(tlsKey).priv, ks.get(tlsKey).pub), s, host, port); }
+                    catch (java.net.SocketTimeoutException e) { throw e; }   // slow, not a refusal: the state stays
                     catch (IOException e) {                           // the TV doesn't know this key: pair first
                         state(host, "unpaired");
                         throw new Unpaired();
