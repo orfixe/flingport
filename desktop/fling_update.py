@@ -100,6 +100,8 @@ def _download(url: str, out: str, tries=6) -> None:
                         if not b:
                             break
                         f.write(b)
+                if getattr(r, "length", None):     # read() ends quietly on a cut connection: the rest is still owed
+                    raise OSError(f"cut off, {r.length} bytes short")
             return
         except urllib.error.HTTPError as e:
             if e.code == 416:                    # already complete
@@ -388,6 +390,8 @@ class Updater(QObject):
     def _install_if_idle(self):
         if not self.ready or self._busy_with_tv():
             return
+        if not self.conf.get("upd_auto", True) or self.conf.get("upd_skip") == self.ready[0]:
+            return                              # switched off since the download: the button in Settings stays
         self.install()
 
     def install(self):

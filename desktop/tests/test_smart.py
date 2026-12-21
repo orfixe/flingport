@@ -464,6 +464,15 @@ class Back(Link):
             self.check(x)
         self.assertEqual(asked, [A_IP])
 
+    def test_a_dropped_session_comes_back_while_the_tv_answers(self):
+        asked = []
+        self.s.atv.connect = asked.append
+        self.check(True)
+        self.s._relink_at -= 30                                       # half a minute on, still not connected
+        self.check(True)
+        self.check(True)
+        self.assertEqual(asked, [A_IP, A_IP])
+
     def test_samsung_reconnects_quietly(self):
         s = self.s
         s.device = {"ip": A_IP, "name": "Living room", "kind": "samsung"}

@@ -107,8 +107,44 @@ class EvenOut(unittest.TestCase):
                 A.Panel._even_volume(me)
             if switched:
                 st.tva._gen = 4                      # TvAudio.switched(): another box
+            st.tva.volume.return_value = {"level": 14, "max": 100}     # the TV did go down
             later.call_args.args[1]()
             self.assertEqual(st.tva.set_box.called, not switched, switched)
+
+    def test_a_tv_that_does_not_go_down_leaves_the_box_alone(self):
+        st = mock.MagicMock()
+        st.tva.box_volume.return_value = {"level": 7, "max": 15}
+        st.tva.active.return_value = True
+        st.tva.want = st.tva.box_want = None
+        st.tva.volume.return_value = {"level": 30, "max": 100}
+        me = mock.MagicMock(); me.state = st
+        with mock.patch.object(A.QTimer, "singleShot") as later:
+            A.Panel._even_volume(me)
+        later.call_args.args[1]()
+        st.tva.set_box.assert_not_called()
+        self.assertIsNone(st.tva.box_want)
+
+
+class AdbVolume(unittest.TestCase):
+    def test_no_blind_second_burst(self):
+        """The level can't be read after the keys went: they are not sent again."""
+        sent = []
+        with mock.patch.object(A.AG, "link_for", return_value=None), mock.patch.object(A.time, "sleep"), \
+                mock.patch.object(A, "adb_cmd", side_effect=lambda ip, a, timeout=0: sent.append(a)), \
+                mock.patch.object(A, "adb_volume", side_effect=[(5, 15), (5, 15), None, None, None]):
+            with self.assertRaises(OSError):
+                A.adb_set_volume("192.0.2.10", 67)
+        self.assertEqual(len([a for a in sent if "keyevent" in a]), 1)
+
+
+class Scale(unittest.TestCase):
+    def test_a_number_is_not_sent_on_another_scale(self):
+        r, st = Ramp().row()
+        r._shown = r._scale()
+        st.device = {"ip": "192.0.2.99"}                             # another TV under the hand
+        st.tva.set_level.reset_mock()
+        r._send(60)
+        st.tva.set_level.assert_not_called()
 
 
 if __name__ == "__main__":

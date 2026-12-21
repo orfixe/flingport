@@ -848,6 +848,8 @@ class TvAudio(QObject):
             self._reach_busy = False
             self._reach_at = time.monotonic()
             if isinstance(res, dict):
+                if any(not v and self._reach.get(ip) is not False for ip, v in res.items()):
+                    self._reach_at -= 50          # one lost answer isn't "away": asked again in 10 s, not a minute
                 if any(v and not self._reach.get(ip) for ip, v in res.items()):
                     self._miss_at = 0.0           # a TV answered just now: read its level at once
                 self._reach = res
@@ -1155,10 +1157,20 @@ class TvAudio(QObject):
                 # a big move: hold the key like on the TV's own remote — the TV repeats it at its
                 # own pace (~18 steps/s on a Samsung TV (2018) vs ~3/s for single presses, which it drops
                 # when faster) — for about 85 % of the way, then exact presses with read-back
-                ms = _HOLD_DELAY_MS + int(far * _HOLD_SHARE / _HOLD_RATE * 1000)
                 self.remote.key(code, "Press")
-                QTimer.singleShot(ms, lambda: (self.remote.key(code, "Release"),
-                                               QTimer.singleShot(_SETTLE_MS, lambda: self._step(t, gen))))
+                t0, up = time.monotonic(), code == "KEY_VOLUP"
+
+                def held():
+                    """Lets go when the way is done, or the moment the goal moves nearer or behind."""
+                    want = self.want if gen == self._gen else None
+                    way = 0 if want is None else want - level if up else level - want
+                    left = _HOLD_DELAY_MS + way * _HOLD_SHARE / _HOLD_RATE * 1000 - (time.monotonic() - t0) * 1000
+                    if way > 0 and left > 0:
+                        QTimer.singleShot(int(min(100, left)) + 1, held)
+                        return
+                    self.remote.key(code, "Release")
+                    QTimer.singleShot(_SETTLE_MS, lambda: self._step(t, gen))
+                held()
                 return
             self.remote.key(code)
             QTimer.singleShot(_STEP_MS, lambda: self._step(t, gen))

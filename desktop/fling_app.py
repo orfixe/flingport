@@ -166,9 +166,17 @@ def save_conf(c: dict) -> None:
         tmp = f"{CONF}.{os.getpid()}.{threading.get_ident()}.tmp"   # unique per writer
         try:
             os.makedirs(os.path.dirname(CONF), exist_ok=True)
+            for attempt in range(5):                  # a worker thread may be adding a key right now
+                try:
+                    text = json.dumps(c, indent=1, ensure_ascii=False)
+                    break
+                except RuntimeError:                  # "dictionary changed size during iteration"
+                    if attempt == 4:
+                        raise
+                    time.sleep(0.02)
             # 0600 on Linux / macOS: the TV pairing tokens live here (no-op on Windows)
             with open(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w", encoding="utf-8") as f:
-                json.dump(c, f, indent=1, ensure_ascii=False)
+                f.write(text)
             for attempt in range(5):                  # a locked target frees up within ~1 s
                 try:
                     os.replace(tmp, CONF)
@@ -1811,17 +1819,22 @@ def adb_set_volume(ip: str, pct: int) -> tuple[int, int] | None:
     if now[0] == want:
         return now
     adb_cmd(ip, ["shell", "cmd", "media_session", "volume", "--stream", "3", "--set", str(want)], timeout=8)
-    now = adb_volume(ip) or now
+    # a level that can't be read ends the walk: the same burst again, blind, ran to 0 or to the top
+    now = adb_volume(ip)
     stuck = 0
     for _ in range(12):                              # a 0..100 scale is four calls of 30 keys
+        if not now:
+            raise OSError("the TV didn't say its volume")
         if now[0] == want or stuck >= 3:             # three calls that moved nothing: fixed volume
             break
         before = now[0]
         code = "24" if want > before else "25"
         adb_cmd(ip, ["shell", "input", "keyevent", *[code] * min(30, abs(want - before))], timeout=15)
         time.sleep(0.3)
-        now = adb_volume(ip) or now
-        stuck = stuck + 1 if now[0] == before else 0
+        now = adb_volume(ip)
+        stuck = stuck + 1 if now and now[0] == before else 0
+    if not now:
+        raise OSError("the TV didn't say its volume")
     return now
 
 
@@ -2524,6 +2537,10 @@ class State(QObject):
         # Quiet while the TV is refusing / ADB is off — polling would re-prompt
         if _adb_cached(ip) in ("unauthorized", "closed", "missing", "offline"):
             return
+        # A TV Flingport has never had debugging with (the first one found may be a neighbour's):
+        # an `adb connect` nobody asked for would put "Allow debugging?" on its screen
+        if ip not in _ADB_HELD and ip not in (self.conf.get("adb_ports") or {}) and not self.atv.paired(ip):
+            return
         self._tvm_busy = True
         def work():
             self._agent_push(ip)
@@ -3019,6 +3036,10 @@ class State(QObject):
                 self._link_up(d)
             elif d and on.get(d["ip"]) is True and SV.is_sv(d):
                 self.sv.link_up(again=True)    # answered all along, but its remote session dropped
+            elif d and on.get(d["ip"]) is True and not self.atv.connected and not self.atv.retrying(d["ip"]) \
+                    and time.monotonic() - self._relink_at > 20:
+                self._relink_at = time.monotonic()
+                self.atv.connect(d["ip"])      # the same for an Android TV: quiet, only a paired one
             if d and said.get(d["ip"]) is not None and self.conf.get("notify_tv", True):
                 notify_send(f"ТВ «{d['name']}» на связи" if said[d["ip"]] else f"ТВ «{d['name']}» не отвечает")
             if d and link_unsure(*self._links.get(d["ip"], (None, 0))):
@@ -3047,7 +3068,10 @@ class State(QObject):
         if SV.is_sv(d):
             self.sv.link_up()
         elif not self.atv.connected:
+            self._relink_at = time.monotonic()
             self.atv.connect(d["ip"])
+
+    _relink_at = -1e9            # when a dropped Android TV session was last asked for again
 
     def mark_online(self, ip):
         """The TV has just answered another way (woken over the network): its dot is green now."""
@@ -3886,6 +3910,8 @@ EN_PHRASES = [  # longest first is applied automatically
     ("960 px, 2 Мбит/с — когда видео запаздывает", "960 px, 2 Mbit/s — when the video lags"),
     ("Проверяю связь с ТВ…", "Checking the link to the TV…"),
     ("ТВ не отвечает по сети", "the TV doesn't answer on the network"),
+    ("ТВ не стал тише, громкость приставки не изменена.", "The TV didn't get quieter, so the box's volume was left as it is."),
+    ("не удалось узнать последнюю версию scrcpy", "couldn't find out the latest scrcpy version"),
     ("сеть теряет пакеты", "the network is losing packets"), ("большая задержка сети", "high network latency"),
     ("кадры не успевают", "frames can't keep up"), ("Сеть до ТВ", "Network to the TV"), ("нет ответа", "no answer"),
     ("потеряно", "lost"), ("Кадров", "Frames"), ("пропущено", "skipped"),
@@ -7298,6 +7324,7 @@ class VolumeRow(QWidget):
         self.num.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         lay.addWidget(self.ic); lay.addWidget(self.slider, 1); lay.addWidget(self.num)
         self._updating = False
+        self._shown = None                               # the scale on screen (_scale), None: nothing yet
 
     def _pct(self, v) -> int:
         """Level → percent of the TV's own scale (some TVs go to 15 or 60, not 100)."""
@@ -7340,6 +7367,9 @@ class VolumeRow(QWidget):
 
     def _send(self, v):
         v = max(self.slider.minimum(), min(self.slider.maximum(), int(v)))
+        if self._shown is not None and self._scale() != self._shown:
+            self._ramp.stop()                            # another TV, or its level went away under the hand:
+            return                                       # 60 of 100 is not 60 on a scale of 15
         self._sent = v
         if self.kind == "box":
             self.state.tva.set_box(v)
@@ -7349,6 +7379,12 @@ class VolumeRow(QWidget):
             self.state.set_tv_volume(v)
         else:
             self.state.set_volume(v)
+
+    def _scale(self):
+        """(whose volume, its top): what the numbers on the slider mean now."""
+        s = self.state
+        tv = s.tva.box_volume() if self.kind == "box" else tv_volume_known(s)
+        return (s.device or {}).get("ip"), bool(tv), int(tv["max"]) if tv else 100
 
     def _mute(self):
         if self.kind == "box":
@@ -7373,6 +7409,7 @@ class VolumeRow(QWidget):
             muted = v == 0
         if self._ramp.isActive() or self.slider._drag:
             return                                       # under the hand: the slider leads
+        self._shown = self._scale()
         self._sent = v                                   # what the device has: the next rise starts here
         self._updating = True
         if self.slider.maximum() != top:
@@ -10723,9 +10760,22 @@ class Panel(QWidget):
         tv_now = s.tva.want if s.tva.want is not None else int(s.tva.volume()["level"])
         s.tva.box_want = top                        # the note goes at once, not after the box's next read
         self.vol_note.hide()
-        s.tva.set_level(max(0, round(tv_now * lvl / top)))
+        goal = max(0, round(tv_now * lvl / top))
+        s.tva.set_level(goal)
         gen = s.tva._gen                            # another box chosen meanwhile: not its volume
-        QTimer.singleShot(1500, lambda: s.tva._gen == gen and s.tva.set_box(top))
+
+        def then(left=20):
+            """The box goes up once the TV says it is quieter; a TV that won't leaves the box alone."""
+            if s.tva._gen != gen:
+                return
+            if s.tva.want is not None and left > 0:            # the TV is still on its way
+                QTimer.singleShot(400, lambda: then(left - 1))
+            elif s.tva.want is None and int(s.tva.volume()["level"]) <= goal + 2:
+                s.tva.set_box(top)
+            else:
+                s.tva.box_want = None
+                s._set(last_error="ТВ не стал тише, громкость приставки не изменена.")
+        QTimer.singleShot(1500, then)
 
     def _remote_badge_click(self):
         """Footer remote: connect again with what the TV already allowed, else the setup window."""
@@ -11669,7 +11719,7 @@ def adb_state(ip: str, force: bool = False, port: int | None = None) -> str:
             _adb_remember(ip, last)
             return last
         last = "offline"
-    if last == "closed" and held and silent:      # it worked a moment ago and says nothing now: not "switched off"
+    if last == "closed" and silent and (held or saved):      # it worked a moment ago and says nothing now: not "switched off"
         last = "offline"
     _adb_remember(ip, last)
     return last

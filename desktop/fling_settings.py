@@ -1621,7 +1621,7 @@ class SettingsWindow(QWidget):
         a = m.addAction(F.tr("Авто"), lambda: (tva.set_pref(None), self._sync_remote()))
         a.setCheckable(True); a.setChecked(pref is None)
         for c in tva.candidates():
-            a = m.addAction(TA.clean_name(c.get("name") or c["ip"]), lambda c=c: (tva.set_pref(c["ip"]), self._sync_remote()))
+            a = m.addAction(TA.clean_name(c.get("name") or c["ip"]), lambda c=c: (tva.set_pref(c.get("mac") or c["ip"]), self._sync_remote()))
             a.setCheckable(True); a.setChecked(pref in (c.get("ip"), c.get("mac")))
         m.addSeparator()
         if tva.cec_offered() or pref == "cec":
