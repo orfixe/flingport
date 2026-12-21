@@ -58,6 +58,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android, the player card: YouTube started on the TV shows the video's cover again; without one Android coloured the card after Flingport's icon. The buttons beside pause show ±30 s when that is what they do.
 - Windows and Linux, the notice about another video on the TV: it comes only when the video has played for 8 seconds, at most once a minute, and not twice for the same video. Previews in YouTube's list and videos skipped at once stay silent. Windows: it is a small card with the whole cover instead of a square cut to an icon; a click opens the panel, a new card replaces the old one, and nothing shows over a full-screen program.
 - Windows and Linux, remote access: NetBird could not be chosen for the gateway (its addresses were taken for Tailscale's), and a ZeroTier card on Linux was taken for the home network.
+- macOS: a Samsung chosen by itself shows its volume in percent, in the panel and on the widget, and takes a level.
 - macOS: with a Samsung or an LG chosen, a restart left the remote unconnected and the panel said only "Online": a TV that let this Mac in connects by itself again, any other shows "Pair".
 - macOS: a click on the menu-bar icon closes the open panel; it closed and opened again.
 - Windows: text is easier on the eyes: letters no longer have red and blue edges, the smallest ones are a size larger, grey lines are brighter (Linux too).

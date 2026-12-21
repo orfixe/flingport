@@ -87,12 +87,17 @@ public final class AppState: ObservableObject {
     var volumeWait: Duration = .seconds(6)
     /// Counts the levels asked of the main volume (AppState+MainVolume): the newest one goes.
     var mainVolumeAsk = 0
+    var samsungLevelRead: Task<Void, Never>?
     /// Development only: the volume chain the README pictures show (ShotHarness). nil in the app.
     @Published public var shotAudioChain: AudioChain?
     /// Port: the TV / receiver behind a box over its own network remote (AudioBehindBox.swift).
     lazy var behindBox: BehindBoxVolume = {
         let b = BehindBoxVolume()
         b.onChange = { [weak self] in self?.objectWillChange.send() }
+        b.openRemote = { [weak self] host, key in
+            guard let r = self?.samsung?.remote, r.tv?.ip == host, r.state == .ready else { return false }
+            return r.key(key)
+        }
         return b
     }()
     /// Port: the arrow held with the mouse (`holdTVKey`); the same timing as on the PC.
@@ -664,7 +669,11 @@ public final class AppState: ObservableObject {
         if !own, Self.volumeKeys.contains(code), mainIsBehindBox { await stepBehindBox(code); return true }
         if PowerKey.toggles(code) { return await pressPowerKey() }     // port: guarded, never twice
         if lacksKey(code) { return false }                             // port: said in the panel (NoSuchKey.swift)
-        if isSamsungSelected { samsungKey(code); return true }
+        if isSamsungSelected {
+            samsungKey(code)
+            if Self.volumeKeys.contains(code) { samsungVolumeKeySent() }
+            return true
+        }
         if isNetTVSelected { netTV?.key(code); return true }
         return await sendATV { atv, host in try await atv.pressKey(code, host: host) } == nil
     }

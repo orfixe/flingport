@@ -21,7 +21,7 @@ public enum MainVolume: Equatable, Sendable {
 @MainActor
 extension AppState {
     /// The main volume is a TV / receiver behind the box, over its own network remote.
-    public var mainIsBehindBox: Bool { audioChain.main?.via == .network }
+    public var mainIsBehindBox: Bool { !isSamsungSelected && audioChain.main?.via == .network }
 
     /// Nothing better than the Cast volume of the chosen device: no level from a remote, nothing behind it.
     public var mainIsCast: Bool {
@@ -54,7 +54,7 @@ extension AppState {
         if isNetTVSelected || mainIsCast { return true }
         if audioChain.waiting { return true }                       // `setMainVolume` waits for the answer
         guard let m = audioChain.main, !m.fixed else { return false }
-        if m.via == .network { return behindBox(m).map { $0.way != .roku } ?? false }
+        if m.via == .network { return behindBox(m).map { $0.way != .roku && (!isSamsungSelected || behindBox.canSet($0)) } ?? false }
         return m.via == .device && m.known
     }
 
@@ -95,7 +95,7 @@ extension AppState {
 
     /// − / + of a shortcut, the bridge, the extension: `one` is +1 or −1.
     public func stepMainVolume(_ one: Int) async {
-        await mainVolumeSettled()
+        if !isSamsungSelected { await mainVolumeSettled() }         // a Samsung's keys need no level
         guard mainIsCast else { await pressTVKey(one > 0 ? ATVKeyCode.volumeUp : ATVKeyCode.volumeDown); return }
         // from the level the TV has, never from the 50 this starts with
         if !castVolumeKnown { await refreshStatus() }
