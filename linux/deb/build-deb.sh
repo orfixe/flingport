@@ -15,7 +15,7 @@
 #
 # What comes from where:
 #   Debian:  python3, PyQt6 (python3-pyqt6), lz4, and recommended dbus / gi (KDE notifications, the
-#            Bluetooth remote), adb, scrcpy, parecord, xprop
+#            Bluetooth remote), adb, scrcpy, parecord, xprop, Qt's WebP plugin, notify-send
 #   bundled: catt (+ pychromecast, zeroconf, ...), androidtvremote2, pyytlounge and what they
 #            need (not packaged by Debian), from PyPI into /opt/flingport/venv
 set -euo pipefail
@@ -117,7 +117,7 @@ Architecture: $ARCH
 Maintainer: orfixe <125304125+orfixe@users.noreply.github.com>
 Installed-Size: $SIZE
 Depends: python3 (>= $PYV), python3 (<< $PYNEXT), python3-pyqt6, python3-lz4
-Recommends: python3-dbus, python3-gi, adb, scrcpy, pulseaudio-utils, x11-utils
+Recommends: python3-dbus, python3-gi, adb, scrcpy, pulseaudio-utils, x11-utils, qt6-image-formats-plugins, libnotify-bin
 Section: video
 Priority: optional
 Homepage: https://github.com/orfixe/flingport

@@ -56,13 +56,19 @@ for p in /usr/bin/python3 python3; do
     fi
 done
 has_py() { [[ -n $PY ]] && "$PY" -c "import $1" 2>/dev/null; }
+has_webp() { [[ -n $PY ]] && "$PY" -c 'import sys
+from PyQt6.QtCore import QCoreApplication
+from PyQt6.QtGui import QImageReader
+app = QCoreApplication([])
+sys.exit("webp" not in [bytes(f).decode() for f in QImageReader.supportedImageFormats()])' 2>/dev/null; }
 
-# package names: PyQt6, dbus-python, PyGObject, lz4, adb, scrcpy, parecord, xprop
+# package names: PyQt6, dbus-python, PyGObject, lz4, adb, scrcpy, parecord, xprop, Qt's WebP plugin
+# (the picture of the TV's menus when no TV is found), notify-send
 pm="" pkgs=()
-if   command -v apt-get >/dev/null; then pm=apt;    n=(python3-pyqt6 python3-dbus python3-gi python3-lz4 adb scrcpy pulseaudio-utils x11-utils)
-elif command -v pacman  >/dev/null; then pm=pacman; n=(python-pyqt6 python-dbus python-gobject python-lz4 android-tools scrcpy libpulse xorg-xprop)
-elif command -v dnf     >/dev/null; then pm=dnf;    n=(python3-pyqt6 python3-dbus python3-gobject python3-lz4 android-tools scrcpy pulseaudio-utils xprop)
-elif command -v zypper  >/dev/null; then pm=zypper; n=(python3-PyQt6 python3-dbus-python python3-gobject python3-lz4 android-tools scrcpy pulseaudio-utils xprop)
+if   command -v apt-get >/dev/null; then pm=apt;    n=(python3-pyqt6 python3-dbus python3-gi python3-lz4 adb scrcpy pulseaudio-utils x11-utils qt6-image-formats-plugins libnotify-bin)
+elif command -v pacman  >/dev/null; then pm=pacman; n=(python-pyqt6 python-dbus python-gobject python-lz4 android-tools scrcpy libpulse xorg-xprop qt6-imageformats libnotify)
+elif command -v dnf     >/dev/null; then pm=dnf;    n=(python3-pyqt6 python3-dbus python3-gobject python3-lz4 android-tools scrcpy pulseaudio-utils xprop qt6-qtimageformats libnotify)
+elif command -v zypper  >/dev/null; then pm=zypper; n=(python3-PyQt6 python3-dbus-python python3-gobject python3-lz4 android-tools scrcpy pulseaudio-utils xprop qt6-imageformats libnotify-tools)
 fi
 if [[ -n $pm ]]; then
     has_py PyQt6           || pkgs+=("${n[0]}")
@@ -73,6 +79,8 @@ if [[ -n $pm ]]; then
     command -v scrcpy   >/dev/null || pkgs+=("${n[5]}")
     command -v parecord >/dev/null || pkgs+=("${n[6]}")
     command -v xprop    >/dev/null || pkgs+=("${n[7]}")
+    has_webp                       || pkgs+=("${n[8]}")
+    command -v notify-send >/dev/null || pkgs+=("${n[9]}")
 fi
 
 say "System packages"

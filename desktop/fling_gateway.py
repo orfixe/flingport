@@ -769,7 +769,8 @@ PHRASES += [
      "Add it in the “TVs on your tailnet” list below."),
     ("Удалённый доступ выключен. Выберите режим выше и пройдите шаги.",
      "Remote access is off. Pick a mode above and follow the steps."),
-    ("Не нужно на этой системе", "Not needed on this system"),
+    ("Если включён firewalld или ufw, разрешите в нём порты ТВ для сети Tailscale.",
+     "If firewalld or ufw is on, allow the TV ports in it for the Tailscale network."),
     ("Компьютер не засыпает, пока работает шлюз", "The computer stays awake while the gateway serves"),
     ("На зарядке компьютер не уходит в сон, экран гаснет как обычно. Если закрыть крышку, компьютер уснёт.",
      "On mains power the computer doesn't sleep; the screen turns off as usual. Closing the lid "
@@ -1247,7 +1248,8 @@ def mode_section(win, v):
                     show_btn=True)
             fw = info["fw"]
             if not IS_WIN:
-                st_fw.set(True, "Не нужно на этой системе", show_btn=False)
+                st_fw.set(None, say("Если включён firewalld или ufw, разрешите в нём порты ТВ для сети Tailscale."),
+                          show_btn=False)
             else:
                 st_fw.set(bool(fw), "Брандмауэр Windows: правило есть" if fw else
                           "Порты или сеть шлюза поменялись — обновите правило." if fw is False and firewall_rule_exists() else
