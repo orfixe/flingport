@@ -46,7 +46,7 @@ final class Viera extends NetTv {
     @Override void opened(String h) { readVolume(h); }
 
     @Override public void key(String h, int code) {
-        String k = NetTvProto.vieraKey(code);
+        String k = NetTvProto.vieraKey(code == Atv.PLAY_PAUSE ? PauseTurn.next(prefs, h) : code);
         if (k == null) return;
         boolean volume = code == Atv.VOL_UP || code == Atv.VOL_DOWN || code == Atv.MUTE;
         send(h, () -> { call(h, NetTvProto.VIERA_NRC_PATH, NetTvProto.vieraSendKey(k)); if (volume) readVolume(h); });
@@ -66,6 +66,7 @@ final class Viera extends NetTv {
     @Override public void play(String h, String url, String title, String mime) throws IOException {
         call(h, NetTvProto.VIERA_DMR_PATH, NetTvProto.avSetUri(url, title, mime));   // the caller is off the main thread
         call(h, NetTvProto.VIERA_DMR_PATH, NetTvProto.avPlay());
+        PauseTurn.reset(prefs);
     }
 
     /** No app list over this remote: an empty one, so the app doesn't ask for ADB. */

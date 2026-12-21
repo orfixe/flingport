@@ -491,7 +491,9 @@ final class Samsung {
             case Atv.VOL_UP: return "KEY_VOLUP";
             case Atv.VOL_DOWN: return "KEY_VOLDOWN";
             case Atv.MUTE: return "KEY_MUTE";
-            case Atv.PLAY_PAUSE: return "KEY_PLAY";
+            case Atv.PLAY_PAUSE: case 126: return "KEY_PLAY";
+            case 127: return "KEY_PAUSE";
+            case 82: case 176: return "KEY_MENU";
             case Atv.STOP: return "KEY_STOP";
             case Atv.REWIND: return "KEY_REWIND";
             case Atv.FFWD: return "KEY_FF";
@@ -515,7 +517,7 @@ final class Samsung {
     }
 
     void key(String h, int code) {
-        String k = keyName(code);
+        String k = keyName(code == Atv.PLAY_PAUSE ? PauseTurn.next(prefs, h) : code);
         if (k == null) return;
         try {
             send(h, new JSONObject().put("method", "ms.remote.control").put("params", new JSONObject()
@@ -545,6 +547,7 @@ final class Samsung {
     }
 
     void launchApp(String h, String appId, boolean nativeLaunch, String meta) {
+        PauseTurn.reset(prefs);
         send(h, SamsungProto.launch(appId, nativeLaunch ? 4 : 2, meta));
     }
 
@@ -552,7 +555,7 @@ final class Samsung {
     void launch(String h, String link) {
         if (link == null) return;
         String[] own = SamsungProto.parseLink(link);
-        if (own != null) { send(h, SamsungProto.launch(own[0], Integer.parseInt(own[1]), "")); return; }   // a tile of the TV's own app
+        if (own != null) { PauseTurn.reset(prefs); send(h, SamsungProto.launch(own[0], Integer.parseInt(own[1]), "")); return; }   // a tile of the TV's own app
         String s = link.toLowerCase(Locale.ROOT);
         Matcher yt = Pattern.compile("(?:v=|youtu\\.be/|shorts/|embed/)([A-Za-z0-9_-]{6,})").matcher(link);
         String known = SamsungProto.knownId(link);
@@ -665,6 +668,7 @@ final class Samsung {
         soap(control, "SetAVTransportURI", "<CurrentURI>" + esc(url) + "</CurrentURI>"
                 + "<CurrentURIMetaData>" + esc(didl(url, title == null ? "Flingport" : title, mime)) + "</CurrentURIMetaData>");
         soap(control, "Play", "<Speed>1</Speed>");
+        PauseTurn.reset(prefs);
     }
 
     void transport(String h, String action) {
