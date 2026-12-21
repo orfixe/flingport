@@ -19,6 +19,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Changed
 
+- macOS, the menu bar: a sharper icon — the TV with its dots, drawn for that size — and no clock beside it. It moves only when something changes, and with the panel closed the TV is asked what plays every 10 seconds, not every 2.
 - macOS, the TV list ("Devices": boxes, speakers and media players are found too): a small window over "Switch" at the panel's foot instead of a system menu; the panel stays open behind it. Each TV has a dot (answers or not), its kind or "Offline"; + adds one by its address or from Tailscale in the same window; a right click forgets a TV of any kind. It says why nothing is found: no network, no permission for the local network, a VPN in the way. With no TVs it shows what to check, with the animated picture of the TV's menus from the Android app.
 - Android, the TV list: a small window under the TV's name instead of a whole screen; the remote stays in sight. "+" adds a TV by its address, by infrared or over Tailscale and looks for devices with network debugging; a long press on a TV shows its address and changes its name. The list keeps its order while it is searching.
 - Android, the TV search: it is faster and works with a VPN on. The phone reaches the TVs at home past the VPN when the VPN allows it, and says when the VPN is what blocks them. A TV is added by address only when the TV itself answers, within 4 seconds.
