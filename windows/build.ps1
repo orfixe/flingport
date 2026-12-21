@@ -104,6 +104,7 @@ Exec $Py -m PyInstaller --noconfirm --clean --windowed --name Fling `
   --add-data "$BuildInfo;." `
   --add-data "$(Join-Path $Repo 'android\assets\tv-icons.dex');assets" `
   --add-data "$(Join-Path $Repo 'android\assets\tv-agent.apk');assets" `
+  --add-data "$(Join-Path $Repo 'android\res\raw\tv_adb_howto.webp');assets" `
   --hidden-import fling_tvagent --hidden-import fling_keepawake --hidden-import fling_gateway `
   --hidden-import fling_typing --hidden-import fling_tvaudio --hidden-import fling_fastkeys `
   --add-binary "$Loader;." --add-data "$(Join-Path $D 'mm');mm" `

@@ -67,7 +67,7 @@ class RemoteOnlyMode(unittest.TestCase):
         import fling_app as A
         grabbed = []
         f = SimpleNamespace(_kb_mode=lambda: mode, _keyhook=object() if hook else None,
-                            isVisible=lambda: True, _view=None, _editing=lambda: False,
+                            isVisible=lambda: True, _view=None, _picking=lambda: False, _editing=lambda: False,
                             _kb_capture=lambda: mode != "off",
                             grabKeyboard=lambda: grabbed.append(True), releaseKeyboard=lambda: None)
         f._keys_stay_behind = lambda: A.Panel._keys_stay_behind(f)

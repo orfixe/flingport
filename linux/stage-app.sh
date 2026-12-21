@@ -4,7 +4,8 @@
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 # Puts Flingport's own files for a Linux package into a folder: used by linux/deb/build-deb.sh,
 # linux/make-appimage.sh and the AUR PKGBUILD. The same set as the .run (make-run.sh):
-#   DIR/app/       desktop/*.py (comments stripped), bt_remote.py, mm/, tv-icons.dex, tv-agent.apk
+#   DIR/app/       desktop/*.py (comments stripped), bt_remote.py, mm/, tv-icons.dex, tv-agent.apk,
+#                  tv_adb_howto.webp (from android/res/raw)
 #   DIR/bin/       fling, fling-tui (the launchers; a package points them at its app and Python)
 #   DIR/share/     icons (64, 128 px), flingport.desktop + flingport-cast-tab.desktop, the AppStream metainfo
 #   DIR/doc/       LICENSE, NOTICE, CREDITS.md, THIRD-PARTY-NOTICES.md
@@ -25,7 +26,8 @@ cp "$REPO"/desktop/*.py "$DIR/app/"
 cp "$REPO/linux/bt_remote.py" "$DIR/app/"
 rm -rf "$DIR/app/mm"
 cp -r "$REPO/desktop/mm" "$DIR/app/mm"
-cp "$REPO/android/assets/tv-icons.dex" "$REPO/android/assets/tv-agent.apk" "$DIR/app/"
+cp "$REPO/android/assets/tv-icons.dex" "$REPO/android/assets/tv-agent.apk" \
+   "$REPO/android/res/raw/tv_adb_howto.webp" "$DIR/app/"
 cp "$REPO/linux/fling" "$REPO/linux/fling-tui" "$DIR/bin/"
 cp "$REPO/docs/screenshots/logo.png" "$DIR/share/flingport-64.png"
 cp "$REPO/extension/src/icons/fling-128.png" "$DIR/share/flingport-128.png"

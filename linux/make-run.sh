@@ -23,6 +23,7 @@ PY=; for c in python3 python py; do "$c" -c "" >/dev/null 2>&1 && { PY=$c; break
 cp -r "$REPO/desktop/mm"      "$P/desktop/"                 # the widgets' page and the bundled widgets
 cp "$REPO/android/assets/tv-icons.dex" "$P/desktop/"        # names and icons of the TV's apps (the tiles)
 cp "$REPO/android/assets/tv-agent.apk" "$P/desktop/"        # Fling Agent (app.fling.tv) for the TV
+cp "$REPO/android/res/raw/tv_adb_howto.webp" "$P/desktop/"  # the TV's menus, shown when no TV was found
 cp "$REPO"/linux/{install.sh,fling,fling-tui,bt_remote.py,requirements.txt} "$P/linux/"
 cp "$REPO/docs/screenshots/logo.png" "$P/linux/fling.png"
 cp "$REPO"/{LICENSE,NOTICE,CREDITS.md,THIRD-PARTY-NOTICES.md} "$P/"
