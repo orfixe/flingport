@@ -3,7 +3,7 @@
   "NO_NETWORKS": "This Mac has no saved Wi-Fi networks.",
   "HIDDEN": "Hidden network",
   "SHOW": "Show the QR code",
-  "ASKS": "macOS asks for your Mac's password to read the network's password.",
+  "ASKS": "macOS asks once for your Mac's password to read the network's password. Flingport then keeps it.",
   "HIDE": "Hide",
   "PASSWORD": "Password",
   "SHOW_PASSWORD": "Show the password",
@@ -20,5 +20,10 @@
   "enterprise": "This network signs in with an account: a QR code can't do that.",
   "unknownKind": "The saved password is neither WPA nor WEP: a QR code can't be made for it.",
   "LOADING": "Reading the saved networks…",
-  "NOT_HERE": "This widget works only in Flingport for Mac."
+  "NOT_HERE": "This widget works only in Flingport for Mac.",
+  "OTHER": "Another network",
+  "KEPT": "The password is kept: macOS won't ask.",
+  "FORGET": "Forget the password",
+  "AGAIN": "Has the network's password changed?",
+  "AGAIN_HELP": "Read the password again: macOS asks for your Mac's password."
 }
