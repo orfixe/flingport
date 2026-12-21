@@ -1012,6 +1012,7 @@ class Hub(QObject):
         self._off_busy = False           # power_off is asking the TV whether it is on
         self._off_when_ready = None      # (ip, until): turn it off as soon as its link is back (Samsung, LG)
         self._held: list[tuple] = []     # (ip, "key" | "text", value, when): pressed while the link was down
+        self._asked: set = set()         # addresses of TVs that put "Allow?" up and weren't answered yet
 
     def _save(self):
         F.save_conf(self.state.conf)
@@ -1098,6 +1099,26 @@ class Hub(QObject):
         d = self.device
         return bool(d and d.get("kind") == "samsung" and KV.fetch(self.samsung.tokens, d))
 
+    def asks_nothing(self) -> bool:
+        """Connecting now puts no "Allow?" on the TV: a Samsung or an LG whose key Flingport has, unless
+        it asked all the same since (it forgot this computer); the others never ask."""
+        d = self.device
+        if not d or is_miracast(d):
+            return False
+        if d["kind"] in ("samsung", "webos") and d["ip"] in getattr(self, "_asked", ()):
+            return False
+        return self.has_token() if d["kind"] == "samsung" else \
+            bool(NT._webos_key(d, self.conf)) if d["kind"] == "webos" else True
+
+    def link_lost(self):
+        """The TV stopped answering, or this computer slept: a lasting link from before is dead, even
+        if its socket hasn't noticed. It said "connected", and the first presses went nowhere."""
+        self._link_try = -1e9
+        if self.device and self.device["kind"] in ("samsung", "webos") and self.remote.state == "ready":
+            print(f"smartview: {self.device.get('ip')}: the link is old, dropped", flush=True)
+            self._quiet = True
+            self.remote.close()
+
     def link_up(self, again: bool = False):
         """The TV answers on the network again: a remote that is not connected connects now,
         not at the next key press (its keys are hidden until then).
@@ -1105,12 +1126,12 @@ class Hub(QObject):
         standby and back, Wi-Fi dropped for a moment). No "TV is back" ever comes for that, so
         the remote stayed down and the setup window said "the TV doesn't answer" until
         "Try again" was pressed. Every online check now brings it back, at most once in
-        LINK_RETRY_S: a TV in standby that keeps its network may refuse each try. Only a Samsung
-        with its token: without one each try would put "Allow?" on the TV again."""
+        LINK_RETRY_S: a TV in standby that keeps its network may refuse each try. Only when that
+        puts no question on the TV's screen (asks_nothing)."""
         d = self.device
         if d and not is_miracast(d) and self.remote.state in ("off", "error"):
             now = time.monotonic()
-            if again and (not self.has_token() or now - getattr(self, "_link_try", -1e9) < LINK_RETRY_S):
+            if again and (not self.asks_nothing() or now - getattr(self, "_link_try", -1e9) < LINK_RETRY_S):
                 return
             self._link_try = now
             if again:
@@ -1129,9 +1150,11 @@ class Hub(QObject):
         if st in ("denied", "error"):
             self._held = []                             # never sent: the line below says why
         if st == "ready":
+            self._asked.discard(self.device.get("ip"))
             self._clear()
             self._send_held()
         elif st == "waiting":
+            self._asked.add(self.device.get("ip"))
             self._say("Подтвердите на экране ТВ")
         elif st == "denied":
             self._say("ТВ не разрешил подключение")
@@ -1151,9 +1174,11 @@ class Hub(QObject):
         if st in ("denied", "error"):
             self._held = []                             # never sent: the line below says why
         if st == "ready":
+            self._asked.discard(self.device.get("ip"))
             self._clear()
             self._send_held()
         elif st == "waiting":
+            self._asked.add(self.device.get("ip"))
             self._say("Нажмите «Разрешить» на экране ТВ")
         elif st == "denied":
             self._say("ТВ не разрешил подключение. В настройках ТВ: Общие → Диспетчер внешних устройств → "
