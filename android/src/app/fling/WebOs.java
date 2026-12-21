@@ -44,7 +44,7 @@ import java.util.function.Consumer;
  *  Nothing here blocks the caller: commands run on one thread in order, slow things on a pool. */
 final class WebOs implements TvLink {
     private static final int TLS_PORT = 3001, PORT = 3000;
-    private static final String REG = "reg", PTR = "ptr", VOL = "vol", APPS = "apps", NET = "net", SW = "sw", SYS = "sys";
+    private static final String REG = "reg", PTR = "ptr", VOL = "vol", APPS = "apps", NET = "net", SW = "sw", SYS = "sys", GO = "go";
     private static final int MAX_ICONS = 40, MAX_ICON_BYTES = 1 << 20;
 
     private final Context ctx;
@@ -421,6 +421,7 @@ final class WebOs implements TvLink {
             } catch (IOException ignored) {}                 // the socket is gone: onClosed says so
         } else if (m.type.equals("error")) {
             Diag.log("webos", m.id + ": " + m.error);
+            if (m.id.startsWith(GO)) l.onLink(this, "info", L.t("ТВ отклонил команду"));
             if (!m.id.equals(REG)) return;                  // a request this TV doesn't know: nothing to do
             io.execute(() -> { if (ws == w) closeNow(); });
             if (WebOsProto.denied(m)) l.onLink(this, "denied", L.t("ТВ не разрешил подключение"));
@@ -517,7 +518,7 @@ final class WebOs implements TvLink {
         Object[] pc = pendingCall;
         pendingCall = null;
         if (pc == null || !pc[0].equals(h) || SystemClock.elapsedRealtime() - (Long) pc[3] > 8000) return;
-        w.send(WebOsProto.request("late", (String) pc[1], (Map<String, Object>) pc[2]));
+        w.send(WebOsProto.request(WebOsProto.opens((String) pc[1]) ? GO : "late", (String) pc[1], (Map<String, Object>) pc[2]));
     }
 
     /** A request to the TV; without a session it connects first, and the last request waits
@@ -530,7 +531,7 @@ final class WebOs implements TvLink {
                 if (!h.equals(host) || ws == null) connectNow(h, false);
                 return;
             }
-            try { ws.send(WebOsProto.request("c" + (++seq), uri, payload)); }
+            try { ws.send(WebOsProto.request((WebOsProto.opens(uri) ? GO : "c") + (++seq), uri, payload)); }
             catch (Exception e) { closeNow(); l.onLink(this, "error", L.t("Связь с ТВ прервалась.")); }
         });
     }

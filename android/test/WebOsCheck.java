@@ -89,6 +89,8 @@ public final class WebOsCheck {
                 && WebOsProto.URI_ENTER.equals("ssap://com.webos.service.ime/sendEnterKey")
                 && WebOsProto.URI_LAUNCH.equals("ssap://system.launcher/launch")
                 && WebOsProto.URI_OPEN.equals("ssap://system.launcher/open"));
+        check("a refusal to open something is told, others are not", WebOsProto.opens(WebOsProto.URI_LAUNCH) && WebOsProto.opens(WebOsProto.URI_OPEN)
+                && WebOsProto.opens(WebOsProto.URI_MEDIA) && !WebOsProto.opens(WebOsProto.URI_TEXT) && !WebOsProto.opens(WebOsProto.URI_SET_VOLUME));
     }
 
     private static void pointer() {

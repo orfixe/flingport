@@ -36,6 +36,9 @@ final class WebOsProto {
     static final String URI_LAUNCH = "ssap://system.launcher/launch";
     static final String URI_OPEN = "ssap://system.launcher/open";
     static final String URI_MEDIA = "ssap://media.viewer/open";
+    /** Requests that open something on the TV: its refusal is told to the person (others only change nothing). */
+    static boolean opens(String uri) { return URI_LAUNCH.equals(uri) || URI_OPEN.equals(uri) || URI_MEDIA.equals(uri); }
+
     static final String URI_TEXT = "ssap://com.webos.service.ime/insertText";
     static final String URI_DELETE = "ssap://com.webos.service.ime/deleteCharacters";
     static final String URI_ENTER = "ssap://com.webos.service.ime/sendEnterKey";
