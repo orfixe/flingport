@@ -377,6 +377,17 @@ class Late(Base):
         self.assertTrue(spin(lambda: r.closed, 1))
         self.assertEqual((s.ip, s.tv_app, s.tv_on), (None, None, None))
 
+    def test_forgetting_the_chosen_tv_chooses_no_other(self):
+        s = self.state()
+        s.forget_device(s.device)
+        self.assertIsNone(s.device)
+        self.assertEqual([d["ip"] for d in s.devices], [TV_B["ip"]])
+        s._choose()                                           # the end of the next search
+        self.assertIsNone(s.device)
+        s.select_device(s.devices[0])
+        self.assertEqual(s.ip, TV_B["ip"])
+        self.assertNotIn("pick_tv", s.conf)
+
     def test_a_new_youtube_link_replaces_the_running_one(self):
         class Api:
             def __init__(self, *a): pass

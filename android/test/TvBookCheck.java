@@ -39,7 +39,7 @@ public final class TvBookCheck {
         check("removed: chosen again by nobody", TvBook.follow("10.0.0.6", TvBook.id(A), TvBook.ids(one, "mac")) == null);
         check("found again: listed again", hosts.has(TvBook.put(one, tv("10.0.0.5", "mac", A), "mac"), "10.0.0.5"));
         check("another TV removed: the choice stays", "h1".equals(TvBook.chosenAfter("h2", "h1", Arrays.asList("h1"))));
-        check("the chosen one removed: the next one", "h2".equals(TvBook.chosenAfter("h1", "h1", Arrays.asList("h2", "h3"))));
+        check("the chosen one removed: no other is chosen", TvBook.chosenAfter("h1", "h1", Arrays.asList("h2", "h3")) == null);
         check("the only one removed: none", TvBook.chosenAfter("h1", "h1", Collections.emptyList()) == null);
 
         // an LG saved on someone else's Wi-Fi, an Android TV at that address at home

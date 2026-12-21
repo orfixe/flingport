@@ -2089,7 +2089,7 @@ class State(QObject):
             if not isinstance(d.get("name"), str):
                 d["name"] = d["ip"]
         saved = self.conf.get("device")
-        self.device = saved if ok(saved) else (self.devices[0] if self.devices else None)
+        self.device = saved if ok(saved) else (self.devices[0] if self.devices and not self.conf.get("pick_tv") else None)
         if self.device and not isinstance(self.device.get("name"), str):
             self.device["name"] = self.device["ip"]
         self.cast_in_flight = False
@@ -2912,8 +2912,9 @@ class State(QObject):
 
     def _choose(self):
         """No TV chosen yet: the first by name, once the home network has been searched; a Miracast
-        display (it only mirrors) when there is nothing else."""
-        if self.device or not self.devices or self.net_scanning:
+        display (it only mirrors) when there is nothing else. Not after the person took the chosen
+        TV off the list ("pick_tv"): the next key would go to a TV in another room."""
+        if self.device or not self.devices or self.net_scanning or self.conf.get("pick_tv"):
             return
         if self._no_tv and all(SV.is_miracast(d) for d in self.devices):     # home is out of reach: not a neighbour's
             return
@@ -3190,6 +3191,7 @@ class State(QObject):
         self.tv_volume = self._tv_vol_want = None     # the last TV's level is not this TV's
         self.tv_pairing, self.tv_pairing_msg = "idle", ""
         self.conf["device"] = d
+        self.conf.pop("pick_tv", None)
         save_conf(self.conf)
         self.last_error = None
         self.sv.select(d)                  # Samsung: its remote; any other TV: closes it
@@ -3283,18 +3285,28 @@ class State(QObject):
         self.conf["devices"] = [x for x in self.devices if not SV.is_miracast(x)]
         save_conf(self.conf)
         if self.device and self.device["ip"] == d["ip"]:
+            self.media.stop(quiet=True)                 # as in select_device: nothing goes on to that TV
+            self.media._track(None)
+            self.fastkeys_stop()
+            self.atv.switch(None)
+            self.device = None                          # none is chosen for the person: they say which
+            self.tva.switched()
+            self.status, self.tvm = {}, {}
+            self.tv_on = self.tv_app = self.tv_volume = self._tv_vol_want = None
+            self.tv_pairing, self.tv_pairing_msg = "idle", ""
+            self._vol_timer.stop()
+            self._tv_vol_timer.stop()
+            self.cast_in_flight = False
+            self.sv.select(None)
+            live = getattr(self, "_live", None)
+            if live is not None and live.isVisible():
+                live.close()
+            elif self.screen.running():
+                self.screen.stop()
+            self.conf["device"] = None
             if self.devices:
-                self.select_device(self.devices[0])
-            else:
-                self.atv.switch(None)
-                self.device = None
-                self.status, self.tvm = {}, {}
-                self.tv_on = self.tv_app = self.tv_volume = self._tv_vol_want = None
-                self.tv_pairing, self.tv_pairing_msg = "idle", ""
-                self._vol_timer.stop()
-                self.sv.select(None)
-                self.conf["device"] = None
-                save_conf(self.conf)
+                self.conf["pick_tv"] = True
+            save_conf(self.conf)
         self.changed.emit()
 
     def _catt(self, args, timeout=25, after=None):

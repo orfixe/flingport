@@ -3271,10 +3271,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             for (Discovery.Device x : devices) left.add(x.host);
             String next = TvBook.chosenAfter(d.host, d.host, left);
             host = null; devName = null;
-            if (next == null) {                                    // that was the only TV: disconnect and forget it
+            if (next == null) {                                    // no other TV is chosen for the person: the header asks
                 Adb.choose(null);
                 prefs.edit().remove("host").remove("name").remove("host_id").remove("host_link").apply();
-            } else for (Discovery.Device x : devices) if (x.host.equals(next)) { selectDevice(x); break; }   // the device still found there, or another TV
+            } else for (Discovery.Device x : devices) if (x.host.equals(next)) { selectDevice(x); break; }   // the device still found there
         }
         sync();
     }
