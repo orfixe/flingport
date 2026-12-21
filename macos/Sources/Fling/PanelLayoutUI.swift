@@ -173,9 +173,9 @@ private struct PinnedRemoteView: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 6)
             Divider()
-            ScrollView { RemoteView(state: state) }
+            ScrollView { RemoteView(state: state, keyboardHere: false) }
         }
-        .frame(minWidth: 260, minHeight: 300)
+        .frame(minWidth: 290, minHeight: 300)      // the touchpad page needs 287
     }
 }
 

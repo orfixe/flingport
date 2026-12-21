@@ -7,10 +7,10 @@ import Foundation
 public extension AppState {
 
     /// "Search again", the list opened: joins a search under way.
-    func startFinding() { finder.start() }
+    func startFinding() { if !finder.running { addedByFind = [] }; finder.start() }
 
     /// The same, until its end.
-    func findTVs() async { await finder.start().value }
+    func findTVs() async { if !finder.running { addedByFind = [] }; await finder.start().value }
 
     /// The list was closed.
     func cancelFinding() { finder.cancel() }
@@ -55,7 +55,7 @@ public extension AppState {
                 list[i] = DeviceMemory.fresher(d, over: list[i])
             } else {
                 let moved = f.castID.map { id in list.contains { CastIDBook.shared.id(for: $0.ip) == id } } ?? false
-                if !moved { list.append(d) }
+                if !moved { list.append(d); addedByFind.insert(d.ip) }
             }
         }
         if list != devices { devices = list }
@@ -65,10 +65,18 @@ public extension AppState {
     internal func finishFind(_ all: [TVFound]) async {
         let ids = Dictionary(all.compactMap { f in f.castID.map { (f.device.ip, $0) } }, uniquingKeysWith: { $1 })
         let old = selectedDevice
+        // every name an address answered with, and whether it still says the Cast id it said before
+        let names = all.flatMap { f in [f.device] + f.alsoNamed.map { DeviceInfo(ip: f.device.ip, name: $0, model: f.device.model) } }
+        let before = Dictionary(ids.keys.compactMap { ip in CastIDBook.shared.id(for: ip).map { (ip, $0) } }, uniquingKeysWith: { $1 })
+        func stillThere(_ ip: String) -> Bool {
+            guard let a = CastIDBrowse.normalized(before[ip]), let b = CastIDBrowse.normalized(ids[ip]) else { return false }
+            return a == b
+        }
         func merged() -> (devices: [DeviceInfo], selected: DeviceInfo?) {
-            DeviceMemory.merge(found: all.map(listed), known: devices, selected: old, alsoSeen: all.map(\.device),
+            DeviceMemory.merge(found: all.map(listed), known: devices, selected: old, alsoSeen: names,
                                mac: { TVMACBook.shared.mac(for: $0) },
-                               castID: { ids[$0] ?? CastIDBook.shared.id(for: $0) })
+                               castID: { ids[$0] ?? CastIDBook.shared.id(for: $0) }, stillThere: stillThere,
+                               listedBefore: Set(devices.map(\.ip)).subtracting(addedByFind))
         }
         var next = merged()
         // The router gave the chosen TV a new address: its pairing goes along (upstream PR #16).

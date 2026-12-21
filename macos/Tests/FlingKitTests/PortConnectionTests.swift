@@ -283,6 +283,25 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
     let a = DeviceInfo(ip: "10.0.0.2", name: "Living room", model: "Google TV")
     let b = DeviceInfo(ip: "10.0.0.3", name: "Bedroom", model: "Chromecast")
 
+    /// Two sets of one model and name, the chosen one off: the choice stays, it doesn't go to the other room's.
+    @Test func theChoiceNeverGoesToANamesakeThatWasListedItself() {
+        let off = DeviceInfo(ip: "192.0.2.10", name: "[LG] webOS TV", model: "OLED55")
+        let other = DeviceInfo(ip: "192.0.2.11", name: "[LG] webOS TV", model: "OLED55")
+        let r = DeviceMemory.merge(found: [other], known: [off, other], selected: off)
+        #expect(r.selected == off && r.devices == [off, other])
+        // a namesake at an address nobody had is still the chosen TV after a new lease
+        let moved = DeviceInfo(ip: "192.0.2.40", name: "[LG] webOS TV", model: "OLED55")
+        #expect(DeviceMemory.merge(found: [moved], known: [off], selected: off).selected == moved)
+    }
+
+    /// The same Cast id at the same address is the same TV under a new name.
+    @Test func aRenamedDeviceStaysChosenByItsCastID() {
+        let was = DeviceInfo(ip: "192.0.2.10", name: "Chromecast", model: "Chromecast")
+        let now = DeviceInfo(ip: "192.0.2.10", name: "Bedroom", model: "Chromecast")
+        #expect(DeviceMemory.merge(found: [now], known: [was], selected: was).selected == nil, "by name alone it is another")
+        #expect(DeviceMemory.merge(found: [now], known: [was], selected: was, stillThere: { _ in true }).selected == now)
+    }
+
     @Test func failedSearchKeepsTheKnownTVsAndTheChoice() {
         let r = DeviceMemory.merge(found: nil, known: [a, b], selected: b)
         #expect(r.devices == [a, b])
