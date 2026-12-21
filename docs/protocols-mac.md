@@ -1,13 +1,12 @@
-<!-- Part of docs/protocols.md: how the Mac app talks to each kind of TV. Read from the code at
-     mac/keyboard-help; nothing here was measured on a live TV. -->
+# macOS: how the app talks to TVs
 
-## macOS: how each link works
+See also [Protocols](protocols.md).
 
 One list of devices, one chosen device. What kind it is decides which of the links below carries
 keys, text, apps, volume and casting. An address where the Android TV remote answers (6466) is
 always an Android TV, even when it also speaks DLNA or DIAL.
 
-### Finding and telling apart (all kinds)
+## Finding and telling apart (all kinds)
 
 - **Three searches at once**, each reporting a TV as soon as it answers (`TVFinder`): Cast over
   mDNS (`_googlecast._tcp`), Samsung (SSDP and the TV's `:8001/api/v2/`), and the network TVs
@@ -34,7 +33,7 @@ always an Android TV, even when it also speaks DLNA or DIAL.
   a network", "macOS keeps Flingport off the local network" (with the way to allow it), "The VPN
   on this Mac keeps Flingport out of your home network".
 
-### Android TV Remote v2 (Google TV, Android TV)
+## Android TV Remote v2 (Google TV, Android TV)
 
 - **Told by:** its Cast record; by IP, by the certificate it shows on 6466 or 8009, or its Cast description on 8008.
 - **Pairing:** TLS to 6467 with this Mac's own certificate (one per TV, in the key vault); the TV
@@ -52,7 +51,7 @@ always an Android TV, even when it also speaks DLNA or DIAL.
 - **Not paired:** keys are not sent into the void; the panel says once to pair. Volume keys still
   go to a TV behind the box when that one is reached over its own network remote.
 
-### Google Cast
+## Google Cast
 
 - **Found by:** mDNS, each record reached once over TCP on the network that answered.
 - **Casting and its status:** `catt` (a separate program), always by IP. Play / pause, seek, stop
@@ -61,7 +60,7 @@ always an Android TV, even when it also speaks DLNA or DIAL.
 - **Errors:** catt's own, put into plain words ("TV … is not responding", the page can't be
   cast, yt-dlp found nothing).
 
-### ADB over TCP
+## ADB over TCP
 
 - **Own adb server** on port 15037 (`adb -P`), so Android Studio's server on 5037 is never used
   or stopped.
@@ -78,7 +77,7 @@ always an Android TV, even when it also speaks DLNA or DIAL.
   goes, screenshots, installing APKs, Latin text and Del / Enter without a paired remote, one-way
   power keys, the TV helper, LIVE (scrcpy).
 
-### Samsung (Tizen, 2016 and later)
+## Samsung (Tizen, 2016 and later)
 
 - **Told by:** SSDP and `http://TV:8001/api/v2/`.
 - **Remote:** one WebSocket, `wss://TV:8002` (the TV's self-signed certificate, accepted for that
@@ -93,7 +92,7 @@ always an Android TV, even when it also speaks DLNA or DIAL.
   its volume keys over the open remote.
 - **Also:** apps by Tizen id, text, links and files over DLNA, Wake-on-LAN. No voice search.
 
-### LG webOS
+## LG webOS
 
 - **Told by:** SSDP or its UPnP description, and the SSAP port answering.
 - **Remote:** a WebSocket, `wss://TV:3001`, `ws://TV:3000` for older sets. The first time the TV
@@ -102,7 +101,7 @@ always an Android TV, even when it also speaks DLNA or DIAL.
 - **Does:** keys, text, apps from the TV's own list, links, the volume as a level, power off,
   Wake-on-LAN.
 
-### Roku, Philips (JointSpace), Panasonic Viera
+## Roku, Philips (JointSpace), Panasonic Viera
 
 - **Roku:** ECP over HTTP on 8060. Keys, text letter by letter, apps from its own list. Volume
   keys only.
@@ -112,7 +111,7 @@ always an Android TV, even when it also speaks DLNA or DIAL.
 - **No pairing, nothing kept:** connecting is one question the TV answers. One lost request on
   weak Wi-Fi is asked again before the remote is called down.
 
-### Kodi, DLNA renderers, Fire TV
+## Kodi, DLNA renderers, Fire TV
 
 - **Kodi:** JSON-RPC over HTTP (8080, or the port its renderer names). A login, when Kodi wants
   one, is asked for once and kept in the Keychain. "Kodi asks for its web server login", "Kodi
@@ -124,7 +123,7 @@ always an Android TV, even when it also speaks DLNA or DIAL.
 - **Fire TV:** told by DIAL (or by ADB when added by IP); driven over ADB on 5555. "Allow USB
   debugging on the Fire TV screen", "adb isn't installed".
 
-### Behind a VPN
+## Behind a VPN
 
 - **Past the tunnel, through the Mac's own card:** the Android TV remote, the online check, the
   certificate checks, SSDP, plain HTTP to a home address (Roku, Philips, Panasonic, Kodi, DLNA,
@@ -133,7 +132,7 @@ always an Android TV, even when it also speaks DLNA or DIAL.
   `adb`) go the system's way. When a VPN has taken the home network and the TV itself answers, the
   panel names the VPN instead of "off or on another network".
 
-### Known gaps (not fixed here)
+## Known gaps
 
 1. **Samsung and LG remotes under a VPN that takes the home network** don't connect: their
    WebSocket would have to be carried over a connection bound to the Mac's card.

@@ -1,0 +1,166 @@
+# Windows and Linux: how the app talks to TVs
+
+ADB has its own section in [Protocols](protocols.md#adb-over-tcp).
+
+## Common to all
+
+- **Who a TV is:** its MAC address or its Cast uuid. A new address with the same id is the same TV; keys and
+  tokens move with it. Viera, Kodi, DLNA, and an LG before its first connection, tell no id here: such a TV is
+  followed to a new address only if exactly one new entry has the same kind, name and model.
+- **Search:** mDNS (`_googlecast._tcp`), SSDP from every local address, and direct questions to an address
+  typed by hand. A failed or empty search removes no TV from the list.
+- **A VPN or a system proxy:** requests to a TV never use the system's proxy. When a VPN has the
+  route, connections, wake-on-LAN and the address offered for files use the home network card. A TUN
+  that "accepts" every connection isn't taken for an answer: the TV has to say something.
+  Exception: `catt` runs as its own process and follows the system's settings.
+- **On or off:** ports are tried every 6 s with the panel open, every 25 s otherwise. Two failed checks in a
+  row mean "off". A gap of more than 45 s between checks means the computer slept: lasting links are
+  dropped, and for 25 s a failed check changes nothing.
+- **Coming back:** when the TV answers but its remote is down, Flingport connects again at most once in 30 s,
+  and only if that puts no question on the TV's screen. A key, text, tile or link pressed
+  meanwhile is sent if the link is back within 4 s.
+- **Keys and tokens** are kept in the key vault: encrypted with DPAPI on Windows, a file only the user can read
+  on Linux.
+- **Threads:** Samsung and LG WebSockets run on the UI thread (asynchronous); Roku, Philips, Viera, Kodi and
+  DLNA have one worker thread each; Android TV Remote and YouTube Lounge have an asyncio thread each. A press
+  that waited more than 6 s in a queue is dropped.
+
+## Google Cast
+
+- **Found and known by:** mDNS, port 8009; the Cast uuid.
+- **Status:** one lasting [pychromecast](https://github.com/home-assistant-libs/pychromecast) connection.
+  After a failure the next try is 20 s later.
+- **Commands:** [catt](https://github.com/skorokithakis/catt), one process each. No pairing.
+- **Works:** links, files, queue, play / pause / seek / stop, Cast volume. No arrows, no text.
+- **On / off:** "on" casts a page for a moment, which wakes the TV over CEC. Cast has no "off".
+- **Said when it fails:** "The TV didn't answer. Make sure it is on and try again."
+
+## Android TV Remote v2
+
+- **Pairing:** port 6467, the 6-character code from the TV. **Session:** port 6466, a client certificate
+  made on this computer.
+- **Kept alive:** the TV pings every 5 s; 16 s of silence end the session and it is opened again.
+- **Refused:** a rejected certificate is tried again after 2, 4 and 6 s. Three rejections over more than 60 s
+  mean the TV forgot this computer, and pairing is offered again.
+- **Works:** keys, power, text, app links, voice, the TV's volume level (set by walking the volume keys).
+- **Unpaired, with no ADB and no Bluetooth:** a key or a text says "The remote isn't paired…".
+
+## Samsung (Tizen)
+
+- **Found:** SSDP and `http://TV:8001/api/v2/`, which also tells the MAC address and the power state.
+- **Remote:** WebSocket, port 8002 (TLS), or 8001 on 2016 sets. The TV asks *Allow?* once and gives a token.
+- **Time limits:** 4 s without a token, 15 s with one, 30 s for the answer on the TV. A TV with a token is never
+  tried on 8001: that would ask again.
+- **Works:** keys, text, the list of installed apps, links (its browser or the app), one file at a time over DLNA,
+  screen mirroring over Miracast.
+- **On:** wake-on-LAN. **Off:** `KEY_POWER`, after the TV has said that it is on. If the link is down, "off" is
+  sent as soon as it is back, within 20 s.
+- **Not there:** a volume level when the TV is chosen by itself (behind a box it is read over UPnP).
+
+## LG webOS
+
+- **Found:** SSDP `urn:lge-com:service:webos-second-screen:1`, or an answer on 3001 / 3000.
+  The MAC address is learned after the first connection.
+- **Remote:** SSAP over WebSocket, 3001 (TLS), then 3000. The TV asks on its screen and gives a client key.
+  8 s to connect, 60 s for the answer on the TV. Arrows and buttons use a second, "pointer" socket.
+- **Works:** keys, text, app list, links, media files.
+- **On:** wake-on-LAN. **Off:** `ssap://system/turnOff`. That request turns *on* a set in standby that kept
+  its network, so the sleep timer's "off" asks `getPowerState` first; older sets lack it and get the request at once.
+  With the link down Flingport connects first, for up to 20 s.
+
+## Roku (ECP)
+
+- **Found:** SSDP `roku:ecp`, port 8060; `/query/device-info` tells the name and the MAC addresses.
+- **No pairing.** Since Roku OS 14.1 keys need *Settings → System → Advanced system settings → Control by mobile
+  apps: Enabled*. On 401 or 403 Flingport names that setting.
+- **Works:** keys, text letter by letter, app list, links, files through *Play on Roku*. `PowerOn` and `PowerOff` go one
+  way only, so they are sent once more when nothing came back.
+- **Not there:** the volume level; ECP doesn't tell it.
+
+## Philips (JointSpace)
+
+- **Found:** `http://TV:1925/…/system`; the MAC address from `network/devices` (API 5 and newer).
+- **Works:** keys, volume. No text, no links, no files; each says so.
+- **Off by the sleep timer** asks `powerstate` first where the set has it.
+- **Not supported:** Philips Android sets that want pairing on port 1926. They are driven as Android TV.
+
+## Panasonic Viera
+
+- **Found:** SSDP and `http://TV:55000/nrc/ddd.xml`.
+- **Works:** keys (`X_SendKey`), volume and files over UPnP. No text, no links.
+- **Not supported:** sets, mostly from 2019 on, that take keys only after pairing with a code. They are
+  recognised by `X_GetEncryptSessionId` in `/nrc/sdd_0.xml` and the person is told.
+- **On over the network:** no; it says so. **Off** is the set's `POWER` key, which toggles, and the set's state isn't
+  asked before.
+
+## Kodi
+
+- **Found:** JSON-RPC on port 8080. The web server's login is asked for once and kept by address.
+- **Works:** keys, text, links, files, volume.
+- **On over the network:** no; it says so.
+
+## DLNA renderers
+
+- **Found:** SSDP `MediaRenderer:1`. The description's address is looked up again when its port changed.
+- **Works:** files, play / pause / stop / next / previous, volume where the renderer has RenderingControl.
+- **The weakest kind:** used only when nothing better answers at that address. A chosen Cast TV never turns into it.
+
+## Miracast
+
+- **Windows:** opens the system's *Cast* window (Win+K) and picks the TV by its name there; if it isn't
+  found, the person is asked to pick it. **Linux:** gnome-network-displays, if installed.
+- **Only the picture.** No remote and no "off"; the connection belongs to the system.
+
+## YouTube Lounge
+
+- **Linking:** the TV code from YouTube's settings, or by itself while YouTube is cast. The linked TV is kept with its MAC
+  address or Cast uuid, so a new address or name doesn't lose it.
+- **Goes through the internet**, not the home network.
+- **Not there:** a message when the link drops; the panel goes back to the other sources.
+
+## The TV behind a box
+
+- **Which TV:** the box's HDMI-CEC names the maker; of the known TVs of that maker exactly one must answer. Or it is
+  chosen in Settings → Remote.
+- **Volume:** Samsung over UPnP on port 9197, else by its remote's keys; LG, Philips, Viera and UPnP through their own
+  protocols; Roku by keys only. HDMI-CEC only if the person picks it, never behind a Samsung.
+- **On / off:** the box wakes or sleeps and the TV follows over CEC.
+
+## Wake-on-LAN
+
+- **Sent:** the magic packet, three times, to ports 9 and 7, by the system's own route and by every home card, to that
+  network's broadcast address.
+- **Needs** the MAC address and the TV's own setting for turning on over the network. LG, Philips and Roku sets that
+  didn't answer after about 20 s: "The TV didn't turn on over the network…".
+
+## Capabilities
+
+| | Keys | On | Off | Volume level | Text | Apps | Links | Files |
+|---|---|---|---|---|---|---|---|---|
+| Google Cast | no | by casting | no | yes (Cast) | no | no | yes | yes |
+| Android TV Remote | yes | yes | yes | yes | yes | by link | by Cast | by Cast |
+| Samsung | yes | WoL | yes | behind a box | yes | yes | yes | one |
+| LG webOS | yes | WoL | yes | behind a box | yes | yes | yes | one |
+| Roku | yes | key + WoL | yes | no | yes | yes | yes | one |
+| Philips | yes | WoL | yes | behind a box | no | no | no | no |
+| Viera | yes | no | yes | behind a box | no | no | media only | one |
+| Kodi | yes | no | no | behind a box | yes | no | yes | one |
+| DLNA | playback | no | no | behind a box | no | no | media only | one |
+| Miracast | no | no | no | no | no | no | no | no |
+
+"Behind a box": the level is shown when the TV is driven through the box's panel; chosen by itself it has − / mute / +.
+"Off" on Kodi and DLNA, and "on" on Viera, Kodi and DLNA, say that the TV can't do it over the network.
+
+## What happens when something breaks
+
+| | TV asleep or gone | TV back, or PC woke | New address | Refused on the TV |
+|---|---|---|---|---|
+| Google Cast | said; next try in 20 s | by itself | by uuid | – |
+| Android TV Remote | said | by itself | by MAC / uuid | pairing offered |
+| Samsung, LG | said; link dropped | by itself, if a key is kept | by MAC | said at every press; "Try again" |
+| Roku | said | by itself | by MAC | the setting is named |
+| Philips | said | by itself | by MAC, API 5+ | said |
+| Viera | said | by itself | by name and model | code pairing is named |
+| Kodi | said | by itself | by name; the login is asked again | login window |
+| DLNA | said | by itself | by name and model | said |
+| Miracast | the system's window | by hand | by name (no other id) | the system's window |
