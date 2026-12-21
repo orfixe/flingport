@@ -8430,6 +8430,20 @@ def live_video_size(av_w: int, av_h: int, *, side_w: int, tips_h: int,
     return w, round(w * 9 / 16)
 
 
+def _fmt_rtt_ms(ms: float | int | None, unit: str) -> str:
+    """Human RTT/delay for LIVE status. ICMP and TCP connect can be 0 ms on a fast LAN —
+    never show \"0 ms\" for a successful sample (that looked like a bug)."""
+    if ms is None:
+        return ""
+    try:
+        v = float(ms)
+    except (TypeError, ValueError):
+        return ""
+    if v < 0:
+        return ""
+    return LV.format_rtt_ms(v, unit)
+
+
 class LiveWindow(QWidget):
     """Windows: the TV's live screen next to the tray, with the panel's own remote beside it.
 
@@ -8844,9 +8858,10 @@ class LiveWindow(QWidget):
             _ms = "ms" if LANG == "en" else "мс"
             fps = self._fps[-1][0] if self._fps else None
             codec, hw = getattr(self.state.screen, "codec_used", ("h264", False))
-            parts = [tr("Отклик") + f" {ms:.0f} {_ms}" + (f" ({min(samples):.0f}–{max(samples):.0f})" if len(samples) > 1 else "")]
+            parts = [tr("Отклик") + f" {_fmt_rtt_ms(ms, _ms)}"
+                     + (f" ({_fmt_rtt_ms(min(samples), _ms)}–{_fmt_rtt_ms(max(samples), _ms)})" if len(samples) > 1 else "")]
             if rtt is not None:
-                parts.append(tr("пинг") + f" {rtt:.0f} {_ms}")
+                parts.append(tr("пинг") + f" {_fmt_rtt_ms(rtt, _ms)}")
             if fps:
                 parts.append(f"{fps} " + tr("к/с"))
             parts.append(("H.265" if codec == "h265" else "H.264") + f" ({tr('аппаратно') if hw else tr('программно')})")
@@ -8922,7 +8937,7 @@ class LiveWindow(QWidget):
             if lost >= 2:
                 level = max(level, 2); why.append(tr("сеть теряет пакеты"))
             if rtt is not None and rtt > 120:
-                level = max(level, 2); why.append(tr("большая задержка сети") + f" ({rtt:.0f} {_ms})")
+                level = max(level, 2); why.append(tr("большая задержка сети") + f" ({_fmt_rtt_ms(rtt, _ms)})")
             elif rtt is not None and rtt > 50:
                 level = max(level, 1)
             if skip_part > 0.25:
@@ -8935,14 +8950,16 @@ class LiveWindow(QWidget):
         delay = getattr(self, "_delay_ms", None)
         self.health.setText(tr("Тормозит"))
         self.health.setVisible(level == 2)
-        details = ([tr("Отклик") + f": ≈{delay:.0f} {_ms}"] if delay is not None else []) + \
-                  [tr("Пинг до ТВ") + ": " + (f"{rtt:.0f} {_ms}" if rtt is not None else tr("нет ответа"))
+        details = ([tr("Отклик") + f": ≈{_fmt_rtt_ms(delay, _ms)}"] if delay is not None else []) + \
+                  [tr("Пинг до ТВ") + ": " + (_fmt_rtt_ms(rtt, _ms) if rtt is not None else tr("нет ответа"))
                    + (f", {tr('потеряно')} {lost}/{len(self._pings)}" if lost else "")]
         if fps is not None:
             details.append(tr("Кадров") + f": {fps}/{_s}" + (f", {tr('пропущено')} {skip_part:.0%}" if skipped else "")
                            + ("" if fps else " " + tr("(экран ТВ не меняется — это нормально)")))
         self._health_details = " · ".join(details)
         self.health.setToolTip(tr("Как идёт видео") + "\n" + self._health_details + "\n" +
+                               tr("Пинг — медиана из последних ответов сети (раз в 2 с), не задержка картинки.")
+                               + "\n" +
                                (tr("Отклик замерил Fling Agent: курсор в углу ТВ и время, когда он появился здесь.")
                                 if delay is not None else
                                 tr("Это только пинг. ТВ добавляет ещё 50–150 мс, точнее покажет Fling Agent. "

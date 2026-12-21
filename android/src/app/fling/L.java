@@ -810,7 +810,9 @@ final class L {
         e("Ползунки громкости", "Volume sliders");
         e("Свои кнопки", "Own keys");
         e("пинг %d мс", "ping %d ms");
+        e("пинг <1 мс", "ping <1 ms");
         e("пинг —", "ping —");
+        e("кадры —", "fps —");
         e("нет ответа", "no answer");
         e("не установлен", "not installed");
         e("Поставить Fling Agent", "Install Fling Agent");
