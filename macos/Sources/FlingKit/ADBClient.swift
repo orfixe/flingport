@@ -238,10 +238,20 @@ public final class ADBClient: @unchecked Sendable {
     }
 
     /// One quiet reconnect for a TV that worked before; returns its state.
+    /// Wireless debugging (Android 11+) takes a new port each time the TV restarts or the setting is
+    /// switched: when the kept port is silent, the port the TV announces now is tried. That one is
+    /// open only to a Mac paired by code, so nothing appears on the TV.
     public func reconnect(ip: String) -> String? {
         let s = serial(ip)
         _ = try? adb(["connect", s], timeout: 6)
-        return ADBParse.devices(devicesOutput())[s]
+        let state = ADBParse.devices(devicesOutput())[s]
+        if state == "device" || state == "unauthorized" { return state }
+        guard let now = mdns()[ip]?.connect, now != store.port(for: ip), probe(ip, now) else { return state }
+        let moved = "\(ip):\(now)"
+        _ = try? adb(["connect", moved], timeout: 6)
+        guard ADBParse.devices(devicesOutput())[moved] == "device" else { return state }
+        store.setPort(now, for: ip)
+        return "device"
     }
 
     public enum ShotError: Error, Equatable { case failed(String) }
