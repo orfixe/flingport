@@ -251,7 +251,7 @@ private final class Way: @unchecked Sendable {
         listener.newConnectionHandler = { c in kept.mutate { $0.append(c) }; c.start(queue: .global()) }
         listener.start(queue: .global())
         defer { listener.cancel() }
-        let up = await until { listener.port?.rawValue ?? 0 != 0 }
+        let up = await until { listener.state == .ready }
         #expect(up)
         let port = try #require(listener.port?.rawValue)
         #expect(await TVReachability.knock(host: "127.0.0.1", port: port, timeout: 2))
@@ -271,7 +271,7 @@ private final class Way: @unchecked Sendable {
         listener.newConnectionHandler = { c in kept.mutate { $0.append(c) }; c.start(queue: .global()) }
         listener.start(queue: .global())
         defer { listener.cancel() }
-        let up = await until { listener.port?.rawValue ?? 0 != 0 }
+        let up = await until { listener.state == .ready }
         #expect(up)
         let port = try #require(listener.port?.rawValue)
         #expect(await LocalNet.certificate("127.0.0.1", port: port, timeout: 5) != nil)

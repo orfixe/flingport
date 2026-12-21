@@ -11,7 +11,7 @@ import FlingKit
 ///
 ///  remote:   [Back] [Home] [⏯] | [−] volume [+] | [Mute]            [Power]
 ///  casting:  [−30 s] [⏯] [+30 s] | time | [volume ▸]
-///  unpaired: [Pair]  (no TV chosen: [Find TVs], which looks for them again)
+///  unpaired: [Pair]  (no TV chosen: [Find devices], which looks for them again)
 /// The volume is a slider when the TV says its level, else − / + keys. Power sits apart, at the
 /// right end, so that it isn't touched by chance.
 @MainActor
@@ -148,7 +148,7 @@ final class PanelTouchBar: NSObject, NSTouchBarDelegate {
             return pop
         case ID.pair:
             if s.selectedDevice == nil {
-                return button(id, "magnifyingglass", tr("Find TVs")) { s.startFinding(); await s.refresh() }
+                return button(id, "magnifyingglass", tr("Find devices")) { s.startFinding(); await s.refresh() }
             }
             return button(id, "dot.radiowaves.left.and.right", tr("Pair")) { await s.startTVPairing() }
         default: return nil
