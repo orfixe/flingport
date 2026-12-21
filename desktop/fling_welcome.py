@@ -6,7 +6,7 @@
 1. `Welcome` (before the rest of the UI is built, fling_app.main): the language and «Начать». Its
    texts carry both languages themselves: translation is installed only after this window.
 2. `Coach` (once the panel is up): a small card beside the panel that walks through
-   - the TV: the real chooser, in the panel's place; the step ends by itself once a TV is chosen;
+   - the TV: the real chooser, above the panel's button; the step ends by itself once a TV is chosen;
    - pairing the remote, if this TV asks for it (the panel's own code field takes the code);
    - three spots of the panel, each outlined: the remote, the second window's button, Settings.
    Its texts go through tr() (PHRASES below).
@@ -627,7 +627,7 @@ class Coach(QWidget):
     def act(self):
         key = self.step
         if key == "tv":
-            self.panel._picker_toggle(True)        # the real chooser, in the panel's place
+            self.panel._picker_toggle(True)        # the real chooser, above the panel's button
         elif key == "pair":
             self.state.start_pairing()
             self.show_step(animate=False)
@@ -655,10 +655,7 @@ class Coach(QWidget):
             return
         key = self.step
         if key == "tv" and self.state.device:
-            # chosen: the chooser goes, the panel is the remote again
-            v = getattr(self.panel, "_devices", None)
-            if v is not None and self.panel._view is v:
-                self.panel.close_view()
+            self.panel._picker_toggle(False)       # chosen: the chooser goes
             QTimer.singleShot(F.WINDOW_MS + 100, self._after_tv)
         elif key == "pair":
             if self.state.tv_paired:

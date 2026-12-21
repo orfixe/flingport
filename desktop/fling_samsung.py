@@ -47,6 +47,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from PyQt6.QtCore import QObject, QTimer, QUrl, pyqtSignal
 
+import fling_finder as FF            # the search itself
+import fling_keepawake as KA
 import fling_keys as KV              # the key vault: Samsung tokens, LG keys
 import fling_nettv as NT            # LG, Roku, Philips, Panasonic: their own network remotes
 import fling_platform as P
@@ -162,8 +164,7 @@ _SSDP_ST = ("urn:samsung.com:device:RemoteControlReceiver:1",
 def device_info(ip: str, timeout: float = 2.5) -> dict | None:
     """The TV's own description from http://TV:8001/api/v2/ — None if it isn't a Tizen TV."""
     try:
-        with urllib.request.urlopen(f"http://{ip}:{WS_PORT}/api/v2/", timeout=timeout) as r:
-            d = json.load(r)
+        d = json.loads(NT.http("GET", f"http://{ip}:{WS_PORT}/api/v2/", timeout=timeout))
     except Exception:
         return None
     dev = d.get("device") or {}
@@ -181,28 +182,35 @@ def device_info(ip: str, timeout: float = 2.5) -> dict | None:
     }
 
 
-def discover(timeout: float = 3.0) -> tuple[list[dict], dict[str, str]]:
-    """SSDP for Samsung remotes and DLNA renderers, then /api/v2 on each address.
-    Returns (tvs, dlna_locations by ip)."""
-    found: set[str] = set()
-    dlna: dict[str, str] = {}
-    for text, ip in NT.ssdp_search(_SSDP_ST, timeout):       # out of every network this computer is on
-        st = re.search(r"(?im)^st:\s*(\S+)", text)
-        loc = re.search(r"(?im)^location:\s*(\S+)", text)
-        server = re.search(r"(?im)^server:\s*(.+)$", text)
-        st = st.group(1) if st else ""
-        if "MediaRenderer" in st and loc:
-            dlna[ip] = loc.group(1)
-        if "samsung" in st.lower() or (server and "samsung" in server.group(1).lower()) \
-                or "MediaRenderer" in st:
-            if len(found) < 64:
-                found.add(ip)
-    tvs = []
-    for ip in sorted(found):
+def search(emit, stop, dlna: dict) -> tuple[list[dict], str]:
+    """Every TV with a network remote of its own (Samsung, LG, Roku, Philips, Panasonic, Kodi, DLNA):
+    each goes to `emit([tv])` as soon as it said what it is. `dlna`: gets the renderers' addresses
+    {ip: location}. → (all of them, "" or why there may be none: "offline" | "vpn")."""
+    def answers():
+        for text, ip in NT.ssdp_search(dict.fromkeys(_SSDP_ST + NT.SSDP_ST), stop=stop):
+            loc = re.search(r"(?im)^location:\s*(\S+)", text)
+            if loc and re.search(r"(?im)^st:.*MediaRenderer", text):
+                dlna[ip] = loc.group(1)
+            yield text, ip
+    seen, out = FF.net_search(emit, stop, answers(), look, NT.fakes_connects, NT.says_webos)
+    if out or stop.is_set():
+        return out, ""
+    return out, "offline" if not NT.home_cards() else "vpn" if NT.shut_out(
+        seen, lambda ip: NT.arp_nudge(ip) or KA.neighbour_mac(ip)) else ""
+
+
+def look(ip: str, hints: str = "", location: str = "", faked=None) -> dict | None:
+    """What kind of TV with its own network remote is at this address (NT.identify, and Samsung)."""
+    def samsung():
         info = device_info(ip)
-        if info:
-            tvs.append(info)
-    return tvs, dlna
+        return info and dict(info, kind="samsung")
+    return NT.identify(ip, hints, location, faked, more={"samsung": samsung})
+
+
+def discover(timeout: float = 3.0) -> list[dict]:
+    """The Samsung TVs that answer an SSDP search."""
+    ips = {ip for text, ip in NT.ssdp_search(_SSDP_ST, timeout) if re.search("samsung|MediaRenderer", text, re.I)}
+    return [tv for tv in map(device_info, sorted(ips)[:64]) if tv]
 
 
 # ---- Wake-on-LAN
@@ -252,14 +260,25 @@ ConvertTo-Json -Compress -InputObject $out
 """
 
 
-def miracast_sinks() -> list[dict]:
-    """Windows: Miracast displays in range over Wi-Fi Direct, as [{name, addr}]."""
-    if not P.IS_WIN:
+def miracast_sinks(stop=None) -> list[dict]:
+    """Windows: Miracast displays in range over Wi-Fi Direct, as [{name, addr}]. `stop` (a
+    threading.Event) ends PowerShell at once."""
+    if not P.IS_WIN or P.UPDATING:
         return []
     try:
-        out = P.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
-                     "-Command", _WFD_PS], capture_output=True, timeout=25)
-        data = json.loads(out.stdout.decode("utf-8", errors="replace").strip() or "[]")
+        ps = P.popen(["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                      "-Command", _WFD_PS], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        end, out = time.monotonic() + 25, b""
+        while True:
+            try:
+                out = ps.communicate(timeout=0.3)[0]
+                break
+            except subprocess.TimeoutExpired:
+                if (stop and stop.is_set()) or time.monotonic() > end:
+                    ps.kill()
+                    ps.communicate()
+                    return []
+        data = json.loads(out.decode("utf-8", errors="replace").strip() or "[]")
     except Exception as e:
         print("smartview: miracast list", e, flush=True)
         return []
@@ -719,8 +738,7 @@ def avtransport_url(ip: str, location: str | None) -> str | None:
         if not on_tv(loc):
             continue
         try:
-            with urllib.request.urlopen(loc, timeout=3) as r:
-                root = ET.fromstring(r.read())
+            root = ET.fromstring(NT.http("GET", loc, timeout=3))
         except Exception:
             continue
         for svc in root.iter():
@@ -741,7 +759,7 @@ def soap(control: str, action: str, args: str = "") -> str:
             f'</s:Body></s:Envelope>').encode()
     req = urllib.request.Request(control, data=body, method="POST", headers={
         "Content-Type": 'text/xml; charset="utf-8"', "SOAPAction": f'"{_AVT}#{action}"'})
-    with urllib.request.urlopen(req, timeout=8) as r:
+    with NT.lan_open(req, 8) as r:
         return r.read().decode(errors="replace")
 
 
@@ -1049,53 +1067,6 @@ class Hub(QObject):
             return NT.status_text(d["kind"], r.state)
         return {"ready": "Samsung", "waiting": "Нажмите «Разрешить» на экране ТВ",
                 "connecting": "Подключаюсь к ТВ…"}.get(self.samsung.state, "Samsung · ТВ не отвечает")
-
-    def scan(self, done):
-        """Samsung TVs on the network and Miracast displays in range → done(list of devices)."""
-        def work():
-            box = {}
-            t = threading.Thread(target=lambda: box.update(m=miracast_sinks()), daemon=True)
-            t.start()
-            n = threading.Thread(target=lambda: box.update(n=_safe(NT.discover)), daemon=True)
-            n.start()
-            tvs, dlna = discover()
-            t.join(30)
-            n.join(20)
-            return tvs, dlna, box.get("m", []), box.get("n")
-
-        def finish(res):
-            if isinstance(res, Exception):
-                print("smartview: scan", res, flush=True)
-                done([])
-                return
-            tvs, dlna, mira, net = res
-            self.dlna_loc.update(dlna)
-            now = time.monotonic()
-            self.mira_seen = {m["name"]: now for m in mira}
-            out = [dict(t, kind="samsung") for t in tvs]
-            have = {t["ip"] for t in out}
-            old = {d["ip"]: d for d in self.state.devices if NT.is_net(d)}
-            for d in net if isinstance(net, list) else []:
-                if d["ip"] in have:
-                    continue
-                was = old.get(d["ip"]) or {}
-                out.append({**(was if was.get("kind") == d["kind"] else {}), **d})   # its MAC, learnt earlier, stays
-            if not isinstance(net, list):                  # the search failed: keep the ones Flingport knew
-                out += [d for d in old.values() if d["ip"] not in have]
-            names = {t["name"] for t in out}
-            for m in mira:
-                if m["name"] not in names:
-                    out.append({"name": m["name"], "ip": "wfd:" + m["name"], "kind": "miracast",
-                                "model": "Miracast · Wi‑Fi Direct"})
-            done(out)
-        self.bridge.run(work, finish)
-
-    def probe(self, ip, done):
-        """Add by IP: is it a Samsung, an LG, a Roku, a Philips or a Panasonic? done(device or None)."""
-        def work():
-            info = device_info(ip)
-            return dict(info, kind="samsung") if info else NT.identify(ip)
-        self.bridge.run(work, lambda r: done(r if isinstance(r, dict) else None))
 
     def select(self, d):
         self._clear()

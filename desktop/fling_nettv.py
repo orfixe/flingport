@@ -21,18 +21,23 @@ Android TV pairing (HTTPS 1926, digest auth) and the encrypted command of 2019+ 
 """
 from __future__ import annotations
 
+import errno
 import html
+import ipaddress
 import json
 import queue
 import re
 import socket
+import struct
+import sys
 import threading
 import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from concurrent.futures import ThreadPoolExecutor
+from http.client import HTTPConnection, HTTPSConnection
 
+import fling_gateway as GW
 import fling_keys as KV
 
 KINDS = {"webos": "LG", "roku": "Roku", "philips": "Philips", "viera": "Panasonic"}
@@ -381,6 +386,29 @@ def viera_info(xml: str) -> dict | None:
 
 # ---------------------------------------------------------------- talking to a TV (blocking: off the UI thread)
 
+class _LanHttp(urllib.request.HTTPHandler):
+    def http_open(self, req):
+        def conn(host, **kw):
+            c = HTTPConnection(host, **kw)
+            c._create_connection = connect
+            return c
+        return self.do_open(conn, req)
+
+
+class _LanHttps(urllib.request.HTTPSHandler):
+    def https_open(self, req):
+        def conn(host, **kw):
+            c = HTTPSConnection(host, context=_insecure(), **kw)
+            c._create_connection = connect
+            return c
+        return self.do_open(conn, req)
+
+
+def lan_open(req, timeout: float):
+    """urlopen for a TV at home: never through the system's proxy, by connect()."""
+    return urllib.request.build_opener(urllib.request.ProxyHandler({}), _LanHttp(), _LanHttps()).open(req, timeout=timeout)
+
+
 class Refused(Exception):
     """The TV answered with an HTTP error: it is there, it said no. `code`: the HTTP status."""
     code = 0
@@ -393,8 +421,7 @@ def http(method: str, url: str, body: str | None = None, ctype: str | None = Non
     if ctype:
         req.add_header("Content-Type", ctype)
     try:
-        with urllib.request.build_opener(urllib.request.ProxyHandler({}),
-                                         urllib.request.HTTPSHandler(context=_insecure())).open(req, timeout=timeout) as r:
+        with lan_open(req, timeout) as r:
             return r.read(limit)
     except urllib.error.HTTPError as e:
         err = Refused(f"HTTP {e.code}")
@@ -413,7 +440,7 @@ def _insecure():
 
 def _open(ip: str, port: int, timeout: float = 0.6) -> bool:
     try:
-        with socket.create_connection((ip, port), timeout=timeout):
+        with connect((ip, port), timeout):
             return True
     except OSError:
         return False
@@ -426,7 +453,7 @@ def _ws_hello(ip: str, timeout: float = 2.5) -> bool:
     import ssl
     for tls, port in ((True, 3001), (False, 3000)):
         try:
-            raw = socket.create_connection((ip, port), timeout=timeout)
+            raw = connect((ip, port), timeout)
         except OSError:
             continue
         try:
@@ -474,21 +501,74 @@ def _lg_made(xml: str) -> bool:
     return maker.startswith("lg") or "lge" in maker
 
 
-def identify(ip: str, hints: str = "", location: str = "") -> dict | None:
-    """What kind of TV answers at this address: {ip, name, model, kind, …} or None. `hints`:
-    what its SSDP answers said (lower case); `location`: its UPnP description, when one came."""
-    atv = None
+class Asks:
+    """Several blocking questions asked at once, a thread each, answered within `limit` seconds
+    together. An error counts as "no"; a thread that hangs longer is left to its own timeout."""
 
-    def android_tv() -> bool:                           # Flingport's normal remote drives such a TV
-        nonlocal atv
-        if atv is None:
-            atv = _open(ip, 6466)
-        return atv
+    def __init__(self, asks: dict, limit: float):
+        self._got: dict = {}
+        self._cond = threading.Condition()
+        self._end = time.monotonic() + limit
+        for name, ask in asks.items():
+            threading.Thread(target=self._run, args=(name, ask), daemon=True, name=f"fling-ask-{name}").start()
+
+    def _run(self, name, ask):
+        try:
+            got = ask()
+        except Exception:
+            got = None
+        with self._cond:
+            self._got[name] = got
+            self._cond.notify_all()
+
+    def first(self, *names):
+        """The first of these to say yes; None once all said no or the time is up."""
+        with self._cond:
+            while True:
+                yes = next((self._got[n] for n in names if self._got.get(n)), None)
+                left = self._end - time.monotonic()
+                if yes or left <= 0 or all(n in self._got for n in names):
+                    return yes
+                self._cond.wait(left)
+
+
+def fakes_connects(ip: str) -> bool:
+    """Something on the way (a VPN's TUN) takes any connection itself: port 1 of a device is
+    never open, so a connection to it wasn't made by the device."""
+    return _open(ip, 1)
+
+
+def once(ask):
+    """`ask()`, run at most once however many threads want the answer."""
+    lock, box = threading.Lock(), []
+
+    def get():
+        with lock:
+            if not box:
+                box.append(ask())
+            return box[0]
+    return get
+
+
+LOOK_S = 4.0             # what is at an address: every kind of TV together answers within this
+
+
+def identify(ip: str, hints: str = "", location: str = "", faked=None, more=None) -> dict | None:
+    """What kind of TV answers at this address: {ip, name, model, kind, …} or None. `hints`:
+    what its SSDP answers said (lower case); `location`: its UPnP description, when one came;
+    `faked()`: connections prove nothing here (one answer for a whole search); `more`: other
+    questions {kind: ask}, asked with these."""
+    faked = faked or once(lambda: fakes_connects(ip))
+
+    def there(port) -> bool:
+        return _open(ip, port) and (not faked() or talks_back(ip, (port,)))
+
+    android_tv = once(lambda: there(6466))              # Flingport's normal remote drives such a TV
 
     def roku():
-        if _open(ip, 8060) and not android_tv():
+        if _open(ip, 8060):
             i = roku_info(http("GET", f"http://{ip}:8060/query/device-info", timeout=2.5).decode("utf-8", "replace"))
-            if i:
+            if i and not android_tv():
                 return dict(i, ip=ip, kind="roku")
 
     def viera():
@@ -498,21 +578,26 @@ def identify(ip: str, hints: str = "", location: str = "") -> dict | None:
                 return dict(i, ip=ip, kind="viera")
 
     def webos():
-        if (_open(ip, 3001) or _open(ip, 3000)) and not android_tv() and not _open(ip, 5555):
-            xml = ""
-            if location.startswith("http://"):
-                try:
-                    u = urllib.parse.urlparse(location)
-                    xml = http("GET", f"http://{ip}:{u.port or 80}{u.path or '/'}", timeout=2.5).decode("utf-8", "replace")
-                except Exception:
-                    pass
-            lg = _lg_made(xml)
-            if lg or says_webos(hints) or _ws_hello(ip):
-                name, model = "LG webOS TV", "LG"
-                if lg:                                  # another maker's description: not this TV's name
-                    name = _tag(xml, "friendlyName") or name
-                    model = ("LG " + (_tag(xml, "modelNumber") or _tag(xml, "modelName"))).strip()
-                return {"ip": ip, "name": name, "model": model, "kind": "webos"}
+        said = says_webos(hints)
+        # a webOS TV that answered the search is there, whatever becomes of connections to it
+        if not (said and WEBOS_ST in hints) and not (_open(ip, 3001) or _open(ip, 3000)):
+            return None
+        if android_tv() or there(5555):
+            return None
+        xml = ""
+        if location.startswith("http://"):
+            try:
+                u = urllib.parse.urlparse(location)
+                xml = http("GET", f"http://{ip}:{u.port or 80}{u.path or '/'}", timeout=1.5).decode("utf-8", "replace")
+            except Exception:
+                pass
+        lg = _lg_made(xml)
+        if lg or said or _ws_hello(ip):
+            name, model = "LG webOS TV", "LG"
+            if lg:                                      # another maker's description: not this TV's name
+                name = _tag(xml, "friendlyName") or name
+                model = ("LG " + (_tag(xml, "modelNumber") or _tag(xml, "modelName"))).strip()
+            return {"ip": ip, "name": name, "model": model, "kind": "webos"}
 
     def kodi():
         k = kodi_identify(ip)
@@ -520,15 +605,17 @@ def identify(ip: str, hints: str = "", location: str = "") -> dict | None:
             return k
 
     def philips():
-        if _open(ip, 1925) and not android_tv():
+        if _open(ip, 1925):
             for path in PHILIPS_SYSTEM:
                 try:
                     i = philips_system(http("GET", f"http://{ip}:1925/{path}", timeout=2.5).decode("utf-8", "replace"))
                 except Refused:
                     continue
                 if i:
+                    if android_tv():
+                        return None
                     try:
-                        macs = philips_macs(http("GET", f"http://{ip}:1925/{i['api']}/network/devices", timeout=2.5).decode("utf-8", "replace"))
+                        macs = philips_macs(http("GET", f"http://{ip}:1925/{i['api']}/network/devices", timeout=1.0).decode("utf-8", "replace"))
                         if macs:
                             i["mac"] = macs[0]
                     except Exception:
@@ -536,35 +623,161 @@ def identify(ip: str, hints: str = "", location: str = "") -> dict | None:
                     return dict(i, ip=ip, kind="philips")
 
     def dlna():
-        if not android_tv() and _not_cast(ip):
+        if hints and "mediarenderer" not in hints:
+            return None
+        if not android_tv() and not there(8009):        # Cast and the Android TV remote do more
             return dlna_identify(ip, location)
 
-    # each kind is asked on its own: one that fails (a port open for something else, an HTTP
-    # answer that isn't what was expected, a time-out) used to end the whole check, and a
-    # Philips, a Kodi or a DLNA player behind it was never asked
-    for ask in (roku, viera, webos, kodi, philips, dlna):
-        try:
-            got = ask()
-        except Exception:
-            continue
-        if got:
-            return got
-    return None
+    # each kind is asked on its own: one that fails (a port open for something else, an answer
+    # that isn't what was expected, a time-out) doesn't end the check for the others
+    own = {"roku": roku, "viera": viera, "webos": webos, "kodi": kodi, "philips": philips, **(more or {})}
+    asks = Asks({**own, "dlna": dlna}, LOOK_S)
+    return asks.first(*own) or asks.first("dlna")       # a renderer is only what nothing better claims
 
 
-_SSDP_ST = (WEBOS_ST, ROKU_ST, VIERA_NRC, "urn:schemas-upnp-org:device:MediaRenderer:1")
+SSDP_ST = (WEBOS_ST, ROKU_ST, VIERA_NRC, "urn:schemas-upnp-org:device:MediaRenderer:1")
+
+
+_cards: list = [0.0, None]           # [when, GW.interfaces()]: asked for by every connection
+
+
+def cards(max_age: float = 5.0) -> list[dict]:
+    """The computer's network interfaces (fling_gateway.interfaces), from the last few seconds."""
+    at, got = _cards
+    if got is None or time.monotonic() - at > max_age:
+        got = GW.interfaces()
+        _cards[:] = time.monotonic(), got
+    return got
 
 
 def local_ipv4() -> list[str]:
-    """This computer's own IPv4 addresses, without loopback and link-local ones."""
-    out: list[str] = []
-    try:
-        for a in socket.gethostbyname_ex(socket.gethostname())[2]:
-            if not a.startswith(("127.", "169.254.")) and a not in out:
-                out.append(a)
+    """This computer's own IPv4 addresses, without loopback and link-local ones; the home
+    network's before a VPN's."""
+    out = [c["ip"] for c in sorted(cards(), key=lambda c: c["vpn"])]
+    if out:
+        return list(dict.fromkeys(out))
+    try:                                                # Qt named none: what the host name says
+        got = socket.gethostbyname_ex(socket.gethostname())[2]
     except OSError:
-        pass
-    return out
+        got = []
+    return [a for a in dict.fromkeys(got) if not a.startswith(("127.", "169.254."))]
+
+
+# Adapters with no home network behind them: Hyper-V, WSL, VirtualBox, VMware, Docker, libvirt
+_VIRTUAL = re.compile(r"^(docker|virbr|br-[0-9a-f]{12}|veth(?!ernet)|vmnet)|default switch|\(wsl|virtualbox host|vmware network", re.I)
+_FAKE_NET = ipaddress.ip_network("198.18.0.0/15")       # Clash / sing-box give these to names, never to a TV
+
+
+def fake_ip(ip: str) -> bool:
+    try:
+        return ipaddress.ip_address(ip) in _FAKE_NET
+    except ValueError:
+        return False
+
+
+def home_cards() -> list[dict]:
+    """The interfaces a TV at home can be behind."""
+    return [c for c in cards() if not c["vpn"] and not fake_ip(c["ip"]) and not _VIRTUAL.search(c["name"])]
+
+
+def detour(ip: str) -> dict | None:
+    """The home network card `ip` is behind, when the system would send there some other way (a
+    VPN); None: the ordinary route is right. Tailscale's addresses always keep theirs."""
+    try:
+        a = ipaddress.ip_address(ip)
+    except ValueError:
+        return None
+    if a.version != 4 or GW.is_tailnet_ip(ip):
+        return None
+    at = [c for c in home_cards() if a in c["net"]]
+    if not at or route_source(ip) in {c["ip"] for c in at}:
+        return None
+    return max(at, key=lambda c: c["net"].prefixlen)
+
+
+def bind_card(s, card: dict) -> None:
+    """What this socket sends leaves by `card`, whatever the routes say. OSError: not allowed."""
+    if sys.platform == "win32":
+        s.setsockopt(socket.IPPROTO_IP, 31, struct.pack("!I", card["index"]))      # IP_UNICAST_IF: network byte order
+    elif hasattr(socket, "SO_BINDTODEVICE"):
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_BINDTODEVICE, card["dev"].encode() + b"\0")
+    else:
+        raise OSError(errno.ENOTSUP, "no way to choose the card")
+
+
+def connect(address, timeout: float | None = None, source_address=None):
+    """socket.create_connection for a TV. When a VPN has taken the home network in, first by the
+    network card itself, then the ordinary way: some VPN clients (Happ) drop what leaves by the card."""
+    card = detour(address[0])
+    if card is None:
+        return socket.create_connection(address, timeout=timeout)
+    part = (timeout or 4.0) / 2
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        bind_card(s, card)
+        s.settimeout(part)
+        s.connect(address)
+        s.settimeout(timeout)
+        return s
+    except ConnectionRefusedError:                      # the device itself said no
+        s.close()
+        raise
+    except OSError:
+        s.close()
+    s = socket.create_connection(address, timeout=part)
+    s.settimeout(timeout)
+    return s
+
+
+def shut_out(ips, there=None, wait: float = 2.5) -> bool:
+    """A sign that a VPN keeps this computer from the home network. `ips`: devices that answered
+    the search; without any, the router (when `there(ip)` says the network has it). True when the
+    system forbids the connection, or such a device can't be reached by the card while the route
+    leads elsewhere. A VPN alone, or a device that keeps silent on a normal route, is no sign."""
+    ips = list(ips)[:3]
+    if not ips:
+        there = there or arp_nudge
+        routers = [str(c["net"].network_address + 1) for c in home_cards()]
+        ips = [ip for ip in routers if detour(ip) and there(ip)][:2]
+    return bool(ips) and not any(_reached(ip, wait) for ip in ips)
+
+
+_FORBIDDEN = {errno.EPERM, errno.EACCES, 10013}         # 10013: WSAEACCES
+
+
+def _reached(ip: str, wait: float) -> bool:
+    """`ip` answers a connection by the home card, even with "no"."""
+    import select
+    card = detour(ip)
+    socks, forbidden = [], False
+    try:
+        for port in (80, 443, 8009, 1):
+            s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+            socks.append(s)
+            s.setblocking(False)
+            try:
+                if card:
+                    bind_card(s, card)
+                e = s.connect_ex((ip, port))
+            except OSError as ex:
+                if card:                                # this system can't bind: nothing to judge by
+                    return True
+                e = ex.errno
+            forbidden |= e in _FORBIDDEN
+        end = time.monotonic() + wait
+        waiting = list(socks)
+        while waiting and not forbidden and time.monotonic() < end:
+            _, w, x = select.select([], waiting, waiting, max(0.0, end - time.monotonic()))
+            for s in {*w, *x}:
+                waiting.remove(s)
+                e = s.getsockopt(socket.SOL_SOCKET, socket.SO_ERROR)
+                forbidden |= e in _FORBIDDEN
+                if e in (0, errno.ECONNREFUSED, 10061):
+                    return True
+        return not forbidden and not card               # silence on the ordinary route: no sign
+    finally:
+        for s in socks:
+            s.close()
 
 
 def route_source(ip: str) -> str:
@@ -602,7 +815,6 @@ def adb_hello() -> bytes:
     """An ADB CNXN packet ("host::"): adbd answers it with AUTH (or CNXN / STLS) and says
     nothing to HTTP. Only the RSA key that may follow makes the TV ask "Allow debugging?":
     this alone never does. The checksum is the byte sum: adbd checks it on the first packet."""
-    import struct
     data = b"host::\0"
     cnxn = 0x4E584E43
     return struct.pack("<6I", cnxn, 0x01000000, 256 * 1024, len(data), sum(data),
@@ -619,37 +831,12 @@ def talks_back(ip: str, ports, timeout: float = 2.0, wait: float = 2.0) -> bool:
     """Does the device at `ip` say anything back on one of `ports` to a small request (hello)?
     Behind a VPN's TUN a connection alone proves nothing (tunnelled): an address with nothing
     behind it says nothing, the tunnel only closes."""
-    import select
-    conns, end = [], None
-    try:
-        for port in ports:
-            try:
-                c = socket.create_connection((ip, port), timeout=timeout)
-            except OSError:
-                continue
-            conns.append(c)
-            try:
-                c.sendall(hello(port))
-            except OSError:
-                conns.remove(c)
-                c.close()
-        end = time.monotonic() + wait
-        waiting = list(conns)
-        while waiting and time.monotonic() < end:
-            r, _, _ = select.select(waiting, [], [], max(0.0, end - time.monotonic()))
-            if not r:
-                break
-            for c in r:
-                waiting.remove(c)
-                try:
-                    if c.recv(1):
-                        return True
-                except OSError:
-                    pass
-        return False
-    finally:
-        for c in conns:
-            c.close()
+    def one(port):
+        with connect((ip, port), timeout) as c:
+            c.settimeout(wait)
+            c.sendall(hello(port))
+            return bool(c.recv(1))
+    return bool(Asks({p: lambda p=p: one(p) for p in ports}, timeout + wait).first(*ports))
 
 
 def arp_nudge(ip: str, src: str | None = None) -> bool:
@@ -657,11 +844,9 @@ def arp_nudge(ip: str, src: str | None = None) -> bool:
     Windows sends to a neighbour it last found unreachable through another route, a VPN's tunnel
     among them, and keeps doing so after the TV wakes up. The answer to this question makes the
     TV reachable for Windows again, so the next connection goes to it directly. Windows only."""
-    import sys
     if sys.platform != "win32" or ip.count(".") != 3:
         return False
     import ctypes
-    import struct
     net = ip.rsplit(".", 1)[0] + "."
     src = src or next((a for a in local_ipv4() if a.startswith(net)), None)
     if not src:
@@ -674,14 +859,15 @@ def arp_nudge(ip: str, src: str | None = None) -> bool:
         return False
 
 
-def ssdp_search(sts, timeout: float = 3.0, mx: int = 2) -> list[tuple[str, str]]:
-    """An SSDP search for every type in `sts`: [(the answer's text, the address it came from)].
+def ssdp_search(sts, timeout: float = 3.0, mx: int = 2, stop=None):
+    """An SSDP search for every type in `sts`: (the answer's text, the address it came from), each
+    as it comes. `stop` (a threading.Event) ends it early.
     The question leaves by the system's own choice of network and by every address this
     computer has: with a VPN or a virtual adapter (Hyper-V, VirtualBox, WSL) the system's
     choice can be a network the TV is not on, and then no TV was ever found."""
     import select
     socks = []
-    for src in (None, *local_ipv4()):
+    for src in (None, *(a for a in local_ipv4() if not fake_ip(a))):
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
         try:
             s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
@@ -704,10 +890,10 @@ def ssdp_search(sts, timeout: float = 3.0, mx: int = 2) -> list[tuple[str, str]]
             socks.append(s)
         except OSError:
             s.close()
-    out: list[tuple[str, str]] = []
+    n = 0
     try:
         end = time.monotonic() + timeout
-        while socks and len(out) < 1024:
+        while socks and n < 1024 and not (stop and stop.is_set()):
             left = end - time.monotonic()
             if left <= 0:
                 break
@@ -720,32 +906,12 @@ def ssdp_search(sts, timeout: float = 3.0, mx: int = 2) -> list[tuple[str, str]]
                     data, addr = s.recvfrom(65535)
                 except OSError:                          # Windows: an ICMP "port unreachable"
                     continue
-                out.append((data.decode(errors="replace"), addr[0]))
+                n += 1
+                if not fake_ip(addr[0]):
+                    yield data.decode(errors="replace"), addr[0]
     finally:
         for s in socks:
             s.close()
-    return out
-
-
-def discover(timeout: float = 3.0, skip=()) -> list[dict]:
-    """LG, Roku, Philips, Panasonic, Kodi and plain DLNA renderers on the network (SSDP, then each
-    address says what it is)."""
-    seen: dict[str, list[str]] = {}
-    for text, ip in ssdp_search(_SSDP_ST, timeout):
-        if ip not in seen and len(seen) >= 64:
-            continue
-        loc = re.search(r"(?im)^location:\s*(\S+)", text)
-        had = seen.setdefault(ip, ["", ""])
-        if len(had[0]) < 65536:
-            had[0] += text.lower()
-        if loc and (says_webos(text) or not had[1]):
-            had[1] = loc.group(1)
-    ips = [ip for ip in sorted(seen) if ip not in skip]
-    if not ips:
-        return []
-    with ThreadPoolExecutor(max_workers=min(8, len(ips))) as ex:
-        found = ex.map(lambda ip: identify(ip, seen[ip][0], seen[ip][1]), ips)
-    return [d for d in found if d]
 
 
 def wake(mac: str, ip: str | None = None) -> bool:
@@ -870,7 +1036,7 @@ class _Ws:
     def open(cls, host: str, port: int, tls: bool, deadline: float, path: str = "/") -> "_Ws":
         import base64
         import os
-        raw = socket.create_connection((host, port), timeout=max(0.05, min(1.5, deadline - time.monotonic())))
+        raw = connect((host, port), max(0.05, min(1.5, deadline - time.monotonic())))
         try:
             raw.settimeout(max(0.05, deadline - time.monotonic()))
             s = _insecure().wrap_socket(raw) if tls else raw
@@ -1535,7 +1701,7 @@ def kodi_probe(ip: str, port: int, auth=None, timeout: float = 2.0) -> str | Non
     req = urllib.request.Request(f"http://{ip}:{int(port)}/jsonrpc", data=kodi_request("JSONRPC.Ping").encode(),
                                  method="POST", headers={"Content-Type": "application/json", **kodi_headers(auth)})
     try:
-        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(req, timeout=timeout) as r:
+        with lan_open(req, timeout) as r:
             return "pong" if kodi_result(r.read(65536).decode("utf-8", "replace")) == "pong" else None
     except urllib.error.HTTPError as e:
         realm = str(e.headers.get("WWW-Authenticate") or "").lower()
@@ -1584,11 +1750,6 @@ def _kodi_auth(conf: dict, ip: str):
         if isinstance(a, (list, tuple)) and len(a) == 2:
             return str(a[0]), str(a[1])
     return None
-
-
-def _not_cast(ip: str) -> bool:
-    """No Android TV remote and no Cast at the address: Flingport's usual ways don't drive it."""
-    return not any(_open(ip, p, 0.4) for p in (6466, 8009))
 
 
 def kodi_identify(ip: str, auth=None, ports=None) -> dict | None:

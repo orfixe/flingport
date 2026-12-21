@@ -95,7 +95,7 @@ Exec $Py -m PyInstaller --noconfirm --clean --windowed --name Fling `
   --paths $D `
   --hidden-import fling_platform --hidden-import fling_bridge --hidden-import fling_help --hidden-import sf_icons `
   --hidden-import fling_themes --hidden-import fling_settings --hidden-import fling_remote --hidden-import fling_tools `
-  --hidden-import fling_media --hidden-import fling_devices --hidden-import fling_catalog --hidden-import fling_catalog_icons --hidden-import fling_tailscale --hidden-import fling_samsung --hidden-import fling_welcome --hidden-import fling_motion --hidden-import fling_report --hidden-import fling_update --hidden-import fling_climate --hidden-import fling_climate_ui --hidden-import PyQt6.QtWebSockets `
+  --hidden-import fling_media --hidden-import fling_finder --hidden-import fling_devices --hidden-import fling_catalog --hidden-import fling_catalog_icons --hidden-import fling_tailscale --hidden-import fling_samsung --hidden-import fling_welcome --hidden-import fling_motion --hidden-import fling_report --hidden-import fling_update --hidden-import fling_climate --hidden-import fling_climate_ui --hidden-import PyQt6.QtWebSockets `
   --collect-submodules catt --collect-submodules pychromecast --collect-submodules yt_dlp `
   --collect-submodules androidtvremote2 --collect-data androidtvremote2 `
   --collect-submodules pyytlounge --collect-submodules zeroconf `
@@ -104,6 +104,7 @@ Exec $Py -m PyInstaller --noconfirm --clean --windowed --name Fling `
   --add-data "$BuildInfo;." `
   --add-data "$(Join-Path $Repo 'android\assets\tv-icons.dex');assets" `
   --add-data "$(Join-Path $Repo 'android\assets\tv-agent.apk');assets" `
+  --add-data "$(Join-Path $Repo 'android\res\raw\tv_adb_howto.webp');assets" `
   --hidden-import fling_tvagent --hidden-import fling_keepawake --hidden-import fling_gateway `
   --hidden-import fling_typing --hidden-import fling_tvaudio --hidden-import fling_fastkeys `
   --add-binary "$Loader;." --add-data "$(Join-Path $D 'mm');mm" `

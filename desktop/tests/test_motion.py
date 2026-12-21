@@ -220,14 +220,14 @@ class WorkingMarkTest(Base):
         return len(out)
 
     def test_marks_say_that_work_goes_on(self):
-        radar, spin, step, art = D.Radar(64), D.Spinner(14), F.StepIcon("tv"), F.Artwork(90, on_refresh=lambda: None)
-        for w in (radar, spin, step, art):
+        spin, step, art = D.Spinner(14), F.StepIcon("tv"), F.Artwork(90, on_refresh=lambda: None)
+        for w in (spin, step, art):
             self.show(w)
         art.busy = lambda: True
         for self.os in (False, True):                        # the second round: switched while running
-            radar.start(); spin.set_running(True); step.set_state("run"); art.start_spin()
+            spin.set_running(True); step.set_state("run"); art.start_spin()
             QTest.qWait(260)
-            for w in (radar, spin, step, art):
+            for w in (spin, step, art):
                 self.assertGreaterEqual(self._frames(w, 250, 8), 3, (type(w).__name__, self.os))
             self.assertEqual(spin._timer.interval(), 16 if self.os else 200)
         self.os = False
@@ -236,6 +236,21 @@ class WorkingMarkTest(Base):
         QTest.qWait(500)
         self.assertFalse(art.spin.isActive())
         self.assertEqual(art.angle, 0)
+
+    def test_the_tvs_menus_move_only_with_motion(self):
+        for self.os in (False, True):
+            w = D.Howto(270)
+            self.show(w)
+            self.assertIsNone(w.movie)                       # nothing read before it is asked for
+            w.play()
+            self.assertTrue(w.isVisible())
+            self.assertEqual(self._frames(w, 300, 6) > 1, self.os)
+            w.stop()
+            self.assertIsNone(w.movie)
+            self.assertFalse(w.isVisible())
+        with mock.patch.object(D.Howto, "path", staticmethod(lambda: None)):
+            w.play()                                         # no picture here: the steps alone
+        self.assertFalse(w.isVisible())
 
 
 class PanelTest(Base):

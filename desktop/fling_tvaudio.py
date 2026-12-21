@@ -71,7 +71,7 @@ def _soap(ip: str, action: str, timeout: float = 2.5, extra: str = "") -> str:
             f'</u:{action}></s:Body></s:Envelope>')
     req = urllib.request.Request(f"http://{ip}:{_RC_PORT}{_RC_PATH}", body.encode(), {
         "Content-Type": 'text/xml; charset="utf-8"', "SOAPACTION": f'"{_RC}#{action}"'})
-    with urllib.request.urlopen(req, timeout=timeout) as r:      # noqa: S310 (LAN TV, fixed scheme)
+    with NT.lan_open(req, timeout) as r:
         return r.read(8192).decode("utf-8", "replace")
 
 
@@ -147,7 +147,7 @@ def find_allowed_samsungs(tokens: dict, near_ip: str) -> list[dict]:
     first, then the ARP table for the tokens' MACs, then the Samsung port in the box's /24."""
     def allowed(tv):
         return bool(tv and KV.fetch(tokens, tv))
-    found = [tv for tv in SV.discover(3.0)[0] if allowed(tv)]
+    found = [tv for tv in SV.discover(3.0) if allowed(tv)]
     if found:
         return found
     macs = {k.lower() for k in tokens if re.fullmatch(r"[0-9a-fA-F:]{17}", k)}
