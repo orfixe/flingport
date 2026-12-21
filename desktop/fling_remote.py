@@ -122,7 +122,6 @@ EN = [
     ("Все приложения с ТВ уже на плитках", "Every app on the TV has a tile already"),
     # more menu, power, sleep timer
     ("Ещё: сцены, таймер сна, затемнение, включение", "More: scenes, sleep timer, dimming, power"),
-    ("Включить ТВ", "Turn on the TV"), ("Выключить ТВ", "Turn off the TV"),
     ("Выключить ТВ через", "Turn off the TV in"), ("Темнее картинка, не подсветка", "Darkens the picture, not the backlight"),
     ("Клавиатура компьютера", "Computer keyboard"), ("Несколько действий одной кнопкой", "Several actions, one button"),
     ("Сцены, таймер сна, затемнение", "Scenes, sleep timer, dimming"),
@@ -1174,13 +1173,11 @@ def fill_more_menu(m: QMenu, state, panel, page="main", go=None):
         stay(m.addAction("‹  " + tr("Назад"), lambda: go("scenes" if page == "scene_edit" else "main")))
         m.addSeparator()
     if page == "main":
-        left = rx.sleep_left
+        # only what the panel doesn't show already: Power turns the TV on and off by itself, and a
+        # running sleep timer has its own line there, with the time left and "Отменить"
         door("Сцены", "scenes")
-        door("Таймер сна", "sleep", "" if left is None else tr(f"{max(1, math.ceil(left / 60))} мин"))
+        door("Таймер сна", "sleep")
         door("Затемнение", "dim", f"{rx.dim_level} %" if rx.dim_level else "")
-        m.addSeparator()
-        m.addAction(tr("Включить ТВ"), rx.tv_on)
-        m.addAction(tr("Выключить ТВ"), rx.tv_off)
     elif page == "scenes":
         scenes = rx.scenes()
         if scenes:
@@ -1202,9 +1199,6 @@ def fill_more_menu(m: QMenu, state, panel, page="main", go=None):
         head("Выключить ТВ через")
         for mins in SLEEP_CHOICES:
             m.addAction(tr(f"{mins} мин"), lambda n=mins: rx.set_sleep(n))
-        if rx.sleep_left is not None:
-            m.addSeparator()
-            m.addAction(tr("Отменить таймер"), lambda: rx.set_sleep(None))
     elif page == "dim":
         head("Темнее картинка, не подсветка")
         for pct in DIM_CHOICES:
@@ -1240,7 +1234,7 @@ def _toggle_conf(state, key):
 
 def more_button(panel) -> QPushButton:
     """"⋯" beside Power, a round key like the remote's own: what the TV does by itself (scenes, the
-    sleep timer, dimming) and turning it on / off. One list at a time, in the panel's own width."""
+    sleep timer, dimming), nothing the panel shows already. One list at a time, in the panel's own width."""
     b = F.KeyButton("more", size=32)                 # drawn dots on a key like the others: "⋯" in a font is a speck
     b.setToolTip("Сцены, таймер сна, затемнение")
     b.setAccessibleName(tr("Сцены, таймер сна, затемнение"))
