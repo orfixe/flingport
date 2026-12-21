@@ -18,6 +18,7 @@ import fling_app as A  # noqa: E402
 import fling_remote as R  # noqa: E402
 
 IP, B_IP = TV_A["ip"], TV_B["ip"]
+CHECK_ONLINE = A.State.check_online
 REPORT = "package=org.demo\n active=true\n state=PlaybackState {state=3, position=1000, speed=1.0, updated=0}\n" \
          " metadata: size=1, description=Demo, A, null\n__UP__\n5.0 1.0\n"
 
@@ -368,6 +369,30 @@ class Window(WithAdb):
         with mock.patch.object(A.P, "run", hang):
             self.w.adb_pair()
         self.assertEqual(self.w.phase[-1], ("fail", "Не вышло: ТВ не ответил"))
+
+
+class Slept(Base):
+    def test_a_computer_that_slept_does_not_blame_the_tv(self):
+        s = self.state()
+        s.bg = lambda fn, done=None: done(fn(), None)
+        mono, wall, ans = [1000.0], [5000.0], [True]
+        clock = types.SimpleNamespace(monotonic=lambda: mono[0], time=lambda: wall[0])
+
+        def check(dt, answers):
+            mono[0] += dt
+            wall[0] += dt
+            ans[0] = answers
+            CHECK_ONLINE(s, force=True)
+            return s.online.get(IP)
+        with mock.patch.object(A, "time", clock), mock.patch.object(A.QTimer, "singleShot", lambda *a: None), \
+                mock.patch.object(A.State, "_probe_once", staticmethod(lambda d, seen: (ans[0], ()))):
+            check(0, True)
+            self.assertEqual([check(3600, False), check(6, False), check(6, False), check(6, True)], [True] * 4)
+            self.assertEqual(self.told, [])
+            check(3600, False)
+            check(21, False)                                 # still nothing once the network is up
+            self.assertIs(check(6, False), False)
+            self.assertEqual(len(self.told), 1)
 
 
 if __name__ == "__main__":
