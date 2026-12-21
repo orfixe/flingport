@@ -31,19 +31,19 @@ enum Link {
 
     private static let turn = Turn()
     /// One key after the other. One that waited too long for the ones before it is dropped.
-    static func press(_ action: String) async {
+    static func press(_ action: String, level: Int? = nil) async {
         let tapped = Date.now
         await turn.take()
-        if !DeskRemote.late(tapped: tapped, now: .now) { await send(action) }
+        if !DeskRemote.late(tapped: tapped, now: .now) { await send(action, level) }
         await turn.give()
     }
 
     /// Sent once: a key is never repeated on an error, it may have gone.
-    private static func send(_ action: String) async {
+    private static func send(_ action: String, _ level: Int?) async {
         var p = DeskRemote.Press(action: action, at: .now)
         if let (port, s) = await find() {
             p.wasOn = s.on
-            if let (status, data) = await DeskRemote.ask(port: port, action: action) {
+            if let (status, data) = await DeskRemote.ask(port: port, action: action, level: level) {
                 p.failure = DeskRemote.failure(status: status, body: data)
             } else { p.failure = .notSent }
         } else { p.failure = .closed }
@@ -78,10 +78,11 @@ struct RemoteKey: AppIntent {
     static let title: LocalizedStringResource = "TV remote key"
     static let isDiscoverable = false
     @Parameter(title: "Key") var action: String
+    @Parameter(title: "Level") var level: Int?
     init() {}
-    init(_ action: String) { self.action = action }
+    init(_ action: String, level: Int? = nil) { self.action = action; self.level = level }
     func perform() async throws -> some IntentResult {
-        await Link.press(action)
+        await Link.press(action, level: level)
         return .result()
     }
 }
@@ -95,6 +96,8 @@ struct Entry: TimelineEntry {
     var passing = false
     var dot = DeskRemote.Dot.unknown, lit = false
     var russian = false
+    /// How far a long name has gone (DeskRemote.slide).
+    var step = 0
 }
 
 struct Provider: TimelineProvider {
@@ -106,22 +109,30 @@ struct Provider: TimelineProvider {
     func placeholder(in context: Context) -> Entry { Self.sample }
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
         if context.isPreview { completion(Self.sample); return }
-        Task { completion(await entries()[0]) }
+        Task { completion(await entries(0)[0]) }
     }
     /// Asked again after a key, when the app says something changed, and rarely by the clock (WidgetKit
     /// itself holds that back while nobody looks at the desktop).
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-        Task { completion(Timeline(entries: await entries(), policy: .after(.now + DeskRemote.lookAgain))) }
+        Task { completion(Timeline(entries: await entries(Head.width(context.family, context.displaySize)), policy: .after(.now + DeskRemote.lookAgain))) }
     }
-    private func entries() async -> [Entry] {
+    /// `width`: the room for the name; 0: none is shown that could be too long.
+    private func entries(_ width: CGFloat) async -> [Entry] {
         let s = await Link.find()?.state
         let now = Date.now
         guard let s else { return [Entry(date: now, state: nil, russian: Link.russian)] }
         let p = Link.last
-        return s.moments(p, asked: now).map {
-            Entry(date: $0, state: s, line: s.line(p, asked: now, now: $0),
-                  passing: s.passing(p, asked: now, now: $0) != nil,
-                  dot: s.dot(asked: now, now: $0), lit: s.lit(asked: now, now: $0), russian: s.russian)
+        let moments = s.moments(p, asked: now)
+        // a long name goes there and back twice, then rests at its beginning
+        let steps = width <= 0 ? 0 : min(40, 2 * max(DeskRemote.slideSteps(Slide.over(s.tv ?? "", .name, width)),
+                                                    DeskRemote.slideSteps(Slide.over(s.line(p, asked: now, now: moments.last ?? now), .line, width))))
+        let ticks = steps == 0 ? [] : (1...steps).map { now + Double($0) * DeskRemote.slideEvery }
+        return Set(moments + ticks).sorted().map {
+            let step = Int(($0.timeIntervalSince(now) / DeskRemote.slideEvery + 0.01).rounded(.down))
+            return Entry(date: $0, state: s, line: s.line(p, asked: now, now: $0),
+                         passing: s.passing(p, asked: now, now: $0) != nil,
+                         dot: s.dot(asked: now, now: $0), lit: s.lit(asked: now, now: $0), russian: s.russian,
+                         step: step >= steps ? 0 : step)
         }
     }
 }

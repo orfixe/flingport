@@ -34,6 +34,7 @@ gone() {   # gone <path>…: removes what exists and says so
 # the running copy first (only this one: a Flingport somewhere else keeps running)
 for a in "$APP" "$H/Applications/Fling Port.app"; do
   pkill -f "$a/Contents/MacOS/Fling" 2>/dev/null || true
+  pkill -f "$a/Contents/PlugIns/FlingportWidget.appex/Contents/MacOS/FlingportWidget" 2>/dev/null || true
 done
 
 # Older builds put the Android TV remote identity into the login keychain; its certificate is

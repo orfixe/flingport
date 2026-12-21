@@ -38,6 +38,7 @@ echo "$W/arm64.swiftconstvalues" > "$W/values"
 # without it the widgets show, but their buttons do nothing
 grep -q RemoteKey "$X/Resources/Metadata.appintents/extract.actionsdata" || { cat "$W/log"; echo "the buttons' metadata is missing"; exit 1; }
 cp -R "$ROOT"/macos/DesktopWidget/*.lproj "$X/Resources/"
+cp "$ROOT/macos/DesktopWidget/FlingportDot.ttf" "$X/Resources/"
 cp "$ROOT/macos/DesktopWidget/Info.plist" "$X/Info.plist"
 for k in CFBundleShortVersionString CFBundleVersion; do
   plutil -replace "$k" -string "$(plutil -extract "$k" raw -o - "$ROOT/macos/Info.plist")" "$X/Info.plist"

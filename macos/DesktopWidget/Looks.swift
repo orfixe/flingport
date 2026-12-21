@@ -2,6 +2,7 @@
 // Copyright (c) 2026 orfixe and the Fling port contributors
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import AppIntents
+import AppKit
 import SwiftUI
 import WidgetKit
 
@@ -14,11 +15,15 @@ struct Key: View {
     @Environment(\.widgetRenderingMode) private var mode
     var body: some View {
         Button(intent: RemoteKey(action)) {
-            Image(systemName: icon).font(.title3.weight(.semibold))
-                .foregroundStyle(lit ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background { if !bare { Capsule().fill(lit ? AnyShapeStyle(.red) : AnyShapeStyle(.fill.secondary)) } }
-                .contentShape(Rectangle())
+            if action == "power", mode != .fullColor {
+                PowerFace()
+            } else {
+                Image(systemName: icon).font(.title3.weight(.semibold))
+                    .foregroundStyle(lit ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .background { if !bare { Capsule().fill(lit ? AnyShapeStyle(.red) : AnyShapeStyle(.fill.secondary)) } }
+                    .contentShape(Rectangle())
+            }
         }
         .buttonStyle(.plain)
         .accessibilityLabel(name)
@@ -28,7 +33,7 @@ struct Key: View {
 
     /// A round key of the one size they all have.
     func round() -> some View { frame(width: Self.size, height: Self.size) }
-    static let size: CGFloat = 52
+    nonisolated static let size: CGFloat = 52
 
     static func of(_ a: String, _ ru: Bool, bare: Bool = false) -> Key {
         func k(_ icon: String, _ r: String, _ e: String) -> Key { Key(action: a, icon: icon, name: ru ? r : e, bare: bare) }
@@ -45,6 +50,38 @@ struct Key: View {
         default: return k("house.fill", "Домой", "Home")
         }
     }
+}
+
+/// Power in the glass and tinted styles, where the system takes the colours away: a picture may keep its
+/// own (macOS 15), so the key stays red there. Dimmed behind other windows it is at least the brightest.
+struct PowerFace: View {
+    var body: some View {
+        if #available(macOS 15, *) {
+            Image(nsImage: Self.picture).resizable().widgetAccentedRenderingMode(.fullColor).scaledToFit()
+        } else {
+            Image(systemName: "power").font(.title3.weight(.semibold))
+                .frame(maxWidth: .infinity, maxHeight: .infinity).background(Capsule().fill(.primary.opacity(0.35)))
+        }
+    }
+    static let picture: NSImage = {
+        let side = Key.size * 3
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: Int(side), pixelsHigh: Int(side), bitsPerSample: 8,
+                                   samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB,
+                                   bytesPerRow: 0, bitsPerPixel: 0)!
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
+        NSColor.systemRed.setFill()
+        NSBezierPath(ovalIn: NSRect(x: 0, y: 0, width: side, height: side)).fill()
+        let look = NSImage.SymbolConfiguration(pointSize: 45, weight: .semibold).applying(.init(paletteColors: [.white]))
+        if let sign = NSImage(systemSymbolName: "power", accessibilityDescription: nil)?.withSymbolConfiguration(look) {
+            let z = sign.size
+            sign.draw(in: NSRect(x: (side - z.width) / 2, y: (side - z.height) / 2, width: z.width, height: z.height))
+        }
+        NSGraphicsContext.restoreGraphicsState()
+        let image = NSImage(size: NSSize(width: Key.size, height: Key.size))
+        image.addRepresentation(rep)
+        return image
+    }()
 }
 
 /// The arrows as one ring with OK in the middle. The keys are the ring's thirds: a widget's clicks go by
@@ -80,46 +117,130 @@ struct Head: View {
     let e: Entry
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Text(e.state?.tv ?? DeskRemote.Failure.noTV.text(russian: e.russian))
-                .font(.headline).lineLimit(e.state?.tv == nil ? 2 : 1)
-            if e.state?.tv != nil {
+            if let tv = e.state?.tv {
+                Slide(text: tv, kind: .name, step: e.step)
                 Button(intent: RemoteKey("look")) {
-                    HStack(spacing: 6) {
-                        Circle().fill(e.lit ? AnyShapeStyle(.green) : AnyShapeStyle(.tertiary)).frame(width: 8, height: 8)
-                        Text(e.line).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    HStack(spacing: Self.dotGap) {
+                        Dot(e: e)
+                        Slide(text: e.line, kind: .line, step: e.step).foregroundStyle(.secondary)
                     }
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+            } else {
+                Text(DeskRemote.Failure.noTV.text(russian: e.russian)).font(.headline).lineLimit(2)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
+    nonisolated static let dotGap: CGFloat = 6, dot: CGFloat = 8, gap: CGFloat = 10
+    /// The room for the name in a widget of this size: the margins and two round keys off. The small one
+    /// wraps its name instead.
+    nonisolated static func width(_ family: WidgetFamily, _ size: CGSize) -> CGFloat {
+        family == .systemSmall ? 0 : size.width - 32 - 2 * (Key.size + gap)
+    }
 }
 
-/// Quieter, the level as the TV said it, louder: one capsule.
+/// One line; one that is too long glides to its end and back (DeskRemote.slide), its edges fading.
+struct Slide: View {
+    enum Kind { case name, line }
+    let text: String, kind: Kind, step: Int
+    var body: some View {
+        GeometryReader { g in
+            let over = Self.over(text, kind, g.size.width + (kind == .line ? Head.dot + Head.dotGap : 0))
+            let x = DeskRemote.slide(over, step: step)
+            Text(text).font(kind == .name ? .headline : .subheadline).lineLimit(1).fixedSize()
+                .offset(x: -x)
+                .animation(.linear(duration: DeskRemote.slideEvery), value: x)
+                .frame(width: g.size.width, height: g.size.height, alignment: .leading)
+                .clipped()
+                .mask {
+                    HStack(spacing: 0) {
+                        LinearGradient(colors: [x > 0 ? .clear : .black, .black], startPoint: .leading, endPoint: .trailing).frame(width: 12)
+                        Rectangle()
+                        LinearGradient(colors: [.black, x < over ? .clear : .black], startPoint: .leading, endPoint: .trailing).frame(width: 12)
+                    }
+                }
+        }
+        .frame(height: kind == .name ? 17 : 15)
+        .accessibilityElement().accessibilityLabel(text)
+    }
+    /// How much of the text doesn't fit into the head's `width`.
+    nonisolated static func over(_ text: String, _ kind: Kind, _ width: CGFloat) -> Double {
+        let font = NSFont.preferredFont(forTextStyle: kind == .name ? .headline : .subheadline)
+        let room = kind == .name ? width : width - Head.dot - Head.dotGap
+        return max(0, Double(ceil((text as NSString).size(withAttributes: [.font: font]).width) + 2 - room))
+    }
+}
+
+/// Green while the TV is on and answers; blinks, a second lit and a second not, while something plays.
+struct Dot: View {
+    let e: Entry
+    @Environment(\.accessibilityReduceMotion) private var still
+    var body: some View {
+        Group {
+            if e.lit, e.state?.playing == true, !still {
+                Circle().fill(.green.opacity(0.25)).overlay(alignment: .trailing) {
+                    // the system moves a timer's text on by itself: its last digit is a dot or nothing (FlingportDot.ttf)
+                    Text(Date(timeIntervalSince1970: 0), style: .timer)
+                        .font(.custom("FlingportDot", fixedSize: Head.dot * 1.25)).foregroundStyle(.green)
+                        .multilineTextAlignment(.trailing).lineLimit(1).fixedSize()
+                        .offset(x: Head.dot * 0.125)
+                }
+                .frame(width: Head.dot, height: Head.dot).clipShape(Circle())
+            } else {
+                Circle().fill(e.lit ? AnyShapeStyle(.green) : AnyShapeStyle(.tertiary)).frame(width: Head.dot, height: Head.dot)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+/// Quieter, the level as the TV said it, louder: one capsule. A click on the bar sets that level (a widget
+/// can't be dragged in); a TV that takes only the keys has no bar.
 struct VolumePlate: View {
     let e: Entry
     var wide = true
+    private var bar: Int? { wide && e.state?.setsLevel == true ? e.state?.knownVolume : nil }
     var body: some View {
         HStack(spacing: 0) {
-            Key.of("vol_down", e.russian, bare: true).frame(maxWidth: wide ? 56 : .infinity)
-            HStack(spacing: 10) {
-                if wide, let v = e.state?.knownVolume {
-                    GeometryReader { g in
-                        Capsule().fill(.fill)
-                        Capsule().fill(.primary).frame(width: g.size.width * CGFloat(e.state?.muted == true ? 0 : v) / 100)
-                    }
-                    .frame(height: 5)
-                }
+            Key.of("vol_down", e.russian, bare: true).frame(maxWidth: wide ? 52 : .infinity)
+            HStack(spacing: 8) {
+                if let v = bar { LevelBar(level: e.state?.muted == true ? 0 : v, russian: e.russian) }
                 Text(e.state?.level ?? "…").font(.callout.weight(.semibold)).monospacedDigit()
-                    .lineLimit(1).minimumScaleFactor(0.7)
+                    .lineLimit(1).minimumScaleFactor(0.7).frame(minWidth: bar == nil ? 0 : 42)
             }
             .frame(maxWidth: wide ? .infinity : 48)
-            Key.of("vol_up", e.russian, bare: true).frame(maxWidth: wide ? 56 : .infinity)
+            Key.of("vol_up", e.russian, bare: true).frame(maxWidth: wide ? 52 : .infinity)
         }
         .frame(height: Key.size)
         .background(Capsule().fill(.fill.secondary))
+    }
+}
+
+/// A bar of 21 keys, 0 to 100 % by 5, over the picture of one slider.
+struct LevelBar: View {
+    let level: Int, russian: Bool
+    static let steps = 20
+    var body: some View {
+        GeometryReader { g in
+            let knob: CGFloat = 16, run = g.size.width - knob, x = run * CGFloat(min(100, max(0, level))) / 100
+            ZStack(alignment: .leading) {
+                Capsule().fill(.fill).frame(height: 6)
+                Capsule().fill(.primary).frame(width: x + knob / 2, height: 6)
+                Circle().fill(.primary).frame(width: knob, height: knob).offset(x: x)
+                HStack(spacing: 0) {
+                    ForEach(0...Self.steps, id: \.self) { i in
+                        Button(intent: RemoteKey("volume", level: i * 100 / Self.steps)) {
+                            Color.clear.frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel("\(russian ? "Громкость" : "Volume") \(i * 100 / Self.steps) %")
+                    }
+                }
+            }
+            .frame(maxHeight: .infinity)
+        }
     }
 }
 
@@ -127,7 +248,7 @@ struct MainLook: View {
     let e: Entry
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
+            HStack(spacing: Head.gap) {
                 Head(e: e)
                 Key.of("play_pause", e.russian).round()
                 Key.of("power", e.russian).round()
@@ -162,7 +283,7 @@ struct PadLook: View {
     let e: Entry
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 10) {
+            HStack(spacing: Head.gap) {
                 Head(e: e)
                 Key.of("play_pause", e.russian).round()
                 Key.of("power", e.russian).round()
