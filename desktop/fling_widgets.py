@@ -554,6 +554,18 @@ class Library:
             self.records.insert(max(0, min(len(self.records) - 1, i + step)), self.records.pop(i))
             self.save()
 
+    def put_before(self, name: str, before: str | None) -> None:
+        """Right before `before`, or last without one."""
+        r = self.get(name)
+        if not r or before == name:
+            return
+        rest = [x for x in self.records if x is not r]
+        b = self.get(before) if before else None
+        at = rest.index(b) if b in rest else len(rest)
+        if rest[:at] + [r] + rest[at:] != self.records:
+            self.records = rest[:at] + [r] + rest[at:]
+            self.save()
+
     def remove(self, name: str) -> None:
         r = self.get(name)
         if not r:

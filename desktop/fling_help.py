@@ -25,7 +25,8 @@ HELP = {
    "• [send] Отправка на ТВ: вкладка браузера, ссылка, файлы.\n"
    "• [setup] «Подключение…» — три шага. В первый раз начните отсюда.\n"
    "• [tv] Выбранный ТВ и связь с ним. «Выбрать» — другой ТВ.\n"
-   "• «?» вверху панели — эта справка, шестерёнка — настройки."
+   "• [side] «Окно» вверху панели показывает и прячет второе окно: отправка на ТВ, что играет и виджеты. Пока оно спрятано и на ТВ что-то играет, на кнопке горит точка.\n"
+   "• «?» вверху панели — эта справка, шестерёнка — настройки. Внизу справки — «Пройти знакомство снова»."
   ],
   [
    "Подключить телевизор",
@@ -131,7 +132,8 @@ HELP = {
    "• [send] Casting: the browser tab, a link, files.\n"
    "• [setup] “Connection…” — three steps. Start here the first time.\n"
    "• [tv] The chosen TV and its link. “Select” picks another TV.\n"
-   "• “?” at the top of the panel opens this guide, the gear opens Settings."
+   "• [side] “Side” at the top of the panel shows and hides the second window: casting, what plays and widgets. While it is hidden and something plays on the TV, a dot lights on the button.\n"
+   "• “?” at the top of the panel opens this guide, the gear opens Settings. At the bottom of this guide: “Take the tour again”."
   ],
   [
    "Connect your TV",
@@ -242,7 +244,8 @@ WINDOWS = {
    "• [send] Отправка на ТВ: вкладка браузера, ссылка, файлы.\n"
    "• [setup] «Подключение…» — три шага. В первый раз начните отсюда.\n"
    "• [tv] Выбранный ТВ и связь с ним. «Выбрать» — другой ТВ.\n"
-   "• «?» вверху панели — эта справка, шестерёнка — настройки.",
+   "• [side] «Окно» вверху панели показывает и прячет второе окно: отправка на ТВ, что играет и виджеты. Пока оно спрятано и на ТВ что-то играет, на кнопке горит точка.\n"
+   "• «?» вверху панели — эта справка, шестерёнка — настройки. Внизу справки — «Пройти знакомство снова».",
   "Отправить видео на ТВ":
    "• Поставьте расширение Flingport в браузер (Chrome, Edge, Firefox). Оно сообщает Flingport, какая вкладка открыта, и продолжает видео на ТВ с того же места.\n"
    "• [cast] «Отправить эту вкладку» в панели или кнопка Flingport в браузере. Из любой программы — Win+Shift+C (если занято — Ctrl+Alt+Shift+C; в панели написано, какое работает). Сменить: Настройки → Трансляция.\n"
@@ -274,7 +277,8 @@ WINDOWS = {
    "• [send] Casting: the browser tab, a link, files.\n"
    "• [setup] “Connection…” — three steps. Start here the first time.\n"
    "• [tv] The chosen TV and its link. “Select” picks another TV.\n"
-   "• “?” at the top of the panel opens this guide, the gear opens Settings.",
+   "• [side] “Side” at the top of the panel shows and hides the second window: casting, what plays and widgets. While it is hidden and something plays on the TV, a dot lights on the button.\n"
+   "• “?” at the top of the panel opens this guide, the gear opens Settings. At the bottom of this guide: “Take the tour again”.",
   "Cast video to TV":
    "• Add the Flingport extension to the browser (Chrome, Edge, Firefox). It tells Flingport which tab is open and continues the video on the TV from the same spot.\n"
    "• [cast] “Cast this tab” in the panel or the Flingport button in the browser. From any app: Win+Shift+C (if taken, Ctrl+Alt+Shift+C; the panel says which one works). To change it: Settings → Casting.\n"

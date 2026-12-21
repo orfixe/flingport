@@ -124,6 +124,16 @@ private struct GeneralSettings: View {
                 Toggle(tr("Keep the link with a sleeping TV"), isOn: $s.keepTVNet)   // port: TVKeepAwake
                 Note("The box can be switched on from the computer or a phone. Asleep it uses a little more power.")
             }
+            Section {   // port: as the PC, Settings → General (was in Widgets)
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(tr("Climate"))
+                        Note(ClimateText.intro)
+                    }
+                    Spacer()
+                    Button(tr("Set up climate…")) { ClimateWindow.show() }
+                }
+            }
             Section {
                 Toggle(tr("Notify when the video changes"), isOn: $s.notifyTrack)
                 Note("When the TV starts another video or track and the panel is closed.")

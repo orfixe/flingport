@@ -197,13 +197,11 @@ class FinalStateTest(Base):
     def test_welcome(self):
         self.os = False
         w = self.show(W.Welcome("en"))
-        w._pick_lang("en")
         self.assertTrue(w.art.isVisible())
-        self.assertEqual(w.fx.opacity(), 1.0)
-        for _ in range(len(W.PAGES) - 1):
-            w._next()
-            self.assertEqual(w.title.text(), w._s(W.PAGES[w.page][1]))
-            self.assertEqual((w.art.enter, w.art.t), (1.0, W.Art.STILL[w.art.kind]))
+        w._pick_lang("ru")
+        self.assertEqual(w.title.text(), W.UI["title"][0])
+        self.assertIsNone(w.title.graphicsEffect())          # no fade left half-way
+        self.assertEqual((w.art.enter, w.art.t), (1.0, W.Art.STILL))
         t = w.art.t
         QTest.qWait(300)
         self.assertEqual(w.art.t, t)                         # still
