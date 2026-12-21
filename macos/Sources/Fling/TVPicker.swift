@@ -180,14 +180,14 @@ struct TVPicker: View {
 
     private var header: some View {
         HStack(spacing: 8) {
-            Text(tr("Televisions")).font(.system(size: 12.5, weight: .semibold))
+            Text(tr("Devices")).font(.system(size: 12.5, weight: .semibold))
             if searching {
                 BusyMark().scaleEffect(0.8).frame(width: 16, height: 16)
             } else {
                 icon("arrow.clockwise", tr("Search again")) { problem = nil; state.startFinding() }
             }
             Spacer()
-            icon(adding ? "minus" : "plus", tr("Add a TV")) {
+            icon(adding ? "minus" : "plus", tr("Add a device")) {
                 adding.toggle()
                 problem = nil
                 if adding {
@@ -250,7 +250,7 @@ struct TVPicker: View {
         .buttonStyle(.plain)
         .onHover { hover = $0 ? d.ip : (hover == d.ip ? nil : hover) }
         .help(d.ip)
-        .contextMenu { Button(tr("Forget this TV")) { Task { await state.forgetTV(ip: d.ip) } } }
+        .contextMenu { Button(tr("Forget this device")) { Task { await state.forgetTV(ip: d.ip) } } }
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
@@ -450,11 +450,11 @@ struct WebPView: NSViewRepresentable {
 
 enum PickerRU {
     static let exact: [String: String] = [
-        "Televisions": "Телевизоры",
-        "Add a TV": "Добавить ТВ",
-        "Forget this TV": "Забыть этот ТВ",
-        TVFindText.empty: "Телевизоры не найдены.",
-        TVFindText.nobodyAnswered: "Сейчас ни один ТВ не ответил.",
+        "Devices": "Устройства",
+        "Add a device": "Добавить устройство",
+        "Forget this device": "Забыть это устройство",
+        TVFindText.empty: "Устройства не найдены",
+        TVFindText.nobodyAnswered: "Сейчас ни одно устройство не ответило",
         TVFindText.noNetwork: "Mac не подключён к сети.",
         TVFindText.noPermission: "macOS не пускает Flingport в локальную сеть. Разрешите: Системные настройки → Конфиденциальность и безопасность → Локальная сеть.",
         TVFindText.vpnBlocks: "VPN на этом Mac не пускает Flingport в домашнюю сеть. Выключите его или разрешите в нём доступ к локальной сети.",

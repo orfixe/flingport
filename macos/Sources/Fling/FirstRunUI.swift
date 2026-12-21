@@ -234,7 +234,7 @@ enum FirstRunRU {
         "Choose your TV": "Выберите телевизор",
         "Pick your TV. Not listed? Add it by IP at the panel's foot.":
             "Выберите ТВ. Нет в списке — добавьте по IP внизу панели.",
-        "Looking for TVs…": "Ищем телевизоры…",
+        "Looking for devices…": "Ищу устройства…",
         "Next step": "Далее",
         "Pair the remote": "Сопрягите пульт",
         "The TV shows a code — type it here. Once.":

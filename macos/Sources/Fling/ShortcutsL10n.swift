@@ -28,7 +28,7 @@ enum ShortcutsRU {
             "Allow…": "Разрешить…",
             "macOS did not let Flingport take the keys. Switch the setting off and on again.":
                 "macOS не дала Flingport забрать клавиши. Выключите и снова включите настройку.",
-            "Find TVs": "Найти ТВ",
+            "Find devices": "Найти устройства",
             "Flingport: cast the current tab": "Flingport: отправить текущую вкладку",
             "macOS: screenshot": "macOS: снимок экрана",
             "macOS: Spotlight": "macOS: Spotlight",
