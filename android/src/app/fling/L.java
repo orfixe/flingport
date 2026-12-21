@@ -703,6 +703,10 @@ final class L {
         e("Не удалось скачать scrcpy-server: ", "Couldn't download scrcpy-server: ");
 
         // LIVE: screen and mini remote (LiveActivity)
+        e("ТВ больше не выбран. Закройте LIVE и откройте снова из пульта.",
+          "No TV is selected. Close LIVE and open it again from the remote.");
+        e("Выбран другой ТВ. Закройте LIVE и откройте снова из пульта.",
+          "Another TV is selected. Close LIVE and open it again from the remote.");
         e("Подключение…", "Connecting…");
         e("Переподключение…", "Reconnecting…");
         e("Снижаю качество…", "Lowering the quality…");

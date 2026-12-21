@@ -198,7 +198,10 @@ public class RemoteWidget extends AppWidgetProvider {
         String status(Context c) {
             if (line != null) return line;
             if (host == null) return "";
-            switch (WidgetState.line(dot, power, app)) {
+            // lineFor: another TV's last look must not keep "В сети" on this host
+            switch (WidgetState.lineFor(host, prefs(c).getString("w_host", null),
+                    prefs(c).getBoolean("w_on", false), prefs(c).getLong("w_at", 0),
+                    System.currentTimeMillis(), power, app)) {
                 case WidgetState.L_AWAY: return L.t("Не отвечает");
                 case WidgetState.L_OFF: return "";                  // "Выключен" was said when it went off; the grey dot stays
                 case WidgetState.L_APP: return TvIcons.appLabel(c, app);
@@ -251,15 +254,23 @@ public class RemoteWidget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.w_name, open);
         v.setOnClickPendingIntent(R.id.w_status, look);
         v.setOnClickPendingIntent(R.id.w_dot, look);
-        {                                                             // TalkBack: status/dot recheck the chosen TV
+        {                                                             // TalkBack: status/dot follow the current look
             String st = s.status(c);
-            if (host != null && !st.isEmpty()) {
-                String a11y = (s.dot == WidgetState.OFFLINE || s.dot == WidgetState.UNKNOWN)
+            if (host == null) {
+                v.setContentDescription(R.id.w_name, s.name);
+                v.setContentDescription(R.id.w_status, s.name);
+                v.setContentDescription(R.id.w_dot, s.name);
+            } else if (!st.isEmpty()) {
+                String a11y = WidgetState.inviteRecheck(s.dot)
                         ? L.f("%s. Нажмите, чтобы проверить связь с этим ТВ.", st) : st;
                 v.setContentDescription(R.id.w_status, a11y);
                 v.setContentDescription(R.id.w_dot, a11y);
+                v.setContentDescription(R.id.w_name, s.name);
+            } else {
+                v.setContentDescription(R.id.w_name, s.name);
+                v.setContentDescription(R.id.w_status, s.name);
+                v.setContentDescription(R.id.w_dot, s.name);
             }
-            v.setContentDescription(R.id.w_name, s.name);
         }
         boolean ours = Guard.genuine(c);                              // a repacked copy sends nothing, as in the app
         for (int[] key : KEYS) {

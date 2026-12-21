@@ -103,6 +103,8 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
 
     // connection state (main thread only)
     private boolean resumed, surfaceReady;
+    /** Selection changed/cleared while paused: no reconnect, no keys to another TV. */
+    private boolean selectionClosed;
     private int gen;                         // bumps on every connect/disconnect; stale results are dropped
     private volatile Scrcpy.Session session;
     private VideoDecoder dec;
@@ -148,16 +150,36 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         immersive();
         registerNetwork();
         retries = 0;
-        // Selected TV changed in the app while LIVE was away: follow it (no keys replayed).
+        if (selectionClosed) return;                                // already stopped for a selection change
+        boolean demo = BuildConfig.DEBUG && getIntent().getBooleanExtra("demo", false);
         String chosen = getSharedPreferences("fling", MODE_PRIVATE).getString("host", null);
-        if (chosen != null && !chosen.isEmpty() && !chosen.equals(host)) {
-            Diag.log("live", "follow selected TV " + host + " -> " + chosen);
-            disconnect();
-            if (atv != null) { atv.disconnect(); atv = null; }
-            host = chosen;
-            port = 5555;
+        int act = LiveSelection.afterPause(host, chosen, demo);
+        if (act != LiveSelection.KEEP) {
+            stopForSelectionChange(act);
+            return;
         }
         if (surfaceReady && session == null) connect(false);
+    }
+
+    /** Close LIVE for a cleared/changed TV: message + Close, no connect and no keys to the new one. */
+    private void stopForSelectionChange(int why) {
+        selectionClosed = true;
+        Diag.log("live", why == LiveSelection.CLEARED ? "selection cleared" : "selection changed");
+        releaseKey();
+        hideKeyboard();
+        if (kb != null) clearField();
+        disconnect();
+        if (atv != null) { atv.disconnect(); atv = null; }
+        h.removeCallbacksAndMessages(null);                         // deferred reconnect / quality for the old TV
+        String msg = why == LiveSelection.CLEARED
+                ? L.t("ТВ больше не выбран. Закройте LIVE и откройте снова из пульта.")
+                : L.t("Выбран другой ТВ. Закройте LIVE и откройте снова из пульта.");
+        showError(msg);
+        if (retry != null) {
+            retry.setText(L.t("Закрыть"));
+            retry.setContentDescription(L.t("Закрыть"));
+            retry.setOnClickListener(v -> finish());
+        }
     }
 
     @Override protected void onPause() {
@@ -266,12 +288,17 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     // ------------------------------------------------------------ connection
 
     private void connect(boolean again) {
+        if (selectionClosed) return;
         if (BuildConfig.DEBUG && getIntent().getBooleanExtra("demo", false)) {   // debug builds: the keys only, no TV
             status.setVisibility(View.GONE);
             if (getIntent().getBooleanExtra("tour", false)) { chipRow.setVisibility(View.VISIBLE); updateChip(null); firstTips(); }
             return;
         }
         if (!resumed || !surfaceReady) return;
+        if (LiveSelection.unsuitableForLive(host)) {                // IR / empty: never open scrcpy
+            stopForSelectionChange(LiveSelection.CHANGED);
+            return;
+        }
         disconnect();
         final int g = gen;
         showProgress(again ? L.t("Переподключение…") : L.t("Подключение…"));
@@ -440,7 +467,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     /** Lost the stream: try again with backoff (1, 2, 4, 8 s …), then show the error. */
     private void scheduleReconnect(boolean soon) {
         disconnect();
-        if (!resumed) return;
+        if (!resumed || selectionClosed) return;
         if (retries >= MAX_RETRIES) {
             showError(lastError != null ? lastError : L.t("Видео с ТВ прервалось."));
             return;
@@ -500,7 +527,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         Network prev = currentNet;
         currentNet = n;
         if (!netKnown) { netKnown = true; return; }
-        if (!resumed || n.equals(prev)) return;
+        if (!resumed || selectionClosed || n.equals(prev)) return;
         retries = 0;
         scheduleReconnect(true);
     }
@@ -605,6 +632,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     // ------------------------------------------------------------ keys
 
     private void sendKey(int action, int code, int repeat) {
+        if (selectionClosed) return;
         Scrcpy.Session s = session;
         if (s == null) return;
         ctl.execute(() -> { try { s.key(action, code, repeat, 0); } catch (Exception ignored) {} });
@@ -616,6 +644,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     }
 
     private void sendText(String t) {
+        if (selectionClosed) return;
         Scrcpy.Session s = session;
         if (s == null || t.isEmpty()) return;
         ctl.execute(() -> {

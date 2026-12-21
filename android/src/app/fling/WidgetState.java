@@ -90,4 +90,17 @@ final class WidgetState {
 
     /** True → label "Check connection"; false → "Reconnect" (still connecting). */
     static boolean recheckIsCheck(boolean offline) { return offline; }
+
+    /** TalkBack on the widget status/dot: invite a look when the TV is away or the answer is stale. */
+    static boolean inviteRecheck(int dot) {
+        return dot == OFFLINE || dot == UNKNOWN;
+    }
+
+    /**
+     * Status text for the widget: never keep another TV's "online"/"app" when the chosen host
+     * no longer matches what was last seen (or when nothing is chosen).
+     */
+    static int lineFor(String host, String seenHost, boolean on, long at, long now, int power, String app) {
+        return line(dot(host, seenHost, on, at, now), power, app);
+    }
 }
