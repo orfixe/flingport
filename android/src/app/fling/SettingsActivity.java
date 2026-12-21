@@ -94,19 +94,32 @@ public class SettingsActivity extends Activity {
         View back = ui.key("left", null, 36, false, v -> finish());
         back.setContentDescription(L.t("Назад"));
         header.addView(back);
-        TextView title = ui.text(L.t("Настройки"), 26, ui.fg, true);
+        final String page = getIntent().getStringExtra("page");      // null: the first screen; "panel", "more": what it opens
+        TextView title = ui.text("panel".equals(page) ? L.t("Вид панели") : "more".equals(page) ? L.t("Дополнительно") : L.t("Настройки"), 26, ui.fg, true);
         title.setPadding(ui.dp(10), 0, 0, 0);
         header.addView(title, Ui.lpW(1));
         root.addView(header);
 
-        buildLook();
-        buildAccent();
-        buildPanel();
-        buildBehaviour();
-        buildYoutube();
-        buildKeys();
-        buildLanguage();
-        buildAbout();
+        if ("panel".equals(page)) {
+            buildPanel();
+        } else if ("more".equals(page)) {                             // what few people ever change, and repairs
+            buildMotion();
+            buildBehaviourMore();
+            buildYoutube();
+            buildKeys();
+            buildAbout();
+        } else {                                                     // one screen to look over
+            buildLook();
+            buildAccent();
+            buildBehaviour();
+            buildLanguage();
+            buildHelp();
+            card().addView(ui.row(L.t("Дополнительно"), "more", null, false, v -> page("more")));
+        }
+    }
+
+    private void page(String name) {
+        startActivity(new android.content.Intent(this, SettingsActivity.class).putExtra("page", name));
     }
 
     private void section(String name) {
@@ -124,8 +137,6 @@ public class SettingsActivity extends Activity {
     private void buildLook() {
         section(L.t("Оформление"));
         LinearLayout c = card();
-        c.addView(preview());
-        c.addView(ui.separator());
         // Auto | Light | Dark in one control, as the system settings do; pure black is a switch
         // of its own below, for whenever the theme ends up dark (Auto at night too)
         String cur = Ui.theme(this);
@@ -137,19 +148,12 @@ public class SettingsActivity extends Activity {
             restyle();
         });
         c.addView(ui.iconRow("moon", L.t("Тема"), seg));
-        {
-            View amoled = toggle("AMOLED", ui.dark ? null : L.t("Только в тёмной теме."), "amoled", false, this::restyle);
-            if (ui.dark) c.addView(amoled);
-            else {
-                android.widget.FrameLayout off = new android.widget.FrameLayout(this) {
-                    @Override public boolean onInterceptTouchEvent(android.view.MotionEvent e) { return true; }
-                };
-                off.setAlpha(0.45f);
-                off.addView(amoled);
-                c.addView(off);
-            }
-        }
-        c.addView(ui.separator());
+        if (ui.dark) c.addView(toggle("AMOLED", null, "amoled", false, this::restyle));
+    }
+
+    private void buildMotion() {
+        section(L.t("Анимации"));
+        LinearLayout c = card();
         LinearLayout mv = ui.segmentedCompact(new String[]{L.t("Как в системе"), L.t("Всегда"), L.t("Выключены")},
                 MotionRule.index(Motion.mode(this)), idx -> {
             prefs.edit().putString("motion", MotionRule.MODES[idx]).apply();          // works at once
@@ -158,57 +162,21 @@ public class SettingsActivity extends Activity {
         c.addView(ui.iconRow("play", L.t("Анимации"), mv));
         for (int i = 0; i < mv.getChildCount(); i++) mv.getChildAt(i).getLayoutParams().height = -1;   // one name takes two lines
         motionNote = ui.text("", 13, ui.fgA(0.5f), false);
-        motionNote.setLineSpacing(0, 1.15f);
         c.addView(motionNote, ui.margins(Ui.lp(-1, -2), 12, 0, 12, 12));
         motionText();
     }
 
     private void motionText() {
         if (motionNote == null) return;
-        String m = Motion.mode(this);
-        motionNote.setText(m.equals("on") ? L.t("Flingport анимирует, даже если в системе анимации выключены. Круги от касания, окна и переходы между экранами рисует система — они как в ней.")
-                : m.equals("off") ? L.t("Всё меняется сразу, без движения. Окна и переходы между экранами рисует система — они как в ней.")
-                : Motion.system(this) > 0 ? L.t("Сейчас в системе анимации включены.")
-                : L.t("Сейчас в системе анимации выключены, поэтому Flingport тоже не анимирует."));
+        boolean off = Motion.mode(this).equals(MotionRule.MODES[0]) && Motion.system(this) <= 0;
+        motionNote.setText(off ? L.t("В системе анимации выключены.") : "");
+        motionNote.setVisibility(off ? View.VISIBLE : View.GONE);
     }
 
     /** Back from the notification shade or the system's settings: its switch may have changed. */
     @Override public void onWindowFocusChanged(boolean has) {
         super.onWindowFocusChanged(has);
         if (has) motionText();
-    }
-
-    /** A small "now playing" card in the chosen colours. */
-    private View preview() {
-        LinearLayout p = ui.row();
-        p.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(10));
-        View art = new View(this) {
-            final Paint pt = new Paint(Paint.ANTI_ALIAS_FLAG);
-            @Override protected void onDraw(Canvas cv) {
-                pt.setColor(Ui.alpha(ui.accent, 0.22f));
-                float r = ui.dp(10);
-                cv.drawRoundRect(0, 0, getWidth(), getHeight(), r, r, pt);
-                Ui.Glyph g = new Ui.Glyph("tv_play", ui.accent, 1.8f);
-                int s = getWidth() / 2;
-                g.setBounds(s / 2, s / 2, s / 2 + s, s / 2 + s);
-                g.draw(cv);
-            }
-        };
-        p.addView(art, Ui.lp(ui.dp(56), ui.dp(56)));
-        LinearLayout t = ui.col();
-        t.setPadding(ui.dp(12), 0, ui.dp(10), 0);
-        TextView a = ui.text(L.t("Пример видео"), 16, ui.fg, true);
-        a.setSingleLine(true);
-        t.addView(a);
-        TextView b = ui.text(L.t("Так будет выглядеть Flingport"), 13, ui.fgA(0.5f), false);
-        b.setPadding(0, ui.dp(4), 0, ui.dp(8));
-        t.addView(b);
-        Ui.Progress pr = ui.new Progress();
-        pr.set(0.4f);
-        t.addView(pr, Ui.lp(-1, ui.dp(4)));
-        p.addView(t, Ui.lpW(1));
-        p.addView(ui.key("pause", null, 44, true, v -> {}));
-        return p;
     }
 
     private void buildAccent() {
@@ -450,22 +418,17 @@ public class SettingsActivity extends Activity {
     // ------------------------------------------------------------ behaviour
 
     private void buildBehaviour() {
-        section(L.t("Пульт и трансляция"));
+        section(L.t("Пульт"));
         LinearLayout c = card();
-        c.addView(toggle(L.t("Уведомление с кнопками"), L.t("Пауза, перемотка и громкость на экране блокировки."), "notify", true));
+        c.addView(ui.row(L.t("Вид панели"), "edit", null, false, v -> page("panel")));
         c.addView(ui.separator());
-        if (TvAudio.seenBox(this)) {                                    // only where a box sits on a TV Flingport can drive
-            c.addView(toggle(L.t("Громкость — на ТВ за приставкой"), L.t("Громкость меняет сам телевизор."), "tv_behind", true));
-            c.addView(ui.separator());
-        }
-        {
-            final boolean on = TvIcons.allowed(this);
-            prefs.edit().putBoolean("tv_helper_on", on).apply();
-            c.addView(toggle(L.t("Помощник"), L.t("Названия и иконки приложений ТВ."), "tv_helper_on", on,
-                    () -> prefs.edit().putString("tv_helper", prefs.getBoolean("tv_helper_on", true) ? "yes" : "no").apply()));
-            c.addView(ui.separator());
-        }
-        c.addView(toggle(L.t("Чёткий LIVE"), L.t("Чётче, но менее плавно."), "live_sharp", false));
+        c.addView(toggle(L.t("Вибрация"), null, "haptics", true));
+        c.addView(ui.separator());
+        c.addView(toggle(L.t("Кнопки громкости телефона"), null, "volKeys", true));
+        c.addView(ui.separator());
+        c.addView(toggle(L.t("Уведомление с кнопками"), null, "notify", true));
+        c.addView(ui.separator());
+        c.addView(toggle(L.t("Не гасить экран"), null, "keepOn", false));
         c.addView(ui.separator());
         {   // one speed for the touchpad and the mouse: 0.5x to 2x, the middle is 1x
             LinearLayout r = ui.col();
@@ -486,17 +449,28 @@ public class SettingsActivity extends Activity {
             };
             r.addView(s, ui.margins(Ui.lp(-1, ui.dp(36)), 0, 4, 0, 0));
             c.addView(r);
+        }
+    }
+
+    private void buildBehaviourMore() {
+        section(L.t("Пульт и трансляция"));
+        LinearLayout c = card();
+        if (TvAudio.seenBox(this)) {                                    // only where a box sits on a TV Flingport can drive
+            c.addView(toggle(L.t("Громкость — на ТВ за приставкой"), L.t("Громкость меняет сам телевизор."), "tv_behind", true));
             c.addView(ui.separator());
         }
+        {
+            final boolean on = TvIcons.allowed(this);
+            prefs.edit().putBoolean("tv_helper_on", on).apply();
+            c.addView(toggle(L.t("Помощник"), L.t("Названия и иконки приложений ТВ."), "tv_helper_on", on,
+                    () -> prefs.edit().putString("tv_helper", prefs.getBoolean("tv_helper_on", true) ? "yes" : "no").apply()));
+            c.addView(ui.separator());
+        }
+        c.addView(toggle(L.t("Чёткий LIVE"), L.t("Чётче, но менее плавно."), "live_sharp", false));
+        c.addView(ui.separator());
         c.addView(toggle(L.t("Аналоговый пульт"), L.t("Круг вместо кнопок-стрелок."), "analog_pad", false));
         c.addView(ui.separator());
         c.addView(toggle(L.t("Быстрые кнопки"), L.t("Без задержки, через отладку."), "fast_keys", true));
-        c.addView(ui.separator());
-        c.addView(toggle(L.t("Вибрация"), L.t("Отклик кнопок пульта и геймпада."), "haptics", true));
-        c.addView(ui.separator());
-        c.addView(toggle(L.t("Кнопки громкости телефона"), L.t("Пока Flingport открыт."), "volKeys", true));
-        c.addView(ui.separator());
-        c.addView(toggle(L.t("Не гасить экран"), L.t("Пока Flingport открыт."), "keepOn", false));
     }
 
     private View toggle(String title, String hint, String key, boolean def) { return toggle(title, hint, key, def, null); }
@@ -645,31 +619,36 @@ public class SettingsActivity extends Activity {
         catch (Exception ignored) {}
     }
 
-    /** About the project: the version and updates, GitHub, help; who made it and the build, only here. */
-    private void buildAbout() {
-        section(L.t("О проекте"));
+    /** The version and updates, and the help: on the first screen. */
+    private void buildHelp() {
+        section(L.t("Обновления и справка"));
         LinearLayout c = card();
         if (BuildConfig.SELF_UPDATE) {                   // the GitHub build; Play updates the app itself
             c.addView(ui.row(L.t("Проверить обновления"), "refresh", Updater.installedVersion(this), false, v -> updater.check(true)));
-            c.addView(toggle(L.t("Сообщать о новых версиях"), L.t("Раз в сутки."),
-                    "upd_notify", true, () -> Updater.background(this)));
-            c.addView(toggle(L.t("Автообновление"), L.t("Скачивает и ставит новую версию, когда приложение закрыто. Android может один раз попросить подтверждение."),
-                    "upd_auto", true));
+            c.addView(toggle(L.t("Сообщать о новых версиях"), null, "upd_notify", true, () -> Updater.background(this)));
+            c.addView(toggle(L.t("Автообновление"), null, "upd_auto", true));
         } else {
             c.addView(ui.row(L.t("Версия"), "refresh", Updater.installedVersion(this), false, null));
         }
-        c.addView(ui.row("GitHub", "github", "orfixe/flingport", false, v -> open(REPO_URL)));
+        c.addView(ui.separator());
         c.addView(ui.row(L.t("Как пользоваться"), "help", null, false, v -> Help.show(this, ui)));
         c.addView(ui.row(L.t("Первые шаги"), "gear", null, false, v -> {   // shows on the main screen
             prefs.edit().putBoolean("setup_shown", false).apply();
             finish();
         }));
-        c.addView(ui.row(L.t("Лицензии открытого ПО"), "clipboard", null, false, v -> Licences.show(this, ui)));
-        c.addView(ui.row(L.t("Отчёт для разработчика"), "send", null, false, v -> Diag.report(this)));
         c.addView(ui.row(L.t("Показать подсказки снова"), "refresh", null, false, v -> {
-            getSharedPreferences("fling", MODE_PRIVATE).edit().putBoolean("help_seen", false).apply();
+            prefs.edit().putBoolean("help_seen", false).apply();
             finish();                                    // the main screen runs the tips when it comes back
         }));
+    }
+
+    /** About the project: GitHub, the licences, the report; who made it and the build, only here. */
+    private void buildAbout() {
+        section(L.t("О проекте"));
+        LinearLayout c = card();
+        c.addView(ui.row("GitHub", "github", "orfixe/flingport", false, v -> open(REPO_URL)));
+        c.addView(ui.row(L.t("Лицензии открытого ПО"), "clipboard", null, false, v -> Licences.show(this, ui)));
+        c.addView(ui.row(L.t("Отчёт для разработчика"), "send", null, false, v -> Diag.report(this)));
         String build = L.t("Сборка") + " " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ") · "
                 + BuildConfig.GIT_COMMIT + " · " + BuildConfig.BUILD_DATE;
         TextView bi = ui.text(build, 12, ui.fgA(0.45f), false);

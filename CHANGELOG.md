@@ -12,6 +12,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Changed
 
+- Android, Settings: one short first screen (theme, accent colour, the remote's switches, language, updates and help) instead of one scroll of 46 items. "Panel layout" is a page of its own; animations, the analogue pad, fast keys, sharp LIVE, the helper, YouTube, keys and "About" are under "Advanced". No setting is lost or reset.
 - Android: 48 texts are shorter — tags, hints under rows, errors, Settings labels ("Keep the screen on", "Auto-update", "Sensitivity", "The TV forgot this phone.").
 - Android, the TV search: a device found by network debugging names itself — the name its owner gave it, its maker and model, a TV or a phone icon — when it already knows this phone (asked over ADB without a prompt on its screen). One that doesn't is "Android device" with an icon of its own (a screen with a phone), not a bare "ADB device" with a phone's icon. The list keeps a steady order, named ones first. A device added by its address is named the same way.
 

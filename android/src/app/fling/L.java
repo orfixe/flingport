@@ -381,8 +381,6 @@ final class L {
         e("Светлая", "Light");
         e("Тёмная", "Dark");
         e("Авто", "Auto");
-        e("Пример видео", "Sample video");
-        e("Так будет выглядеть Flingport", "This is how Flingport will look");
         e("Цвет акцента", "Accent colour");
         e("Синий", "Blue");
         e("Индиго", "Indigo");
@@ -519,10 +517,6 @@ final class L {
         e("Всегда", "Always");
         e("Выключены", "Off");
         e("Показать анимацию", "Play the animation");
-        e("Flingport анимирует, даже если в системе анимации выключены. Круги от касания, окна и переходы между экранами рисует система — они как в ней.", "Flingport animates even when the system's animations are off. Touch ripples, windows and screen transitions are drawn by the system and follow it.");
-        e("Всё меняется сразу, без движения. Окна и переходы между экранами рисует система — они как в ней.", "Everything changes at once, with no movement. Windows and screen transitions are drawn by the system and follow it.");
-        e("Сейчас в системе анимации включены.", "Animations are on in the system now.");
-        e("Сейчас в системе анимации выключены, поэтому Flingport тоже не анимирует.", "Animations are off in the system now, so Flingport does not animate either.");
         e("Анимации быстрее (×0,5)", "Faster animations (×0.5)");
         e("Окна, переходы и анимации интерфейса в два раза короче. Сейчас: ", "Window, transition and UI animations take half as long. Now: ");
         e(". Прежние значения Flingport запомнит и вернёт кнопкой «Вернуть всё».", ". Flingport keeps the old values and puts them back with “Restore all”.");
@@ -557,7 +551,6 @@ final class L {
         e("Поставить", "Install");
         e("Показывает названия и иконки приложений ТВ.", "Shows the names and icons of the TV's apps.");
         e("Чёткий LIVE", "Sharp LIVE");
-        e("Отклик кнопок пульта и геймпада.", "Remote and gamepad keys vibrate when pressed.");
         e("Вибрация", "Vibration");
         e("Подключаю геймпад…", "Connecting the gamepad…");
         e("Геймпад работает через отладку по Wi‑Fi.", "The gamepad works over Wi‑Fi debugging.");
@@ -626,9 +619,7 @@ final class L {
         e("Тише", "Volume down");
         e("Громче", "Volume up");
         e("Пауза / пуск", "Play / pause");
-        e("Пауза, перемотка и громкость на экране блокировки.", "Pause, seek and volume on the lock screen.");
         e("Кнопки громкости телефона", "Phone volume keys");
-        e("Пока Flingport открыт.", "While Flingport is open.");
         e("О приложении", "About");
         e("О проекте", "About the project");
         // Settings → About → Open-source licences (Licences)
@@ -645,8 +636,6 @@ final class L {
         e("Не удалось открыть файл", "Couldn't open the file");
         e("Версия", "Version");
         e("Сообщить о проблеме", "Report a problem");
-        e("Скачивает и ставит новую версию, когда приложение закрыто. Android может один раз попросить подтверждение.",
-          "Downloads and installs a new version while the app is closed. Android may ask to confirm once.");
         e("Flingport — порт Fling (Damion Rashford, Tatiana). Разработка: orfixe. Лицензия MIT.",
           "Flingport is a port of Fling (Damion Rashford, Tatiana). Developed by orfixe. MIT License.");
         e("Проверить обновления", "Check for updates");
@@ -780,7 +769,6 @@ final class L {
         e("Перетащить", "Drag");
         e("Все изменения вы вносите на свой риск. Flingport и его авторы не несут ответственности за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций.",
                 "You make all changes at your own risk. Flingport and its authors accept no liability for the consequences of anything you do to your TV, including malfunctions and lost features.");
-        e("Только в тёмной теме.", "Dark theme only.");
         e("Аналоговый пульт", "Analog remote");
         e("Круг вместо кнопок-стрелок.", "A circle instead of the arrow keys.");
         // Settings → the remote keys' look (the same words as the desktop app)
@@ -803,8 +791,8 @@ final class L {
         e("Скруглённые", "Rounded");
         e("Квадрат", "Square");
         e("Так будут выглядеть кнопки пульта", "How the remote's keys will look");
-        e("Нажмите у края круга или ведите палец: стрелка в ту сторону, чем дальше — тем чаще. В центре касание — OK, удержание — «Назад». Кнопки возвращаются в Настройках.",
-                "Press near the edge or drag: an arrow that way, further means faster repeats. In the middle a tap is OK, a hold is Back. Settings bring the keys back.");
+        e("Край круга — стрелки, центр — OK, удержание — «Назад». Кнопки возвращаются в Настройках → «Дополнительно».",
+                "The edge of the circle is the arrows, the centre is OK, hold it for Back. The keys come back in Settings → Advanced.");
         e("Плитки приложений ТВ. Удерживайте плитку и тяните, чтобы переставить.", "Tiles of the TV's apps. Hold a tile and drag to move it.");
         e("Тачпад: свайп — стрелки, касание — OK. Мышь: курсор на ТВ, нужна отладка.", "Touchpad: swipe for the arrows, tap for OK. Mouse: a pointer on the TV, needs debugging.");
         e("Кнопки громкости телефона тоже работают.", "The phone's volume keys work too.");
@@ -946,7 +934,6 @@ final class L {
         e("Тема, язык и поведение пульта.", "Theme, language and how the remote behaves.");
         e("Не гасить экран", "Keep the screen on");
         e("Автообновление", "Auto-update");
-        e("Раз в сутки.", "Once a day.");
         e("Чётче, но менее плавно.", "Sharper, less smooth.");
         e("Без задержки, через отладку.", "No delay, over debugging.");
         e("Чувствительность", "Sensitivity");
@@ -958,5 +945,8 @@ final class L {
         e("Пока нет", "None yet");
         e("ТВ не выбран", "No TV selected");
         e("Адрес из настроек сети ТВ", "Address from the TV's network settings");
+        e("Дополнительно", "Advanced");
+        e("Обновления и справка", "Updates and help");
+        e("В системе анимации выключены.", "Animations are off in the system.");
     }
 }
