@@ -145,11 +145,11 @@ class AddByIp(Base):
                 mock.patch.object(NT, "talks_back", lambda ip, *a, **k: found.get("talks", False)), \
                 mock.patch.object(A.P, "IS_WIN", found.get("win", A.P.IS_WIN)), \
                 mock.patch.object(NT, "local_ipv4", self._mine), \
-                mock.patch("urllib.request.urlopen", side_effect=OSError("no description")):
+                mock.patch.object(NT, "http", side_effect=OSError("no description")):
             s.last_error = None
             ip = s.add_device_ip(typed)
             if ip:
-                spin(lambda: s.last_error or any(d["ip"] == ip for d in s.devices), 2)
+                spin(lambda: s.last_error or any(d["ip"] == ip and d.get("manual") for d in s.devices), 2)
             return ip
 
     def test_typed_with_commas_and_zeros(self):
@@ -223,7 +223,8 @@ class SearchKeepsManual(Base):
         s = self.state()
         lg = {"ip": "192.0.2.50", "name": "LG", "model": "LG", "kind": "webos", "manual": True}
         s.devices = [dict(TV_A), lg]
-        s._merge_sv([{"ip": "192.0.2.60", "name": "Samsung", "kind": "samsung"}])
+        s._found_now = {}
+        s._search_ended("net", ([{"ip": "192.0.2.60", "name": "Samsung", "kind": "samsung"}], ""), None)
         self.assertIn("192.0.2.50", [d["ip"] for d in s.devices])
         self.assertIn("192.0.2.50", [d["ip"] for d in s.conf["devices"]])
 
@@ -232,7 +233,8 @@ class SearchKeepsManual(Base):
         with mock.patch.object(SV.SamsungRemote, "connect_to", lambda *a, **k: None):
             s = self.state(device=sam)
             s.devices = [dict(TV_A), dict(sam)]
-            s._merge_sv([dict(sam, ip="192.0.2.62")])
+            s._found_now = {}
+            s._search_ended("net", ([dict(sam, ip="192.0.2.62")], ""), None)
         self.assertEqual(s.device["ip"], "192.0.2.62")
         self.assertEqual(s.conf["device"]["ip"], "192.0.2.62")
 
@@ -240,8 +242,9 @@ class SearchKeepsManual(Base):
         s = self.state(device=dict(TV_A, uuid="u-a"))
         moved = dict(TV_A, ip="192.0.2.78", name="Гостиная", uuid="u-a")
         with mock.patch.object(A.CAST, "available", True), \
-                mock.patch.object(A, "cast_scan", lambda known: [moved, dict(TV_B)]), \
-                mock.patch.object(s.sv, "scan", lambda done: None):
+                mock.patch.object(A, "cast_scan", lambda known, **k: [moved, dict(TV_B)]), \
+                mock.patch.object(SV, "miracast_sinks", lambda stop=None: []), \
+                mock.patch.object(SV, "search", lambda *a: ([], "")):
             s.scan()
             self.assertTrue(spin(lambda: s.ip == "192.0.2.78"))
 
