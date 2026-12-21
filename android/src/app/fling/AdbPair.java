@@ -144,10 +144,15 @@ final class AdbPair {
     static void pair(SSLContext c, String host, int port, String code, byte[] adbPubKey) throws Exception {
         // SSLSockets.exportKeyingMaterial is Android 12: on 10 and 11 the call was a NoSuchMethodError
         if (Build.VERSION.SDK_INT < 31) throw new IOException(L.t("Сопряжение по коду требует Android 12 или новее."));
-        Socket raw = Lan.socket(host);
-        raw.connect(new InetSocketAddress(InetAddress.getByName(host), port), 4000);
-        raw.setSoTimeout(15000);
-        try (SSLSocket s = wrap(c, raw, host, port)) {
+        try (Socket raw = Lan.socket(host)) {                                     // closed too when the TV or its TLS doesn't answer
+            raw.connect(new InetSocketAddress(InetAddress.getByName(host), port), 4000);
+            raw.setSoTimeout(15000);
+            pair(wrap(c, raw, host, port), code, adbPubKey);
+        }
+    }
+
+    private static void pair(SSLSocket tls, String code, byte[] adbPubKey) throws Exception {
+        try (SSLSocket s = tls) {
             byte[] ekm = android.net.ssl.SSLSockets.exportKeyingMaterial(s, "adb-label\0", null, 64);
             if (ekm == null) throw new IOException("TLS exporter");
             byte[] pw = cat(code.trim().getBytes(StandardCharsets.US_ASCII), ekm);
@@ -257,22 +262,34 @@ final class AdbPair {
             public void onStartDiscoveryFailed(String t, int e) {}
             public void onStopDiscoveryFailed(String t, int e) {}
             public void onDiscoveryStarted(String t) {}
-            public void onDiscoveryStopped(String t) {}
-            public void onServiceLost(NsdServiceInfo s) {}
+            private volatile boolean stopped;
+            public void onDiscoveryStopped(String t) { stopped = true; }
+            private final Map<String, String> at = new ConcurrentHashMap<>();        // service → its address
+            /** The code window is closed: its port is nobody's. The connect port stays for when mDNS is silent. */
+            public void onServiceLost(NsdServiceInfo s) {
+                String host = at.remove(s.getServiceName());
+                if (host != null && !keep && !at.containsValue(host)) into.remove(host);
+            }
+            public void onServiceFound(NsdServiceInfo s) { resolve(s, 0); }
             @SuppressWarnings("deprecation")
-            public void onServiceFound(NsdServiceInfo s) {
+            private void resolve(NsdServiceInfo s, int tries) {
                 try {
                     nsd.resolveService(s, new NsdManager.ResolveListener() {
-                        public void onResolveFailed(NsdServiceInfo i, int e) {}
+                        /** Android resolves one service at a time, and the search for TVs asks too: once more. */
+                        public void onResolveFailed(NsdServiceInfo i, int e) {
+                            if (e != NsdManager.FAILURE_ALREADY_ACTIVE || tries >= 20 || stopped) return;
+                            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(() -> resolve(s, tries + 1), 300);
+                        }
                         public void onServiceResolved(NsdServiceInfo i) {
-                            InetAddress a = i.getHost();
-                            if (a == null || a.getHostAddress() == null || a.getHostAddress().indexOf(':') >= 0) return;
+                            InetAddress a = Discovery.ipv4(i);
+                            if (a == null) return;
                             String host = a.getHostAddress();
+                            at.put(s.getServiceName(), host);
                             into.put(host, i.getPort());
                             if (keep) prefs(c).edit().putInt(host, i.getPort()).apply();
                         }
                     });
-                } catch (Exception ignored) {}   // "listener already in use": the next sighting resolves it
+                } catch (Exception ignored) {}
             }
         };
     }
