@@ -10,6 +10,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
+## [0.13.5] - 2026-12-21
+
 ### Added
 - Android: remotes for the home screen — nine widgets to choose from, each with a few large keys: the remote (the TV's name, power, volume, pause), one row (power, volume, pause), power with pause, the arrows as a cross with back and home, the volume alone, a square (power, pause, volume), the player (back, pause, forward), four apps from the tiles, and a single power key. Power is red. A dot shows whether the TV answered the last time it was looked for: green, red, or grey when that is older than 12 minutes. Nothing runs in the background for them: a key is one short connection that closes 8 seconds after the last key, and the dot is renewed by a key, by the app while it is open, and by an alarm that never wakes the phone and looks only with the screen on. Android TV, Samsung, LG and the others, and infrared TVs.
 - Android: the home-screen remotes show what the TV itself says: the app on screen and the volume as a bar with a number. A press shows at once ("Turning off…"), "On" and "Off" appear for a moment when the TV has switched; a tap on the status looks again. New look: cards, larger keys, the wallpaper's colours on Android 12 and later.

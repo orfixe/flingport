@@ -7,7 +7,7 @@
 # Before publishing: set pkgver, run `updpkgsums` (fills sha256sums), `makepkg -si` in a clean chroot
 # (extra-x86_64-build), `namcap PKGBUILD *.pkg.tar.zst`, `makepkg --printsrcinfo > .SRCINFO`.
 pkgname=flingport
-pkgver=0.13.4
+pkgver=0.13.5
 pkgrel=1
 pkgdesc="Cast to Chromecast / Google TV and control the TV from the tray (port of Fling)"
 arch=('x86_64' 'aarch64')
