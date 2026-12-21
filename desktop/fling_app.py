@@ -7848,6 +7848,7 @@ class TvScreen(QObject):
                                      # uhid = the TV's own cursor (relative, drifts from the picture); view
         self.live_quality = "auto"   # live picture: auto / clear / smooth / saver (QUALITY)
         self.output = []             # what the running scrcpy printed so far
+        self.on_feed = None          # LIVE in "TV cursor" mode: takes Fling Agent's cursor feed once it is open
         self._quiet = set()          # processes we stopped ourselves: their exit is no error
         self._h265_off = {}          # ip → until when (monotonic) H.265 is skipped: its encoder was busy
 
@@ -7912,6 +7913,7 @@ class TvScreen(QObject):
             return
         self.busy, self._asked = True, None
         what = "Экран"
+        on_feed = self.on_feed if mode == "live" else None
         if mode == "screen":                         # no window of its own yet to say it in
             s._set(last_error=self.CONNECTING)
 
@@ -7930,12 +7932,18 @@ class TvScreen(QObject):
             r = {"exe": exe}
             if ip not in (s.conf.get("live_enc") or {}):
                 r["enc"] = _probe_encoders(ip)   # first picture from this TV: which codec it has in hardware
+            if on_feed is not None:              # adb forward: up to 7 s on a dead link, so not on the UI thread
+                feed = AG.CursorFeed(_ADB, _adb_serial(ip))
+                if feed.open():
+                    r["feed"] = feed
             return r
 
         def done(r, e):
             self.busy = False
             if s.last_error == self.CONNECTING:
                 s._set(last_error=None)
+            if r and r.get("feed"):
+                on_feed(r["feed"], ip == s.ip)
             if ip != s.ip:                           # another TV chosen meanwhile: not its picture
                 asked, self._asked = self._asked, None
                 if asked:
@@ -9036,15 +9044,9 @@ class LiveWindow(QWidget):
         sc.live_audio = bool(self.state.conf.get("live_audio"))
         sc.live_mouse = self.state.conf.get("live_mouse", "sdk")
         self._cursor_off()
-        if sc.live_mouse == "uhid" and self.state.ip and _ADB:
-            # "TV cursor" with Fling Agent: exact clicks (absolute mouse) and the agent draws the cursor
-            # where the computer's mouse points — the relative HID cursor drifts (Android accelerates it)
-            feed = AG.CursorFeed(_ADB, _adb_serial(self.state.ip))
-            if feed.open():
-                sc.live_mouse = "sdk"
-                self._feed = feed
-                self._feed_timer.start()
-                print("live: Fling Agent draws the cursor (exact)", flush=True)
+        # "TV cursor" with Fling Agent: exact clicks (absolute mouse) and the agent draws the cursor
+        # where the computer's mouse points — the relative HID cursor drifts (Android accelerates it)
+        sc.on_feed = self._cursor_on if sc.live_mouse == "uhid" and _ADB else None
         q = self._quality()
         sc.live_quality = ("saver" if q == "auto" and (getattr(self, "_auto_saver", False)
                                                        or TS.prefers_saver(self.state)) else q)   # tailnet: start light
@@ -9221,12 +9223,22 @@ class LiveWindow(QWidget):
         p = self.host.mapFromGlobal(QCursor.pos())
         f.move(p.x() / w, p.y() / h)              # outside the picture: hidden
 
+    def _cursor_on(self, feed, wanted: bool):
+        """The cursor feed is open (TvScreen.open's worker). Not wanted any more: closed at once."""
+        self._cursor_off()
+        self._feed = feed
+        if not wanted or not self.isVisible():
+            self._cursor_off()
+            return
+        self.state.screen.live_mouse = "sdk"
+        self._feed_timer.start()
+        print("live: Fling Agent draws the cursor (exact)", flush=True)
+
     def _cursor_off(self):
         self._feed_timer.stop()
-        if self._feed is not None:
-            self._feed.hide()
-            self._feed.close()
-            self._feed = None
+        f, self._feed = self._feed, None
+        if f is not None:                         # adb takes the forward away: up to 5 s on a dead link
+            threading.Thread(target=lambda: (f.hide(), f.close()), daemon=True, name="fling-cursor-off").start()
 
     def _drop_container(self):
         """Let go of scrcpy's window first: SDL crashes when its owner disappears under it."""
