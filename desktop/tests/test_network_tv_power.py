@@ -162,6 +162,11 @@ class RemoteMenu(unittest.TestCase):
 
 
 class SamsungKeys(unittest.TestCase):
+    def test_the_remotes_keys_exist_on_a_samsung(self):
+        import fling_remote as R
+        names = [n for n in R.K if n not in ("audio", "wakeup")]      # it has no audio track key; waking is Wake-on-LAN
+        self.assertEqual([n for n in names if R.K[n] not in SV.ANDROID_KEYS], [])
+
     def test_play_pause_is_two_keys(self):
         h, keys, _, _ = hub(dict(SAMSUNG))
         for _ in range(3):
