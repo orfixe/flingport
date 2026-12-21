@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-# Builds dist/flingport_<version>-1_<arch>.deb: Flingport in /opt/flingport with its own Python
+# Builds dist/flingport_<version>-1_<arch>.deb: FlingPort in /opt/flingport with its own Python
 # environment, /usr/bin/flingport, the menu entries and the icon.
 #
 #   linux/deb/build-deb.sh [OUT_DIR]
@@ -63,7 +63,7 @@ if command -v uv >/dev/null; then
 else
     "$SYSPY" -m venv --system-site-packages "$V"
     "$V/bin/python" -m pip install -q --disable-pip-version-check --no-compile --ignore-installed "${req[@]}"
-    "$V/bin/python" -m pip uninstall -q -y pip           # not needed to run Flingport
+    "$V/bin/python" -m pip uninstall -q -y pip           # not needed to run FlingPort
 fi
 for f in "$V"/bin/*; do
     [[ -f $f && ! -L $f ]] || continue
@@ -87,7 +87,7 @@ find "$ROOT$OPT/app" "$ROOT$OPT/venv/lib" -type f -exec chmod 644 {} +
 # ---------------------------------------------------------------- copyright, control, scripts
 cat > "$ROOT/usr/share/doc/flingport/copyright" <<COPY
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
-Upstream-Name: Flingport
+Upstream-Name: FlingPort
 Source: https://github.com/orfixe/flingport
 
 Files: *
@@ -103,7 +103,7 @@ COPY
 gzip -9n -c > "$ROOT/usr/share/doc/flingport/changelog.gz" <<LOG
 flingport ($VER-$REV) unstable; urgency=medium
 
-  * Flingport $VER: https://github.com/orfixe/flingport/releases/tag/v$VER
+  * FlingPort $VER: https://github.com/orfixe/flingport/releases/tag/v$VER
 
  -- orfixe <125304125+orfixe@users.noreply.github.com>  $(date -R -d "@${SOURCE_DATE_EPOCH:-$(git -C "$REPO" log -1 --format=%ct 2>/dev/null || date +%s)}")
 LOG
