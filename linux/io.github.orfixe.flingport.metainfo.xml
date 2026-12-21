@@ -25,6 +25,23 @@
       <image>https://raw.githubusercontent.com/orfixe/flingport/main/docs/screenshots/hero.png</image>
     </screenshot>
   </screenshots>
+  <releases>
+    <release version="0.13.4" date="2026-12-21">
+      <url type="details">https://github.com/orfixe/flingport/releases/tag/v0.13.4</url>
+    </release>
+    <release version="0.13.3" date="2026-12-21">
+      <url type="details">https://github.com/orfixe/flingport/releases/tag/v0.13.3</url>
+    </release>
+    <release version="0.13.2" date="2026-12-21">
+      <url type="details">https://github.com/orfixe/flingport/releases/tag/v0.13.2</url>
+    </release>
+    <release version="0.13.1" date="2026-12-18">
+      <url type="details">https://github.com/orfixe/flingport/releases/tag/v0.13.1</url>
+    </release>
+    <release version="0.13.0" date="2026-12-17">
+      <url type="details">https://github.com/orfixe/flingport/releases/tag/v0.13.0</url>
+    </release>
+  </releases>
   <content_rating type="oars-1.1"/>
   <provides>
     <binary>flingport</binary>

@@ -566,8 +566,8 @@ final class DevicePicker {
         TvLink own = host.links().of(d.host);
         if (own == null && p != null && !p.remote) own = p.link;   // answers like one; not added yet
         if (own != null) tags.add(own.tag() + (own.allowed(d.host) ? " ✓" : ""));
-        else if (host.paired(d.host)) tags.add("Android TV Remote ✓");
-        else if (p != null && p.remote) tags.add("Android TV Remote");
+        else if (host.paired(d.host)) tags.add(L.t("Пульт") + " ✓");       // short: three tags fit one line
+        else if (p != null && p.remote) tags.add(L.t("Пульт"));
         if (adbOnlyDev) tags.add(who != null ? "ADB ✓" : "ADB");
         else if (p != null && p.adb) tags.add("ADB");
         if (Tailnet.isTailnetHost(d.host)) tags.add(p != null && p.any() ? "Tailscale · " + p.ms + " " + L.t("мс") : "Tailscale");

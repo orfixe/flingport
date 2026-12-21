@@ -31,6 +31,11 @@ class Versions(unittest.TestCase):
                          self.version)
         self.assertEqual(find(r"^pkgver=(.+)$", "linux", "aur", "PKGBUILD"), self.version)
 
+    def test_the_linux_software_centres_list_this_release_first(self):
+        # AppStream reads the newest <release> as the installed version
+        self.assertEqual(find(r'<release version="([^"]+)"', "linux", "io.github.orfixe.flingport.metainfo.xml"),
+                         self.version)
+
     def test_android_and_mac_builds_have_one_number(self):
         code = find(r"versionCode = (\d+)", "android", "build.gradle.kts")
         self.assertEqual(find(r"CFBundleVersion</key><string>(\d+)</string>", "macos", "Info.plist"), code)
