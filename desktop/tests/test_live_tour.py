@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""The first LIVE's three tips (fling_welcome.LiveTips): shown once, whole at every size, in both languages.
+"""The first LIVE's two tips (fling_welcome.LiveTips): shown once, whole at every size, in both languages.
 In a process of its own: it needs a QApplication and a home that isn't the user's."""
 import json
 import os
@@ -40,14 +40,13 @@ def child(lang: str, home: str, shots: str) -> None:
         st.conf["live_size"] = size
         F.open_live(st)
         w = st._live
-        w.health.setText("60 fps")
         app.processEvents(); app.processEvents()
         tips = w.tips
         if tips is None:
             bad.append(f"{size}: no tips")
             continue
         height = w.height()
-        for i in range(3):
+        for i in range(2):
             app.processEvents()
             seen.append(tips.title.text())
             if tips.body.heightForWidth(tips.body.width()) > tips.body.height():
@@ -71,6 +70,16 @@ def child(lang: str, home: str, shots: str) -> None:
         w.show_tips()
         if w.tips is not None:
             bad.append(f"{size}: shown twice")
+        m = w.more_btn.menu()
+        w._more_menu(m)
+        seen += [a.text() for x in (m, *(a.menu() for a in m.actions() if a.menu())) for a in x.actions()]
+        for b in w.findChildren(F.QToolButton):
+            if b.isVisible() and b.width() < b.sizeHint().width() and b.text():
+                bad.append(f"{size}: {b.text()} is cut")
+        if shots:
+            app.processEvents()
+            w.grab().save(os.path.join(shots, f"live-{lang}-{size}-plain.png"))
+            m.adjustSize(); m.grab().save(os.path.join(shots, f"menu-{lang}-{size}.png"))
         w.hide()
     print("RESULT " + json.dumps({"bad": bad, "seen": seen}))
     sys.stdout.flush()
@@ -92,7 +101,7 @@ class LiveTour(unittest.TestCase):
         return got["seen"]
 
     def test_russian(self):
-        self.assertIn("1/3 · Управляйте прямо по картинке", [t.replace("\u00a0", " ") for t in self.run_in("ru")])
+        self.assertIn("1/2 · Управляйте прямо по картинке", [t.replace("\u00a0", " ") for t in self.run_in("ru")])
 
     def test_english(self):
         for title in self.run_in("en"):

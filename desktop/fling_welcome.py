@@ -68,12 +68,9 @@ PHRASES = [
     ("Готово", "Done"), ("Пропустить", "Skip"), ("Пропустить знакомство", "Skip the tour"),
     ("Пройти знакомство снова", "Take the tour again"),
     ("Управляйте прямо по картинке", "Control it on the picture"),
-    ("Мышь и клавиатура", "Mouse and keyboard"),
-    ("Здесь выбирают, как мышь управляет ТВ и печатает ли клавиатура на ТВ.",
-     "Choose here how the mouse controls the TV and whether the keyboard types on it."),
-    ("Если что-то не так", "If something is off"),
-    ("Тормозит — выберите здесь меньше кадров или пикселей. Чёрное видео YouTube и Netflix — защита от записи.",
-     "Lagging? Pick fewer frames or pixels here. Black YouTube or Netflix video is copy protection."),
+    ("Всё остальное — в «Настройках»", "Everything else is in “Settings”"),
+    ("Мышь, клавиатура, звук, размер. Тормозит — снизьте там качество. Чёрное видео YouTube и Netflix — защита от записи.",
+     "Mouse, keyboard, sound, size. Lagging? Lower the quality there. Black YouTube or Netflix video is copy protection."),
 ]
 
 
@@ -749,7 +746,7 @@ class Coach(QWidget):
 
 
 class LiveTips(QWidget):
-    """LIVE's own guide, once (fling.json "live_tour_done"): three short steps in a strip under the keys.
+    """LIVE's own guide, once (fling.json "live_tour_done"): two short steps in a strip under the keys.
     Not a card over the picture: that is scrcpy's window, nothing of ours can be drawn on it."""
 
     def __init__(self, live):
@@ -790,10 +787,8 @@ class LiveTips(QWidget):
     def steps(self) -> list:
         w = self.live
         return [("Управляйте прямо по картинке", w.mouse_tip(), [w.host]),
-                ("Мышь и клавиатура", "Здесь выбирают, как мышь управляет ТВ и печатает ли клавиатура на ТВ.",
-                 [*w.mouse_btns.values(), w.kb_btn]),
-                ("Если что-то не так", "Тормозит — выберите здесь меньше кадров или пикселей. "
-                 "Чёрное видео YouTube и Netflix — защита от записи.", [w.health])]
+                ("Всё остальное — в «Настройках»", "Мышь, клавиатура, звук, размер. Тормозит — снизьте там качество. "
+                 "Чёрное видео YouTube и Netflix — защита от записи.", [w.more_btn])]
 
     def fit(self):
         """As wide as the picture, and one height for every step: the window doesn't jump."""
