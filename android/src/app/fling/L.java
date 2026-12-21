@@ -543,6 +543,8 @@ final class L {
         e("Названия и иконки приложений ТВ.", "Names and icons of the TV's apps.");
         e("Янтарный", "Amber");
         e("Телефон не подключён к Wi‑Fi.", "The phone isn't connected to Wi‑Fi.");
+        e("VPN не пускает в домашнюю сеть. Разрешите в нём доступ к локальной сети.",
+                "The VPN blocks the home network. Allow local network access in it.");
         e("Телефон и ТВ в разных сетях Wi‑Fi.", "The phone and the TV are on different Wi‑Fi networks.");
         e("ТВ не отвечает: выключен или спит.", "The TV doesn't answer: off or asleep.");
         e("ТВ не отвечает через Tailscale.", "The TV doesn't answer over Tailscale.");
@@ -664,6 +666,7 @@ final class L {
         e("Сейчас выбран", "Selected");
         e("Телевизоры", "TVs");
         e("Телевизоры не найдены", "No TVs found");
+        e("ТВ из списка не отвечают: выключены или спят.", "The TVs in the list don't answer: off or asleep.");
         e("Убрать из списка", "Remove from the list");
         e("Установить", "Install");
         e("Устройство Android", "Android device");

@@ -413,7 +413,7 @@ final class MediaServer {
     /** The phone's IPv4 address on the network that reaches the TV (Wi‑Fi, hotspot or Ethernet). */
     static String localIp(String tvHost) {
         if (tvHost != null) {
-            try (DatagramSocket d = new DatagramSocket()) {   // UDP "connect" sends nothing; it only picks the route
+            try (DatagramSocket d = Lan.udp(tvHost)) {   // UDP "connect" sends nothing; it only picks the route
                 d.connect(InetAddress.getByName(tvHost), 8009);
                 InetAddress a = d.getLocalAddress();
                 if (a instanceof Inet4Address && !a.isAnyLocalAddress() && !a.isLoopbackAddress()) return a.getHostAddress();

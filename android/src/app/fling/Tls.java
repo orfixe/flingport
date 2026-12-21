@@ -61,6 +61,7 @@ final class Tls {
 
     /** Where the pins live; called by Atv and Samsung when they are created. */
     static void init(Context ctx) {
+        Lan.init(ctx);
         synchronized (PINS) {
             if (pinFile != null) return;
             pinFile = new File(ctx.getFilesDir(), "tls-pins.properties");
@@ -215,7 +216,7 @@ final class Tls {
             public X509Certificate[] getAcceptedIssuers() { return new X509Certificate[0]; }
         }};
         ctx.init(kmf == null ? null : kmf.getKeyManagers(), pinned, new SecureRandom());
-        java.net.Socket raw = new java.net.Socket();
+        java.net.Socket raw = Lan.socket(host);
         try {                                                      // a failed connect or handshake leaves no open socket
             raw.connect(new InetSocketAddress(host, port), timeoutMs);
             raw.setTcpNoDelay(true);

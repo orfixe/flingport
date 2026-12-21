@@ -1,0 +1,192 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 orfixe and the Fling port contributors
+// Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
+package app.fling;
+
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.LinkAddress;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
+import android.net.RouteInfo;
+import android.os.Build;
+import android.system.ErrnoException;
+import android.system.OsConstants;
+
+import java.io.IOException;
+import java.net.DatagramSocket;
+import java.net.HttpURLConnection;
+import java.net.InetAddress;
+import java.net.Proxy;
+import java.net.Socket;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+
+/** The phone's own Wi‑Fi or cable, and sockets that go through it even with a VPN on. Only to
+ *  addresses in that network (LanRule); everything else, Tailscale included, keeps the ordinary
+ *  route. A VPN may forbid going past it: then the ordinary route is used too, and blocked() says so. */
+final class Lan {
+    private Lan() {}
+
+    private static final Map<Network, NetworkCapabilities> CAPS = new ConcurrentHashMap<>();
+    private static final Map<Network, LinkProperties> LINKS = new ConcurrentHashMap<>();
+    private static boolean watching;
+    private static volatile boolean blocked;
+
+    /** Watches the networks from now on; the ones there are known at once. */
+    @SuppressWarnings("deprecation")
+    static synchronized void init(Context c) {
+        if (watching) return;
+        ConnectivityManager cm = (ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) return;
+        try {
+            for (Network n : cm.getAllNetworks()) {
+                caps(n, cm.getNetworkCapabilities(n));
+                links(n, cm.getLinkProperties(n));
+            }
+            NetworkRequest all = new NetworkRequest.Builder().removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build();
+            cm.registerNetworkCallback(all, new ConnectivityManager.NetworkCallback() {
+                @Override public void onCapabilitiesChanged(Network n, NetworkCapabilities nc) { caps(n, nc); }
+                @Override public void onLinkPropertiesChanged(Network n, LinkProperties lp) { links(n, lp); blocked = false; }
+                @Override public void onLost(Network n) { CAPS.remove(n); LINKS.remove(n); blocked = false; }
+            });
+            watching = true;
+        } catch (Exception e) { Diag.log("lan", "watch: " + e); }
+    }
+
+    private static void caps(Network n, NetworkCapabilities nc) { if (nc != null) CAPS.put(n, nc); }
+    private static void links(Network n, LinkProperties lp) { if (lp != null) LINKS.put(n, lp); }
+
+    // ------------------------------------------------------------ what there is
+
+    /** The Wi‑Fi and cable networks (cable first, as Android prefers it), or the VPNs. A VPN carries
+     *  the transport it runs over too. */
+    private static List<Network> nets(boolean vpn) {
+        List<Network> out = new ArrayList<>();
+        for (Map.Entry<Network, NetworkCapabilities> e : CAPS.entrySet()) {
+            NetworkCapabilities nc = e.getValue();
+            if (!LINKS.containsKey(e.getKey()) || nc.hasTransport(NetworkCapabilities.TRANSPORT_VPN) != vpn) continue;
+            if (nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) out.add(0, e.getKey());
+            else if (vpn || nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI)) out.add(e.getKey());
+        }
+        return out;
+    }
+
+    private static List<LanRule.Net> addresses(Network n) {
+        List<LanRule.Net> out = new ArrayList<>();
+        LinkProperties lp = LINKS.get(n);
+        if (lp != null) for (LinkAddress la : lp.getLinkAddresses()) out.add(new LanRule.Net(la.getAddress().getAddress(), la.getPrefixLength()));
+        return out;
+    }
+
+    private static List<LanRule.Net> vpnRoutes() {
+        List<LanRule.Net> out = new ArrayList<>();
+        for (Network n : nets(true)) {
+            LinkProperties lp = LINKS.get(n);
+            if (lp != null) for (RouteInfo r : lp.getRoutes())
+                if (Build.VERSION.SDK_INT < 33 || r.getType() == RouteInfo.RTN_UNICAST)      // not one the VPN leaves out
+                    out.add(new LanRule.Net(r.getDestination().getAddress().getAddress(), r.getDestination().getPrefixLength()));
+        }
+        return out;
+    }
+
+    /** The phone's home address on Wi‑Fi or a cable (10/8, 172.16/12, 192.168/16), or null. */
+    static String ipv4() {
+        for (Network n : nets(false))
+            for (LanRule.Net a : addresses(n))
+                try {
+                    InetAddress ip = InetAddress.getByAddress(a.addr);
+                    if (a.addr.length == 4 && a.bits >= 16 && ip.isSiteLocalAddress()) return ip.getHostAddress();
+                } catch (IOException ignored) {}
+        return null;
+    }
+
+    /** The phone is on Wi‑Fi or a cable. */
+    static boolean here() { return !nets(false).isEmpty(); }
+
+    /** The address is in the network the phone is on. A name is looked up: off the main thread. */
+    static boolean near(String host) {
+        try { return of(InetAddress.getByName(host).getAddress()) != null; } catch (Exception e) { return false; }
+    }
+
+    /** The VPN didn't let the last connection go past it to the home network. The TV may still
+     *  answer (many VPNs leave the home network alone): say it only when it doesn't. */
+    static boolean blocked() { return blocked && !nets(true).isEmpty(); }
+
+    /** Tailscale is the VPN that is on: only its own network has a 100.64/10 address. */
+    static boolean tailscale() {
+        for (Network n : nets(true)) for (LanRule.Net a : addresses(n)) if (LanRule.tailnet(a.addr)) return true;
+        return false;
+    }
+
+    /** Nothing on the way can answer for this address: a connect alone proves the device is there. */
+    static boolean sure(String host) {
+        try {
+            Network n = of(InetAddress.getByName(host).getAddress());
+            return n != null && free(n);
+        } catch (Exception e) { return false; }
+    }
+
+    // ------------------------------------------------------------ the way there
+
+    private static Network of(byte[] ip) {
+        List<LanRule.Net> vpn = vpnRoutes();
+        for (Network n : nets(false)) if (LanRule.own(ip, addresses(n), vpn)) return n;
+        return null;
+    }
+
+    /** The VPN lets the app use this network, or there is no VPN. Sends nothing. */
+    private static boolean free(Network n) {
+        if (nets(true).isEmpty()) return true;
+        try (DatagramSocket s = new DatagramSocket()) {
+            n.bindSocket(s);
+            blocked = false;
+            return true;
+        } catch (IOException e) {
+            if (e.getCause() instanceof ErrnoException && ((ErrnoException) e.getCause()).errno == OsConstants.EPERM) {
+                if (!blocked) Diag.log("lan", "the VPN lets nothing past it");
+                blocked = true;
+            }
+            return false;
+        }
+    }
+
+    /** The network to use for this address; null: the ordinary route. `host` null: the home network itself. */
+    private static Network way(String host) throws IOException {
+        Network n = null;
+        if (host != null) n = of(InetAddress.getByName(host).getAddress());
+        else for (Network x : nets(false)) if (n == null) n = x;
+        return n != null && free(n) ? n : null;
+    }
+
+    /** A socket for this TV, not connected yet. */
+    static Socket socket(String host) throws IOException {
+        Network n = way(host);
+        if (n != null) {
+            Socket s = new Socket();
+            try { n.bindSocket(s); return s; } catch (IOException gone) { s.close(); }       // the network has just gone
+        }
+        return new Socket();
+    }
+
+    /** The same for UDP; null: for the whole home network (a search). */
+    static DatagramSocket udp(String host) throws IOException {
+        Network n = way(host);
+        if (n != null) {
+            DatagramSocket s = new DatagramSocket();
+            try { n.bindSocket(s); return s; } catch (IOException gone) { s.close(); }
+        }
+        return new DatagramSocket();
+    }
+
+    /** An HTTP request to a TV: never through the proxy set for the internet. */
+    static HttpURLConnection open(URL u) throws IOException {
+        Network n = way(u.getHost());
+        return (HttpURLConnection) (n == null ? u.openConnection(Proxy.NO_PROXY) : n.openConnection(u, Proxy.NO_PROXY));
+    }
+}

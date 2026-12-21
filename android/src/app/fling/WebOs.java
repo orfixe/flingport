@@ -5,7 +5,6 @@ package app.fling;
 
 import android.content.Context;
 import android.content.SharedPreferences;
-import android.net.wifi.WifiManager;
 import android.os.SystemClock;
 
 import org.json.JSONArray;
@@ -24,7 +23,6 @@ import java.net.SocketTimeoutException;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -196,7 +194,7 @@ final class WebOs implements TvLink {
             return false;
         });
         if (!any || clientKey(h) != null && Tls.pinned(h, TLS_PORT)) return;
-        String[] found = ssdp(h, 1200).get(h);
+        String[] found = ssdp(h, 1200);
         JSONObject i = found == null ? null : describe(h, found);
         if (i != null) remember(i);
     }
@@ -205,41 +203,31 @@ final class WebOs implements TvLink {
 
     // ------------------------------------------------------------ finding TVs
 
-    /** SSDP: who answers as a webOS TV or a media renderer, and where its description is.
-     *  host → {LOCATION, "1" when the answer itself says webOS}. `only`: ask this address alone. */
-    private Map<String, String[]> ssdp(String only, int waitMs) {
-        Map<String, String[]> out = new LinkedHashMap<>();
-        WifiManager.MulticastLock lock = null;
-        try {
-            WifiManager wifi = (WifiManager) ctx.getSystemService(Context.WIFI_SERVICE);
-            lock = wifi.createMulticastLock("fling-ssdp-lg");
-            lock.setReferenceCounted(false);
-            lock.acquire();
-            try (DatagramSocket s = new DatagramSocket()) {
-                s.setSoTimeout(400);
-                InetAddress to = InetAddress.getByName(only == null ? "239.255.255.250" : only);
-                for (String st : new String[]{WebOsProto.ST_WEBOS, WebOsProto.ST_RENDERER}) {
-                    byte[] m = WebOsProto.search(st).getBytes(StandardCharsets.US_ASCII);
-                    for (int k = 0; k < 2; k++) s.send(new DatagramPacket(m, m.length, to, 1900));
-                }
-                long end = System.currentTimeMillis() + waitMs;
-                byte[] buf = new byte[4096];
-                while (System.currentTimeMillis() < end && out.size() < 64 && (only == null || out.isEmpty() || out.get(only)[1].isEmpty())) {
-                    DatagramPacket p = new DatagramPacket(buf, buf.length);
-                    try { s.receive(p); } catch (SocketTimeoutException t) { continue; }
-                    String text = new String(p.getData(), 0, p.getLength(), StandardCharsets.UTF_8);
-                    String loc = WebOsProto.header(text, "LOCATION");
-                    if (loc == null) continue;
-                    String h = only != null ? only : p.getAddress().getHostAddress();
-                    boolean says = WebOsProto.saysWebOs(text);
-                    String[] had = out.get(h);
-                    if (had == null || (says && had[1].isEmpty())) out.put(h, new String[]{loc, says ? "1" : ""});
-                }
+    /** What an SSDP answer says: {LOCATION, "1" when it names webOS itself}; null without a LOCATION. */
+    private static String[] found(String reply) {
+        String loc = WebOsProto.header(reply, "LOCATION");
+        return loc == null ? null : new String[]{loc, WebOsProto.saysWebOs(reply) ? "1" : ""};
+    }
+
+    /** Asks this address alone over SSDP; null: no answer. */
+    private static String[] ssdp(String h, int waitMs) {
+        String[] out = null;
+        try (DatagramSocket s = Lan.udp(h)) {
+            s.setSoTimeout(400);
+            InetAddress to = InetAddress.getByName(h);
+            for (String st : new String[]{WebOsProto.ST_WEBOS, WebOsProto.ST_RENDERER}) {
+                byte[] m = WebOsProto.search(st).getBytes(StandardCharsets.US_ASCII);
+                for (int k = 0; k < 2; k++) s.send(new DatagramPacket(m, m.length, to, 1900));
             }
-        } catch (Exception ignored) {
-        } finally {
-            if (lock != null) try { lock.release(); } catch (Exception ignored) {}
-        }
+            long end = System.currentTimeMillis() + waitMs;
+            byte[] buf = new byte[4096];
+            while (System.currentTimeMillis() < end && (out == null || out[1].isEmpty())) {
+                DatagramPacket p = new DatagramPacket(buf, buf.length);
+                try { s.receive(p); } catch (SocketTimeoutException t) { continue; }
+                String[] f = found(new String(p.getData(), 0, p.getLength(), StandardCharsets.UTF_8));
+                if (f != null && (out == null || !f[1].isEmpty())) out = f;
+            }
+        } catch (Exception ignored) {}
         return out;
     }
 
@@ -248,7 +236,7 @@ final class WebOs implements TvLink {
         try {
             URL u = new URL(found[0]);
             if (!"http".equals(u.getProtocol())) return null;
-            HttpURLConnection c = (HttpURLConnection) new URL("http", h, u.getPort() < 0 ? 80 : u.getPort(), u.getFile()).openConnection();
+            HttpURLConnection c = Lan.open(new URL("http", h, u.getPort() < 0 ? 80 : u.getPort(), u.getFile()));
             c.setConnectTimeout(2500);
             c.setReadTimeout(2500);
             c.setInstanceFollowRedirects(false);
@@ -263,19 +251,16 @@ final class WebOs implements TvLink {
         }
     }
 
-    @Override public void discover(Runnable changed) {
-        bgPool.execute(() -> {
-            boolean any = false;
-            for (Map.Entry<String, String[]> e : ssdp(null, 3000).entrySet()) {
-                JSONObject i = describe(e.getKey(), e.getValue());
-                if (i == null) continue;
-                boolean fresh = !handles(e.getKey());
-                remember(i);
-                if (fresh) claim.accept(e.getKey());
-                any = true;
-            }
-            if (any && changed != null) changed.run();
-        });
+    @Override public String[] targets() { return new String[]{WebOsProto.ST_WEBOS, WebOsProto.ST_RENDERER}; }
+
+    @Override public boolean answered(String h, String reply) {
+        String[] f = found(reply);
+        JSONObject i = f == null ? null : describe(h, f);
+        if (i == null) return false;
+        boolean fresh = !handles(h);
+        remember(i);
+        if (fresh) claim.accept(h);
+        return true;
     }
 
     @Override public long pingMs(String h, int timeoutMs) {
@@ -283,20 +268,18 @@ final class WebOs implements TvLink {
         return ms >= 0 ? ms : Tailnet.connectMs(h, PORT, timeoutMs);
     }
 
-    /** A TV added by IP: if it answers as a webOS TV, remember it. Off the main thread. */
-    @Override public boolean probe(String h) {
-        if (pingMs(h, 1500) < 0) return false;
-        String[] found = ssdp(h, 1200).get(h);
+    @Override public Runnable probe(String h) {
+        if (pingMs(h, 1000) < 0) return null;
+        String[] found = ssdp(h, 1200);
         JSONObject i = found == null ? null : describe(h, found);
         try {
             if (i == null) {
-                if (!speaksSsap(h)) return false;
+                if (!speaksSsap(h)) return null;
                 i = new JSONObject().put("host", h);
             }
-        } catch (Exception e) { return false; }
-        remember(i);
-        claim.accept(h);
-        return true;
+        } catch (Exception e) { return null; }
+        final JSONObject tv = i;
+        return () -> { remember(tv); claim.accept(h); };
     }
 
     /** The TV's certificate is not the one seen before: no falling back to the open port. */
@@ -317,7 +300,7 @@ final class WebOs implements TvLink {
     }
 
     private static Socket plain(String h, int port, int timeoutMs) throws IOException {
-        Socket s = new Socket();
+        Socket s = Lan.socket(h);
         try {
             s.connect(new InetSocketAddress(h, port), timeoutMs);
             s.setTcpNoDelay(true);
@@ -665,7 +648,7 @@ final class WebOs implements TvLink {
         }
         if (packets.isEmpty()) return false;
         bgPool.execute(() -> {
-            try (DatagramSocket s = new DatagramSocket()) {
+            try (DatagramSocket s = Lan.udp(h)) {
                 s.setBroadcast(true);
                 List<String> targets = new ArrayList<>();
                 targets.add("255.255.255.255");
