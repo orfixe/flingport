@@ -96,8 +96,7 @@ final class Licences {
     private static ScrollView scroll(Activity a, android.view.View content) {
         ScrollView sv = new ScrollView(a) {
             @Override protected void onMeasure(int w, int h) {
-                int max = (int) (getResources().getDisplayMetrics().heightPixels * 0.6f);
-                super.onMeasure(w, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST));
+                super.onMeasure(w, Ui.listHeight(this, 0.6f, h));
             }
         };
         sv.addView(content);

@@ -410,7 +410,7 @@ public class SettingsActivity extends Activity {
     private View scrolled(View v) {
         ScrollView sv = new ScrollView(this) {
             @Override protected void onMeasure(int w, int hs) {
-                super.onMeasure(w, MeasureSpec.makeMeasureSpec((int) (getResources().getDisplayMetrics().heightPixels * 0.6f), MeasureSpec.AT_MOST));
+                super.onMeasure(w, Ui.listHeight(this, 0.6f, hs));
             }
         };
         sv.addView(v);

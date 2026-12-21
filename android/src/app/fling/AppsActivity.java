@@ -807,8 +807,7 @@ public class AppsActivity extends Activity {
         }
         ScrollView sc = new ScrollView(this) {
             @Override protected void onMeasure(int w, int hh) {
-                int max = (int) (getResources().getDisplayMetrics().heightPixels * 0.55f);
-                super.onMeasure(w, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST));
+                super.onMeasure(w, Ui.listHeight(this, 0.55f, hh));
             }
         };
         sc.addView(col);

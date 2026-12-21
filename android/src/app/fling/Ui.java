@@ -898,6 +898,57 @@ final class Ui {
         return ask(a, title, message, extra, labels, actions, false);
     }
 
+    /** The height for a dialog's list: a part of the screen, and never more than the dialog has left for it. */
+    static int listHeight(View v, float share, int given) {
+        int max = (int) (v.getResources().getDisplayMetrics().heightPixels * share);
+        if (View.MeasureSpec.getMode(given) != View.MeasureSpec.UNSPECIFIED) max = Math.min(max, View.MeasureSpec.getSize(given));
+        return View.MeasureSpec.makeMeasureSpec(max, View.MeasureSpec.AT_MOST);
+    }
+
+    /** A dialog's card: words that scroll when the window is too low for them (large font, many rows, the
+     *  keyboard), and the buttons under them, always there. So many buttons that no words would be left:
+     *  the buttons scroll with the words. */
+    private final class Sheet extends LinearLayout {
+        private final LinearLayout words, keys;
+        private final android.widget.ScrollView scroll;               // null: `list` scrolls by itself
+
+        Sheet(LinearLayout words, View list, LinearLayout keys) {
+            super(ctx);
+            this.words = words; this.keys = keys;
+            setOrientation(VERTICAL);
+            LayoutParams p = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, 1f);   // the one that gives way
+            if (list == null) {
+                scroll = new android.widget.ScrollView(ctx);
+                scroll.addView(words, new FrameLayout.LayoutParams(-1, -2));
+                addView(scroll, p);
+            } else {
+                scroll = null;
+                p.topMargin = dp(16);
+                addView(words, lp(-1, -2));
+                addView(list, p);
+            }
+            addView(keys, lp(-1, -2));
+        }
+
+        @Override protected void onMeasure(int w, int h) {
+            if (scroll != null && MeasureSpec.getMode(h) != MeasureSpec.UNSPECIFIED) {
+                int line = MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(w) - getPaddingLeft() - getPaddingRight(), MeasureSpec.EXACTLY);
+                int any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+                boolean under = keys.getParent() == this;
+                keys.measure(line, any);
+                words.measure(line, any);
+                int text = words.getMeasuredHeight() - (under ? 0 : keys.getMeasuredHeight());
+                int left = MeasureSpec.getSize(h) - getPaddingTop() - getPaddingBottom() - keys.getMeasuredHeight();
+                boolean fits = left >= Math.min(text, dp(160));
+                if (fits != under) {
+                    ((ViewGroup) keys.getParent()).removeView(keys);
+                    (fits ? this : words).addView(keys, lp(-1, -2));
+                }
+            }
+            super.onMeasure(w, h);
+        }
+    }
+
     /** The first button deletes, resets or turns something off: red, and not drawn as the main one. */
     Dialog askRisky(Activity a, String title, String message, View extra, String[] labels, Runnable[] actions) {
         return ask(a, title, message, extra, labels, actions, true);
@@ -906,18 +957,20 @@ final class Ui {
     private Dialog ask(Activity a, String title, String message, View extra, String[] labels, Runnable[] actions, boolean risky) {
         Dialog d = new Dialog(a);
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        LinearLayout box = col();
+        LinearLayout words = col(), keys = col();
+        boolean own = extra instanceof android.widget.ScrollView;        // a long list scrolls by itself, under the title
+        Sheet box = new Sheet(words, own ? extra : null, keys);
         GradientDrawable bg = round(card, 28);
         if (card == page) bg.setStroke(Math.max(1, dp(1)), fgA(0.16f));   // AMOLED: black on black needs an edge
         box.setBackground(bg);
         box.setPadding(dp(24), dp(24), dp(24), dp(16));
-        box.addView(text(title, 20, fg, true));
+        words.addView(text(title, 20, fg, true));
         if (message != null && !message.isEmpty()) {
             TextView m = text(message, 15, fgA(0.72f), false);
             m.setLineSpacing(dp(3), 1f);
-            box.addView(m, margins(lp(-1, -2), 0, 12, 0, 0));
+            words.addView(m, margins(lp(-1, -2), 0, 12, 0, 0));
         }
-        if (extra != null) box.addView(extra, margins(lp(-1, -2), 0, 16, 0, 0));
+        if (extra != null && !own) words.addView(extra, margins(lp(-1, -2), 0, 16, 0, 0));
         for (int i = 0; i < labels.length; i++) {
             final Runnable act = actions[i];
             boolean main = i == 0, warn = main && risky;
@@ -927,7 +980,7 @@ final class Ui {
             b.setPadding(dp(16), dp(12), dp(16), dp(12));
             b.setBackground(rippleRound(main && !warn ? accA(dark ? 0.22f : 0.14f) : tonal, 14));
             b.setOnClickListener(v -> { d.dismiss(); if (act != null) act.run(); });
-            box.addView(b, margins(lp(-1, -2), 0, main ? 20 : 8, 0, 0));
+            keys.addView(b, margins(lp(-1, -2), 0, main ? 20 : 8, 0, 0));
         }
         d.setContentView(box);
         Window w = d.getWindow();
