@@ -15,7 +15,7 @@
     <key>CFBundleLocalizations</key><array><string>en</string><string>ru</string></array>
     <key>CFBundleSupportedPlatforms</key><array><string>MacOSX</string></array>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
-    <!-- FlingportDot.ttf: the blinking dot (macos/tools/make_dot_font.py) -->
+    <!-- the blinking dot and the gliding names (macos/tools/make_widget_fonts.py) -->
     <key>ATSApplicationFontsPath</key><string>.</string>
     <key>NSExtension</key>
     <dict><key>NSExtensionPointIdentifier</key><string>com.apple.widgetkit-extension</string></dict>

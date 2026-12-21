@@ -80,30 +80,6 @@ struct DeskRemoteTests {
         #expect(tv(volume: 35, muted: true).level == "Muted")
     }
 
-    @Test func aLongNameGoesToItsEndAndBack() {
-        #expect(DeskRemote.slideSteps(0) == 0 && DeskRemote.slide(0, step: 3) == 0)
-        for over in [1.0, 56, 57, 300] {
-            let n = DeskRemote.slideSteps(over), way = (0...n).map { DeskRemote.slide(over, step: $0) }
-            #expect(way.first == 0 && way.last == 0 && way.max() == over)
-            #expect(way.filter { $0 == over }.count >= 2, "its end stands still long enough to be read")
-            #expect(zip(way, way.dropFirst()).allSatisfy { abs($0 - $1) <= DeskRemote.slideBy })
-        }
-    }
-
-    @Test func itGoesOnUntilTheNextLook() {
-        for over in [40.0, 130, 900] {
-            let n = DeskRemote.slideSteps(over), whole = DeskRemote.lookAgain
-            let ticks = DeskRemote.slideTicks(n, for: whole)
-            #expect(ticks == ticks.sorted() && ticks.count <= DeskRemote.slideMost && ticks.count >= n)
-            #expect(ticks.first == DeskRemote.slideRest)
-            let steps = ticks.map { DeskRemote.slideStep(n, at: $0, for: whole) }
-            #expect(Array(steps.prefix(n)) == Array(1..<n) + [0], "every round goes there and back, then rests")
-            #expect(DeskRemote.slideStep(n, at: 0, for: whole) == 0)
-        }
-        #expect(DeskRemote.slideTicks(DeskRemote.slideSteps(130), for: 600).last! > 500, "not twice and then never again")
-        #expect(DeskRemote.slideTicks(0, for: 600).isEmpty && DeskRemote.slideStep(0, at: 9, for: 600) == 0)
-    }
-
     @Test func timeThatGoesByIsNoNews() {
         let old = DeskRemote(tv: "TV", seenAgo: 1, on: true, playing: true, position: 100, length: 600)
         func now(_ at: Double?, playing: Bool = true) -> DeskRemote {
