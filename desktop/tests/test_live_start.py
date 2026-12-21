@@ -201,7 +201,7 @@ def start(lang: str, home: str) -> dict:
         return [w.retry.isVisible(), w.msg.isVisible(), w.msg.text().replace("\u00a0", " ")]
 
     # no ADB on the TV: the reason, and another try
-    F._adb_ready_error = lambda ip, what: what + " работает через ADB — включите его: «Подключение…» → ADB."
+    F._adb_ready_error = lambda ip, what: what + " работает через ADB: «Подключение…» → шаг 3."
     st, w = live()
     run_jobs()
     got["no adb"] = told(w)
@@ -303,7 +303,7 @@ class LiveStart(unittest.TestCase):
             "gave up": [True, True, gave_up]})
 
     def test_russian(self):
-        self.check("ru", "Экран работает через ADB — включите его: «Подключение…» → ADB.", "Экран ТВ не появился.",
+        self.check("ru", "Экран работает через ADB: «Подключение…» → шаг 3.", "Экран ТВ не появился.",
                    "Экран ТВ не открылся: E2", "Экран ТВ закрылся: E42",
                    "ТВ пока не передаёт картинку. Если он спит, включите его.")
 
