@@ -50,6 +50,40 @@ class QuarterMath(unittest.TestCase):
         self.assertEqual(set(seen), {"up", "down", "left", "right"})
         self.assertTrue(all(len(v) == 90 for v in seen.values()), {k: len(v) for k, v in seen.items()})
 
+    def test_rim_follows_the_shape(self):
+        r = F.rim_radius
+        self.assertAlmostEqual(r("round", 37, 70), 70)
+        self.assertAlmostEqual(r("square", 0, 70), 70)
+        self.assertAlmostEqual(r("squircle", 90, 70), 70)
+        self.assertAlmostEqual(r("squircle", 45, 70), 70 / 0.5 ** 0.25, places=4)
+        k, rad = 70 * 0.72, 70 * 0.28                 # the square's rounded corner
+        self.assertAlmostEqual(r("square", 45, 70), math.hypot(k, k) + rad, places=4)
+        self.assertAlmostEqual(r("square", 20, 70), 70 / math.cos(math.radians(20)), places=4)
+
+    def test_a_sector_runs_along_both_edges(self):
+        for shape in ("round", "squircle", "square"):
+            for ang in (-90, 0, 90, 180):
+                steps = F.ring_sector(shape, ang, 70, 22, 2.5, corner=3)
+                lines = [s for s in steps if s[0] == "L"]
+                self.assertGreater(len(lines), 60)
+                outer = inner = 0
+                for _, x, y in lines:
+                    a = math.degrees(math.atan2(y, x))
+                    d = math.hypot(x, y)
+                    off = (a - ang + 180) % 360 - 180
+                    self.assertLessEqual(abs(off), 45 - 2.5 + 1e-6, (shape, ang, a))
+                    if abs(abs(off) - (45 - 2.5)) < 1e-6:
+                        continue                                  # on a side: from one edge to the other
+                    if abs(d - (F.rim_radius(shape, a, 70) - 2.5)) < 1e-6:
+                        outer += 1
+                    elif abs(d - (F.rim_radius(shape, a, 22) + 2.5)) < 1e-6:
+                        inner += 1
+                    else:
+                        self.fail((shape, ang, x, y))
+                self.assertGreater(outer, 30)
+                self.assertGreater(inner, 30)
+                self.assertEqual(sum(1 for s in steps if s[0] == "Q"), 4)     # four rounded corners
+
 
 class RingTest(M.Base):
     def setUp(self):
@@ -167,6 +201,13 @@ class RingTest(M.Base):
         self.assertTrue(q.contains(inside))
         self.assertFalse(q.contains(diag))
         self.assertFalse(q.contains(QPointF(c, c)))           # OK is not in it
+        self.assertTrue(q.contains(QPointF(c, 3.5)))           # its outer edge is the rim, 2.5 px in
+        self.assertFalse(q.contains(QPointF(c, 1.5)))
+        ok = self.ring._ok_r
+        self.assertTrue(q.contains(QPointF(c, c - ok - 4)))   # and it hugs OK
+        self.assertFalse(q.contains(QPointF(c, c - ok - 1)))
+        t = math.radians(-90 + 40)                            # near its end, still out to the rim
+        self.assertTrue(q.contains(QPointF(c + (c - 4) * math.cos(t), c + (c - 4) * math.sin(t))))
 
     def test_every_look_shape_scale_and_state_draws(self):
         for motion in ("on", "off"):

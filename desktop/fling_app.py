@@ -6700,6 +6700,50 @@ def ring_quarter(dx: float, dy: float, inner: float, outer: float | None = None)
     return "down" if dy > 0 else "up"
 
 
+def rim_radius(shape: str, deg: float, half: float) -> float:
+    """How far from the centre the edge of a key `half` px each way in `shape` (key_path's: a circle,
+    the |x|^4 + |y|^4 squircle, a square with corners rounded 0.14 of its size) is at `deg` degrees."""
+    t = math.radians(deg)
+    c, s_ = abs(math.cos(t)), abs(math.sin(t))
+    if shape == "squircle":
+        return half / (c ** 4 + s_ ** 4) ** 0.25
+    if shape != "square":
+        return half
+    rad = 0.28 * half                       # key_radius(2 * half) for a square key
+    rho = half / max(c, s_)                 # on the flat side
+    k = half - rad                          # the corner's circle: centre (k, k), radius rad
+    if rho * c > k and rho * s_ > k:        # past where the corner starts to round: on its arc
+        b = c * k + s_ * k
+        rho = b + math.sqrt(max(0.0, b * b - 2 * k * k + rad * rad))
+    return rho
+
+
+def ring_sector(shape: str, angle: float, half: float, ok_half: float, gap: float,
+                gap_deg: float = 2.5, corner: float = 3.0, n: int = 40) -> list:
+    """One quarter of the d-pad ring as path steps from the centre: ("M"|"L", x, y) and ("Q", cx, cy,
+    x, y). Outside it runs along the ring's own edge `gap` px in, inside around OK's edge `gap` px
+    out (both in `shape`), its sides are radial `gap_deg` degrees off the quarter's ends, and its
+    four corners are rounded by `corner` px."""
+    a0, a1 = angle - 45 + gap_deg, angle + 45 - gap_deg
+    out = lambda a: rim_radius(shape, a, half) - gap
+    inn = lambda a: rim_radius(shape, a, ok_half) + gap
+    pt = lambda a, r: (r * math.cos(math.radians(a)), r * math.sin(math.radians(a)))
+    rc = max(0.0, min(corner, (out(a0) - inn(a0)) / 3))
+    do = math.degrees(rc / out(a0))         # the corner's length along the outer edge, in degrees
+    di = math.degrees(rc / inn(a0))
+    steps = [("M", *pt(a0, out(a0) - rc)), ("Q", *pt(a0, out(a0)), *pt(a0 + do, out(a0 + do)))]
+    for i in range(1, n):
+        a = a0 + do + (a1 - a0 - 2 * do) * i / n
+        steps.append(("L", *pt(a, out(a))))
+    steps += [("L", *pt(a1 - do, out(a1 - do))), ("Q", *pt(a1, out(a1)), *pt(a1, out(a1) - rc)),
+              ("L", *pt(a1, inn(a1) + rc)), ("Q", *pt(a1, inn(a1)), *pt(a1 - di, inn(a1 - di)))]
+    for i in range(1, n):
+        a = a1 - di - (a1 - a0 - 2 * di) * i / n
+        steps.append(("L", *pt(a, inn(a))))
+    steps += [("L", *pt(a0 + di, inn(a0 + di))), ("Q", *pt(a0, inn(a0)), *pt(a0, inn(a0) + rc))]
+    return steps
+
+
 class DPadRing(QWidget):
     """Round pad like a physical remote: one ring around OK, the arrows chevrons on it. Anywhere
     in a quarter of the ring is that arrow; the quarter under the mouse lights up, the one held
@@ -6825,25 +6869,22 @@ class DPadRing(QWidget):
         super().hideEvent(e)
 
     def quarter_path(self, name: str) -> QPainterPath:
-        """The quarter around the arrow's angle, from just outside OK to just inside the rim, in
-        the ring's shape, with GAP degrees left on each side."""
+        """The quarter around the arrow's angle: a sector of the ring from just outside OK to just
+        inside the rim, both edges following the keys' shape, GAP degrees left on each side."""
         k = self._k
-        r = QRectF(self.rect())
-        c = r.center()
-        inner = self._ok_r + 4 * k
-        outer = r.width()                       # far past the rim: the ring's shape cuts it
-        a0, a1 = self.ANGLE[name] - 45 + self.GAP, self.ANGLE[name] + 45 - self.GAP
-        n = 24
-        pts = []
-        for rad, rng in ((outer, range(n + 1)), (inner, range(n, -1, -1))):
-            for i in rng:
-                t = math.radians(a0 + (a1 - a0) * i / n)
-                pts.append(QPointF(c.x() + rad * math.cos(t), c.y() + rad * math.sin(t)))
-        wedge = QPainterPath()
-        wedge.addPolygon(QPolygonF(pts))
-        wedge.closeSubpath()
-        pad = 3 * k
-        return wedge.intersected(key_path(r.adjusted(pad, pad, -pad, -pad)))
+        c = QRectF(self.rect()).center()
+        path = QPainterPath()
+        for st in ring_sector(T.key_shape, self.ANGLE[name], self.width() / 2, self._ok_r,
+                              2.5 * k, self.GAP, 3 * k):
+            pts = [QPointF(c.x() + st[i], c.y() + st[i + 1]) for i in range(1, len(st), 2)]
+            if st[0] == "M":
+                path.moveTo(pts[0])
+            elif st[0] == "L":
+                path.lineTo(pts[0])
+            else:
+                path.quadTo(pts[0], pts[1])
+        path.closeSubpath()
+        return path
 
     def _body(self, p, r):
         """The ring in the keys' look: tonal / filled a soft disc, soft raised, glass see-through,

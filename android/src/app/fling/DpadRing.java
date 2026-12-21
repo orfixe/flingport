@@ -7,7 +7,6 @@ import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Path;
-import android.graphics.RectF;
 import android.view.Gravity;
 import android.view.InputDevice;
 import android.view.MotionEvent;
@@ -31,7 +30,7 @@ final class DpadRing extends FrameLayout {
     private final Ui.Glyph[] glyphs = new Ui.Glyph[4];
     private final int[] glyphInk = new int[4];
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
-    private final Path body = new Path(), wedge = new Path(), quarter = new Path();
+    private final Path quarter = new Path();
     private float okR;
     private int target = -1, hover = -1;
 
@@ -156,19 +155,12 @@ final class DpadRing extends FrameLayout {
     @Override protected void onDraw(Canvas c) {
         super.onDraw(c);
         float w = getWidth(), h = getHeight(), cx = w / 2f, cy = h / 2f;
-        float pad = ui.dp(3 * kf), inner = okR + ui.dp(4 * kf), outer = Math.max(w, h);
-        Ui.KeyFace.outline(body, ui.keyShape, new RectF(pad, pad, w - pad, h - pad));
+        float gap = ui.dp(2.5f * kf);
         boolean motion = Motion.on(getContext());
         for (int q = 0; q < 4; q++) {
             int f = quarterFill(q);
             if ((f >>> 24) > 0) {
-                float a0 = DpadQuarter.ANGLE[q] - 45 + DpadQuarter.GAP, sweep = 90 - 2 * DpadQuarter.GAP;
-                wedge.reset();
-                wedge.arcTo(new RectF(cx - outer, cy - outer, cx + outer, cy + outer), a0, sweep, true);
-                wedge.arcTo(new RectF(cx - inner, cy - inner, cx + inner, cy + inner), a0 + sweep, -sweep);
-                wedge.close();
-                quarter.set(wedge);
-                quarter.op(body, Path.Op.INTERSECT);
+                sector(quarter, q, cx, cy, Math.min(w, h) / 2f, gap, ui.dp(3 * kf));
                 fill.setColor(f);
                 c.drawPath(quarter, fill);
             }
@@ -185,6 +177,47 @@ final class DpadRing extends FrameLayout {
             glyphs[q].setBounds(Math.round(gx - g / 2), Math.round(gy - g / 2), Math.round(gx + g / 2), Math.round(gy + g / 2));
             glyphs[q].draw(c);
         }
+    }
+
+    /** Quarter `q` as a sector of the ring: out along the rim `gap` in, in around OK `gap` out
+     *  (both in the keys' shape), radial sides GAP degrees off the quarter's ends, corners rounded
+     *  by `corner` — the desktop's ring_sector. */
+    private void sector(Path p, int q, float cx, float cy, float half, float gap, float corner) {
+        String sh = ui.keyShape;
+        float a0 = DpadQuarter.ANGLE[q] - 45 + DpadQuarter.GAP, a1 = DpadQuarter.ANGLE[q] + 45 - DpadQuarter.GAP;
+        float o0 = DpadQuarter.rim(sh, a0, half) - gap, i0 = DpadQuarter.rim(sh, a0, okR) + gap;
+        float o1 = DpadQuarter.rim(sh, a1, half) - gap, i1 = DpadQuarter.rim(sh, a1, okR) + gap;
+        float rc = Math.max(0, Math.min(corner, (o0 - i0) / 3));
+        float dOut = (float) Math.toDegrees(rc / o0), dIn = (float) Math.toDegrees(rc / i0);
+        int n = 40;
+        p.reset();
+        moveTo(p, cx, cy, a0, o0 - rc, false);
+        quad(p, cx, cy, a0, o0, a0 + dOut, DpadQuarter.rim(sh, a0 + dOut, half) - gap);
+        for (int i = 1; i <= n; i++) {
+            float a = a0 + dOut + (a1 - a0 - 2 * dOut) * i / n;
+            moveTo(p, cx, cy, a, DpadQuarter.rim(sh, a, half) - gap, true);
+        }
+        quad(p, cx, cy, a1, o1, a1, o1 - rc);
+        moveTo(p, cx, cy, a1, i1 + rc, true);
+        quad(p, cx, cy, a1, i1, a1 - dIn, DpadQuarter.rim(sh, a1 - dIn, okR) + gap);
+        for (int i = 1; i <= n; i++) {
+            float a = a1 - dIn - (a1 - a0 - 2 * dIn) * i / n;
+            moveTo(p, cx, cy, a, DpadQuarter.rim(sh, a, okR) + gap, true);
+        }
+        quad(p, cx, cy, a0, i0, a0, i0 + rc);
+        p.close();
+    }
+
+    private static void moveTo(Path p, float cx, float cy, float deg, float r, boolean line) {
+        double t = Math.toRadians(deg);
+        float x = cx + (float) (r * Math.cos(t)), y = cy + (float) (r * Math.sin(t));
+        if (line) p.lineTo(x, y); else p.moveTo(x, y);
+    }
+
+    private static void quad(Path p, float cx, float cy, float ca, float cr, float ea, float er) {
+        double t = Math.toRadians(ca), u = Math.toRadians(ea);
+        p.quadTo(cx + (float) (cr * Math.cos(t)), cy + (float) (cr * Math.sin(t)),
+                cx + (float) (er * Math.cos(u)), cy + (float) (er * Math.sin(u)));
     }
 
     private static int mix(int a, int b, float t) {
