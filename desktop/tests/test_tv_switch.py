@@ -87,6 +87,9 @@ def spin(cond, timeout=4.0):
 
 class Base(unittest.TestCase):
     def setUp(self):
+        ru = mock.patch.object(A, "LANG", "ru")       # the texts are checked as written, whatever this computer speaks
+        ru.start()
+        self.addCleanup(ru.stop)
         self.data = tempfile.mkdtemp(prefix="fling-test-")
         self.how, self.made = {}, []
         self.catt = []
