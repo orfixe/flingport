@@ -1,6 +1,6 @@
 "use strict";
 /*
- * Flingport's side of a widget page: the native bridge, window.flingport, theme and motion.
+ * FlingPort's side of a widget page: the native bridge, window.flingport, theme and motion.
  * Loaded before the MagicMirror² parts (translator.js, module.js, main.js).
  *
  * Native code injects  __flingportCall(method, jsonArgs) -> Promise<json>  before the page's scripts run,
@@ -130,7 +130,7 @@ globalThis.MMSocket = function MMSocket (moduleName) {
 	this.sendNotification = (notification) => {
 		if (told.has(notification)) return;
 		told.add(notification);
-		console.warn(`[flingport] ${moduleName}: "${notification}" is for the module's server part (node_helper.js), which Flingport does not run`);
+		console.warn(`[flingport] ${moduleName}: "${notification}" is for the module's server part (node_helper.js), which FlingPort does not run`);
 	};
 };
 
