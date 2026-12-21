@@ -423,16 +423,20 @@ def cast_asks_direct() -> None:
     import urllib.error
     import urllib.request
     from pychromecast import dial
-    if getattr(dial, "_urlopen", None) is None or getattr(dial, "_fling_direct", False):
+    host = getattr(dial, "_url_host_header", None)
+    if getattr(dial, "_urlopen", None) is None or host is None or getattr(dial, "_fling_direct", False):
         return
 
-    def direct(url, timeout, context=None):
+    def direct(url, timeout, context=None):               # the library's own headers and its second try
+        def ask(name):
+            return SV.NT.lan_open(urllib.request.Request(
+                url, headers={"content-type": "application/json", "host": name}), timeout)
         try:
-            return SV.NT.lan_open(url, timeout)
+            return ask(host(url))
         except urllib.error.HTTPError as e:
             if e.code != 403:
                 raise
-            return SV.NT.lan_open(urllib.request.Request(url, headers={"Host": ""}), timeout)   # as the library does
+            return ask("")
     dial._urlopen, dial._fling_direct = direct, True
 
 

@@ -5,8 +5,10 @@ Run: python -m unittest discover -s desktop/tests"""
 import ipaddress
 import os
 import sys
+import threading
 import types
 import unittest
+from http.server import BaseHTTPRequestHandler, HTTPServer
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -233,28 +235,36 @@ class CastAsksDirect(unittest.TestCase):
             from pychromecast import dial
         except ImportError:
             self.skipTest("no pychromecast")
-        asked = []
+        hosts = []
 
-        class Answer:
-            def __enter__(self):
-                return self
+        class Tv(BaseHTTPRequestHandler):
+            def do_GET(self):
+                hosts.append(self.headers.get("Host"))
+                body = b'{"name": "TV", "device_info": {"ssdp_udn": "00000000-0000-0000-0000-000000000001"}}'
+                self.send_response(403 if self.headers.get("Host") else 200)       # refuses a name, as some do
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
 
-            def __exit__(self, *_a):
+            def log_message(self, *_a):
                 pass
-
-            def read(self):
-                return b'{"name": "TV", "device_info": {"ssdp_udn": "00000000-0000-0000-0000-000000000001"}}'
-
-        def lan(req, timeout):
-            asked.append(getattr(req, "full_url", req))
-            return Answer()
-        with mock.patch.object(dial, "_urlopen", dial._urlopen), mock.patch.object(dial, "_fling_direct", False, create=True), \
-                mock.patch.object(NT, "lan_open", lan), \
-                mock.patch("urllib.request.urlopen", lambda *a, **k: self.fail("by the system's way")):
+        srv = HTTPServer(("127.0.0.1", 0), Tv)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        dead = "http://127.0.0.1:9"                                      # the system's proxy: nobody there
+        base = "http://{}:%d" % srv.server_port
+        with mock.patch.object(dial, "_urlopen", dial._urlopen), \
+                mock.patch.object(dial, "_fling_direct", False, create=True), \
+                mock.patch.object(dial, "FORMAT_BASE_URL_HTTP", base), \
+                mock.patch.object(dial, "FORMAT_BASE_URL_HTTPS", base), \
+                mock.patch.dict(os.environ, {"http_proxy": dead, "https_proxy": dead, "no_proxy": ""}):
+            self.assertIsNone(dial.get_device_info("127.0.0.1", timeout=2))          # the library's own way
+            self.assertEqual(hosts, [])
             A.cast_asks_direct()
-            got = dial.get_device_info("192.0.2.10", timeout=1)
+            got = dial.get_device_info("127.0.0.1", timeout=2)
         self.assertEqual(got.friendly_name, "TV")
-        self.assertTrue(asked[0].startswith("https://192.0.2.10:8443/"), asked)
+        self.assertEqual((bool(hosts[0]), hosts[1]), (True, ""))
 
 
 class Relink(HubCase):
