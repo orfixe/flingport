@@ -103,6 +103,15 @@ class LgOff(HubCase):
         self.assertTrue(s.last_error)
 
 
+class Refused(HubCase):
+    def test_a_press_to_a_tv_that_refused_says_so_again(self):
+        for d in (LG, SAMSUNG):
+            s, h, r = self.hub(d, "denied")
+            h.key(19)
+            self.assertIn("не разрешил", s.last_error or "", d["kind"])
+            self.assertEqual((r.connects, h._held), (0, []))
+
+
 class Relink(HubCase):
     """The TV answers, its remote doesn't: link_up(again=True), from every online check."""
     def test_every_kind_that_asks_nothing_comes_back(self):

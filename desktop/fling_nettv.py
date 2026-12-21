@@ -1656,6 +1656,10 @@ PHRASES = [
     ("Логин", "Login"), ("Пароль", "Password"),
     ("Kodi просит пароль веб-сервера", "Kodi asks for its web server password"),
     ("Этот ТВ не меняет громкость по сети", "This TV doesn't change its volume over the network"),
+    ("Roku не принимает команды по сети. На Roku: Settings → System → Advanced system settings → Control by mobile apps: Enabled.",
+     "Roku doesn't take commands over the network. On the Roku: Settings → System → Advanced system settings → Control by mobile apps: Enabled."),
+    ("Этот Panasonic принимает кнопки только после связывания по коду, Flingport этого не умеет.",
+     "This Panasonic takes keys only after pairing with a code, which Flingport can't do."),
 ]
 
 KODI_PORTS = (8080,)
@@ -1985,13 +1989,19 @@ def make_remotes(conf: dict, save) -> dict:
                         self._result.emit(gen, "ready")
                 except Refused as e:
                     print(f"{self.kind}: refused: {e}", flush=True)
-                    self._result.emit(gen, ("say", "ТВ отклонил команду"))
+                    if at is None:                      # the hello itself: it would say "connecting" for ever
+                        self._result.emit(gen, "denied")
+                    self._result.emit(gen, ("say", self._why(e)))
                 except Exception as e:
                     print(f"{self.kind}: no answer: {e!r}", flush=True)
                     tv = self.tv
                     # one request without an answer is not "the TV is off": ask it who it is
                     if at is None or tv is None or gen != self._gen or not self._alive(tv):
                         self._result.emit(gen, "error")
+
+        def _why(self, e) -> str:
+            """What the person reads when the TV said no. On the worker thread."""
+            return "ТВ отклонил команду"
 
         def _alive(self, tv) -> bool:
             try:
@@ -2045,6 +2055,9 @@ def make_remotes(conf: dict, save) -> dict:
                 self.apps = roku_apps(http("GET", f"http://{tv['ip']}:8060/query/apps").decode("utf-8", "replace"))
             except Exception:
                 pass
+
+        def _why(self, e) -> str:                      # "Limited" (Roku OS 14.1+) refuses keys, "Disabled" all
+            return next(s for s, _en in PHRASES if s.startswith("Roku не")) if e.code in (401, 403) else super()._why(e)
 
         def _post(self, path: str, again=False):
             url = self._url(path)
@@ -2110,6 +2123,13 @@ def make_remotes(conf: dict, save) -> dict:
         def _hello(self, tv):
             if not viera_info(http("GET", f"http://{tv['ip']}:55000/nrc/ddd.xml", timeout=2.5).decode("utf-8", "replace")):
                 raise OSError("not a Viera")
+
+        def _why(self, e) -> str:
+            try:                                        # sets from 2019 on name the encrypted way here
+                wants = b"X_GetEncryptSessionId" in http("GET", self._url("/nrc/sdd_0.xml"), timeout=2.5)
+            except Exception:
+                wants = False
+            return next(s for s, _en in PHRASES if s.startswith("Этот Panasonic")) if wants else super()._why(e)
 
         def _call(self, path: str, call: tuple[str, str]):
             http("POST", self._url(path), call[1], 'text/xml; charset="utf-8"', {"SOAPACTION": call[0]})

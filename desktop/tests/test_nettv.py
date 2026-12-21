@@ -997,6 +997,8 @@ class _Roku(BaseHTTPRequestHandler):
 
     def do_GET(self):
         type(self).seen.append(("GET", self.path))
+        if type(self).mode == "disabled":
+            return self._out(403)
         if self.path == "/query/device-info":
             return self._out(200, ROKU_DEVICE_INFO.format(mode=type(self).mode))
         if self.path == "/query/apps":
@@ -1168,6 +1170,9 @@ class _Viera(BaseHTTPRequestHandler):
             return self._out(200, VIERA_DDD)
         if self.path == "/dmr/ddd.xml":
             return self._out(200, VIERA_DMR)
+        if self.path == "/nrc/sdd_0.xml":
+            return self._out(200, "<scpd><actionList><action><name>" + ("X_GetEncryptSessionId" if type(self).encrypted
+                                                                        else "X_SendKey") + "</name></action></actionList></scpd>")
         self._out(404)
 
     def do_POST(self):
@@ -1271,10 +1276,18 @@ class Emulators(_QtCase):
         r.connect_to(NT.identify("127.0.0.1"))
         self.assertTrue(self.pump(lambda: r.state == "ready"), self.states)
         r.key(19)
-        self.assertTrue(self.pump(lambda: self.said == ["ТВ отклонил команду"]), self.said)
+        self.assertTrue(self.pump(lambda: self.said and "Control by mobile apps: Enabled" in self.said[0]), self.said)
         self.assertEqual(r.state, "ready")
         self.assertFalse(NT.volume_backend("roku").key({"ip": "127.0.0.1"}, {}, 24))
         self.assertEqual(self.posts(h), ["/keypress/Up", "/keypress/VolumeUp"])
+
+    def test_roku_that_refuses_the_hello_is_not_connecting_for_ever(self):
+        self.emulate(8060, _Roku, mode="disabled")
+        r = self.remotes["roku"]
+        r.connect_to({"ip": "127.0.0.1", "kind": "roku", "name": "tv"})
+        self.assertTrue(self.pump(lambda: self.said), self.states)
+        self.assertEqual(r.state, "denied")
+        self.assertIn("Control by mobile apps: Enabled", self.said[0])
 
     # ---- Philips
 
@@ -1356,7 +1369,7 @@ class Emulators(_QtCase):
         r.connect_to(NT.identify("127.0.0.1"))
         self.assertTrue(self.pump(lambda: r.state == "ready"), self.states)
         r.key(19)
-        self.assertTrue(self.pump(lambda: self.said == ["ТВ отклонил команду"]), self.said)
+        self.assertTrue(self.pump(lambda: self.said and "по коду" in self.said[0]), self.said)
         b, tv = NT.volume_backend("viera"), {"ip": "127.0.0.1"}
         self.assertTrue(b.key(tv, {}, 24))                               # the key is refused: one step by read + set
         self.assertEqual(h.vol, 21)
