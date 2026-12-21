@@ -140,6 +140,11 @@ class Asking(unittest.TestCase):
         s.tv_volume = {"level": 6, "max": 15, "muted": False}       # below its top: its own, real level
         self.assertFalse(A.volume_asked(s))
 
+    def test_a_tv_driven_directly_shows_its_keys_at_once(self):
+        s, a = self.tva()
+        s.device, s.tv_paired, s.tv_volume, s.status = self.TV, False, None, {}
+        self.assertFalse(A.volume_asked(s))
+
     def test_the_tv_itself_at_full_volume_is_shown_in_the_end(self):
         s, a = self.tva(cec={"192.0.2.10": None})
         self.assertEqual(A.tv_volume_known(s)["level"], 15)

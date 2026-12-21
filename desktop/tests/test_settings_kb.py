@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from types import SimpleNamespace
+from unittest import mock
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 os.environ.setdefault("FLING_NO_GUARD", "1")
@@ -32,6 +33,9 @@ class FakePanel:
         self.calls.append(m)
         self.conf["kb_mode"] = m
         self.conf.pop("kb_capture", None)
+
+    def _switch_kb(self, on):
+        self._set_kb_mode("all" if on else "off")
 
     def _toggle_kb_capture(self):                            # the strip's menu: never from Settings
         raise AssertionError("Settings opened the panel's menu")
@@ -90,6 +94,27 @@ class SettingsKeyboardTest(unittest.TestCase):
         w._set_kb(True)
         self.assertEqual(conf["kb_mode"], "remote")
         self.assertEqual(w.holder.calls, [])
+
+    def test_off_and_on_again_keeps_remote_only(self):
+        import fling_app as A
+        conf = {"kb_mode": "remote"}
+        w, _ = self.win(conf, panel=False)
+        w._set_kb(False)
+        w._set_kb(True)
+        self.assertEqual(conf, {"kb_mode": "remote"})
+        p = SimpleNamespace(state=SimpleNamespace(conf=conf), _grab_keys=lambda: None, _ungrab_keys=lambda: None,
+                            _kb_help=lambda on: None, _update_keyhook=lambda: None)
+        p._kb_mode = lambda: A.Panel._kb_mode(p)
+        p._set_kb_mode = lambda m: A.Panel._set_kb_mode(p, m)
+        with mock.patch.object(A, "save_conf"):
+            A.Panel._switch_kb(p, False)
+            self.assertEqual(conf["kb_mode"], "off")
+            A.Panel._switch_kb(p, True)
+            self.assertEqual(conf["kb_mode"], "remote")
+            A.Panel._set_kb_mode(p, "all")                   # chosen by name: that one from now on
+            A.Panel._switch_kb(p, False)
+            A.Panel._switch_kb(p, True)
+            self.assertEqual(conf["kb_mode"], "all")
 
     def test_without_the_panel_saves_the_mode(self):
         conf = {"kb_capture": True}
