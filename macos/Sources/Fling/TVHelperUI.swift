@@ -63,7 +63,7 @@ struct HelperConsentRow: View {
                 Button(tr("Without it")) { helper.setConsent(false) }
                     .controlSize(.small)
             }
-            Text(tr("Shows the names and icons of the TV's apps. Flingport installs Fling Agent on the TV over ADB; it also opens apps and dims the picture."))
+            Text(tr("App names and icons. Installs Fling Agent on the TV over ADB."))
                 .font(.system(size: 10.5)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

@@ -21,7 +21,7 @@ struct LanguageRow: View {
             .labelsHidden()
             .fixedSize()
             .controlSize(.small)
-            .help(tr("Flingport restarts in the chosen language."))
+            .help(tr("Restarts Flingport"))
         }
         .padding(.horizontal, 8)
         .padding(.vertical, 2)

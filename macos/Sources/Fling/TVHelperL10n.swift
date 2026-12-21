@@ -11,8 +11,8 @@ enum TVHelperRU {
         "TV helper": "Помощник на ТВ",
         "Install it": "Поставить",
         "Without it": "Без помощника",
-        "Shows the names and icons of the TV's apps. Flingport installs Fling Agent on the TV over ADB; it also opens apps and dims the picture.":
-            "Показывает названия и значки приложений ТВ. Flingport ставит на ТВ Fling Agent по ADB; он же открывает приложения и затемняет картинку.",
+        "App names and icons. Installs Fling Agent on the TV over ADB.":
+            "Названия и значки приложений. Ставит на ТВ Fling Agent по ADB.",
         "Add an app": "Добавить приложение",
         "Every app on the TV has a tile already": "Все приложения с ТВ уже на плитках",
         "Dimming": "Затемнение",

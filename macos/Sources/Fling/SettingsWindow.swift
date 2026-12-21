@@ -107,7 +107,7 @@ private struct GeneralSettings: View {
                     Text("Русский").tag("ru")
                 }
                 .onChange(of: lang) { _, v in Lang.set(v == "system" ? nil : v) }
-                Note("Flingport restarts in the chosen language.")
+                Note("Restarts Flingport")
             }
             Section {
                 Toggle(tr("Open at Login"), isOn: $login)
@@ -120,9 +120,9 @@ private struct GeneralSettings: View {
             Section {   // port: TVHelper.swift
                 Toggle(tr("TV helper"), isOn: Binding(get: { helper.consent == .yes },
                                                       set: { helper.setConsent($0) }))
-                Note("Shows the names and icons of the TV's apps. Flingport installs Fling Agent on the TV over ADB; it also opens apps and dims the picture.")
-                Toggle(tr("Keep the link with a sleeping TV"), isOn: $s.keepTVNet)   // port: TVKeepAwake
-                Note("The box can be switched on from the computer or a phone. Asleep it uses a little more power.")
+                Note("App names and icons. Installs Fling Agent on the TV over ADB.")
+                Toggle(tr("Wake the TV over the network"), isOn: $s.keepTVNet)   // port: TVKeepAwake
+                Note("The box stays online asleep; slightly more power")
             }
             Section {   // port: as the PC, Settings → General (was in Widgets)
                 HStack {
@@ -136,9 +136,9 @@ private struct GeneralSettings: View {
             }
             Section {
                 Toggle(tr("Notify when the video changes"), isOn: $s.notifyTrack)
-                Note("When the TV starts another video or track and the panel is closed.")
+                Note("Only with the panel closed")
                 Toggle(tr("Notify about the TV link"), isOn: $s.notifyTVLink)
-                Note("When the chosen TV stops answering or comes back.")
+                Note("TV lost or back")
             }
         }
         .formStyle(.grouped)
@@ -162,7 +162,7 @@ private struct CastingSettings: View {
                             .background(RoundedRectangle(cornerRadius: 5).fill(Color.primary.opacity(0.08)))
                     }
                 }
-                Note("Works everywhere, even with the panel closed. Chrome and Safari are read directly; other browsers through the Flingport extension. ⌘⇧C works too once Flingport has Accessibility access.")
+                Note("Works with the panel closed. Other browsers need the extension; ⌘⇧C needs Accessibility access.")
                 if !shortcutAllowed {
                     Button(tr(ShortcutAccess.title)) { ShortcutAccess.request() }
                 }
@@ -172,8 +172,8 @@ private struct CastingSettings: View {
                 shortcutAllowed = ShortcutAccess.granted
             }
             Section {
-                Toggle(tr("Link with the browser extension"), isOn: $s.bridge)
-                Note("The extension tells Flingport which tab is open, casts it from where the page's video is, and adds a Flingport button to the browser. Takes effect after Flingport restarts.")
+                Toggle(tr("Browser extension"), isOn: $s.bridge)
+                Note("Sees the open tab, keeps the video position, adds a browser button. Needs a restart.")
                 if let err = port.bridgeError {
                     Text(String(format: tr("The bridge couldn't start: %@"), err))
                         .font(.system(size: 11)).foregroundStyle(.orange)
@@ -214,10 +214,10 @@ private struct QueueSettings: View {
                     ForEach([3, 5, 7, 10, 15, 30, 60], id: \.self) { Text(String(format: tr("%d s"), $0)).tag($0) }
                 }
                 Toggle(tr("Resume where you left off"), isOn: $s.resume)
-                Note("Films and episodes of 10 minutes or more continue from the same place next time.")
+                Note("For videos of 10 minutes or more")
             }
             Section {
-                Note("Files from this Mac: videos (mp4, m4v, mov, webm, mkv), music, photos (heic, webp and tiff are converted), m3u / pls playlists and whole folders. Subtitles next to a video (film.srt, film.en.srt, Subs/…) are picked up automatically; srt and ass are converted for the TV.")
+                Note("Videos, music, photos, m3u/pls playlists, folders. Subtitles next to a video load automatically.")
             }
         }
         .formStyle(.grouped)

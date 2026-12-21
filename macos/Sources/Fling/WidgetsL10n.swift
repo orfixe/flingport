@@ -35,8 +35,8 @@ enum WidgetsRU {
         "Replace %@?": "Заменить %@?",
         "Remove the widget “%@” and its data?": "Удалить виджет «%@» вместе с его данными?",
         // port: Settings → Widgets as on the PC (fling_widgetui.WidgetsPage)
-        "Cards in the second window, beside the remote. MagicMirror² modules fit: a zip file or a folder. Flingport is not connected with the MagicMirror² project.":
-            "Карточки во втором окне, рядом с пультом. Подходят модули MagicMirror²: zip-файл или папка. Flingport не связан с проектом MagicMirror².",
+        "MagicMirror² modules (zip or folder) in the side window. Not affiliated with the project.":
+            "Модули MagicMirror² (zip или папка) во втором окне. Flingport с проектом не связан.",
         "On the panel": "На панели",
         "Delete": "Удалить",
         "Add a zip…": "Добавить zip…",
