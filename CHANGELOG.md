@@ -55,6 +55,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
+- Android: a TV that was unplugged or lost Wi-Fi no longer looks connected over Cast, LG webOS or debugging: the app notices in 12 to 20 seconds and connects again when the TV is back.
+- Android: the volume of a TV behind a box follows that TV's own scale, and every press moves it.
+- Android: Roku and Philips TVs are recognised after the router gives them a new address, if the TV tells its MAC; the TV's wireless debugging code window is found while the search for TVs is running.
+- Android: an LG TV that refuses to open an app, a link or a file now says so; a slow TV is no longer mistaken for one that asks for a pairing code.
 - Windows and Linux, in English: a TV's own name is shown as it is, never partly translated.
 - Windows and Linux: shorter, clearer texts across the panel, "Connect TV", Settings and the guide; an error says which button to press.
 - Windows and Linux: the panel's keys and words line up along one edge, the volume slider runs up to its number, the Numbers and Media pages are evenly spaced at every key size, the menu opens inside the panel, and button icons no longer touch their words.
