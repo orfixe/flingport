@@ -1187,7 +1187,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             if (ar != null) tva.read(ar);
             main.post(() -> {
                 // the TV's remote stays open while this screen shows: ready for the first key
-                // (Samsung reopens it itself, and asks "Allow?" again only without a token)
                 if (up && box.equals(host) && resumed) tva.keep(tv);
                 sync();
             });

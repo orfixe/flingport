@@ -320,10 +320,11 @@ final class TvAudio {
         return !f.via.equals("webos") || links.webos.volume(tv) >= 0;
     }
 
-    /** Keeps the TV's remote open while the box's screen shows (Samsung, an allowed LG). */
+    /** Keeps the TV's remote open while the box's screen shows. Only one that has allowed this phone:
+     *  another would ask "Allow?" on its screen each time the app opens. */
     void keep(String tv) {
         Found f = foundAt(tv);
-        if (f == null) { sam.keep(tv); return; }
+        if (f == null) { if (sam.hasToken(tv)) sam.keep(tv); return; }
         if (f.via.equals("webos") && links.webos.allowed(tv) && !links.webos.linked(tv)) links.webos.connect(tv);
     }
 
@@ -448,11 +449,29 @@ final class TvAudio {
         return true;
     }
 
+    /** Samsung's mute turned over, over UPnP. Slow. */
+    private boolean turnMute(String tv) {
+        if (!read(tv)) return false;
+        try {
+            boolean to = !muted(tv);
+            soap(tv, "SetMute", "<DesiredMute>" + (to ? 1 : 0) + "</DesiredMute>");
+            levels.put(tv, new long[]{level(tv), to ? 1 : 0, SystemClock.elapsedRealtime()});
+            return true;
+        } catch (Exception e) {
+            Diag.log("tvaudio", "set mute: " + e.getMessage());
+            return false;
+        }
+    }
+
     /** A volume key (up, down, mute) to the TV; any other key is never sent there. */
     void key(String tv, int code) {
         if (code != Atv.VOL_UP && code != Atv.VOL_DOWN && code != Atv.MUTE) return;
         final Found f = foundAt(tv);
-        if (f == null) { sam.key(tv, code); return; }
+        if (f == null) {
+            // without the TV's permission: over UPnP, which needs none; the remote (it asks) only when that fails
+            io.execute(() -> { if (sam.hasToken(tv) || !(code == Atv.MUTE ? turnMute(tv) : step(tv, code))) sam.key(tv, code); });
+            return;
+        }
         if (f.via.equals("webos")) { links.webos.key(tv, code); return; }
         io.execute(() -> {
             try {
