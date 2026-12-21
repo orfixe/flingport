@@ -106,7 +106,7 @@ public enum SamsungProtocol {
             90: "KEY_FF", 87: "KEY_FF", 88: "KEY_REWIND", 166: "KEY_CHUP", 167: "KEY_CHDOWN",
             178: "KEY_SOURCE", 165: "KEY_INFO", 172: "KEY_GUIDE", 183: "KEY_RED",
             184: "KEY_GREEN", 185: "KEY_YELLOW", 186: "KEY_CYAN", 67: "KEY_BACKSPACE",
-            84: "KEY_SEARCH",
+            84: "KEY_SEARCH", 175: "KEY_CAPTION", 176: "KEY_MENU",
         ]
         for i in 0..<10 { m[Int32(7 + i)] = "KEY_\(i)" }
         return m
