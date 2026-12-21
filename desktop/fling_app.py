@@ -10347,6 +10347,7 @@ class Panel(QWidget):
         s.conf.pop("kb_capture", None)
         save_conf(s.conf)
         print("remote keys: mode", m, flush=True)
+        self.kb_switch.set_on(m != "off")            # Linux has no hook whose update would do it
         if m != "off":
             self._grab_keys()
         else:
