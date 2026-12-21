@@ -346,6 +346,33 @@ struct SamsungTests {
         }
     }
 
+    /// The TV answers past the VPN, the remote's WebSocket doesn't get there: the line names the VPN,
+    /// not a TV that is "off or on another network".
+    @Test func aRemoteThatAVPNKeepsAwaySaysSo() async throws {
+        for vpn in [true, false] {
+            try await withDefaults { defaults in
+                let tv = SamsungTV(ip: "127.0.0.1", name: "Sim TV", model: "QE55", mac: "aa:bb:cc:dd:ee:ff")
+                defaults.set(try JSONEncoder().encode([tv]), forKey: SamsungHub.knownKey)
+                let hub = SamsungHub(remote: SamsungRemote(tokens: MemorySamsungTokens(), tlsPort: closedPort, plainPort: closedPort),
+                                     defaults: defaults, discover: { .init(tvs: [], dlna: [:]) }, probe: { _ in nil })
+                let runner = SilentRunner()
+                let state = AppState(catt: CattClient(executable: "/usr/bin/catt", runner: runner), browsers: BrowserReader(runner: runner))
+                state.vpnTakes = { _ in vpn }
+                state.reach = { _, _ in true }
+                state.devices = [tv.device]
+                state.selectedDevice = tv.device
+                state.enableSamsung(hub)
+                await state.checkOnline(force: true)
+                #expect(state.tvOnline[tv.ip] == true)
+                await state.startTVPairing()
+                let said = await until { state.lastError != nil && state.lastError != SamsungText.pressAllow }
+                #expect(said)
+                #expect(state.lastError == (vpn ? TVFindText.vpnBlocks : SamsungText.noAnswer))
+                #expect(state.errorFix == .retry)
+            }
+        }
+    }
+
     @Test func appStateRoutesTheRemoteAppsAndCastsToASamsung() async throws {
         let sim = try await FakeSamsungRemoteServer(mode: .allow(token: "tok"))
         defer { sim.stop() }

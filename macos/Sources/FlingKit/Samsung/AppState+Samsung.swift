@@ -113,7 +113,9 @@ public extension AppState {
 
     private func samsungMessage(_ line: String?) {
         guard isSamsungSelected else { return }
-        if let line {
+        if var line {
+            // the TV answers past the VPN, its remote's own connection (a WebSocket) can't: say which it is
+            if line == SamsungText.noAnswer, let ip = selectedDevice?.ip, tvOnline[ip] == true, vpnTakes(ip) { line = TVFindText.vpnBlocks }
             lastError = line
         } else if let e = lastError, Self.samsungLines.contains(e) {
             lastError = nil
@@ -122,7 +124,7 @@ public extension AppState {
 
     private static let samsungLines: Set<String> = [
         SamsungText.pressAllow, SamsungText.denied, SamsungText.noAnswer, SamsungText.unknownApp,
-        SamsungText.noMAC, SamsungText.powerOnHint, SamsungText.noDLNA, "Turning the TV on…",
+        SamsungText.noMAC, SamsungText.powerOnHint, SamsungText.noDLNA, "Turning the TV on…", TVFindText.vpnBlocks,
     ]
 
     internal func samsungKey(_ code: Int32) { samsung?.key(code) }
