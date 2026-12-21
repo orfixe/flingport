@@ -207,6 +207,13 @@ class NoCast(HubCase):
         self.assertNotEqual(s.panel, "casting")                  # nothing says that something plays
 
 
+class Unpaired(Base):
+    def test_text_that_cant_go_says_what_to_do(self):
+        s = self.state()
+        s.tv_text("abc")
+        self.assertIn("не связан", s.last_error or "")
+
+
 class YouTubeLink(Base):
     def test_the_linked_tv_is_known_by_its_id(self):
         s = self.state()
