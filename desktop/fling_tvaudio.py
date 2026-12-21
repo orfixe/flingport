@@ -125,8 +125,9 @@ def _arp_ips(macs: set[str]) -> list[str]:
 
 def _subnet_8001(near_ip: str) -> list[str]:
     """Addresses in the box's /24 that answer on a Samsung remote port (one quick pass)."""
-    import socket
     from concurrent.futures import ThreadPoolExecutor
+    if NT.fakes_connects(near_ip):        # a VPN's TUN: all 254 would "answer", and each be asked for seconds
+        return []
     base = near_ip.rsplit(".", 1)[0]
 
     def probe(n):
@@ -134,7 +135,7 @@ def _subnet_8001(near_ip: str) -> list[str]:
         if ip == near_ip:
             return None
         try:
-            with socket.create_connection((ip, 8001), timeout=0.35):
+            with NT.connect((ip, 8001), 0.35):
                 return ip
         except OSError:
             return None
@@ -406,30 +407,9 @@ def disable_cec_volume(adb) -> bool:
 
 def _ssdp_renderers(near_ip: str, timeout: float = 2.5) -> list[str]:
     """Addresses in the box's /24 that answer an SSDP search for media renderers."""
-    import socket
     base = near_ip.rsplit(".", 1)[0] + "."
-    msg = ('M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: "ssdp:discover"\r\nMX: 2\r\n'
-           'ST: urn:schemas-upnp-org:device:MediaRenderer:1\r\n\r\n').encode()
-    out: list[str] = []
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
-    try:
-        s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
-        s.settimeout(0.4)
-        for _ in range(2):
-            s.sendto(msg, ("239.255.255.250", 1900))
-        end = time.time() + timeout
-        while time.time() < end and len(out) < 64:
-            try:
-                _data, addr = s.recvfrom(65535)
-            except socket.timeout:
-                continue
-            if addr[0].startswith(base) and addr[0] not in out:
-                out.append(addr[0])
-    except OSError:
-        pass
-    finally:
-        s.close()
-    return out
+    found = (ip for _text, ip in NT.ssdp_search((NT.UPNP_RENDERER,), timeout))
+    return list(dict.fromkeys(ip for ip in found if ip.startswith(base)))[:64]
 
 
 def find_renderers(near_ip: str, skip=(), extra=(), ssdp=None) -> list[dict]:
