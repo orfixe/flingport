@@ -23,6 +23,9 @@ extension AppState {
             if let v = tvVolume { f.selfLevel = v.level; f.selfMax = v.max }
             return AudioChain.decide(f)
         }
+        if levelWaiting {                                 // the box's own level, or the TV's? not said yet
+            return AudioChain(hops: [.init(kind: .itself, name: device.name, via: .device, level: -1, max: -1)], waiting: true)
+        }
         // the level the remote reported but the panel doesn't show: held at the top (FixedVolume)
         let held = reportedTVVolume != nil && tvVolume == nil
         var f = AudioChain.facts(name: device.name, reported: reportedTVVolume, cec: cecVolume, levelHeld: held)

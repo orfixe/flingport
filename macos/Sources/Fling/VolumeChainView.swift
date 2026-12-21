@@ -22,7 +22,9 @@ struct VolumeChainView: View {
     var body: some View {
         let chain = state.audioChain
         VStack(alignment: .leading, spacing: 0) {
-            if let main = chain.main {
+            if chain.waiting {
+                VolumeWaitRow().padding(.top, 8).padding(.bottom, 4)
+            } else if let main = chain.main {
                 if !chain.mainIsOnScreen {
                     Text(verbatim: VolumeText.title(main))
                         .font(.system(size: 10.5, weight: .medium))
@@ -150,6 +152,27 @@ struct VolumeChainView: View {
             }
         }
         .padding(.horizontal, 14).padding(.top, 6)
+    }
+}
+
+/// The level isn't known yet: a track with no knob and "…", nothing to drag.
+struct VolumeWaitRow: View {
+    var body: some View {
+        HStack(spacing: 9) {
+            Image(systemName: "speaker.wave.2.fill")
+                .font(.system(size: 10.5))
+                .foregroundStyle(.secondary)
+                .frame(width: 15, height: 15)
+            Capsule().fill(Color.primary.opacity(0.18)).frame(height: 3)
+            Text(verbatim: "…")
+                .font(.system(size: 10.5))
+                .foregroundStyle(.tertiary)
+                .frame(width: 32, alignment: .trailing)
+        }
+        .padding(.horizontal, 14)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(tr("Volume"))
+        .accessibilityValue("…")
     }
 }
 

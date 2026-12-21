@@ -44,7 +44,7 @@ final class PanelTouchBar: NSObject, NSTouchBarDelegate {
     /// A new bar when what it shows changes; else only the sliders move.
     func refresh() {
         let m = Self.mode(panel: state.panel, paired: state.tvPaired, hasTV: state.selectedDevice != nil)
-        let slider = state.tvVolume != nil
+        let slider = state.tvVolume != nil && !state.audioChain.waiting    // port: the keys until the level is known
         if m != mode || (m == .remote && slider != volumeSlider) {
             mode = m
             volumeSlider = slider

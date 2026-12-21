@@ -63,6 +63,16 @@ public final class ADBController: ObservableObject {
     public var onCECVolume: ((String, CECVolume?) -> Void)?
     private var cecReadAt: [String: Date] = [:]
     static let cecEvery: TimeInterval = 60
+    /// Boxes whose last HDMI-CEC question had no answer.
+    private var cecSilent: Set<String> = []
+
+    /// Will the box say soon what its HDMI-CEC does (`onCECVolume`)? Not one that is never asked
+    /// (ADB was never on), is left alone now, or didn't answer that question last time.
+    public func asksCEC(_ host: String) -> Bool {
+        guard host == ip, let c = adb(), isConnected || c.savedPort(host) != nil, !cecSilent.contains(host) else { return false }
+        if case .waitingAllow = link { return false }
+        return backoff[host].map { $0 <= Date() } ?? true
+    }
     private var artCache: [String: (URL, TimeInterval?)] = [:]
     private var clocks = AppClocks()
 
@@ -324,6 +334,7 @@ public final class ADBController: ObservableObject {
                 if wasConnected, st != "unauthorized", misses < Self.missesToDrop { return }
                 self.missed[ip] = 0
                 self.nowPlaying = .idle
+                self.onCECVolume?(ip, nil)               // nobody to ask: don't wait for it
                 self.backoff[ip] = Date().addingTimeInterval(st == "unauthorized" ? 300 : 30)
                 if wasConnected || st == "unauthorized" {
                     self.link = st == "unauthorized" ? .waitingAllow : .unknown
@@ -339,7 +350,10 @@ public final class ADBController: ObservableObject {
         cecReadAt[ip] = Date()
         cecTask = Task { [weak self] in
             let cec = await Task.detached(priority: .utility) { c.cecVolume(ip: ip) }.value
-            self?.onCECVolume?(ip, cec)
+            guard let self else { return }
+            if cec != nil { self.cecSilent.remove(ip) }
+            else if self.cecSilent.insert(ip).inserted { self.cecReadAt[ip] = nil }   // once more at the next poll
+            self.onCECVolume?(ip, cec)
         }
     }
 
