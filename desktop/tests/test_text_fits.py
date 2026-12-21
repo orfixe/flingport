@@ -25,6 +25,7 @@ def child(lang: str, out: str, home: str) -> None:
         os.environ[k] = home                         # never the user's fling.json / TVs
     sys.path.insert(0, DESKTOP)
     import time
+    from unittest import mock
     from PyQt6.QtGui import QFont
     from PyQt6.QtWidgets import QAbstractButton, QApplication, QLabel, QWidget
     import fling_app as F
@@ -198,6 +199,34 @@ def child(lang: str, out: str, home: str) -> None:
                                f"{p._view_rect.width()}x{p._view_rect.height()}")
                 p.close_view(animate=False)
                 pump(0.3)
+            st.conf["compact"] = True                # the compact view: idle, playing, a queue, no TV
+            for name, cast, queue, dev in (("idle", 0, 0, 1), ("playing", 1, 0, 1), ("queue", 1, 1, 1), ("no TV", 0, 0, 0)):
+                with mock.patch.object(F.State, "panel", property(lambda s: "casting" if cast else "idle")), \
+                        mock.patch.object(F.State, "yt_live", property(lambda s: bool(queue))), \
+                        mock.patch.object(F.State, "status", property(lambda s: {
+                            "state": "PLAYING", "title": "Big Buck Bunny", "subtitle": "Blender", "elapsed": 9.0,
+                            "duration": 36000.0})):
+                    st.device = tv if dev else None
+                    st.tab = {"title": "Big Buck Bunny", "url": "https://vimeo.com/1084537"}
+                    for vol in ({"level": 100, "max": 100, "muted": False}, None):
+                        st.tv_volume = vol
+                        p.sync()
+                        pump(0.15)
+                        at = f"{where} compact {name}{'' if vol else ', volume keys'}"
+                        audit([p], at)
+                        if p.width() != F.MINI.W[keys] + 2:
+                            bad.append(f"{at}: {p.width()} px wide")
+                        k = p.mini.keys
+                        row = sorted((b for b in k.all if b.isVisibleTo(p)), key=lambda b: b.x())
+                        if row and (row[0].x() < 0 or row[-1].geometry().right() >= k.width()):
+                            bad.append(f"{at}: the row runs past the panel's edge")
+                        for a, b in zip(row, row[1:]):
+                            if b.x() - a.geometry().right() - 1 < 3:
+                                bad.append(f"{at}: {a.toolTip()} and {b.toolTip()} touch")
+                        if min([b.width() for b in row] or [24]) < 24:
+                            bad.append(f"{at}: a key under 24 px")
+                        if cast and not queue and abs(2 * k.play.x() + k.play.width() - k.width()) > 1:
+                            bad.append(f"{at}: Pause is off the middle")
             p.hide()
             if side is not None:
                 side.hide()

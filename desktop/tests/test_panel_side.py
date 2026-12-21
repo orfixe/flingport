@@ -320,9 +320,10 @@ class Side(M.PanelTest):
             with mock.patch.object(R.Remote, "sleep_left", property(lambda self: 600)):
                 p.sync()
                 self.assertTrue(p.r_sleep_alone.isVisibleTo(p))           # the timer can be seen and cancelled
-            s.conf["compact"] = True                      # the menu is under the remote: its rows once
+            s.conf["compact"] = True                      # no menu's rows there: these are the only ones
             p.sync()
-            self.assertFalse(p.r_sv_wait.isVisibleTo(p))
+            self.assertTrue(p.r_sv_setup.isVisibleTo(p) and p.r_sv_mirror.isVisibleTo(p))
+            self.assertFalse(p.house.isVisibleTo(p))
         p.hide()
 
 

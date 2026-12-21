@@ -77,6 +77,7 @@ import fling_layout as LY           # the panel layout: block order, hidden bloc
 import fling_iconfit as FIT         # drawn icons optically bigger inside their boxes
 import fling_pin as PIN             # the pinned remote window
 import fling_side as SIDE           # the second window: casting, widgets, the menu
+import fling_mini as MINI           # the compact view
 import fling_actions as ACT         # what another program may bind to its keys (bridge, `fling do`)
 import fling_live as LV              # LIVE picture: codec the TV encodes in hardware, scrcpy flags
 import fling_motion as MO            # does anything move: the setting and the system's switch
@@ -141,7 +142,7 @@ def show_cast_hotkey(panel, got: str | None) -> None:
     SHORTCUT_LABEL = got or ""
     for row in (panel.c_cast, panel.i_cast):
         row.set_shortcut(SHORTCUT_LABEL)
-    panel.i_bar_cast.setToolTip(f"Отправить эту вкладку  ({got})" if got else "Отправить эту вкладку")
+    panel.mini.name_send(SHORTCUT_LABEL)
 
 
 def set_cast_hotkey(state, wanted: str | None) -> str | None:
@@ -4839,6 +4840,7 @@ R.bind(sys.modules[__name__])     # fling_remote reuses the helpers below and ad
 LY.bind(sys.modules[__name__])    # the panel layout the person picks (fling_layout)
 PIN.bind(sys.modules[__name__])
 SIDE.bind(sys.modules[__name__])
+MINI.bind(sys.modules[__name__])
 WG.bind(sys.modules[__name__])
 WD.bind(sys.modules[__name__])
 def lang() -> str:
@@ -4876,6 +4878,11 @@ def tr(text):
 
 
 _LABEL_SET = QLabel.setText          # the setter as Qt has it: someone else's text is not translated
+
+
+def set_tip_verbatim(w, text):
+    """A tooltip with a name in it, translated already where it is the program's own."""
+    _SET_TIP(w, text)
 
 
 def set_verbatim(lbl, text):
@@ -5480,6 +5487,7 @@ def label(text="", px=12.5, color=None, weight=QFont.Weight.Normal, wrap=False):
     l.setWordWrap(wrap)
     return l
 
+_BTN_TEXT = QPushButton.setText
 _SET_TEXT, _SET_TIP = QLabel.setText, QWidget.setToolTip   # Qt's own, before install_translation wraps them
 
 
@@ -5553,9 +5561,24 @@ class NameLabel(OneLine):
         super().__init__(px)
         plain(self)
 
+    tail = ""
+
+    def set_tail(self, tail: str):
+        """A mark right after the name ("▾": a click opens the list), kept when the name is cut."""
+        if tail != self.tail:
+            self.tail = tail
+            self._elide()
+
     def setText(self, s):
         self._full = s or ""
         self._elide()
+
+    def _elide(self):
+        fm = self.fontMetrics()
+        w = max(10, self.contentsRect().width()) - fm.horizontalAdvance(self.tail)
+        cut = fm.elidedText(self._full, Qt.TextElideMode.ElideRight, w)
+        _SET_TEXT(self, cut + self.tail)
+        _SET_TIP(self, "" if cut == self._full else self._full)
 
 
 class ClampLabel(QWidget):
@@ -5980,20 +6003,6 @@ class CornerBar(QWidget):
         self.side = SidePill()                          # the second window: casting, widgets, the menu
         self.side.clicked.connect(lambda: panel.show_side(panel._side != "open"))
         lay.addWidget(self.side)
-        # the compact view: the way back to the whole remote, in sight (it is in "Меню" too)
-        self.full = QToolButton()
-        self.full.setIcon(glyph("expand", 16, T.fg_a(0.8)))
-        self.full.setIconSize(QSize(16, 16))
-        self.full.setFixedSize(28, 26)
-        self.full.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.full.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.full.setStyleSheet("QToolButton{border:none;border-radius:6px;padding:0;background:transparent}")
-        Wash(self.full, T.acc_a(0.2), 6)
-        self.full.setToolTip("Полный вид")
-        self.full.setAccessibleName(tr("Полный вид"))
-        self.full.clicked.connect(lambda: panel.toggle_compact())
-        self.full.hide()
-        lay.addWidget(self.full)
         lay.addSpacing(2)
         # one named button for what isn't the remote: four grey icons said nothing
         self.menu = QToolButton()
@@ -6004,7 +6013,7 @@ class CornerBar(QWidget):
         self.menu.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.menu.setStyleSheet("QToolButton{border:none;border-radius:6px;padding:0 6px;"
                                 f"color:{Theme.css(T.fg_a(0.8))};background:transparent}}")
-        self.menu.clicked.connect(self._open_menu)
+        self.menu.clicked.connect(lambda: self.open_menu(self.menu))
         Wash(self.menu, T.acc_a(0.2), 6)
         lay.addWidget(self.menu)
 
@@ -6018,6 +6027,8 @@ class CornerBar(QWidget):
             m.addSeparator()
             R.fill_more_menu(m, p.state, p, "keys", go)
             return
+        if MINI.on(p.state):
+            p.mini.fill_menu(m)
         m.addAction(tr("Настройки"), lambda: open_settings(p))
         m.addAction(tr("Каталог приложений для ТВ"), lambda: fling_tools.open_window(tab="catalog"))
         m.addAction(tr("Полный вид" if p.state.conf.get("compact") else "Компактный вид"), p.toggle_compact)
@@ -6029,10 +6040,15 @@ class CornerBar(QWidget):
         if R.hotkeys_supported():
             R.stay(m.addAction(tr("Клавиатура компьютера") + "  ›", lambda: go("keys")))
 
-    def _open_menu(self):
+    def open_menu(self, by):
+        """Under the button `by`; the compact view's stands at the panel's foot: above it when the
+        screen ends below."""
         m = R.PagedMenu(self.panel, lambda m, page, go: self.fill_menu(m, page, go))   # its pages turn in place
         m.setMinimumWidth(m.sizeHint().width())
-        at = self.menu.mapToGlobal(self.menu.rect().bottomLeft())
+        at = by.mapToGlobal(by.rect().bottomLeft())
+        scr = by.screen() or QGuiApplication.primaryScreen()
+        if by is not self.menu and at.y() + m.sizeHint().height() > scr.availableGeometry().bottom():
+            at.setY(by.mapToGlobal(QPoint(0, 0)).y() - m.sizeHint().height())
         edge = self.panel.mapToGlobal(QPoint(self.panel.width() - EDGE_KEY, 0)).x()    # inside the panel, as "⋯" does
         at.setX(min(at.x(), edge - m.sizeHint().width()))
         m.exec(at)
@@ -6051,9 +6067,8 @@ class CornerBar(QWidget):
         need = m.left() + m.right() + others + self.side.full_width() + 2 + 3 * lay.spacing()
         self.side.set_wide(False)                       # the icon alone: the window holds more than casting
 
-    def sync(self, compact, side="off", playing=False):
+    def sync(self, side="off", playing=False):
         self.side.setVisible(side != "off")
-        self.full.setVisible(bool(compact))
         self.side.set_state(side == "open", playing and side == "closed")
         self.side.setToolTip("Скрыть трансляцию и виджеты" if side == "open" else
                              "Показать, что играет на ТВ" if playing else "Показать трансляцию и виджеты")
@@ -7730,6 +7745,7 @@ class VolumeRow(QWidget):
         self.ic = QPushButton(); self.ic.setFixedSize(18, 18); self.ic.setIconSize(QSize(18, 18))
         self.ic.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.ic.setStyleSheet("QPushButton{border:none;background:transparent}")
+        self.ic.setAccessibleName(tr("Без звука"))
         self.ic.clicked.connect(self._mute)
         self.slider = SlimSlider()
         self.slider.gentle = True
@@ -10044,19 +10060,6 @@ class Panel(QWidget):
         self.kb_box = padded(self.kb_row, EDGE_KEY, 2, EDGE_KEY, 4)
         self.kb_box.hide()
         v.addWidget(self.kb_box)
-        # the compact view: Back, Home and Power in one row. No keyboard switch and no strip
-        # there: the keyboard goes on as the full view's switch left it
-        self.c_keys = QWidget()
-        ck = QVBoxLayout(self.c_keys); ck.setContentsMargins(EDGE_KEY, 8, EDGE_KEY, 0); ck.setSpacing(4)
-        ckr = QHBoxLayout(); ckr.setSpacing(8)
-        c_back = WideKey("back", "Назад", on=lambda: state.tv_key(KEY["back"])); c_back.setToolTip("Назад  (Backspace / Delete)")
-        c_home = WideKey("home", "Домой", on=lambda: state.tv_key(KEY["home"])); c_home.setToolTip("Домой  (Home / H)")
-        self.c_power = PowerKey(30, on=lambda: state.tv_key(KEY["power"]))
-        self.c_power.setToolTip("Питание")
-        ckr.addWidget(c_back); ckr.addWidget(c_home); ckr.addStretch(1); ckr.addWidget(self.c_power)
-        ck.addLayout(ckr)
-        self.c_keys.hide()
-        v.addWidget(self.c_keys)
         # the key guide and the ways out (F1, the menu, or a few keys in a row that do nothing)
         _tr = globals()["tr"]                 # `tr` is a local name further down in __init__
         self.kb_help = QWidget()
@@ -10081,7 +10084,8 @@ class Panel(QWidget):
         r1.addWidget(hbtn("Не захватывать", lambda: self._set_kb_mode("off")))
         r1.addStretch(1)
         r2 = QHBoxLayout(); r2.setSpacing(6)
-        r2.addWidget(hbtn("Ввести текст", lambda: (self._kb_help(False), self.kb_btn.click())))
+        self.kb_help_type = hbtn("Ввести текст", lambda: (self._kb_help(False), self.kb_btn.click()))
+        r2.addWidget(self.kb_help_type)
         r2.addStretch(1)
         r2.addWidget(hbtn("Понятно", lambda: self._kb_help(False), bold=True))
         hl.addLayout(r1); hl.addLayout(r2)
@@ -10097,6 +10101,12 @@ class Panel(QWidget):
         sl.addWidget(small_button("Скопировать команду установки",
                                   lambda: QApplication.clipboard().setText("uv tool install catt")))
         v.addWidget(self.setup)
+
+        # the compact view: the card and the row of keys; the volume, the pairing rows and the errors
+        # are the panel's own, below. No keyboard switch and no strip there: the keyboard goes on as
+        # the full view's switch left it
+        self.mini = MINI.Mini(self)
+        v.addWidget(self.mini)
 
         # the blocks the person may reorder and hide (fling_layout.BLOCKS), in one column
         self.flow = QWidget()
@@ -10119,11 +10129,13 @@ class Panel(QWidget):
         cl = QVBoxLayout(self.casting); cl.setContentsMargins(0, 0, 0, 0); cl.setSpacing(0)
         self.c_art = Artwork(self.ART_H, on_refresh=self._refresh_now, on_click=self._open_screen)
         self.c_art.click_ok = state.adb_ok
-        cl.addWidget(padded(self.c_art, 12, 10, 12, 0))
+        self.c_art_box = padded(self.c_art, 12, 10, 12, 0)
+        cl.addWidget(self.c_art_box)
         self.c_title = ClampLabel(12.5, weight=QFont.Weight.DemiBold, lines=2)
         self.c_host = ClampLabel(11, T.fg_a(0.6), lines=1)
         box = QWidget(); bl = QVBoxLayout(box); bl.setContentsMargins(14, 10, 14, 0); bl.setSpacing(3)
         bl.addWidget(self.c_title); bl.addWidget(self.c_host)
+        self.c_text = box
         cl.addWidget(box)
         # YouTube-on-TV link: the only source of what native YouTube really plays. The offer
         # stands under the keys (yt_row, added below); the code entry opens here, by the title.
@@ -10151,7 +10163,7 @@ class Panel(QWidget):
         pl.addLayout(tl)
         cl.addWidget(pw)
         cl.addWidget(M.QueueStrip(state, "casting"))     # queue / slideshow / subtitles / speed
-        # compact view: one row of icon keys, the words live in the tooltips
+        # one row of icon keys, the words live in the tooltips
         self.c_bar = player_bar(
             ("prev", "Предыдущее видео", state.yt_prev, 28, False),
             ("rew", f"Назад {SEEK} с  (←)", lambda: state.seek(-SEEK), 32, False),
@@ -10208,11 +10220,6 @@ class Panel(QWidget):
         il.addWidget(box)
         self.i_tabbox = box                              # the browser tab's title and site
         il.addWidget(M.QueueStrip(state, "idle"))        # a stopped queue, a slideshow between photos
-        self.i_bar = key_bar(
-            ("play_on_tv", "Отправить эту вкладку" + (f"  ({SHORTCUT_LABEL})" if SHORTCUT_LABEL else ""), state.cast_tab, 40, True),
-            ("clipboard", "Отправить скопированную ссылку", state.cast_clipboard, 32, False))
-        self.i_bar_cast = self.i_bar.keys[0]
-        il.addWidget(self.i_bar)
         self.i_rows = QWidget()
         ir = QVBoxLayout(self.i_rows); ir.setContentsMargins(0, 0, 0, 0); ir.setSpacing(0)
         ir.addWidget(Separator())
@@ -10398,7 +10405,7 @@ class Panel(QWidget):
         self.vol_note.hide()
         rl.addWidget(self.vol_note)
         self.vol_keys = QWidget()
-        vk = QHBoxLayout(self.vol_keys); vk.setContentsMargins(12, 8, 12, 4); vk.setSpacing(5)
+        self._vol_l = vk = QHBoxLayout(self.vol_keys); vk.setContentsMargins(12, 8, 12, 4); vk.setSpacing(5)
         # three keys of one width with a picture each (quieter, mute, louder): their words cut
         # one another on a narrow panel; the names are in the tooltips
         vd = Pill("spk_minus", "", k("vol_down"), repeat=True)
@@ -10478,11 +10485,12 @@ class Panel(QWidget):
         QVBoxLayout(self.adb_pad_box).setContentsMargins(EDGE_KEY, 4, EDGE_KEY, 6)
         self.adb_pad_box.hide()
         v.addWidget(self.adb_pad_box)
-        v.addWidget(Separator())
+        self.foot_sep = Separator()
+        v.addWidget(self.foot_sep)
 
         # footer: status dot · TV name · ADB android · switcher
         # the button's own padding is past the edge: its word ends at EDGE_TEXT, like the rest
-        ft = QHBoxLayout(); ft.setContentsMargins(EDGE_TEXT, 5, 6, 9); ft.setSpacing(7)
+        self._foot_l = ft = QHBoxLayout(); ft.setContentsMargins(EDGE_TEXT, 5, 6, 9); ft.setSpacing(7)
         self.dot = QLabel(); self.dot.setFixedSize(6, 6)
         self.dev_name = NameLabel(11.5)
         # the TV's name opens the same list as "Choose": every TV with its status, one click away
@@ -10513,6 +10521,7 @@ class Panel(QWidget):
         ft.addWidget(self.remote_badge, 0, Qt.AlignmentFlag.AlignVCenter)
         ft.addWidget(self.adb_badge, 0, Qt.AlignmentFlag.AlignVCenter)
         ft.addWidget(self.switch)
+        ft.addWidget(self.mini.tools)
         fw = QWidget(); fw.setLayout(ft)
         # the TV in use is away and another one answers: switch in one click (State._think)
         self.suggest_btn = QPushButton()
@@ -10756,6 +10765,7 @@ class Panel(QWidget):
             return
         self.kb_help_box.layout().setContentsMargins(EDGE_KEY, 8 if show else 0, EDGE_KEY, 4)   # off the tabs above it
         box.setVisible(show)
+        self.kb_help_box.setVisible(show or not MINI.on(self.state))
         QTimer.singleShot(0, self.place)
 
     def _hook_key(self, vk, shift, repeat):
@@ -11079,7 +11089,7 @@ class Panel(QWidget):
     def _refresh_now(self):
         self.state.lounge.command("get_now_playing")
         self.state.refresh()
-        for a in (self.c_art, self.i_art):
+        for a in (self.c_art, self.i_art, self.mini.art):
             a.busy = lambda: self.state._refreshing
 
     def _open_screen(self):
@@ -11384,7 +11394,7 @@ class Panel(QWidget):
             w = self._devices = D.DevicePicker(self.state)
             w.closed.connect(self._picker_closed)
         self._ungrab_keys()
-        w.open_by(by or (self.switch if self.isVisible() else self))
+        w.open_by(by or (self if not self.isVisible() else self.mini.tools.menu if MINI.on(self.state) else self.switch))
         self._update_keyhook()
         self.state.check_online(force=True)
         if search:
@@ -11497,7 +11507,9 @@ class Panel(QWidget):
     def _set_width(self):
         """The window goes with the size of its keys; with the menu in it, not narrower than that."""
         w = LY.panel_width(self.layout_now)
-        if self._side == "off":
+        if MINI.on(self.state):
+            w = MINI.W[self.layout_now["keys"]]
+        elif self._side == "off":
             w = max(w, LY.PANEL_W["m"])
         if w != self.body_w:
             self.body_w = w
@@ -11539,8 +11551,50 @@ class Panel(QWidget):
         s.changed.emit()
 
     def sync(self):
+        """The rows for the state now, then the window's place, once: between the full and the
+        compact view both the width and the rows change, and placed in between it jumped twice."""
+        if self._syncing:                               # asked for by a row on the way
+            return self._sync_rows()
+        self._syncing, self._due = True, self.mini.isHidden() == MINI.on(self.state)
+        try:
+            self._sync_rows()
+        finally:
+            self._syncing = False
+        if self._due:
+            if self.isVisible() and self._view is None:     # the height counts what was shown or hidden just now
+                settle = lambda: QApplication.sendPostedEvents(None, QEvent.Type.LayoutRequest.value)
+                settle()
+                self._box()                             # the rows at the new width; the app tiles wrap by it
+                settle()
+            self._widgets_show(self._w_want)
+            if self.isVisible() and self._view is None:
+                self.place()
+
+    def _mini_look(self, compact: bool):
+        """The rows both views share, spaced for the one on the screen."""
+        self.corner.setVisible(not compact)
+        self.foot_sep.setVisible(not compact)
+        self.switch.setVisible(not compact)             # there its name opens the list, with ▾
+        self.mini.setVisible(compact)
+        self.mini.tools.setVisible(compact)
+        self.kb_help_box.setVisible(not compact or not self.kb_help.isHidden())     # its margins, else
+        self.kb_help_type.setVisible(not compact)       # the text field is in the full view
+        self.dev_name.set_tail(" ▾" if compact else "")
+        self._foot_l.setContentsMargins(EDGE_TEXT, 5, 6, 6 if compact else 9)
+        self.vol_keys.layout().setContentsMargins(EDGE_KEY, 8, EDGE_KEY, 0 if compact else 4)
+        self._vol_l.setSpacing(MINI.GAP_WIDE if compact else 5)
+        h = round(26 * MINI.SCALE[self.layout_now["keys"]]) if compact else 30
+        for i in range(self._vol_l.count()):
+            self._vol_l.itemAt(i).widget().setFixedHeight(h)
+        for row in (self.r_vol, self.r_vol_box):
+            row.layout().setContentsMargins(14, 8, 14, 0 if compact else 4)
+        self._set_width()
+
+    def _sync_rows(self):
         s = self.state
         panel = s.panel
+        compact = MINI.on(s)
+        self._mini_look(compact)
         self.setup.setVisible(panel == "setup")
         self._widgets_show(panel != "setup" and self._view is None)
         self.casting.setVisible(panel == "casting" and "cast" not in self.layout_now["hidden"])
@@ -11550,7 +11604,11 @@ class Panel(QWidget):
         if panel == "casting":
             st = s.status
             art = cover_url(st)
-            if s.cast_stuck:
+            self.c_art_box.setVisible(not compact)       # the compact view has its own card (fling_mini)
+            self.c_text.setVisible(not compact)
+            if compact:
+                pass                                     # one cover loads: the one on the screen
+            elif s.cast_stuck:
                 # stale Cast session: its cover/title are from long ago — don't show them
                 self.c_art.set_url(None)
                 self.c_title.setText(tr(f"{app_name(s.tv_app) or st.get('app') or 'YouTube'} на ТВ"))
@@ -11560,7 +11618,7 @@ class Panel(QWidget):
                 self.c_title.setText(st.get("title") or tr("Воспроизводится"))
                 self.c_host.setText(st.get("subtitle") or st.get("app") or "", lines=1)
             # no time is known then: no dead 0:00 bar
-            self.c_prog_box.setVisible(not s.cast_stuck and not (st.get("tvm") and st.get("elapsed") is None))
+            self.c_prog_box.setVisible(not compact and not s.cast_stuck and not (st.get("tvm") and st.get("elapsed") is None))
             self.c_art.dim = False
             self.c_prog.set_value(s.progress)
             self.c_el.setText(s.elapsed_label); self.c_rem.setText(s.remaining_label)
@@ -11570,6 +11628,7 @@ class Panel(QWidget):
             self.yt_row.setVisible(not linked and s.yt_pairing == "idle" and s.status.get("app") == "YouTube"
                                    and (s.cast_stuck or not st.get("title") or not st.get("duration")))
             self.yt_box.setVisible(not linked and s.yt_pairing in ("entry", "linking"))
+            self.yt_row.setText("Связать с YouTube" if compact else "Связать с YouTube, чтобы видеть, что играет")
             busy = s.yt_pairing == "linking"
             self.yt_ok.setVisible(not busy); self.yt_cancel.setVisible(not busy); self.yt_wait.setVisible(busy)
             self.yt_edit.setEnabled(not busy)
@@ -11577,10 +11636,10 @@ class Panel(QWidget):
         elif panel.startswith("idle"):
             yid = youtube_id(url) if url else None
             tabs_on = not s.conf.get("hide_tabs")
-            self.i_art_box.setVisible(bool(yid) and tabs_on and not s.conf.get("compact"))   # compact: the title says it
+            self.i_art_box.setVisible(bool(yid) and tabs_on and not compact)
             self.i_art.set_url(f"https://img.youtube.com/vi/{yid}/hqdefault.jpg" if yid else None)
             no_ext = tabs_on and not s.tab and not s.conf.get("ext_seen") and not P.IS_MAC
-            self.i_tabbox.setVisible(tabs_on)
+            self.i_tabbox.setVisible(tabs_on and not compact)
             page = (s.tab or {}).get("title")
             if page:
                 set_verbatim(self.i_title, page)
@@ -11590,7 +11649,7 @@ class Panel(QWidget):
             self.i_host.setText(host_of(url))
             kind, reason = classify(url)
             self.i_host_row.setVisible(bool(s.tab))     # no "— · No page open" under the same title
-            self.i_ext.setVisible(no_ext)
+            self.i_ext.setVisible(no_ext and not compact)
             if reason:
                 self.i_kind.setText(reason); self.i_kind.setStyleSheet(f"color:{Theme.css(T.fg_a(0.7))}")
             elif kind == "maybe":
@@ -11604,11 +11663,12 @@ class Panel(QWidget):
             # "No page open" is already the title; the extension hint covers the rest
             why = None if reason == "Нет открытой страницы" else reason
             self.i_why.setText(why or "")
-            self.i_why_box.setVisible(bool(why) and tabs_on)
+            self.i_why_box.setVisible(bool(why) and tabs_on and not compact)
             # the Cast volume: not on Samsung, and not beside the remote's own (one_vol below)
             cast_vol = (not s.tv_paired and not SV.is_sv(s.device)
                         and not (panel != "setup" and s.tv_pairing in ("idle", "failed") and s.remote_ready))
-            self.i_vol_sep.setVisible(cast_vol)
+            cast_vol = cast_vol and (bool(s.device) or not compact)     # no TV: only "Select TV" there
+            self.i_vol_sep.setVisible(cast_vol and not compact)
             self.i_vol.setVisible(cast_vol)
             self.i_vol.sync()
 
@@ -11616,8 +11676,8 @@ class Panel(QWidget):
         show_remote = panel != "setup"
         # Every row is shown or hidden once per pass. One shown here and hidden further down took
         # its place for a moment, and a repaint in between made the whole panel twitch.
-        compact = bool(s.conf.get("compact"))
-        rows_on = show_remote and not compact
+        # the pairing rows stay in the compact view: without them it showed nothing to do
+        rows_on = show_remote
         self.r_starting_box.setVisible(rows_on and p == "starting")
         pin_on = rows_on and p in ("pin", "verifying")
         if pin_on != self.r_pin.isVisibleTo(self):
@@ -11639,7 +11699,7 @@ class Panel(QWidget):
             self.r_sv_wake.setVisible(s.device.get("kind") in ("samsung", "webos", "roku", "philips")
                                       and s.sv.remote.state not in ("ready", "waiting", "connecting"))
             for w in (self.r_sv_setup, self.r_sv_mirror):     # under the remote already: once is enough
-                w.setVisible(self._side != "off")
+                w.setVisible(self._side != "off" or compact)
         # The TV forgot this PC (reset / update) while ADB still sends the keys: the remote looks
         # fine, but apps' names, the TV's volume and voice are gone — keep "Pair" on
         # screen (the error says to press it), without the first-time hint around it.
@@ -11663,15 +11723,14 @@ class Panel(QWidget):
             self.r_bt_state.setText("Служба Bluetooth-пульта не запущена.")
         else:
             self.r_bt_state.setText("Окно сопряжения закрылось — нажмите «Подключить как Bluetooth-пульт» ещё раз.")
-        self._ctl_on = rows_on and idle_like and ready
+        self._ctl_on = rows_on and not compact and idle_like and ready
         # the compact view keeps the volume, as Settings say ("what plays, volume and the TV"):
         # the cards drop their own volume for the remote's (one_vol below), which was hidden there
         self._vol_on = show_remote and idle_like and ready
-        self.c_keys.setVisible(compact and self._vol_on)
         self._show_blocks()
         # Samsung not connected yet: no remote section to set apart (it left a double separator
         # above "Mirror screen")
-        self.sep_remote.setVisible(rows_on and not (sv and not ready) and self._side == "off")
+        self.sep_remote.setVisible(rows_on and not compact and not (sv and not ready) and self._side == "off")
         # one volume control: with the remote's own (slider or − / +) on screen, the casting card
         # and the idle card show no second one for the same TV (YouTube started, ADB-only remote…)
         one_vol = show_remote and idle_like and ready
@@ -11761,8 +11820,9 @@ class Panel(QWidget):
             QTimer.singleShot(10000, fade)
         self._err_shown = s.last_error
 
-        # compact mode: just what's playing / this tab, volume and the footer
-        self.corner.sync(compact, self._side, panel == "casting")
+        if compact:
+            self.mini.sync()
+        self.corner.sync(self._side, panel == "casting")
         self.side.cast_card.setVisible("cast" not in self.layout_now["hidden"])
         self.house.setVisible(not compact)
         self._quick_show()
@@ -11774,39 +11834,40 @@ class Panel(QWidget):
         tabs_on = not s.conf.get("hide_tabs")            # Settings → General → Browser tabs
         self.i_rows.setVisible(tabs_on and not compact)
         self.c_cast.setVisible(tabs_on)
-        self.i_bar_cast.setVisible(tabs_on)
         self.c_bar.keys[-1].setVisible(tabs_on)          # ▶TV: cast this tab instead
-        self.c_bar.setVisible(True)
-        self.i_bar.setVisible(compact)
+        self.c_bar.setVisible(not compact)
         self.c_bar_prev.setVisible(bool(s.yt_live))       # previous / next: a YouTube queue only
         self.c_bar_next.setVisible(bool(s.yt_live))
         self.c_bar_play.setIcon(glyph("pause" if s.is_playing else "play", 16, T.accent, 2.0))
-        if compact:
-            self.i_bar_cast.setEnabled(self.i_cast.isEnabled())
 
         on = s.tv_status(s.device)                     # a real check, not just "a TV is selected"
         col = T.green if on is True else T.red if on is False else T.fg_a(0.4)
         self.dot.setStyleSheet(f"background:{Theme.css(col)};border-radius:3px")
         tip = ({True: "В сети", False: "ТВ не отвечает"}.get(on, "Проверяю связь…")
                + "\n" + tr("Выбрать другой ТВ")) if s.device else ""
-        self.dev_name.setToolTip(tip); self.dot.setToolTip(tip)
         dup = bool(s.device) and sum(1 for x in s.devices if x["name"] == s.device["name"]) > 1
         self.dev_name.setText((TA.clean_name(s.device["name"]) + (f" ({s.device['ip']})" if dup else "")) if s.device
-                              else ("Ищу устройства…" if s.scanning else "ТВ не выбран"))
+                              else tr("Ищу устройства…" if s.scanning else "ТВ не выбран"))
+        self.dot.setToolTip(tip)
+        cut = self.dev_name.shown() != self.dev_name.text() + self.dev_name.tail       # the whole name then
+        away = s.tailnet.footer_text() if compact else ""
+        set_tip_verbatim(self.dev_name, "\n".join(x for x in (self.dev_name.text() if cut else "", tr(away), tr(tip)) if x))
         alt = s.suggest
         if alt and s.device:
-            self.suggest_btn.setText(tr("«{a}» не в сети — переключиться на «{b}»")
-                                     .replace("{a}", s.device["name"]).replace("{b}", alt["name"]))
+            whole = tr("«{a}» не в сети — переключиться на «{b}»").replace("{a}", s.device["name"]).replace("{b}", alt["name"])
+            fm, room = self.suggest_btn.fontMetrics(), self.body_w - 2 * EDGE_KEY - 20
+            line = whole if fm.horizontalAdvance(whole) <= room else tr("Переключиться на «{b}»").replace("{b}", alt["name"])
+            _BTN_TEXT(self.suggest_btn, fm.elidedText(line, Qt.TextElideMode.ElideRight, room))    # names in it: as they are
+            _SET_TIP(self.suggest_btn, "" if line == whole else whole)
         if self.suggest_btn.isVisibleTo(self) != bool(alt and s.device):
             self.suggest_btn.setVisible(bool(alt and s.device))
             QTimer.singleShot(0, self.place)
         ts_text = s.tailnet.footer_text()
         self.ts_note.setText(ts_text)
         self.ts_note.setToolTip(s.tailnet.footer_tip())
-        self.ts_note.setVisible(bool(ts_text))
+        self.ts_note.setVisible(bool(ts_text) and not compact)   # no room there: in the name's tooltip
         if ts_text and s.tailnet.online is False:
             self.dot.setStyleSheet(f"background:{Theme.css(T.orange)};border-radius:3px")
-        self.switch.setVisible(True)                   # always available: rescan / add by IP even with one TV
         link = s.remote_link()
         self.remote_badge.setVisible(link not in (None, "ok"))     # seen only while it needs a look
         if link is not None and self.remote_badge._state != link:
@@ -11894,10 +11955,9 @@ class Panel(QWidget):
         if self._side != "off":                          # the cover is not in the body: always whole
             if art is not None and art.minimumHeight() != self.ART_H:
                 art.setFixedHeight(self.ART_H)
-        elif art is not None and not self.casting.isHidden():
+        elif art is not None and not self.casting.isHidden() and not self.c_art_box.isHidden():
             whole = bh - art.minimumHeight() + self.ART_H
-            # the compact view: the strip always, or it was taller than the full remote
-            want = self.ART_LOW if whole > cap or self.state.conf.get("compact") else self.ART_H
+            want = self.ART_LOW if whole > cap else self.ART_H
             if art.minimumHeight() != want:
                 art.setFixedHeight(want)
             bh = whole - self.ART_H + want
@@ -11914,13 +11974,14 @@ class Panel(QWidget):
 
     # the second window (fling_side): what is cast, the widgets and the menu, beside the remote
     _side, _w_want = "off", True
+    _syncing = _due = False            # inside sync(); the window is to be placed after it
 
     def show_side(self, on: bool):
         self.state.conf["side_window"] = bool(on)
         save_conf(self.state.conf)
         self._widgets_show(self._w_want)
         # the corner's button says it at once (filled while open), not at the next sync
-        self.corner.sync(bool(self.state.conf.get("compact")), self._side, self.state.panel == "casting")
+        self.corner.sync(self._side, self.state.panel == "casting")
 
     def _widgets_show(self, want: bool):
         """Where the casting card, the widgets and the menu are: in the second window ("open"),
@@ -11929,7 +11990,7 @@ class Panel(QWidget):
         place of the panel."""
         self._w_want = want
         scr = self.screen() or QGuiApplication.primaryScreen()
-        wide = scr is None or SIDE.room(scr.availableGeometry(), self.body_w + 2)
+        wide = scr is None or SIDE.room(scr.availableGeometry(), LY.panel_width(self.layout_now) + 2)
         mode = "off"
         if wide and self.state.panel != "setup" and not self.state.conf.get("compact"):
             mode = "open" if self.state.conf.get("side_window", True) else "closed"
@@ -11960,6 +12021,11 @@ class Panel(QWidget):
             self.b_cast.show()
             self._quick_show()
         self.widgets.show_if(want or mode != "off")
+        if self._syncing:                                # the rows aren't all there yet: sync() places it
+            self._due = self._due or (mode == "off") != (was == "off") or mode == "open" and not self.side.isVisible()
+            if mode != "open":
+                self.side.set_shown(False)
+            return
         shown = mode == "open" and want and self.isVisible() and self._view_closing is None
         if shown and not self.side.isVisible():
             self.place()
