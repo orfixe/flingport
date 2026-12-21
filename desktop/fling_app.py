@@ -3620,6 +3620,8 @@ class State(QObject):
     def _tv_key(self, code):
         if SV.is_sv(self.device):                 # Samsung: its own network remote
             self.sv.key(code)
+            if code in (24, 25, 164):
+                self.tva.own_key_sent()
             return
         if code in (24, 25, 164) and self.tva.key(code):   # a box on a TV Flingport drives: the TV's volume
             return
