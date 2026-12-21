@@ -579,7 +579,7 @@ final class Samsung {
             for (int i = 0; i < 6; i++) p[i] = (byte) 0xff;
             for (int r = 0; r < 16; r++)
                 for (int i = 0; i < 6; i++) p[6 + r * 6 + i] = (byte) Integer.parseInt(mac.substring(i * 2, i * 2 + 2), 16);
-            Lan.wake(h, java.util.Collections.singletonList(p));
+            if (Lan.wake(h, java.util.Collections.singletonList(p))) l.onSamsung("info", L.t("Включаю ТВ…"));
         });
     }
 
