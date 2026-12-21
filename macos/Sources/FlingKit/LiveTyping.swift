@@ -94,13 +94,17 @@ public final class LiveTypist {
     private var pending = 0
     private var lastStepAt = Date.distantPast
     private let setsWholeField: @MainActor () -> Bool
+    /// The clock quiet is measured by (tests move it by hand).
+    private let now: @MainActor () -> Date
     private let perform: @MainActor (LiveTyping.Step, String) async -> Bool
 
     /// `perform(step, fieldText)` sends one step and says whether it reached the TV;
     /// `fieldText` is the whole text the field holds after it (for a way that sets the field at once).
     public init(setsWholeField: @escaping @MainActor () -> Bool,
+                now: @escaping @MainActor () -> Date = { Date() },
                 perform: @escaping @MainActor (LiveTyping.Step, String) async -> Bool) {
         self.setsWholeField = setsWholeField
+        self.now = now
         self.perform = perform
     }
 
@@ -115,8 +119,8 @@ public final class LiveTypist {
                 let single: [LiveTyping.Step]
                 if case .delete(let n) = step { single = Array(repeating: .delete(1), count: n) } else { single = [step] }
                 for s in single {
-                    self.lastStepAt = Date()
-                    defer { self.lastStepAt = Date() }
+                    self.lastStepAt = self.now()
+                    defer { self.lastStepAt = self.now() }
                     guard await self.perform(s, text) else { return }
                     switch s {
                     case .delete:
@@ -150,7 +154,7 @@ public final class LiveTypist {
     /// false when it wasn't taken.
     @discardableResult
     public func adopt(_ text: String, quiet: TimeInterval = 0.6, force: Bool = false) -> Bool {
-        guard force || (pending == 0 && Date().timeIntervalSince(lastStepAt) >= quiet) else { return false }
+        guard force || (pending == 0 && now().timeIntervalSince(lastStepAt) >= quiet) else { return false }
         sent = text
         return true
     }
