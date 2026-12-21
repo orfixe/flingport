@@ -24,7 +24,6 @@ enum TailscaleRU {
         "Remote access (Tailscale)": "Удалённый доступ (Tailscale)",
         "Remote access (Tailscale)…": "Удалённый доступ (Tailscale)…",
         "TVs on Tailscale…": "ТВ в сети Tailscale…",
-        "TVs": "ТВ",
         "Refresh": "Обновить",
         "Checking Tailscale…": "Проверяю Tailscale…",
         "Tailscale isn't installed on this Mac.": "Tailscale не установлен на этом Mac.",
