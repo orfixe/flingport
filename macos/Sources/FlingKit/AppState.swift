@@ -663,6 +663,7 @@ public final class AppState: ObservableObject {
     public func pressTVKey(_ code: Int32, own: Bool = false) async -> Bool {
         if !own, Self.volumeKeys.contains(code), mainIsBehindBox { await stepBehindBox(code); return true }
         if PowerKey.toggles(code) { return await pressPowerKey() }     // port: guarded, never twice
+        if lacksKey(code) { return false }                             // port: said in the panel (NoSuchKey.swift)
         if isSamsungSelected { samsungKey(code); return true }
         if isNetTVSelected { netTV?.key(code); return true }
         return await sendATV { atv, host in try await atv.pressKey(code, host: host) } == nil

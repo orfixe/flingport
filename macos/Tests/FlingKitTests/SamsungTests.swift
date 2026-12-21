@@ -349,7 +349,13 @@ struct SamsungTests {
             let paired = await until { state.tvPaired }
             #expect(paired, "the remote buttons show once the TV lets Fling in")
 
+            // a key this TV doesn't have is said; one it has takes the line away; typing's keys say nothing
+            #expect(await state.pressTVKey(TVKey.audioTrack) == false)
+            #expect(state.lastError == NoSuchKey.line)
             await state.pressTVKey(ATVKeyCode.dpadLeft)
+            #expect(state.lastError == nil)
+            await state.pressTVKey(111)
+            #expect(state.lastError == nil)
             await state.launchTVApp(TVApp.catalog[0])                       // YouTube
             await state.sendTVText("news")
             state.tab = TabRef(url: "https://www.youtube.com/watch?v=dQw4w9WgXcQ", title: "Y", browser: .chrome)

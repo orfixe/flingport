@@ -19,6 +19,7 @@ enum NetTVRU {
         NetTVText.pressAllow: "Подтвердите на экране ТВ",
         NetTVText.denied: "ТВ не разрешил подключение.",
         NetTVText.noAnswer: "ТВ не отвечает — он выключен или в другой сети.",
+        NoSuchKey.line: "На этом ТВ нет такой кнопки",
         NetTVText.refused: "ТВ отклонил команду.",
         NetTVText.noText: "Этот ТВ не принимает текст по сети.",
         NetTVText.noApp: "Этого приложения нет на ТВ.",
