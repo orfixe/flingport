@@ -1116,6 +1116,47 @@ def scene_templates(state) -> list[dict]:
 DIM_CHOICES = (0, 20, 40, 60, 80)
 
 
+class PagedMenu(QMenu):
+    """A menu that turns its pages in place: a line that leads further ("Сцены ›", "‹ Назад", a
+    switch) fills the same open menu again. Closing it and opening the next one flashed, and on
+    Windows the panel saw a click outside itself in between. `fill(menu, page, go)` draws a page."""
+    def __init__(self, parent, fill, page="main"):
+        super().__init__(parent)
+        self._fill, self._next = fill, None
+        self.show_page(page)
+
+    def show_page(self, page):
+        self.clear()
+        self._fill(self, page, lambda p: setattr(self, "_next", p))
+        if self.isVisible():
+            self.resize(self.width(), self.sizeHint().height())
+
+    def _turn(self, a) -> bool:
+        """Run a line that leads to another page here, the menu staying open."""
+        if a is None or not a.isEnabled() or not a.property("stay"):
+            return False
+        self._next = None
+        a.trigger()
+        if self._next is not None:
+            self.show_page(self._next)
+        return True
+
+    def mouseReleaseEvent(self, e):
+        if not self._turn(self.actionAt(e.position().toPoint())):
+            super().mouseReleaseEvent(e)
+
+    def keyPressEvent(self, e):
+        if e.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter, Qt.Key.Key_Space) and self._turn(self.activeAction()):
+            return
+        super().keyPressEvent(e)
+
+
+def stay(a):
+    """Mark a menu line that leads to another page of the same menu (PagedMenu)."""
+    a.setProperty("stay", True)
+    return a
+
+
 def fill_more_menu(m: QMenu, state, panel, page="main", go=None):
     """"Ещё", one flat list at a time: a line that leads further ("Сцены ›") opens its own list in
     the same place, with "‹ Назад" on top, instead of menus over menus. `go(page)`: that list next."""
@@ -1127,10 +1168,10 @@ def fill_more_menu(m: QMenu, state, panel, page="main", go=None):
         m.addAction(tr(text)).setEnabled(False)
 
     def door(text, page, now=""):                    # the state now, then the arrow
-        m.addAction(tr(text) + (": " + now if now else "") + "  ›", lambda: go(page))
+        stay(m.addAction(tr(text) + (": " + now if now else "") + "  ›", lambda: go(page)))
 
     if page not in ("main", "keys"):                 # "keys" is a list of the panel's "Меню": its own way back
-        m.addAction("‹  " + tr("Назад"), lambda: go("scenes" if page == "scene_edit" else "main"))
+        stay(m.addAction("‹  " + tr("Назад"), lambda: go("scenes" if page == "scene_edit" else "main")))
         m.addSeparator()
     if page == "main":
         left = rx.sleep_left
@@ -1186,7 +1227,7 @@ def _hotkey_items(m: QMenu, state, after=lambda: None):
                 ("tv_volume_keys", "Клавиши громкости управляют ТВ",
                  "Клавиши и колесо громкости на клавиатуре меняют громкость ТВ, пока он выбран и отвечает. "
                  "Громкость компьютера они в это время не меняют. Действует на все подключённые клавиатуры.")):
-            a = m.addAction(tr(title), lambda k=key: (_toggle_conf(state, k), after()))
+            a = stay(m.addAction(tr(title), lambda k=key: (_toggle_conf(state, k), after())))
             a.setCheckable(True); a.setChecked(bool(state.conf.get(key)))
             a.setToolTip(tr(tip))
 
@@ -1197,31 +1238,20 @@ def _toggle_conf(state, key):
     controller(state).restart_hotkeys()
 
 
-def more_button(panel) -> QToolButton:
-    """"⋯" beside Power, as quiet as the corner's "Меню": what the TV does by itself (scenes, the
+def more_button(panel) -> QPushButton:
+    """"⋯" beside Power, a round key like the remote's own: what the TV does by itself (scenes, the
     sleep timer, dimming) and turning it on / off. One list at a time, in the panel's own width."""
-    b = QToolButton()
-    b.setText("⋯")
-    b.setFont(F.font(15, QFont.Weight.DemiBold))
-    b.setFixedSize(34, 32)
-    b.setCursor(Qt.CursorShape.PointingHandCursor)
-    b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-    b.setStyleSheet("QToolButton{border:none;border-radius:8px;padding:0 0 3px 0;"
-                    f"color:{F.Theme.css(F.T.fg_a(0.8))};background:transparent}}")
-    F.Wash(b, F.T.acc_a(0.2), 8)
+    b = F.KeyButton("more", size=32)                 # drawn dots on a key like the others: "⋯" in a font is a speck
     b.setToolTip("Сцены, таймер сна, затемнение")
     b.setAccessibleName(tr("Сцены, таймер сна, затемнение"))
 
     def show():
-        page = ["main"]
-        while page:                                  # one list after another, all in the same place
-            m = QMenu(panel)
-            fill_more_menu(m, panel.state, panel, page.pop(), page.append)
-            # as wide as the panel's own rows, inside the panel: it covers nothing else
-            left = panel.mapToGlobal(QPoint(12, 0)).x()
-            m.setFixedWidth(max(m.sizeHint().width(), panel.width() - 24))
-            m.exec(QPoint(left, b.mapToGlobal(b.rect().bottomLeft()).y() + 4))
-            m.deleteLater()
+        m = PagedMenu(panel, lambda m, page, go: fill_more_menu(m, panel.state, panel, page, go))
+        # as wide as the panel's own rows, inside the panel: it covers nothing else
+        left = panel.mapToGlobal(QPoint(12, 0)).x()
+        m.setFixedWidth(max(m.sizeHint().width(), panel.width() - 24))
+        m.exec(QPoint(left, b.mapToGlobal(b.rect().bottomLeft()).y() + 4))
+        m.deleteLater()
     b.clicked.connect(show)
     return b
 
