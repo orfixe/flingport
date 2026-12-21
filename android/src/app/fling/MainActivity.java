@@ -392,6 +392,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         };
         Ui.haptics = prefs.getBoolean("haptics", true);
         if (ir.handles(host) && (!ir.available() || ir.set(host) == null)) { host = null; devName = null; }   // gone: pick again
+        if (host != null && !demo && !prefs.contains("host_link") && links.ids().containsKey(host))   // chosen by an older version: which TV it is, before a search changes the list
+            prefs.edit().putString("host_link", links.ids().get(host)).apply();
         atv.links = links;                               // their addresses: the remote goes over the TV's own
         discovery = new Discovery(this, this);
         updater = new Updater(this, ui, prefs);
@@ -464,6 +466,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             helpView.postDelayed(() -> { if (!isFinishing() && !isDestroyed()) startTour(); }, 400);
         }
         KeysActivity.warn(this, ui);                                  // the TVs' keys don't open: say it, with the repairs
+        searchUntil = SystemClock.elapsedRealtime() + SEARCH_MS;
         discovery.start();
         AdbPair.start(this);                                          // Wireless debugging ports (mDNS)
         links.discover(this::relist);                                 // Samsung / LG TVs (SSDP) join the same list
@@ -1410,12 +1413,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         lists.execute(() -> {
             final List<Discovery.Device> known = links.known(), manual = manualDevices();
             final org.json.JSONObject names = names();
+            final java.util.Map<String, String> ids = links.ids();
             main.post(() -> {
                 if (!saved.equals(savedTvs())) { readLists(); return; }     // changed here meanwhile
                 relisting = false;
                 List<Discovery.Device> was = devices;
                 devices = merge(lastFound, known, manual, names);          // discovered TVs + the ones the user added by IP
                 followSelected(lastFound);
+                followLink(ids);
                 boolean same = was.size() == devices.size();
                 for (int i = 0; same && i < was.size(); i++) same = Discovery.same(was.get(i), devices.get(i));
                 if (same) return;
@@ -1426,7 +1431,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         });
     }
 
-    private String savedTvs() { return prefs.getString("manual", "[]") + "\n" + prefs.getString(NAMES, "{}"); }
+    private String savedTvs() { return prefs.getString("manual", "[]") + "\n" + prefs.getString(NAMES, "{}") + "\n" + forgotten; }
+
+    /** TVs taken off the list in this run: a list read before that is read again. */
+    private int forgotten;
 
     /** TV screenshot over ADB → Pictures/Fling, then shown full-screen. */
     private void tvScreenshot() {
@@ -1782,7 +1790,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (url == null) { showError(L.t("В отправленном нет ссылки.")); return; }
         setLink(url, subject);
         i.setAction(Intent.ACTION_MAIN);   // don't recast on rotation
-        if (host != null) castLink(url, linkTitle); else pendingAutoCast = true;
+        castLink(url, linkTitle);
     }
 
     /** Photos, videos or music handed to Flingport (Share, Share several, Open with); null for links and text. */
@@ -1812,16 +1820,27 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         return out.isEmpty() ? null : out;
     }
 
+    /** Something to send and no TV chosen: the list opens, and the choice sends it (selectHost). On the
+     *  first start the welcome and First steps open the list themselves. */
+    private void askTv() {
+        say(L.t("Выберите ТВ"));
+        main.post(() -> {                                              // from onCreate: the window isn't up yet
+            if (host != null || isFinishing() || destroyed || welcomeShowing || setupDlg != null
+                    || !prefs.getBoolean("setup_shown", false)) return;
+            openPicker();
+        });
+    }
+
     /** Phone files to CastService, which serves them over Wi-Fi and plays them on the TV, in order. */
     private void castLocal(ArrayList<Uri> uris, String type) {
-        if (host == null) { pendingLocal = uris; pendingLocalType = type; say(L.t("Ищу устройства…")); return; }
+        if (host == null) { pendingLocal = uris; pendingLocalType = type; askTv(); return; }
         pendingLocal = null;
         if (ir.handles(host)) { say(L.t("По ИК трансляции нет")); return; }
         final TvLink own = own();
         if (own != null) {                                 // a Samsung (DLNA) or LG plays phone files itself (the first one)
             final String h = host;
             final Uri u = uris.get(0);
-            toast(L.t("Отправляю на ТВ…"));
+            toast(uris.size() > 1 ? L.t("На этот ТВ уходит только первый файл") : L.t("Отправляю на ТВ…"));
             bg(() -> {
                 try {
                     MediaServer.Item it = MediaServer.publish(this, u, type, h);
@@ -1936,7 +1955,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** Where a link goes: Cast for streams, the TV's own apps for everything else. */
     private void castLink(String url, String title) {
-        if (host == null) { pendingAutoCast = true; say(L.t("Ищу устройства…")); return; }
+        if (host == null) { pendingAutoCast = true; askTv(); return; }
         if (ir.handles(host)) { say(L.t("По ИК трансляции нет")); return; }
         String id = youtubeId(url);
         final TvLink k = own();
@@ -2610,8 +2629,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void selectDevice(Discovery.Device d) {
         selectHost(d.host, displayName(d));
         if (!d.host.equals(host)) return;
-        if (d.id != null) prefs.edit().putString("host_id", d.id).apply();   // followed when the address changes
-        else prefs.edit().remove("host_id").apply();
+        prefs.edit().putString("host_id", d.id).putString("host_link", links.ids().get(d.host)).apply();   // followed when the address changes; null: removed
         keepChosen();
     }
 
@@ -2654,6 +2672,27 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (moved == null) return;
         Diag.log("scan", "chosen TV moved: " + host + " → " + moved.host);
         selectDevice(moved);
+    }
+
+    /** The same for a TV with a remote of its own (Samsung, LG): `ids` says at which address each one is
+     *  saved now. Only its MAC or uuid counts, never its name or model (TvBook.follow). */
+    private void followLink(java.util.Map<String, String> ids) {
+        if (host == null || demo || ir.handles(host)) return;
+        final String from = host, want = prefs.getString("host_link", null);
+        if (want == null) {                                          // the TV said who it is only now
+            if (ids.get(from) != null) prefs.edit().putString("host_link", ids.get(from)).apply();
+            return;
+        }
+        String to = TvBook.follow(from, want, ids);
+        if (to == null) return;
+        Diag.log("scan", "chosen TV moved: " + from + " → " + to);
+        moveSaved(from, to);
+        devices = withManual(lastFound);
+        for (Discovery.Device d : devices) if (d.host.equals(to)) {
+            moveTiles(tilesId, displayName(d));
+            selectDevice(d);
+            break;
+        }
     }
 
     /** Counts the chosen TVs: an answer asked for before the last change is dropped. */
@@ -3011,6 +3050,15 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         manual.removeIf(x -> x != kept && x.host.equals(to));        // added again at the new address meanwhile: one card
         Diag.log("scan", "added TV moved: " + from + " → " + to + " (ADB)");
         saveManual(manual);
+        moveSaved(from, to);
+        devices = withManual(lastFound);
+        if (from.equals(host)) for (Discovery.Device d : devices) if (d.host.equals(to)) { selectDevice(d); break; }
+        DevicePicker.changed();
+        sync();
+    }
+
+    /** What is kept under a TV's address (its given name, what it said about itself, its fixed volume) goes to the new one. */
+    private void moveSaved(String from, String to) {
         SharedPreferences.Editor e = prefs.edit();
         org.json.JSONObject n = names();
         if (n.has("host:" + from)) {
@@ -3027,10 +3075,6 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (prefs.getBoolean("vol_fixed_" + from, false)) e.putBoolean("vol_fixed_" + to, true).remove("vol_fixed_" + from);
         e.apply();
         followTried.remove(from);
-        devices = withManual(lastFound);
-        if (from.equals(host)) for (Discovery.Device d : devices) if (d.host.equals(to)) { selectDevice(d); break; }
-        DevicePicker.changed();
-        sync();
     }
 
     private boolean isManual(Discovery.Device d) { return "manual".equals(d.model) || IrRemote.MODEL.equals(d.model); }
@@ -3073,6 +3117,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             public void adbFound(String ip) { MainActivity.this.adbFound(ip); }
             public AdbWho adbWho(String ip) { return MainActivity.this.adbWho(ip); }
             public void rescan() {
+                searchUntil = SystemClock.elapsedRealtime() + SEARCH_MS;
                 discovery.stop(); discovery.start();
                 links.discover(MainActivity.this::relist);
             }
@@ -3183,6 +3228,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     }
 
     private void forgetManual(Discovery.Device d) {
+        final boolean chosen = d.host.equals(host);
+        if (chosen) leaveTv();                                     // while it is still known whose remote it is
+        links.forget(d.host);                                      // a Samsung, LG, Roku…: back only when a search finds it
+        forgotten++;
         if (ir.handles(d.host)) ir.forget(d.host);
         forgetIdent(d.host);                                       // what it said about itself goes too
         org.json.JSONObject given = names();                       // and its given name: the next TV at this address isn't it
@@ -3194,15 +3243,16 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         manual.removeIf(x -> x.host.equals(d.host));
         saveManual(manual);
         kept = null;
-        devices.removeIf(x -> x.host.equals(d.host) && isManual(x));   // discovered copies stay
-        if (d.host.equals(host)) {
-            if (!devices.isEmpty()) selectDevice(devices.get(0));   // fall back to another TV
-            else {                                                  // that was the only TV: disconnect and forget it
-                leaveTv();
-                host = null; devName = null;
+        devices = withManual(lastFound);                           // discovered copies stay
+        if (chosen) {
+            List<String> left = new ArrayList<>();
+            for (Discovery.Device x : devices) left.add(x.host);
+            String next = TvBook.chosenAfter(d.host, d.host, left);
+            host = null; devName = null;
+            if (next == null) {                                    // that was the only TV: disconnect and forget it
                 Adb.choose(null);
-                prefs.edit().remove("host").remove("name").remove("host_id").apply();
-            }
+                prefs.edit().remove("host").remove("name").remove("host_id").remove("host_link").apply();
+            } else for (Discovery.Device x : devices) if (x.host.equals(next)) { selectDevice(x); break; }   // the device still found there, or another TV
         }
         sync();
     }
@@ -5120,11 +5170,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private int firstUnfinished() {
         if (host == null || ir.handles(host)) return SETUP_TV;
         TvLink k = own();
-        if (k != null) return k.asks() && !k.allowed(host) ? SETUP_PAIR : SETUP_TV;   // Samsung: its own remote, nothing to set up
+        if (k != null) return k.asks() && !letIn(k) ? SETUP_PAIR : SETUP_TV;
         if (!paired()) return SETUP_PAIR;
         if (!adbOk()) return SETUP_ADB;
         return SETUP_TV;
     }
+
+    /** The TV has allowed this phone. Some Samsungs let it in without asking and give no token: "ready" tells. */
+    private boolean letIn(TvLink k) { return k.allowed(host) || isSamsung() && samState.equals("ready"); }
 
     /** The helper ran on the TV: there are app icons from it. */
     private boolean helperReady() {
@@ -5386,7 +5439,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     break;
                 case PAIR: {
                     TvLink k = own();
-                    if (k != null && k.asks()) {                     // a TV that asks on its own screen (LG): no code
+                    if (k != null && k.asks()) {                     // a TV that asks on its own screen (LG, Samsung): no code
                         codeTv.setVisibility(View.GONE);
                         artIcon.setVisibility(View.VISIBLE);
                         artIcon.setImageDrawable(new Ui.Glyph("tv_play", ui.accent, 1.6f));
@@ -5502,7 +5555,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     artIcon.setImageResource(R.drawable.ic_fling_logo);
                     title.setText(L.t("Всё готово"));
                     TvLink ownK = own();
-                    boolean all = host != null && (isSamsung() || ownK != null && ownK.allowed(host) || paired() && adbOk());
+                    boolean all = host != null && (ownK != null ? letIn(ownK) : paired() && adbOk());
                     body.setText(all ? "" : L.t("Остальное — потом: Настройки → «Первые шаги»."));
                     String key = host + "|" + paired() + "|" + adbOk();
                     if (!key.equals(tvCard.getTag())) {             // the TV card, as in the TV list
@@ -5537,7 +5590,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             if (step[0] == ADB && helperAsking())
                 prefs.edit().putString("tv_helper", "no").apply();   // tiles by name, no icons
             TvLink k = own();
-            if (step[0] == PAIR && k != null && k.asks()) step[0] = DONE;   // LG: no ADB steps
+            if (step[0] == PAIR && k != null && k.asks()) step[0] = DONE;   // no ADB steps there
             else step[0]++;
             render[0].run();
         });
@@ -5550,12 +5603,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 TvLink k = own();
                 boolean asks = k != null && k.asks();
                 boolean done = s == TV ? tvPicked && host != null
-                        : s == PAIR && asks ? k.allowed(host) && samState.equals("ready")
+                        : s == PAIR && asks ? letIn(k) && samState.equals("ready")
                         : s == PAIR ? paired()
                         : s == ADB && adbOk() && (helper.equals("no")
                             || helper.equals("yes") && (helperReady() || helperAt[0] > 0 && now - helperAt[0] > 15000));
-                if (done) step[0] = s == TV && k != null && !asks ? DONE   // Samsung: its own remote
-                        : s == PAIR && asks ? DONE : s + 1;                         // LG: allowed on the TV, no ADB
+                if (done) step[0] = s == TV && k != null && (!asks || isSamsung() && k.allowed(host)) ? DONE   // nothing to allow, or allowed before
+                        : s == PAIR && asks ? DONE : s + 1;                         // allowed on the TV, no ADB
                 render[0].run();                                    // every second: the countdown, the TV's answers
                 main.postDelayed(this, 1000);
             }
@@ -5813,6 +5866,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private final Runnable syncLater = this::sync;
 
+    /** With no TV chosen the header says "Looking for devices…" this long after a search starts. */
+    private static final int SEARCH_MS = 10_000;
+    private long searchUntil;
+
     private void sync() {
         if (root == null || destroyed) return;
         if (adbOk() != adbWasOk) {                                  // ADB came (or went): the tiles may ask about icons
@@ -5827,9 +5884,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             chevron.setBounds(0, 0, ui.dp(14), ui.dp(14));
         }
         if (host == null) {
-            pathChip.setText(L.t("Ищу устройства…"));
+            long left = searchUntil - SystemClock.elapsedRealtime();
+            String none = left > 0 ? L.t("Ищу устройства…") : L.t("Выберите ТВ");
+            if (left > 0) { main.removeCallbacks(syncLater); main.postDelayed(syncLater, left + 50); }
+            pathChip.setText(none);
             pathChip.setCompoundDrawablesRelative(null, null, chevron, null);
-            tvRow.setContentDescription(L.t("Ищу устройства…") + ". " + L.t("Сменить"));
+            tvRow.setContentDescription(none + ". " + L.t("Сменить"));
         } else {
             pathChip.setText(nz(devName, host));
             int ls = linkState();
