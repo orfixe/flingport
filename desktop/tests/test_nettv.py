@@ -343,7 +343,7 @@ class Remotes(_QtCase):
         self.addCleanup(tls.close)
         NT.PORTS["webos"] = (tls.port, port)            # the Qt sockets: a TLS port that closes, the open one
         LAN[3001], LAN[3000] = tls.port, port
-        log = {"main": [], "ptr": [], "socks": []}
+        log = {"main": [], "ptr": [], "socks": [], "power": {"state": "Active", "returnValue": True}}
 
         def incoming():
             ws = srv.nextPendingConnection()
@@ -368,6 +368,10 @@ class Remotes(_QtCase):
                     ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": {"socketPath": f"ws://192.0.2.77:{port}/ptr/sock", "returnValue": True}}))
                 elif m.get("uri") == NT.URI_APPS:
                     ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": {"launchPoints": [{"id": "netflix", "title": "Netflix"}]}}))
+                elif m.get("uri") == NT.URI_POWER:
+                    p = log["power"]                         # None: an older set, without the question
+                    ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": p} if p else
+                                                  {"type": "error", "id": m["id"], "error": "404 no such service or method"}))
                 elif m.get("uri") == NT.URI_NET:
                     ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": {"wiredInfo": {"macAddress": "AA:BB:CC:00:11:22"}}}))
                 elif m.get("uri") == NT.URI_SW:                  # only a signed manifest grants READ_UPDATE_INFO
@@ -404,6 +408,21 @@ class Remotes(_QtCase):
                                   (NT.URI_OFF, None)])
         r.play("http://10.0.0.2/f.mp4", "f", "video/mp4")
         self.assertTrue(self.pump(lambda: sent()[-1][0] == NT.URI_MEDIA))
+
+    def test_webos_off_never_turns_a_sleeping_set_on(self):
+        log = self._webos_tv(known_key="KEY0")
+        self.conf["webos_keys"] = {"127.0.0.1": "KEY0"}
+        r = self.remotes["webos"]
+        r.connect_to({"ip": "127.0.0.1", "kind": "webos", "name": "LG"})
+        self.assertTrue(self.pump(lambda: r.state == "ready", 12), self.states)
+        uris = lambda: [m.get("uri") for m in log["main"]]
+        for n, (power, offs) in enumerate((({"state": "Active"}, 1), ({"state": "Active Standby"}, 1),
+                                           ({"state": "Active", "processing": "Request Power Off"}, 1), (None, 2)), 1):
+            log["power"] = power
+            self.assertTrue(r.key(223))
+            self.assertTrue(self.pump(lambda: uris().count(NT.URI_POWER) == n), power)
+            self.pump(lambda: False, 0.15)
+            self.assertEqual(uris().count(NT.URI_OFF), offs, power)
 
     def test_webos_known_key_asks_nothing(self):
         self._webos_tv(known_key="KEY0")
