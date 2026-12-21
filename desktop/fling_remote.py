@@ -1275,7 +1275,7 @@ class SleepRow(QWidget):
         F.Wash(cancel, F.T.acc_a(0.22), 5)
         cancel.clicked.connect(lambda: controller(state).set_sleep(None))
         h.addWidget(moon, 0, Qt.AlignmentFlag.AlignVCenter); h.addWidget(self.text, 1); h.addWidget(cancel)
-        v = QVBoxLayout(self); v.setContentsMargins(10, 0, 10, 6); v.addWidget(self.row)
+        v = QVBoxLayout(self); v.setContentsMargins(F.EDGE_KEY, 0, F.EDGE_KEY, 6); v.addWidget(self.row)
         self.hide()
 
     def sync(self):
@@ -1490,13 +1490,13 @@ class AppGrid(QWidget):
         self.grid.setSpacing(4)
         v.addLayout(self.grid)
 
-        def link(text, on, accent=False):
+        def link(text, on, accent=False, last=False):       # `last`: its word ends where the panel's others do
             b = QPushButton(); b.setText(text)
             b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setFont(F.font(10.5, QFont.Weight.DemiBold if accent else QFont.Weight.Normal))
             b.setFixedHeight(24)
-            b.setStyleSheet(f"QPushButton{{border:none;background:transparent;padding:0 6px;"
+            b.setStyleSheet(f"QPushButton{{border:none;background:transparent;padding:0 {2 if last else 6}px 0 6px;"
                             f"color:{F.Theme.css(F.T.accent if accent else F.T.fg_a(0.7))}}}"
                             f"QPushButton:hover{{color:{F.Theme.css(F.T.accent)}}}")
             b.clicked.connect(on)
@@ -1505,21 +1505,21 @@ class AppGrid(QWidget):
         # while arranging: what to do, back to Flingport's own choice, done
         self.bar = QWidget()
         bl = QHBoxLayout(self.bar)
-        bl.setContentsMargins(0, 0, 0, 0)
+        bl.setContentsMargins(F.EDGE_TEXT - F.EDGE_KEY, 0, 0, 0)
         bl.setSpacing(2)
         hint = QLabel(tr("Перетащите плитку, чтобы переставить"))
         hint.setFont(F.font(10))
         hint.setStyleSheet(f"color:{F.Theme.css(F.T.fg_a(0.7))};background:transparent")
         bl.addWidget(hint, 1)
         bl.addWidget(link(tr("По умолчанию"), self._reset))
-        bl.addWidget(link(tr("Готово"), lambda: self.set_edit(False), accent=True))
+        bl.addWidget(link(tr("Готово"), lambda: self.set_edit(False), accent=True, last=True))
         self.bar.setVisible(False)
         v.addWidget(self.bar)
 
         # the helper on the TV: asked once, nothing goes onto the TV before that
         self.ask = QWidget()
         al = QHBoxLayout(self.ask)
-        al.setContentsMargins(0, 0, 0, 0)
+        al.setContentsMargins(F.EDGE_TEXT - F.EDGE_KEY, 0, 0, 0)
         al.setSpacing(2)
         q = QLabel(tr("Fling Agent"))
         q.setToolTip(tr("Показывает названия и значки приложений ТВ."))
@@ -1527,7 +1527,7 @@ class AppGrid(QWidget):
         q.setStyleSheet(f"color:{F.Theme.css(F.T.fg_a(0.7))};background:transparent")
         al.addWidget(q, 1)
         al.addWidget(link(tr("Установить"), lambda: self._helper("yes"), accent=True))
-        al.addWidget(link(tr("Не нужно"), lambda: self._helper("no")))
+        al.addWidget(link(tr("Не нужно"), lambda: self._helper("no"), last=True))
         self.ask.setVisible(False)
         v.addWidget(self.ask)
 
