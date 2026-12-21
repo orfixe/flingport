@@ -209,6 +209,7 @@ public enum NetTVProto {
     public static let uriVolume = "ssap://audio/getVolume"
     public static let uriSetVolume = "ssap://audio/setVolume"
     public static let uriOff = "ssap://system/turnOff"
+    public static let uriPowerState = "ssap://com.webos.service.tvpower/power/getPowerState"
     public static let uriApps = "ssap://com.webos.applicationManager/listLaunchPoints"
     public static let uriLaunch = "ssap://system.launcher/launch"
     public static let uriOpen = "ssap://system.launcher/open"
@@ -287,6 +288,13 @@ public enum NetTVProto {
     public struct WebOSMessage {
         public var type = "", id = "", error = ""
         public var payload: [String: Any] = [:]
+    }
+
+    /// getPowerState says the TV is asleep or going to sleep ("Suspend", "Active Standby", "Power Off");
+    /// "Active", "Screen Off", "Screen Saver" and a TV that doesn't say are on.
+    static func webosSleeps(_ m: WebOSMessage) -> Bool {
+        let state = (str(m.payload, "state") + " " + str(m.payload, "processing")).lowercased()
+        return ["suspend", "standby", "power off"].contains { state.contains($0) }
     }
 
     public static func webosParse(_ text: String) -> WebOSMessage? {

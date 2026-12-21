@@ -29,26 +29,43 @@ final class WebOSSession {
     private var triedPlain = false
     private var seq = 0
     private var pendingButton: (String, Date)?
-    private var pendingCall: (String, [String: Any]?, Date)?
+    /// Requests made while the link is down, in order: they go once it is up, or are dropped with it.
+    private struct Pending {
+        let uri: String
+        let payload: [String: Any]?
+        let at: Date
+        let sent: ((Bool) -> Void)?
+    }
+    private var pending: [Pending] = []
+    static let callWait: TimeInterval = 8, maxPending = 20
+    /// "Off" from before the link came up: the TV is asked first whether it still is on.
+    private var askedOff: Pending?
     private var pointerAsked = Date.distantPast
     private var timer: Task<Void, Never>?
     var pauseNext = true
     private var keyID = ""
+    private let tlsPort: Int
+    private let plainPort: Int
 
     /// `keys(tvID)` / `saveKey(tvID, key)`: the client keys, kept by the hub.
-    init(keys: @escaping (String) -> String?, saveKey: @escaping (String, String) -> Void) {
+    /// The ports are the tests' to change.
+    init(tlsPort: Int = 3001, plainPort: Int = 3000,
+         keys: @escaping (String) -> String?, saveKey: @escaping (String, String) -> Void) {
+        self.tlsPort = tlsPort
+        self.plainPort = plainPort
         self.keys = keys
         self.saveKey = saveKey
     }
 
     func connect(host: String, keyID: String, plain: Bool = false) {
-        close()
+        shut()
+        if self.host != host { dropPending() }               // what waits is for the TV before
         self.host = host
         self.keyID = keyID
         triedPlain = plain
         generation += 1
         let gen = generation
-        let url = URL(string: plain ? "ws://\(host):3000/" : "wss://\(host):3001/")!
+        let url = URL(string: plain ? "ws://\(host):\(plainPort)/" : "wss://\(host):\(tlsPort)/")!
         let delegate = TrustTV(host: host)
         let cfg = URLSessionConfiguration.ephemeral
         cfg.timeoutIntervalForRequest = 10
@@ -67,13 +84,27 @@ final class WebOSSession {
         }
     }
 
+    /// The TV isn't wanted any more: what waits for the link goes nowhere.
     func close() {
+        shut()
+        dropPending()
+    }
+
+    private func dropPending() {
+        let left = pending
+        pending = []
+        pendingButton = nil
+        left.forEach { $0.sent?(false) }
+    }
+
+    private func shut() {
         generation += 1
         timer?.cancel(); timer = nil
         task?.cancel(with: .normalClosure, reason: nil); task = nil
         pointer?.cancel(with: .normalClosure, reason: nil); pointer = nil
         session?.invalidateAndCancel(); session = nil
         pointerAsked = .distantPast
+        if let off = askedOff { askedOff = nil; off.sent?(false) }
         if state != .denied { state = .off }
     }
 
@@ -83,7 +114,7 @@ final class WebOSSession {
             return
         }
         let s: State = state == .denied ? .denied : .error
-        close()
+        close()                                              // (nothing waits for a TV that isn't there)
         state = s
     }
 
@@ -116,11 +147,9 @@ final class WebOSSession {
             send(NetTVProto.webosRequest(id: "apps", uri: NetTVProto.uriApps))
             send(NetTVProto.webosRequest(id: "net", uri: NetTVProto.uriNet))
             send(NetTVProto.webosRequest(id: "sys", uri: NetTVProto.uriSystem))
-            if let pc = pendingCall, Date().timeIntervalSince(pc.2) < 8 {
-                send(NetTVProto.webosRequest(id: "late", uri: pc.0, payload: pc.1))
-            }
-            pendingCall = nil
+            sendPending()
         case "error":
+            if m.id == "pwr" { answeredPower(sleeps: false); return }     // an older set: it doesn't say
             guard m.id == "reg" else { return }            // a request this TV doesn't know
             let denied = NetTVProto.webosDenied(m)
             close()
@@ -137,6 +166,7 @@ final class WebOSSession {
                         self.state = .waiting
                     }
                 }
+            case "pwr": answeredPower(sleeps: NetTVProto.webosSleeps(m))
             case "ptr": openPointer(NetTVProto.str(m.payload, "socketPath"))
             case "vol": if let v = NetTVProto.webosVolume(m) { onVolume?(v.0, v.1) }
             case "apps":
@@ -188,14 +218,47 @@ final class WebOSSession {
 
     // MARK: - commands
 
-    /// A request; before the session is up the last one waits for it (8 s).
-    func call(_ uri: String, _ payload: [String: Any]? = nil) {
+    /// A request; before the session is up it waits for it (8 s). It connects nothing itself:
+    /// that is the hub's (`NetTVHub.linkWebOS`). `sent`: whether it went out, told once.
+    func call(_ uri: String, _ payload: [String: Any]? = nil, sent: ((Bool) -> Void)? = nil) {
         if state == .ready, task != nil {
-            seq += 1
-            send(NetTVProto.webosRequest(id: "c\(seq)", uri: uri, payload: payload))
-        } else {
-            pendingCall = (uri, payload, Date())
+            request(uri, payload)
+            sent?(true)
+            return
         }
+        if uri == NetTVProto.uriSetVolume { pending.removeAll { $0.uri == uri } }     // the newest level only
+        if pending.count >= Self.maxPending { pending.removeFirst().sent?(false) }
+        pending.append(Pending(uri: uri, payload: payload, at: Date(), sent: sent))
+    }
+
+    private func request(_ uri: String, _ payload: [String: Any]?) {
+        seq += 1
+        send(NetTVProto.webosRequest(id: "c\(seq)", uri: uri, payload: payload))
+    }
+
+    private func sendPending() {
+        let due = pending
+        pending = []
+        for p in due {
+            guard Date().timeIntervalSince(p.at) < Self.callWait else { p.sent?(false); continue }
+            if p.uri == NetTVProto.uriOff {
+                // The TV may have gone to sleep while the link was down, and "off" can wake a
+                // sleeping one: it says first whether it is on.
+                askedOff?.sent?(false)
+                askedOff = p
+                send(NetTVProto.webosRequest(id: "pwr", uri: NetTVProto.uriPowerState))
+            } else {
+                request(p.uri, p.payload)
+                p.sent?(true)
+            }
+        }
+    }
+
+    private func answeredPower(sleeps: Bool) {
+        guard let off = askedOff else { return }
+        askedOff = nil
+        if !sleeps { request(off.uri, off.payload) }
+        off.sent?(true)                                      // off either way
     }
 
     func button(_ name: String) {

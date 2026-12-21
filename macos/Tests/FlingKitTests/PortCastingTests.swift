@@ -82,10 +82,9 @@ import Testing
     /// The real server on a spare port: a status request comes back as the handler's JSON.
     @Test func serverRoundTrip() async throws {
         let port: UInt16 = 47_699
-        let bridge = BrowserBridge(port: port) { path, _ in ["ok": true, "path": path] }
-        #expect(bridge.start())
+        let bridge = BrowserBridge(port: port, fixed: true) { path, _ in ["ok": true, "path": path] }
+        #expect(await bridge.start() == nil)
         defer { bridge.stop() }
-        try await Task.sleep(for: .milliseconds(300))
         var request = URLRequest(url: URL(string: "http://127.0.0.1:\(port)/v1/status")!)
         request.timeoutInterval = 5
         let (data, response) = try await URLSession.shared.data(for: request)

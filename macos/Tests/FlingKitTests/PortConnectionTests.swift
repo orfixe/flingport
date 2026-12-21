@@ -67,12 +67,15 @@ private final class PortFakeTransport: ATVTransporting, @unchecked Sendable {
 private final class Transports: @unchecked Sendable {
     private let lock = NSLock()
     private var made: [(host: String, t: PortFakeTransport)] = []
+    private let detail: String
     private let refuse: @Sendable (Int, String) -> Bool
     private let silent: @Sendable (Int, String) -> Bool
 
     /// `silent(n, host)`: the n-th attempt gets through TLS, then the TV says nothing.
-    init(refuse: @escaping @Sendable (Int, String) -> Bool,
+    /// `detail`: what the refusal says; by default the TV's alert about this Mac's certificate.
+    init(detail: String = "-9825", refuse: @escaping @Sendable (Int, String) -> Bool,
          silent: @escaping @Sendable (Int, String) -> Bool = { _, _ in false }) {
+        self.detail = detail
         self.refuse = refuse
         self.silent = silent
     }
@@ -83,7 +86,7 @@ private final class Transports: @unchecked Sendable {
         let n = made.count
         made.append((host, t))
         lock.unlock()
-        if refuse(n, host) { t.startError = ATVError.tlsHandshakeFailed("-9806") } else if !silent(n, host) { t.pushHandshake() }
+        if refuse(n, host) { t.startError = ATVError.tlsHandshakeFailed(detail) } else if !silent(n, host) { t.pushHandshake() }
         return t
     }
 
@@ -162,7 +165,7 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
         let s = try makeStore(paired: ["tv"])
         let t = Transports { _, _ in true }
         let atv = makeFacade(s, t)
-        await #expect(throws: ATVError.tlsHandshakeFailed("-9806")) { try await atv.connect(host: "tv") }
+        await #expect(throws: ATVError.tlsHandshakeFailed("-9825")) { try await atv.connect(host: "tv") }
         #expect(t.all.count == 4, "first try + a retry after each of the three waits")
         #expect(!atv.hasPairing(host: "tv"), "the panel must show Pair with TV")
         #expect(TVConnectionText.message(for: ATVError.tlsHandshakeFailed("x")) == TVConnectionText.forgotten)
@@ -629,8 +632,32 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
         let atv = makeFacade(s, t, distrustAfter: 0.3, now: { clock.now })
         await #expect(throws: ATVError.reconnecting) { try await atv.connect(host: "tv") }
         clock.advance(0.4)
-        await #expect(throws: ATVError.tlsHandshakeFailed("-9806")) { try await atv.connect(host: "tv") }
+        await #expect(throws: ATVError.tlsHandshakeFailed("-9825")) { try await atv.connect(host: "tv") }
         #expect(!atv.hasPairing(host: "tv"), "refused for longer than the limit: Pair with TV")
+    }
+
+    /// As on Android and the PC: a reset or a handshake cut short isn't "the TV forgot this Mac".
+    @Test(arguments: ["-9806: connection closed via error", "POSIXErrorCode(rawValue: 54): Connection reset by peer"])
+    func onlyAnAlertAboutTheCertificateDropsThePairing(detail: String) async throws {
+        let s = try makeStore(paired: ["tv"])
+        let t = Transports(detail: detail, refuse: { _, _ in true })
+        let clock = HandClock()
+        let atv = makeFacade(s, t, distrustAfter: 0.3, now: { clock.now })
+        for _ in 0..<3 {
+            await #expect(throws: ATVError.reconnecting) { try await atv.connect(host: "tv") }
+            clock.advance(40)
+        }
+        #expect(t.all.count == 12, "still retried 2 / 4 / 6 s each time")
+        #expect(atv.hasPairing(host: "tv"))
+    }
+
+    @Test func whichFailuresNameTheCertificate() {
+        #expect(AndroidTVRemote.namesCertificate(String(describing: NWError.tls(-9825))))
+        #expect(AndroidTVRemote.namesCertificate(String(describing: NWError.tls(-9829))))
+        #expect(!AndroidTVRemote.namesCertificate(String(describing: NWError.tls(-9806))))
+        #expect(!AndroidTVRemote.namesCertificate(String(describing: NWError.posix(.ECONNRESET))))
+        #expect(!AndroidTVRemote.namesCertificate(String(describing: NWError.posix(.EPIPE))))
+        #expect(!AndroidTVRemote.namesCertificate(""))
     }
 
     @Test func aWorkingConnectEndsTheStreak() async throws {

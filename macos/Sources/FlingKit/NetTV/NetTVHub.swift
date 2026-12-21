@@ -56,7 +56,15 @@ public final class NetTVHub {
     private var vieraTurns = 0
     static let knownKey = "netTVs", keysKey = "webosKeys", appsKey = "netTVApps"
 
-    public init(defaults: UserDefaults = .standard, vault: KeyVault? = KeyVault.standard) {
+    private let webosPorts: (tls: Int, plain: Int)
+
+    public convenience init(defaults: UserDefaults = .standard, vault: KeyVault? = KeyVault.standard) {
+        self.init(defaults: defaults, vault: vault, webosPorts: (3001, 3000))
+    }
+
+    /// `webosPorts`: an LG simulator's in the tests.
+    init(defaults: UserDefaults, vault: KeyVault?, webosPorts: (tls: Int, plain: Int)) {
+        self.webosPorts = webosPorts
         self.defaults = defaults
         self.vault = vault
         known = (defaults.data(forKey: Self.knownKey)).flatMap { try? JSONDecoder().decode([NetTV].self, from: $0) } ?? []
@@ -64,18 +72,14 @@ public final class NetTVHub {
     }
 
     private func makeWebOS() -> WebOSSession {
-        let d = defaults, vault = self.vault
+        let d = defaults
         // The key is kept under the TV's id and its address, and found under either: a TV added
         // by IP has no id yet, and the router may give it a new address — either way it must
         // not ask "Allow?" again.
-        let s = WebOSSession(keys: { [weak self] id in
-                                 if let vault { return (self?.current).flatMap { vault.lgKey($0) } }
-                                 let all = (d.dictionary(forKey: Self.keysKey) as? [String: String]) ?? [:]
-                                 if let tv = self?.current, tv.kind == .webos, let k = NetTVProto.webosKey(all, for: tv) { return k }
-                                 return all[id]
-                             },
+        let s = WebOSSession(tlsPort: webosPorts.tls, plainPort: webosPorts.plain,
+                             keys: { [weak self] _ in (self?.current).flatMap { self?.webosKey($0) } },
                              saveKey: { [weak self] id, key in
-                                 if let vault {
+                                 if let vault = self?.vault {
                                      if let tv = self?.current { vault.setLGKey(key, tv) }
                                      return
                                  }
@@ -104,6 +108,14 @@ public final class NetTVHub {
             self.remember([tv])                          // (the key goes under a learned id there)
         }
         return s
+    }
+
+    /// The key an LG gave this Mac; nil: it would ask "Allow?" on its screen.
+    private func webosKey(_ tv: NetTV) -> String? {
+        guard tv.kind == .webos else { return nil }
+        if let vault { return vault.lgKey(tv) }
+        let all = (defaults.dictionary(forKey: Self.keysKey) as? [String: String]) ?? [:]
+        return NetTVProto.webosKey(all, for: tv) ?? all[tv.uuid.isEmpty ? tv.ip : tv.uuid]
     }
 
     // MARK: - the list
@@ -291,6 +303,36 @@ public final class NetTVHub {
         }
     }
 
+    /// Connecting to the chosen TV puts nothing on its screen: an LG with its key kept, and the
+    /// ones that never ask. A Fire TV may show ADB's question: left to the person.
+    var asksNothing: Bool {
+        guard let tv = current else { return false }
+        switch tv.kind {
+        case .webos: return !(webosKey(tv) ?? "").isEmpty
+        case .firetv: return false
+        case .roku, .philips, .viera, .kodi, .dlna: return true
+        }
+    }
+
+    /// The TV answers on the network again and its remote is down: connected by itself, only
+    /// where that asks nothing on the TV. Never one that refused or waits for "Allow".
+    @discardableResult
+    func linkUpAgain() -> Bool {
+        guard state == .off || state == .error, asksNothing else { return false }
+        connect()
+        return true
+    }
+
+    /// An LG's socket is down and a command is waiting for it: connects, with a kept key only
+    /// (without one the TV would ask on its screen). False: the command goes nowhere.
+    private func linkWebOS(_ tv: NetTV) -> Bool {
+        if state == .denied { return false }                 // said so already
+        guard webos.host != tv.ip || state == .off || state == .error else { return true }
+        guard asksNothing else { onMessage?(NetTVText.noAnswer); return false }
+        connect()
+        return true
+    }
+
     private func webosState(_ st: WebOSSession.State) {
         switch st {
         case .off: state = .off
@@ -430,14 +472,14 @@ public final class NetTVHub {
         let isVolume = code == ATVKeyCode.volumeUp || code == ATVKeyCode.volumeDown || code == 164
         switch tv.kind {
         case .webos:
+            guard code == 66 || code == 67 || code == 85 || NetTVProto.webosButton(for: code) != nil,
+                  linkWebOS(tv) else { return }
             if code == 66 { webos.call(NetTVProto.uriEnter); return }                     // the keyboard's Enter
             if code == 67 { webos.call(NetTVProto.uriDelete, ["count": 1]); return }      // Delete
             let b: String?
             if code == 85 { b = webos.pauseNext ? "PAUSE" : "PLAY"; webos.pauseNext.toggle() }
             else { b = NetTVProto.webosButton(for: code) }
-            guard let b else { return }
-            if webos.host != tv.ip || state == .off || state == .error { connect() }
-            webos.button(b)
+            if let b { webos.button(b) }
         case .roku:
             guard let k = NetTVProto.rokuKey(code) else { return }
             send(tv) { try await self.post(tv, NetTVProto.rokuKeyPath(k)) }
@@ -473,7 +515,7 @@ public final class NetTVHub {
     public func text(_ s: String) {
         guard let tv = current, !s.isEmpty else { return }
         switch tv.kind {
-        case .webos: webos.call(NetTVProto.uriText, ["text": s, "replace": 0])
+        case .webos: if linkWebOS(tv) { webos.call(NetTVProto.uriText, ["text": s, "replace": 0]) }
         case .roku: send(tv) { for ch in s { try await self.post(tv, NetTVProto.rokuLit(ch)) } }
         case .philips, .viera: onMessage?(NetTVText.noText)
         case .kodi, .dlna, .firetv: send(tv) { if let line = try await self.media.text(tv, s) { self.onMessage?(line) } }
@@ -498,8 +540,8 @@ public final class NetTVHub {
             guard let r = byName.map({ (NetTVProto.uriLaunch, ["id": $0.id] as [String: Any]) })
                     ?? NetTVProto.webosLaunch(app.link, apps: list) ?? NetTVProto.webosLaunch(app.name, apps: list)
             else { onMessage?(NetTVText.noApp); return }
+            guard linkWebOS(tv) else { return }
             webos.pauseNext = true
-            if webos.host != tv.ip || state == .off || state == .error { connect() }
             webos.call(r.0, r.1)
         case .roku:
             guard let path = byName.map({ "/launch/\($0.id)" }) ?? NetTVProto.rokuLaunch(app.link, apps: list)
@@ -516,7 +558,7 @@ public final class NetTVHub {
     public func launch(appID: String) {
         guard let tv = current else { return }
         switch tv.kind {
-        case .webos: webos.call(NetTVProto.uriLaunch, ["id": appID])
+        case .webos: if linkWebOS(tv) { webos.call(NetTVProto.uriLaunch, ["id": appID]) }
         case .roku: send(tv) { try await self.post(tv, "/launch/\(appID)") }
         default: break
         }
@@ -571,24 +613,52 @@ public final class NetTVHub {
     }
 
     /// Off only (the sleep timer): power is a toggle on most of these TVs, so a second "off"
-    /// within 15 s isn't sent.
+    /// within 15 s isn't sent. One that never reached the TV doesn't count.
     public func powerOff() {
         guard let tv = current else { return }
         if let at = offAt[tv.ip], Date().timeIntervalSince(at) < 15 { return }
-        offAt[tv.ip] = Date()
+        let at = Date()
+        offAt[tv.ip] = at
         switch tv.kind {
-        case .webos: webos.call(NetTVProto.uriOff)
-        case .roku: send(tv) { try await self.post(tv, NetTVProto.rokuKeyPath("PowerOff")) }
+        case .webos:
+            guard linkWebOS(tv) else { offNotSent(tv, at); return }
+            webos.call(NetTVProto.uriOff) { [weak self] sent in if !sent { self?.offNotSent(tv, at) } }
+        case .roku: sendOff(tv, at) { try await self.post(tv, NetTVProto.rokuKeyPath("PowerOff")) }
         case .philips:
-            send(tv) {
+            sendOff(tv, at, toggles: true) {
                 if let st = try? await NetTVNet.text("GET", self.base(tv) + "powerstate", timeout: 2.5),
                    st.lowercased().contains("standby") { return }
                 try await self.philipsKey(tv, "Standby")
             }
-        case .viera: power(tv)
-        case .firetv: send(tv) { _ = try await self.media.key(tv, 223) }                        // SLEEP
+        case .viera:
+            sendOff(tv, at, toggles: true) {
+                try await self.viera(tv, NetTVProto.vieraNRCPath, NetTVProto.vieraSendKey("NRC_POWER-ONOFF"))
+            }
+        case .firetv: sendOff(tv, at) { _ = try await self.media.key(tv, 223) }                 // SLEEP
         case .kodi, .dlna: break
         }
+    }
+
+    private func offNotSent(_ tv: NetTV, _ at: Date) {
+        if offAt[tv.ip] == at { offAt[tv.ip] = nil }
+    }
+
+    /// `toggles`: the key turns a sleeping TV on, so an "off" that may have arrived (no answer
+    /// in time) still counts; only one that certainly didn't may go again at once.
+    private func sendOff(_ tv: NetTV, _ at: Date, toggles: Bool = false, _ work: @escaping () async throws -> Void) {
+        let started = send(tv) { [weak self] in
+            do { try await work() } catch {
+                if !toggles || Self.neverArrived(error) { self?.offNotSent(tv, at) }
+                throw error
+            }
+        }
+        if !started { offNotSent(tv, at) }
+    }
+
+    nonisolated static func neverArrived(_ error: Error) -> Bool {
+        if error is NetTVNet.Refused { return true }
+        guard let e = error as? URLError else { return false }
+        return [.cannotConnectToHost, .cannotFindHost, .notConnectedToInternet, .dnsLookupFailed].contains(e.code)
     }
 
     /// The TV's volume as a level 0–100 (Roku has only the keys).
@@ -599,6 +669,7 @@ public final class NetTVHub {
         volumeAsks += 1
         switch tv.kind {
         case .webos:
+            guard linkWebOS(tv) else { wantedVolume = nil; return }
             wantedVolume = (tv.ip, v, Date())
             webos.call(NetTVProto.uriSetVolume, ["volume": v])      // one socket: they arrive in order
         case .philips, .viera, .kodi, .dlna:
@@ -674,10 +745,12 @@ public final class NetTVHub {
             case (_, .notCastable(let reason)):
                 return reason
             case (.webos, .directMedia):
+                guard linkWebOS(tv) else { return NetTVText.noAnswer }
                 webos.pauseNext = true
                 webos.call(NetTVProto.uriMedia, NetTVProto.webosMedia(url: url, title: title, mime: mime))
             case (.webos, _):
                 guard let r = NetTVProto.webosLaunch(url, apps: apps(ip: tv.ip)) else { return NetTVText.noLinks }
+                guard linkWebOS(tv) else { return NetTVText.noAnswer }
                 webos.call(r.0, r.1)
             case (.roku, .directMedia):
                 try await post(tv, NetTVProto.rokuPlay(url: url, title: title, mime: mime))

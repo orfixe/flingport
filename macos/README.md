@@ -78,7 +78,7 @@ Fling.app/Contents/MacOS/Fling --verify-release SHA256SUMS.txt Fling Info.plist
 
 ## What this build adds to upstream Fling
 
-- the **browser extension** bridge (`127.0.0.1:47613`, same protocol as Windows / Linux) —
+- the **browser extension** bridge (`127.0.0.1:47613`, or the next free port up to 47622, same protocol as Windows / Linux) —
   `Sources/FlingKit/BrowserBridge.swift`, handler in `Sources/Fling/PortServices.swift`. The
   unpacked Chrome / Firefox builds of `extension/` ship in `Fling.app/Contents/Resources/extension`;
   *Settings → Casting → Show extension folder* copies them to

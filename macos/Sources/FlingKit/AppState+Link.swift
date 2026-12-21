@@ -69,15 +69,69 @@ extension AppState {
                SamsungTokens.standard.token(for: tv) != nil { s.connect() }
             return
         }
-        // Kodi / DLNA ask nothing; LG (webOS) and Fire TV may: left to the person
-        if isNetTVSelected {
-            if let hub = netTV, hub.state == .off || hub.state == .error,
-               let kind = selectedNetTV?.kind, kind == .kodi || kind == .dlna { hub.connect() }
-            return
-        }
+        // An LG with its key kept, Roku, Philips, Panasonic, Kodi, DLNA (`NetTVHub.asksNothing`)
+        if isNetTVSelected { netTV?.linkUpAgain(); return }
         guard usesATVSession, atvLink.phase != .up, let atv, let ip = selectedDevice?.ip else { return }
         ATVLog.shared.log("app", "\(selectedDevice?.name ?? ip) answers again: connecting the remote")
         atvLink.reconnectNow(host: ip, connect: atvConnect(atv, ip))
+    }
+
+    // MARK: - the Mac slept, or lost its network
+
+    /// The Mac is going to sleep: a check that fails around it says nothing about the TV.
+    public func macSleeps() { checkGate.sleeps() }
+
+    /// The Mac is awake: its Wi-Fi takes a few seconds, then the TV is looked for and its remote
+    /// connected again (a socket from before the sleep is dead, though nothing said so).
+    public func macWakes() {
+        checkGate.wakes()
+        lookAgain()
+    }
+
+    /// The Mac's own network came or went (NWPathMonitor).
+    public func macNetwork(up: Bool) {
+        guard checkGate.network(up: up), up else { return }
+        lookAgain()
+    }
+
+    private func lookAgain() {
+        lookTask?.cancel()
+        lookTask = Task { [weak self] in
+            for wait in Self.lookAfter {
+                try? await Task.sleep(for: wait)
+                guard !Task.isCancelled, let self else { return }
+                guard let ip = self.selectedDevice?.ip else { return }
+                let wasAway = self.tvOnline[ip] == false        // then the check itself calls remoteBack
+                await self.checkOnline(force: true)
+                guard !Task.isCancelled, self.selectedDevice?.ip == ip, self.lastCheck[ip] == true else { continue }
+                if !wasAway { self.remoteBack() }
+                // the old socket of an LG or a Samsung may take a while to be found dead: looked at again
+                if !self.isNetTVSelected, !self.isSamsungSelected { return }
+            }
+        }
+    }
+
+    // MARK: - a pairing mark dropped before
+
+    /// The mark was dropped (the TV refused this Mac once), the certificate is still here: when the
+    /// TV answers, one quiet attempt per run finds out whether it trusts this Mac after all.
+    /// Nothing shows on the TV, and nothing on the panel when it still refuses.
+    func tryDroppedPairing(_ host: String) {
+        guard let atv, !tvPaired, tvPairing == .idle, !isSamsungSelected, !isNetTVSelected,
+              quietTries[host, default: 0] < Self.maxQuietTries, atv.store.hasDroppedMark(host) else { return }
+        Task { [weak self] in
+            guard await atv.mayTry(host: host), let self, self.selectedDevice?.ip == host,
+                  self.tvPairing == .idle, self.quietTries[host, default: 0] < Self.maxQuietTries else { return }
+            self.quietTries[host, default: 0] += 1
+            ATVLog.shared.log("app", "\(host) isn't marked paired; one quiet attempt")
+            self.watchATVEvents()
+            do {
+                try await atv.connect(host: host)
+                if self.selectedDevice?.ip == host { self.refreshTVPairedState() }
+            } catch ATVError.tlsHandshakeFailed, ATVError.notPaired {
+                self.quietTries[host] = Self.maxQuietTries      // the TV's own "no"
+            } catch {}                                          // no answer: once more later, not for ever
+        }
     }
 
     /// The remote session is up (AppState's event watcher).

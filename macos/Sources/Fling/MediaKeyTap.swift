@@ -9,7 +9,8 @@ import FlingKit
 /// Port: Settings → Shortcuts → "The Mac's media and volume keys control the TV" (off out of the
 /// box). An event tap takes the keys' system-defined events (play/pause, previous, next, volume,
 /// mute) from the Mac while a TV is chosen and runs the same bridge action as Settings → Shortcuts
-/// (HotkeyCenter.run). Without a chosen TV, or with ⌘ ⌥ ⌃ ⇧ held, the keys stay the Mac's
+/// (HotkeyCenter.run). Without a chosen TV, or with ⌘ ⌥ ⌃ ⇧ held, the keys stay the Mac's, and so
+/// does one the TV can't do now (mute without the remote, next with nothing queued)
 /// (MediaKeyRouter). Taking keys from other apps needs Privacy & Security › Accessibility, the
 /// same grant as ⌘⇧C (GlobalShortcuts); granted later, the tap starts without a relaunch.
 @MainActor
@@ -90,7 +91,10 @@ final class MediaKeyTap: ObservableObject {
               let key = MediaKeyEvent(subtype: Int(ns.subtype.rawValue), data1: ns.data1)
         else { return false }
         let mods = !event.flags.intersection([.maskCommand, .maskAlternate, .maskControl, .maskShift]).isEmpty
-        let decision = router.decide(key, enabled: enabled, tvChosen: tvChosen, modifiers: mods,
+        let decision = router.decide(key, enabled: enabled, tvChosen: tvChosen,
+                                     works: key.key.works(remote: PortServices.shared.remoteTakesKeys,
+                                                          queue: PortServices.shared.queue.count > 0),
+                                     modifiers: mods,
                                      now: ProcessInfo.processInfo.systemUptime)
         switch decision {
         case .passThrough:

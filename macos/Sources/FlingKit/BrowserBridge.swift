@@ -17,6 +17,8 @@ import Network
 /// * optionally (`allowedIDs`) only the listed extension IDs are accepted.
 public enum BridgeHTTP {
     public static let defaultPort: UInt16 = 47613
+    /// 47613…47622: the extension looks for Flingport on the same range (PC SPARE_PORTS).
+    public static let sparePorts: UInt16 = 10
     public static let maxBody = 64 * 1024
     static let extensionSchemes = ["chrome-extension://", "moz-extension://", "safari-web-extension://", "extension://"]
 
@@ -154,41 +156,105 @@ public enum BridgeHTTP {
 public final class BrowserBridge: @unchecked Sendable {
     public typealias Handler = @MainActor (String, [String: Any]) async throws -> [String: Any]
 
-    public let port: UInt16
+    private let lock = NSLock()
+    private var _port: UInt16
+    private var _listener: NWListener?
+    /// The port asked for; after `start()` the one in use.
+    public var port: UInt16 { lock.lock(); defer { lock.unlock() }; return _port }
+    /// A port set by hand: that one or none.
+    private let fixed: Bool
     private let allowedIDs: Set<String>
     private let handler: Handler
-    private var listener: NWListener?
     private let queue = DispatchQueue(label: "fling-bridge")
-    public private(set) var error: String?
+    /// The bridge was listening and stopped (called on the main actor, with the reason).
+    public var onLost: (@MainActor @Sendable (String) -> Void)?
 
-    public init(port: UInt16 = BridgeHTTP.defaultPort, allowedIDs: Set<String> = [], handler: @escaping Handler) {
-        self.port = port
+    public init(port: UInt16 = BridgeHTTP.defaultPort, fixed: Bool = false, allowedIDs: Set<String> = [],
+                handler: @escaping Handler) {
+        _port = port
+        self.fixed = fixed
         self.allowedIDs = Set(allowedIDs.map { $0.lowercased() })
         self.handler = handler
     }
 
-    @discardableResult
-    public func start() -> Bool {
-        do {
-            let params = NWParameters.tcp
-            params.allowLocalEndpointReuse = false
-            params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: port)!)
-            let l = try NWListener(using: params)
-            l.newConnectionHandler = { [weak self] c in self?.accept(c) }
-            l.stateUpdateHandler = { [weak self] st in
-                if case .failed(let e) = st { self?.error = "port \(self?.port ?? 0): \(e)"; NSLog("bridge: %@", "\(e)") }
+    /// Listens on the port, or on the next free one of `sparePorts` when another program has it
+    /// (as on the PC). nil once it really listens, else why not.
+    public func start() async -> String? {
+        let first = port
+        let last = fixed ? first : UInt16(min(UInt32(UInt16.max), UInt32(first) + UInt32(BridgeHTTP.sparePorts) - 1))
+        var busy: [String] = []
+        for p in first...last {
+            // a program listening on every address leaves 127.0.0.1 free to bind: asked first
+            if await TVReachability.knock(host: "127.0.0.1", port: p, timeout: 0.5) {
+                busy.append("\(p): another program listens there")
+                continue
+            }
+            do {
+                try await listen(p)
+                NSLog("bridge: listening on 127.0.0.1:%d", Int(p))
+                return nil
+            } catch {
+                busy.append("\(p): \(error)")
+            }
+        }
+        let why = busy.joined(separator: "; ")
+        NSLog("bridge: %@", why)
+        return why
+    }
+
+    private func listen(_ p: UInt16) async throws {
+        guard let nwPort = NWEndpoint.Port(rawValue: p) else { throw BridgeError("no such port") }
+        let params = NWParameters.tcp
+        params.allowLocalEndpointReuse = false
+        params.requiredLocalEndpoint = .hostPort(host: "127.0.0.1", port: nwPort)
+        let l = try NWListener(using: params)
+        l.newConnectionHandler = { [weak self] c in self?.accept(c) }
+        try await withCheckedThrowingContinuation { (cont: CheckedContinuation<Void, Error>) in
+            let waiting = Waiting(cont)
+            l.stateUpdateHandler = { [weak self, weak l] st in
+                switch st {
+                case .ready:
+                    if let self, let l { self.keep(l, on: p) }
+                    waiting.take()?.resume()
+                case .failed(let e), .waiting(let e):
+                    if let w = waiting.take() {
+                        l?.cancel()
+                        w.resume(throwing: e)
+                    } else if case .failed = st {
+                        NSLog("bridge: %@", "\(e)")
+                        let lost = self?.onLost
+                        Task { @MainActor in lost?("\(p): \(e)") }
+                    }
+                case .cancelled:
+                    waiting.take()?.resume(throwing: BridgeError("stopped"))
+                default: break
+                }
             }
             l.start(queue: queue)
-            listener = l
-            NSLog("bridge: listening on 127.0.0.1:%d", Int(port))
-            return true
-        } catch {
-            self.error = "port \(port): \(error)"
-            return false
         }
     }
 
-    public func stop() { listener?.cancel(); listener = nil }
+    /// `start()` waiting for the listener's first word.
+    private final class Waiting: @unchecked Sendable {
+        private let lock = NSLock()
+        private var cont: CheckedContinuation<Void, Error>?
+        init(_ c: CheckedContinuation<Void, Error>) { cont = c }
+        func take() -> CheckedContinuation<Void, Error>? {
+            lock.lock(); defer { lock.unlock() }
+            defer { cont = nil }
+            return cont
+        }
+    }
+
+    private func keep(_ l: NWListener, on p: UInt16) { lock.lock(); _listener = l; _port = p; lock.unlock() }
+
+    public func stop() {
+        lock.lock()
+        let l = _listener
+        _listener = nil
+        lock.unlock()
+        l?.cancel()
+    }
 
     private func accept(_ c: NWConnection) {
         c.start(queue: queue)

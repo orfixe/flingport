@@ -76,6 +76,11 @@ struct VaultBook: Codable, Equatable, Sendable {
 
     var pairedHosts: [String] { tvs.filter { $0.atv?.paired == true }.flatMap(\.addresses) }
 
+    /// Paired once, not marked so any more (`setPaired(host, false)`, `doubt`).
+    func hasDroppedMark(_ host: String) -> Bool {
+        tvs.contains { $0.atv?.paired == false && $0.addresses.contains(host) }
+    }
+
     /// The certificate this TV was paired with elsewhere, nil = this Mac's own.
     func importedRemote(_ host: String) -> (cert: Data, pkcs8: Data)? {
         guard let a = tvs.first(where: { $0.atv != nil && $0.addresses.contains(host) })?.atv,

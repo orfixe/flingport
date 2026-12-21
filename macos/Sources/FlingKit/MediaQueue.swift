@@ -191,9 +191,33 @@ public final class MediaQueue: ObservableObject {
 
     // MARK: - entry points
 
+    /// The folders of what was picked last are being read, off the main thread: a big one, or one
+    /// on a network disk, froze the app. Something else started meanwhile wins.
+    private var scan: Task<Void, Never>?
+
+    private func scanning<T: Sendable>(_ read: @escaping @Sendable () -> T, then: @escaping @MainActor (T) -> Void) {
+        scan?.cancel()
+        let tv = device()
+        scan = Task { [weak self] in
+            let found = await Self.offMain(read)
+            guard !Task.isCancelled, let self else { return }
+            self.scan = nil
+            guard self.device() == tv else { return }            // picked for the TV chosen then
+            then(found)
+        }
+    }
+
+    private nonisolated static func offMain<T: Sendable>(_ read: @Sendable () -> T) async -> T { read() }
+
+    /// Waits for the folders to be read (tests).
+    func flushScan() async { await scan?.value }
+
     /// Picked / dropped files, folders and playlists.
     public func send(paths: [String]) {
-        let r = MediaFiles.expand(paths)
+        scanning({ MediaFiles.expand(paths) }) { [weak self] in self?.sendFound($0) }
+    }
+
+    private func sendFound(_ r: (items: [MediaItem], skipped: [String])) {
         for p in r.skipped { notify(String(format: tr("Not a media file: %@"), (p as NSString).lastPathComponent)) }
         guard !r.items.isEmpty else { if r.skipped.isEmpty { error("Nothing to play") }; return }
         play(r.items)
@@ -201,7 +225,12 @@ public final class MediaQueue: ObservableObject {
 
     /// All photos of a folder (and its subfolders), one every `slideSeconds`.
     public func startSlideshow(folder: String) {
-        let photos = MediaFiles.scanFolder(folder).filter { MediaFiles.kind(ofPath: $0) == .image }
+        scanning({ MediaFiles.scanFolder(folder).filter { MediaFiles.kind(ofPath: $0) == .image } }) { [weak self] in
+            self?.showPhotos($0, of: folder)
+        }
+    }
+
+    private func showPhotos(_ photos: [String], of folder: String) {
         guard !photos.isEmpty else { error("No photos in this folder"); return }
         play(photos.map { MediaItem(src: $0) }, slideshow: true)
         if photos.count > 1 {
@@ -212,6 +241,7 @@ public final class MediaQueue: ObservableObject {
 
     public func play(_ list: [MediaItem], slideshow: Bool = false, start: Int = 0) {
         guard !list.isEmpty else { error("Nothing to play"); return }
+        scan?.cancel()
         halt()
         items = list
         isSlideshow = slideshow
@@ -227,6 +257,7 @@ public final class MediaQueue: ObservableObject {
 
     /// Another cast (a tab, a link) replaces whatever the queue was playing.
     public func beforeOtherCast() {
+        scan?.cancel()
         guard isActive else { return }
         saveResume()
         halt()
@@ -269,6 +300,7 @@ public final class MediaQueue: ObservableObject {
 
     /// Clears the queue; the TV keeps whatever it shows (Stop casting stops that).
     public func stop() {
+        scan?.cancel()
         saveResume()
         halt()
         track(nil)

@@ -37,6 +37,8 @@ final class PortServices: ObservableObject {
     /// The active tab of the browser the extension last reported (Firefox, Edge… too).
     @Published private(set) var browserTab: BrowserTab?
     @Published private(set) var bridgeError: String?
+    /// The port the bridge really listens on; nil while it doesn't.
+    @Published private(set) var bridgePort: UInt16?
 
     struct BrowserTab: Equatable {
         let url: String
@@ -211,18 +213,28 @@ final class PortServices: ObservableObject {
 
     private func startBridge() {
         let d = UserDefaults.standard
-        let port = UInt16(exactly: d.integer(forKey: "bridge_port")).flatMap { $0 >= 1024 ? $0 : nil }
-            ?? BridgeHTTP.defaultPort
+        let own = UInt16(exactly: d.integer(forKey: "bridge_port")).flatMap { $0 >= 1024 ? $0 : nil }
         let ids = Set((d.stringArray(forKey: "bridge_extension_ids") ?? []).filter { !$0.isEmpty })
-        let b = BrowserBridge(port: port, allowedIDs: ids) { path, body in
+        let b = BrowserBridge(port: own ?? BridgeHTTP.defaultPort, fixed: own != nil, allowedIDs: ids) { path, body in
             try await PortServices.shared.bridgeRequest(path, body)
         }
-        if !b.start() { bridgeError = b.error }
+        b.onLost = { [weak self] why in
+            self?.bridgePort = nil
+            self?.bridgeError = why
+        }
         bridge = b
+        Task { [weak self] in
+            let why = await b.start()
+            self?.bridgeError = why
+            self?.bridgePort = why == nil ? b.port : nil
+        }
     }
 
-    var bridgePort: UInt16 { bridge?.port ?? BridgeHTTP.defaultPort }
-    var bridgeRunning: Bool { bridge != nil && bridge?.error == nil }
+    /// The chosen TV has a remote for keys: a paired Android TV, a Samsung, an LG, Roku…
+    var remoteTakesKeys: Bool {
+        guard let state else { return false }
+        return state.tvPaired || state.isSamsungSelected || state.isNetTVSelected
+    }
 
     /// Requests from the extension → actions, then the app's state as JSON (fling_app.py bridge_handler).
     func bridgeRequest(_ path: String, _ body: [String: Any], shortcut: Bool = false) async throws -> [String: Any] {
@@ -252,7 +264,7 @@ final class PortServices: ObservableObject {
             if !BridgeActions.withoutTV.contains(action), state.selectedDevice == nil {
                 throw BridgeActions.Failure("no_device", "no TV is chosen")
             }
-            if BridgeActions.remoteKeys.contains(action), !(state.tvPaired || state.isSamsungSelected || state.isNetTVSelected) {
+            if BridgeActions.remoteKeys.contains(action), !remoteTakesKeys {
                 throw BridgeActions.Failure("unavailable", "the TV takes no keys now")
             }
         }
@@ -284,8 +296,9 @@ final class PortServices: ObservableObject {
         case "stop":
             queue.stop()
             Task { await state.stopCasting() }
-        case "next": queue.next()
-        case "prev": queue.previous()
+        // no file queue: the TV's own next / previous (it did nothing)
+        case "next": if queue.count == 0, remoteTakesKeys { key(87) } else { queue.next() }
+        case "prev": if queue.count == 0, remoteTakesKeys { key(88) } else { queue.previous() }
         case "volume":
             if body["level"] != nil { state.setVolume(try BridgeActions.int(body, for: BridgeActions.action("volume")!)) }
         case "key":

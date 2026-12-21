@@ -1,5 +1,6 @@
 import AppKit
 import IOKit.ps
+import Network
 import SwiftUI
 import Combine
 import FlingKit
@@ -25,6 +26,8 @@ final class StatusItemController: NSObject {
     private var animTimer: Timer?
     private var frame = 0
     private var runsLeft = 0
+    /// Port: the Mac's own network, for `AppState.macNetwork`.
+    private let network = NWPathMonitor()
 
     init(state: AppState) {
         self.state = state
@@ -62,6 +65,7 @@ final class StatusItemController: NSObject {
 
         updateTitle()
         startPolling()
+        watchMac()
         scrollRemote = ScrollRemote(state: state) { [weak popover] event in
             guard let popover, popover.isShown, !WidgetWebView.takesScroll(event),          // port: widgets
                   !PanelRoom.shared.takesScroll(event) else { return false }           // port: a panel that scrolls
@@ -94,6 +98,23 @@ final class StatusItemController: NSObject {
         // Not awaited: `refresh()` is subprocess I/O, and blocking init on it
         // stops the run loop from ever drawing the status item.
         Task { await state.refresh() }
+    }
+
+    /// Port: checks around the Mac's sleep, or without its network, say nothing about the TV
+    /// (AppState+Link): "TV is not responding" came after every sleep.
+    private func watchMac() {
+        let nc = NSWorkspace.shared.notificationCenter
+        nc.publisher(for: NSWorkspace.willSleepNotification)
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.state.macSleeps() } }
+            .store(in: &cancellables)
+        nc.publisher(for: NSWorkspace.didWakeNotification)
+            .sink { [weak self] _ in MainActor.assumeIsolated { self?.state.macWakes() } }
+            .store(in: &cancellables)
+        network.pathUpdateHandler = { [weak self] path in
+            let up = path.status == .satisfied
+            Task { @MainActor in self?.state.macNetwork(up: up) }
+        }
+        network.start(queue: DispatchQueue(label: "fling.network.path"))
     }
 
     /// Polls only while the popover is open or something is casting; an idle
