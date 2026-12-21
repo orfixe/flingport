@@ -57,6 +57,7 @@ public extension AppState {
         samsung = hub
         hub.onChange = { [weak self] in self?.samsungRemoteChanged() }
         hub.onMessage = { [weak self] line in self?.samsungMessage(line) }
+        if let tv = selectedSamsung { hub.resume(ip: tv.ip) }       // remembered from the last run: nobody selects it again
     }
 
     /// The selected TV when it's a Samsung.

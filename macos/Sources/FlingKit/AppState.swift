@@ -275,7 +275,7 @@ public final class AppState: ObservableObject {
     /// actor. The search for TVs runs on its own (AppState+Finder): the panel
     /// must never wait on discovery to show the current tab.
     public func refresh() async {
-        if let ip = selectedDevice?.ip, remotePort[ip, default: .init()].wantsKnock(), remoteKnocks.insert(ip).inserted {
+        if let ip = selectedDevice?.ip, !isSamsungSelected, !isNetTVSelected, remotePort[ip, default: .init()].wantsKnock(), remoteKnocks.insert(ip).inserted {
             Task { [weak self] in
                 // behind a VPN's tunnel every port is open: there the remote itself has to answer
                 let answer: TVReachability.PortAnswer = TVReachability.tunnelled(ip)

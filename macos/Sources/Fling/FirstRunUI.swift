@@ -17,7 +17,7 @@ final class FirstRunCenter: ObservableObject {
         guard let s = step else { return }
         let offer = PairOffer.decide(device: state.selectedDevice?.ip, paired: state.tvPaired,
                                      declined: PairOfferStore.shared.declined, forgot: false,
-                                     hasRemote: state.selectedDevice.flatMap { state.hasRemotePort[$0.ip] })
+                                     hasRemote: state.hasRemoteToPair)
         let n = FirstRun.next(after: s, chosen: state.selectedDevice != nil, needsPairing: offer.showsPair)
         if let n { withAnimation(.easeInOut(duration: 0.2)) { step = n } } else { finish() }
     }

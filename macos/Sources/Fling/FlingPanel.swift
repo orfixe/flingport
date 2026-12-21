@@ -134,11 +134,15 @@ final class FlingPanel: NSObject, NSWindowDelegate {
         // another app came forward (the desktop, the Dock, ⌘Tab): closes, as a transient popover
         appSwitch = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification,
                                                            object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { if self?.holds == 0 { self?.performClose(nil) } }
+            MainActor.assumeIsolated { if self?.holds == 0 { self?.close(because: "another app came forward") } }
         }
         // a click in another app: the panel closes, as a transient popover
         outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            MainActor.assumeIsolated { if self?.holds == 0 { self?.performClose(nil) } }
+            MainActor.assumeIsolated {
+                // a click on the panel itself or its windows is never "outside", whoever macOS gave it to
+                guard let self, self.holds == 0, !self.covers(NSEvent.mouseLocation) else { return }
+                self.close(because: "a click outside")
+            }
         }
         NotificationCenter.default.post(name: NSPopover.didShowNotification, object: self)
     }
@@ -157,6 +161,26 @@ final class FlingPanel: NSObject, NSWindowDelegate {
         shownAt = Date()                               // coming forward again: see windowDidResignKey
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
+    }
+
+    /// The panel, the window beside it and the TV list over it.
+    private func covers(_ p: NSPoint) -> Bool {
+        ([window] + (window.childWindows ?? [])).contains { $0.isVisible && $0.frame.contains(p) }
+    }
+
+    /// Closed by the press on the menu-bar icon that is still under way: macOS shows the icon in a program
+    /// of its own, so that press is also "a click outside". Its release must not open the panel again.
+    var closedByThisClick: Bool { Date().timeIntervalSince(closedByClickAt) < 0.5 }
+    private var closedByClickAt = Date.distantPast
+
+    private func close(because why: String) {
+        guard shown else { return }
+        ATVLog.shared.log("panel", "closed: \(why)")
+        if let anchor, let bar = anchor.window,
+           bar.convertToScreen(anchor.convert(anchor.bounds, to: nil)).insetBy(dx: -4, dy: -6).contains(NSEvent.mouseLocation) {
+            closedByClickAt = Date()
+        }
+        performClose(nil)
     }
 
     func performClose(_ sender: Any?) {
@@ -216,12 +240,14 @@ final class FlingPanel: NSObject, NSWindowDelegate {
         guard isShown, holds == 0 else { return }
         DispatchQueue.main.async { [weak self] in
             guard let self, self.isShown, self.holds == 0, !self.window.isKeyWindow,
-                  !(NSApp.keyWindow is PanelChildWindow) else { return }
+                  !(NSApp.keyWindow is PanelChildWindow),
+                  // the TV list is open: it decides itself (TVPickerWindow.windowDidResignKey)
+                  !(self.window.childWindows ?? []).contains(where: { $0 is PanelChildWindow && $0.isVisible }) else { return }
             if Date().timeIntervalSince(self.shownAt) < 0.6, NSApp.keyWindow == nil {
                 self.window.makeKeyAndOrderFront(nil)          // still coming forward: take the keys back
                 return
             }
-            self.performClose(nil)
+            self.close(because: "another window took the keys")
         }
     }
 
