@@ -10247,7 +10247,8 @@ class Panel(QWidget):
         il.addWidget(self.i_ext)
         self.i_clip = MenuRow("Отправить скопированную ссылку", icon="clipboard", on=state.cast_clipboard)
         il.addWidget(self.i_clip)
-        il.addWidget(M.OpenRow(state, self))             # files, folders, slideshow, recent casts
+        self.i_open = M.OpenRow(state, self)
+        il.addWidget(self.i_open)                        # files, folders, slideshow, recent casts
         self.i_vol_sep = Separator()
         il.addWidget(self.i_vol_sep)
         self.i_vol = VolumeRow(state)
@@ -11595,6 +11596,7 @@ class Panel(QWidget):
         panel = s.panel
         compact = MINI.on(s)
         self._mini_look(compact)
+        self.i_open.sync()                 # with the other rows: on its own signal it left the compact view a moment late
         self.setup.setVisible(panel == "setup")
         self._widgets_show(panel != "setup" and self._view is None)
         self.casting.setVisible(panel == "casting" and "cast" not in self.layout_now["hidden"])
