@@ -9672,6 +9672,22 @@ class Panel(QWidget):
         self.kb_box = padded(self.kb_row, 10, 2, 10, 4)
         self.kb_box.hide()
         v.addWidget(self.kb_box)
+        # the compact view: Back, Home and Power in one row, and the same keyboard switch as the
+        # full view has under its arrows (the arrows themselves are the keyboard's there)
+        self.c_keys = QWidget()
+        ck = QVBoxLayout(self.c_keys); ck.setContentsMargins(14, 8, 14, 0); ck.setSpacing(4)
+        ckr = QHBoxLayout(); ckr.setSpacing(8)
+        c_back = WideKey("back", "Назад", on=lambda: state.tv_key(KEY["back"])); c_back.setToolTip("Назад  (Backspace / Delete)")
+        c_home = WideKey("home", "Домой", on=lambda: state.tv_key(KEY["home"])); c_home.setToolTip("Домой  (Home / H)")
+        self.c_power = PowerKey(30, on=lambda: state.tv_key(KEY["power"]))
+        self.c_power.setToolTip("Питание")
+        ckr.addWidget(c_back); ckr.addWidget(c_home); ckr.addStretch(1); ckr.addWidget(self.c_power)
+        ck.addLayout(ckr)
+        self.kb_switch_c = KeyboardRow(self._kb_capture(), lambda on: self._set_kb_mode("all" if on else "off"),
+                                       margins=(0, 4, 0, 0))
+        ck.addWidget(self.kb_switch_c)
+        self.c_keys.hide()
+        v.addWidget(self.c_keys)
         # the key guide and the ways out (F1, the menu, or a few keys in a row that do nothing)
         _tr = globals()["tr"]                 # `tr` is a local name further down in __init__
         self.kb_help = QWidget()
@@ -10302,7 +10318,9 @@ class Panel(QWidget):
             mode = "all" if mode else "off"
         capture = mode != "off"
         self.kb_switch.set_on(capture)
-        on = on and not self.kb_switch.isVisibleTo(self)     # the switch says it; the strip only where it isn't
+        self.kb_switch_c.set_on(capture)
+        # a switch says it; the strip only where neither is
+        on = on and not self.kb_switch.isVisibleTo(self) and not self.kb_switch_c.isVisibleTo(self)
         text = self._KB_TEXT[mode]
         if getattr(self, "_kb_hint_until", 0) > time.time():
             text = None                              # a "that key does nothing" hint is showing
@@ -10342,7 +10360,8 @@ class Panel(QWidget):
         note = tr("«%s» не управляет ТВ · F1 — справка") % P.key_name(vk)
         self.kb_strip.setText(note)
         self.kb_switch.say(note)
-        QTimer.singleShot(3600, lambda: (setattr(self, "_kb_hint_until", 0), self.kb_switch.say(),
+        self.kb_switch_c.say(note)
+        QTimer.singleShot(3600, lambda: (setattr(self, "_kb_hint_until", 0), self.kb_switch.say(), self.kb_switch_c.say(),
                                          self._update_keyhook()))
 
     def _kb_help(self, show: bool):
@@ -11061,7 +11080,7 @@ class Panel(QWidget):
                 ring.set_scale(LY.ring_scale(lay))
         self.modes.pin(lay["pad"])
         self.grid_box.set_layout(lay["tiles"], {"s": 22, "m": 24, "l": 30}[lay["keys"]])
-        self.b_quick.setVisible("quick" not in lay["hidden"])
+        self._quick_show()
         self.widgets.place()
         if sync:
             self.sync()
@@ -11094,6 +11113,15 @@ class Panel(QWidget):
             if self.flow.isAncestorOf(w) and not w.isHidden():
                 on.add("after:" + b)
         return on
+
+    def _quick_show(self):
+        """Theme and language on the panel: not in the compact view (they are in Settings), and
+        without their two icons where the row is too narrow for the words (the smallest keys)."""
+        self.b_quick.setVisible("quick" not in self.layout_now["hidden"] and not self.state.conf.get("compact"))
+        if self._side == "off":
+            roomy = self.body_w >= 310
+            for w in self._quick_icons:
+                w.setVisible(roomy)
 
     def toggle_compact(self):
         s = self.state
@@ -11141,7 +11169,7 @@ class Panel(QWidget):
         elif panel.startswith("idle"):
             yid = youtube_id(url) if url else None
             tabs_on = not s.conf.get("hide_tabs")
-            self.i_art_box.setVisible(bool(yid) and tabs_on)
+            self.i_art_box.setVisible(bool(yid) and tabs_on and not s.conf.get("compact"))   # compact: the title says it
             self.i_art.set_url(f"https://img.youtube.com/vi/{yid}/hqdefault.jpg" if yid else None)
             no_ext = tabs_on and not s.tab and not s.conf.get("ext_seen") and not P.IS_MAC
             self.i_tabbox.setVisible(tabs_on)
@@ -11229,6 +11257,7 @@ class Panel(QWidget):
         # the compact view keeps the volume, as Settings say ("what plays, volume and the TV"):
         # the cards drop their own volume for the remote's (one_vol below), which was hidden there
         self._vol_on = show_remote and idle_like and ready
+        self.c_keys.setVisible(compact and self._vol_on)
         self._show_blocks()
         # Samsung not connected yet: no remote section to set apart (it left a double separator
         # above "Mirror screen")
@@ -11323,6 +11352,7 @@ class Panel(QWidget):
         self.corner.sync(compact, self._side, panel == "casting")
         self.side.cast_card.setVisible("cast" not in self.layout_now["hidden"])
         self.house.setVisible(not compact)
+        self._quick_show()
         self.i_clip.setVisible(not compact)
         # what plays: one row of round keys (⏮ ⏪ ⏯ ⏩ ⏭ ■ ▶TV) like the remote's, the words in the
         # tooltips — the five rows and "Cast this tab / Stop" took half the panel while YouTube plays
@@ -11453,7 +11483,8 @@ class Panel(QWidget):
                 art.setFixedHeight(self.ART_H)
         elif art is not None and not self.casting.isHidden():
             whole = bh - art.minimumHeight() + self.ART_H
-            want = self.ART_LOW if whole > cap else self.ART_H
+            # the compact view: the strip always, or it was taller than the full remote
+            want = self.ART_LOW if whole > cap or self.state.conf.get("compact") else self.ART_H
             if art.minimumHeight() != want:
                 art.setFixedHeight(want)
             bh = whole - self.ART_H + want
@@ -11514,7 +11545,7 @@ class Panel(QWidget):
             self._set_width()
             self.house_sep.setVisible(mode == "off")
             self.b_cast.show()
-            self.b_quick.setVisible("quick" not in self.layout_now["hidden"])
+            self._quick_show()
         self.widgets.show_if(want or mode != "off")
         shown = mode == "open" and want and self.isVisible()
         if shown and not self.side.isVisible():
