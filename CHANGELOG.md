@@ -55,6 +55,13 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
+- Windows, Linux and Android: taking the chosen TV off the list no longer chooses another one by itself; Flingport asks which TV to use.
+- Android: Samsung, LG, Roku, Philips and Panasonic TVs can be taken off the list; a chosen Samsung or LG is found again after the router gives it a new address.
+- Android: dialogs keep their buttons on the screen with a large font or many rows, an error with two buttons is readable on a narrow screen, and small keys are easier to hit.
+- Android: the header says that the TV is off or doesn't answer instead of "Home screen"; with no TV chosen, sharing a link or a file opens the device list; "Turn on over the network" says so.
+- Android: the first steps wait for a Samsung's permission instead of saying "All set" too early.
+- Android, arranging the remote: Back also brings back removed tiles and your own keys, and a template or a reset asks before it replaces your own layout.
+- Android, TalkBack: the microphone key works; switches, sliders and icons have names.
 - Windows and Linux: with two TVs of one model at home, the one you chose stays chosen when it is off and the other answers.
 - Windows and Linux: a Samsung, an LG, a Roku or a Philips that is off can be turned on from the panel, and a running sleep timer can be cancelled there.
 - Windows and Linux, the TV list: a key to search again is always there, and it says when none of the TVs answered.

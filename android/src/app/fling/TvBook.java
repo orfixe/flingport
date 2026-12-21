@@ -76,11 +76,12 @@ final class TvBook {
         return want == null || want.equals(ids.get(host)) ? null : elsewhere(ids, host, want);
     }
 
-    /** `removed` was taken off the list and `left` are the addresses still on it: the one to choose now.
-     *  The same address again when the network still shows a device there; null: no TV is left. */
+    /** `removed` was taken off the list and `left` are the addresses still on it: the one chosen now.
+     *  The same address again when the network still shows a device there; null: none, the person says
+     *  which (another TV chosen for them would get the next key, perhaps in another room). */
     static String chosenAfter(String removed, String chosen, List<String> left) {
         if (!removed.equals(chosen) || left.contains(removed)) return chosen;
-        return left.isEmpty() ? null : left.get(0);
+        return null;
     }
 
     /** The saved addresses, read again only when the list is another one: every reader of the settings
