@@ -121,7 +121,7 @@ Flingport in Safari → Settings → Extensions.
 | Cast a link | copy it → "Cast copied link", or right-click the link → "Cast link to TV" |
 | Pause / seek | Space, ← / → in the panel or the extension popup |
 | Install an app on the TV | Android badge in the panel → *Install APK…*, or right-click an `.apk` in Explorer → *Install on TV (Flingport)*. Needs ADB (*Connection…* → ADB) |
-| TV arrows | the arrow keys or W A S D while the panel is open (the switch *Control from the keyboard*), the arrows in the panel, or scroll over the panel |
+| TV arrows | the arrow keys or W A S D while the panel is open (the switch under the arrows; **?** beside it says what each key does), the arrows in the panel, or scroll over the panel |
 | Remote modes | under the app grid: Arrows, Mouse (click the pad: the mouse drives the TV's pointer; Alt or Esc gives it back), Numbers, Media |
 | Favourite apps, scenes, sleep timer | pin apps per TV; the **…** menu in the remote has scenes, the sleep timer and Turn on / Turn off |
 | Files, playlists, slideshows | drop files or folders on the panel, or *Send files…*: they play as a queue with shuffle / repeat; subtitles next to a video are found automatically |
