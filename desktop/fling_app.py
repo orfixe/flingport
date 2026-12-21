@@ -13783,7 +13783,7 @@ def bridge_handler(state: "State", panel: "Panel"):
             "scanning": state.scanning,
             "panel": state.panel, "casting": state.cast_in_flight,
             "media": {k: st.get(k) for k in ("state", "title", "subtitle", "image", "elapsed", "duration", "app")},
-            "volume": state.volume,
+            "volume": None if volume_asked(state) else ACT.level(state)[0],     # None: not known (yet)
             "motion": motion(),
             "cast_volume": not state.tv_paired and not SV.is_sv(state.device),   # as the panel: TV keys instead
             "remote": {"paired": state.tv_paired, "on": state.tv_on, "app": app_name(state.tv_app),

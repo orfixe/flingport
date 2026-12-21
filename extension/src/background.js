@@ -736,7 +736,10 @@ async function volumeStep(dir) {
   if (st.remote && (st.remote.ready ?? st.remote.paired) && st.remote.on !== false) {
     return quick({ action: "key", key: dir > 0 ? "vol_up" : "vol_down" });
   }
-  const level = Math.max(0, Math.min(100, (Number(st.volume) || 0) + dir * VOL_STEP));
+  // Flingport steps from the level the TV has now; one that can't is given a level, never a guessed one
+  if (Array.isArray(st.features) && st.features.includes("volume_step")) return quick({ action: "volume_step", delta: dir * 2 });
+  if (typeof st.volume !== "number") return undefined;
+  const level = Math.max(0, Math.min(100, st.volume + dir * VOL_STEP));
   return quick({ action: "volume", level });
 }
 
