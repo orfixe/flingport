@@ -3620,8 +3620,6 @@ class State(QObject):
     def _tv_key(self, code):
         if SV.is_sv(self.device):                 # Samsung: its own network remote
             self.sv.key(code)
-            if code in (24, 25, 164):
-                self.tva.own_key_sent()
             return
         if code in (24, 25, 164) and self.tva.key(code):   # a box on a TV Flingport drives: the TV's volume
             return
@@ -3924,9 +3922,6 @@ EN_PHRASES = [  # longest first is applied automatically
      "Mouse: click to press, right button for Back, wheel to scroll."),
     ("Клавиши: стрелки или WASD, Enter — OK, Backspace — назад.", "Keys: arrows or WASD, Enter for OK, Backspace for Back."),
     ("Управлять с клавиатуры", "Control from the keyboard"),
-    ("Какая клавиша что делает", "What each key does"), ("Стрелки или W A S D", "Arrows or W A S D"),
-    ("Enter или E", "Enter or E"), ("Backspace или Q", "Backspace or Q"), ("+ и −", "+ and −"), ("ход", "move"),
-    ("назад", "back"), ("домой", "home"), ("пауза", "pause"), ("громкость", "volume"), ("без звука", "mute"),
     ("Стрелки или W A S D — ход, Enter или E — OK, Backspace или Q — назад, H — домой, Пробел — пауза, "
      "+ / − — громкость, M — без звука.",
      "Arrows or W A S D move, Enter or E is OK, Backspace or Q is Back, H is Home, Space pauses, "
@@ -5312,17 +5307,16 @@ class OneLine(QLabel):
         QLabel.setToolTip(self, "" if fit == self._full else self._full)
 
 
-def fit_window(w, width, height, min_w=0, min_h=0, frac=0.86, wide=None):
+def fit_window(w, width, height, min_w=0, min_h=0, frac=0.86):
     """Size a window for the screen it opens on (the one under the mouse), whatever the
     Windows scaling: never more than `frac` of the free area, minimums shrunk to match —
-    1366×768 at 125 % leaves only 1093×614 logical pixels. Content pages scroll; `wide`: the
-    share of the width, for a window whose pages would have to scroll sideways."""
+    1366×768 at 125 % leaves only 1093×614 logical pixels. Content pages scroll."""
     from PyQt6.QtGui import QCursor
     scr = QGuiApplication.screenAt(QCursor.pos()) or w.screen() or QGuiApplication.primaryScreen()
     av = scr.availableGeometry() if scr else None
     W, H = width, height
     if av is not None:
-        W, H = min(W, int(av.width() * (wide or frac))), min(H, int(av.height() * frac))
+        W, H = min(W, int(av.width() * frac)), min(H, int(av.height() * frac))
     if min_w or min_h:
         w.setMinimumSize(min(min_w, W), min(min_h, H))
     w.resize(W, H)
@@ -5782,12 +5776,12 @@ class CornerBar(QWidget):
 
     def fit_side(self):
         """The word on the second window's button while the row has room for it: the smallest keys
-        (a 280 px panel) leave room for the word without its icon."""
+        (a 280 px panel) leave room for its icon only, still on the accent pill."""
         lay = self.layout()
         m = lay.contentsMargins()
         others = self.tabs.sizeHint().width() + self.menu.sizeHint().width()
-        room = self.width() - (m.left() + m.right() + others + 2 + 3 * lay.spacing())
-        self.side.set_wide(room >= self.side.full_width(), room >= self.side.word_width())
+        need = m.left() + m.right() + others + self.side.full_width() + 2 + 3 * lay.spacing()
+        self.side.set_wide(self.width() >= need)
 
     def sync(self, compact, side="off", playing=False):
         self.side.setVisible(side != "off")
@@ -5815,7 +5809,7 @@ class SidePill(QPushButton):
         self.setStyleSheet("QPushButton{border:none;background:transparent;padding:0}")
         self._tint = Tint(self)
         self._pulse = Tween(self, lambda _: self.update(), 1.0, ms=2 * WINDOW_MS)
-        self.wide, self.word = True, False
+        self.wide = True
         self.setFixedHeight(self.H)
         self.setFixedWidth(self.sizeHint().width())
 
@@ -5826,14 +5820,9 @@ class SidePill(QPushButton):
         w = QFontMetrics(self._font()).horizontalAdvance(self.text_now())
         return 9 + self.ICON + 5 + w + 12
 
-    def word_width(self) -> int:
-        return 18 + QFontMetrics(self._font()).horizontalAdvance(self.text_now())
-
-    def set_wide(self, wide: bool, word: bool = False):
-        """Icon and word; short of room: the word alone; the icon alone only when that doesn't fit."""
-        word = word and not wide
-        if (wide, word) != (self.wide, self.word):
-            self.wide, self.word = wide, word
+    def set_wide(self, wide: bool):
+        if wide != self.wide:
+            self.wide = wide
             self.setFixedWidth(self.sizeHint().width())
             self.update()
 
@@ -5841,8 +5830,7 @@ class SidePill(QPushButton):
         return font(11.5, QFont.Weight.DemiBold)
 
     def sizeHint(self):
-        return QSize(self.full_width() if getattr(self, "wide", True) else self.word_width() if self.word
-                     else 2 * 9 + self.ICON, self.H)
+        return QSize(self.full_width() if getattr(self, "wide", True) else 2 * 9 + self.ICON, self.H)
 
     def set_state(self, on: bool, badge: bool):
         lit = badge and not self.badge
@@ -5877,12 +5865,7 @@ class SidePill(QPushButton):
         r = QRectF(self.rect())
         p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
         s = self.ICON
-        if self.word:
-            p.setPen(fg)
-            p.setFont(self._font())
-            p.drawText(r, Qt.AlignmentFlag.AlignCenter, self.text_now())
-        else:
-            p.drawPixmap(9, (self.H - s) // 2, glyph("windows2", s, fg).pixmap(QSize(s, s), self.devicePixelRatioF()))
+        p.drawPixmap(9, (self.H - s) // 2, glyph("windows2", s, fg).pixmap(QSize(s, s), self.devicePixelRatioF()))
         if self.wide:
             p.setPen(fg)
             p.setFont(self._font())
@@ -7253,111 +7236,35 @@ def build_dpad(key):
                "ok": ok, "back": back, "home": home}
 
 
-class KeyCaps(QWidget):
-    """The keys that move the TV, drawn: the arrows and W A S D. Dim while the switch is off."""
-    CAP, GAP, APART = 13, 2, 14
-
-    def __init__(self, cap=13):
-        super().__init__()
-        self.on = True
-        self.CAP = cap
-        side = 3 * self.CAP + 2 * self.GAP
-        self.setFixedSize(2 * side + self.APART, 2 * self.CAP + self.GAP)
-
-    def set_on(self, on):
-        self.on = on
-        self.update()
-
-    def paintEvent(self, e):
-        p = QPainter(self)
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        ink = QColor(T.accent) if self.on else T.fg_a(0.3)
-        p.setFont(font(8.5 if self.CAP >= 13 else 7.5, QFont.Weight.Bold))
-        step = self.CAP + self.GAP
-        for x0, names in ((0, "↑←↓→"), (3 * step - self.GAP + self.APART, "WASD")):
-            for (cx, cy), name in zip(((1, 0), (0, 1), (1, 1), (2, 1)), names):
-                r = QRectF(x0 + cx * step, cy * step, self.CAP, self.CAP).adjusted(0.5, 0.5, -0.5, -0.5)
-                p.setPen(QPen(ink, 1)); p.setBrush(Qt.BrushStyle.NoBrush)
-                p.drawRoundedRect(r, 3, 3)
-                if name in "WASD":
-                    p.drawText(r, Qt.AlignmentFlag.AlignCenter, name)
-                    continue
-                m, d = r.center(), {"↑": (0, -1), "↓": (0, 1), "←": (-1, 0), "→": (1, 0)}[name]
-                tip = m + QPointF(d[0] * 3, d[1] * 3)           # an arrow of lines: a font's one is a blot this small
-                p.setPen(QPen(ink, 1.3, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
-                p.drawLine(m - QPointF(d[0] * 3, d[1] * 3), tip)
-                for side in (-1, 1):
-                    p.drawLine(tip, tip + QPointF(-d[0] * 2.2 + side * d[1] * 2.2, -d[1] * 2.2 + side * d[0] * 2.2))
-        p.end()
-
-
 class KeyboardRow(QWidget):
-    """Under the arrows, as on the Mac: a switch, the keys it switches (drawn) and "?" with what
-    each key does. Does this computer's keyboard move the TV? The arrow keys and W A S D both do."""
-    TIP = "Управлять с клавиатуры"
-    KEYS = (("Стрелки или W A S D", "ход"), ("Enter или E", "OK"), ("Backspace или Q", "назад"),
-            ("H", "домой"), ("Пробел", "пауза"), ("+ и −", "громкость"), ("M", "без звука"))
+    """Under the arrows, as on the Mac: one switch that says what it switches. Does this computer's
+    keyboard move the TV? The arrow keys and W A S D both do."""
+    TIP = ("Стрелки или W A S D — ход, Enter или E — OK, Backspace или Q — назад, H — домой, "
+           "Пробел — пауза, + / − — громкость, M — без звука.")
 
-    def __init__(self, on, changed, margins=(14, 4, 14, 6), cap=13):
+    def __init__(self, on, changed, margins=(14, 4, 14, 6)):
         super().__init__()
         import fling_settings
         fling_settings.F = sys.modules[__name__]
-        h = QHBoxLayout(self); h.setContentsMargins(*margins); h.setSpacing(12)
+        h = QHBoxLayout(self); h.setContentsMargins(*margins); h.setSpacing(9)
         self.sw = fling_settings.Toggle(on)
         self.sw.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.sw.setAccessibleName(tr(self.TIP))
-        self.sw.toggled.connect(lambda v: self.caps.set_on(v))
+        self.sw.setAccessibleName(tr("Управлять с клавиатуры"))
         self.sw.clicked.connect(lambda _=False: changed(self.sw.isChecked()))
-        self.caps = KeyCaps(cap)
-        self.caps.set_on(on)
-        self.caps.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.caps.mousePressEvent = lambda e: self.sw.click()
-        self.help = QToolButton()
-        self.help.setText("?")
-        self.help.setFont(font(11.5, QFont.Weight.DemiBold))
-        self.help.setFixedSize(24, 24)
-        self.help.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.help.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.help.setStyleSheet(f"QToolButton{{border:1px solid {Theme.css(T.fg_a(0.3))};border-radius:12px;"
-                                f"color:{Theme.css(T.fg_a(0.75))};background:transparent}}")
-        Wash(self.help, T.acc_a(0.2), 12)
-        self.help.setToolTip("Какая клавиша что делает")
-        self.help.setAccessibleName(tr("Какая клавиша что делает"))
-        self.help.clicked.connect(self._show_keys)
-        self.text = OneLine(12, T.fg)                # a passing note takes the row (say)
-        self.text.hide()
-        h.addStretch(1)
-        h.addWidget(self.sw); h.addWidget(self.caps); h.addWidget(self.help)
-        h.addWidget(self.text, 100)
-        h.addStretch(1)
-        self.sw.setToolTip(self.TIP)
-        self.caps.setToolTip(self.TIP)
-
-    def keys_menu(self) -> QMenu:
-        """What each key does, one to a line; a click anywhere closes it."""
-        m = QMenu(self)
-        for keys, does in self.KEYS:
-            m.addAction(f"{tr(keys)}  —  {tr(does)}")
-        return m
-
-    def _show_keys(self):
-        m = self.keys_menu()
-        size = m.sizeHint()
-        at = self.help.mapToGlobal(QPoint(self.help.width() // 2 - size.width() // 2, self.help.height() + 4))
-        win = self.window().geometry()               # inside the panel's own width
-        m.exec(QPoint(max(win.left() + 6, min(at.x(), win.right() - size.width() - 6)), at.y()))
-        m.deleteLater()
+        self.text = OneLine(12, T.fg)
+        self.text.setText("Управлять с клавиатуры")
+        self.text.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.text.mousePressEvent = lambda e: self.sw.click()
+        h.addWidget(self.sw); h.addWidget(self.text, 1)
+        self.setToolTip(self.TIP)
 
     def set_on(self, on: bool):
         if self.sw.isChecked() != on:
             self.sw.setChecked(on)
 
     def say(self, text: str = ""):
-        """A short note in the row's place ("that key does nothing"), then the switch again."""
-        self.text.setText(text)
-        self.text.setVisible(bool(text))
-        for w in (self.sw, self.caps, self.help):
-            w.setVisible(not text)
+        """A short note in the row's place ("that key does nothing"), then its name again."""
+        self.text.setText(text or "Управлять с клавиатуры")
 
 
 def key_bar(*keys):
@@ -8350,7 +8257,7 @@ class LiveWindow(QWidget):
         pad, self._dpad = build_dpad(self._key)
         pad.layout().setContentsMargins(0, 0, 0, 0)
         v.addWidget(pad)
-        self.kb_switch = KeyboardRow(self._keys_on(), self._set_keys, margins=(0, 0, 0, 0), cap=11)
+        self.kb_switch = KeyboardRow(self._keys_on(), self._set_keys, margins=(0, 0, 0, 0))
         v.addWidget(self.kb_switch)
         v.addWidget(self._wide("pause", "Пауза / Играть", self._key("play_pause")))
         self.r_vol = VolumeRow(self.state)
@@ -12207,17 +12114,6 @@ def line_icon(name: str, size: int = 15, color: QColor | None = None) -> QIcon:
     return fling_settings.icon(name, size, color) if name in fling_settings.ICONS else glyph(name, size, color)
 
 
-def beside_text(ic: QIcon, size: int, dpr: float) -> QIcon:
-    """The icon with 4 px of air at its right: a styled button puts its words right against it."""
-    pm = QPixmap(round((size + 4) * dpr), round(size * dpr))
-    pm.setDevicePixelRatio(dpr)
-    pm.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pm)
-    p.drawPixmap(0, 0, ic.pixmap(QSize(size, size), dpr))
-    p.end()
-    return QIcon(pm)
-
-
 def _step_color(st: str) -> QColor:
     return {"ok": T.green, "run": T.accent, "need": T.orange, "fail": T.red}.get(st, T.fg_a(0.45))
 
@@ -12533,7 +12429,7 @@ class StepCard(QFrame):
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setFixedHeight(BTN_H if i == 0 else 24)
             b.setFont(font(12 if i == 0 else 11.5, QFont.Weight.DemiBold if i == 0 else QFont.Weight.Normal))
-            b.setIconSize(QSize(18, 14))                           # with the air of beside_text
+            b.setIconSize(QSize(14, 14))
             b.clicked.connect(lambda _=False, i=i: self._fns[i] and self._fns[i]())
             b.hide()
             acts.addWidget(b)
@@ -12588,10 +12484,10 @@ class StepCard(QFrame):
             b.setText(a[0])
             if i:
                 b.setStyleSheet(_link_css() if ic == "link" else small_button_css())
-                b.setIcon(beside_text(line_icon(ic, 14, T.fg_a(0.75)), 14, self.devicePixelRatioF()) if ic and ic != "link" else QIcon())
+                b.setIcon(line_icon(ic, 14, T.fg_a(0.75)) if ic and ic != "link" else QIcon())
             else:
                 b.setStyleSheet(_primary_css() if lead else small_button_css())
-                b.setIcon(beside_text(line_icon(ic, 14, T.on_primary if lead else T.fg_a(0.75)), 14, self.devicePixelRatioF()) if ic else QIcon())
+                b.setIcon(line_icon(ic, 14, T.on_primary if lead else T.fg_a(0.75)) if ic else QIcon())
             b.show()
         return True
 
@@ -12742,8 +12638,8 @@ class SetupWindow(QWidget):
             b = QToolButton()
             b.setText(tr(title))
             danger = act == "reboot"
-            b.setIcon(beside_text(line_icon(icon, 15, T.red if danger else T.fg_a(0.8)), 15, self.devicePixelRatioF()))
-            b.setIconSize(QSize(19, 15))
+            b.setIcon(line_icon(icon, 15, T.red if danger else T.fg_a(0.8)))
+            b.setIconSize(QSize(15, 15))
             b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
             b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)   # three equal columns
             b.setToolTip(tr(title))

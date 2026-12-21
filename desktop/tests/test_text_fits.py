@@ -88,12 +88,6 @@ def child(lang: str, out: str, home: str) -> None:
                     if w.shown().endswith("…") and not w.text().endswith("…") and not getattr(w, "_plain", False) \
                             and not isinstance(w, F.NameLabel):
                         bad.append(f"{where}: cut line {w.text()!r} -> {w.shown()!r}")
-                elif isinstance(w, F.R.Tile):
-                    if w.text() != w.name:
-                        bad.append(f"{where}: tile {w.name!r} -> {w.text()!r}")
-                elif isinstance(w, F.SidePill):
-                    if not (w.wide or w.word):
-                        bad.append(f"{where}: the second window's button has no word")
                 elif isinstance(w, QAbstractButton) and w.text():
                     under = getattr(w, "toolButtonStyle", lambda: None)() == F.Qt.ToolButtonStyle.ToolButtonTextUnderIcon
                     need = w.fontMetrics().horizontalAdvance(w.text().replace("&", "")) \
@@ -122,10 +116,6 @@ def child(lang: str, out: str, home: str) -> None:
             st.tv_volume = {"level": 20, "max": 100, "muted": False}
             p = F.Panel(st)
             st._panel_ref = p
-            # long names on the tiles, and the sleep timer's line
-            st.conf["tv_prefs"] = {F.R.tv_id(st): {"apps": [{"name": n, "pkg": "app." + str(i)} for i, n in enumerate(
-                ("YouTube", "YouTube Music", "Кинопоиск", "Prime Video", "Gallery"))]}}
-            F.R.Remote.sleep_left = property(lambda self: 125 * 60)
             F.PANEL[:] = [p]
             p.show_panel(fade=False)
             pump(1.2)
