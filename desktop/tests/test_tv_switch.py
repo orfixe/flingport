@@ -376,6 +376,9 @@ class Late(Base):
         s.forget_device(s.device)
         self.assertTrue(spin(lambda: r.closed, 1))
         self.assertEqual((s.ip, s.tv_app, s.tv_on), (None, None, None))
+        s.devices = [dict(TV_A)]                              # the next search finds it again
+        s._choose()
+        self.assertIsNone(s.device)
 
     def test_forgetting_the_chosen_tv_chooses_no_other(self):
         s = self.state()
