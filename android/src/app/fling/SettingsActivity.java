@@ -817,6 +817,7 @@ public class SettingsActivity extends Activity {
         YtLounge yt = new YtLounge(this);
         boolean exact = "lounge".equals(prefs.getString("yt_seek", "keys")) && yt.paired()
                 && yt.here(prefs.getString("host", null), prefs.getString("name", null));
+        final TextView[] says = new TextView[1];
         LinearLayout box = ui.col();
         box.setPadding(ui.dp(12), ui.dp(12), ui.dp(12), ui.dp(6));
         box.addView(ui.segmented(new String[]{L.t("Кнопками ±30 с"), L.t("Точно, по коду")}, exact ? 1 : 0, idx -> {
@@ -828,21 +829,25 @@ public class SettingsActivity extends Activity {
             ui.ask(this, L.t("Подключить YouTube на ТВ"),
                     L.t("На телевизоре откройте YouTube → Настройки → «Подключить телевизор по коду» и введите код с экрана."),
                     code, new String[]{L.t("Подключить"), L.t("Отмена")},
-                    new Runnable[]{() -> new Thread(() -> {
+                    new Runnable[]{() -> { says[0].setText(L.t("Подключаюсь…")); new Thread(() -> {
                         try {
                             yt.pair(code.getText().toString());
                             yt.linkedOn(tv, tvName);
                             prefs.edit().putString("yt_seek", "lounge").apply();
                             runOnUiThread(this::restyle);
                         } catch (Exception e) {
-                            runOnUiThread(() -> android.widget.Toast.makeText(this, L.t("Не получилось: ") + e.getMessage(), android.widget.Toast.LENGTH_LONG).show());
+                            runOnUiThread(() -> {
+                                android.widget.Toast.makeText(this, L.t("Не получилось: ") + e.getMessage(), android.widget.Toast.LENGTH_LONG).show();
+                                if (!isDestroyed()) restyle();
+                            });
                         }
-                    }).start(), this::restyle});
+                    }).start(); }, this::restyle}).setOnCancelListener(d -> restyle());   // not linked: back to what is in use
         }), Ui.lp(-1, -2));
         c.addView(box);
         TextView hint = ui.text(exact
                 ? L.f("Подключено: %s", yt.screenName() == null ? "YouTube" : yt.screenName())
                 : L.t("Точно — перемотка до секунды и скорость."), 13, ui.fgA(0.5f), false);
+        says[0] = hint;
         hint.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(10));
         c.addView(hint);
         if (yt.paired()) {
