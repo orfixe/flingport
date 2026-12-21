@@ -3539,6 +3539,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         return dictation;
     }
 
+    /** Starts listening, or stops it. Also a click without a touch: TalkBack's double tap, a keyboard. */
+    private void micPress() {
+        if (voice) dictation().stop();
+        else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+        else dictation().start();
+    }
+
     /** Hold to talk; a short tap starts it and the recognizer stops at a pause. */
     private boolean micTouch(View v, MotionEvent e) {
         switch (e.getActionMasked()) {
@@ -3547,12 +3555,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
                 micDown = SystemClock.uptimeMillis();
                 micWasOn = voice;
-                if (voice) { dictation().stop(); return true; }
-                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
-                    return true;
-                }
-                dictation().start();
+                micPress();
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
@@ -5019,7 +5022,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             return true;
         });
         ty.addView(typeEdit, Ui.lpW(1));
-        micKey = (FrameLayout) ui.key("mic", null, 44, false, null);
+        micKey = (FrameLayout) ui.key("mic", null, 44, false, v -> micPress());   // touches go to micTouch, which keeps them
         micKey.setOnTouchListener(this::micTouch);
         micKey.setContentDescription(L.t("Голосовой ввод"));
         micIcon = (ImageView) micKey.getChildAt(0);
