@@ -26,6 +26,7 @@ final class AdbLink implements AutoCloseable {
     private final Adb.Session s;
     private final Map<Integer, Stream> streams = new ConcurrentHashMap<>();
     private int nextId = 1;
+    private final java.util.Set<Integer> late = ConcurrentHashMap.newKeySet();   // given up on before the TV answered
     private volatile boolean closed;
     private volatile IOException failure;
 
@@ -39,7 +40,6 @@ final class AdbLink implements AutoCloseable {
     static AdbLink open(Adb adb, String host, int port) throws Exception {
         Adb.Session s = adb.connect(host, port);
         s.sock.setSoTimeout(0);   // streams can be quiet for long (a still TV screen); Live watches liveness
-        try { s.sock.setKeepAlive(true); } catch (Exception ignored) {}
         return new AdbLink(s);
     }
 
@@ -52,6 +52,7 @@ final class AdbLink implements AutoCloseable {
                 Stream st = streams.get(m.a1);
                 if (m.cmd == Adb.OKAY) {
                     if (st != null) st.okay(m.a0);
+                    else if (late.remove(m.a1)) write(Adb.CLSE, m.a1, m.a0, null);   // opened after all: nobody reads it
                 } else if (m.cmd == Adb.WRTE) {
                     if (st != null) {
                         st.data(m.data);
@@ -82,7 +83,11 @@ final class AdbLink implements AutoCloseable {
         streams.put(id, st);
         write(Adb.OPEN, id, 0, (service + "\0").getBytes(StandardCharsets.UTF_8));
         try {
-            if (!st.opened.tryAcquire(timeoutMs, TimeUnit.MILLISECONDS)) throw new IOException("no answer for " + service);
+            if (!st.opened.tryAcquire(timeoutMs, TimeUnit.MILLISECONDS)) {
+                late.add(id);
+                streams.remove(id);
+                throw new IOException("no answer for " + service);
+            }
         } catch (InterruptedException e) { throw new InterruptedIOException(); }
         if (st.remote == 0) { streams.remove(id); throw new IOException("refused: " + service); }
         return st;
@@ -193,12 +198,15 @@ final class AdbLink implements AutoCloseable {
     /** Runs a shell command to its end and returns the output (small outputs only). */
     String shell(String command, long timeoutMs) throws IOException {
         Stream st = open("shell:" + command, timeoutMs);
-        ByteArrayOutputStream out = new ByteArrayOutputStream();
-        byte[] b = new byte[8192];
-        for (int n; (n = st.in.read(b, 0, b.length)) > 0; ) out.write(b, 0, n);
-        if (closed) throw failure != null ? failure : new IOException("ADB connection closed");   // cut off, not finished
-        st.close();
-        return out.toString("UTF-8");
+        try {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            byte[] b = new byte[8192];
+            for (int n; (n = st.in.read(b, 0, b.length)) > 0; ) out.write(b, 0, n);
+            if (closed) throw failure != null ? failure : new IOException("ADB connection closed");   // cut off, not finished
+            return out.toString("UTF-8");
+        } finally {
+            st.close();
+        }
     }
 
     /** `adb push` over the sync protocol: SEND "path,mode", DATA chunks of ≤ 64 KiB, DONE mtime. */

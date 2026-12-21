@@ -186,6 +186,24 @@ final class Lan {
         return new Socket();
     }
 
+    /** A TV unplugged under an open connection says no goodbye, and a stream that only listens would wait
+     *  on it for hours: the kernel asks it itself after 5 s of silence and gives up after about 20 s. */
+    static void watch(Socket s) {
+        try {
+            s.setKeepAlive(true);
+            if (android.os.Build.VERSION.SDK_INT < 29) return;       // before Android 10 the descriptor may be the socket's own: closing it would close the link
+            try (android.os.ParcelFileDescriptor fd = android.os.ParcelFileDescriptor.fromSocket(s)) {
+                java.io.FileDescriptor f = fd.getFileDescriptor();
+                final int tcp = android.system.OsConstants.IPPROTO_TCP;
+                android.system.Os.setsockoptInt(f, tcp, 4, 5);       // TCP_KEEPIDLE, s (Linux's own numbers)
+                android.system.Os.setsockoptInt(f, tcp, 5, 4);       // TCP_KEEPINTVL, s
+                android.system.Os.setsockoptInt(f, tcp, 6, 4);       // TCP_KEEPCNT
+            }
+        } catch (Exception e) {
+            Diag.log("lan", "keep-alive: " + e.getMessage());        // the connection works without it
+        }
+    }
+
     /** The same for UDP; null: for the whole home network (a search). */
     static DatagramSocket udp(String host) throws IOException {
         Network n = way(host);
