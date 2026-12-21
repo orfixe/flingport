@@ -192,6 +192,13 @@ def steps(F, state) -> Steps:
 
 def level(state) -> tuple:
     """(volume 0…100 or None, muted or None): what the TV itself reports, else the Cast volume."""
+    tva = getattr(state, "tva", None)
+    if tva is not None and state.remote_ready:      # a box: the TV behind it is what is heard
+        if tva.active() is True:
+            v = tva.volume()
+            return v["level"], bool(v["muted"])
+        if tva.asking() is True:
+            return None, None
     tv = state.tv_volume
     if state.remote_ready:
         if isinstance(tv, dict) and tv.get("max"):

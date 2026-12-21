@@ -7295,6 +7295,18 @@ def volume_asked(s: "State") -> bool:
     return not s.tv_volume if s.tv_paired else (s.status or {}).get("volume") is None
 
 
+def set_loudness(s: "State", pct: int):
+    """0–100 to whatever the panel's slider moves: the TV behind the box, the TV itself, the Cast volume."""
+    pct = max(0, min(100, int(pct)))
+    v = tv_volume_known(s)
+    if s.tva.active():
+        s.tva.set_level(pct)
+    elif v:
+        s.set_tv_volume(round(pct * int(v["max"]) / 100))
+    else:
+        s.set_volume(pct)
+
+
 RAMP_MS = 90          # a rise in volume goes out a step per this many ms…
 RAMP_UP = 0.04        # …each step at most this share of the scale (≈ 45 % a second)
 
@@ -7342,8 +7354,6 @@ class VolumeRow(QWidget):
         return round(100 * v / top)
 
     def _pct_text(self, v) -> str:
-        if self.kind == "box":                           # the box counts steps: 9 / 15
-            return f"{v}/{self.slider.maximum()}"
         return f"{self._pct(v)}%"
 
     def caption(self, text: str | None):
@@ -13859,7 +13869,10 @@ def bridge_handler(state: "State", panel: "Panel"):
         elif a == "prev":
             state.yt_prev()
         elif a == "volume":
-            state.set_volume(ACT.number(body, "level", 0, 100) if "level" in body else state.volume)
+            if "level" in body:
+                set_loudness(state, ACT.number(body, "level", 0, 100))
+            else:
+                state.set_volume(state.volume)
         elif a == "key":
             name = body.get("key")
             if name not in KEY:
