@@ -334,7 +334,7 @@ struct SamsungTests {
                 let state = AppState(catt: CattClient(executable: "/usr/bin/catt", runner: runner), browsers: BrowserReader(runner: runner))
                 state.selectedDevice = tv.device
                 state.enableSamsung(hub)
-                #expect(state.hasRemoteToPair == true)
+                #expect(state.hasRemoteToPair == !known, "Pair only for a TV that never let this Mac in")
                 if !known {
                     try await Task.sleep(for: .milliseconds(200))
                     #expect(hub.remote.state == .off, "nothing appears on the TV by itself")
