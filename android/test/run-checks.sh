@@ -11,12 +11,19 @@ cd "$(dirname "$0")/.."
 out=build/check
 rm -rf "$out"; mkdir -p "$out"
 
-run() {   # run <class> <sources…>
-    local cls=$1; shift
-    if ! javac -nowarn -encoding UTF-8 -d "$out/$cls" "$@" 2>&1; then
-        echo "CHECKS $cls 0 compile-error"; return 1
+one() {   # one <class> <sources…>
+    local cls=$1 said; shift
+    if ! said=$(javac -nowarn -encoding UTF-8 -d "$out/$cls" "$@" 2>&1); then
+        printf '%s\nCHECKS %s 0 compile-error\n' "$said" "$cls"; return 1
     fi
-    java -ea -Dfile.encoding=UTF-8 -cp "$out/$cls" "app.fling.$cls" | grep -E "^(CHECKS|FAIL)"
+    said=$(java -ea -Dfile.encoding=UTF-8 -cp "$out/$cls" "app.fling.$cls" | grep -E "^(CHECKS|FAIL)")
+    printf '%s\n' "$said"
+}
+
+# Four at a time: they share nothing, and some measure time, so not more.
+run() {
+    while (( $(jobs -rp | wc -l) >= 4 )); do sleep 0.1; done
+    one "$@" &
 }
 
 S=src/app/fling
@@ -49,6 +56,7 @@ S=src/app/fling
     run TvMovesCheck   $S/TvMoves.java test/TvMovesCheck.java
     run TvAudioCheck   $S/WebOsProto.java $S/NetTvProto.java $S/TvAudioProto.java test/TvAudioCheck.java
     run WebOsCheck     $S/WebOsProto.java test/WebOsCheck.java
+    wait
 } | tee "$out/result.txt"
 
 awk '/^CHECKS/ { n++; total += $3; if ($4 != "0") bad++ }
