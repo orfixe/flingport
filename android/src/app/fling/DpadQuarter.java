@@ -20,6 +20,13 @@ final class DpadQuarter {
         return dy > 0 ? DOWN : UP;
     }
 
+    /** The same for an OK key `okHalf` px each way in the keys' `shape`: a square or squircle OK
+     *  reaches further on the diagonals than a circle, and a press on its corner is OK's. */
+    static int at(String shape, float dx, float dy, float okHalf) {
+        float inner = rim(shape, Math.toDegrees(Math.atan2(dy, dx)), okHalf);
+        return at(dx, dy, inner);
+    }
+
     /** How far from the centre the edge of a key `half` px each way in `shape` is at `deg` degrees
      *  (Ui.KeyFace's outline: a circle, the |x|⁴ + |y|⁴ squircle, a square with corners rounded
      *  0.14 of its size) — the desktop's rim_radius. */

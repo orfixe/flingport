@@ -73,26 +73,60 @@ final class DpadRing extends FrameLayout {
     private int quarterAt(float x, float y) {
         float dx = x - getWidth() / 2f, dy = y - getHeight() / 2f;
         if (!DpadQuarter.inside(ui.keyShape, dx, dy, Math.min(getWidth(), getHeight()) / 2f)) return -1;
-        return DpadQuarter.at(dx, dy, okR);
+        return DpadQuarter.at(ui.keyShape, dx, dy, okR);
     }
+
+    /** The finger that holds an arrow; SWALLOW once it has lifted while others are still down. */
+    private int finger = -1;
+    private static final int SWALLOW = -2;
 
     @Override public boolean dispatchTouchEvent(MotionEvent e) {
         int a = e.getActionMasked();
         if (a == MotionEvent.ACTION_DOWN) {
             int q = quarterAt(e.getX(), e.getY());
             target = q >= 0 && arrows[q] != null && arrows[q].isEnabled() ? q : -1;
+            finger = e.getPointerId(0);
+        }
+        if (target == SWALLOW) {                                        // the rest of a gesture whose arrow is released
+            if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) target = -1;
+            return true;
         }
         if (target < 0) return super.dispatchTouchEvent(e);
+        // The arrow follows one finger only. A second finger is not its business, and when its
+        // own finger lifts the press ends, though other fingers are still on the screen (the
+        // arrow would repeat on the TV until the last of them left).
+        int act;
+        switch (a) {
+            case MotionEvent.ACTION_DOWN: case MotionEvent.ACTION_MOVE:
+            case MotionEvent.ACTION_UP: case MotionEvent.ACTION_CANCEL: act = a; break;
+            case MotionEvent.ACTION_POINTER_UP:
+                if (e.getPointerId(e.getActionIndex()) != finger) return true;
+                act = MotionEvent.ACTION_UP; break;
+            default: return true;
+        }
+        int i = e.findPointerIndex(finger);
+        if (i < 0) { i = 0; act = MotionEvent.ACTION_CANCEL; }
         View v = arrows[target];
-        MotionEvent m = MotionEvent.obtain(e);
         // into the arrow's own bounds: anywhere in its quarter is a press on it, and sliding
         // along the ring doesn't take the press off it (as on the desktop: the quarter it began in)
-        m.setLocation(Math.max(0, Math.min(v.getWidth() - 1, e.getX() - v.getLeft())),
-                Math.max(0, Math.min(v.getHeight() - 1, e.getY() - v.getTop())));
+        MotionEvent m = MotionEvent.obtain(e.getDownTime(), e.getEventTime(), act,
+                Math.max(0, Math.min(v.getWidth() - 1, e.getX(i) - v.getLeft())),
+                Math.max(0, Math.min(v.getHeight() - 1, e.getY(i) - v.getTop())), e.getMetaState());
+        m.setSource(e.getSource());
         boolean took = v.dispatchTouchEvent(m);
         m.recycle();
         if (a == MotionEvent.ACTION_UP || a == MotionEvent.ACTION_CANCEL) target = -1;
-        return took;
+        else if (act == MotionEvent.ACTION_UP || act == MotionEvent.ACTION_CANCEL) target = SWALLOW;
+        return took || target == SWALLOW;
+    }
+
+    /** ViewGroup passes this up only when its own flag changes, and the ring's flag is never
+     *  reset: its gestures bypass ViewGroup's dispatch. Without this the page's ScrollView took
+     *  the second hold of an arrow as a scroll. */
+    @Override public void requestDisallowInterceptTouchEvent(boolean disallow) {
+        super.requestDisallowInterceptTouchEvent(disallow);
+        android.view.ViewParent p = getParent();
+        if (p != null) p.requestDisallowInterceptTouchEvent(disallow);
     }
 
     @Override public boolean dispatchHoverEvent(MotionEvent e) {

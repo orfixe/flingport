@@ -742,7 +742,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** Music and game sound of the phone on the TV (SpeakerService): what it does, music or games, then
      *  the microphone permission (Android counts the capture as recording) and the system's consent. */
     private void speakerAsk(String h) {
-        if (SpeakerService.running) { SpeakerService.stop(this); toast(L.t("Звук вернулся на телефон")); return; }
+        if (SpeakerService.running) {
+            boolean here = h.equals(SpeakerService.runningHost);
+            SpeakerService.stop(this);
+            if (here) { toast(L.t("Звук вернулся на телефон")); return; }     // another TV: its sound stops, this one is asked
+        }
         if (!SpeakerService.supported()) { showError(L.t("Нужен Android 10 или новее на телефоне.")); return; }
         LinearLayout col = ui.col();
         LinearLayout row = ui.row();
@@ -763,9 +767,18 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 col, new String[]{L.t("Музыка"), L.t("Игры — меньше задержка"), L.t("Отмена")}, new Runnable[]{music, game, null});
     }
 
+    /** The choice a system dialog is answering: kept in the settings too, since Android may make the
+     *  screen anew while its dialog is up (split screen, the dark theme's hour), and the fields go. */
+    private void speakerPending() {
+        if (speakerHost != null) return;
+        speakerHost = prefs.getString("speaker_ask_host", null);
+        speakerGame = prefs.getBoolean("speaker_ask_game", false);
+    }
+
     private void speakerStart(String h, boolean game) {
         speakerHost = h;
         speakerGame = game;
+        prefs.edit().putString("speaker_ask_host", h).putBoolean("speaker_ask_game", game).apply();
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_SPEAKER_MIC);
             return;
@@ -1857,6 +1870,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (!blocked && req == REQ_SPEAKER) {
+            speakerPending();
+            prefs.edit().remove("speaker_ask_host").remove("speaker_ask_game").apply();
             if (res != RESULT_OK || data == null || speakerHost == null) { toast(L.t("Звук остался на телефоне")); return; }
             try {
                 SpeakerService.start(this, speakerHost, speakerHost.equals(host) ? devName : null, res, data, speakerGame, prefs.getBoolean("speaker_mute", true));
@@ -2757,19 +2772,26 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         try { return new org.json.JSONObject(prefs.getString(NAMES, "{}")); } catch (Exception e) { return new org.json.JSONObject(); }
     }
 
+    /** The given name: under the Cast id, else under the address — a TV renamed while the network
+     *  showed it with its id is later listed from the saved ones without it. */
+    private static String givenName(org.json.JSONObject n, Discovery.Device d) {
+        String s = d.id != null ? n.optString("id:" + d.id, "") : "";
+        return s.isEmpty() ? n.optString("host:" + d.host, "") : s;
+    }
+
     private List<Discovery.Device> withNames(List<Discovery.Device> list) {
         org.json.JSONObject n = names();
         if (n.length() == 0) return list;
         List<Discovery.Device> out = new ArrayList<>(list.size());
         for (Discovery.Device d : list) {
-            String given = ir.handles(d.host) ? "" : n.optString(nameKey(d), "");
+            String given = ir.handles(d.host) ? "" : givenName(n, d);
             out.add(given.isEmpty() || given.equals(d.name) ? d : new Discovery.Device(given, d.host, d.model, d.id));
         }
         return out;
     }
 
     /** The TV has a name given in the chooser (one that "Reset" takes back). */
-    private boolean renamed(Discovery.Device d) { return !ir.handles(d.host) && names().has(nameKey(d)); }
+    private boolean renamed(Discovery.Device d) { return !ir.handles(d.host) && !givenName(names(), d).isEmpty(); }
 
     /** A TV renamed in the chooser (empty: back to its own name). Its tiles move with the name,
      *  and the header shows the new one at once. */
@@ -2782,7 +2804,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             ir.rename(d.host, name);
         } else {
             org.json.JSONObject n = names();
-            try { if (name.isEmpty()) n.remove(nameKey(d)); else n.put(nameKey(d), name); } catch (Exception ignored) {}
+            try {                                                    // under both keys, so either listing finds it
+                n.remove("host:" + d.host);
+                if (d.id != null) n.remove("id:" + d.id);
+                if (!name.isEmpty()) { n.put(nameKey(d), name); n.put("host:" + d.host, name); }
+            } catch (Exception ignored) {}
             prefs.edit().putString(NAMES, n.toString()).apply();
         }
         Diag.log("scan", "renamed " + d.host);
@@ -2916,7 +2942,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     /** The chosen TV stopped answering: if it is one of these, look for it once at a new address. */
     private void followChosen(String h) {
-        if (demo || !followable(h) || savedIdent(h) == null || !followTried.add(h)) return;
+        if (demo || !followable(h) || savedIdent(h) == null) return;
+        String[] own = DevicePicker.wifiIpv4(this);
+        // only in the TV's own network: on someone else's Wi-Fi (an office, a cafe) nothing is swept
+        if (own == null || h.lastIndexOf('.') < 0 || !own[0].startsWith(h.substring(0, h.lastIndexOf('.') + 1))) return;
+        if (!followTried.add(h)) return;
         bg(() -> {
             String to = findMoved(h, null);
             if (to != null) main.post(() -> moveTv(h, to));
@@ -3128,6 +3158,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void forgetManual(Discovery.Device d) {
         if (ir.handles(d.host)) ir.forget(d.host);
         forgetIdent(d.host);                                       // what it said about itself goes too
+        org.json.JSONObject given = names();                       // and its given name: the next TV at this address isn't it
+        if (given.has("host:" + d.host)) {
+            given.remove("host:" + d.host);
+            prefs.edit().putString(NAMES, given.toString()).apply();
+        }
         List<Discovery.Device> manual = manualDevices();
         manual.removeIf(x -> x.host.equals(d.host));
         saveManual(manual);
@@ -3418,6 +3453,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     @Override public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         if (blocked || req == REQ_NOTIFY) return;   // without it the playback controls just stay hidden
         if (req == REQ_SPEAKER_MIC) {
+            speakerPending();
             if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED && speakerHost != null) speakerStart(speakerHost, speakerGame);
             else showError(L.t("Без доступа к записи звука Android не отдаёт звук музыки и игр."), micFix());
             return;
