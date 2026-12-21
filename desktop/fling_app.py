@@ -17,6 +17,7 @@ import logging
 import math
 import os
 import re
+import shutil
 import signal
 import subprocess
 import sys
@@ -3969,6 +3970,7 @@ EN_PHRASES = [  # longest first is applied automatically
     ("Перезапустить видео", "Restart the video"), ("Подключаюсь к экрану ТВ…", "Connecting to the TV screen…"),
     ("Экран ТВ не появился.", "The TV screen didn't appear."),
     ("Экран ТВ закрыт.", "The TV screen is closed."),
+    ("Экран ТВ уже открыт в своём окне.", "The TV screen is already open in its own window."),
     ("Питание", "Power"), ("Тише", "Volume down"), ("Громче", "Volume up"),
     ("Закрыть  (Esc)", "Close  (Esc)"), ("Меньше", "Smaller"), ("Больше", "Larger"),
     ("ADB подключён · видео идёт", "ADB connected · the video is live"),
@@ -7750,19 +7752,44 @@ class TvScreen(QObject):
             p = self.proc
             QTimer.singleShot(3000, lambda: p.kill() if p.state() != p.ProcessState.NotRunning else None)
 
+    CONNECTING = "Подключаюсь к экрану ТВ…"
+
+    def _fail(self, msg, mode):
+        """Why there is no picture: in the panel (LiveWindow shows it itself), and as a notice when
+        the panel is closed: scrcpy's own window (Linux) has nowhere to say it."""
+        self.state._set(last_error=msg)
+        if mode == "screen" and not self.state.panel_visible():
+            notify_send(msg)
+
+    def bring_forward(self):
+        """scrcpy's own window to the front, by a tool that can do it (X11 and XWayland only);
+        without one a notice says that it is open."""
+        title = tr("Flingport — экран ТВ")
+        for tool, args in (("wmctrl", ["-F", "-a", title]),
+                           ("xdotool", ["search", "--name", f"^{re.escape(title)}$", "windowactivate"])):
+            exe = shutil.which(tool)
+            try:
+                if exe and P.run([exe, *args], capture_output=True, timeout=2).returncode == 0:
+                    return
+            except (OSError, subprocess.SubprocessError):
+                pass
+        notify_send("Экран ТВ уже открыт в своём окне.")
+
     def open(self, mode="screen", on_started=None):
         """on_started(process, window title): for "live", to find and embed scrcpy's window."""
         self._on_started = on_started
         s = self.state
         ip = s.ip
         if not ip:
-            s._set(last_error="Телевизор не выбран — нажмите «Выбрать» внизу панели.")
+            self._fail("Телевизор не выбран — нажмите «Выбрать» внизу панели.", mode)
             return
         if self.busy:
             self._asked = (mode, on_started)         # for another TV meanwhile: done() opens that one
             return
         self.busy, self._asked = True, None
         what = "Экран"
+        if mode == "screen":                         # no window of its own yet to say it in
+            s._set(last_error=self.CONNECTING)
 
         def work():
             if not _adb_quick(ip):               # already connected: no `adb connect` round
@@ -7783,16 +7810,18 @@ class TvScreen(QObject):
 
         def done(r, e):
             self.busy = False
+            if s.last_error == self.CONNECTING:
+                s._set(last_error=None)
             if ip != s.ip:                           # another TV chosen meanwhile: not its picture
                 asked, self._asked = self._asked, None
                 if asked:
                     self.open(*asked)
                 return
             if e or not r:
-                s._set(last_error=f"{what}: {e}")
+                self._fail(f"{what}: {e}", mode)
                 return
             if r.get("error"):
-                s._set(last_error=r["error"])
+                self._fail(r["error"], mode)
                 return
             if r.get("enc") is not None:
                 s.conf.setdefault("live_enc", {})[ip] = r["enc"]
@@ -7913,7 +7942,7 @@ class TvScreen(QObject):
                 self._start(exe, ip, mode, "sdk")    # no UHID on this TV: taps instead of a cursor
                 return
             err = [l.split(":", 1)[1].strip() for l in text.splitlines() if l.startswith("ERROR:")]
-            self.state._set(last_error=tr("Экран ТВ закрылся: ") + (err[-1] if err else f"scrcpy {code}"))
+            self._fail(tr("Экран ТВ закрылся: ") + (err[-1] if err else f"scrcpy {code}"), mode)
 
         p.finished.connect(finished)
         def failed(err):
@@ -7921,7 +7950,7 @@ class TvScreen(QObject):
             if err == QProcess.ProcessError.FailedToStart:
                 if self.proc is p:
                     self.proc, self.mode = None, None
-                self.state._set(last_error=tr("Экран ТВ не открылся: ") + p.errorString())
+                self._fail(tr("Экран ТВ не открылся: ") + p.errorString(), mode)
                 self.changed.emit()
 
         p.errorOccurred.connect(failed)
@@ -10766,9 +10795,11 @@ class Panel(QWidget):
         s = self.state
         self._glide_end(now=True)                  # the morph starts from the panel's real box
         if not P.IS_WIN:
-            self.hide()
-            if not s.screen.running("screen"):
-                s.screen.open("screen")
+            if s.screen.running("screen"):
+                self.hide()
+                s.screen.bring_forward()
+            else:                                  # the panel stays until there is a picture, or says why not
+                s.screen.open("screen", on_started=lambda *_: self.hide())
             return
         w = getattr(s, "_live", None)
         if w is not None and w.isVisible():
