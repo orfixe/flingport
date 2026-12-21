@@ -44,6 +44,8 @@ enum ShotHarness {
             $0.shotAudioChain = AudioChain.decide(f)
         }
         PanelLayoutStore.shared.look = KeyLook(style: .tonal, shape: .round)
+        // FLING_SHOT_LAYOUT=compact|big|dpad|media: that preset of Settings → Panel (checking its look)
+        if let preset = ProcessInfo.processInfo.environment["FLING_SHOT_LAYOUT"] { PanelLayoutStore.shared.layout = .preset(preset) }
 
         // FLING_SHOT_PANEL=<name>: only the panel, as <name>.png (the README's hero.gif, one per theme)
         if let only = ProcessInfo.processInfo.environment["FLING_SHOT_PANEL"], !only.isEmpty {
