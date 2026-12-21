@@ -1594,6 +1594,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             return fix("Wi‑Fi", this::openWifi);
         if (m.equals(L.t("ТВ не отвечает: выключен или спит.")) || m.equals(L.t("ТВ не отвечает через Tailscale.")))
             return fix(L.t("Повторить"), this::reconnect);
+        if (m.equals(L.t(VPN_BLOCKS)))
+            return fix(L.t("Как включить"), this::openWifi, L.t("Проверить связь"), this::reconnect);
         if (linkError(m)) return fix(L.t("Переподключить"), this::reconnect);
         return null;
     }
@@ -5921,17 +5923,32 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private boolean adbWasOk;
 
-    /** "Подключаюсь…" for over 5 s: "Переподключить" beside it. Up again: a link error on the bar goes. */
+    /** Offline: durable "Проверить связь". "Подключаюсь…" over 5 s: "Переподключить". Neither replays keys. */
     private void syncConnecting() {
         int ls = linkState();
         long now = SystemClock.elapsedRealtime();
-        boolean remote = host != null && !ir.handles(host) && (atv.paired(host) || own() != null);
+        boolean networkTv = host != null && !ir.handles(host);
+        boolean remote = networkTv && (atv.paired(host) || own() != null);
         if (ls == LINK_CONNECTING && remote && resumed) {
             if (connectingSince == 0) connectingSince = now;
-            long left = connectingSince + 5000 - now;
+            long left = connectingSince + WidgetState.RECHECK_CONNECTING_MS - now;
             if (left > 0) { main.removeCallbacks(syncLater); main.postDelayed(syncLater, left + 50); }
-        } else connectingSince = 0;
-        reconnKey.setVisibility(connectingSince > 0 && now - connectingSince >= 5000 ? View.VISIBLE : View.GONE);
+        } else if (ls != LINK_OFFLINE) {
+            connectingSince = 0;
+        }
+        boolean offline = ls == LINK_OFFLINE && networkTv && resumed;
+        boolean connecting = ls == LINK_CONNECTING && remote && resumed;
+        long forMs = connectingSince > 0 ? now - connectingSince : 0;
+        boolean show = WidgetState.offerRecheck(host != null, host != null && ir.handles(host),
+                offline, connecting, forMs);
+        if (show) {
+            boolean check = WidgetState.recheckIsCheck(offline);
+            reconnKey.setText(L.t(check ? "Проверить связь" : "Переподключить"));
+            reconnKey.setContentDescription(L.t(check ? "Проверить связь" : "Переподключить"));
+            reconnKey.setVisibility(View.VISIBLE);
+        } else {
+            reconnKey.setVisibility(View.GONE);
+        }
         if (ls == LINK_UP && linkError(lastNotice) && noticeBar != null && noticeBar.getVisibility() == View.VISIBLE) hideNotice.run();
     }
 
