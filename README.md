@@ -128,6 +128,9 @@ connect everything*. The steps are in [Connecting the TV](#connecting-the-tv).
     <td align="center" colspan="2"><img src="docs/screenshots/mac-key-styles-en-light.png" width="560" alt="The remote in each of the seven key styles"><br><sub>Seven key styles (Settings → Panel layout → Keys)</sub></td>
   </tr>
   <tr>
+    <td align="center" colspan="3"><img src="docs/screenshots/mac-keyboard-en.gif" width="306" alt="A key of the Mac goes down, a dot flies from it to the TV and the TV answers: arrows move, Return opens, Space pauses, − and + change the volume, Delete goes back; switched off, the keys stay with the Mac"><br><sub>macOS: the TV from the Mac's keyboard while the panel is open (“?” beside the Keyboard switch)</sub></td>
+  </tr>
+  <tr>
     <td align="center" colspan="3"><img src="docs/screenshots/mac-shortcuts-en.png" width="560" alt="macOS Settings → Shortcuts: the Mac's media keys can control the TV"><br><sub>macOS Settings → Shortcuts: the Mac's media and volume keys can control the TV (off by default)</sub></td>
   </tr>
   <tr>
