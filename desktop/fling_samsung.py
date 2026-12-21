@@ -219,27 +219,7 @@ def discover(timeout: float = 3.0) -> list[dict]:
 
 # ---- Wake-on-LAN
 
-def wake(mac: str, ip: str | None = None) -> bool:
-    mac = re.sub(r"[^0-9a-fA-F]", "", mac or "")
-    if len(mac) != 12:
-        return False
-    packet = b"\xff" * 6 + bytes.fromhex(mac) * 16
-    targets = {"255.255.255.255"}
-    if ip and ip.count(".") == 3:
-        targets.add(".".join(ip.split(".")[:3] + ["255"]))
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
-    try:
-        s.setsockopt(socket.SOL_SOCKET, socket.SO_BROADCAST, 1)
-        for _ in range(3):
-            for t in targets:
-                for port in (9, 7):
-                    try:
-                        s.sendto(packet, (t, port))
-                    except OSError:
-                        pass
-    finally:
-        s.close()
-    return True
+wake = NT.wake
 
 
 # ---- mirroring (Miracast)
@@ -792,6 +772,10 @@ def play_url(control: str, url: str, title: str, mime: str) -> None:
 
 
 def local_ip_for(ip: str) -> str:
+    """This computer's address as the TV can reach it: the home card's, when a VPN has the route."""
+    card = NT.detour(ip)
+    if card:
+        return card["ip"]
     s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
     try:
         s.connect((ip, 9))
@@ -1012,8 +996,9 @@ class Hub(QObject):
         self._msg = None                 # the last status line Flingport showed for this TV
         self._pause_next = True          # play / pause is two keys on a Samsung: the next press pauses
         self._off_busy = False           # power_off is asking the TV whether it is on
-        self._off_when_ready = None      # (ip, until): turn it off as soon as its link is back
-        self._held: list[tuple] = []     # (ip, "key" | "text", value, when): pressed while the link was down
+        self._off_when_ready = None      # (ip, until): turn it off as soon as its link is back (Samsung, LG)
+        self._held: list[tuple] = []     # (ip, "key" | "text" | "launch" | "cast", value, when): pressed while the link was down
+        self._asked: set = set()         # addresses of TVs that put "Allow?" up and weren't answered yet
 
     def _save(self):
         F.save_conf(self.state.conf)
@@ -1100,6 +1085,26 @@ class Hub(QObject):
         d = self.device
         return bool(d and d.get("kind") == "samsung" and KV.fetch(self.samsung.tokens, d))
 
+    def asks_nothing(self) -> bool:
+        """Connecting now puts no "Allow?" on the TV: a Samsung or an LG whose key Flingport has, unless
+        it asked all the same since (it forgot this computer); the others never ask."""
+        d = self.device
+        if not d or is_miracast(d):
+            return False
+        if d["kind"] in ("samsung", "webos") and d["ip"] in getattr(self, "_asked", ()):
+            return False
+        return self.has_token() if d["kind"] == "samsung" else \
+            bool(NT._webos_key(d, self.conf)) if d["kind"] == "webos" else True
+
+    def link_lost(self):
+        """The TV stopped answering, or this computer slept: a lasting link from before is dead, even
+        if its socket hasn't noticed. It said "connected", and the first presses went nowhere."""
+        self._link_try = -1e9
+        if self.device and self.device["kind"] in ("samsung", "webos") and self.remote.state == "ready":
+            print(f"smartview: {self.device.get('ip')}: the link is old, dropped", flush=True)
+            self._quiet = True
+            self.remote.close()
+
     def link_up(self, again: bool = False):
         """The TV answers on the network again: a remote that is not connected connects now,
         not at the next key press (its keys are hidden until then).
@@ -1107,12 +1112,12 @@ class Hub(QObject):
         standby and back, Wi-Fi dropped for a moment). No "TV is back" ever comes for that, so
         the remote stayed down and the setup window said "the TV doesn't answer" until
         "Try again" was pressed. Every online check now brings it back, at most once in
-        LINK_RETRY_S: a TV in standby that keeps its network may refuse each try. Only a Samsung
-        with its token: without one each try would put "Allow?" on the TV again."""
+        LINK_RETRY_S: a TV in standby that keeps its network may refuse each try. Only when that
+        puts no question on the TV's screen (asks_nothing)."""
         d = self.device
         if d and not is_miracast(d) and self.remote.state in ("off", "error"):
             now = time.monotonic()
-            if again and (not self.has_token() or now - getattr(self, "_link_try", -1e9) < LINK_RETRY_S):
+            if again and (not self.asks_nothing() or now - getattr(self, "_link_try", -1e9) < LINK_RETRY_S):
                 return
             self._link_try = now
             if again:
@@ -1124,12 +1129,18 @@ class Hub(QObject):
     def _on_net(self, r, st):
         if r is not self._net():
             return
+        off, self._off_when_ready = (self._off_when_ready, None) if st in ("ready", "error", "denied") \
+            else (None, self._off_when_ready)
+        if st == "ready" and off and off[0] == self.device.get("ip") and time.monotonic() < off[1]:
+            self.power_off()                            # the sleep timer found the link down
         if st in ("denied", "error"):
             self._held = []                             # never sent: the line below says why
         if st == "ready":
+            self._asked.discard(self.device.get("ip"))
             self._clear()
             self._send_held()
         elif st == "waiting":
+            self._asked.add(self.device.get("ip"))
             self._say("Подтвердите на экране ТВ")
         elif st == "denied":
             self._say("ТВ не разрешил подключение")
@@ -1149,9 +1160,11 @@ class Hub(QObject):
         if st in ("denied", "error"):
             self._held = []                             # never sent: the line below says why
         if st == "ready":
+            self._asked.discard(self.device.get("ip"))
             self._clear()
             self._send_held()
         elif st == "waiting":
+            self._asked.add(self.device.get("ip"))
             self._say("Нажмите «Разрешить» на экране ТВ")
         elif st == "denied":
             self._say("ТВ не разрешил подключение. Разрешите Fling на ТВ: Общие → Диспетчер внешних устройств → "
@@ -1168,6 +1181,9 @@ class Hub(QObject):
         self._quiet = False                             # asked for by a key, a tile, a link
         d = self.device
         r = self._net()
+        if self.remote.state == "denied":               # the press goes nowhere: say why again, not nothing
+            (self._on_remote("denied") if r is None else self._on_net(r, "denied"))
+            return
         if r is not None:
             if r.state in ("off", "error"):
                 r.connect_to(d)
@@ -1220,7 +1236,7 @@ class Hub(QObject):
             self._reconnect()
 
     def _hold(self, what: str, value):
-        """A key or a text the remote couldn't send: its link was down (the TV dropped it in
+        """A key, a text, an app or a page the remote couldn't send: its link was down (the TV dropped it in
         standby, Wi-Fi blinked). The press starts the reconnect and goes once the link is back,
         if that is within HELD_S: it used to start the reconnect and vanish, so the first press
         after every drop did nothing. Power never waits: a toggle that lands late turns the TV
@@ -1239,6 +1255,10 @@ class Hub(QObject):
                 continue                            # another TV now, or no longer what the person wants
             if what == "key":
                 self.key(value)
+            elif what == "launch":
+                self.launch(value)
+            elif what == "cast":
+                self.cast_url(value)
             else:
                 self.text(value)
 
@@ -1279,6 +1299,7 @@ class Hub(QObject):
         r = self._net()
         if r is not None:
             if not r.launch(link):
+                self._hold("launch", link)
                 self._reconnect()
             return
         own = parse_tizen(link)
@@ -1298,7 +1319,8 @@ class Hub(QObject):
         if sent:
             self._pause_next = True                 # something new plays: the next press pauses
         else:
-            self._reconnect()                       # the link dropped: back up for the next press
+            self._hold("launch", link)              # the link dropped: opened once it is back
+            self._reconnect()
 
     def power_on(self):
         d = self.device
@@ -1313,7 +1335,9 @@ class Hub(QObject):
             if d["kind"] == "roku":
                 r.key(NT.WAKEUP)                          # a Roku TV that sleeps lightly answers this
             if not NT.wake(d.get("mac") or "", d["ip"]):
-                if d["kind"] != "roku":
+                if d["kind"] in ("kodi", "dlna"):         # they never tell a MAC address
+                    self._say("Этот ТВ не включается по сети")
+                elif d["kind"] != "roku":
                     self._say("Flingport ещё не знает, как включить этот ТВ. Включите его пультом один раз.")
                 return
             self._say(_t("Включаю {name}…", name=d["name"]))
@@ -1327,6 +1351,8 @@ class Hub(QObject):
                     r.connect_to(d)
                 if tries["n"] < 8:
                     QTimer.singleShot(2500, again)
+                elif r.state not in ("waiting", "denied"):
+                    self._say("ТВ не включился по сети. Включите его пультом и разрешите включение по сети в настройках ТВ.")
             QTimer.singleShot(2500, again)
             return
         if not d.get("mac"):
@@ -1366,8 +1392,20 @@ class Hub(QObject):
         if not d or is_miracast(d):
             return False
         r = self._net()
+        if r is not None and not NT.has_key(d["kind"], 223):
+            return False                              # Kodi, DLNA: no such key, and nothing said so
+        if r is not None and d["kind"] == "webos" and r.state != "ready":
+            # its link dropped: the off went nowhere, without a word. Back up first, then off
+            if r.state in ("denied", "waiting") or not NT._webos_key(d, self.conf):
+                self._say(NT.status_text("webos", "waiting" if r.state == "waiting" else "denied"))    # not let in
+                return True
+            self._off_when_ready = (d["ip"], time.monotonic() + 20)
+            if r.state in ("off", "error"):
+                self._quiet = True                    # no answer: the TV is off already
+                r.connect_to(d)
+            return True
         if r is not None:
-            r.key(223)                                # LG, Roku: "off"; Philips asks its state first
+            r.key(223)                                # Roku: "off"; LG and Philips are asked first whether they are on
             return True
         if self._off_busy:
             return True                               # one question at a time: two keys would toggle it back
@@ -1398,9 +1436,8 @@ class Hub(QObject):
             path = urllib.parse.urlparse(url).path.lower()
             if path.endswith(_MEDIA_EXT):
                 self._play_net(r, url, title or urllib.parse.urlparse(url).netloc, mimetypes.guess_type(path)[0] or "video/mp4")
-            elif not r.launch(url):                       # YouTube → its app; a page → the TV's browser, if it has one
-                self._reconnect()
-                self._say("ТВ не отвечает — он выключен или в другой сети.")
+            else:                                         # YouTube → its app; a page → the TV's browser, if it has one
+                self.launch(url)
             return
         path = urllib.parse.urlparse(url).path.lower()
         if path.endswith(_MEDIA_EXT):
@@ -1411,8 +1448,8 @@ class Hub(QObject):
         if yid and self.samsung.launch("111299001912", 2, f"v={yid.group(1)}"):
             return
         if not self.samsung.launch(BROWSER_APP, 4, url):
+            self._hold("cast", url)
             self._reconnect()
-            self._say("ТВ не отвечает — он выключен или в другой сети.")
 
     def send_files(self, paths):
         d = self.device

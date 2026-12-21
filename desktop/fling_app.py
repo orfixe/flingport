@@ -416,6 +416,30 @@ def catt_scan() -> list[dict]:
             devs.append({"ip": ip, "name": " - ".join(parts[1:-1]), "model": parts[-1]})
     return devs
 
+def cast_asks_direct() -> None:
+    """pychromecast asks a TV who it is over HTTP with urlopen, which goes through the system's proxy: that
+    proxy can't reach the home network, and Cast said "the TV doesn't answer". Straight to the TV
+    instead (a private name: if a later version lacks it, it asks as before)."""
+    import urllib.error
+    import urllib.request
+    from pychromecast import dial
+    host = getattr(dial, "_url_host_header", None)
+    if getattr(dial, "_urlopen", None) is None or host is None or getattr(dial, "_fling_direct", False):
+        return
+
+    def direct(url, timeout, context=None):               # the library's own headers and its second try
+        def ask(name):
+            return SV.NT.lan_open(urllib.request.Request(
+                url, headers={"content-type": "application/json", "host": name}), timeout)
+        try:
+            return ask(host(url))
+        except urllib.error.HTTPError as e:
+            if e.code != 403:
+                raise
+            return ask("")
+    dial._urlopen, dial._fling_direct = direct, True
+
+
 def cast_scan(known: frozenset = frozenset(), limit: float = 5.0, emit=None, stop=None) -> list[dict]:
     """The list catt_scan() gives, found inside this process (pychromecast — what catt uses):
     no `catt scan` process (in the setup build a whole second Fling.exe), and no fixed wait.
@@ -427,6 +451,7 @@ def cast_scan(known: frozenset = frozenset(), limit: float = 5.0, emit=None, sto
     import pychromecast
     import zeroconf
     from pychromecast.discovery import CastBrowser, SimpleCastListener
+    cast_asks_direct()
     last = [time.monotonic()]
     stop = stop or threading.Event()
 
@@ -564,6 +589,7 @@ class CastLink:
     def _connect(self, ip):
         import pychromecast
         from pychromecast.discovery import get_device_info
+        cast_asks_direct()
         dev = get_device_info(ip, timeout=8)         # 4 s by HTTPS, 4 s by HTTP
         if not dev:
             raise CattError("ТВ не ответил. Включите его и попробуйте ещё раз.")
@@ -2270,6 +2296,9 @@ class State(QObject):
         tv, d = self.conf.get("yt_lounge_tv"), self.device or {}
         if not isinstance(tv, dict) or not tv.get("ip"):
             return True
+        same = same_device(tv, d)                     # its MAC or Cast id, whatever the address
+        if same is not None:
+            return same
         if tv["ip"] == d.get("ip"):
             return True
         # the same TV under a new address, unless the old one is still in the list
@@ -2280,11 +2309,15 @@ class State(QObject):
         video: it is this TV's."""
         if vid and self.device and vid == self.yt.get("video_id") and self.lounge.is_linked \
                 and "yt_lounge_tv" not in self.conf:
-            self.conf["yt_lounge_tv"] = {"ip": self.ip, "name": self.device.get("name")}
+            self.conf["yt_lounge_tv"] = self._yt_tv()
             save_conf(self.conf)
 
+    def _yt_tv(self) -> dict:
+        d = self.device or {}
+        return {"ip": self.ip, "name": d.get("name"), **{k: d[k] for k in ("mac", "uuid") if d.get(k)}}
+
     def yt_link(self, code):
-        self._yt_link_tv = {"ip": self.ip, "name": (self.device or {}).get("name")}
+        self._yt_link_tv = self._yt_tv()
         self.yt_pairing = "linking"
         self.changed.emit()
         self.lounge.pair(code)
@@ -3182,9 +3215,9 @@ class State(QObject):
         """Probe every known TV in the background — every 6 s while the panel is open,
         every 25 s otherwise."""
         now, wall = time.monotonic(), time.time()        # wall clock: Linux's monotonic stands still asleep
-        if self._clock_at and wall - self._clock_at > self.SLEPT_S:
-            self._awake_at = now
-        self._clock_at = wall                            # the tray's timer comes here every 10 s or sooner
+        was, self._wall = self._wall, wall               # the tray's timer comes here every 10 s or sooner
+        if wall - (was or wall) > SLEPT_S:
+            self._woke()
         visible = bool(getattr(self, "panel_visible", None) and self.panel_visible())
         if self._online_busy or (not force and now - self._online_at < (6 if visible else 25)):
             return
@@ -3204,20 +3237,21 @@ class State(QObject):
             self._online_busy = False
             if not r:
                 return
-            if time.time() - wall > self.SLEPT_S:               # it slept in the middle of this check
-                self._awake_at = time.monotonic()
-            woke = time.monotonic() - self._awake_at < self.WAKE_S
+            if time.time() - self._wall > SLEPT_S:              # it slept in the middle of this check
+                self._wall = time.time()
+                self._woke()
             on, said = {}, {}
+            if time.monotonic() - self._woke_at < WAKE_GRACE_S:       # its own network is still coming up:
+                r = {k: v for k, v in r.items() if v[0] is not False}     # no answer says nothing of the TV
             for k, v in r.items():                              # one failed check changes nothing shown
-                if woke and v[0] is False:                      # this computer's own network isn't up yet
-                    on[k] = self.online.get(k)
-                    continue
                 known, fails, said[k] = link_step(*self._links.get(k, (None, 0)), v[0])
                 self._links[k] = (known, fails)
                 on[k] = None if v[0] is None else known
             caps = {k: v[1] for k, v in r.items() if v[1]}      # keep what we knew while it's away
             d = self.device
             back = bool(d) and on.get(d["ip"]) is True and self.online.get(d["ip"]) is not True
+            if d and SV.is_sv(d) and on.get(d["ip"]) is False and self.online.get(d["ip"]) is not False:
+                self.sv.link_lost()
             if on != {k: self.online.get(k) for k in on} or any(self.caps.get(k) != v for k, v in caps.items()):
                 self.online.update(on)
                 self.caps.update(caps)
@@ -3237,12 +3271,6 @@ class State(QObject):
             if d and link_unsure(*self._links.get(d["ip"], (None, 0))):
                 QTimer.singleShot(RECHECK_MS, lambda: self.check_online(force=True))
         self.bg(work, done)
-
-    # This computer slept (no check for SLEPT_S): for WAKE_S a TV that doesn't answer is no news.
-    # Its Wi-Fi comes up in seconds; every TV was "not responding" and then "reachable" again.
-    SLEPT_S, WAKE_S = 45.0, 20.0
-    _clock_at = 0.0
-    _awake_at = -1e9
 
     def _atv_seen(self) -> list[str]:
         """conf["atv_seen"] as a list of addresses, whatever a damaged fling.json holds: a string
@@ -3271,6 +3299,18 @@ class State(QObject):
             self._relink_at = time.monotonic()
             self.atv.connect(d["ip"])
 
+    def _woke(self):
+        """This computer slept: the TVs' links from before are dead, and the failed checks of the first
+        seconds, with Wi-Fi still coming up, are not the TVs' ("the TV doesn't answer" each morning)."""
+        print("online: the computer slept, links start over", flush=True)
+        self._woke_at = time.monotonic()
+        self._links = {k: (known, 0) for k, (known, _fails) in self._links.items()}
+        self.sv.link_lost()
+        if self.tva.remote.state == "ready":
+            self.tva.remote.close()
+
+    _wall = None                 # the clock on the wall at the last check_online
+    _woke_at = -1e9              # when this computer last woke up
     _relink_at = -1e9            # when a dropped Android TV session was last asked for again
 
     def mark_online(self, ip):
@@ -3546,6 +3586,9 @@ class State(QObject):
                 self._on_yt({"state": "PAUSED" if playing else "PLAYING",
                              "elapsed": self.status.get("elapsed")})
                 return
+        if SV.is_sv(self.device):            # its own key; it tells no state, so none is made up
+            self.sv.key(KEY["play_pause"])
+            return
         if self.tvm_live and self.remote_ready:
             self.tv_key(KEY["play_pause"])
             self.tvm["state"] = "PAUSED" if self.tvm["state"] == "PLAYING" else "PLAYING"
@@ -3571,6 +3614,9 @@ class State(QObject):
             if self.lounge.command("seek_to", t):
                 self._on_yt({"elapsed": t})
                 return
+        if SV.is_sv(self.device):            # no Cast there: its own rewind / fast-forward key
+            self.sv.key(KEY["ffwd"] if s > 0 else KEY["rewind"])
+            return
         if self.remote_ready and (self.cast_stuck or self.tvm_live):
             QTimer.singleShot(1500, self.poll_tvm)
             for _ in range(min(60, max(1, abs(s) // 10))):   # YouTube TV: one press = 10 s (max 60 presses)
@@ -3582,6 +3628,9 @@ class State(QObject):
         self.media.stop()                    # ends Flingport's own file server / queue item
         if self.yt_live and self.lounge.command("pause"):
             self._on_yt({"state": "PAUSED"})
+            return
+        if SV.is_sv(self.device):            # no Cast there: its own Stop key
+            self.sv.key(86)
             return
         self._catt(["stop"])
 
@@ -3784,10 +3833,13 @@ class State(QObject):
             # success restores the mark; a refusal is remembered, so presses don't keep knocking
             self.atv.key(self.ip, code)
         elif self.ip:
-            # not paired and no other way to the TV: say once what to do
-            msg = "Пульт не связан. Нажмите «Связать» и введите код с экрана ТВ."
-            if self.last_error != msg:
-                self._set(last_error=msg)
+            self._say_unpaired()
+
+    def _say_unpaired(self):
+        """Not paired and no other way to the TV: say once what to do."""
+        msg = "Пульт не связан. Нажмите «Связать» и введите код с экрана ТВ."
+        if self.last_error != msg:
+            self._set(last_error=msg)
 
     def _adb_key(self, code):
         """Fallback remote over ADB (KEY codes are Android key codes). First the fast way: one
@@ -3901,8 +3953,10 @@ class State(QObject):
             self.bg(lambda: bt_call("text " + s), done)
         elif self.ip and self.adb_ok():
             self._adb_text(s)
-        elif self.ip:
+        elif self.ip and self.atv.may_try(self.ip):
             self.atv.text(self.ip, s)
+        elif self.ip:
+            self._say_unpaired()                   # a scene, a browser, a script: it vanished without a word
 
     def tv_types_live(self) -> bool:
         """The type field goes to the TV letter by letter (else: the whole text on Enter)."""
@@ -13079,9 +13133,9 @@ class SetupWindow(QWidget):
         return card
 
     def showEvent(self, e):
-        # Samsung: a remote that dropped connects now with its saved token, as "Try again" did by
-        # hand; with a token it asks the TV nothing (a "denied" one is left for the user to retry)
-        if SV.is_sv(self.state.device) and self.state.sv.has_token():
+        # a remote that dropped connects now, as "Try again" did by hand, when that asks nothing on
+        # the TV (a "denied" one is left for the user to retry)
+        if SV.is_sv(self.state.device) and self.state.sv.asks_nothing():
             self.state.sv.link_up()
         self.sync()
         # Do NOT auto-run adb_connect on open — that re-prompts the TV every time
@@ -14017,6 +14071,8 @@ def ask_login(state):
     box.show()
 
 
+SLEPT_S = 45             # the poll runs every 2 to 10 s: a longer gap means this computer slept
+WAKE_GRACE_S = 25        # … and for so long after it a TV without an answer isn't "off"
 RECHECK_MS = 2000        # after the chosen TV's first failed check the next one comes this soon
 
 

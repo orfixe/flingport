@@ -406,7 +406,7 @@ class Slept(Base):
             self.assertEqual([check(3600, False), check(6, False), check(6, False), check(6, True)], [True] * 4)
             self.assertEqual(self.told, [])
             check(3600, False)
-            check(21, False)                                 # still nothing once the network is up
+            check(A.WAKE_GRACE_S + 1, False)                 # still nothing once the network is up
             self.assertIs(check(6, False), False)
             self.assertEqual(len(self.told), 1)
 

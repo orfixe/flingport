@@ -343,7 +343,7 @@ class Remotes(_QtCase):
         self.addCleanup(tls.close)
         NT.PORTS["webos"] = (tls.port, port)            # the Qt sockets: a TLS port that closes, the open one
         LAN[3001], LAN[3000] = tls.port, port
-        log = {"main": [], "ptr": [], "socks": []}
+        log = {"main": [], "ptr": [], "socks": [], "power": {"state": "Active", "returnValue": True}}
 
         def incoming():
             ws = srv.nextPendingConnection()
@@ -368,6 +368,10 @@ class Remotes(_QtCase):
                     ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": {"socketPath": f"ws://192.0.2.77:{port}/ptr/sock", "returnValue": True}}))
                 elif m.get("uri") == NT.URI_APPS:
                     ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": {"launchPoints": [{"id": "netflix", "title": "Netflix"}]}}))
+                elif m.get("uri") == NT.URI_POWER:
+                    p = log["power"]                         # None: an older set, without the question
+                    ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": p} if p else
+                                                  {"type": "error", "id": m["id"], "error": "404 no such service or method"}))
                 elif m.get("uri") == NT.URI_NET:
                     ws.sendTextMessage(json.dumps({"type": "response", "id": m["id"], "payload": {"wiredInfo": {"macAddress": "AA:BB:CC:00:11:22"}}}))
                 elif m.get("uri") == NT.URI_SW:                  # only a signed manifest grants READ_UPDATE_INFO
@@ -404,6 +408,21 @@ class Remotes(_QtCase):
                                   (NT.URI_OFF, None)])
         r.play("http://10.0.0.2/f.mp4", "f", "video/mp4")
         self.assertTrue(self.pump(lambda: sent()[-1][0] == NT.URI_MEDIA))
+
+    def test_webos_off_never_turns_a_sleeping_set_on(self):
+        log = self._webos_tv(known_key="KEY0")
+        self.conf["webos_keys"] = {"127.0.0.1": "KEY0"}
+        r = self.remotes["webos"]
+        r.connect_to({"ip": "127.0.0.1", "kind": "webos", "name": "LG"})
+        self.assertTrue(self.pump(lambda: r.state == "ready", 12), self.states)
+        uris = lambda: [m.get("uri") for m in log["main"]]
+        for n, (power, offs) in enumerate((({"state": "Active"}, 1), ({"state": "Active Standby"}, 1),
+                                           ({"state": "Active", "processing": "Request Power Off"}, 1), (None, 2)), 1):
+            log["power"] = power
+            self.assertTrue(r.key(223))
+            self.assertTrue(self.pump(lambda: uris().count(NT.URI_POWER) == n), power)
+            self.pump(lambda: False, 0.15)
+            self.assertEqual(uris().count(NT.URI_OFF), offs, power)
 
     def test_webos_known_key_asks_nothing(self):
         self._webos_tv(known_key="KEY0")
@@ -978,6 +997,8 @@ class _Roku(BaseHTTPRequestHandler):
 
     def do_GET(self):
         type(self).seen.append(("GET", self.path))
+        if type(self).mode in ("disabled", "booting"):
+            return self._out(403 if type(self).mode == "disabled" else 503)
         if self.path == "/query/device-info":
             return self._out(200, ROKU_DEVICE_INFO.format(mode=type(self).mode))
         if self.path == "/query/apps":
@@ -1149,6 +1170,9 @@ class _Viera(BaseHTTPRequestHandler):
             return self._out(200, VIERA_DDD)
         if self.path == "/dmr/ddd.xml":
             return self._out(200, VIERA_DMR)
+        if self.path == "/nrc/sdd_0.xml":
+            return self._out(200, "<scpd><actionList><action><name>" + ("X_GetEncryptSessionId" if type(self).encrypted
+                                                                        else "X_SendKey") + "</name></action></actionList></scpd>")
         self._out(404)
 
     def do_POST(self):
@@ -1252,10 +1276,28 @@ class Emulators(_QtCase):
         r.connect_to(NT.identify("127.0.0.1"))
         self.assertTrue(self.pump(lambda: r.state == "ready"), self.states)
         r.key(19)
-        self.assertTrue(self.pump(lambda: self.said == ["ТВ отклонил команду"]), self.said)
+        self.assertTrue(self.pump(lambda: self.said and "Control by mobile apps: Enabled" in self.said[0]), self.said)
         self.assertEqual(r.state, "ready")
         self.assertFalse(NT.volume_backend("roku").key({"ip": "127.0.0.1"}, {}, 24))
         self.assertEqual(self.posts(h), ["/keypress/Up", "/keypress/VolumeUp"])
+
+    def test_roku_that_refuses_the_hello_is_not_connecting_for_ever(self):
+        self.emulate(8060, _Roku, mode="disabled")
+        r = self.remotes["roku"]
+        r.connect_to({"ip": "127.0.0.1", "kind": "roku", "name": "tv"})
+        self.assertTrue(self.pump(lambda: self.said), self.states)
+        self.assertEqual(r.state, "denied")
+        self.assertIn("Control by mobile apps: Enabled", self.said[0])
+
+    def test_roku_still_starting_up_may_be_tried_again(self):
+        h = self.emulate(8060, _Roku, mode="booting")
+        r = self.remotes["roku"]
+        tv = {"ip": "127.0.0.1", "kind": "roku", "name": "tv"}
+        r.connect_to(tv)
+        self.assertTrue(self.pump(lambda: r.state == "error"), self.states)     # not "denied": that waits for a person
+        h.mode = "enabled"
+        r.connect_to(tv)
+        self.assertTrue(self.pump(lambda: r.state == "ready"), self.states)
 
     # ---- Philips
 
@@ -1337,7 +1379,7 @@ class Emulators(_QtCase):
         r.connect_to(NT.identify("127.0.0.1"))
         self.assertTrue(self.pump(lambda: r.state == "ready"), self.states)
         r.key(19)
-        self.assertTrue(self.pump(lambda: self.said == ["ТВ отклонил команду"]), self.said)
+        self.assertTrue(self.pump(lambda: self.said and "по коду" in self.said[0]), self.said)
         b, tv = NT.volume_backend("viera"), {"ip": "127.0.0.1"}
         self.assertTrue(b.key(tv, {}, 24))                               # the key is refused: one step by read + set
         self.assertEqual(h.vol, 21)
