@@ -1315,15 +1315,46 @@ def wait_login_quiet(least: float = 15, most: float = 120, calm: float = 0.25, n
 
 # ---- system-wide shortcut
 
-# Linux: install.sh registers Meta+Shift+C with KDE (kglobalaccel → `fling cast-tab`).
+# Linux: install.sh registers Meta+Shift+C with KDE (kglobalaccel → `fling cast-tab`); other desktops
+# and the packages have no key until the user sets one, so only a key KDE holds is named.
 # Windows: Flingport registers the key from Settings (fling.json "cast_hotkey", Win+Shift+C by
 # default) itself (RegisterHotKey); if another app owns it, Ctrl+Alt+Shift+C is used instead.
+CAST_SERVICES = ("fling-cast-tab.desktop", "flingport-cast-tab.desktop")     # install.sh's, a package's
+
+
+def kde_cast_key(env=None) -> str:
+    """The key KDE starts `fling cast-tab` with ("Meta+Shift+C"), or "": another desktop, no key
+    set, or a key left behind by a Flingport that was removed."""
+    env = os.environ if env is None else env
+    if "KDE" not in env.get("XDG_CURRENT_DESKTOP", "").upper().split(":"):
+        return ""
+    home = env.get("XDG_DATA_HOME") or os.path.join(HOME, ".local", "share")
+    dirs = [home, *(env.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share").split(":")]
+    here = {s for s in CAST_SERVICES if any(os.path.isfile(os.path.join(d, "applications", s)) for d in dirs if d)}
+    conf = os.path.join(env.get("XDG_CONFIG_HOME") or os.path.join(HOME, ".config"), "kglobalshortcutsrc")
+    try:
+        with open(conf, encoding="utf-8", errors="replace") as f:
+            lines = f.read().splitlines()
+    except OSError:
+        return ""
+    service = None
+    for line in lines:
+        line = line.strip()
+        if line.startswith("["):
+            service = next((s for s in here if line == f"[services][{s}]"), None)
+        elif service and line.startswith("_launch="):
+            key = line[8:].split(",")[0].replace("\\t", "\t").split("\t")[0].strip()    # the first of several
+            if key and key != "none":
+                return key
+    return ""
+
+
 if IS_WIN:
     GLOBAL_SHORTCUT, SHORTCUT_LABEL = "Meta+Shift+C", "Win+Shift+C"
 elif IS_MAC:
     GLOBAL_SHORTCUT, SHORTCUT_LABEL = "Meta+Shift+C", "⌘⇧C"
 else:
-    GLOBAL_SHORTCUT, SHORTCUT_LABEL = "Meta+Shift+C", "Meta ⇧ C"
+    GLOBAL_SHORTCUT, SHORTCUT_LABEL = "Meta+Shift+C", kde_cast_key()
 
 
 HOTKEY_MODS = (("Win", 8), ("Ctrl", 2), ("Alt", 1), ("Shift", 4))

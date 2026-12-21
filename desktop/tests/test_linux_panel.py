@@ -1,12 +1,18 @@
 # SPDX-License-Identifier: MIT
-"""Linux: LIVE opens in scrcpy's own window and says why when it can't."""
+"""Linux: LIVE opens in scrcpy's own window and says why when it can't; the key that casts the tab is
+named only where KDE holds it."""
 import os
 import sys
+import tempfile
 import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
 import test_motion as M  # noqa: E402
+from PyQt6.QtWidgets import QLabel, QWidget  # noqa: E402
+
+import fling_settings as S  # noqa: E402
+
 F, P = M.F, M.P
 
 
@@ -81,6 +87,53 @@ class Live(LinuxPanel):
             done.returncode = 1                              # no such window for the tool (Wayland)
             self.panel.go_live()
         self.assertEqual(self.said, ["Экран ТВ уже открыт в своём окне."])
+
+
+class CastKey(unittest.TestCase):
+    def key(self, text, desktop="KDE", service="fling-cast-tab.desktop"):
+        d = tempfile.mkdtemp(prefix="fling-test-")
+        os.makedirs(os.path.join(d, "applications"))
+        if service:
+            open(os.path.join(d, "applications", service), "w").close()
+        if text is not None:
+            with open(os.path.join(d, "kglobalshortcutsrc"), "w", encoding="utf-8") as f:
+                f.write(text)
+        return P.kde_cast_key({"XDG_CURRENT_DESKTOP": desktop, "XDG_CONFIG_HOME": d, "XDG_DATA_HOME": d,
+                               "XDG_DATA_DIRS": d})
+
+    def test_named_only_where_kde_holds_it(self):
+        ours = "[services][other.desktop]\n_launch=Meta+X\n\n[services][fling-cast-tab.desktop]\n_launch=Meta+Shift+C\n"
+        self.assertEqual(self.key(ours), "Meta+Shift+C")
+        self.assertEqual(self.key(ours, desktop="ubuntu:GNOME"), "")
+        self.assertEqual(self.key(ours, service=None), "")            # left by a removed Flingport
+        self.assertEqual(self.key(None), "")
+        self.assertEqual(self.key("[services][other.desktop]\n_launch=Meta+X\n"), "")
+
+    def test_the_users_own_key_and_none(self):
+        head = "[services][flingport-cast-tab.desktop]\n_launch="
+        pkg = "flingport-cast-tab.desktop"
+        self.assertEqual(self.key(head + "Ctrl+F9\\tMeta+F9\n", service=pkg), "Ctrl+F9")
+        self.assertEqual(self.key(head + "none\n", service=pkg), "")
+
+
+class NoKey(LinuxPanel):
+    def texts(self, label):
+        with mock.patch.object(P, "IS_WIN", False), mock.patch.object(P, "IS_LINUX", True), \
+                mock.patch.object(F, "SHORTCUT_LABEL", label), \
+                mock.patch.object(P, "self_command", lambda *a: ["/usr/bin/flingport", *a]):
+            w = S.SettingsWindow.__new__(S.SettingsWindow)
+            QWidget.__init__(w)
+            w.state = self.panel.state
+            self.ws.append(w)
+            page = w._page_cast()
+            self.ws.append(page)
+            return " | ".join(w.text() for w in page.findChildren(QLabel))
+
+    def test_settings_name_the_command_when_there_is_no_key(self):
+        self.assertIn("/usr/bin/flingport cast-tab", self.texts(""))
+        t = self.texts("Meta+Shift+C")
+        self.assertIn("Meta+Shift+C", t)
+        self.assertNotIn("flingport cast-tab", t)
 
 
 if __name__ == "__main__":
