@@ -1663,7 +1663,7 @@ class ToolCard(QFrame):
 
     def _say(self, text: str, error: bool = False):
         T = _F.T
-        self.result.setStyleSheet(f"color:{_css(T.red if error else T.fg_a(0.65))};background:transparent")
+        self.result.setStyleSheet(f"color:{_css(T.red if error else T.fg_a(0.7))};background:transparent")
         self.result.setText(text)
         self.result.show()
 

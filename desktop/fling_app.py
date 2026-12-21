@@ -5208,9 +5208,13 @@ def app_css() -> str:
 
 T: Theme = None  # set in main
 
+TEXT_MIN = 11          # px: on a 100 % screen smaller letters fall apart (Windows' own text is 12)
+QUIET_MIN = 0.7        # the palest a line of text gets; thin grey letters on black tire the eyes
+
+
 def font(px, weight=QFont.Weight.Normal, mono=False):
     f = QFont(P.MONO_FONT if mono else QApplication.font().family())
-    f.setPixelSize(int(round(px)))
+    f.setPixelSize(max(TEXT_MIN, int(round(px))))
     f.setWeight(weight)
     if mono:
         f.setStyleHint(QFont.StyleHint.Monospace)
@@ -5226,11 +5230,20 @@ def typo_ru(text: str) -> str:
     return _SHORT_WORD.sub("\\1\u00a0", text) if LANG != "en" and "<" not in text else text
 
 
+def ink(color) -> QColor:
+    """A line of text in the text colour is never paler than QUIET_MIN (a mere hint, a shortcut's
+    name or what is off, half that way); other colours stay."""
+    c = QColor(color or T.fg)
+    if c.rgb() == T.fg.rgb():
+        c.setAlphaF(max(c.alphaF(), QUIET_MIN if c.alphaF() >= 0.42 else 0.5))
+    return c
+
+
 def label(text="", px=12.5, color=None, weight=QFont.Weight.Normal, wrap=False):
     l = QLabel()
     l.setText(typo_ru(text) if wrap else text)
     l.setFont(font(px, weight))
-    l.setStyleSheet(f"color:{Theme.css(color or T.fg)};background:transparent")
+    l.setStyleSheet(f"color:{Theme.css(ink(color))};background:transparent")
     l.setWordWrap(wrap)
     return l
 
@@ -5244,7 +5257,7 @@ class OneLine(QLabel):
         self._short = ()
         self._plain = plain                # someone else's words (a TV's name): never translated
         self.setFont(font(px, weight))
-        self.setStyleSheet(f"color:{Theme.css(color or T.fg)};background:transparent")
+        self.setStyleSheet(f"color:{Theme.css(ink(color))};background:transparent")
         self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
 
     def text(self):
@@ -8071,7 +8084,7 @@ class LiveWindow(QWidget):
         self.health.setFont(font(10.5))
         self.health.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
         self.health.setStyleSheet("QToolButton{border:none;border-radius:7px;padding:2px 8px;"
-                                  f"color:{Theme.css(T.fg_a(0.6))};background:transparent}}"
+                                  f"color:{Theme.css(T.fg_a(0.7))};background:transparent}}"
                                   f"QToolButton:hover{{background:{Theme.css(T.fg_a(0.09))}}}"
                                   "QToolButton::menu-indicator{image:none;width:0}")
         qm = QMenu(self.health)
@@ -8186,7 +8199,7 @@ class LiveWindow(QWidget):
             b.setIcon(live_icon(icon, 18, T.fg_a(0.85))); b.setIconSize(QSize(18, 18)); b.setFixedSize(32, 30)
         b.setCursor(Qt.CursorShape.PointingHandCursor)
         b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        b.setStyleSheet(f"QToolButton{{border:none;border-radius:7px;background:transparent;color:{Theme.css(T.fg_a(0.6))}}}"
+        b.setStyleSheet(f"QToolButton{{border:none;border-radius:7px;background:transparent;color:{Theme.css(T.fg_a(0.7))}}}"
                         f"QToolButton:hover{{background:{Theme.css(T.fg_a(0.09))}}}"
                         f"QToolButton:checked{{background:{Theme.css(T.acc_a(0.24))};color:{Theme.css(T.accent)}}}")
         b.clicked.connect(on)
@@ -8428,7 +8441,7 @@ class LiveWindow(QWidget):
     def _paint_health_dot(self, col):
         b = self.health
         b.setStyleSheet("QToolButton{border:none;border-radius:7px;padding:2px 8px;"
-                        f"color:{Theme.css(T.fg_a(0.65))};background:transparent}}"
+                        f"color:{Theme.css(T.fg_a(0.7))};background:transparent}}"
                         f"QToolButton:hover{{background:{Theme.css(T.fg_a(0.09))}}}"
                         "QToolButton::menu-indicator{image:none;width:0}")
         # the dot in its colour, the rest quiet: rich text isn't possible on a QToolButton, so an icon
@@ -9096,7 +9109,7 @@ class DropHint(QWidget):
         p.setFont(font(14, QFont.Weight.DemiBold))
         p.drawText(r, Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap,
                    tr("Отпустите — отправлю на ТВ") + "\n")
-        p.setPen(T.fg_a(0.6))
+        p.setPen(T.fg_a(0.7))
         p.setFont(font(11))
         p.drawText(r.adjusted(16, 40, -16, 0), Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextWordWrap,
                    tr("APK — установка; видео, музыка, фото, папки и плейлисты — на экран; "
@@ -10564,7 +10577,7 @@ class Panel(QWidget):
         pad = QWidget(); pad.setObjectName("adbpad")
         pad.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         pad.setStyleSheet(f"QWidget#adbpad{{background:{Theme.css(T.surface1)};border-radius:10px}}")
-        g = QGridLayout(pad); g.setContentsMargins(6, 6, 6, 6); g.setHorizontalSpacing(2); g.setVerticalSpacing(2)
+        g = QGridLayout(pad); g.setContentsMargins(3, 6, 3, 6); g.setHorizontalSpacing(2); g.setVerticalSpacing(2)
         for i, (act, ic, title) in enumerate(self.ADB_PAD):
             b = QToolButton()
             b.setText(tr(title)); b.setToolTip(tr(title))
@@ -10967,9 +10980,9 @@ class Panel(QWidget):
             self.i_host_row.setVisible(bool(s.tab))     # no "— · No page open" under the same title
             self.i_ext.setVisible(no_ext)
             if reason:
-                self.i_kind.setText(reason); self.i_kind.setStyleSheet(f"color:{Theme.css(T.fg_a(0.55))}")
+                self.i_kind.setText(reason); self.i_kind.setStyleSheet(f"color:{Theme.css(T.fg_a(0.7))}")
             elif kind == "maybe":
-                self.i_kind.setText("можно попробовать"); self.i_kind.setStyleSheet(f"color:{Theme.css(T.fg_a(0.55))}")
+                self.i_kind.setText("можно попробовать"); self.i_kind.setStyleSheet(f"color:{Theme.css(T.fg_a(0.7))}")
             else:
                 self.i_kind.setText("можно отправить"); self.i_kind.setStyleSheet(f"color:{Theme.css(T.green)}")
             ok = reason is None
@@ -11119,7 +11132,7 @@ class Panel(QWidget):
 
         self.err.setText(s.last_error or "")
         busy = (s.last_error or "").rstrip().endswith("…")
-        self.err.setStyleSheet(f"color:{Theme.css(T.fg_a(0.6) if busy else T.red)};background:transparent")
+        self.err.setStyleSheet(f"color:{Theme.css(T.fg_a(0.7) if busy else T.red)};background:transparent")
         self.err_box.setVisible(bool(s.last_error))
         self.keys_row.setVisible(bool(KV.VAULT.error))
         if s.last_error and s.last_error != getattr(self, "_err_shown", None):
@@ -11851,14 +11864,14 @@ class AdbBadge(QWidget):
             if self._compact:
                 self.msg.hide()
             else:
-                self.msg.setStyleSheet(f"color:{Theme.css(T.fg_a(0.6))};background:transparent")
+                self.msg.setStyleSheet(f"color:{Theme.css(T.fg_a(0.7))};background:transparent")
                 self.msg.setText("Подключаюсь…"); self.msg.show()
         else:
             self.ok.hide()
             if self._compact:
                 self.msg.hide()
             else:
-                self.msg.setStyleSheet(f"color:{Theme.css(T.fg_a(0.5))};background:transparent")
+                self.msg.setStyleSheet(f"color:{Theme.css(T.fg_a(0.7))};background:transparent")
                 self.msg.setText("ADB неактивен"); self.msg.show()
 
     def _animate(self):
@@ -12294,7 +12307,7 @@ class StepCard(QFrame):
             edge = QColor(edge); edge.setAlphaF(0.45)
         self.setStyleSheet(f"QFrame#step{{background:{Theme.css(T.fg_a(0.045))};border-radius:12px;"
                            f"border:1px solid {Theme.css(edge) if edge is not None else 'transparent'}}}")
-        self.title.setStyleSheet(f"color:{Theme.css(T.fg_a(0.55) if st == 'skip' else T.fg)};background:transparent")
+        self.title.setStyleSheet(f"color:{Theme.css(T.fg_a(0.7) if st == 'skip' else T.fg)};background:transparent")
         self.info.setTextFormat(Qt.TextFormat.RichText if rich else Qt.TextFormat.PlainText)
         self.info.setText(info if rich else typo_ru(tr(info)))
         self.info.setVisible(bool(info))
@@ -12588,7 +12601,7 @@ class SetupWindow(QWidget):
             done = sum(x == "ok" for x in states)
             self.progress.setText(tr("Всё подключено") if done == len(states) else
                                   tr("Готово {0} из {1}").format(done, len(states)))
-            self.progress.setStyleSheet(f"color:{Theme.css(T.green if done == len(states) else T.fg_a(0.55))};"
+            self.progress.setStyleSheet(f"color:{Theme.css(T.green if done == len(states) else T.fg_a(0.7))};"
                                         "background:transparent")
             self.done_mark.set_done(done == len(states), animate=self._synced)
             self._synced = True
