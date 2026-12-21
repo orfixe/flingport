@@ -2828,11 +2828,13 @@ class State(QObject):
                 self.atv.connect(self.ip)
             self.refresh()
 
-    def _drop(self, gone):
-        """TVs a finished search didn't see leave the list. Not the chosen one (asleep, off, a slow
-        answer: its dot says so) and not those added by IP: the search never saw them."""
+    def _drop(self, gone, found):
+        """A TV a finished search didn't see stays, shown offline (asleep, off, a slow answer);
+        ✕ takes it off the list. Only these leave: one `found` at another address, and what comes
+        and goes by itself, a Miracast display or a media player (DLNA)."""
         keep = {self.ip, *(d["ip"] for d in self.conf.get("manual", []))}
-        self.devices = [d for d in self.devices if d["ip"] in keep or d.get("manual") or not gone(d)]
+        self.devices = [d for d in self.devices if d["ip"] in keep or d.get("manual") or not gone(d)
+                        or not (d.get("kind") in ("miracast", "dlna") or moved_device(d, found))]
 
     def _cast_ended(self, found):
         self._search_found("cast", found)
@@ -2847,7 +2849,7 @@ class State(QObject):
                 self.conf["device"] = self.device
                 self.atv.switch(self.ip)
                 self.devices = [x for x in self.devices if x["ip"] != d["ip"]]
-        self._drop(lambda x: not SV.is_sv(x) and x["ip"] not in ips)
+        self._drop(lambda x: not SV.is_sv(x) and x["ip"] not in ips, found)
 
     def _net_ended(self, got):
         found, self._no_tv = got
@@ -2865,7 +2867,7 @@ class State(QObject):
                 rx = getattr(self, "rx", None)
                 if rx is not None:
                     rx.moved(d["ip"], moved["ip"])
-        self._drop(lambda x: SV.is_sv(x) and not SV.is_miracast(x) and x["ip"] not in ips)
+        self._drop(lambda x: SV.is_sv(x) and not SV.is_miracast(x) and x["ip"] not in ips, found)
         self.devices = FF.merge(self.devices, list(self._found_now.get("cast", {}).values()), SV.is_sv)
 
     def _miracast_ended(self, sinks):
@@ -2874,7 +2876,7 @@ class State(QObject):
         found = [{"name": m["name"], "ip": "wfd:" + m["name"], "kind": "miracast", "model": "Miracast · Wi‑Fi Direct"}
                  for m in sinks if m["name"] not in named]
         self._search_found("miracast", found)
-        self._drop(lambda x: SV.is_miracast(x) and x["ip"] not in {m["ip"] for m in found})
+        self._drop(lambda x: SV.is_miracast(x) and x["ip"] not in {m["ip"] for m in found}, found)
 
     def _choose(self):
         """No TV chosen yet: the first by name, once the home network has been searched; a Miracast
@@ -3241,7 +3243,7 @@ class State(QObject):
         return ip
 
     def forget_device(self, d):
-        """Remove a TV that was added by IP (discovered TVs come back on the next search)."""
+        """Take a TV off the list (one that is there comes back with the next search)."""
         self.conf["manual"] = [x for x in self.conf.get("manual", []) if x["ip"] != d["ip"]]
         self.devices = [x for x in self.devices if x["ip"] != d["ip"]]
         self.conf["devices"] = [x for x in self.devices if not SV.is_miracast(x)]

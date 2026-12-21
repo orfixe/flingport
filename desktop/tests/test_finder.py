@@ -287,11 +287,19 @@ class StateSearch(Base):
     def test_nothing_found_says_why(self):
         for why, note in (("", "none"), ("vpn", "vpn"), ("offline", "offline")):
             s = self.state()
-            s.devices.append(tv(80, "roku"))
+            s.devices += [tv(80, "roku"), tv(81, "dlna")]
             self.scan(s, why=why)
             self.assertTrue(spin(lambda: not s.scanning))
             self.assertEqual(s.search_note, note)
-            self.assertEqual("192.0.2.80" in self.ips(s), bool(why))      # out of reach isn't gone
+            self.assertIn("192.0.2.80", self.ips(s))                      # off, not gone
+            self.assertEqual("192.0.2.81" in self.ips(s), bool(why))      # a player that was closed
+
+    def test_a_tv_that_is_off_stays_and_one_that_moved_is_listed_once(self):
+        s = self.state()
+        s.devices += [tv(80, name="Attic"), tv(81, "roku", name="Hall"), tv(82, "roku", name="Porch")]
+        self.scan(s, cast=[TV_A, tv(90, name="Attic")], net=[tv(91, "roku", name="Porch")])
+        self.assertTrue(spin(lambda: not s.scanning))
+        self.assertEqual(sorted(self.ips(s)), sorted([TV_A["ip"], TV_B["ip"], "192.0.2.81", "192.0.2.90", "192.0.2.91"]))
 
     def test_the_first_tv_is_chosen_once_all_answered(self):
         s = self.state(device=None)
