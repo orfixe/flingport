@@ -65,7 +65,7 @@ class FakeRemote:
     async def async_finish_pairing(self, pin):
         await self.gate.wait()
 
-    def keep_reconnecting(self):
+    def keep_reconnecting(self, invalid_auth_callback=None):
         pass
 
     def send_key_command(self, code):

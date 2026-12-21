@@ -30,6 +30,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
+- Windows, Linux: a TV that drops connections for a few seconds (restarting, waking up) no longer loses its pairing, and Flingport reconnects by itself. "The TV forgot this computer" now appears only after the TV has refused the key for over a minute.
 - Browser extension: "Cast from the beginning" starts at the beginning on Windows and Linux, also for a link with a time in it or a video left off halfway.
 - Browser extension: with the YouTube access on, a YouTube video inside an article goes to the TV as that video, from where it plays, not as the article.
 - Browser extension: an error after a press stays readable for a few seconds instead of vanishing within one.
