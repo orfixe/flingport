@@ -167,6 +167,114 @@ class Side(M.PanelTest):
                 p.hide()
             w.deleteLater()
 
+    def view(self, w, h, least=(0, 0)):
+        v = QWidget(None, Qt.WindowType.Window)
+        v.setMinimumSize(*least)
+        v.resize(w, h)
+        self.ws.append(v)
+        return v
+
+    def test_a_window_is_itself_again_after_the_panel(self):
+        """Each time it was opened a window was a row smaller, the smallest it can be after a slide
+        cut short, and on its own it then came up at the screen's top left corner."""
+        p, w = self.panel, self.view(864, 640, (740, 460))
+        with mock.patch.object(F, "PANEL", [p]):
+            self._open()
+            for wait in (400, 400, 40, 400):             # 40: closed while it still slides in
+                F.present(w)
+                QTest.qWait(wait)
+                if wait == 400:
+                    self.assertEqual((p.width(), p.height()), (864, 640))
+                p.close_view()
+                QTest.qWait(400)
+                self.assertTrue(w.isWindow())
+                self.assertEqual((w.width(), w.height()), (864, 640))
+                self.assertFalse(w.testAttribute(Qt.WidgetAttribute.WA_Moved))   # Windows places it
+
+    def test_a_window_fits_with_the_back_row_on_a_low_screen(self):
+        """1080p at 200 %: the window's last rows were below the panel's edge."""
+        self.geo = QRect(0, 0, 960, 492)
+        p, w = self.panel, self.view(825, 423, (740, 423))
+        self._open()
+        p.open_view(w)
+        QTest.qWait(400)
+        self.assertTrue(p.rect().contains(QRect(w.mapTo(p, w.rect().topLeft()), w.size())))
+        self.assertTrue(self.geo.contains(p.geometry()))
+
+    def test_a_window_replaced_by_another_opens_again(self):
+        p, a, b = self.panel, self.view(500, 400), self.view(520, 400)
+        with mock.patch.object(F, "PANEL", [p]):
+            self._open()
+            F.present(a)
+            F.present(b)
+            p.hide()
+            F.present(a)
+            self.assertTrue(a.isWindow() and a.isVisible())
+
+    def test_no_empty_sheet_when_another_window_opens(self):
+        """Settings or Connect TV puts the guide away: it was gone at once and an empty sheet slid out."""
+        p, a, b = self.panel, self.view(500, 400), self.view(520, 400)
+        self._open()
+        p.open_view(a)
+        QTest.qWait(400)
+        a.hide()
+        QTest.qWait(1)
+        self.assertFalse(p._view_box.isVisible())
+        self.assertIsNone(p._view_closing)
+        p.open_view(a)
+        a.hide()
+        p.open_view(b)                                   # the late "a is hidden" doesn't close b
+        QTest.qWait(400)
+        self.assertIs(p._view, b)
+
+    def test_the_second_window_waits_for_the_slide(self):
+        """It came up at its place at once, over the window still sliding out there."""
+        p, w = self.panel, self.view(864, 640)
+        self._open()
+        p.open_view(w)
+        QTest.qWait(400)
+        p.close_view()
+        p.sync()
+        while p._view_closing is not None:
+            self.assertFalse(p.side.isVisible())
+            QTest.qWait(8)
+        self.assertTrue(p.side.isVisible())
+        self.assertFalse(p.side.geometry().intersects(p.geometry()))
+
+    def test_a_menus_longer_page_stays_on_the_screen(self):
+        import fling_remote as R
+        long = "A line much longer than those of the first page of this menu"
+
+        def fill(m, page, go):
+            for i in range(2 if page == "main" else 12):
+                m.addAction("One" if page == "main" else long)
+        full = self.panel.screen().geometry()
+        for fixed in (True, False):
+            m = R.PagedMenu(self.panel, fill)
+            self.ws.append(m)
+            if fixed:
+                m.setFixedWidth(200)
+            m.popup(full.bottomRight())
+            m.show_page("long")
+            QTest.qWait(10)
+            self.assertTrue(full.contains(m.geometry()), (fixed, m.geometry()))
+            m.close()
+
+    def test_the_guides_pages_fit_a_narrower_window(self):
+        """A page's picture kept the size of the window it was first opened in: cut on the right."""
+        g = F.HelpWindow()
+        self.show(g)
+        for width in (740, 864):
+            g.resize(width, 500)
+            QTest.qWait(200)
+            for key, area in g._pages.items():
+                g.show_topic(key)
+                QTest.qWait(1)
+                shots = area.widget().findChildren(F.HelpShot)
+                for s in shots:
+                    right = s.mapTo(area.widget(), s.rect().topRight()).x()
+                    self.assertLessEqual(right, area.viewport().width(), (width, key))
+
     def test_the_tv_list_is_a_popover_over_the_panel(self):
         p = self.panel
         with mock.patch.object(type(p.state), "scan", lambda self: None):
