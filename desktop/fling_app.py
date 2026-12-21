@@ -1928,20 +1928,11 @@ def adb_set_volume(ip: str, pct: int) -> tuple[int, int] | None:
 
 
 def adb_wake_probe(ip: str) -> bool:
-    """After Wake-on-LAN: is the box back? A TCP check first (cheap), then one adb connect."""
-    import socket as _s
-    port = adb_port_for(ip)
-    try:
-        _s.create_connection((ip, port), timeout=1.5).close()
-    except OSError:
-        return False
-    serial = _adb_serial(ip)
-    P.run([_ADB, "connect", serial], capture_output=True, timeout=6)
-    r = P.run([_ADB, "-s", serial, "shell", "true"], capture_output=True, timeout=6)
-    if r.returncode == 0:
-        _adb_good(ip)
-        return True
-    return False
+    """After Wake-on-LAN: is the box back? A TCP check first (cheap), then one adb connect. A box
+    that started anew has another wireless debugging port: the one it announces."""
+    port = next((p for p in (adb_port_for(ip), adb_mdns().get(ip, {}).get("connect"))
+                 if p and _port_answers(ip, p)), None)
+    return bool(port) and adb_state(ip, force=True, port=port) == "device"
 
 
 def is_firetv(maker: str, model: str) -> bool:
