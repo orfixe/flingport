@@ -193,20 +193,37 @@ struct TimeRow: View {
                 }
                 .frame(width: at >= 3000 ? 48 : 36, alignment: .leading)
                 if let length = s.length {
-                    Group {
-                        if s.playing {
-                            ProgressView(timerInterval: from...(from + length), countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
-                        } else {
-                            ProgressView(value: min(at, length), total: length)
-                        }
-                    }
-                    .progressViewStyle(.linear).tint(.primary)
+                    PlayedBar(from: from, at: at, length: length, playing: s.playing)
                     Text(verbatim: DeskRemote.clock(length))
                 } else { Spacer(minLength: 0) }
             }
             .font(.caption.weight(.medium)).monospacedDigit().foregroundStyle(.secondary)
             .lineLimit(1).frame(height: 13)
         }
+    }
+}
+
+/// How much of it has played. The system's own bar shows whole in a widget; this one is a timer in
+/// FlingportBar.ttf (macos/tools/make_widget_fonts.py), 1/1000 em long for every second: it grows by itself.
+struct PlayedBar: View {
+    let from: Date, at: Double, length: Double, playing: Bool
+    var body: some View {
+        GeometryReader { g in
+            ZStack(alignment: .leading) {
+                Rectangle().fill(.fill.secondary)
+                if playing, length >= 60 {
+                    Text(from, style: .timer)
+                        .font(.custom("FlingportBar", fixedSize: g.size.width * 1000 / length)).foregroundStyle(.primary)
+                        .multilineTextAlignment(.leading).lineLimit(1)
+                        .frame(width: g.size.width, height: g.size.height, alignment: .leading)
+                } else {
+                    Rectangle().fill(.primary).frame(width: g.size.width * min(1, at / length))
+                }
+            }
+            .clipShape(Capsule())
+        }
+        .frame(height: 4)
+        .accessibilityHidden(true)
     }
 }
 

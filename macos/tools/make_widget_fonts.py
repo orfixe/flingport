@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-"""Writes the two fonts of the desktop widgets into a folder (macos/DesktopWidget). A widget can't run an
+"""Writes the three fonts of the desktop widgets into a folder (macos/DesktopWidget). A widget can't run an
 animation, and each picture of its timeline is a whole view: a long name moved by them made 21 MB, which macOS
 refuses. But the system itself moves a timer's text on every second, so the motion is in the fonts:
 
 FlingportDot.ttf    even digits are a dot, odd ones empty: the last digit of a timer blinks.
 FlingportSlide.ttf  a timer in it is an empty space, 0 to 1 em wide by its seconds: 0-10 none, 10-40 growing,
                     40-50 whole, 50-60 none. A name in front of it, held at the right, glides to the left.
+FlingportBar.ttf    a timer in it is a solid bar, 1/1000 em long for every second: the time of what plays.
 
     python3 macos/tools/make_widget_fonts.py macos/DesktopWidget"""
 import math, struct, sys
@@ -33,6 +34,20 @@ def circle():
     return out + b"\0" * (-len(out) % 4)
 
 
+def block(w, half=500):
+    """A solid rectangle, 0 to w, above and below the line alike."""
+    if not w:
+        return b""
+    xs, ys = (0, 0, w, w), (-half, half, half, -half)
+    out = struct.pack(">hhhhh", 1, 0, -half, w, half) + struct.pack(">HH", 3, 0) + b"\1" * 4
+    for axis in (xs, ys):
+        last = 0
+        for v in axis:
+            out += struct.pack(">h", v - last)
+            last = v
+    return out + b"\0" * (-len(out) % 4)
+
+
 def total(b):
     b += b"\0" * (-len(b) % 4)
     return sum(struct.unpack(f">{len(b) // 4}I", b)) & 0xFFFFFFFF
@@ -46,7 +61,8 @@ def font(name, glyphs, widths, up, down, extra=None):
         glyf += g
         loca.append(len(glyf))
     glyf = glyf or b"\0\0\0\0"
-    box = (100, 0, 900, 800) if any(glyphs) else (0, 0, 0, 0)
+    shapes = [struct.unpack(">4h", g[2:10]) for g in glyphs if g]
+    box = (min(b[0] for b in shapes), min(b[1] for b in shapes), max(b[2] for b in shapes), max(b[3] for b in shapes)) if shapes else (0, 0, 0, 0)
     seg = struct.pack(">HHHHHHH", 4, 32, 0, 4, 4, 1, 0) + struct.pack(">HHH", 0x3A, 0xFFFF, 0) + struct.pack(">HH", 0x30, 0xFFFF) \
         + struct.pack(">HH", (1 - 0x30) & 0xFFFF, 1) + struct.pack(">HH", 0, 0)
     ps = name.replace(" ", "")
@@ -64,7 +80,7 @@ def font(name, glyphs, widths, up, down, extra=None):
         b"glyf": glyf,
         b"head": struct.pack(">IIIIHHQQhhhhHHhhh", 0x10000, 0x10000, 0, 0x5F0F3CF5, 3, UPM, 0, 0, *box, 0, 8, 2, 1, 0),
         b"hhea": struct.pack(">IhhhHhhhhhhhhhhhH", 0x10000, up, -down, 0, max(widths), 0, 0, 900, 1, 0, 0, 0, 0, 0, 0, 0, n),
-        b"hmtx": b"".join(struct.pack(">Hh", w, 100 if g else 0) for w, g in zip(widths, glyphs)),
+        b"hmtx": b"".join(struct.pack(">Hh", w, struct.unpack(">h", g[2:4])[0] if g else 0) for w, g in zip(widths, glyphs)),
         b"loca": struct.pack(f">{n + 1}I", *loca),
         b"maxp": struct.pack(">IHHHHHHHHHHHHHH", 0x10000, n, 16, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0),
         b"name": struct.pack(">HHH", 0, len(names), 6 + 12 * len(names)) + recs + store,
@@ -129,10 +145,28 @@ def slide_rules():
         table("HHH", (1, 0, 1), [single([(d + 1, g) for d, g in tens.items()])]),
         table("HHH", (1, 0, 1), [single([(d + 1, g) for d, g in units.items()])]),
     ]
+    return gsub(lookups, 2)
+
+
+def gsub(lookups, first):
+    """Always on; the `first` lookups run, the others only when these name them."""
     lang = struct.pack(">HHHHHH", 4, 0, 0, 0xFFFF, 1, 0)
     scripts = struct.pack(">H4sH4sH", 2, b"DFLT", 14, b"latn", 14) + lang
-    features = struct.pack(">H4sH", 1, b"ccmp", 8) + struct.pack(">HHHH", 0, 2, 0, 1)
-    return table("HH", (1, 0), [scripts, features, table("H", (4,), lookups)])
+    features = struct.pack(">H4sH", 1, b"ccmp", 8) + struct.pack(f">HH{first}H", 0, first, *range(first))
+    return table("HH", (1, 0), [scripts, features, table("H", (len(lookups),), lookups)])
+
+
+BAR = [3600, 600, 60, 10, 1]                           # seconds in a digit, by its place in H:MM:SS
+
+
+def bar_rules():
+    d, c = list(range(1, 11)), [11]
+    places = [([d, c, d, d, c], None),                 # tens of hours: nothing plays that long
+              ([c, d, d, c], 1), ([d, c], 2), ([c], 3), ([d], 4), ([], 5)]
+    lookups = [table("HHH", (6, 0, len(places)), [chain([], d, ahead, to) for ahead, to in places])]
+    for p in range(len(BAR)):
+        lookups.append(table("HHH", (1, 0, 1), [single([(g, 12 + 10 * p + g - 1) for g in d])]))
+    return gsub(lookups, 1)
 
 
 folder = sys.argv[1]
@@ -142,3 +176,6 @@ with open(f"{folder}/FlingportDot.ttf", "wb") as f:
 spaces = [0] * 12 + [0, 333, 667, 1000] + [round(d * 1000 / 30) for d in range(10)]
 with open(f"{folder}/FlingportSlide.ttf", "wb") as f:       # hardly any height: 1 em can be hundreds of points
     f.write(font("Flingport Slide", [b""] * len(spaces), spaces, 1, 0, {b"GSUB": slide_rules()}))
+bars = [0] * 12 + [n * v for v in BAR for n in range(10)]
+with open(f"{folder}/FlingportBar.ttf", "wb") as f:
+    f.write(font("Flingport Bar", [block(w) for w in bars], bars, 1, 0, {b"GSUB": bar_rules()}))
