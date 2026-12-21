@@ -80,6 +80,12 @@ public class CastService extends Service implements Cast.Listener {
     private Bitmap art;
     private String iconOf;                    // the app whose icon `icon` and `iconArt` are
     private Bitmap icon, iconArt;
+    private CardLook look = new CardLook();
+    private String findOf, found;             // the title whose cover was looked for, and its address
+    /** The person changed the card in Settings while it shows. */
+    private final SharedPreferences.OnSharedPreferenceChangeListener onPrefs = (p, k) -> {
+        if ("card".equals(k)) { look = CardLook.parse(p.getString("card", null)); if (st != null) update(); }
+    };
     private String ytId, ytTitle, ytAuthor;   // the YouTube video whose title was looked up, and what came back
 
     static int queueIndex(String url) { return url == null ? -1 : queue.indexOf(url); }
@@ -97,6 +103,8 @@ public class CastService extends Service implements Cast.Listener {
         L.init(this);
         running = true;
         prefs = getSharedPreferences("fling", MODE_PRIVATE);
+        look = CardLook.parse(prefs.getString("card", null));
+        prefs.registerOnSharedPreferenceChangeListener(onPrefs);
         cast = new Cast(this, this);
         atv = new Atv(this, new Atv.Listener() {
             public void onPower(Boolean on) {}
@@ -112,15 +120,23 @@ public class CastService extends Service implements Cast.Listener {
         session.setCallback(new MediaSession.Callback() {
             @Override public void onPlay() { toggle(); }
             @Override public void onPause() { toggle(); }
-            @Override public void onSkipToNext() { if (inQueue()) cast.queueJump(1); else seek(MainActivity.SEEK); }
-            @Override public void onSkipToPrevious() { if (inQueue()) cast.queueJump(-1); else seek(-MainActivity.SEEK); }
+            @Override public void onSkipToNext() { skip(1); }
+            @Override public void onSkipToPrevious() { skip(-1); }
+            /** Headphones' own keys: they work whatever buttons the card has. */
+            @Override public boolean onMediaButtonEvent(Intent i) {
+                android.view.KeyEvent e = i.getParcelableExtra(Intent.EXTRA_KEY_EVENT);
+                int c = e == null ? 0 : e.getKeyCode();
+                if (c != android.view.KeyEvent.KEYCODE_MEDIA_NEXT && c != android.view.KeyEvent.KEYCODE_MEDIA_PREVIOUS) return super.onMediaButtonEvent(i);
+                if (e.getAction() == android.view.KeyEvent.ACTION_DOWN && e.getRepeatCount() == 0) skip(c == android.view.KeyEvent.KEYCODE_MEDIA_NEXT ? 1 : -1);
+                return true;
+            }
             @Override public void onFastForward() { seek(MainActivity.SEEK); }
             @Override public void onRewind() { seek(-MainActivity.SEEK); }
             @Override public void onSeekTo(long ms) { cast.seekTo(ms / 1000.0); }
             @Override public void onStop() { cast.stop(); }
             @Override public void onCustomAction(String a, android.os.Bundle extras) { handle(a); }
         });
-        Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Intent open = new Intent(this, Flingport.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         session.setSessionActivity(PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE));
     }
 
@@ -162,6 +178,7 @@ public class CastService extends Service implements Cast.Listener {
 
     @Override public void onDestroy() {
         running = false;
+        prefs.unregisterOnSharedPreferenceChangeListener(onPrefs);
         main.removeCallbacksAndMessages(null);
         queue = Collections.emptyList();
         MediaServer.stop();
@@ -213,7 +230,92 @@ public class CastService extends Service implements Cast.Listener {
     private boolean paired() { return atv.paired(host); }
     private boolean inQueue() { return st != null && queue.size() > 1 && queueIndex(st.contentId) >= 0; }
 
+    private void skip(int dir) { if (inQueue()) cast.queueJump(dir); else seek(dir * MainActivity.SEEK); }
+
+    /** A button the person put on the card: a TV key or a TV app, sent the way the widgets send theirs. */
+    private void own(int slot) {
+        CustomKeys.Key k = slot < 0 || slot >= CardLook.SLOTS ? null : CardLook.key(look.slots[slot]);
+        if (k == null) return;
+        Intent i = new Intent(this, RemoteWidget.Keys.class).addFlags(Intent.FLAG_RECEIVER_FOREGROUND);
+        if (k.kind.equals("k")) i.setAction(RemoteWidget.A_KEY).putExtra("code", Integer.parseInt(k.value));
+        else {
+            boolean own = SamsungProto.parseLink(k.value) != null;     // a Samsung's own app: a link, not a package
+            String link = own ? k.value : "";
+            for (String[] t : MainActivity.TV_APPS) if (t[2].equals(k.value)) link = t[1];
+            i.setAction(RemoteWidget.A_OPEN).putExtra("app", new String[]{k.label, link, own ? "" : k.value});
+        }
+        sendBroadcast(i);
+    }
+
+    private static final String ACTION_OWN = "app.fling.CARD";
+
+    private static String actionOf(String what, int slot) {
+        switch (what) {
+            case CardLook.PREV: return ACTION_PREV;
+            case CardLook.NEXT: return ACTION_NEXT;
+            case CardLook.BACK30: return ACTION_BACK;
+            case CardLook.FWD30: return ACTION_FWD;
+            case CardLook.CLOSE: return ACTION_CLOSE;
+            case CardLook.STOP: return ACTION_STOP;
+            default: return ACTION_OWN + slot;
+        }
+    }
+
+    static String slotName(String what) {
+        switch (what) {
+            case CardLook.AUTO: return L.t("Авто");
+            case CardLook.NONE: return L.t("Пусто");
+            case CardLook.PREV: return L.t("Предыдущий");
+            case CardLook.NEXT: return L.t("Следующий");
+            case CardLook.BACK30: return L.t("Назад на 30 с");
+            case CardLook.FWD30: return L.t("Вперёд на 30 с");
+            case CardLook.CLOSE: return L.t("Закрыть");
+            case CardLook.STOP: return L.t("Остановить трансляцию");
+            default:
+                CustomKeys.Key k = CardLook.key(what);
+                return k == null ? "" : k.label;
+        }
+    }
+
+    static int slotIcon(String what) {
+        CustomKeys.Key k = CardLook.key(what);
+        return iconRes(k != null ? k.icon : what);
+    }
+
+    /** CardLook.ICONS as pictures. */
+    static int iconRes(String name) {
+        switch (name) {
+            case "prev": return R.drawable.ic_n_prev;
+            case "next": return R.drawable.ic_n_next;
+            case "stop": return R.drawable.ic_n_stop;
+            case "back30": return R.drawable.ic_n_back30;
+            case "fwd30": return R.drawable.ic_n_fwd30;
+            case "heart": return R.drawable.ic_n_heart;
+            case "bolt": return R.drawable.ic_n_bolt;
+            case "power": return R.drawable.ic_n_power;
+            case "home": return R.drawable.ic_n_home;
+            case "moon": return R.drawable.ic_n_moon;
+            case "search": return R.drawable.ic_n_search;
+            case "tv": return R.drawable.ic_n_tv;
+            case "back": return R.drawable.ic_w_back;
+            case "up": return R.drawable.ic_w_up;
+            case "down": return R.drawable.ic_w_down;
+            case "left": return R.drawable.ic_w_left;
+            case "right": return R.drawable.ic_w_right;
+            case "ok": return R.drawable.ic_w_ok;
+            case "play": return R.drawable.ic_live_playpause;
+            case "keyboard": return R.drawable.ic_live_keyboard;
+            case "spk_plus": return R.drawable.ic_n_volup;
+            case "spk_minus": return R.drawable.ic_n_voldown;
+            case "spk_slash": return R.drawable.ic_n_mute;
+            case "more": return R.drawable.ic_n_menu;
+            case "close": return R.drawable.ic_n_close;
+            default: return R.drawable.ic_n_star;
+        }
+    }
+
     private void handle(String a) {
+        if (a.startsWith(ACTION_OWN)) { own(a.charAt(a.length() - 1) - '0'); return; }
         switch (a) {
             case ACTION_TOGGLE: toggle(); break;
             case ACTION_BACK: seek(-MainActivity.SEEK); break;
@@ -302,18 +404,26 @@ public class CastService extends Service implements Cast.Listener {
         if (!relativeVolume && st.volume >= 0) volume.setCurrentVolume(Math.round(st.volume / 5f));
         boolean q = inQueue(), stuck = st.stuck();
         long actions = PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_STOP
-                | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS
                 | PlaybackState.ACTION_FAST_FORWARD | PlaybackState.ACTION_REWIND;
         if (!stuck && st.duration > 0) actions |= PlaybackState.ACTION_SEEK_TO;
+        // Android puts its own previous / next beside pause when the session has them, else the first of
+        // our buttons, in this order: left, right, the two at the edges. An empty place is asked for.
+        String[] slots = look.now(q, false);
+        boolean prev = slots[CardLook.LEFT].equals(CardLook.PREV), next = slots[CardLook.RIGHT].equals(CardLook.NEXT);
+        if (prev) actions |= PlaybackState.ACTION_SKIP_TO_PREVIOUS;
+        if (next) actions |= PlaybackState.ACTION_SKIP_TO_NEXT;
+        android.os.Bundle room = new android.os.Bundle();
+        room.putBoolean("android.media.playback.ALWAYS_RESERVE_SPACE_FOR.ACTION_SKIP_TO_PREVIOUS", slots[CardLook.LEFT].equals(CardLook.NONE));
+        room.putBoolean("android.media.playback.ALWAYS_RESERVE_SPACE_FOR.ACTION_SKIP_TO_NEXT", slots[CardLook.RIGHT].equals(CardLook.NONE));
+        session.setExtras(room);
         int state = st.playing() ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED;
         PlaybackState.Builder pb = new PlaybackState.Builder()
                 .setActions(actions)
                 .setState(state, (long) (st.elapsedNow() * 1000), st.playing() && !stuck ? 1f : 0f, SystemClock.elapsedRealtime());
-        if (q) {   // ±30 s next to previous/next in the system media player
-            pb.addCustomAction(new PlaybackState.CustomAction.Builder(ACTION_BACK, L.t("Назад на 30 с"), R.drawable.ic_n_back30).build());
-            pb.addCustomAction(new PlaybackState.CustomAction.Builder(ACTION_FWD, L.t("Вперёд на 30 с"), R.drawable.ic_n_fwd30).build());
+        for (int i = 0; i < CardLook.SLOTS; i++) {
+            if (slots[i].equals(CardLook.NONE) || (i == CardLook.LEFT && prev) || (i == CardLook.RIGHT && next)) continue;
+            pb.addCustomAction(new PlaybackState.CustomAction.Builder(actionOf(slots[i], i), slotName(slots[i]), slotIcon(slots[i])).build());
         }
-        pb.addCustomAction(new PlaybackState.CustomAction.Builder(ACTION_CLOSE, L.t("Закрыть"), R.drawable.ic_n_close).build());
         session.setPlaybackState(pb.build());
         lookUp();
         loadIcon();
@@ -322,11 +432,13 @@ public class CastService extends Service implements Cast.Listener {
                 .putString(MediaMetadata.METADATA_KEY_ARTIST, text())
                 .putLong(MediaMetadata.METADATA_KEY_DURATION, stuck ? 0 : (long) (st.duration * 1000));
         // the video's cover; without one the icon of the app that plays, as the TV itself has it — not Flingport's
-        if (art != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ART, art);
+        Integer color = cardColor(this, look.color);
+        if (color != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ART, onCard(icon, color));
+        else if (art != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ART, art);
         else if (icon != null) mb.putBitmap(MediaMetadata.METADATA_KEY_ART, Build.VERSION.SDK_INT >= 33 ? iconArt : icon);
         session.setMetadata(mb.build());
         session.setActive(true);
-        loadArt(stuck ? null : st.imageUrl);
+        loadArt(stuck || color != null ? null : st.imageUrl != null ? st.imageUrl : coverByTitle());
         post();
     }
 
@@ -387,6 +499,29 @@ public class CastService extends Service implements Cast.Listener {
         });
     }
 
+    /** YouTube started on the TV tells a title but no cover, and Android then colours the card after
+     *  the app's own icon: the cover is found by the title, once per video (as MainActivity does). */
+    private String coverByTitle() {
+        String app = appName();
+        if (demo || st.title == null || app == null || !app.toLowerCase(java.util.Locale.ROOT).contains("youtube")) return null;
+        final String title = st.title, who = st.subtitle, key = title + "|" + who;
+        if (key.equals(findOf)) return found;
+        findOf = key;
+        found = null;
+        bg.execute(() -> {
+            String[] r = Adb.lookup(title, who);
+            if (r != null) main.post(() -> { if (key.equals(findOf)) { found = "https://img.youtube.com/vi/" + r[0] + "/hqdefault.jpg"; update(); } });
+        });
+        return null;
+    }
+
+    /** The card's own colour, or null: as the cover. */
+    static Integer cardColor(android.content.Context c, String id) {
+        if (id.startsWith("#")) return android.graphics.Color.parseColor(id);
+        if (!java.util.Arrays.asList(Ui.ACCENTS).contains(id) || (id.equals("you") && !Ui.dynamicAvailable())) return null;
+        return Ui.tones(c, id, false)[0];
+    }
+
     /** The icon of the app that plays, as read from the TV for the tiles (TvIcons); none known: null,
      *  and Android shows Flingport's own. Only icons the TV gave — no other company's logo ships here. */
     private void loadIcon() {
@@ -401,7 +536,7 @@ public class CastService extends Service implements Cast.Listener {
         iconOf = pkg;
         Bitmap b = pkg == null ? null : TvIcons.icon(this, pkg);
         icon = b == null ? null : rounded(b);
-        iconArt = b == null ? null : onCard(icon);
+        iconArt = b == null ? null : onCard(icon, 0xFF1F2024);
     }
 
     /** Corners like a launcher icon's (the tiles round the TV's icons the same way). */
@@ -417,11 +552,12 @@ public class CastService extends Service implements Cast.Listener {
     /** Android 13+ stretches the picture over the whole media card and crops it: an icon alone
      *  would show as its blown-up middle. So the icon at its own size on a dark card, right of the
      *  middle: between the title on the left and the play key on the right. */
-    private static Bitmap onCard(Bitmap icon) {
+    private static Bitmap onCard(Bitmap icon, int color) {
         int h = 360, w = 2 * h, s = h * 2 / 5;
         Bitmap out = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
         Canvas c = new Canvas(out);
-        c.drawColor(0xFF1F2024);
+        c.drawColor(color);
+        if (icon == null) return out;
         c.drawBitmap(icon, null, new RectF(w * 0.63f - s / 2f, (h - s) / 2f, w * 0.63f + s / 2f, (h + s) / 2f), new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG));
         return out;
     }
@@ -475,11 +611,15 @@ public class CastService extends Service implements Cast.Listener {
         return new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, icon), title, pi(a, code)).build();
     }
 
+    private Notification.Action slot(String[] slots, int i) {
+        return action(slotIcon(slots[i]), slotName(slots[i]), actionOf(slots[i], i), 20 + i);
+    }
+
     private Notification build() {
         boolean media = media();
         boolean q = media && inQueue();
         String title = title(), sub = text();
-        Intent open = new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Intent open = new Intent(this, Flingport.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         Notification.Builder b = new Notification.Builder(this, CHANNEL)
                 .setSmallIcon(R.drawable.ic_tile)
                 .setContentTitle(title)
@@ -490,16 +630,18 @@ public class CastService extends Service implements Cast.Listener {
                 .setShowWhen(false)
                 .setVisibility(Notification.VISIBILITY_PUBLIC)
                 .setCategory(Notification.CATEGORY_TRANSPORT);
+        Integer color = cardColor(this, look.color);
+        if (color != null) b.setColor(color);
         if (art != null) b.setLargeIcon(art);
         else if (media && icon != null) b.setLargeIcon(icon);
         boolean playing = media && st.playing();
-        if (q) b.addAction(action(R.drawable.ic_n_prev, L.t("Предыдущий"), ACTION_PREV, 1));
-        else b.addAction(action(R.drawable.ic_n_back30, L.t("Назад на 30 с"), ACTION_BACK, 2));
+        String[] slots = look.now(q, true);                            // up to Android 12 these are the card's buttons
+        int n = 1;
+        if (!slots[CardLook.LEFT].equals(CardLook.NONE)) { b.addAction(slot(slots, CardLook.LEFT)); n++; }
         b.addAction(action(playing ? R.drawable.ic_n_pause : R.drawable.ic_n_play, playing ? L.t("Пауза") : L.t("Воспроизвести"), ACTION_TOGGLE, 3));
-        if (q) b.addAction(action(R.drawable.ic_n_next, L.t("Следующий"), ACTION_NEXT, 4));
-        else b.addAction(action(R.drawable.ic_n_fwd30, L.t("Вперёд на 30 с"), ACTION_FWD, 5));
-        b.addAction(action(R.drawable.ic_n_stop, L.t("Остановить трансляцию"), ACTION_STOP, 6));
-        b.setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(0, 1, 2));
+        for (int i = CardLook.RIGHT; i < CardLook.SLOTS; i++) if (!slots[i].equals(CardLook.NONE)) { b.addAction(slot(slots, i)); n++; }
+        int[] small = n >= 3 ? new int[]{0, 1, 2} : n == 2 ? new int[]{0, 1} : new int[]{0};
+        b.setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(small));
         return b.build();
     }
 }

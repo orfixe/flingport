@@ -61,7 +61,7 @@ public class RemoteWidget extends AppWidgetProvider {
     private static final int[][] TILES = {{R.id.w_app0, R.id.w_app0_icon, R.id.w_app0_name}, {R.id.w_app1, R.id.w_app1_icon, R.id.w_app1_name},
             {R.id.w_app2, R.id.w_app2_icon, R.id.w_app2_name}, {R.id.w_app3, R.id.w_app3_icon, R.id.w_app3_name}};
 
-    static final String A_KEY = "app.fling.widget.KEY", A_LOOK = "app.fling.widget.LOOK", A_APP = "app.fling.widget.APP";
+    static final String A_KEY = "app.fling.widget.KEY", A_LOOK = "app.fling.widget.LOOK", A_APP = "app.fling.widget.APP", A_OPEN = "app.fling.widget.OPEN";
     /** A key that didn't go says why in the name's place for this long, ms. */
     private static final long SAY_MS = 6000;
     /** A press and "on" / "off" show in the status line for this long, ms. */
@@ -238,7 +238,7 @@ public class RemoteWidget extends AppWidgetProvider {
         if (layout == R.layout.widget_strip)
             v.setViewVisibility(R.id.w_play, w > 0 && w < 270 ? android.view.View.GONE : android.view.View.VISIBLE);
         PendingIntent open = PendingIntent.getActivity(c, 0,
-                new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
+                new Intent(c, Flingport.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), PendingIntent.FLAG_IMMUTABLE);
         PendingIntent look = host == null ? open : PendingIntent.getBroadcast(c, 1,     // a tap on the status: look now
                 new Intent(c, Keys.class).setAction(A_LOOK).putExtra("asked", true).addFlags(Intent.FLAG_RECEIVER_FOREGROUND),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
@@ -262,7 +262,7 @@ public class RemoteWidget extends AppWidgetProvider {
     }
 
     /** The tiles of the chosen TV as the app last showed them (MainActivity.buildApps). */
-    private static List<String[]> tiles(SharedPreferences p, String host) {
+    static List<String[]> tiles(SharedPreferences p, String host) {
         List<String[]> out = new ArrayList<>();
         try {
             JSONObject o = new JSONObject(p.getString("w_tiles", "{}"));
@@ -472,7 +472,7 @@ public class RemoteWidget extends AppWidgetProvider {
 
     private static void tapped(android.content.BroadcastReceiver r, Context c, Intent i) {
         final String a = i.getAction();
-        if (!A_KEY.equals(a) && !A_LOOK.equals(a) && !A_APP.equals(a)) return;
+        if (!A_KEY.equals(a) && !A_LOOK.equals(a) && !A_APP.equals(a) && !A_OPEN.equals(a)) return;
         final Context app = c.getApplicationContext();
         L.init(app);
         final String host = prefs(app).getString("host", null);
@@ -481,6 +481,8 @@ public class RemoteWidget extends AppWidgetProvider {
         if (A_KEY.equals(a) && (code == 0 || !Guard.genuine(app))) return;
         final List<String[]> tiles = A_APP.equals(a) ? tiles(prefs(app), host) : null;
         final int tile = i.getIntExtra("tile", -1);
+        final String[] open = A_OPEN.equals(a) ? i.getStringArrayExtra("app") : null;    // {name, link, package}
+        if (A_OPEN.equals(a) && (open == null || open.length != 3 || !Guard.genuine(app))) return;
         if (tiles != null && (tile < 0 || tile >= tiles.size() || !Guard.genuine(app))) return;
         if (A_LOOK.equals(a) && !i.getBooleanExtra("asked", false)) {  // the alarm: only with the screen on, only with a widget
             PowerManager pm = app.getSystemService(PowerManager.class);
@@ -492,7 +494,7 @@ public class RemoteWidget extends AppWidgetProvider {
             }
         }
         if (code == Atv.POWER && !Power.take(host, SystemClock.elapsedRealtime())) return;   // a double tap is one press
-        Diag.log("widget", (A_KEY.equals(a) ? "tap, key " + code : tiles != null ? "tap, " + tiles.get(tile)[2] : "look") + " for " + host);
+        Diag.log("widget", (A_KEY.equals(a) ? "tap, key " + code : tiles != null ? "tap, " + tiles.get(tile)[2] : open != null ? "tap, " + open[2] : "look") + " for " + host);
         if (A_KEY.equals(a)) pressed(app, code);
         final android.content.BroadcastReceiver.PendingResult done = r.goAsync();                         // the network is never touched on the main thread
         final long at = SystemClock.elapsedRealtime();
@@ -500,6 +502,7 @@ public class RemoteWidget extends AppWidgetProvider {
             try {
                 if (A_KEY.equals(a)) press(app, host, code, at);
                 else if (tiles != null) start(app, host, tiles.get(tile), at);
+                else if (open != null) start(app, host, open, at);
                 else look(app, host);
             } catch (Exception e) {
                 Diag.log("widget", a + ": " + e);

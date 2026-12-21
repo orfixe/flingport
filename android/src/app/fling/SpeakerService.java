@@ -454,7 +454,7 @@ public class SpeakerService extends Service {
 
     private Notification build() {
         String tv = name != null && !name.isEmpty() ? name : host == null ? "Flingport" : host;
-        Intent open = new Intent(this, MainActivity.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        Intent open = new Intent(this, Flingport.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent stop = PendingIntent.getService(this, 97, new Intent(this, SpeakerService.class).setAction(A_STOP),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         return new Notification.Builder(this, CHANNEL)

@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Android 8-11 has no wallpaper colours: a soft blue -->
+    <color name="icon_you_bg">#D6E3FF</color>
+    <color name="icon_you_ink">#1B4B9B</color>
+</resources>

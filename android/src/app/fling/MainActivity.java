@@ -274,7 +274,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     private boolean adbOk() { return demo || "ok".equals(Adb.lastState); }
     /** Debug builds only: a demo TV for screenshots and layout work, no network
-     *  (`adb shell am start -n app.fling/.MainActivity --ez demo true`). Keys do nothing. */
+     *  (`adb shell am start -n app.fling/.Flingport --ez demo true`). Keys do nothing. */
     private boolean demo;
     /** ADB works, or nothing is known yet in this run and it worked on this TV last time: the
      *  fast channel starts at once instead of after the first poll. */

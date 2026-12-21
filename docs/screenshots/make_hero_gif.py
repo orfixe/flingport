@@ -182,7 +182,7 @@ def shoot_phone(theme, amoled, accent, pad, out):
                 fh.write(text)
             adb("push", f, f"/data/local/tmp/{name}.xml")
             adb("shell", f"run-as {PKG} cp /data/local/tmp/{name}.xml shared_prefs/{name}.xml")
-    adb("shell", "am", "start", "-n", f"{PKG}/app.fling.MainActivity", "--ez", "demo", "true")
+    adb("shell", "am", "start", "-n", f"{PKG}/app.fling.Flingport", "--ez", "demo", "true")
     time.sleep(4)
     with open(out, "wb") as f:
         f.write(adb("exec-out", "screencap", "-p"))

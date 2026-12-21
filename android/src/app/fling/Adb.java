@@ -71,7 +71,7 @@ final class Adb {
     private static final class Key { PrivateKey priv; RSAPublicKey pub; }
     private List<Key> keys;
     private int keysEpoch;
-    private final Map<String, String[]> lookups = new java.util.concurrent.ConcurrentHashMap<>();   // title → {videoId, duration}
+    private static final Map<String, String[]> lookups = new java.util.concurrent.ConcurrentHashMap<>();   // title → {videoId, duration}
 
     Adb(Context ctx) { this.ctx = ctx; Lan.init(ctx); }
 
@@ -435,7 +435,7 @@ final class Adb {
     private static final Pattern LEN = Pattern.compile("\"simpleText\":\"(\\d+(?::\\d+)+)\"");
 
     /** First YouTube search hit for artwork + duration (cached). */
-    String[] lookup(String title, String artist) {
+    static String[] lookup(String title, String artist) {
         String key = title + "|" + artist;
         String[] hit = lookups.get(key);
         if (hit != null) return hit.length == 0 ? null : hit;
