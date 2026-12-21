@@ -3740,10 +3740,13 @@ class State(QObject):
             # success restores the mark; a refusal is remembered, so presses don't keep knocking
             self.atv.key(self.ip, code)
         elif self.ip:
-            # not paired and no other way to the TV: say once what to do
-            msg = "Пульт не связан с телевизором. Нажмите «Связать» и введите код с экрана ТВ."
-            if self.last_error != msg:
-                self._set(last_error=msg)
+            self._say_unpaired()
+
+    def _say_unpaired(self):
+        """Not paired and no other way to the TV: say once what to do."""
+        msg = "Пульт не связан с телевизором. Нажмите «Связать» и введите код с экрана ТВ."
+        if self.last_error != msg:
+            self._set(last_error=msg)
 
     def _adb_key(self, code):
         """Fallback remote over ADB (KEY codes are Android key codes). First the fast way: one
@@ -3855,8 +3858,10 @@ class State(QObject):
             self.bg(lambda: bt_call("text " + s), done)
         elif self.ip and self.adb_ok():
             self._adb_text(s)
-        elif self.ip:
+        elif self.ip and self.atv.may_try(self.ip):
             self.atv.text(self.ip, s)
+        elif self.ip:
+            self._say_unpaired()                   # a scene, a browser, a script: it vanished without a word
 
     def tv_types_live(self) -> bool:
         """The type field goes to the TV letter by letter (else: the whole text on Enter)."""
@@ -4459,6 +4464,7 @@ EN_PHRASES += [   # plain-words errors
     ("Телевизор не выбран — нажмите «Выбрать» внизу панели.", "No TV selected — click “Select” at the bottom of the panel."),
     ("ТВ не открывает это приложение через пульт. С ADB оно откроется: «Подключение…».",
      "The TV doesn't open this app over the remote. With ADB it opens: “Connection…”."),
+    ("Этому ТВ ADB не нужен: пульт работает по сети.", "This TV needs no ADB: its remote works over the network."),
     ("Пульт не связан с телевизором. Нажмите «Связать» и введите код с экрана ТВ.",
      "The remote isn't paired with the TV. Click “Pair” and type the code from the TV screen."),
     ("ТВ забыл этот компьютер (после сброса или обновления ТВ). Нажмите «Связать» и введите код с экрана ТВ.",
@@ -13165,7 +13171,8 @@ class SetupWindow(QWidget):
         if not s.device:
             return dict(st="off", info="Сначала выберите телевизор.")
         if SV.is_sv(s.device):
-            return dict(st="skip", info="У Samsung нет ADB: пульт, приложения и повтор экрана работают по сети.")
+            return dict(st="skip", info="У Samsung нет ADB: пульт, приложения и повтор экрана работают по сети."
+                        if s.device.get("kind") == "samsung" else "Этому ТВ ADB не нужен: пульт работает по сети.")
         if not P.adb_available():
             return dict(st="need", info=_adb_missing_html(), rich=True,
                         primary=("Установить ADB", lambda: fling_tools.open_window(install="adb"), "install"))
