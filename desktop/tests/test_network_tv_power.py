@@ -38,7 +38,7 @@ def hub(device, state="ready", net=None):
         launch=lambda aid, typ=2, meta="": calls.append(("launch", aid)) or sam.state == "ready",
         connect_to=lambda d: calls.append(("connect", d["ip"])))
     h = types.SimpleNamespace(device=device, samsung=sam, apps=[], bridge=_Now(), _pause_next=True, _msg=None,
-                              _off_busy=False, _off_when_ready=None, _held=[],
+                              _off_busy=False, _off_when_ready=None, _held=[], _asked=set(),
                               _net=lambda: net, _reconnect=lambda: calls.append(("reconnect",)),
                               _say=lambda t: said.append(t), _clear=lambda: None)
     h._app_for = lambda link: SV.Hub._app_for(h, link)
@@ -236,6 +236,7 @@ class SamsungLinkBack(unittest.TestCase):
         h, _, _, calls = hub(dict(SAMSUNG), state=state)
         h.remote, h._quiet = h.samsung, False
         h.has_token = lambda: token
+        h.asks_nothing = lambda: SV.Hub.asks_nothing(h)
         return h, calls
 
     def test_a_dropped_remote_reconnects_while_the_tv_answers(self):

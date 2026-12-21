@@ -55,6 +55,12 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
+- Windows and Linux, LG: the sleep timer and "Turn off" work after the connection dropped, and never turn a sleeping TV on.
+- Windows and Linux: after the computer wakes, Samsung and LG TVs connect again before the first press; LG, Roku, Philips, Panasonic, Kodi and DLNA reconnect by themselves.
+- Windows and Linux: an app or link opened while the TV was reconnecting is no longer lost.
+- Windows and Linux: turning a TV on and sending files use the home network with a VPN on; Cast status works with a system proxy.
+- Windows and Linux: Roku and Panasonic: when the TV refuses commands, Flingport says why; Kodi and DLNA say that they can't be turned off over the network.
+- Windows and Linux: the TV linked to YouTube is remembered after its address or name changes.
 - Flingport now says so when it turns on "Wireless debugging" on the TV (once per TV, so that ADB survives a restart of the TV); on Android it no longer turns it on again at every start of the app.
 - Windows and Linux: a TV that went to sleep or lost power no longer stays "connected" over ADB: keys went nowhere and "Turn on" didn't wake it.
 - Windows and Linux: after the computer slept, ADB connects again before a command, a screenshot, an APK or LIVE, and TVs are no longer reported as "not responding" while the computer's own Wi-Fi comes up.

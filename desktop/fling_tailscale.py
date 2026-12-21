@@ -337,8 +337,8 @@ def probe_tv(ip: str, name: str | None = None, via: str = "tailscale") -> dict:
     title = name or ip
     if res[8009]:
         try:   # the TV's own name from its DIAL device description
-            import urllib.request
-            with urllib.request.urlopen(f"http://{ip}:8008/ssdp/device-desc.xml", timeout=4) as r:
+            import fling_nettv as NT
+            with NT.lan_open(f"http://{ip}:8008/ssdp/device-desc.xml", 4) as r:      # not through the system's proxy
                 xml = r.read().decode("utf-8", "ignore")
             m = re.search(r"<friendlyName>([^<]+)</friendlyName>", xml)
             if m:
