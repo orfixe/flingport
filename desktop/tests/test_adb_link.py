@@ -15,6 +15,7 @@ sys.path.insert(0, os.path.dirname(__file__))
 from test_tv_switch import APP, Base, TV_A, TV_B  # noqa: E402
 
 import fling_app as A  # noqa: E402
+import fling_remote as R  # noqa: E402
 
 IP, B_IP = TV_A["ip"], TV_B["ip"]
 REPORT = "package=org.demo\n active=true\n state=PlaybackState {state=3, position=1000, speed=1.0, updated=0}\n" \
@@ -269,6 +270,31 @@ class Link(WithAdb):
             A._ADB_HOST[IP] = (st, time.monotonic() + 100)
             s._link_up(s.device)
             self.assertEqual(A._adb_cached(IP), "unauthorized" if st == "unauthorized" else None)
+
+    def test_wake_finds_a_box_on_its_new_port(self):
+        self.open, self.mdns = {42002}, {IP: {"connect": 42002}}
+        self.adb.tv = {f"{IP}:42002": "device"}
+        self.assertTrue(A.adb_wake_probe(IP))
+        self.open = set()
+        self.assertFalse(A.adb_wake_probe(IP))
+
+    def test_wake_of_a_box_without_adb(self):
+        self.pair(IP)
+        self.open = set()
+        s = self.state()
+        s.online[IP] = False
+        s.bg = lambda fn, done=None: done(fn(), None)
+        s.atv.set_power = lambda ip, on: power.append((ip, on))
+        power = []
+
+        def wait_for(probe, *a, **k):
+            before = probe()
+            s.online[IP] = True                             # check_online saw its remote answer
+            return not before and probe()
+        import fling_keepawake as KA
+        with mock.patch.object(KA, "wake", lambda *a: ["box"]), mock.patch.object(KA, "wait_for", wait_for):
+            self.assertTrue(R.controller(s).wake_box())
+        self.assertEqual((power, s.last_error), ([(IP, True)], None))
 
 
 class Window(WithAdb):
