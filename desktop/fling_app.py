@@ -9035,6 +9035,8 @@ def open_live(state: "State"):
         w = state._live = LiveWindow(state)
     if not w.isVisible():
         w.show_tips()
+        w._apply_size()                           # what fits this screen now, with the tips' strip
+        w.layout().activate()
         w.place()
     w.show(); w.raise_(); w.activateWindow()
     P.force_foreground(int(w.winId()))          # a tray app's window would open behind others
