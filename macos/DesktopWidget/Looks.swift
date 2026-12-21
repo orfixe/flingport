@@ -35,6 +35,14 @@ struct Key: View {
     func round() -> some View { frame(width: Self.size, height: Self.size) }
     static let size: CGFloat = 52
 
+    static func play(_ k: DeskRemote.PlayKey?, _ ru: Bool) -> Key {
+        switch k {
+        case .pause: return Key(action: "play_pause", icon: "pause.fill", name: ru ? "Пауза" : "Pause")
+        case .play: return Key(action: "play_pause", icon: "play.fill", name: ru ? "Продолжить" : "Play")
+        default: return of("play_pause", ru)
+        }
+    }
+
     static func of(_ a: String, _ ru: Bool, bare: Bool = false) -> Key {
         func k(_ icon: String, _ r: String, _ e: String) -> Key { Key(action: a, icon: icon, name: ru ? r : e, bare: bare) }
         switch a {
@@ -304,7 +312,7 @@ struct MainLook: View {
         VStack(spacing: 0) {
             HStack(spacing: Head.gap) {
                 Head(e: e)
-                Key.of("play_pause", e.russian).round()
+                Key.play(e.state?.playKey, e.russian).round()
                 Key.of("power", e.russian).round()
             }
             Spacer(minLength: 5)
@@ -341,7 +349,7 @@ struct PadLook: View {
         VStack(spacing: 0) {
             HStack(spacing: Head.gap) {
                 Head(e: e)
-                Key.of("play_pause", e.russian).round()
+                Key.play(e.state?.playKey, e.russian).round()
                 Key.of("power", e.russian).round()
             }
             Spacer(minLength: 4)
