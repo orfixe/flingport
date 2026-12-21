@@ -296,6 +296,10 @@ def _find_adb() -> str:
 
 SCRCPY_DIR = os.path.join(DATA, "scrcpy")      # scrcpy downloaded by Fling on first use
 SCRCPY_RELEASES = "https://api.github.com/repos/Genymobile/scrcpy/releases/latest"
+# Without the API: /latest redirects to /tag/vX.Y and the files sit under /download/vX.Y/.
+# github.com itself is not rate-limited like api.github.com (60 calls an hour per IP).
+SCRCPY_LATEST_PAGE = "https://github.com/Genymobile/scrcpy/releases/latest"
+SCRCPY_DOWNLOAD = "https://github.com/Genymobile/scrcpy/releases/download/"
 
 
 def find_scrcpy() -> str | None:
