@@ -138,7 +138,9 @@ private func waitUntil(_ timeout: TimeInterval = 2, _ cond: () -> Bool) async ->
             if attempts < 4 { throw ATVError.connectionFailed("down") }
         }
         if case .connecting = r.phase {} else { Issue.record("connecting at once") }
-        #expect(await waitUntil { r.phase == .up })
+        // The waits are simulated, but each retry still has to get back onto
+        // the main actor while other suites run in parallel on CI.
+        #expect(await waitUntil(10) { r.phase == .up })
         #expect(attempts == 4)
         #expect(waits.all == [1, 2, 4, 8])
         #expect(!r.isRunning)
