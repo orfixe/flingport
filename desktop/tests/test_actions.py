@@ -77,7 +77,7 @@ class Actions(M.PanelTest):
         self.assertEqual((r["ok"], r["code"], r["http"]), (False, "too_fast", 429))
 
     def test_without_keys_it_is_the_cast_volume_from_the_tvs_own_level(self):
-        """Flingport remembered 50, the TV is at 10: a click makes it 12, not 52."""
+        """FlingPort remembered 50, the TV is at 10: a click makes it 12, not 52."""
         self.ready = False
         self.s.volume = 50
         sent = []

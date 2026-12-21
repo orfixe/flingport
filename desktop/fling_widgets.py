@@ -4,7 +4,7 @@
 packages, records, the files of a widget's page, its storage and the API. The web views are in
 fling_widgetui, the network rules in fling_widgetnet.
 
-On the disk (ROOT = <Flingport's data>/widgets):
+On the disk (ROOT = <FlingPort's data>/widgets):
     widgets.json          the records, in the order of the cards:
                           {"v":1,"module":"MMM-Name","config":{},"height":0,"hosts":[],
                            "permissions":[],"enabled":true}
@@ -12,7 +12,7 @@ On the disk (ROOT = <Flingport's data>/widgets):
     store/<key>.json      flingport.store of that widget (64 KiB)
 
 A module is untrusted code. Its page has an origin of its own (`origin`), gets only the files
-`page_file` gives it, and reaches Flingport only through `Api.call`, which checks every call
+`page_file` gives it, and reaches FlingPort only through `Api.call`, which checks every call
 against the record the user approved. node_helper.js is never run."""
 from __future__ import annotations
 
@@ -52,7 +52,7 @@ class ApiError(Exception):
 
 
 def assets() -> str:
-    """index.html, runtime/, vendor/ (the shared runtime) and modules/ that come with Flingport."""
+    """index.html, runtime/, vendor/ (the shared runtime) and modules/ that come with FlingPort."""
     here = getattr(sys, "_MEIPASS", None) or os.path.dirname(os.path.abspath(__file__))
     return os.path.join(here, "mm")
 
@@ -580,7 +580,7 @@ class Library:
 
 
 def bundled() -> list[str]:
-    """Folders of the modules that come with Flingport."""
+    """Folders of the modules that come with FlingPort."""
     d = os.path.join(assets(), "modules")
     try:
         return [os.path.join(d, n) for n in sorted(os.listdir(d), key=str.lower)
@@ -590,12 +590,12 @@ def bundled() -> list[str]:
 
 
 def bundled_start(path: str, lang: str) -> dict:
-    """The settings a bundled module starts with (modules/catalog.json; Flingport's own: own.json), the hosts it needs and those it
+    """The settings a bundled module starts with (modules/catalog.json; FlingPort's own: own.json), the hosts it needs and those it
     names but works without; {} for any other folder."""
     if path not in bundled():
         return {}
     try:
-        own = os.path.basename(path).startswith("MMM-Flingport")
+        own = os.path.basename(path).startswith("MMM-FlingPort")
         with open(os.path.join(assets(), "modules", "own.json" if own else "catalog.json"), encoding="utf-8") as f:
             m = next(m for m in json.load(f)["modules"] if m["module"] == os.path.basename(path))
         return {"config": m["config"].get(lang) or m["config"].get("en") or {}, "height": m.get("height", 0),
@@ -781,7 +781,7 @@ def web_link(url) -> bool:
         return False
 
 
-# API that another part of Flingport answers: method → the permission it needs
+# API that another part of FlingPort answers: method → the permission it needs
 CLIMATE = {"climate.get": "climate", "climate.set": "climate.set", "climate.setup": "climate"}
 _PROVIDERS: dict[str, object] = {}
 
@@ -794,7 +794,7 @@ def register_provider(namespace: str, provider) -> None:
         snapshot(allow_set: bool) -> dict   returns at once, Qt thread: the data of the event
         opened() / closed()                 the panel appeared / went, while a widget with the
                                             permission is on it (Qt thread, return at once)
-        setup()                             opens Flingport's own settings for it (Qt thread)
+        setup()                             opens FlingPort's own settings for it (Qt thread)
     After new data call fling_widgetui.provider_changed(namespace), from any thread. Permissions
     and the shape of the arguments are checked here, before the provider sees a call; `allow_set`
     says whether the asking widget has climate.set."""

@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-"""Remote access over Tailscale: the TV at home, Flingport anywhere.
+"""Remote access over Tailscale: the TV at home, FlingPort anywhere.
 
-Flingport embeds no VPN code. It relies on the official Tailscale app on the computer and on
+FlingPort embeds no VPN code. It relies on the official Tailscale app on the computer and on
 the TV, and only *reads* the computer's Tailscale state (`tailscale status --json`,
 `tailscale ping`); it never runs `up`, `down`, `set` or `logout`, never changes the
 tailnet's settings and never opens anything to the internet.
@@ -77,10 +77,10 @@ PHRASES = [
     ("Этот компьютер: ", "This computer: "),
     # security
     ("ADB через Tailscale — полный доступ к ТВ", "ADB over Tailscale is full access to the TV"),
-    ("Разрешите в правилах доступа (ACL) порты ТВ 5555, 6466 и 6467 только своим устройствам. Flingport ничего не "
+    ("Разрешите в правилах доступа (ACL) порты ТВ 5555, 6466 и 6467 только своим устройствам. FlingPort ничего не "
      "открывает в интернет, а шлюз — только внутри вашей сети Tailscale.",
      "In Tailscale's access rules (ACL), allow the TV ports 5555, 6466 and 6467 to your own devices only. "
-     "Flingport opens nothing to the internet, and the gateway only inside your tailnet."),
+     "FlingPort opens nothing to the internet, and the gateway only inside your tailnet."),
     ("Скопировать пример ACL", "Copy an example ACL"),
     ("Скопировано", "Copied"),
     ("Понятно", "Got it"),
@@ -105,8 +105,8 @@ PHRASES = [
     ("Поиск ТВ в сети — добавляйте ТВ по адресу Tailscale",
      "Finding TVs on the network: add the TV by its Tailscale address"),
     ("Телевизоры в сети Tailscale", "TVs on your tailnet"),
-    ("Flingport только читает состояние Tailscale и не меняет его настройки.",
-     "Flingport only reads the Tailscale status and never changes its settings."),
+    ("FlingPort только читает состояние Tailscale и не меняет его настройки.",
+     "FlingPort only reads the Tailscale status and never changes its settings."),
     # footer / keep-alive
     ("через Tailscale", "via Tailscale"),
     ("нет связи", "no connection"),
@@ -116,8 +116,8 @@ PHRASES = [
      "Try ZeroTier or NetBird: Settings → Remote access."),
     ("Tailscale: через ретранслятор {relay} — задержка выше, чем напрямую.",
      "Tailscale: through the {relay} relay, so the delay is higher than with a direct connection."),
-    ("ТВ не отвечает через Tailscale. Flingport переподключится, когда связь восстановится.",
-     "The TV isn't answering over Tailscale. Flingport reconnects by itself once the connection is back."),
+    ("ТВ не отвечает через Tailscale. FlingPort переподключится, когда связь восстановится.",
+     "The TV isn't answering over Tailscale. FlingPort reconnects by itself once the connection is back."),
     ("Через Tailscale — 960 px · 30 к/с. Качество — в «Экран и звук».",
      "Via Tailscale: 960 px · 30 fps. Quality is in “Screen and sound”."),
     # adding
@@ -256,7 +256,7 @@ def _peer(p: dict) -> dict:
 
 
 def parse_status(js: dict) -> dict:
-    """The parts of `tailscale status --json` Flingport uses."""
+    """The parts of `tailscale status --json` FlingPort uses."""
     me = js.get("Self") or {}
     users = js.get("User") or {}
     login = ""
@@ -435,7 +435,7 @@ def acl_example(login: str = "") -> str:
     return ("{\n"
             '  "tagOwners": {"tag:tv": ["' + who + '"]},\n'
             '  "acls": [\n'
-            "    // only your own devices reach the TV, and only the ports Flingport uses\n"
+            "    // only your own devices reach the TV, and only the ports FlingPort uses\n"
             '    {"action": "accept", "src": ["' + who + '"],\n'
             '     "dst": ["tag:tv:5555,6466,6467,8008,8009"]}\n'
             "  ]\n"
@@ -447,7 +447,7 @@ def acl_example(login: str = "") -> str:
 class KeepAlive(QObject):
     """While a tailnet TV is selected: ping it now and then, and when the path comes back
     after a gap reconnect the remote and (if it was in use) ADB. Backoff while it's away.
-    Nothing listens anywhere: this only keeps Flingport's own outgoing connections alive."""
+    Nothing listens anywhere: this only keeps FlingPort's own outgoing connections alive."""
     ONLINE_EVERY = 20.0
     BACKOFF = (10.0, 20.0, 40.0, 80.0, 120.0)
 
@@ -552,7 +552,7 @@ class KeepAlive(QObject):
         if not self.ip:
             return ""
         if self.online is False:
-            return GW.net_text("ТВ не отвечает через Tailscale. Flingport переподключится, когда связь восстановится.", self.via)
+            return GW.net_text("ТВ не отвечает через Tailscale. FlingPort переподключится, когда связь восстановится.", self.via)
         r = self.result
         if not r:
             return GW.net_text("Tailscale: проверяю связь с ТВ…", self.via)
@@ -666,7 +666,7 @@ class SecurityNote(QFrame):
         v.setSpacing(4)
         v.addWidget(F.label("ADB через Tailscale — полный доступ к ТВ", 12, T.fg, QFont.Weight.DemiBold))
         v.addWidget(F.label("Разрешите в правилах доступа (ACL) порты ТВ 5555, 6466 и 6467 только своим "
-                            "устройствам. Flingport ничего не открывает в интернет, а шлюз — только внутри вашей "
+                            "устройствам. FlingPort ничего не открывает в интернет, а шлюз — только внутри вашей "
                             "сети Tailscale.",
                             11, T.fg_a(0.7), wrap=True))
         row = QHBoxLayout()
@@ -920,7 +920,7 @@ def settings_page(win) -> QWidget:
     box, lay = S.card()
     lay.addWidget(F.label("ADB через Tailscale — полный доступ к ТВ", 12.5, weight=QFont.Weight.DemiBold))
     lay.addWidget(S.note("Разрешите в правилах доступа (ACL) порты ТВ 5555, 6466 и 6467 только своим устройствам. "
-                         "Flingport ничего не открывает в интернет, а шлюз — только внутри вашей сети Tailscale."))
+                         "FlingPort ничего не открывает в интернет, а шлюз — только внутри вашей сети Tailscale."))
     lay.addWidget(S.note("Пометьте ТВ тегом tag:tv в консоли Tailscale (Machines → ТВ → Edit ACL tags) и вставьте "
                          "правило ниже. Если в ваших правилах есть «всё всем» (src \"*\" → dst \"*:*\"), уберите его, "
                          "иначе ТВ видят все устройства сети."))
@@ -955,7 +955,7 @@ def settings_page(win) -> QWidget:
     row.addWidget(S.link_button("Скачать Tailscale", DOWNLOAD))
     row.addStretch(1)
     v.addLayout(row)
-    v.addWidget(S.note("Flingport только читает состояние Tailscale и не меняет его настройки."))
+    v.addWidget(S.note("FlingPort только читает состояние Tailscale и не меняет его настройки."))
     v.addStretch(1)
     w._tailnet = sec_tn
     return w

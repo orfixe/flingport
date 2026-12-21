@@ -32,9 +32,9 @@ import fling_widgets as W
 
 F = None          # the fling_app module (bind)
 
-NAMES = {"MMM-FlingportKeys": ("Быстрые кнопки", "Quick keys"),
-         "MMM-FlingportClimate": ("Климат", "Climate"), "MMM-FlingportAbout": ("Что это за фильм", "What's on"),
-         "MMM-FlingportFavorites": ("Избранное для ТВ", "Favourites for the TV"), "weather": ("Погода", "Weather"),
+NAMES = {"MMM-FlingPortKeys": ("Быстрые кнопки", "Quick keys"),
+         "MMM-FlingPortClimate": ("Климат", "Climate"), "MMM-FlingPortAbout": ("Что это за фильм", "What's on"),
+         "MMM-FlingPortFavorites": ("Избранное для ТВ", "Favourites for the TV"), "weather": ("Погода", "Weather"),
          "MMM-APOD": ("Астрофото дня", "Astronomy picture of the day"), "MMM-SolarPicture": ("Солнце сейчас", "The Sun now"),
          "MMM-WiFiPassword": ("Wi-Fi для гостей", "Wi-Fi for guests"), "MMM-MCHF-Luna": ("Луна сейчас", "The Moon now")}
 PERMISSION_TEXT = {
@@ -53,20 +53,20 @@ KEEP_MS = 120_000                     # the pages stay loaded this long after th
 PING_MS, HUNG_PINGS = 5000, 3         # no answer to three pings in a row: the page hangs
 
 PHRASES = [
-    ("Виджеты", "Widgets"), ("На панели", "On the panel"), ("В комплекте с Flingport", "Included with Flingport"),
+    ("Виджеты", "Widgets"), ("На панели", "On the panel"), ("В комплекте с FlingPort", "Included with FlingPort"),
     (PERMISSION_TEXT["state"], "See what plays on the TV, its name and volume"),
     (PERMISSION_TEXT["keys"], "Press remote keys"), (PERMISSION_TEXT["volume"], "Change the volume"),
     (PERMISSION_TEXT["launch"], "Open links on the TV"), (PERMISSION_TEXT["climate"], "See the room temperature"),
     (PERMISSION_TEXT["climate.set"], "Change the temperature on the thermostat"),
-    ("Модули MagicMirror² (zip или папка) во втором окне. Flingport с проектом не связан.",
+    ("Модули MagicMirror² (zip или папка) во втором окне. FlingPort с проектом не связан.",
      "MagicMirror² modules (zip or folder) in the side window. Not affiliated with the project."),
     ("Виджетов пока нет.", "No widgets yet."), ("Найти модули…", "Find modules…"),
     ("Добавить zip…", "Add a zip…"), ("Добавить папку…", "Add a folder…"),
     ("Модуль в zip (*.zip)", "Module in a zip (*.zip)"), ("Папка модуля", "The module's folder"),
     ("Добавить виджет", "Add a widget"), ("Добавить", "Add"), ("Обновить виджет", "Update the widget"),
     ("Виджет не добавлен", "The widget was not added"),
-    ("Модуль может не работать: ему нужна серверная часть MagicMirror (node_helper.js), а во Flingport её нет.",
-     "The module may not work: it needs MagicMirror's server part (node_helper.js), which Flingport doesn't have."),
+    ("Модуль может не работать: ему нужна серверная часть MagicMirror (node_helper.js), а во FlingPort её нет.",
+     "The module may not work: it needs MagicMirror's server part (node_helper.js), which FlingPort doesn't have."),
     ("Виджет сможет:", "The widget will be able to:"), ("Доступа к ТВ виджет не просит.", "The widget asks for no access to the TV."),
     ("Сайты, которые упоминает модуль. Отметьте, куда ему можно подключаться:",
      "Sites the module mentions. Tick the ones it may connect to:"),
@@ -83,12 +83,12 @@ PHRASES = [
     ("Для виджетов нужен Microsoft Edge WebView2, а его нет в системе.",
      "Widgets need Microsoft Edge WebView2, and this computer doesn't have it."),
     ("Microsoft Edge WebView2 слишком старый для виджетов.", "Microsoft Edge WebView2 is too old for widgets."),
-    ("В этой копии Flingport нет файла WebView2Loader.dll.", "This copy of Flingport has no WebView2Loader.dll."),
+    ("В этой копии FlingPort нет файла WebView2Loader.dll.", "This copy of FlingPort has no WebView2Loader.dll."),
     ("Установить WebView2", "Install WebView2"), ("Устанавливаю WebView2…", "Installing WebView2…"),
     ("Для виджетов нужен пакет PyQt6-WebEngine.", "Widgets need the PyQt6-WebEngine package."),
     ("Устанавливаю PyQt6-WebEngine…", "Installing PyQt6-WebEngine…"),
-    ("Виджеты появятся после перезапуска Flingport.", "Widgets appear after Flingport restarts."),
-    ("Перезапустить Flingport", "Restart Flingport"), ("Скачать Flingport", "Download Flingport"),
+    ("Виджеты появятся после перезапуска FlingPort.", "Widgets appear after FlingPort restarts."),
+    ("Перезапустить FlingPort", "Restart FlingPort"), ("Скачать FlingPort", "Download FlingPort"),
     ("подпись Microsoft не подтвердилась, установка отменена", "Microsoft's signature did not check out, nothing was installed"),
     ("установщик WebView2 не справился", "the WebView2 installer failed"),
     ("не удалось установить пакет {p}: установите его сами", "the package {p} could not be installed: install it yourself"),
@@ -201,7 +201,7 @@ class WebView2Engine(Engine):
 
     def problem(self):
         if not WV2.loader_path():
-            return ("В этой копии Flingport нет файла WebView2Loader.dll.", "Скачать Flingport",
+            return ("В этой копии FlingPort нет файла WebView2Loader.dll.", "Скачать FlingPort",
                     lambda: QDesktopServices.openUrl(QUrl(RELEASES_URL)))
         v = WV2.version()
         if v is None or F.fling_tools.parse_version(v) < F.fling_tools.parse_version(WV2.MIN_VERSION):
@@ -230,7 +230,7 @@ class WebView2Engine(Engine):
             self._made(None, e)
 
     def _made(self, env, error):
-        # the browser of the Flingport before this one (a restart) may still be closing: its folder
+        # the browser of the FlingPort before this one (a restart) may still be closing: its folder
         # is locked to its settings until then
         if error is not None and getattr(error, "hr", 0) == WV2.HR_INVALID_STATE and self._tries < 10:
             self._tries += 1
@@ -358,7 +358,7 @@ class WebView2Widget(QWidget):
 
 class QtEngine(Engine):
     """Linux: PyQt6-WebEngine. Its scheme and switches must be set before QApplication exists
-    (before_app), so a first widget needs one restart of Flingport."""
+    (before_app), so a first widget needs one restart of FlingPort."""
 
     SCHEME = "flingport-widget"
     ready = False                                     # before_app() did its part
@@ -370,7 +370,7 @@ class QtEngine(Engine):
         if importlib.util.find_spec("PyQt6.QtWebEngineCore") is None:
             return ("Для виджетов нужен пакет PyQt6-WebEngine.", "Установить",
                     lambda: install_job("qtwebengine", install_qtwebengine))
-        return "Виджеты появятся после перезапуска Flingport.", "Перезапустить Flingport", F.restart_ui
+        return "Виджеты появятся после перезапуска FlingPort.", "Перезапустить FlingPort", F.restart_ui
 
     _proxy = None
 
@@ -467,7 +467,7 @@ LINUX_PACKAGES = (("apt-get", "python3-pyqt6.qtwebengine", ("install", "-y")),
 
 def qtwebengine_command(which, pyqt_file: str, prefix: str, qt_version: str) -> tuple[list[str] | None, str]:
     """(command, package). The web engine must match the PyQt6 in use: from PyPI beside a PyPI
-    PyQt6 in Flingport's own venv, from the distribution beside the distribution's."""
+    PyQt6 in FlingPort's own venv, from the distribution beside the distribution's."""
     if os.path.realpath(pyqt_file).startswith(os.path.realpath(prefix) + os.sep):
         pkg = "PyQt6-WebEngine==" + ".".join(qt_version.split(".")[:2]) + ".*"
         uv = which("uv") or os.path.join(P.HOME, ".local", "bin", "uv")
@@ -1086,7 +1086,7 @@ class _Dialog(QDialog):
     def __init__(self, parent, title, button):
         super().__init__(parent)
         import fling_settings as S
-        self.setWindowTitle("Flingport")
+        self.setWindowTitle("FlingPort")
         self.setMinimumWidth(440)
         pal = self.palette(); pal.setColor(self.backgroundRole(), F.T.bg); self.setPalette(pal)
         v = QVBoxLayout(self); v.setContentsMargins(*F.PAGE_MARGINS); v.setSpacing(F.PAGE_SPACING)
@@ -1117,7 +1117,7 @@ class AddDialog(_Dialog):
         import fling_settings as S
         if pkg.helper:
             self.body.addWidget(F.label("Модуль может не работать: ему нужна серверная часть MagicMirror "
-                                        "(node_helper.js), а во Flingport её нет.", 12, F.T.orange, wrap=True))
+                                        "(node_helper.js), а во FlingPort её нет.", 12, F.T.orange, wrap=True))
         self.body.addWidget(S.section("Виджет сможет:" if pkg.permissions else "Доступа к ТВ виджет не просит."))
         self.perms = self.ticks([(p, True) for p in pkg.permissions], PERMISSION_TEXT)
         start = start or {}                           # a bundled module: what it needs is ticked already
@@ -1214,7 +1214,7 @@ class WidgetsPage(QWidget):
         self.library = cards.library if cards is not None else W.Library()
         v = QVBoxLayout(self); v.setContentsMargins(*F.PAGE_MARGINS); v.setSpacing(F.PAGE_SPACING)
         v.addWidget(S.heading("Виджеты"))
-        v.addWidget(S.note("Модули MagicMirror² (zip или папка) во втором окне. Flingport с проектом не связан."))
+        v.addWidget(S.note("Модули MagicMirror² (zip или папка) во втором окне. FlingPort с проектом не связан."))
         v.addWidget(S.section("На панели"))
         box, self.mine = S.card(); v.addWidget(box)
         row = QHBoxLayout(); row.setSpacing(8)
@@ -1224,7 +1224,7 @@ class WidgetsPage(QWidget):
         row.addWidget(S.link_button("Как сделать свой виджет", GUIDE_URL.format(".ru" if F.LANG == "ru" else "")))
         row.addStretch(1)
         v.addLayout(row)
-        self.more_title = S.section("В комплекте с Flingport")
+        self.more_title = S.section("В комплекте с FlingPort")
         v.addWidget(self.more_title)
         self.more_box, self.more = S.card(); v.addWidget(self.more_box)
         v.addStretch(1)
@@ -1303,7 +1303,7 @@ class WidgetsPage(QWidget):
 
     def _refuse(self, text: str):
         """Why not, and another file right there."""
-        m = QMessageBox(QMessageBox.Icon.Warning, "Flingport", F.tr("Виджет не добавлен"), parent=self.window())
+        m = QMessageBox(QMessageBox.Icon.Warning, "FlingPort", F.tr("Виджет не добавлен"), parent=self.window())
         m.setInformativeText(F.tr(text))
         other = m.addButton(F.tr("Добавить zip…"), QMessageBox.ButtonRole.AcceptRole)
         m.addButton(F.tr("Отмена"), QMessageBox.ButtonRole.RejectRole)

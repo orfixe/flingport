@@ -226,9 +226,9 @@ class Mouse(unittest.TestCase):
     """The TV's mouse over the same control session (UHID, as the Android app's ScrcpyProto)."""
 
     def test_messages(self):
-        c = FK.uhid_create(FK.MOUSE_ID, "Flingport Mouse", FK.HID_MOUSE)
+        c = FK.uhid_create(FK.MOUSE_ID, "FlingPort Mouse", FK.HID_MOUSE)
         self.assertEqual(c[:8], bytes([12, 0, 3, 0, 0, 0, 0, 15]))
-        self.assertEqual(c[8:23], b"Flingport Mouse")
+        self.assertEqual(c[8:23], b"FlingPort Mouse")
         self.assertEqual(int.from_bytes(c[23:25], "big"), len(FK.HID_MOUSE))
         self.assertEqual(c[25:], FK.HID_MOUSE)
         self.assertEqual(FK.uhid_input(3, FK.mouse_report(FK.LEFT, 300, -5, 1)),

@@ -10,9 +10,9 @@ Checks GitHub on its own: 1.5 minutes after the start, then whenever 20 hours ha
       Flingport-Setup-<v>.exe (releases before 0.9.0: Fling-Setup-<v>.exe), SHA256SUMS.txt and
       its .minisig are downloaded to
       %LOCALAPPDATA%\\Fling\\updates; the signature is checked with fling-guard (the release
-      key built into it) and the setup's SHA-256 with the signed list. Only then, once Flingport
+      key built into it) and the setup's SHA-256 with the signed list. Only then, once FlingPort
       is idle — the panel closed, no LIVE picture or screen mirroring — the setup runs
-      silently (/VERYSILENT /relaunch=1: per-user, no UAC), closes Flingport and starts it again.
+      silently (/VERYSILENT /relaunch=1: per-user, no UAC), closes FlingPort and starts it again.
   Otherwise (Linux, running from source, automatic install off):
       a notification; Settings → About shows Install / Download and Skip this version.
 
@@ -131,7 +131,7 @@ def setup_names(v: str) -> tuple[str, str]:
 
 def fetch_verified(rel: dict) -> str:
     """Downloads the setup and the signed checksum list; returns the setup's path only when the
-    list is signed by the Flingport release key for this version and the setup matches it."""
+    list is signed by the FlingPort release key for this version and the setup matches it."""
     v = rel["version"]
     if not re.fullmatch(r"\d+(\.\d+){0,3}", v or ""):   # it becomes a file name in DIR
         raise OSError(f"odd release version {v!r}")
@@ -209,7 +209,7 @@ def recheck(v: str, setup: str) -> None:
     and checksum check again, so a file swapped in the downloads folder meanwhile never runs."""
     setup_name = f"Fling-Setup-{v}.exe"
     if os.path.normcase(os.path.abspath(setup)) != os.path.normcase(os.path.join(DIR, setup_name)):
-        raise OSError("the setup is not where Flingport downloaded it")
+        raise OSError("the setup is not where FlingPort downloaded it")
     sums, sig = os.path.join(DIR, "SHA256SUMS.txt"), os.path.join(DIR, "SHA256SUMS.txt.minisig")
     wants = set()
     for name in setup_names(v):                   # the same bytes under either name
@@ -250,7 +250,7 @@ class Updater(QObject):
         super().__init__()
         self.F, self.state, self.notify, self.quit_app = F, state, notify, quit_app
         self.rel = None                 # the newest release seen, if newer
-        self.ready = None               # a verified setup waiting for Flingport to be idle
+        self.ready = None               # a verified setup waiting for FlingPort to be idle
         self._busy = False
         self._tick = QTimer(self)
         self._tick.timeout.connect(self._maybe)
@@ -270,7 +270,7 @@ class Updater(QObject):
         self._tick.start(3 * 3600 * 1000)
 
     def _last_install(self):
-        """The setup that closed the last Flingport: this is the new one, or the old one again."""
+        """The setup that closed the last FlingPort: this is the new one, or the old one again."""
         v = self.conf.pop("upd_installing", None)
         if not v:
             return
@@ -278,7 +278,7 @@ class Updater(QObject):
             self.conf.pop("upd_failed", None)
         else:
             print(f"update: {v} was not installed, see {SETUP_LOG}", flush=True)
-            self.conf["upd_failed"] = v          # not by itself again: it would close Flingport every day
+            self.conf["upd_failed"] = v          # not by itself again: it would close FlingPort every day
             self.notify(self.F.tr("Обновление до %s не установилось, работает прежняя версия. Повторить: Настройки → О программе.") % v)
         self._save()
 
@@ -326,7 +326,7 @@ class Updater(QObject):
         if self.can_install() and self.conf.get("upd_auto", True) and not manual:
             self.download(rel)
         elif not manual:
-            self.notify(F.tr("Новая версия Flingport %s: Настройки → О программе.") % rel["version"])
+            self.notify(F.tr("Новая версия FlingPort %s: Настройки → О программе.") % rel["version"])
 
     def skip(self):
         if self.rel:
@@ -358,7 +358,7 @@ class Updater(QObject):
         if err:
             print("update: download failed:", err, flush=True)
             self.status.emit("error:" + err)
-            self.notify(F.tr("Обновление Flingport не скачалось: ") + err)
+            self.notify(F.tr("Обновление FlingPort не скачалось: ") + err)
             return
         self.ready = (rel["version"], path)
         self.status.emit("ready")
@@ -408,10 +408,10 @@ class Updater(QObject):
             self.status.emit("error:" + str(e))
             return
         print(f"update: installing {v}", flush=True)
-        self.notify(F.tr("Обновление до %s, Flingport перезапустится.") % v)
+        self.notify(F.tr("Обновление до %s, FlingPort перезапустится.") % v)
         # Before the setup: stop new background work, close the TV remote session politely
         # (one the TV still holds makes the new Flingport's first connect fail) and stop every
-        # helper (`--catt scan` children crash writing to the pipe of a closed Flingport).
+        # helper (`--catt scan` children crash writing to the pipe of a closed FlingPort).
         P.UPDATING = True
         pause = getattr(self.state, "pause_polling", None)
         if pause:
@@ -424,7 +424,7 @@ class Updater(QObject):
         self.conf["upd_installing"] = v
         self._save()
         try:
-            # per-user setup: no UAC; it closes this Flingport and, with /relaunch=1, starts the new one
+            # per-user setup: no UAC; it closes this FlingPort and, with /relaunch=1, starts the new one
             setup = start_setup([path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/relaunch=1", f"/LOG={SETUP_LOG}"])
         except OSError as e:
             P.UPDATING = False

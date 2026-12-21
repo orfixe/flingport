@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: BSL-1.0
 /*
- * The part of MMM-FlingportClimate without a page in it: numbers, what an error asks for, and
+ * The part of MMM-FlingPortClimate without a page in it: numbers, what an error asks for, and
  * the changes on their way to the thermostat. test/model.test.mjs runs it in Node.
  */
 (function (root) {
 "use strict";
 
-const STALE_MS = 3 * 60 * 1000;          // Flingport reads every minute: three missed readings
+const STALE_MS = 3 * 60 * 1000;          // FlingPort reads every minute: three missed readings
 
 // What the user can do about an error; anything unknown is worth another try
 const FIX_IN_SETTINGS = ["address", "insecure", "tls", "redirect", "not_ha", "auth", "blocked", "locked", "missing", "shortcut", "output"];
@@ -102,5 +102,5 @@ class Changes {
 
 const api = { STALE_MS, CODES, fixOf, codeOf, nudge, stepChange, convert, isStale, Changes };
 if (typeof module === "object" && module.exports) module.exports = api;
-else root.FlingportClimate = api;
+else root.FlingPortClimate = api;
 })(globalThis);

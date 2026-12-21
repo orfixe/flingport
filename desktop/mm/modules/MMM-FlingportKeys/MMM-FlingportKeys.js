@@ -1,11 +1,11 @@
-/* Quick keys for the TV in Flingport. MIT, (c) 2026 orfixe and the Fling port contributors.
+/* Quick keys for the TV in FlingPort. MIT, (c) 2026 orfixe and the Fling port contributors.
  *
  * config.keys: up to 8 keys, each { name, icon, steps }. A name in capitals from translations/ is
  * translated, anything else is shown as it is. Steps run in order:
  *   { key: "HOME" }   { volume: 25 }   { launch: "https://..." }   { wait: 500 }  (ms)
  *   { quiet: 10 }     this volume; the same key then brings the old one back
  */
-Module.register("MMM-FlingportKeys", {
+Module.register("MMM-FlingPortKeys", {
   defaults: {
     keys: [
       { name: "MOVIE", icon: "film", steps: [{ launch: "https://www.youtube.com/" }, { volume: 25 }] },
@@ -23,7 +23,7 @@ Module.register("MMM-FlingportKeys", {
     dot: "M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"
   },
 
-  getStyles() { return [this.file("MMM-FlingportKeys.css")]; },
+  getStyles() { return [this.file("MMM-FlingPortKeys.css")]; },
   getTranslations() { return { en: "translations/en.json", ru: "translations/ru.json" }; },
 
   start() {
