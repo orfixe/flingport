@@ -376,7 +376,9 @@ def hero(ids):
     mac = all(os.path.isfile(os.path.join(SHOTS, "mac", pid + ".png")) for pid in ids)
     CW = (300, 300, 290, 290) if mac else (330, 330, 320)   # Windows, KDE, Android[, macOS]
     GAP, M, MARK, LABEL = (40 if mac else 60), 50, 46, 56
-    OLD_CW, OLD_GAP, OLD_M = (330, 330, 320), 60, 50          # the layout of the GIF in git (--old-frames)
+    OLD_CW, OLD_GAP, OLD_M = (330, 330, 320), 60, 50          # the layout of the GIF in git (--old-frames):
+    if OLD and Image.open(old_gif("hero.gif")).size[0] == 1400:   # three cards, or four with the Mac's
+        OLD_CW, OLD_GAP = (300, 300, 290, 290), 40
     old_xs = [OLD_M + sum(OLD_CW[:i]) + OLD_GAP * i for i in range(len(OLD_CW))]
     cards = {}
     xs = [M + sum(CW[:i]) + GAP * i for i in range(len(CW))]
@@ -668,9 +670,8 @@ def windows():
         p.drawImage(rx, y0, remote)
         label(p, rx, RW, "The remote: the main window", 255, True)
         if ringed == "button":
-            cx, cy = rx + (bx - px + bw / 2) * kr, y0 + (by - py + bh / 2) * kr
-            r = max(bw, bh) * kr / 2 + 5
-            ring(p, QRectF(cx - r, cy - r, 2 * r, 2 * r), pulse, r)
+            box = QRectF(rx + (bx - px) * kr - 5, y0 + (by - py) * kr - 5, bw * kr + 10, bh * kr + 10)
+            ring(p, box, pulse, box.height() / 2)              # the button is a pill
         p.setFont(font(26, True))
         p.setPen(QColor("#ffffff"))
         p.drawText(QRectF(M, M, W - 2 * M, CAP), Qt.AlignmentFlag.AlignCenter, f"{step + 1}.  {WIN_STEPS[step]}")
