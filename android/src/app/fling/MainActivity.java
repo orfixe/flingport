@@ -2573,8 +2573,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         }
         android.widget.ScrollView sv = new android.widget.ScrollView(this) {
             @Override protected void onMeasure(int w, int hs) {
-                int max = (int) (getResources().getDisplayMetrics().heightPixels * 0.55f);
-                super.onMeasure(w, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST));
+                super.onMeasure(w, Ui.listHeight(this, 0.55f, hs));
             }
         };
         sv.addView(col);
@@ -3759,8 +3758,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         col.addView(ui.row(L.t("Громкость на уровень"), "spk_wave", null, false, v -> { dlg[0].dismiss(); addCustomVolume(); }));
         android.widget.ScrollView sv = new android.widget.ScrollView(this) {
             @Override protected void onMeasure(int w, int hs) {
-                int max = (int) (getResources().getDisplayMetrics().heightPixels * 0.6f);
-                super.onMeasure(w, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST));
+                super.onMeasure(w, Ui.listHeight(this, 0.6f, hs));
             }
         };
         sv.addView(col);
