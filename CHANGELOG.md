@@ -55,6 +55,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
+- Windows and Linux, in English: a TV's own name is shown as it is, never partly translated.
 - Windows and Linux: shorter, clearer texts across the panel, "Connect TV", Settings and the guide; an error says which button to press.
 - Windows and Linux: the panel's keys and words line up along one edge, the volume slider runs up to its number, the Numbers and Media pages are evenly spaced at every key size, the menu opens inside the panel, and button icons no longer touch their words.
 - Windows and Linux, the player's row: Pause is in the middle; Stop is at the right edge, away from fast-forward, and "send this tab" at the left one.
