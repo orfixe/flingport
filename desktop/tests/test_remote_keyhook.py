@@ -49,13 +49,13 @@ class Event(unittest.TestCase):
     def test_not_taken(self):
         self.assertFalse(self.ev(UP, True, chord=True))    # Ctrl+↑ stays the app's
         self.assertFalse(self.ev(UP, False))
-        self.assertFalse(self.ev(0x51, True))              # Q: not a remote key
+        self.assertFalse(self.ev(0x52, True))              # R: not a remote key
         self.h.swallow_all = True
-        self.assertTrue(self.ev(0x51, True))
+        self.assertTrue(self.ev(0x52, True))
         self.assertFalse(self.ev(0xAF, True))              # the laptop's volume key: never
         self.h.active = False
         self.assertFalse(self.ev(UP, True))
-        self.assertEqual(self.got, [(0x51, False)])
+        self.assertEqual(self.got, [(0x52, False)])
 
 
 class RemoteOnlyMode(unittest.TestCase):

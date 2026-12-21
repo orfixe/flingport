@@ -33,6 +33,7 @@ def child(lang: str, home: str, shots: str) -> None:
     for n in ("refresh", "scan", "check_online"):
         setattr(F.State, n, lambda *a, **k: None)
     F.LiveWindow.start = lambda self: None           # no scrcpy, no TV
+    F.P.RemoteKeyHook.start = lambda self: None      # the real keyboard stays alone
     bad, seen = [], []
     for size in ("S", "M", "L"):
         st = F.State()
@@ -86,6 +87,27 @@ def child(lang: str, home: str, shots: str) -> None:
                 F.time.sleep(0.4); app.processEvents()
                 w.grab().save(os.path.join(shots, f"live-{lang}-{size}-page{page}.png"))
         w.show_page(0)
+        # the keyboard switch: arrows and WASD are the remote; off, or a text field on the TV: typing
+        if w.hint.text().endswith("…"):
+            bad.append(f"{size}: the line under the picture is cut: {w.hint.text()}")
+        keys = []
+        st.tv_key = keys.append
+        for vk in (0x57, 0x25, 0x45, 0x51, 0x1B + 0x40):       # W, left, E, Q, [
+            w._live_key(vk, False)
+        w._live_key(0x45, True)                      # OK held: once
+        if keys != [F.KEY[k] for k in ("up", "left", "ok", "back")]:
+            bad.append(f"{size}: keys {keys}")
+        on = [w._keyhook.on]
+        st.tv_field = {"value": ""}
+        st.field_changed.emit(st.tv_field)
+        on.append(w._keyhook.on)
+        st.tv_field = None
+        st.field_changed.emit(None)
+        w.kb_switch.sw.click()
+        on += [w._keyhook.on, st.conf["live_keys"]]
+        w.kb_switch.sw.click()
+        if on + [w._keyhook.on] != [True, False, False, False, True]:
+            bad.append(f"{size}: the switch {on}")
         # a start that fails before scrcpy says why and offers another try
         w._opening = True
         st._set(last_error="E42")
