@@ -1,8 +1,9 @@
 {
- "v": 1,
+ "v": 2,
  "modules": [
   {
    "module": "weather",
+   "kind": "module",
    "title": {
     "en": "Weather",
     "ru": "Погода"
@@ -69,6 +70,7 @@
   },
   {
    "module": "MMM-WiFiPassword",
+   "kind": "module",
    "title": {
     "en": "Wi-Fi for guests",
     "ru": "Wi-Fi для гостей"
