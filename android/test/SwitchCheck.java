@@ -45,8 +45,11 @@ public final class SwitchCheck {
         one("cast command", SwitchCheck::castCommand);
         one("cast load", SwitchCheck::castLoad);
         one("cast status", SwitchCheck::castStatus);
+        one("cast gone", SwitchCheck::castGone);
+        one("timed thread", SwitchCheck::timedThread);
         one("debugging answer", SwitchCheck::adbAnswer);
         one("debugging question", SwitchCheck::adbQuestion);
+        one("debugging streams", SwitchCheck::adbLate);
         one("levels", SwitchCheck::levels);
         one("typing", SwitchCheck::typing);
         one("saved lists", SwitchCheck::savedLists);
@@ -407,6 +410,35 @@ public final class SwitchCheck {
         check("the last TV's film and volume stay: " + s.title + ", " + s.volume, s.title == null && s.volume == -1 && !s.hasMedia());
     }
 
+    /** The TV is unplugged: no goodbye, only silence. */
+    private static void castGone() throws Exception {
+        List<FakeSocket> a = new CopyOnWriteArrayList<>();
+        Tls.TVS.put(A, port -> { FakeSocket s = new FakeSocket(); a.add(s); return s; });
+        Cast c = new Cast(null, new Said());
+        c.connect(A);
+        within(2000, () -> a.size() == 1 && all(a.get(0)).contains("GET_STATUS"));
+        int t = a.get(0).soTimeout;
+        check("silence is allowed for some pings, not for ever: " + t, t > 10000 && t <= 30000);
+        a.get(0).hush();
+        check("a silent TV's socket is closed", within(2000, () -> a.get(0).shut));
+        c.setVolume(30);
+        check("the next command connects again", within(2000, () -> a.size() == 2 && all(a.get(1)).contains("SET_VOLUME")));
+        c.leave();
+    }
+
+    private static void timedThread() throws Exception {
+        java.util.concurrent.ScheduledThreadPoolExecutor e = (java.util.concurrent.ScheduledThreadPoolExecutor) Atv.timed("check");
+        e.setKeepAliveTime(100, TimeUnit.MILLISECONDS);
+        java.util.concurrent.atomic.AtomicInteger n = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.ScheduledFuture<?> f = e.scheduleWithFixedDelay(n::incrementAndGet, 250, 250, TimeUnit.MILLISECONDS);
+        check("runs again and again, longer apart than the thread idles", within(3000, () -> n.get() >= 3));
+        f.cancel(false);
+        check("no thread is left when nothing is to do", within(3000, () -> e.getPoolSize() == 0));
+        CountDownLatch again = new CountDownLatch(1);
+        e.execute(again::countDown);
+        check("and a later task still runs", again.await(2, TimeUnit.SECONDS));
+    }
+
     // ------------------------------------------------------------ debugging (ADB)
 
     private static String denied(Adb adb, String host) {
@@ -471,6 +503,39 @@ public final class SwitchCheck {
     }
 
     // ------------------------------------------------------------ what the screen keeps per TV
+
+    /** A TV slow to open a shell: given up on, then it opens after all. */
+    private static void adbLate() throws Exception {
+        try (java.net.ServerSocket tv = new java.net.ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1"))) {
+            final BlockingQueue<Integer> shut = new LinkedBlockingQueue<>();
+            Thread t = new Thread(() -> {
+                try (java.net.Socket s = tv.accept()) {
+                    java.io.DataInputStream in = new java.io.DataInputStream(s.getInputStream());
+                    java.io.OutputStream o = s.getOutputStream();
+                    Adb.read(in);
+                    Adb.send(o, Adb.CNXN, 0x01000000, 4096, "device::\0".getBytes());
+                    int slow = Adb.read(in).a0;                       // the first shell: no answer in time
+                    int next = Adb.read(in).a0;
+                    Adb.send(o, Adb.OKAY, 70, slow, null);            // now it opens
+                    Adb.send(o, Adb.OKAY, 71, next, null);
+                    Adb.send(o, Adb.WRTE, 71, next, "hello".getBytes());
+                    Adb.send(o, Adb.CLSE, 71, next, null);
+                    for (Adb.Msg m; (m = Adb.read(in)) != null; ) if (m.cmd == Adb.CLSE) shut.add(m.a1);
+                } catch (Exception ignored) {}
+            });
+            t.setDaemon(true);
+            t.start();
+            Adb.choose("127.0.0.1");
+            try (AdbLink l = AdbLink.open(new Adb(new android.content.Context()), "127.0.0.1", tv.getLocalPort())) {
+                boolean gaveUp = false;
+                try { l.shell("slow", 200); } catch (java.io.IOException e) { gaveUp = true; }
+                check("a shell the TV doesn't open is given up on", gaveUp);
+                check("the next one works on the same connection", "hello".equals(l.shell("next", 2000)));
+                Integer id = shut.poll(2, TimeUnit.SECONDS);
+                check("the late one is closed on the TV: " + id, id != null && id == 70);
+            }
+        }
+    }
 
     private static void levels() {
         LevelWalk w = new LevelWalk();

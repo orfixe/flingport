@@ -111,6 +111,23 @@ abstract class NetTv implements TvLink {
 
     @Override public boolean handles(String h) { return h != null && hosts.has(prefs.getString("tvs", "[]"), h); }
 
+    /** Known again at a new address by the network card's own number (Roku says it, a Philips mostly,
+     *  a Viera never: that one is found anew). */
+    @Override public java.util.Map<String, String> ids() { return TvBook.ids(prefs.getString("tvs", "[]"), "mac"); }
+
+    /** The search heard this TV at a second address (cable and Wi‑Fi at once) while it still answers at
+     *  the saved one: that one stays, or the list and the choice would jump between the two. */
+    private boolean stillElsewhere(JSONObject info) {
+        String id = TvBook.id(info.optString("mac")), at = TvBook.elsewhere(ids(), info.optString("host"), id);
+        if (at == null) return false;
+        try {
+            JSONObject there = identify(at);
+            return there != null && id.equals(TvBook.id(there.optString("mac")));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     protected JSONObject entry(String h) {
         try {
             JSONArray a = new JSONArray(prefs.getString("tvs", "[]"));
@@ -124,18 +141,9 @@ abstract class NetTv implements TvLink {
         try {
             String h = info.optString("host");
             if (h.isEmpty()) return;
-            JSONArray a = new JSONArray(prefs.getString("tvs", "[]")), out = new JSONArray();
-            for (int i = 0; i < a.length(); i++) {
-                JSONObject o = a.getJSONObject(i);
-                if (!o.optString("host").equals(h)) { out.put(o); continue; }
-                for (java.util.Iterator<String> k = o.keys(); k.hasNext(); ) {
-                    String key = k.next();
-                    if (info.optString(key).isEmpty() && !o.optString(key).isEmpty()) info.put(key, o.get(key));
-                }
-            }
-            if (info.optString("name").isEmpty()) info.put("name", tag());
-            out.put(info);
-            prefs.edit().putString("tvs", out.toString()).apply();
+            String all = TvBook.put(prefs.getString("tvs", "[]"), info, "mac", "name", "model", "mac", "mac2", "api");
+            if (info.optString("name").isEmpty()) all = TvBook.put(all, info.put("name", tag()), "mac");
+            prefs.edit().putString("tvs", all).apply();
         } catch (Exception ignored) {}
     }
 
@@ -169,7 +177,7 @@ abstract class NetTv implements TvLink {
 
     @Override public boolean answered(String h, String reply) {
         JSONObject i = ours(h);
-        if (i == null) return false;
+        if (i == null || stillElsewhere(i)) return false;
         boolean fresh = !handles(h);
         remember(i);
         if (fresh) claim.accept(h);

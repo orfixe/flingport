@@ -60,6 +60,13 @@ public final class TvBookCheck {
         String lg2 = TvBook.put(lg.replace("\"model\"", "\"mac\":\"" + A + "\",\"model\""), renewed, "uuid", "name", "model", "uuid", "mac");
         check("moved: what the TV didn't say stays", lg2.contains(A) && lg2.contains("QE55") && !lg2.contains("192.168.1.20"));
 
+        // Roku, Philips: what is known of the TV besides its name
+        String ph = TvBook.put("[]", tv("10.0.0.7", "mac", A).put("api", "5").put("mac2", B), "mac");
+        String ph2 = TvBook.put(ph, tv("10.0.0.8", "mac", A), "mac", "name", "model", "mac", "mac2", "api");
+        check("Philips at a new address: one entry, its API stays", TvBook.ids(ph2, "mac").size() == 1 && ph2.contains("10.0.0.8") && !ph2.contains("10.0.0.7") && ph2.contains("api") && ph2.contains(B));
+        String mute = TvBook.put(ph, tv("10.0.0.7", "mac", ""), "mac", "name", "model", "mac", "mac2", "api");
+        check("asked without an answer about its card: still known", TvBook.id(A).equals(TvBook.ids(mute, "mac").get("10.0.0.7")));
+
         // two TVs of one model and name
         ids = TvBook.ids(two, "mac");
         check("one model: two entries", ids.size() == 2);

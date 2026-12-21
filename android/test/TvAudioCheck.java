@@ -148,6 +148,35 @@ public final class TvAudioCheck {
         eq("url base", r2 == null ? null : r2[2], "http://192.168.1.20:8080/rc/control");
         eq("no rendering control", TvAudioProto.renderer(sony.replace("RenderingControl:1", "ConnectionManager:1"), "http://h/"), null);
         eq("not xml", TvAudioProto.renderer(null, "http://h/"), null);
+        eq("no description of the service", r == null ? null : r[4], "");
+        String[] r3 = TvAudioProto.renderer(sony.replace("<controlURL>/upnp/control/RenderingControl<", "<SCPDURL>/rc.xml</SCPDURL><controlURL>/upnp/control/RenderingControl<"), "http://192.168.1.20:52323/dmr.xml");
+        eq("its description", r3 == null ? null : r3[4], "http://192.168.1.20:52323/rc.xml");
+        scale();
+    }
+
+    /** A TV whose own volume scale is not 0–100. */
+    private static void scale() {
+        String scpd = "<scpd><serviceStateTable><stateVariable sendEvents=\"no\"><name>Brightness</name><allowedValueRange><minimum>0</minimum><maximum>7</maximum></allowedValueRange></stateVariable>"
+                + "<stateVariable sendEvents=\"no\"><name>Volume</name><dataType>ui2</dataType><allowedValueRange><minimum>0</minimum><maximum>50</maximum><step>1</step></allowedValueRange></stateVariable>"
+                + "</serviceStateTable></scpd>";
+        eq("own scale", java.util.Arrays.toString(TvAudioProto.range(scpd)), "[0, 50]");
+        eq("none said", java.util.Arrays.toString(TvAudioProto.range(null)), "[0, 100]");
+        eq("nonsense", java.util.Arrays.toString(TvAudioProto.range(scpd.replace("<maximum>50<", "<maximum>0<"))), "[0, 100]");
+        eq("25 of 50 is half", TvAudioProto.to100(TvAudioProto.rawVolume("<CurrentVolume>25</CurrentVolume>"), 0, 50), 50);
+        eq("no answer", TvAudioProto.to100(TvAudioProto.rawVolume("<x/>"), 0, 50), -1);
+        check("80 is sent as 40", TvAudioProto.setRawVolume(TvAudioProto.from100(80, 0, 50))[1].contains("<DesiredVolume>40</DesiredVolume>"));
+        eq("0-100 as before", TvAudioProto.from100(37, 0, 100), 37);
+        boolean moves = true, back = true;
+        for (int[] s : new int[][]{{0, 100}, {0, 50}, {0, 60}, {0, 30}, {0, 15}, {0, 255}, {1, 40}})
+            for (int raw = s[0]; raw <= s[1]; raw++) {
+                int l = TvAudioProto.to100(raw, s[0], s[1]);
+                if (s[1] - s[0] <= 100 && TvAudioProto.from100(l, s[0], s[1]) != raw) back = false;
+                int now = TvAudioProto.from100(l, s[0], s[1]);
+                if (l < 100 && TvAudioProto.from100(TvAudioProto.stepped(l, 24, s[0], s[1]), s[0], s[1]) <= now) moves = false;
+                if (l > 0 && TvAudioProto.from100(TvAudioProto.stepped(l, 25, s[0], s[1]), s[0], s[1]) >= now) moves = false;
+            }
+        check("every level comes back as it was", back);
+        check("a key always moves the level", moves);
     }
 
     private static void requests() {
