@@ -10039,6 +10039,8 @@ class Panel(QWidget):
             h.keys = {0x1B}
         elif s.remote_ready:
             h.keys = set(h.KEYS) | set(self._VK_QT) | self._HELP_VK | (set(R.DIGIT_VK) if R.numbers_mode(self) else set())
+            if mode == "remote":             # letters, comma and dot are text for the app behind the panel
+                h.keys -= h.TEXT
         elif s.panel == "casting":           # no remote yet: ← / → seek, Space pauses
             h.keys = {0x25, 0x27, 0x20, 0x1B} | self._HELP_VK
         else:
@@ -10301,6 +10303,8 @@ class Panel(QWidget):
                 return True
             return False
         if self._editing():
+            return False
+        if self._kb_mode() == "off":         # not captured: no key drives the TV, the panel's focus or not
             return False
         k = e.key()
         mods = e.modifiers()

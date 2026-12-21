@@ -1450,6 +1450,7 @@ class RemoteKeyHook:
     KEYS = {VK_LEFT, VK_UP, VK_RIGHT, VK_DOWN, VK_RETURN, VK_BACK, VK_SPACE, VK_HOME,
             VK_ESCAPE, VK_OEM_PLUS, VK_OEM_MINUS, VK_ADD, VK_SUBTRACT,
             VK_OEM_COMMA, VK_OEM_PERIOD} | VK_LETTERS
+    TEXT = VK_LETTERS | {VK_OEM_COMMA, VK_OEM_PERIOD}     # typed in any text: "only the remote's keys" leaves them
 
     # never taken, even in "all keys" mode: modifiers, lock keys, the laptop's volume / media /
     # brightness keys, Print Screen and the Windows / menu keys stay with Windows
