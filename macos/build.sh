@@ -64,6 +64,7 @@ python3 "$EXT_OUT/build.py" chrome firefox >/dev/null
   cp "$BIN" "$APP/Contents/MacOS/Fling"
   # Port-specific plist (own bundle id) — not upstream com.damionrashford.fling
   cp "$ROOT/macos/Info.plist" "$APP/Contents/Info.plist"
+  cp "$ROOT/macos/Flingport.icns" "$APP/Contents/Resources/"
   mkdir -p "$APP/Contents/Resources/extension"
   cp -R "$EXT_OUT/dist/chrome" "$EXT_OUT/dist/firefox" "$APP/Contents/Resources/extension/"
   # The TV helper (TVHelper.swift): Fling Agent and the app-icon reader, put on the TV only

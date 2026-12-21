@@ -5,33 +5,30 @@ import AppIntents
 import SwiftUI
 import WidgetKit
 
-/// Few keys, large ones. Colour by role: power red, OK accent, the rest calm. The system's own fills,
-/// colours, text sizes and margins, as in Apple's widgets.
+/// Few keys, large ones, round as in Control Center and Apple's own TV remote there. Only power has a
+/// colour. The system's own fills, text sizes and margins.
 struct Key: View {
     let action: String, icon: String, name: String
-    /// On the volume plate: no face of its own.
+    /// On the ring or the volume capsule: no face of its own.
     var bare = false
     @Environment(\.widgetRenderingMode) private var mode
     var body: some View {
         Button(intent: RemoteKey(action)) {
-            Group {
-                if action == "ok" { Text(verbatim: "OK").font(.title3.weight(.semibold)) }
-                else { Image(systemName: icon).font(.title3.weight(.semibold)) }
-            }
-            .foregroundStyle(lit ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background { if !bare { Face(fill: fill) } }
-            .contentShape(Rectangle())
+            Image(systemName: icon).font(.title3.weight(.semibold))
+                .foregroundStyle(lit ? AnyShapeStyle(.white) : AnyShapeStyle(.primary))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background { if !bare { Capsule().fill(lit ? AnyShapeStyle(.red) : AnyShapeStyle(.fill.secondary)) } }
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(name)
     }
     /// A solid colour only in full colour: tinted or dimmed by the system, white on it would vanish.
-    private var lit: Bool { mode == .fullColor && (action == "power" || action == "ok") }
-    private var fill: AnyShapeStyle {
-        guard lit else { return AnyShapeStyle(.fill.secondary) }
-        return action == "power" ? AnyShapeStyle(Color.red.gradient) : AnyShapeStyle(Color.accentColor.gradient)
-    }
+    private var lit: Bool { mode == .fullColor && action == "power" }
+
+    /// A round key of the one size they all have.
+    func round() -> some View { frame(width: Self.size, height: Self.size) }
+    static let size: CGFloat = 52
 
     static func of(_ a: String, _ ru: Bool, bare: Bool = false) -> Key {
         func k(_ icon: String, _ r: String, _ e: String) -> Key { Key(action: a, icon: icon, name: ru ? r : e, bare: bare) }
@@ -44,16 +41,38 @@ struct Key: View {
         case "down": return k("chevron.down", "Вниз", "Down")
         case "left": return k("chevron.left", "Влево", "Left")
         case "right": return k("chevron.right", "Вправо", "Right")
-        case "ok": return k("", "OK", "OK")
         case "back": return k("arrow.uturn.backward", "Назад", "Back")
         default: return k("house.fill", "Домой", "Home")
         }
     }
 }
 
-struct Face<S: ShapeStyle>: View {
-    let fill: S
-    var body: some View { RoundedRectangle(cornerRadius: 12, style: .continuous).fill(fill) }
+/// The arrows as one ring with OK in the middle. The keys are the ring's thirds: a widget's clicks go by
+/// rectangles, and an arrow is its whole side, not only the chevron.
+struct Ring: View {
+    let russian: Bool, size: CGFloat
+    var body: some View {
+        let third = size / 3
+        ZStack {
+            Circle().fill(.fill.secondary)
+            Grid(horizontalSpacing: 0, verticalSpacing: 0) {
+                GridRow { Color.clear; Key.of("up", russian, bare: true); Color.clear }
+                GridRow { Key.of("left", russian, bare: true); ok; Key.of("right", russian, bare: true) }
+                GridRow { Color.clear; Key.of("down", russian, bare: true); Color.clear }
+            }
+            .frame(width: third * 3, height: third * 3)
+        }
+        .frame(width: size, height: size)
+    }
+    private var ok: some View {
+        Button(intent: RemoteKey("ok")) {
+            Text(verbatim: "OK").font(.title3.weight(.semibold))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background { Circle().fill(.fill).padding(-5) }
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
 }
 
 /// The TV's name, the dot and what is on. A click on that line looks again.
@@ -78,41 +97,42 @@ struct Head: View {
     }
 }
 
-/// Quieter, the level as the TV said it, louder: one plate.
+/// Quieter, the level as the TV said it, louder: one capsule.
 struct VolumePlate: View {
     let e: Entry
     var wide = true
     var body: some View {
         HStack(spacing: 0) {
-            Key.of("vol_down", e.russian, bare: true).frame(maxWidth: wide ? 62 : .infinity)
-            VStack(spacing: 6) {
-                Text(e.state?.level ?? "…").font(.callout.weight(.semibold)).monospacedDigit()
-                    .lineLimit(1).minimumScaleFactor(0.7)
+            Key.of("vol_down", e.russian, bare: true).frame(maxWidth: wide ? 56 : .infinity)
+            HStack(spacing: 10) {
                 if wide, let v = e.state?.knownVolume {
                     GeometryReader { g in
                         Capsule().fill(.fill)
-                        Capsule().fill(Color.accentColor).frame(width: g.size.width * CGFloat(e.state?.muted == true ? 0 : v) / 100)
+                        Capsule().fill(.primary).frame(width: g.size.width * CGFloat(e.state?.muted == true ? 0 : v) / 100)
                     }
                     .frame(height: 5)
                 }
+                Text(e.state?.level ?? "…").font(.callout.weight(.semibold)).monospacedDigit()
+                    .lineLimit(1).minimumScaleFactor(0.7)
             }
             .frame(maxWidth: wide ? .infinity : 48)
-            Key.of("vol_up", e.russian, bare: true).frame(maxWidth: wide ? 62 : .infinity)
+            Key.of("vol_up", e.russian, bare: true).frame(maxWidth: wide ? 56 : .infinity)
         }
-        .frame(maxHeight: .infinity)
-        .background(Face(fill: .fill.tertiary))
+        .frame(height: Key.size)
+        .background(Capsule().fill(.fill.secondary))
     }
 }
 
 struct MainLook: View {
     let e: Entry
     var body: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
                 Head(e: e)
-                Key.of("play_pause", e.russian).frame(width: 64)
-                Key.of("power", e.russian).frame(width: 64)
+                Key.of("play_pause", e.russian).round()
+                Key.of("power", e.russian).round()
             }
+            Spacer(minLength: 8)
             VolumePlate(e: e)
         }
     }
@@ -121,34 +141,42 @@ struct MainLook: View {
 struct SmallLook: View {
     let e: Entry
     var body: some View {
-        VStack(spacing: 8) {
-            Key.of("power", e.russian)
-            if let said { Text(said).font(.caption.weight(.medium)).lineLimit(1).minimumScaleFactor(0.7) }
+        VStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Key.of("power", e.russian).round()
+                Text(said ?? "").font(.caption.weight(.medium)).foregroundStyle(.secondary)
+                    .lineLimit(3).minimumScaleFactor(0.7)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            Spacer(minLength: 8)
             VolumePlate(e: e, wide: false)
         }
     }
+    /// A press or a reason for its few seconds, else the TV's name.
     private var said: String? {
-        e.state?.tv == nil ? DeskRemote.Failure.noTV.text(russian: e.russian) : e.passing ? e.line : nil
+        e.state?.tv == nil ? DeskRemote.Failure.noTV.text(russian: e.russian) : e.passing ? e.line : e.state?.tv
     }
 }
 
 struct PadLook: View {
     let e: Entry
     var body: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 8) {
+        VStack(spacing: 0) {
+            HStack(spacing: 10) {
                 Head(e: e)
-                Key.of("power", e.russian).frame(width: 64)
+                Key.of("play_pause", e.russian).round()
+                Key.of("power", e.russian).round()
             }
-            .frame(height: 56)
-            ForEach([["back", "up", "home"], ["left", "ok", "right"], ["", "down", "play_pause"]], id: \.self) { row in
-                HStack(spacing: 8) {
-                    ForEach(row, id: \.self) { a in
-                        if a.isEmpty { Color.clear } else { Key.of(a, e.russian) }
-                    }
-                }
+            Spacer(minLength: 8)
+            HStack(alignment: .bottom, spacing: 0) {
+                Key.of("back", e.russian).round()
+                Spacer(minLength: 0)
+                Ring(russian: e.russian, size: 192)
+                Spacer(minLength: 0)
+                Key.of("home", e.russian).round()
             }
-            VolumePlate(e: e).frame(height: 56)
+            Spacer(minLength: 8)
+            VolumePlate(e: e)
         }
     }
 }
