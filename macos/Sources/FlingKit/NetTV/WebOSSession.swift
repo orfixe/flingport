@@ -69,6 +69,7 @@ final class WebOSSession {
         let delegate = TrustTV(host: host)
         let cfg = URLSessionConfiguration.ephemeral
         cfg.timeoutIntervalForRequest = 10
+        cfg.connectionProxyDictionary = [:]
         let s = URLSession(configuration: cfg, delegate: delegate, delegateQueue: nil)
         let t = s.webSocketTask(with: url)
         session = s

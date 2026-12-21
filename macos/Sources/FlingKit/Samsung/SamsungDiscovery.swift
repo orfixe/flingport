@@ -20,22 +20,26 @@ public enum SamsungDiscovery {
     }
 
     /// SSDP for Samsung remotes and DLNA renderers, then /api/v2/ on each answer.
-    /// `target` defaults to the SSDP multicast group (tests point it at a simulator).
+    /// `onTV`: each TV as soon as it answered. `target` defaults to the SSDP multicast group (tests point it at a simulator).
     public static func discover(timeout: TimeInterval = 3,
                                 target: (host: String, port: UInt16) = ("239.255.255.250", 1900),
-                                apiPort: Int = SamsungProtocol.plainPort) async -> Found {
-        let answers = await Task.detached(priority: .userInitiated) {
-            ssdp(timeout: timeout, target: target)
-        }.value
+                                apiPort: Int = SamsungProtocol.plainPort,
+                                onTV: (@Sendable (SamsungTV) -> Void)? = nil) async -> Found {
         var dlna: [String: String] = [:]
-        var ips: [String] = []
-        for (ip, a) in answers {
-            if a.isRenderer, let loc = a.location { dlna[ip] = loc }
-            if a.maybeSamsung, !ips.contains(ip) { ips.append(ip) }
-        }
+        var asked = Set<String>()
         var tvs: [SamsungTV] = []
         await withTaskGroup(of: SamsungTV?.self) { group in
-            for ip in ips { group.addTask { await info(ip: ip, port: apiPort) } }
+            for await a in NetTVNet.answers(to: SamsungProtocol.searchTargets.map(SamsungProtocol.mSearch),
+                                            at: target.host, port: target.port, timeout: timeout) {
+                guard let s = SamsungProtocol.parseSSDP(a.text) else { continue }
+                if s.isRenderer, let loc = s.location { dlna[a.ip] = loc }
+                guard s.maybeSamsung, asked.insert(a.ip).inserted else { continue }
+                group.addTask {
+                    let tv = await info(ip: a.ip, port: apiPort)
+                    if let tv { onTV?(tv) }
+                    return tv
+                }
+            }
             for await tv in group { if let tv { tvs.append(tv) } }
         }
         return Found(tvs: tvs.sorted { $0.name < $1.name }, dlna: dlna)
@@ -45,23 +49,9 @@ public enum SamsungDiscovery {
     public static func info(ip: String, port: Int = SamsungProtocol.plainPort,
                             timeout: TimeInterval = 2.5) async -> SamsungTV? {
         guard let url = URL(string: "http://\(ip):\(port)/api/v2/") else { return nil }
-        let cfg = URLSessionConfiguration.ephemeral
-        cfg.timeoutIntervalForRequest = timeout
-        cfg.timeoutIntervalForResource = timeout
-        let session = URLSession(configuration: cfg)
-        defer { session.finishTasksAndInvalidate() }
-        guard let (data, resp) = try? await session.data(from: url),
-              (resp as? HTTPURLResponse)?.statusCode == 200 else { return nil }
+        guard let (data, resp) = try? await TVHTTP.data(for: URLRequest(url: url, timeoutInterval: timeout), timeout: timeout),
+              resp.statusCode == 200 else { return nil }
         return SamsungProtocol.deviceInfo(json: data, ip: ip)
-    }
-
-    /// Blocking: sends the M-SEARCHes, collects answers until `timeout`, by sender IP. To the
-    /// group the search leaves by every network this Mac is on (NetTVNet.search).
-    static func ssdp(timeout: TimeInterval, target: (host: String, port: UInt16))
-        -> [(String, SamsungProtocol.SSDPAnswer)] {
-        NetTVNet.search(SamsungProtocol.searchTargets.map(SamsungProtocol.mSearch),
-                        to: target.host, port: target.port, timeout: timeout)
-            .compactMap { answer in SamsungProtocol.parseSSDP(answer.text).map { (answer.ip, $0) } }
     }
 
     /// Wake-on-LAN to the broadcast address and the TV's /24, ports 9 and 7.

@@ -23,7 +23,7 @@ public enum TVReachability {
         return await withTaskGroup(of: Bool.self) { group in
             for port in ports {
                 group.addTask {
-                    tun ? await talksBack(host: host, port: port, timeout: timeout + talkWait)
+                    tun ? await answersItself(host: host, port: port, timeout: timeout + talkWait)
                         : await knock(host: host, port: port, timeout: timeout)
                 }
             }
@@ -136,11 +136,29 @@ public enum TVReachability {
         return out
     }
 
+    /// Ports that speak TLS: Cast, the Android TV remote, Samsung's and LG's.
+    static let tlsPorts: Set<UInt16> = [8009, 6466, 6467, 8002, 3001]
+
+    /// The TV itself, not a VPN's tunnel, answers on this port: past the tunnel through the Mac's
+    /// own card, or through it (some VPNs pass the home network on and let no one past them).
+    static func answersItself(host: String, port: UInt16, timeout: TimeInterval) async -> Bool {
+        await withTaskGroup(of: Bool.self) { group in
+            group.addTask { await talksBack(host: host, port: port, timeout: timeout) }
+            group.addTask { await talksBack(host: host, port: port, timeout: timeout, bound: false) }
+            if tlsPorts.contains(port) {
+                group.addTask { await LocalNet.certificate(host, port: port, timeout: timeout) != nil }
+            }
+            for await yes in group where yes { group.cancelAll(); return true }
+            return false
+        }
+    }
+
     /// True when the TV says something back on `port` to a small HTTP request: an HTTP port
     /// answers it, a TLS one sends an alert. A tunnel alone only closes the connection.
-    static func talksBack(host: String, port: UInt16, timeout: TimeInterval) async -> Bool {
+    static func talksBack(host: String, port: UInt16, timeout: TimeInterval, bound: Bool = true) async -> Bool {
         guard let nwPort = NWEndpoint.Port(rawValue: port) else { return false }
-        let connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: .tcp)
+        let connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: LocalNet.tcp(for: host, bound: bound))
+        let hello = port == 5555 ? ADBClient.hello : Data("GET / HTTP/1.0\r\n\r\n".utf8)
         let once = Once()
         return await withCheckedContinuation { (cont: CheckedContinuation<Bool, Never>) in
             let finish: @Sendable (Bool) -> Void = { heard in
@@ -152,7 +170,7 @@ public enum TVReachability {
             connection.stateUpdateHandler = { state in
                 switch state {
                 case .ready:
-                    connection.send(content: Data("GET / HTTP/1.0\r\n\r\n".utf8), completion: .contentProcessed { _ in })
+                    connection.send(content: hello, completion: .contentProcessed { _ in })
                     connection.receive(minimumIncompleteLength: 1, maximumLength: 1) { data, _, _, _ in
                         finish((data?.isEmpty == false))
                     }
@@ -174,7 +192,7 @@ public enum TVReachability {
 
     static func ask(host: String, port: UInt16, timeout: TimeInterval) async -> PortAnswer {
         guard let nwPort = NWEndpoint.Port(rawValue: port) else { return .refused }
-        let connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: .tcp)
+        let connection = NWConnection(host: NWEndpoint.Host(host), port: nwPort, using: LocalNet.tcp(for: host))
         let once = Once()
         return await withCheckedContinuation { (cont: CheckedContinuation<PortAnswer, Never>) in
             let finish: @Sendable (PortAnswer) -> Void = { answer in
