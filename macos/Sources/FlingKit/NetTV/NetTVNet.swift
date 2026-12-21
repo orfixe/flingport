@@ -22,27 +22,14 @@ public enum NetTVNet {
             req.httpBody = Data((body ?? "").utf8)
             if let type { req.setValue(type, forHTTPHeaderField: "Content-Type") }
         }
-        let cfg = URLSessionConfiguration.ephemeral
-        cfg.timeoutIntervalForRequest = timeout
-        cfg.timeoutIntervalForResource = timeout + 2
-        let session = URLSession(configuration: cfg, delegate: NoRedirect(), delegateQueue: nil)
-        defer { session.finishTasksAndInvalidate() }
-        let (data, resp) = try await session.data(for: req)
-        let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
-        guard (200..<300).contains(status) else { throw Refused(status: status) }
+        let (data, resp) = try await TVHTTP.data(for: req, timeout: timeout)
+        guard (200..<300).contains(resp.statusCode) else { throw Refused(status: resp.statusCode) }
         return data
     }
 
     public static func text(_ method: String, _ url: String, body: String? = nil, type: String? = nil,
                             headers: [String: String] = [:], timeout: TimeInterval = 4) async throws -> String {
         String(decoding: try await http(method, url, body: body, type: type, headers: headers, timeout: timeout), as: UTF8.self)
-    }
-
-    private final class NoRedirect: NSObject, URLSessionTaskDelegate {
-        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-                        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-            completionHandler(nil)
-        }
     }
 
     /// Something answers on one of these TCP ports.
@@ -54,6 +41,18 @@ public enum NetTVNet {
     public static func ssdp(targets: [String], timeout: TimeInterval, only: String? = nil) -> [(ip: String, text: String)] {
         search(targets.map(SamsungProtocol.mSearch), to: only ?? "239.255.255.250", timeout: timeout)
             .map { (only ?? $0.ip, $0.text) }
+    }
+
+    /// The same search off the caller's thread, answer by answer; it stops when nobody listens.
+    static func answers(to messages: [String], at host: String = "239.255.255.250", port: UInt16 = 1900,
+                        timeout: TimeInterval) -> AsyncStream<(ip: String, text: String)> {
+        AsyncStream { feed in
+            let work = Task.detached(priority: .userInitiated) {
+                _ = search(messages, to: host, port: port, timeout: timeout) { feed.yield((ip: $0, text: $1)) }
+                feed.finish()
+            }
+            feed.onTermination = { _ in work.cancel() }
+        }
     }
 
     /// An address the search may leave by: not loopback, not link-local.
@@ -92,8 +91,10 @@ public enum NetTVNet {
     /// A search to the multicast group leaves by the system's own choice of network and by every
     /// address this Mac has: with a VPN, a virtual adapter or Ethernet next to Wi-Fi the system's
     /// choice can be a network the TV is not on, and then no TV was ever found.
+    /// Ends early when its task is cancelled. `onAnswer`: each one as it comes.
     public static func search(_ messages: [String], to host: String, port: UInt16 = 1900,
-                              timeout: TimeInterval, limit: Int = 512) -> [(ip: String, text: String)] {
+                              timeout: TimeInterval, limit: Int = 512,
+                              onAnswer: ((String, String) -> Void)? = nil) -> [(ip: String, text: String)] {
         var dest = sockaddr_in()
         dest.sin_family = sa_family_t(AF_INET)
         dest.sin_port = port.bigEndian
@@ -101,7 +102,9 @@ public enum NetTVNet {
         let size = socklen_t(MemoryLayout<sockaddr_in>.size)
         var fds: [Int32] = []
         defer { fds.forEach { close($0) } }
-        let sources: [String?] = [nil] + (isGroup(host) ? localIPv4().map { Optional($0) } : [])
+        let cards = LocalNet.cards()
+        let own = LocalNet.card(for: host, among: cards).map { [LocalNet.text($0.ip)] } ?? []
+        let sources: [String?] = [nil] + (isGroup(host) ? localIPv4() : own).map { Optional($0) }
         for src in sources {
             let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
             guard fd >= 0 else { continue }
@@ -109,6 +112,11 @@ public enum NetTVNet {
             setsockopt(fd, IPPROTO_IP, IP_MULTICAST_TTL, &ttl, socklen_t(MemoryLayout<UInt8>.size))
             var ok = true
             if let src {
+                // the card itself, not only its address: a VPN's routes don't apply then
+                if let card = cards.first(where: { LocalNet.text($0.ip) == src }) {
+                    var index = Int32(bitPattern: card.index)
+                    setsockopt(fd, IPPROTO_IP, IP_BOUND_IF, &index, socklen_t(MemoryLayout<Int32>.size))
+                }
                 var from = sockaddr_in()
                 from.sin_family = sa_family_t(AF_INET)
                 inet_pton(AF_INET, src, &from.sin_addr)
@@ -136,7 +144,7 @@ public enum NetTVNet {
         var out: [(ip: String, text: String)] = []
         var buf = [UInt8](repeating: 0, count: 65_535)
         let end = Date().addingTimeInterval(timeout)
-        while !fds.isEmpty, out.count < limit {
+        while !fds.isEmpty, out.count < limit, !Task.isCancelled {
             let left = end.timeIntervalSinceNow
             if left <= 0 { break }
             var polls = fds.map { pollfd(fd: $0, events: Int16(POLLIN), revents: 0) }
@@ -151,7 +159,10 @@ public enum NetTVNet {
                 guard n > 0 else { continue }                // a socket error is read away by this too
                 var addr = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
                 inet_ntop(AF_INET, &from.sin_addr, &addr, socklen_t(INET_ADDRSTRLEN))
-                out.append((String(cString: addr), String(decoding: buf[0..<n], as: UTF8.self)))
+                let ip = String(cString: addr)
+                if LocalNet.isFake(ip) { continue }
+                out.append((ip, String(decoding: buf[0..<n], as: UTF8.self)))
+                onAnswer?(out[out.count - 1].ip, out[out.count - 1].text)
             }
         }
         return out

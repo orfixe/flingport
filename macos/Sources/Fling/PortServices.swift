@@ -358,7 +358,9 @@ final class PortServices: ObservableObject {
                 Task { await state.select(device: d) }
             }
         case "notify_track": settings.notifyTrack = (body["on"] as? Bool) ?? !settings.notifyTrack
-        case "rescan", "refresh": Task { await state.refresh() }
+        case "rescan", "refresh":
+            state.startFinding()
+            Task { await state.refresh() }
         case "open_panel", "open_setup": openPanel()
         case "pair_remote":
             openPanel()
@@ -434,7 +436,7 @@ final class PortServices: ObservableObject {
             "catt": state.panel != .setupNeeded,
             "device": state.selectedDevice.map { ["name": $0.name, "ip": $0.ip] as [String: Any] } ?? NSNull(),
             "devices": state.devices.map { ["name": $0.name, "ip": $0.ip] },
-            "scanning": state.devices.isEmpty,
+            "scanning": state.devices.isEmpty && !state.tvSearch.ended,
             "panel": panel, "casting": state.castInFlight || bridgeCasting,
             "media": ["state": opt(mediaState == "UNKNOWN" ? "PLAYING" : mediaState), "title": opt(st.title),
                       "elapsed": opt(st.elapsed), "duration": opt(st.duration),

@@ -77,7 +77,7 @@ public enum SamsungDLNA {
 
     /// The control URL: from the SSDP location when there is one, else Samsung's usual `:9197/dmr`.
     public static func findControl(ip: String, location: String?, port: Int = SamsungProtocol.dlnaPort,
-                                   session: URLSession = .shared) async -> URL? {
+                                   session: URLSession = TVHTTP.session) async -> URL? {
         let candidates = [location, "http://\(ip):\(port)/dmr"].compactMap { $0 }.compactMap(URL.init(string:))
         for loc in candidates {
             var req = URLRequest(url: loc, timeoutInterval: 3)
@@ -92,7 +92,7 @@ public enum SamsungDLNA {
 
     @discardableResult
     public static func soap(_ control: URL, action: String, args: String = "",
-                            session: URLSession = .shared) async throws -> String {
+                            session: URLSession = TVHTTP.session) async throws -> String {
         var req = URLRequest(url: control, timeoutInterval: 8)
         req.httpMethod = "POST"
         req.setValue("text/xml; charset=\"utf-8\"", forHTTPHeaderField: "Content-Type")
@@ -107,7 +107,7 @@ public enum SamsungDLNA {
 
     /// Stop whatever plays, hand the TV the URL, play.
     public static func play(_ control: URL, url: String, title: String, mime: String,
-                            session: URLSession = .shared) async throws {
+                            session: URLSession = TVHTTP.session) async throws {
         _ = try? await soap(control, action: "Stop", session: session)
         try await soap(control, action: "SetAVTransportURI",
                        args: setURIArgs(url: url, title: title, mime: mime), session: session)

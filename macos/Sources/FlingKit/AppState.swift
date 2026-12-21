@@ -136,9 +136,12 @@ public final class AppState: ObservableObject {
     /// Port: quiet attempts at a dropped pairing in this run (`tryDroppedPairing`).
     var quietTries: [String: Int] = [:]
     static let maxQuietTries = 3
-    /// Port: the TV search succeeded once this run; until then it is retried.
-    private var scanned = false
-    private var lastScanTry: Date?
+    /// Port: the search for TVs (AppState+Finder); `tvSearch` is how it stands.
+    lazy var finder = makeFinder()
+    @Published public internal(set) var tvSearch = TVFindPhase.idle
+    /// "Add TV by IP…": how long an address has to answer, and who asks for Cast there (the tests' to change).
+    var addLimit: Duration = .seconds(4)
+    var googleAt: @Sendable (String) async -> GoogleTVProbe.Hit? = { await GoogleTVProbe.find(ip: $0) }
     var deviceMemory = DeviceMemory.standard
     /// What the current tab's page is actually playing, from the in-page probe.
     @Published public private(set) var tabMedia: TabMedia?
@@ -164,7 +167,7 @@ public final class AppState: ObservableObject {
     private var refreshing = false
     /// Bumped by explicit user choices (device/browser switch); an in-flight
     /// refresh that started before the bump discards its results.
-    private var interactionGeneration = 0
+    var interactionGeneration = 0
     private var volumeTask: Task<Void, Never>?
     /// Port: when the slider last asked for a level (see `apply`).
     private(set) var volumeAskedAt: Date?
@@ -233,38 +236,47 @@ public final class AppState: ObservableObject {
 
     /// Pure transition, separated from I/O so it can be tested directly.
     public func apply(tab: TabRef?, status: CastStatus) {
-        self.tab = tab
-        self.status = status
+        // Port: only what changed is published: every assignment redraws the panel
+        if self.tab != tab { self.tab = tab }
+        if self.status != status { self.status = status }
         // Port: a status read before the TV took the level just asked for would put the
         // slider back for a moment; what was asked stays for `volumeSettle`.
-        if let v = status.volume, Self.takesReportedVolume(v, shown: volume, askedAt: volumeAskedAt) { self.volume = v }
+        if let v = status.volume, Self.takesReportedVolume(v, shown: volume, askedAt: volumeAskedAt),
+           volume != v { volume = v }
 
-        guard catt != nil else { panel = .setupNeeded; return }
+        let next = nextPanel(tab: tab, status: status)
+        if panel != next { panel = next }
+    }
+
+    private func nextPanel(tab: TabRef?, status: CastStatus) -> PanelState {
+        guard catt != nil else { return .setupNeeded }
 
         // hasMedia, not isPlaying — a paused video is still casting.
         if status.hasMedia {
-            panel = .casting
+            return .casting
         } else if let tab, CastPlanner.plan(tab: tab, media: tabMedia).kind.isCastable {
             // Planner, not tab.kind: the in-page probe can make a "not a video
             // page" castable by finding its actual stream.
-            panel = .idleCastable
+            return .idleCastable
         } else if case .notCastable(let reason)? = tab?.kind {
-            panel = .idleNotCastable(reason: reason)
+            return .idleNotCastable(reason: reason)
         } else {
-            panel = .idleNotCastable(reason: "No page open")
+            return .idleNotCastable(reason: "No page open")
         }
     }
 
     // MARK: - refresh
 
     /// Every call here is blocking subprocess I/O, so it runs off the main
-    /// actor. Two phases: the browser/tab/status read applies as soon as it
-    /// lands, and the ~10s first-run device scan lands separately — the panel
+    /// actor. The search for TVs runs on its own (AppState+Finder): the panel
     /// must never wait on discovery to show the current tab.
     public func refresh() async {
         if let ip = selectedDevice?.ip, remotePort[ip, default: .init()].wantsKnock(), remoteKnocks.insert(ip).inserted {
             Task { [weak self] in
-                let answer = await TVReachability.ask(host: ip, port: 6466, timeout: 1.5)
+                // behind a VPN's tunnel every port is open: there the remote itself has to answer
+                let answer: TVReachability.PortAnswer = TVReachability.tunnelled(ip)
+                    ? (await TVReachability.answersItself(host: ip, port: 6466, timeout: 3) ? .open : .silent)
+                    : await TVReachability.ask(host: ip, port: 6466, timeout: 1.5)
                 guard let self else { return }
                 self.remoteKnocks.remove(ip)
                 self.remotePort[ip, default: .init()].heard(answer, tvAnswers: self.lastCheck[ip] == true)
@@ -285,10 +297,6 @@ public final class AppState: ObservableObject {
         // Port: not a tailnet TV whose Cast port is closed — catt would wait out its timeout.
         // Port: a Samsung TV has no Cast status to read (catt would only time out).
         let knownDevice = isSamsungSelected || isNetTVSelected ? nil : self.castTarget
-        // Port: known TVs (from the last run) and saved tailnet TVs don't skip the search of
-        // home TVs; a failed one is retried.
-        let needsScan = !scanned && (!devices.contains { !$0.isTailnet }
-                                     || lastScanTry.map { Date().timeIntervalSince($0) > 30 } ?? true)
 
         let fast = await Task.detached(priority: .userInitiated) { () -> RefreshResult in
             let running = Browser.allCases.filter { browsers.isRunning($0) }
@@ -315,70 +323,12 @@ public final class AppState: ObservableObject {
 
         // A device or browser the user switched mid-read owns the panel now.
         guard gen == interactionGeneration else { return }
-        if let browser = fast.tab?.browser { activeBrowser = browser }
-        tabMedia = fast.media
-        probeHint = fast.probeHint
+        if let browser = fast.tab?.browser, activeBrowser != browser { activeBrowser = browser }
+        if tabMedia != fast.media { tabMedia = fast.media }
+        if probeHint != fast.probeHint { probeHint = fast.probeHint }
         apply(tab: fast.tab, status: fast.status)
         if knownDevice != nil { castAnswered(fast.status) }
         Task { await self.checkOnline() }
-
-        guard needsScan else { return }
-        lastScanTry = Date()
-        async let samsungFound = samsungScan()          // port: Samsung TVs over SSDP, in parallel
-        async let netFound = netTVScan()                // port: LG / Roku / Philips / Panasonic
-        async let castIDs = CastIDBrowse.find()          // port: each Cast TV's own id, by address
-        let castFound = await Task.detached(priority: .userInitiated) { try? catt.scan() }.value
-        let samsungList = await samsungFound
-        let netList = await netFound
-        // nil = the search failed (keeps the known TVs, see below)
-        let found: [DeviceInfo]? = (castFound == nil && samsungList.isEmpty && netList.isEmpty)
-            ? nil : mergeNetTVs(mergeDevices(cast: castFound ?? [], samsung: samsungList), net: netList)
-        let seenIDs = await castIDs
-        guard gen == interactionGeneration else { return }
-        let old = selectedDevice
-        let merged = DeviceMemory.merge(found: found, known: devices, selected: old, alsoSeen: castFound ?? [],
-                                        mac: { TVMACBook.shared.mac(for: $0) },
-                                        castID: { ip in seenIDs[ip] ?? CastIDBook.shared.id(for: ip) })
-        CastIDBook.shared.learn(seenIDs)                 // after: the old address's id found the TV
-        // The router gave the chosen TV a new address: its pairing goes along (upstream PR #16).
-        // A tailnet address stays the TV's own.
-        if let old, let new = merged.selected, old.ip != new.ip, !old.isTailnet {
-            await atv?.movePairing(from: old.ip, to: new.ip)
-            guard gen == interactionGeneration else { return }
-        }
-        if let old, merged.selected == nil {
-            await atv?.doubtPairing(host: old.ip)            // the TV there now may be another
-            guard gen == interactionGeneration else { return }
-        }
-        // Port: a failed search keeps the known TVs; a chosen TV that didn't answer stays
-        // chosen; away from home (nothing found, nothing chosen) a saved TV — e.g. on the
-        // tailnet — is picked.
-        if let found, !found.isEmpty { scanned = true }
-        devices = TailnetTVStore.shared.merged(into: merged.devices)
-        guard !devices.isEmpty else { return }
-        let next = merged.selected ?? (old == nil ? devices.first : nil)
-        let moved = old != nil && old?.ip != next?.ip
-        if moved { leaveTV() }
-        // Before the choice is dropped: a watcher of it may have more to say (the sleep timer).
-        if let old, next == nil { lastError = TVConnectionText.addressTaken(old.name) }
-        selectedDevice = next
-        if next?.ip != old?.ip { samsungSelectionChanged(); netTVSelectionChanged(); waitForCastVolume() }
-        deviceMemory?.save(selected: next, known: devices)
-        refreshTVPaired()
-        if moved {
-            if next == nil { apply(tab: tab, status: .empty) }      // what plays there is the other TV's
-            await closeLeftSession(keeping: next?.ip)
-            guard gen == interactionGeneration else { return }
-        }
-        Task { await self.checkOnline(force: true) }
-        if knownDevice == nil, !isSamsungSelected, !isNetTVSelected, let ip = castTarget {
-            let status = await Task.detached(priority: .userInitiated) {
-                try? catt.status(device: ip)
-            }.value
-            guard gen == interactionGeneration else { return }
-            apply(tab: tab, status: status ?? .empty)
-            castAnswered(status)
-        }
     }
 
     /// Cheap poll for the menu-bar clock while the panel is closed: one catt
@@ -455,7 +405,7 @@ public final class AppState: ObservableObject {
     /// Nothing aimed at the TV being left may reach the next one (upstream PRs #15, #16): its
     /// volume walk, a pending cast-volume command, a held arrow, a pairing in progress, and
     /// its session's state (power, foreground app, volume). `closeLeftSession` follows.
-    private func leaveTV() {
+    func leaveTV() {
         cancelTVVolumeWalk()
         volumeTask?.cancel()
         volumeTask = nil
@@ -479,7 +429,7 @@ public final class AppState: ObservableObject {
     }
 
     /// The network part of leaving a TV. `ip`: the TV chosen now, whose own connect stays.
-    private func closeLeftSession(keeping ip: String?) async {
+    func closeLeftSession(keeping ip: String?) async {
         await atv?.cancelPairing()
         if tvVoiceActive { await endVoiceSearch() }
         await atv?.disconnect(keeping: ip)

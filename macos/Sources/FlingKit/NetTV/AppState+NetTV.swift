@@ -69,30 +69,6 @@ public extension AppState {
         }
     }
 
-    /// A TV added by address: is an LG / Roku / Philips / Panasonic answering there?
-    func addNetTV(ip: String) async -> Bool {
-        guard let tv = await netTV?.add(ip: ip) else { return false }
-        devices.removeAll { $0.ip == tv.ip }
-        devices.append(tv.device)
-        await select(device: tv.device)
-        return true
-    }
-
-    /// "Add TV by IP…" (desktop `add_device_ip`): a Samsung, or an LG / Roku / Philips / Panasonic /
-    /// Kodi / Fire TV / DLNA renderer answering at this address, is added and selected. nil when added, else the line to show.
-    func addTV(ip raw: String) async -> String? {
-        let parsed = Self.parseTVAddress(raw, own: TVReachability.localIPv4())
-        guard let ip = parsed.ip else { return parsed.why }
-        if let tv = await samsung?.add(ip: ip) {
-            devices.removeAll { $0.ip == tv.ip }
-            devices.append(tv.device)
-            await select(device: tv.device)
-            return nil
-        }
-        if await addNetTV(ip: ip) { return nil }
-        return NetTVText.nothingAt(ip)
-    }
-
     /// A TV's address as typed by hand (PC parse_ip): spaces go, a comma (a Russian keyboard's
     /// number pad) counts as a dot, leading zeros go ("192.168.001.010" is .10). 0.x, 127.x,
     /// multicast, .0 / .255 and this Mac's own address are refused with the reason.
@@ -101,7 +77,7 @@ public extension AppState {
             .replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: " ", with: "")
         guard isIPv4(t) else { return (nil, NetTVText.notAnIP) }
         let n = t.split(separator: ".").map { Int($0)! }
-        if n[0] == 0 || n[0] == 127 || n[0] >= 224 || n[3] == 0 || n[3] == 255 { return (nil, NetTVText.noSuchTVAddress) }
+        if n[0] == 0 || n[0] == 127 || n[0] >= 224 || n[3] == 0 || n[3] == 255 || LocalNet.isFake(t) { return (nil, NetTVText.noSuchTVAddress) }
         let ip = n.map(String.init).joined(separator: ".")
         if own.contains(ip) { return (nil, NetTVText.ownAddress) }
         return (ip, nil)
@@ -134,17 +110,6 @@ public extension AppState {
     }
 
     // MARK: - routing (called from AppState)
-
-    internal func netTVScan() async -> [NetTV] {
-        guard let netTV else { return [] }
-        return await netTV.scan()
-    }
-
-    /// Cast devices and Samsungs, plus these TVs; one seen over Cast too is listed once, as itself.
-    internal func mergeNetTVs(_ list: [DeviceInfo], net: [NetTV]) -> [DeviceInfo] {
-        let ips = Set(net.map(\.ip))
-        return list.filter { !ips.contains($0.ip) } + net.map(\.device)
-    }
 
     internal func netTVSelectionChanged() {
         netTV?.select(ip: selectedNetTV?.ip)

@@ -66,7 +66,7 @@ final class ATVFramedConnection: @unchecked Sendable {
 
         connection = NWConnection(host: NWEndpoint.Host(host),
                                   port: NWEndpoint.Port(rawValue: port)!,
-                                  using: NWParameters(tls: tls))
+                                  using: LocalNet.tcp(for: host, tls: tls))
         self.capture = capture
         self.endpoint = "\(host):\(port)"
     }

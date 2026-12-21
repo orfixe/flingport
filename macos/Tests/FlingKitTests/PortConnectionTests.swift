@@ -293,6 +293,7 @@ private func key(_ code: Int32) -> Data { ATVRemoteMessage.keyInject(keyCode: co
     @Test func chosenTVMissingFromTheSearchStaysChosenAndListed() {
         let r = DeviceMemory.merge(found: [b], known: [a, b], selected: a)
         #expect(r.selected == a, "not swapped for the other TV")
+        #expect(DeviceMemory.merge(found: [a], known: [a, b], selected: a).devices == [a, b], "an unseen TV stays listed")
         #expect(Set(r.devices) == [a, b])
     }
 
