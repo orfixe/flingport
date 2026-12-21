@@ -144,7 +144,7 @@ final class AdbPair {
     static void pair(SSLContext c, String host, int port, String code, byte[] adbPubKey) throws Exception {
         // SSLSockets.exportKeyingMaterial is Android 12: on 10 and 11 the call was a NoSuchMethodError
         if (Build.VERSION.SDK_INT < 31) throw new IOException(L.t("Сопряжение по коду требует Android 12 или новее."));
-        Socket raw = new Socket();
+        Socket raw = Lan.socket(host);
         raw.connect(new InetSocketAddress(InetAddress.getByName(host), port), 4000);
         raw.setSoTimeout(15000);
         try (SSLSocket s = wrap(c, raw, host, port)) {

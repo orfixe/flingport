@@ -12,7 +12,7 @@ import java.util.List;
  *
  *  Adding a system: write a class that implements this, add it in TvLinks' constructor. What a
  *  system can't do keeps its default here, and the app hides it or says so. */
-interface TvLink {
+interface TvLink extends Ssdp.Asker {
     /** state: waiting (the TV asks on its screen) | ready | denied | error | offline — the remote's
      *  own state; info (only a message to show); apps | volume (they changed: redraw). Called on
      *  any thread. */
@@ -36,10 +36,9 @@ interface TvLink {
     boolean allowed(String host);
     /** A connection to this TV is up or being set up (it may be asking): leave it be. */
     boolean linked(String host);
-    /** A TV added by address: if it is one of this system, remember it. Slow: off the main thread. */
-    boolean probe(String host);
-    /** Looks for this system's TVs on the Wi‑Fi; `changed` runs off the main thread when some were found. */
-    void discover(Runnable changed);
+    /** A TV added by address: what remembers it when it is one of this system, else null. Slow: off
+     *  the main thread. (The search on the Wi‑Fi: Ssdp.Asker.) */
+    Runnable probe(String host);
     void forget(String host);
 
     void connect(String host);

@@ -73,7 +73,7 @@ final class Adb {
     private int keysEpoch;
     private final Map<String, String[]> lookups = new java.util.concurrent.ConcurrentHashMap<>();   // title → {videoId, duration}
 
-    Adb(Context ctx) { this.ctx = ctx; }
+    Adb(Context ctx) { this.ctx = ctx; Lan.init(ctx); }
 
     // ------------------------------------------------------------ keys
 
@@ -235,7 +235,7 @@ final class Adb {
     }
 
     private Session connect(String host, int port, List<Key> ks, int tlsKey, boolean allowPubkey) throws Exception {
-        Socket s = new Socket();
+        Socket s = Lan.socket(host);
         boolean ok = false, asking = false;
         try {
             try {
@@ -244,7 +244,7 @@ final class Adb {
                     s.connect(new InetSocketAddress(java.net.InetAddress.getByName(host), port), 2500);
                 } catch (java.net.SocketTimeoutException lost) {     // a weak Wi‑Fi loses a packet: once more before "closed"
                     try { s.close(); } catch (IOException ignored) {}
-                    s = new Socket();
+                    s = Lan.socket(host);
                     s.connect(new InetSocketAddress(java.net.InetAddress.getByName(host), port), 2500);
                 }
             } catch (IOException e) {
@@ -253,7 +253,7 @@ final class Adb {
                 boolean alt = false;
                 if (tlsPort > 0) {
                     try { s.close(); } catch (IOException ignored) {}
-                    s = new Socket();
+                    s = Lan.socket(host);
                     try {
                         s.connect(new InetSocketAddress(java.net.InetAddress.getByName(host), tlsPort), 2500);
                         port = tlsPort;

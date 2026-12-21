@@ -466,7 +466,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         KeysActivity.warn(this, ui);                                  // the TVs' keys don't open: say it, with the repairs
         discovery.start();
         AdbPair.start(this);                                          // Wireless debugging ports (mDNS)
-        links.discover(() -> main.post(() -> onDevices(lastFound)));   // Samsung / LG TVs (SSDP) join the same list
+        links.discover(this::relist);                                 // Samsung / LG TVs (SSDP) join the same list
         connectDevice();
         updater.resumed();                                           // back from "Install unknown apps": offer the update again
         if (BuildConfig.SELF_UPDATE) updater.checkDaily();             // quiet; speaks only if newer (GitHub build)
@@ -489,6 +489,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         main.removeCallbacks(probe);
         watchNetwork(false);
         discovery.stop();
+        links.stopSearch();
         if (dictation != null) dictation.cancel();
         holdUp(heldKey);
         if (mouseBox != null) mouseBox.show(false, null, adbOk());   // unplug the mouse from the TV
@@ -1340,6 +1341,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** Why the TV can't be reached, as far as the phone can tell. */
     private String offlineCause() { return precise(L.t("ТВ не отвечает.")); }
 
+    static final String VPN_BLOCKS = "VPN не пускает в домашнюю сеть. Разрешите в нём доступ к локальной сети.";
+
     /** "Couldn't reach the TV" → the actual cause, when the phone can tell. */
     private String precise(String m) {
         if (m == null || host == null) return m;
@@ -1348,27 +1351,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (Boolean.TRUE.equals(reachable)) return m;               // the TV answers: the network isn't the cause
         if (Tailnet.isTailnetHost(host)) return L.t("ТВ не отвечает через Tailscale.");
         try {
-            byte[] tv = java.net.InetAddress.getByName(host).getAddress();   // a numeric address: no lookup
-            android.net.ConnectivityManager cm = getSystemService(android.net.ConnectivityManager.class);
-            boolean wifi = false;
-            for (android.net.Network n : cm.getAllNetworks()) {
-                android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(n);
-                if (nc == null || !(nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
-                        || nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET))) continue;
-                wifi = true;
-                android.net.LinkProperties lp = cm.getLinkProperties(n);
-                if (lp == null) continue;
-                for (android.net.LinkAddress la : lp.getLinkAddresses()) {
-                    byte[] me = la.getAddress().getAddress();
-                    if (me.length != tv.length) continue;
-                    int bits = la.getPrefixLength();
-                    boolean same = true;
-                    for (int i = 0; i < bits && same; i++)
-                        same = ((me[i / 8] >> (7 - i % 8)) & 1) == ((tv[i / 8] >> (7 - i % 8)) & 1);
-                    if (same) return L.t("ТВ не отвечает: выключен или спит.");   // same network: it's the TV
-                }
-            }
-            return wifi ? L.t("Телефон и ТВ в разных сетях Wi‑Fi.") : L.t("Телефон не подключён к Wi‑Fi.");
+            java.net.InetAddress.getByName(host);                                // a numeric address: no lookup
+            return Lan.near(host) ? Lan.blocked() ? L.t(VPN_BLOCKS) : L.t("ТВ не отвечает: выключен или спит.")   // same network: it's the TV
+                    : Lan.here() ? L.t("Телефон и ТВ в разных сетях Wi‑Fi.") : L.t("Телефон не подключён к Wi‑Fi.");
         } catch (Exception e) { return m; }
     }
 
@@ -1403,17 +1388,44 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     }
 
     @Override public void onDevices(List<Discovery.Device> list) {
+        main.post(() -> { lastFound = new ArrayList<>(list); relist(); });
+    }
+
+    private final ExecutorService lists = Atv.serial("tv-list");
+    private boolean relisting;
+
+    /** What the search found changed: the list is put together again, once for all that comes in 250 ms. Any thread. */
+    private void relist() {
         main.post(() -> {
-            lastFound = new ArrayList<>(list);
-            devices = withManual(list);   // discovered TVs + the ones the user added by IP
-            followSelected(list);
-            DevicePicker.changed();
-            {
-                for (Discovery.Device d : devices) if (d.host.equals(host)) devName = displayName(d);   // refresh shown name
-                sync();
-            }
+            if (relisting) return;
+            relisting = true;
+            main.postDelayed(this::readLists, 250);
         });
     }
+
+    /** The saved lists are read off the main thread; the screen is redrawn only when the list is another one. */
+    private void readLists() {
+        final String saved = savedTvs();
+        lists.execute(() -> {
+            final List<Discovery.Device> known = links.known(), manual = manualDevices();
+            final org.json.JSONObject names = names();
+            main.post(() -> {
+                if (!saved.equals(savedTvs())) { readLists(); return; }     // changed here meanwhile
+                relisting = false;
+                List<Discovery.Device> was = devices;
+                devices = merge(lastFound, known, manual, names);          // discovered TVs + the ones the user added by IP
+                followSelected(lastFound);
+                boolean same = was.size() == devices.size();
+                for (int i = 0; same && i < was.size(); i++) same = Discovery.same(was.get(i), devices.get(i));
+                if (same) return;
+                DevicePicker.changed();
+                for (Discovery.Device d : devices) if (d.host.equals(host)) devName = displayName(d);   // refresh shown name
+                sync();
+            });
+        });
+    }
+
+    private String savedTvs() { return prefs.getString("manual", "[]") + "\n" + prefs.getString(NAMES, "{}"); }
 
     /** TV screenshot over ADB → Pictures/Fling, then shown full-screen. */
     private void tvScreenshot() {
@@ -2723,17 +2735,19 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     }
 
     /** Discovered TVs first, then manual ones that discovery didn't see (no duplicates by address). */
-    private List<Discovery.Device> withManual(List<Discovery.Device> found) {
+    private List<Discovery.Device> withManual(List<Discovery.Device> found) { return merge(found, links.known(), manualDevices(), names()); }
+
+    private List<Discovery.Device> merge(List<Discovery.Device> found, List<Discovery.Device> known, List<Discovery.Device> manual, org.json.JSONObject names) {
         List<Discovery.Device> out = new ArrayList<>(found);
-        List<Discovery.Device> extra = new ArrayList<>(links.known());   // Samsung / LG TVs seen before
-        extra.addAll(followMoved(manualDevices(), found));
+        List<Discovery.Device> extra = new ArrayList<>(known);           // Samsung / LG TVs seen before
+        extra.addAll(followMoved(manual, found));
         extra.addAll(ir.devices());                                    // IR TVs (phones with an emitter)
         for (Discovery.Device m : extra) {
             boolean seen = false;
             for (Discovery.Device d : out) if (d.host.equals(m.host)) seen = true;
             if (!seen) out.add(m);
         }
-        return withNames(out);
+        return withNames(out, names);
     }
 
     // ---------------------------------------------------------------- names given in the chooser
@@ -2756,8 +2770,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         return s.isEmpty() ? n.optString("host:" + d.host, "") : s;
     }
 
-    private List<Discovery.Device> withNames(List<Discovery.Device> list) {
-        org.json.JSONObject n = names();
+    private List<Discovery.Device> withNames(List<Discovery.Device> list, org.json.JSONObject n) {
         if (n.length() == 0) return list;
         List<Discovery.Device> out = new ArrayList<>(list.size());
         for (Discovery.Device d : list) {
@@ -2906,18 +2919,13 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     }
 
     /** The addresses of this Wi‑Fi (/24 around the phone) with port 5555 open, as the chooser finds
-     *  them; not a VPN or proxy that accepts every port. */
+     *  them; not through a VPN or proxy that accepts every connection. */
     private List<String> adbSweep() {
         List<String> out = java.util.Collections.synchronizedList(new ArrayList<>());
-        String[] own = DevicePicker.wifiIpv4(this);
-        if (own == null) return out;
-        String base = own[0].substring(0, own[0].lastIndexOf('.') + 1);
-        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(24);
-        for (int i = 1; i < 255; i++) {
-            final String ip = base + i;
-            if (ip.equals(own[0])) continue;
-            pool.execute(() -> { if (Tailnet.connectMs(ip, 5555, 600) >= 0 && Tailnet.connectMs(ip, 1, 400) < 0) out.add(ip); });
-        }
+        String own = Lan.ipv4();
+        if (own == null || !Tailnet.honest(own)) return out;
+        java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newFixedThreadPool(TvFinder.AT_ONCE);
+        for (String ip : TvFinder.around(own)) pool.execute(() -> { if (Tailnet.connectMs(ip, 5555, TvFinder.SWEEP_MS) >= 0) out.add(ip); });
         pool.shutdown();
         try { pool.awaitTermination(20, java.util.concurrent.TimeUnit.SECONDS); } catch (InterruptedException ignored) {}
         pool.shutdownNow();
@@ -2927,9 +2935,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     /** The chosen TV stopped answering: if it is one of these, look for it once at a new address. */
     private void followChosen(String h) {
         if (demo || !followable(h) || savedIdent(h) == null) return;
-        String[] own = DevicePicker.wifiIpv4(this);
+        String own = Lan.ipv4();
         // only in the TV's own network: on someone else's Wi-Fi (an office, a cafe) nothing is swept
-        if (own == null || h.lastIndexOf('.') < 0 || !own[0].startsWith(h.substring(0, h.lastIndexOf('.') + 1))) return;
+        if (own == null || h.lastIndexOf('.') < 0 || !own.startsWith(h.substring(0, h.lastIndexOf('.') + 1))) return;
         if (!followTried.add(h)) return;
         bg(() -> {
             String to = findMoved(h, null);
@@ -3041,8 +3049,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             public AdbWho adbWho(String ip) { return MainActivity.this.adbWho(ip); }
             public void rescan() {
                 discovery.stop(); discovery.start();
-                links.discover(() -> main.post(() -> onDevices(lastFound)));
+                links.discover(MainActivity.this::relist);
             }
+            public void closed() { links.stopSearch(); }
             public void tailscaleHelp() { remoteAccess(); }
             public IrRemote ir() { return ir; }
             public void irChanged(Discovery.Device d) {
@@ -3088,11 +3097,21 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         });
     }
 
-    /** addByIp's checks, off the main thread. */
+    private static final int ADD_MS = 4000;
+
+    /** addByIp's checks, off the main thread: everything is asked at once, and only an answer in the
+     *  TV's own protocol counts (a VPN or a proxy may accept a connect to anything). */
     private void addAt(final String ip) {
-        String name = ip, id = null;
+        long end = SystemClock.elapsedRealtime() + ADD_MS;
+        java.util.concurrent.FutureTask<String[]> said = new java.util.concurrent.FutureTask<>(() -> description(ip));
+        new Thread(said, "tv-name").start();
         // 8009 = Google Cast; 6466 = the Android TV remote (a tailnet may reach only some ports)
-        if (links.probe(ip)) {                         // a Samsung or LG: its own remote, remembered there
+        int who = TvFinder.first(ADD_MS, java.util.Arrays.asList(
+                () -> links.probe(ip, ADD_MS - 300),
+                () -> Tailnet.talksBackMs(ip, 8009, 3000) >= 0,
+                () -> Tailnet.talksBackMs(ip, 6466, 3000) >= 0,
+                () -> Tailnet.talksBackMs(ip, 5555, 3000) >= 0));
+        if (who == 0) {                                // a Samsung or LG: its own remote, remembered there
             main.post(() -> {
                 devices = withManual(lastFound);
                 for (Discovery.Device d : devices) if (d.host.equals(ip)) { tvPicked = true; selectDevice(d); break; }
@@ -3101,33 +3120,25 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             });
             return;
         }
-        boolean tv = Tailnet.connectMs(ip, 8009, 3000) >= 0 || Tailnet.connectMs(ip, 6466, 3000) >= 0;
-        // only network debugging answers (a box with its remote service off, a Fire TV): LIVE and
-        // the ADB tools work with it, as with the ones the search finds. Not a proxy that answers
-        // on every port.
-        boolean adbOnly = !tv && Tailnet.connectMs(ip, 5555, 3000) >= 0 && Tailnet.connectMs(ip, 1, 600) < 0;
-        if (!tv && !adbOnly) {
-            main.post(() -> showError(L.f("По адресу %s нет ТВ, которым Flingport умеет управлять.", ip)));
+        if (who < 0) {
+            final String why = Lan.blocked() && Lan.near(ip) ? L.t(VPN_BLOCKS)
+                    : !Lan.here() && !Tailnet.isTailnetHost(ip) ? L.t("Телефон не подключён к Wi‑Fi.")
+                    : L.f("По адресу %s нет ТВ, которым Flingport умеет управлять.", ip);
+            main.post(() -> showError(why));
             return;
         }
+        String name = ip, id = null;
+        // only network debugging answers (a box with its remote service off, a Fire TV): LIVE and
+        // the ADB tools work with it, as with the ones the search finds
+        boolean adbOnly = who == 3;
         if (adbOnly) {                                               // its own name, if it already knows this phone
             AdbWho w = adbWho(ip);
             name = w != null ? w.name : L.t("Устройство Android") + " " + ip;
         }
-        if (tv) try {   // the TV's own name from its DIAL device description
-            java.net.HttpURLConnection c = (java.net.HttpURLConnection)
-                    new java.net.URL("http://" + ip + ":8008/ssdp/device-desc.xml").openConnection();
-            c.setConnectTimeout(3000); c.setReadTimeout(3000);
-            String xml;
-            try (java.io.InputStream in = c.getInputStream()) {          // stream closed automatically
-                xml = new String(Cast.readAll(in), java.nio.charset.StandardCharsets.UTF_8);
-            } finally {
-                c.disconnect();                                          // release the HTTP connection
-            }
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("<friendlyName>([^<]+)</friendlyName>").matcher(xml);
-            if (m.find()) name = m.group(1).trim();
-            m = java.util.regex.Pattern.compile("<UDN>([^<]+)</UDN>").matcher(xml);
-            if (m.find()) id = Discovery.castId(m.group(1));            // = mDNS "id": found again after a new address
+        else try {
+            String[] d = said.get(Math.max(300, end - SystemClock.elapsedRealtime()), java.util.concurrent.TimeUnit.MILLISECONDS);
+            if (d[0] != null) name = d[0];
+            id = d[1];
         } catch (Exception ignored) {}   // keep the IP as the name
         final Discovery.Device d = new Discovery.Device(name, ip, "manual", id);
         main.post(() -> {
@@ -3141,6 +3152,18 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             selectDevice(d);
             DevicePicker.close();
         });
+    }
+
+    /** The TV's own name and Cast id (= mDNS "id": found again after a new address) from its DIAL device description. */
+    private static String[] description(String ip) throws Exception {
+        HttpURLConnection c = Lan.open(new URL("http://" + ip + ":8008/ssdp/device-desc.xml"));
+        c.setConnectTimeout(3000); c.setReadTimeout(3000);
+        String xml;
+        try (InputStream in = c.getInputStream()) {
+            xml = new String(Cast.readAll(in), java.nio.charset.StandardCharsets.UTF_8);
+        } finally { c.disconnect(); }
+        Matcher name = Pattern.compile("<friendlyName>([^<]+)</friendlyName>").matcher(xml), id = Pattern.compile("<UDN>([^<]+)</UDN>").matcher(xml);
+        return new String[]{name.find() ? name.group(1).trim() : null, id.find() ? Discovery.castId(id.group(1)) : null};
     }
 
     private void forgetManual(Discovery.Device d) {
@@ -3177,7 +3200,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     new Runnable[]{() -> Tailnet.openStore(this), null});
         } else {
             ui.ask(this, title,
-                    Tailnet.vpnActive(this)
+                    Lan.tailscale()
                             ? L.t("Tailscale включён. Добавьте ТВ по адресу из Tailscale.")
                             : L.t("Tailscale выключен. Включите его, чтобы управлять телевизором вне дома."),
                     null, new String[]{L.t("Добавить по адресу…"), L.t("Открыть Tailscale"), L.t("Отмена")},

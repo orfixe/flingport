@@ -91,14 +91,53 @@ public final class TalkBackCheck {
         check("a close is not an answer", talksTo(lo, closes, true) < 0);
         int silent = fake(s -> s.getInputStream().read(new byte[64]));
         check("silence is not an answer", talksTo(lo, silent, true) < 0);
-        check("nobody listening", TalkBack.ms(lo, 1, 500, 300) < 0);
+        check("nobody listening", TalkBack.ms(new Socket(), lo, 1, 500, 300) < 0);
+        check("nor to a connect", TalkBack.connectMs(new Socket(), lo, 1, 500) < 0);
+        // something that talks, but not what the port should
+        int babble = fake(s -> { s.getInputStream().read(new byte[64]); s.getOutputStream().write("HELLO THERE".getBytes("US-ASCII")); });
+        check("other words on an HTTP port don't count", talksTo(lo, babble, false) < 0);
+        babble = fake(s -> { s.getInputStream().read(new byte[64]); s.getOutputStream().write("HTTP/1.1 502 x\r\n\r\n".getBytes("US-ASCII")); });
+        check("a proxy's error page is not adbd", talksTo(lo, babble, true) < 0);
+
+        // Cast and the Android TV remote: a certificate, whatever comes after it
+        check("a TLS port with a certificate counts", TalkBack.ms(new Socket(), lo, tls(false), 8009, 1000, 3000) >= 0);
+        check("also one that wants the phone's first", TalkBack.ms(new Socket(), lo, tls(true), 6466, 1000, 3000) >= 0);
+        babble = fake(s -> { s.getInputStream().read(new byte[64]); s.getOutputStream().write("HTTP/1.1 502 x\r\n\r\n".getBytes("US-ASCII")); });
+        check("a proxy's error page is not a TV", TalkBack.ms(new Socket(), lo, babble, 8009, 1000, 500) < 0);
+        closes = fake(Socket::close);
+        check("a VPN that accepts and closes is not a TV", TalkBack.ms(new Socket(), lo, closes, 6466, 1000, 500) < 0);
+        silent = fake(s -> Thread.sleep(1500));
+        check("nor one that stays silent", TalkBack.ms(new Socket(), lo, silent, 6466, 1000, 500) < 0);
+        silent = fake(s -> Thread.sleep(500));
+        check("though a connect alone would say yes", TalkBack.connectMs(new Socket(), lo, silent, 1000) >= 0);
 
         System.out.println(failures == 0 ? "TalkBackCheck: all " + checks + " checks passed" : "TalkBackCheck: " + failures + " of " + checks + " FAILED");
         if (failures != 0) System.exit(1);
     }
 
-    /** TalkBack.ms on a fake's random port, sending what port 5555 (adb) or any other port gets. */
+    /** TalkBack.ms on a fake's random port, as if it were port 5555 (adb) or an HTTP one. */
     private static long talksTo(String host, int port, boolean adb) {
-        return TalkBack.ms(host, port, TalkBack.hello(adb ? TalkBack.ADB_PORT : 8008), 1000, 500);
+        return TalkBack.ms(new Socket(), host, port, adb ? TalkBack.ADB_PORT : 8008, 1000, 500);
+    }
+
+    /** A TLS server with a throwaway certificate (the JDK's keytool makes it); returns its port. */
+    private static int tls(boolean wantsClient) throws Exception {
+        java.io.File f = java.io.File.createTempFile("talkback", ".p12");
+        f.delete();
+        f.deleteOnExit();
+        new ProcessBuilder(System.getProperty("java.home") + "/bin/keytool", "-genkeypair", "-alias", "tv", "-keyalg", "RSA", "-dname", "CN=tv",
+                "-storetype", "PKCS12", "-storepass", "throwaway", "-keystore", f.getPath()).inheritIO().start().waitFor();
+        java.security.KeyStore ks = java.security.KeyStore.getInstance("PKCS12");
+        try (InputStream in = new java.io.FileInputStream(f)) { ks.load(in, "throwaway".toCharArray()); }
+        javax.net.ssl.KeyManagerFactory k = javax.net.ssl.KeyManagerFactory.getInstance(javax.net.ssl.KeyManagerFactory.getDefaultAlgorithm());
+        k.init(ks, "throwaway".toCharArray());
+        javax.net.ssl.SSLContext c = javax.net.ssl.SSLContext.getInstance("TLS");
+        c.init(k.getKeyManagers(), null, null);
+        javax.net.ssl.SSLServerSocket srv = (javax.net.ssl.SSLServerSocket) c.getServerSocketFactory().createServerSocket(0, 1, InetAddress.getLoopbackAddress());
+        srv.setNeedClientAuth(wantsClient);
+        Thread t = new Thread(() -> { try (ServerSocket ss = srv; Socket s = ss.accept()) { s.getInputStream().read(); } catch (Exception ended) {} });
+        t.setDaemon(true);
+        t.start();
+        return srv.getLocalPort();
     }
 }
