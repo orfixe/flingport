@@ -34,7 +34,7 @@ Module.register("MMM-FlingPortClimate", {
 		this.chosen = null;                           // the id of the thermostat on the card
 		this.build();
 		if (!this.api) return;
-		this.changes = new FlingportClimate.Changes((id, change) => this.api.set(id, change), (id, source, error) => this.settled(id, source, error));
+		this.changes = new FlingPortClimate.Changes((id, change) => this.api.set(id, change), (id, source, error) => this.settled(id, source, error));
 		window.flingport.on("climate", (data) => this.take(data));
 		window.flingport.store.get("source").then((id) => {
 			if (this.chosen === null && typeof id === "string") this.chosen = id;
