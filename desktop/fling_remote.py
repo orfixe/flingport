@@ -572,8 +572,11 @@ class Remote(QObject):
             return False
         F.P.notify(tr("Включаю ТВ по сети…"))
 
+        # a box with the paired remote and no ADB: the green dot (check_online) says it is back
+        by_remote = s.tv_paired
+
         def work():
-            return KA.wait_for(lambda: F.adb_wake_probe(ip))
+            return KA.wait_for(lambda: F.adb_wake_probe(ip) or (by_remote and s.online.get(ip) is True))
 
         def done(ok, e):
             if s.ip != ip:
@@ -581,7 +584,10 @@ class Remote(QObject):
             if ok:
                 F.P.notify(tr("ТВ включён"))
                 s.mark_online(ip)                       # the green dot at once
-                s.bg(lambda: F.adb_cmd(ip, ["shell", "input", "keyevent", "KEYCODE_WAKEUP"], timeout=8))
+                if s.adb_ok():
+                    s.bg(lambda: F.adb_cmd(ip, ["shell", "input", "keyevent", "KEYCODE_WAKEUP"], timeout=8))
+                else:
+                    s.atv.set_power(ip, True)
                 s.changed.emit()
             else:
                 s._set(last_error="ТВ не включился по сети. Включите его пультом — в следующий раз Flingport "
