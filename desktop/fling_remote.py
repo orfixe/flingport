@@ -1279,7 +1279,7 @@ class SleepRow(QWidget):
         F.Wash(cancel, F.T.acc_a(0.22), 5)
         cancel.clicked.connect(lambda: controller(state).set_sleep(None))
         h.addWidget(moon, 0, Qt.AlignmentFlag.AlignVCenter); h.addWidget(self.text, 1); h.addWidget(cancel)
-        v = QVBoxLayout(self); v.setContentsMargins(10, 0, 10, 6); v.addWidget(self.row)
+        v = QVBoxLayout(self); v.setContentsMargins(F.EDGE_KEY, 0, F.EDGE_KEY, 6); v.addWidget(self.row)
         self.hide()
 
     def sync(self):
@@ -1494,13 +1494,13 @@ class AppGrid(QWidget):
         self.grid.setSpacing(4)
         v.addLayout(self.grid)
 
-        def link(text, on, accent=False):
+        def link(text, on, accent=False, last=False):       # `last`: its word ends where the panel's others do
             b = QPushButton(); b.setText(text)
             b.setFocusPolicy(Qt.FocusPolicy.NoFocus)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setFont(F.font(10.5, QFont.Weight.DemiBold if accent else QFont.Weight.Normal))
             b.setFixedHeight(24)
-            b.setStyleSheet(f"QPushButton{{border:none;background:transparent;padding:0 6px;"
+            b.setStyleSheet(f"QPushButton{{border:none;background:transparent;padding:0 {2 if last else 6}px 0 6px;"
                             f"color:{F.Theme.css(F.T.accent if accent else F.T.fg_a(0.7))}}}"
                             f"QPushButton:hover{{color:{F.Theme.css(F.T.accent)}}}")
             b.clicked.connect(on)
@@ -1509,21 +1509,21 @@ class AppGrid(QWidget):
         # while arranging: what to do, back to Flingport's own choice, done
         self.bar = QWidget()
         bl = QHBoxLayout(self.bar)
-        bl.setContentsMargins(0, 0, 0, 0)
+        bl.setContentsMargins(F.EDGE_TEXT - F.EDGE_KEY, 0, 0, 0)
         bl.setSpacing(2)
         hint = QLabel(tr("Перетащите плитку, чтобы переставить"))
         hint.setFont(F.font(10))
         hint.setStyleSheet(f"color:{F.Theme.css(F.T.fg_a(0.7))};background:transparent")
         bl.addWidget(hint, 1)
         bl.addWidget(link(tr("По умолчанию"), self._reset))
-        bl.addWidget(link(tr("Готово"), lambda: self.set_edit(False), accent=True))
+        bl.addWidget(link(tr("Готово"), lambda: self.set_edit(False), accent=True, last=True))
         self.bar.setVisible(False)
         v.addWidget(self.bar)
 
         # the helper on the TV: asked once, nothing goes onto the TV before that
         self.ask = QWidget()
         al = QHBoxLayout(self.ask)
-        al.setContentsMargins(0, 0, 0, 0)
+        al.setContentsMargins(F.EDGE_TEXT - F.EDGE_KEY, 0, 0, 0)
         al.setSpacing(2)
         q = QLabel(tr("Fling Agent"))
         q.setToolTip(tr("Показывает названия и значки приложений ТВ."))
@@ -1531,7 +1531,7 @@ class AppGrid(QWidget):
         q.setStyleSheet(f"color:{F.Theme.css(F.T.fg_a(0.7))};background:transparent")
         al.addWidget(q, 1)
         al.addWidget(link(tr("Установить"), lambda: self._helper("yes"), accent=True))
-        al.addWidget(link(tr("Не нужно"), lambda: self._helper("no")))
+        al.addWidget(link(tr("Не нужно"), lambda: self._helper("no"), last=True))
         self.ask.setVisible(False)
         v.addWidget(self.ask)
 
@@ -1885,6 +1885,7 @@ def _text_key(text, tip, on, w=None, h=26):
     b.setToolTip(tip or "")
     b.setFont(F.font(11))
     b.setFixedHeight(h)
+    b.setProperty("baseH", h)          # grows with the round keys beside it (Panel.apply_layout)
     if w:
         b.setFixedWidth(w)
     b.clicked.connect(on)
@@ -2190,36 +2191,40 @@ class ModeStack(QWidget):
 
     def _num_page(self, key):
         w = QWidget()
-        row = QHBoxLayout(w); row.setContentsMargins(12, 8, 12, 4); row.setSpacing(14)
-        g = QGridLayout(); g.setSpacing(5)
+        # one grid, so the word keys stand level with the digits at every key size: digits, channels, words
+        g = QGridLayout(w); g.setContentsMargins(12, 8, 12, 4); g.setSpacing(8)
+        mid = Qt.AlignmentFlag.AlignCenter
         for i, d in enumerate("123456789"):
-            g.addWidget(F.KeyButton(text=d, size=30, on=key(d)), i // 3, i % 3)
+            g.addWidget(F.KeyButton(text=d, size=30, on=key(d)), 1 + i // 3, 1 + i % 3, mid)
         back = F.KeyButton("back", size=30, on=key("back")); back.setToolTip("Назад")
         ok = F.KeyButton(text="OK", size=30, accented=True, on=key("ok")); ok.setToolTip("OK")
-        g.addWidget(back, 3, 0); g.addWidget(F.KeyButton(text="0", size=30, on=key("0")), 3, 1); g.addWidget(ok, 3, 2)
-        row.addStretch(1)
-        row.addLayout(g)
+        g.addWidget(back, 4, 1, mid); g.addWidget(F.KeyButton(text="0", size=30, on=key("0")), 4, 2, mid)
+        g.addWidget(ok, 4, 3, mid)
         ch = QVBoxLayout(); ch.setSpacing(5)
         up = F.KeyButton("up", size=30, on=key("ch_up"), repeat=True); up.setToolTip("Канал +")
         dn = F.KeyButton("down", size=30, on=key("ch_down"), repeat=True); dn.setToolTip("Канал −")
         lab = F.label("CH", 10, F.T.fg_a(0.5), QFont.Weight.Bold)
         lab.setAlignment(Qt.AlignmentFlag.AlignCenter)
         ch.addStretch(1); ch.addWidget(up); ch.addWidget(lab); ch.addWidget(dn); ch.addStretch(1)
-        row.addLayout(ch)
-        fn = QVBoxLayout(); fn.setSpacing(5)
-        for title, tip, name in (("Источник", "Источник сигнала (HDMI, антенна…)", "input"),
-                                 ("Телегид", "Телепрограмма", "guide"),
-                                 ("Инфо", "Сведения о передаче", "info"),
-                                 ("Настройки", "Настройки", "settings")):
-            fn.addWidget(_text_key(title, tip, key(name), w=96, h=30))
-        row.addLayout(fn)
-        row.addStretch(1)
+        g.addLayout(ch, 1, 5, 4, 1)
+        for i, (title, tip, name) in enumerate((("Источник", "Источник сигнала (HDMI, антенна…)", "input"),
+                                                ("Телегид", "Телепрограмма", "guide"),
+                                                ("Инфо", "Сведения о передаче", "info"),
+                                                ("Настройки", "Настройки", "settings"))):
+            g.addWidget(_text_key(title, tip, key(name), w=96, h=30), 1 + i, 7, mid)
+        for c in (0, 8):                      # in the middle of the page, the keys 8 px apart
+            g.setColumnStretch(c, 1)
+        for c in (4, 6):                      # the three groups a little apart
+            g.setColumnMinimumWidth(c, 8)
+        for r in (0, 5):
+            g.setRowStretch(r, 1)
         return w
 
     def _media_page(self, key):
         s = self.s
         w = QWidget()
         v = QVBoxLayout(w); v.setContentsMargins(12, 10, 12, 4); v.setSpacing(10)
+        v.addStretch(1)                       # in the middle of the page, like the digits
         r1 = QHBoxLayout(); r1.setSpacing(10)
         play = lambda: s.toggle_play() if s.panel == "casting" else controller(s).key(K["play_pause"])
         r1.addStretch(1)

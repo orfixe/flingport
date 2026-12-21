@@ -115,6 +115,7 @@ def child(lang: str, out: str, home: str) -> None:
             st.online = {d["ip"]: True for d in st.devices}
             st.atv.paired = lambda host, paired=paired: paired
             st.adb_ok = lambda *a, **k: True
+            st.catt_ok = True                        # without catt there is only the first setup, no remote
             st.tv_on, st.tv_app = True, "com.google.android.youtube.tv"
             st.tv_volume = {"level": 20, "max": 100, "muted": False}
             p = F.Panel(st)
@@ -136,7 +137,18 @@ def child(lang: str, out: str, home: str) -> None:
                 pump(0.25)
                 audit(tops, f"{where} mode={mode}")
             p.modes.set_mode("pad")
-            if paired:
+            p._kb_help(True)                         # the key guide (F1), its keys two in a row
+            pump(0.3)
+            audit(tops, f"{where} key guide")
+            p._kb_help(False)
+            pump(0.2)
+            if paired:                               # one edge for the keys down each side of the panel
+                left = {n: w.mapTo(p, w.rect().topLeft()).x() for n, w in
+                        (("tabs", p.modes.seg), ("keyboard switch", p.kb_switch.sw), ("type", p.kb_btn))}
+                right = {n: w.mapTo(p, w.rect().topRight()).x() for n, w in
+                         (("power", p.r_power), ("tabs", p.modes.seg), ("type", p.kb_btn))}
+                if len(set(left.values())) > 1 or len(set(right.values())) > 1:
+                    bad.append(f"{where}: the keys' edges differ: {left} {right}")
                 p._show_type()
                 pump(0.3)
                 audit(tops, f"{where} typing")
