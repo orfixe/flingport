@@ -105,6 +105,8 @@ public struct AudioChain: Equatable, Sendable {
     public let hops: [Hop]
     /// The device on screen is a network TV on its own: its volume is its own, no HDMI-CEC.
     public var direct = false
+    /// Whose level it is isn't known yet (AppState+VolumeWait): "…" instead of a number.
+    public var waiting = false
     /// The main control is the device on screen's own volume (no other device to name).
     public var mainIsOnScreen: Bool { direct || main?.kind == .itself }
     public var main: Hop? { hops.first }

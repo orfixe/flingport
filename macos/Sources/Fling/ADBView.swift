@@ -29,6 +29,7 @@ enum ADBGlue {
             await adb.presence(of: pkg, tv: state?.selectedDevice?.ip)
         }
         // a box on HDMI-CEC: what it does with its volume keys, as the box itself says
+        state.cecAnswers = { ip in adb.asksCEC(ip) }
         adb.onCECVolume = { [weak state] ip, cec in state?.gotCECVolume(host: ip, cec) }
         state.$selectedDevice
             .map { $0?.ip }

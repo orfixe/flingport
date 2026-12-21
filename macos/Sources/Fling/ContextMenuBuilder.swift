@@ -55,10 +55,10 @@ struct ContextMenuBuilder {
         })
 
         // NSMenu cannot host a slider, so offer presets instead.
-        menu.addItem(submenu("Volume — \(state.volume)%",
+        menu.addItem(submenu(state.castVolumeKnown ? "Volume — \(state.volume)%" : "Volume",
                              items: stride(from: 0, through: 100, by: 10).map { level in
             let item = action("\(level)%") { state.setVolume(level) }
-            item.state = abs(state.volume - level) < 5 ? .on : .off
+            item.state = state.castVolumeKnown && abs(state.volume - level) < 5 ? .on : .off
             return item
         }))
 
