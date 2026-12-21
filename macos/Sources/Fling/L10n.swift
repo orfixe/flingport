@@ -174,6 +174,11 @@ private enum RU {
         "Vol +": "Громк +",
         "Mute": "Без звука",
         "Hide keyboard": "Скрыть клавиатуру",
+        "Control from the keyboard": "Управлять с клавиатуры",
+        "The Mac's keys go to the TV while this panel is open. Click to turn this off":
+            "Пока панель открыта, клавиши Mac управляют телевизором. Щёлкните, чтобы отключить",
+        "Off: the keys stay with the Mac. Click to control the TV from the keyboard":
+            "Выключено: клавиатура работает только на Mac. Щёлкните, чтобы управлять телевизором с клавиатуры",
         "Show keyboard": "Показать клавиатуру",
         "Keyboard — type text": "Клавиатура — ввод текста",
         "Lands in whatever text field is focused on the TV": "Текст попадёт в поле, выбранное на ТВ",
