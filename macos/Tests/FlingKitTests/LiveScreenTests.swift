@@ -21,19 +21,19 @@ final class LiveScreenTests: XCTestCase {
     }
 
     func testWindowFramePinsScrcpyToPanelScreenCoords() {
-        // Primary Cocoa screen 0…1440×900; visible under the menu bar.
+        // Primary Cocoa screen 0…1440×900; visible under the menu bar. primaryMaxY = top of screens[0].
         let frame = Scrcpy.windowFrame(visibleMinX: 0, visibleMinY: 0,
                                        visibleWidth: 1440, visibleHeight: 878,
-                                       globalMaxY: 900,
+                                       primaryMaxY: 900,
                                        mode: .screen, maxVideoSize: 1280)
         XCTAssertEqual(frame.width, 1280)
         XCTAssertEqual(frame.height, 720)
         XCTAssertEqual(frame.x, 1440 - 1280 - 12)
-        // 12 px under the visible top → SDL y = globalMaxY - (visibleMaxY - margin)
+        // 12 px under the visible top → SDL y = primaryMaxY - (visibleMaxY - margin)
         XCTAssertEqual(frame.y, 900 - (878 - 12))
         let secondary = Scrcpy.windowFrame(visibleMinX: 1440, visibleMinY: 0,
                                            visibleWidth: 1280, visibleHeight: 720,
-                                           globalMaxY: 900,
+                                           primaryMaxY: 900,
                                            mode: .screen, maxVideoSize: 1280)
         XCTAssertGreaterThanOrEqual(secondary.x, 1440)
         XCTAssertLessThan(secondary.width, 1280)   // margins on a smaller screen
@@ -43,6 +43,24 @@ final class LiveScreenTests: XCTestCase {
         XCTAssertTrue(args.contains("--window-y=\(frame.y)"))
         XCTAssertTrue(args.contains("--window-width=\(frame.width)"))
         XCTAssertTrue(args.contains("--window-height=\(frame.height)"))
+    }
+
+    func testWindowFrameAbovePrimaryHasNegativeSDLY() {
+        // Display stacked above the primary: Cocoa minY = primaryMaxY; SDL y must be negative.
+        // Wrong formula (max of all maxY) would keep y ≥ 0 and put the window on the primary.
+        let primaryMaxY = 900.0
+        let above = Scrcpy.windowFrame(visibleMinX: 0, visibleMinY: primaryMaxY,
+                                       visibleWidth: 1440, visibleHeight: 800,
+                                       primaryMaxY: primaryMaxY,
+                                       mode: .screen, maxVideoSize: 1280)
+        XCTAssertLessThan(above.y, 0)
+        let wrongMaxY = primaryMaxY + 800
+        let mistaken = Scrcpy.windowFrame(visibleMinX: 0, visibleMinY: primaryMaxY,
+                                          visibleWidth: 1440, visibleHeight: 800,
+                                          primaryMaxY: wrongMaxY,
+                                          mode: .screen, maxVideoSize: 1280)
+        XCTAssertGreaterThanOrEqual(mistaken.y, 0)
+        XCTAssertNotEqual(above.y, mistaken.y)
     }
 
     func testPlainStartAndOptions() {

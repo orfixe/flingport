@@ -63,16 +63,17 @@ enum Live {
         s.setOptions(o, ip: state.selectedDevice?.ip)
     }
 
-    /// scrcpy on the panel's screen (or under the cursor), SDL top-left coords.
+    /// scrcpy on the panel's screen (or under the cursor), SDL/CGDisplayBounds coords.
     static func panelPlacement(mode: LiveMode, quality: LiveQuality) -> LiveWindowFrame? {
         let screens = NSScreen.screens
         guard !screens.isEmpty else { return nil }
-        let globalMaxY = screens.map(\.frame.maxY).max() ?? 0
+        // screens[0] = primary: its Cocoa top is SDL y = 0 (not max of all displays)
+        let primaryMaxY = screens[0].frame.maxY
         let screen = panelScreen() ?? NSScreen.main ?? screens[0]
         let v = screen.visibleFrame
         return Scrcpy.windowFrame(visibleMinX: v.minX, visibleMinY: v.minY,
                                   visibleWidth: v.width, visibleHeight: v.height,
-                                  globalMaxY: globalMaxY,
+                                  primaryMaxY: primaryMaxY,
                                   mode: mode, maxVideoSize: quality.spec.size)
     }
 

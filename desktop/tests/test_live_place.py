@@ -47,17 +47,19 @@ class LiveVideoSize(unittest.TestCase):
         self.assertLessEqual(h + 2 + 44 + 34 + 48, 672)
 
     def test_live_window_sizes_through_the_shared_helper(self):
-        """LiveWindow._video_size must call live_video_size (one screen for size and place)."""
+        """LiveWindow resolves one screen in place() and passes it into size."""
         src = open(os.path.join(os.path.dirname(__file__), "..", "fling_app.py"),
                    encoding="utf-8").read()
         self.assertIn("def live_video_size(", src)
         self.assertIn("return live_video_size(", src)
         self.assertIn("def _target_screen(self):", src)
-        # place and _video_size both go through _target_screen
-        place = src.split("def place(self):", 1)[1].split("\n    def ", 1)[0]
-        self.assertIn("_target_screen()", place)
-        video = src.split("def _video_size(self):", 1)[1].split("\n    def ", 1)[0]
-        self.assertIn("_target_screen()", video)
+        place = src.split("def place(self, screen=None):", 1)[1].split("\n    def ", 1)[0]
+        self.assertIn("screen or self._target_screen()", place)
+        self.assertIn("self._apply_size(scr)", place)
+        apply_ = src.split("def _apply_size(self, screen=None):", 1)[1].split("\n    def ", 1)[0]
+        self.assertIn("self._video_size(screen)", apply_)
+        set_size = src.split("def set_size(self, key):", 1)[1].split("\n    def ", 1)[0]
+        self.assertIn("lambda s=scr: self.place(s)", set_size)
 
 
 if __name__ == "__main__":
