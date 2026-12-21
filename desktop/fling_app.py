@@ -3304,8 +3304,7 @@ class State(QObject):
             elif self.screen.running():
                 self.screen.stop()
             self.conf["device"] = None
-            if self.devices:
-                self.conf["pick_tv"] = True
+            self.conf["pick_tv"] = True                 # the only one too: a search would bring it back as the chosen one
             save_conf(self.conf)
         self.changed.emit()
 

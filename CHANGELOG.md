@@ -55,7 +55,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
-- Windows, Linux and Android: taking the chosen TV off the list no longer chooses another one by itself; Flingport asks which TV to use.
+- Taking the chosen TV off the list no longer chooses another one by itself, now, by the next search or after a restart; Flingport asks which TV to use.
 - Android: Samsung, LG, Roku, Philips and Panasonic TVs can be taken off the list; a chosen Samsung or LG is found again after the router gives it a new address.
 - Android: dialogs keep their buttons on the screen with a large font or many rows, an error with two buttons is readable on a narrow screen, and small keys are easier to hit.
 - Android: the header says that the TV is off or doesn't answer instead of "Home screen"; with no TV chosen, sharing a link or a file opens the device list; "Turn on over the network" says so.
@@ -75,7 +75,6 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Windows and Linux, the notice about another video on the TV: it comes only when the video has played for 8 seconds, at most once a minute, and not twice for the same video. Previews in YouTube's list and videos skipped at once stay silent. Windows: it is a small card with the whole cover instead of a square cut to an icon; a click opens the panel, a new card replaces the old one, and nothing shows over a full-screen program.
 - Windows and Linux, remote access: NetBird could not be chosen for the gateway (its addresses were taken for Tailscale's), and a ZeroTier card on Linux was taken for the home network.
 - macOS: a Samsung chosen by itself shows its volume in percent, in the panel and on the widget, and takes a level.
-- macOS: removing the chosen TV from the list no longer chooses another one by itself, now, by the next search or after a restart: no TV is chosen until you pick one.
 - macOS: with two TVs of one model and name, the chosen one off, a search no longer moves the choice to the other one; a device renamed in Google Home, or a Samsung or an LG chosen under its Cast name, stays chosen.
 - macOS: Esc closes the panel also with the keyboard switch off and during the first run. The Mac's digit keys go to the TV only while the "Numbers" page can be seen.
 - macOS, the first run: the step "Choose your TV" has the panel's foot it sends you to for adding a TV by its address; for a Samsung or an LG the pairing step says to choose "Allow" on the TV and shows what the TV answered; Return in the code field no longer presses "Next".
