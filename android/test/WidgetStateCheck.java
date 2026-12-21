@@ -43,6 +43,14 @@ public final class WidgetStateCheck {
         check("on standby: off, not the last app", WidgetState.line(WidgetState.ONLINE, 0, "a.b") == WidgetState.L_OFF);
         check("on: the app", WidgetState.line(WidgetState.ONLINE, 1, "a.b") == WidgetState.L_APP);
         check("on, no app known", WidgetState.line(WidgetState.ONLINE, -1, null) == WidgetState.L_ONLINE);
+        check("header, no answer: not the home screen", WidgetState.now(true, false, true, "launcher", true) == WidgetState.N_AWAY);
+        check("header, connecting", WidgetState.now(false, true, null, "launcher", true) == WidgetState.N_CONNECTING);
+        check("header, standby with the home screen last", WidgetState.now(false, false, false, "launcher", true) == WidgetState.N_OFF);
+        check("header, standby with an app last", WidgetState.now(false, false, false, "a.b", false) == WidgetState.N_OFF);
+        check("header, on: the app", WidgetState.now(false, false, true, "a.b", false) == WidgetState.N_APP);
+        check("header, power not said: the app", WidgetState.now(false, false, null, "a.b", false) == WidgetState.N_APP);
+        check("header, the home screen", WidgetState.now(false, false, true, "launcher", true) == WidgetState.N_HOME);
+        check("header, no app known", WidgetState.now(false, false, null, null, false) == WidgetState.N_HOME);
         check("an app's own link", WidgetState.ownLink("netflix://"));
         check("a web page or the store isn't", !WidgetState.ownLink("https://hd.kinopoisk.ru") && !WidgetState.ownLink("market://x") && !WidgetState.ownLink(""));
         check("12 of 25 is 48 %", WidgetState.percent(12, 25) == 48);
