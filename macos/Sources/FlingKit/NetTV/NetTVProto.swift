@@ -221,7 +221,7 @@ public enum NetTVProto {
     public static let uriSystem = "ssap://system/getSystemInfo"
     public static let webosYouTube = "youtube.leanback.v4"
 
-    /// What Flingport asks the TV to allow (the TV shows one question for all of it).
+    /// What FlingPort asks the TV to allow (the TV shows one question for all of it).
     public static let permissions = [
         "LAUNCH", "LAUNCH_WEBAPP", "APP_TO_APP", "CONTROL_AUDIO", "CONTROL_DISPLAY", "CONTROL_POWER",
         "CONTROL_INPUT_JOYSTICK", "CONTROL_INPUT_MEDIA_PLAYBACK", "CONTROL_INPUT_MEDIA_RECORDING",
@@ -713,7 +713,7 @@ public enum NetTVProto {
         let m = mime.isEmpty ? "video/mp4" : mime
         let cls = m.hasPrefix("audio/") ? "object.item.audioItem.musicTrack"
             : m.hasPrefix("image/") ? "object.item.imageItem.photo" : "object.item.videoItem"
-        let name = esc(title.isEmpty ? "Flingport" : title)
+        let name = esc(title.isEmpty ? "FlingPort" : title)
         var didl = "<DIDL-Lite xmlns=\"urn:schemas-upnp-org:metadata-1-0/DIDL-Lite/\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\" "
         didl += "xmlns:upnp=\"urn:schemas-upnp-org:metadata-1-0/upnp/\"><item id=\"0\" parentID=\"-1\" restricted=\"1\">"
         didl += "<dc:title>\(name)</dc:title><upnp:class>\(cls)</upnp:class>"
@@ -743,7 +743,7 @@ public struct NetTVApp: Codable, Equatable, Hashable, Sendable {
     public init(name: String, id: String, icon: String) { self.name = name; self.id = id; self.icon = icon }
 }
 
-/// A network TV as Flingport remembers it.
+/// A network TV as FlingPort remembers it.
 public struct NetTV: Codable, Equatable, Hashable, Sendable {
     public var kind: NetTVKind
     public var ip: String

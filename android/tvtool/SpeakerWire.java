@@ -43,7 +43,7 @@ public final class SpeakerWire {
     public static Header readHeader(DataInputStream in) throws IOException {
         byte[] m = new byte[4];
         in.readFully(m);
-        if (!MAGIC.equals(new String(m, StandardCharsets.US_ASCII))) throw new IOException("not Flingport");
+        if (!MAGIC.equals(new String(m, StandardCharsets.US_ASCII))) throw new IOException("not FlingPort");
         int v = in.readUnsignedByte();
         if (v != VERSION) throw new IOException("version " + v);
         Header h = new Header();

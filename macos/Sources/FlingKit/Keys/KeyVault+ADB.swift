@@ -4,7 +4,7 @@
 import Foundation
 import CryptoKit
 
-/// Flingport's copies of ADB keys: `keys/adb/*.adb_key`, which Flingport's own adb server (port 15037)
+/// FlingPort's copies of ADB keys: `keys/adb/*.adb_key`, which FlingPort's own adb server (port 15037)
 /// is given in ADB_VENDOR_KEYS, beside ~/.android/adbkey. A TV that allowed one of them doesn't ask
 /// again when ~/.android is gone, or on another Mac. adb reads plain PEM files: 0600, as its own key.
 extension KeyVault {

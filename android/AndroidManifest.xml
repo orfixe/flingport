@@ -27,7 +27,7 @@
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
 
-    <!-- remote access: Flingport only checks which of these apps is installed (Tailnet) -->
+    <!-- remote access: FlingPort only checks which of these apps is installed (Tailnet) -->
     <queries>
         <package android:name="com.tailscale.ipn" />
         <package android:name="com.zerotier.one" />
@@ -47,7 +47,7 @@
         android:dataExtractionRules="@xml/data_extraction_rules">
 
         <activity
-            android:name=".Flingport"
+            android:name=".FlingPort"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
@@ -80,7 +80,7 @@
              always had, so icons already on home screens stay. Never remove one -->
         <activity-alias
             android:name=".MainActivity"
-            android:targetActivity=".Flingport"
+            android:targetActivity=".FlingPort"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -89,7 +89,7 @@
         </activity-alias>
         <activity-alias
             android:name=".IconYou"
-            android:targetActivity=".Flingport"
+            android:targetActivity=".FlingPort"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_you"
@@ -101,7 +101,7 @@
         </activity-alias>
         <activity-alias
             android:name=".IconNight"
-            android:targetActivity=".Flingport"
+            android:targetActivity=".FlingPort"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_night"
@@ -113,7 +113,7 @@
         </activity-alias>
         <activity-alias
             android:name=".IconPaper"
-            android:targetActivity=".Flingport"
+            android:targetActivity=".FlingPort"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_paper"
@@ -125,7 +125,7 @@
         </activity-alias>
         <activity-alias
             android:name=".IconSea"
-            android:targetActivity=".Flingport"
+            android:targetActivity=".FlingPort"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_sea"
@@ -137,7 +137,7 @@
         </activity-alias>
         <activity-alias
             android:name=".IconSunset"
-            android:targetActivity=".Flingport"
+            android:targetActivity=".FlingPort"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_sunset"
@@ -149,7 +149,7 @@
         </activity-alias>
         <activity-alias
             android:name=".IconForest"
-            android:targetActivity=".Flingport"
+            android:targetActivity=".FlingPort"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_forest"
@@ -161,7 +161,7 @@
         </activity-alias>
         <activity-alias
             android:name=".IconGraphite"
-            android:targetActivity=".Flingport"
+            android:targetActivity=".FlingPort"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_graphite"

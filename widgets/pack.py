@@ -1,4 +1,4 @@
-"""Packs each example module into a zip that Flingport's "Add from file" takes.
+"""Packs each example module into a zip that FlingPort's "Add from file" takes.
 
     python widgets/pack.py OUT_FOLDER [MODULE ...]
 

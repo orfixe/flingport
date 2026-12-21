@@ -101,7 +101,7 @@ def _section(title: str, body: str) -> str:
 
 def _system(F) -> str:
     lines = [
-        f"Flingport {getattr(F, 'VERSION', '?')}  ({P.OS_NAME})",
+        f"FlingPort {getattr(F, 'VERSION', '?')}  ({P.OS_NAME})",
         "build: " + json.dumps(P.build_info(), ensure_ascii=False),
         f"frozen: {P.FROZEN}",
         f"os: {platform.platform()}  ({platform.machine()})",
@@ -126,7 +126,7 @@ def _system(F) -> str:
 
 def _state(state) -> str:
     if state is None:
-        return "(Flingport not running)"
+        return "(FlingPort not running)"
     out = []
     for name in ("device", "panel", "remote_ready", "tv_status"):
         try:
@@ -153,7 +153,7 @@ def make(F=None, state=None) -> str:
     except Exception as e:
         conf = {"<error>": repr(e)}
     sys.stdout.flush() if sys.stdout else None
-    report = "Flingport report — attach this file to an issue: https://github.com/orfixe/flingport/issues\n"
+    report = "FlingPort report — attach this file to an issue: https://github.com/orfixe/flingport/issues\n"
     report += _section("system", _system(F))
     report += _section("now", _state(state))
     report += _section("settings (fling.json, secrets removed)",

@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
-"""LIVE against a TV with network debugging allowed for this computer: the picture Flingport
-asks the TV for really comes, at every quality, with the codec Flingport would choose.
+"""LIVE against a TV with network debugging allowed for this computer: the picture FlingPort
+asks the TV for really comes, at every quality, with the codec FlingPort would choose.
 
     python desktop/tests/e2e_live.py <the TV's address[:port]>
 

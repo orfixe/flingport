@@ -5,14 +5,14 @@ import Darwin
 import Foundation
 import Security
 
-/// Port: is it Flingport's own desktop widget that opened this connection? Without a shared App Group
+/// Port: is it FlingPort's own desktop widget that opened this connection? Without a shared App Group
 /// (it needs a paid Apple team) the system can still be asked: which process holds the other end of the
 /// socket, and is that running program, by its code signature, the widget inside this very app.
 public struct WidgetCaller: Sendable {
     let executable: String
     let bundle: URL
 
-    /// nil: this Flingport was built without the widget.
+    /// nil: this FlingPort was built without the widget.
     public init?(app: URL) {
         bundle = app.appendingPathComponent("Contents/PlugIns/FlingportWidget.appex")
         let exe = bundle.appendingPathComponent("Contents/MacOS/FlingportWidget")

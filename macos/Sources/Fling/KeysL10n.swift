@@ -31,7 +31,7 @@ enum KeysRU {
         "The keys are in the file.": "Ключи сохранены в файл.",
         "TVs in the file: %d.": "Телевизоров в файле: %d.",
         "These TVs already have other keys here:": "У этих ТВ здесь уже есть другие ключи:",
-        KeysText.unreadable: "Flingport не может прочитать сохранённые ключи телевизоров.",
+        KeysText.unreadable: "FlingPort не может прочитать сохранённые ключи телевизоров.",
         KeysText.unreadableMore:
             "Файл сохранён. «Восстановить» отложит его и возьмёт ключи прежних версий; ТВ, связанные позже, спросят снова.",
         KeysText.badIdentity: "Ключ этого Mac для Android TV не читается.",
@@ -41,14 +41,14 @@ enum KeysRU {
         KeysText.storage: "Хранятся на этом Mac в файлах, доступных только вашей учётной записи. Логины Kodi — в Связке ключей.",
         KeysText.file: "В файле всё, что нужно для управления этими ТВ. Он зашифрован вашим паролем; логинов Kodi в нём нет.",
         KeysText.wrong: "Неверный пароль, или файл изменён.",
-        KeysText.notAFile: "Это не файл ключей Flingport, или он повреждён.",
-        KeysText.newer: "Файл от более новой версии Flingport. Обновите Flingport на этом Mac.",
+        KeysText.notAFile: "Это не файл ключей FlingPort, или он повреждён.",
+        KeysText.newer: "Файл от более новой версии FlingPort. Обновите FlingPort на этом Mac.",
         KeysText.tooBig: "Файл слишком большой для файла ключей.",
         KeysText.short: "В пароле должно быть не меньше 8 символов.",
         KeysText.notSame: "Пароли не совпадают.",
         KeysText.nothing: "Пока нечего экспортировать.",
         KeysText.notSaved: "Не удалось сохранить ключи. Проверьте место на диске и попробуйте ещё раз.",
         KeysText.failed: "Не получилось. Попробуйте ещё раз.",
-        KeysText.adbLater: "Ключи ADB заработают после перезапуска Flingport.",
+        KeysText.adbLater: "Ключи ADB заработают после перезапуска FlingPort.",
     ]
 }

@@ -2,9 +2,9 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-# Builds dist/Flingport-<version>-<arch>.AppImage: one file that runs on most Linux desktops
+# Builds dist/FlingPort-<version>-<arch>.AppImage: one file that runs on most Linux desktops
 # without installing anything. Inside: a relocatable CPython (python-build-standalone, fetched by
-# uv), PyQt6, lz4, catt, androidtvremote2, pyytlounge from PyPI, and Flingport's own files.
+# uv), PyQt6, lz4, catt, androidtvremote2, pyytlounge from PyPI, and FlingPort's own files.
 #
 #   linux/make-appimage.sh [OUT_DIR]          needs: bash, uv, network; appimagetool is fetched
 #   APPIMAGETOOL=/path/to/appimagetool  ...   use this appimagetool
@@ -43,7 +43,7 @@ cp -a "$src" "$APPDIR/usr/python"
 PY="$APPDIR/usr/python/bin/python3"
 stdlib="$APPDIR/usr/python/lib/python$PYVER"
 rm -f "$stdlib/EXTERNALLY-MANAGED"                      # this Python is the image's own
-# not needed by Flingport: tests, IDLE, Tk, the C headers
+# not needed by FlingPort: tests, IDLE, Tk, the C headers
 rm -rf "$stdlib/test" "$stdlib/idlelib" "$stdlib/tkinter" "$stdlib/turtledemo" "$stdlib"/lib-dynload/_tkinter* \
        "$APPDIR/usr/python/lib"/{tcl,tk,itcl,thread}* "$APPDIR/usr/python/include" "$APPDIR/usr/python/share"
 
@@ -65,8 +65,8 @@ done
     || { echo "make-appimage.sh: the bundled Python does not import Flingport's packages" >&2; exit 1; }
 [[ -x $APPDIR/usr/python/bin/catt ]] || { echo "make-appimage.sh: no catt command" >&2; exit 1; }
 
-# ---------------------------------------------------------------- Flingport
-echo "==> Flingport $VER"
+# ---------------------------------------------------------------- FlingPort
+echo "==> FlingPort $VER"
 "$REPO/linux/stage-app.sh" "$WORK/stage" >/dev/null
 cp -r "$WORK/stage/app" "$APPDIR/usr/share/flingport/app"
 mkdir -p "$APPDIR/usr/bin"
@@ -100,11 +100,11 @@ if [[ -z $TOOL ]]; then
         "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$(uname -m).AppImage"
     chmod 755 "$TOOL"
 fi
-IMG="$OUT/Flingport-$VER-$ARCH.AppImage"
+IMG="$OUT/FlingPort-$VER-$ARCH.AppImage"
 # APPIMAGE_EXTRACT_AND_RUN: works in containers without FUSE. -u: AppImageUpdate / zsync updates
 # from the GitHub releases (appimagetool also writes $IMG.zsync: upload it with the image).
 APPIMAGE_EXTRACT_AND_RUN=1 ARCH="$ARCH" "$TOOL" --no-appstream \
-    -u "gh-releases-zsync|orfixe|flingport|latest|Flingport-*-$ARCH.AppImage.zsync" \
+    -u "gh-releases-zsync|orfixe|flingport|latest|FlingPort-*-$ARCH.AppImage.zsync" \
     "$APPDIR" "$IMG"
 rm -rf "$APPDIR"
 echo "$IMG"

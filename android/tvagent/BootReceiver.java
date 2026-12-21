@@ -13,7 +13,7 @@ public final class BootReceiver extends BroadcastReceiver {
         if (Intent.ACTION_BOOT_COMPLETED.equals(a) || Intent.ACTION_MY_PACKAGE_REPLACED.equals(a)) {
             try {
                 AgentService.start(c);
-            } catch (Throwable ignored) {}           // a TV that refuses a start now: Flingport starts it over ADB
+            } catch (Throwable ignored) {}           // a TV that refuses a start now: FlingPort starts it over ADB
         }
     }
 }

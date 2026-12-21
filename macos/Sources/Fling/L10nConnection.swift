@@ -20,7 +20,7 @@ enum PlainWords {
             "Wake-on-LAN и пробуждение Cast: сработает, если ТВ спит в этой сети",
         "Check again": "Проверить снова",
         "Other TV": "Другой ТВ",
-        "Offline — Flingport can't reach this TV": "Не в сети — Flingport не может связаться с этим ТВ",
+        "Offline — FlingPort can't reach this TV": "Не в сети — FlingPort не может связаться с этим ТВ",
         "Checking…": "Проверяю связь…",
         "“{a}” is offline — switch to “{b}”": "«{a}» не в сети — переключиться на «{b}»",
         "There's no link on the clipboard.": "В буфере обмена нет ссылки.",
@@ -44,8 +44,8 @@ enum PlainWords {
         "The TV isn't answering": "ТВ не отвечает",
         "The TV didn't answer in time. Try again.": "Телевизор не ответил вовремя. Попробуйте ещё раз.",
         "Reconnecting to the TV…": "Подключаюсь к ТВ заново…",
-        "Flingport couldn't prepare this Mac's remote key. Try “Pair” again.":
-            "Flingport не смог подготовить ключ пульта на этом Mac. Нажмите «Связать» ещё раз.",
+        "FlingPort couldn't prepare this Mac's remote key. Try “Pair” again.":
+            "FlingPort не смог подготовить ключ пульта на этом Mac. Нажмите «Связать» ещё раз.",
         "The TV remote didn't work this time. Try again.": "Пульт ТВ сейчас не сработал. Попробуйте ещё раз.",
     ]
 }

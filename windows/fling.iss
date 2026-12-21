@@ -1,7 +1,7 @@
-; Flingport for Windows — setup (Inno Setup 6). Built by windows\build.ps1 after PyInstaller:
+; FlingPort for Windows — setup (Inno Setup 6). Built by windows\build.ps1 after PyInstaller:
 ;   ISCC /DAppVersion=<ver> /DSourceDir=<build\windows\out\Fling> /DOutDir=<dist> windows\fling.iss
 ; Per-user install, no admin rights: %LOCALAPPDATA%\Programs\Fling. Settings in %APPDATA%\Fling
-; stay when Flingport is uninstalled.
+; stay when FlingPort is uninstalled.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -21,10 +21,10 @@ CreateUninstallRegKey=no
 #else
 AppId={{6F1C2B9E-6A3D-4C1F-9E57-3B1F7C0D2A61}
 #endif
-AppName=Flingport
+AppName=FlingPort
 AppVersion={#AppVersion}
-AppVerName=Flingport {#AppVersion}
-AppPublisher=Flingport for Windows (port by orfixe)
+AppVerName=FlingPort {#AppVersion}
+AppPublisher=FlingPort for Windows (port by orfixe)
 AppCopyright=(c) 2026 orfixe and the Fling port contributors. Fling by Damion Rashford and Tatiana.
 AppPublisherURL=https://github.com/orfixe/flingport
 AppSupportURL=https://github.com/orfixe/flingport/issues
@@ -37,16 +37,16 @@ OutputBaseFilename=Fling-Setup-{#AppVersion}
 #ifndef SetupCheck
 SetupIconFile={#SourceDir}\..\..\fling.ico
 #endif
-; a log of every run in %TEMP% ("Setup Log …"); an update writes it to Flingport's own logs (fling_update)
+; a log of every run in %TEMP% ("Setup Log …"); an update writes it to FlingPort's own logs (fling_update)
 SetupLogging=yes
 UninstallDisplayIcon={app}\Fling.exe
-UninstallDisplayName=Flingport
+UninstallDisplayName=FlingPort
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
-; a running Flingport is closed for the update and started again afterwards
+; a running FlingPort is closed for the update and started again afterwards
 CloseApplications=force
 RestartApplications=no
 ChangesEnvironment=yes
@@ -58,20 +58,20 @@ Name: "en"; MessagesFile: "compiler:Default.isl"
 [CustomMessages]
 ru.DesktopIcon=Значок на рабочем столе
 ru.Autostart=Запускать вместе с Windows
-ru.ApkMenu=Пункт «Установить на ТВ (Flingport)» в меню .apk-файлов
+ru.ApkMenu=Пункт «Установить на ТВ (FlingPort)» в меню .apk-файлов
 ru.FlingCommand=Команда fling в терминале
-ru.InstallOnTv=Установить на ТВ (Flingport)
-ru.LaunchFling=Запустить Flingport
-ru.SendToTv=Flingport — на ТВ
-ru.InUse=Flingport не закрылся, или его файл занят другой программой (%1). Закройте Flingport в трее и запустите установку ещё раз. Установленная версия не изменена.
+ru.InstallOnTv=Установить на ТВ (FlingPort)
+ru.LaunchFling=Запустить FlingPort
+ru.SendToTv=FlingPort — на ТВ
+ru.InUse=FlingPort не закрылся, или его файл занят другой программой (%1). Закройте FlingPort в трее и запустите установку ещё раз. Установленная версия не изменена.
 en.DesktopIcon=Desktop icon
 en.Autostart=Start with Windows
-en.ApkMenu="Install on TV (Flingport)" in the menu of .apk files
+en.ApkMenu="Install on TV (FlingPort)" in the menu of .apk files
 en.FlingCommand=The fling command in the terminal
-en.InstallOnTv=Install on TV (Flingport)
-en.LaunchFling=Start Flingport
-en.SendToTv=Flingport - to the TV
-en.InUse=Flingport didn't close, or another program is using its file (%1). Close Flingport in the tray and run the setup again. The installed version is unchanged.
+en.InstallOnTv=Install on TV (FlingPort)
+en.LaunchFling=Start FlingPort
+en.SendToTv=FlingPort - to the TV
+en.InUse=FlingPort didn't close, or another program is using its file (%1). Close FlingPort in the tray and run the setup again. The installed version is unchanged.
 
 [Tasks]
 Name: "desktopicon"; Description: "{cm:DesktopIcon}"; Flags: unchecked
@@ -83,7 +83,7 @@ Name: "flingcmd"; Description: "{cm:FlingCommand}"
 ; leftovers of an older build in the same folder
 Type: filesandordirs; Name: "{app}\_internal"
 ; older builds left the extension of every past version here; fling-guard counts a file that
-; isn't in the signed list as tampering and closed Flingport 0.5.3 for it — start the folder afresh
+; isn't in the signed list as tampering and closed FlingPort 0.5.3 for it — start the folder afresh
 Type: filesandordirs; Name: "{app}\extension"
 #ifndef SetupCheck
 ; shortcuts under the old name (until 0.8.8 the app was called Fling)
@@ -98,13 +98,13 @@ Source: "{#SourceDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs 
 
 #ifndef SetupCheck
 [Icons]
-Name: "{userprograms}\Flingport"; Filename: "{app}\Fling.exe"; Parameters: "show"; WorkingDir: "{app}"
-Name: "{userdesktop}\Flingport"; Filename: "{app}\Fling.exe"; Parameters: "show"; WorkingDir: "{app}"; Tasks: desktopicon
-; Explorer: right-click any files -> Send to -> Flingport (installs APKs, plays media, copies the rest)
+Name: "{userprograms}\FlingPort"; Filename: "{app}\Fling.exe"; Parameters: "show"; WorkingDir: "{app}"
+Name: "{userdesktop}\FlingPort"; Filename: "{app}\Fling.exe"; Parameters: "show"; WorkingDir: "{app}"; Tasks: desktopicon
+; Explorer: right-click any files -> Send to -> FlingPort (installs APKs, plays media, copies the rest)
 Name: "{usersendto}\{cm:SendToTv}"; Filename: "{app}\Fling.exe"; Parameters: "send"; WorkingDir: "{app}"
 
 [Registry]
-; Start with Windows (Flingport's own tray switch writes the same value)
+; Start with Windows (FlingPort's own tray switch writes the same value)
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "Fling"; \
   ValueData: """{app}\Fling.exe"" tray --login"; Tasks: autostart; Flags: uninsdeletevalue
 ; Explorer: right-click an .apk -> Install on TV
@@ -124,13 +124,13 @@ Root: HKCU; Subkey: "Environment"; ValueType: expandsz; ValueName: "Path"; Value
 [Run]
 Filename: "{app}\Fling.exe"; Parameters: "show"; Description: "{cm:LaunchFling}"; \
   Flags: nowait postinstall skipifsilent
-; an automatic update (fling_update runs this setup with /VERYSILENT /relaunch=1): Flingport closed
+; an automatic update (fling_update runs this setup with /VERYSILENT /relaunch=1): FlingPort closed
 ; itself for it, so start it again, quietly in the tray
 Filename: "{app}\Fling.exe"; Parameters: "tray"; Flags: nowait; Check: RelaunchAfterUpdate
 
 #ifndef SetupCheck
 [UninstallRun]
-; ask a running Flingport to quit before its files go
+; ask a running FlingPort to quit before its files go
 Filename: "{app}\Fling.exe"; Parameters: "quit"; Flags: runhidden waituntilterminated; RunOnceId: "QuitFling"
 Filename: "{sys}\reg.exe"; Parameters: "delete HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v Fling /f"; \
   Flags: runhidden; RunOnceId: "DropAutostart"
@@ -142,7 +142,7 @@ var
 
 { The installed program waits beside its folder until the new one is complete, and comes back if that fails.
   Beside it, because fling-guard takes a file in the folder that isn't in the signed list for tampering.
-  Only Flingport's own files: the folder can be one the user chose. }
+  Only FlingPort's own files: the folder can be one the user chose. }
 function Previous: String;
 begin
   Result := RemoveBackslash(ExpandConstant('{app}')) + '.previous';
@@ -245,7 +245,7 @@ begin
     exit;
   if Moved then
     PutBack;
-  { an update closed Flingport: the old one runs on }
+  { an update closed FlingPort: the old one runs on }
   if ExpandConstant('{param:relaunch|0}') = '1' then
     Exec(ExpandConstant('{app}\Fling.exe'), 'tray', ExpandConstant('{app}'), SW_SHOWNORMAL, ewNoWait, Code);
 end;
@@ -255,9 +255,9 @@ begin
   Result := WizardSilent and (ExpandConstant('{param:relaunch|0}') = '1');
 end;
 
-{ Before the files are replaced: ask a running Flingport to quit (it closes its remote session and
-  its helpers), then stop the adb server running from this install — it outlives Flingport and
-  held the setup up ~30 s in Restart Manager's forced shutdown. Only Flingport's own adb: an
+{ Before the files are replaced: ask a running FlingPort to quit (it closes its remote session and
+  its helpers), then stop the adb server running from this install — it outlives FlingPort and
+  held the setup up ~30 s in Restart Manager's forced shutdown. Only FlingPort's own adb: an
   Android SDK adb (Android Studio) on the same port is left alone, so no `adb kill-server`. }
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 var
@@ -274,11 +274,11 @@ begin
   Quit := True;
   Mine := App;
   StringChangeEx(Mine, '''', '''''', True);      { C:\Users\O'Neil in PowerShell's quotes }
-  { 15 s at most: a damaged Flingport may never answer }
+  { 15 s at most: a damaged FlingPort may never answer }
   Exec(ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
        '-NoProfile -NonInteractive -Command "$p = Start-Process -FilePath ''' + Mine + '\Fling.exe'' -ArgumentList quit ' +
        '-WindowStyle Hidden -PassThru; if (-not $p.WaitForExit(15000)) { $p.Kill() }"', '', SW_HIDE, ewWaitUntilTerminated, Code);
-  { exit 1 while a Flingport from this folder is still closing; its adb goes either way }
+  { exit 1 while a FlingPort from this folder is still closing; its adb goes either way }
   Ps := 'Get-Process adb -ErrorAction SilentlyContinue | Where-Object { $_.Path -like ''' + Mine + '\*'' } | ' +
         'Stop-Process -Force; if (Get-Process Fling -ErrorAction SilentlyContinue | ' +
         'Where-Object { $_.Path -like ''' + Mine + '\*'' }) { exit 1 }';

@@ -7,7 +7,7 @@ and the TV does the real volume. Which TV it is, the box's HDMI-CEC tells: the T
 Viera, Sony and other UPnP renderers…). Then, by kind:
 
   samsung  Samsung TVs acknowledge CEC <User Control Pressed> Volume Up and do nothing, and
-           refuse <Set Audio Volume Level> — so when Flingport already knows that Samsung (it was
+           refuse <Set Audio Volume Level> — so when FlingPort already knows that Samsung (it was
            paired once, the token is in fling.json) the volume goes to the TV directly:
              - the level and mute are read over UPnP (RenderingControl GetVolume / GetMute,
                port 9197) — the TV's own 0–100, the number it shows on screen;
@@ -21,12 +21,12 @@ Viera, Sony and other UPnP renderers…). Then, by kind:
   CEC      the last resort, and only when the person picks it in Settings ("HDMI-CEC"): the
            box's HDMI-CEC volume forwarding is turned on and − / + go to the box, which passes
            them to the TV. No level over CEC, so no slider at all. Never offered behind a Samsung
-           (it ignores CEC volume, and the forwarding breaks the box's own volume). Flingport never
+           (it ignores CEC volume, and the forwarding breaks the box's own volume). FlingPort never
            turns it on by itself, and whether a box forwards is read from the box, not guessed
            from a level that doesn't move.
 
 Which TV: chosen in Settings → Remote ("The TV behind the box"), or automatically — the TVs
-Flingport knows of the CEC's kind (plus, for UPnP / unknown makers, the media renderers in the
+FlingPort knows of the CEC's kind (plus, for UPnP / unknown makers, the media renderers in the
 box's /24) and exactly one of them answers.
 """
 from __future__ import annotations
@@ -144,7 +144,7 @@ def _subnet_8001(near_ip: str) -> list[str]:
 
 
 def find_allowed_samsungs(tokens: dict, near_ip: str) -> list[dict]:
-    """Samsung TVs on the network that already allowed Flingport (a token by MAC or IP): SSDP
+    """Samsung TVs on the network that already allowed FlingPort (a token by MAC or IP): SSDP
     first, then the ARP table for the tokens' MACs, then the Samsung port in the box's /24."""
     def allowed(tv):
         return bool(tv and KV.fetch(tokens, tv))
@@ -251,7 +251,7 @@ def backend(kind: str | None):
 
 
 def known_tvs(devices, conf: dict) -> list[dict]:
-    """TVs Flingport knows and may drive without a new "Allow?" on their screen: Samsungs with a
+    """TVs FlingPort knows and may drive without a new "Allow?" on their screen: Samsungs with a
     permission token, LGs with a key, Philips / Panasonic / Roku (no permission needed)."""
     sam = conf.get("samsung") or {}
     tokens, keys = KV.store(sam, "tokens"), KV.store(sam, "webos_keys")
@@ -396,7 +396,7 @@ def enable_cec_volume(adb) -> bool:
 
 
 def disable_cec_volume(adb) -> bool:
-    """Back to the box keeping its volume keys (what Flingport turned on, Settings → Off)."""
+    """Back to the box keeping its volume keys (what FlingPort turned on, Settings → Off)."""
     try:
         a = adb(["shell", "cmd", "hdmi_control", "cec_setting", "set", "volume_control_enabled", "0"])
         b = adb(["shell", "settings", "put", "global", "hdmi_control_volume_control_enabled", "0"])
@@ -452,7 +452,7 @@ class TvAudio(QObject):
         self._read_at = 0.0
         self._miss_at = 0.0                   # the last read the TV didn't answer
         self._ask_at = time.monotonic()       # the panel opened or another box was chosen
-        self._new_at = self._ask_at           # another box was chosen (or Flingport started)
+        self._new_at = self._ask_at           # another box was chosen (or FlingPort started)
         self._tv: dict | None = None          # the TV the level belongs to
         self._stepping = False
         self._steps_left = 0
@@ -474,7 +474,7 @@ class TvAudio(QObject):
         self._fwd: dict[str, bool | None] = {}    # box ip → it forwards its volume keys over CEC (as the box says)
         self._avr: dict[str, dict | None] = {}    # box ip → the AV receiver / soundbar on its CEC bus
         self._cec_at: dict[str, float] = {}       # box ip → when its CEC was last read (again every minute)
-        self._fwd_gen: dict[str, int] = {}        # box ip → bumped by every change Flingport makes to its forwarding
+        self._fwd_gen: dict[str, int] = {}        # box ip → bumped by every change FlingPort makes to its forwarding
         self._net_busy = False
         self._q: queue.Queue | None = None    # one worker: a TV's keys go out in order
         # the box's own volume (its 15 or so steps), shown under the TV's
@@ -499,7 +499,7 @@ class TvAudio(QObject):
         return SV.F                       # the running fling_app (it may be __main__: never import it again)
 
     def candidates(self) -> list[dict]:
-        """TVs Flingport knows and may use (a Samsung's token, an LG's key, …), every kind, and
+        """TVs FlingPort knows and may use (a Samsung's token, an LG's key, …), every kind, and
         the media renderers found next to the box."""
         out = known_tvs(self.s.devices, self.s.conf)
         seen = {c["ip"] for c in out}
@@ -531,7 +531,7 @@ class TvAudio(QObject):
 
     def cec_on(self) -> bool:
         """This box passes its − / + to the TV over HDMI-CEC: what the box itself says; until it
-        has been asked, what Flingport last set."""
+        has been asked, what FlingPort last set."""
         box = self._box()
         if not box:
             return False
@@ -573,7 +573,7 @@ class TvAudio(QObject):
         box's own volume, "cec" = the box passes − / + to the TV over HDMI-CEC, else the TV's ip."""
         import fling_remote as R
         mine = self.s.conf.setdefault("tv_prefs", {}).setdefault(R.tv_id(self.s), {})
-        ours = mine.get("cec_volume") == "on"     # forwarding Flingport turned on itself
+        ours = mine.get("cec_volume") == "on"     # forwarding FlingPort turned on itself
         if value is None:
             mine.pop("audio_tv", None)
         else:
@@ -590,7 +590,7 @@ class TvAudio(QObject):
         self.s.changed.emit()
 
     def tv(self) -> dict | None:
-        """The Samsung TV this box is plugged into, if Flingport knows it."""
+        """The Samsung TV this box is plugged into, if FlingPort knows it."""
         box = self._box()
         if not box:
             return None
@@ -618,7 +618,7 @@ class TvAudio(QObject):
                     and time.monotonic() - self._ask_at < _ASK)
 
     def fresh_box(self) -> bool:
-        """Chosen (or Flingport started) a moment ago: its first answers are still on the way."""
+        """Chosen (or FlingPort started) a moment ago: its first answers are still on the way."""
         return time.monotonic() - self._new_at < _ASK
 
     def asking(self) -> bool:
@@ -675,7 +675,7 @@ class TvAudio(QObject):
         self._probe_reach()
         t = self.tv()
         if not t and box and self._cec.get(box.get("ip") or "") == SAMSUNG_CEC_VENDOR and self._pref() not in ("off", "cec"):
-            self._discover()          # the box sits on a Samsung Flingport has no address for (yet)
+            self._discover()          # the box sits on a Samsung FlingPort has no address for (yet)
         if not t and box and self._pref() is None:
             vendor = self._cec.get(box.get("ip") or "")
             if vendor is not None and vendor_kind(vendor) in (None, "upnp"):
@@ -697,12 +697,12 @@ class TvAudio(QObject):
         unknown = self.level is None and time.monotonic() - self._miss_at > 30
         if self._stepping or unknown or (visible and visible()):
             self._read(t)
-            # the box's own volume rarely changes (Flingport updates it when it sets it): an ADB
+            # the box's own volume rarely changes (FlingPort updates it when it sets it): an ADB
             # read every 8 s, not on every 2.5 s tick (each read is an `adb shell` on the box)
             if box and self.s.adb_ok() and self.box_want is None and time.monotonic() - self._box_at > 8:
                 self._read_box(box.get("ip") or "")
         # The panel is open: have the TV's remote channel ready before the first press (the
-        # TV can take seconds to answer). Only for a TV that already allowed Flingport — never a
+        # TV can take seconds to answer). Only for a TV that already allowed FlingPort — never a
         # new "Allow?" on its screen — and not more often than every 30 s.
         if visible and visible() and self.level is not None and self.remote.state in ("off", "error") \
                 and t["kind"] == "samsung" and self._has_token(t) and time.monotonic() - getattr(self, "_warm_at", -1e9) > 30:
@@ -812,7 +812,7 @@ class TvAudio(QObject):
     def _discover(self):
         """The box's CEC says Samsung but no known Samsung answers (its address was never
         saved, or it changed): look for Samsung TVs on the network (SSDP) and remember those
-        that already allowed Flingport (a token by MAC or IP). At most every 5 minutes."""
+        that already allowed FlingPort (a token by MAC or IP). At most every 5 minutes."""
         if self._disc_busy or time.monotonic() - self._disc_at < 300:
             return
         self._disc_busy = True
@@ -829,7 +829,7 @@ class TvAudio(QObject):
             for tv in res:
                 ip, mac = tv.get("ip") or "", tv.get("mac") or ""
                 if not ip or not KV.fetch(tokens, tv):
-                    continue                  # never allowed Flingport: it would ask "Allow?" — not now
+                    continue                  # never allowed FlingPort: it would ask "Allow?" — not now
                 old = next((x for x in tvs if (mac and x.get("mac") == mac) or x.get("ip") == ip), None)
                 if old is None:
                     tvs.append(dict(tv)); added = True
@@ -902,7 +902,7 @@ class TvAudio(QObject):
                 return                            # the box didn't answer this time: keep what is known
             avr = cec_audio_system(text)
             if gen != self._fwd_gen.get(ip, 0):
-                fwd = self._fwd.get(ip)           # Flingport changed the forwarding meanwhile: this read is older
+                fwd = self._fwd.get(ip)           # FlingPort changed the forwarding meanwhile: this read is older
             if fwd != self._fwd.get(ip) or avr != self._avr.get(ip):
                 self._fwd[ip], self._avr[ip] = fwd, avr
                 self.s.changed.emit()

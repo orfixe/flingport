@@ -188,7 +188,7 @@ public class SpeakerService extends Service {
             String hello = line(s);
             boolean opus = encoder("audio/opus"), aac = encoder(MediaFormat.MIMETYPE_AUDIO_AAC);
             Integer codec = SpeakerProto.pick(hello, opus, aac);
-            if (codec == null) throw new IOException(L.t("Помощник на ТВ устарел — обновите Flingport"));
+            if (codec == null) throw new IOException(L.t("Помощник на ТВ устарел — обновите FlingPort"));
 
             queue = new SpeakerProto.Queue(Math.max(lagMs, 120) * 1000L);
             final byte[][][] csd = new byte[1][][];
@@ -384,7 +384,7 @@ public class SpeakerService extends Service {
         }
     }
 
-    /** Flingport was killed while the phone was muted for the TV: its volume comes back on the next start. */
+    /** FlingPort was killed while the phone was muted for the TV: its volume comes back on the next start. */
     static void restoreVolume(Context c) {
         SharedPreferences p = c.getSharedPreferences("fling", Context.MODE_PRIVATE);
         int v = p.getInt("speaker_muted_from", -1);
@@ -453,7 +453,7 @@ public class SpeakerService extends Service {
     }
 
     private Notification build() {
-        String tv = name != null && !name.isEmpty() ? name : host == null ? "Flingport" : host;
+        String tv = name != null && !name.isEmpty() ? name : host == null ? "FlingPort" : host;
         Intent open = new Intent(this, Flingport.class).setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
         PendingIntent stop = PendingIntent.getService(this, 97, new Intent(this, SpeakerService.class).setAction(A_STOP),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);

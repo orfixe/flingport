@@ -164,8 +164,8 @@ final class StatusItemController: NSObject {
         }
         let name = state.selectedDevice?.name
         statusItem.button?.toolTip = name.map {
-            trf("Flingport — {name}", ["name": linkWatch.link == .down ? trf("{name} · not reachable", ["name": $0]) : $0])
-        } ?? "Flingport"
+            trf("FlingPort — {name}", ["name": linkWatch.link == .down ? trf("{name} · not reachable", ["name": $0]) : $0])
+        } ?? "FlingPort"
     }
 
     /// Not with Settings → Animations off / "Reduce motion", nor on battery.

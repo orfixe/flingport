@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 """Typing on the TV letter by letter over the paired remote: the type field's text is brought to
 the TV's own field step by step, by what the TV says its field holds; a TV that says nothing, or
-shows dots for a password, gets the change by Flingport's own count. No TV and no network: the
+shows dots for a password, gets the change by FlingPort's own count. No TV and no network: the
 TV is a stand-in that answers as Google TV 14 was seen to.
 Run: python -m unittest discover -s desktop/tests"""
 import os

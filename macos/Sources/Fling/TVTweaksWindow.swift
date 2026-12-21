@@ -20,7 +20,7 @@ enum TVTweaksWindow {
         let model = TVTweaksModel(state: state)
         let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 720),
                          styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
-        w.title = tr("Flingport — optimise TV")
+        w.title = tr("FlingPort — optimise TV")
         w.isReleasedWhenClosed = false
         w.contentViewController = NSHostingController(rootView: TVTweaksView(model: model))
         w.setContentSize(NSSize(width: 620, height: 720))
@@ -57,7 +57,7 @@ final class TVTweaksModel: ObservableObject {
     private func say(_ s: String, warning: Bool = false) { status = s; statusIsWarning = warning }
 
     private func runner() -> (TVTweaks.Run, String)? {
-        guard state.selectedDevice != nil else { say("No TV chosen — choose one in Flingport's panel.", warning: true); return nil }
+        guard state.selectedDevice != nil else { say("No TV chosen — choose one in FlingPort's panel.", warning: true); return nil }
         guard let cc = ADBGlue.shared.connectedClient else {
             say("ADB to this TV isn't connected. Connect it in the panel's ADB block, then press “Check”.", warning: true)
             return nil
@@ -73,7 +73,7 @@ final class TVTweaksModel: ObservableObject {
 
     func check() {
         guard !busy, let catalog else {
-            if self.catalog == nil { say("tv-cleanup.json is missing from this Flingport", warning: true) }
+            if self.catalog == nil { say("tv-cleanup.json is missing from this FlingPort", warning: true) }
             return
         }
         guard let rr = runner() else { return }
@@ -95,7 +95,7 @@ final class TVTweaksModel: ObservableObject {
         rowState = [:]
         let on = d.offers.filter { !$0.disabled }.count
         if d.offers.isEmpty {
-            say("This TV has none of the apps on Flingport's lists — nothing to clean up.")
+            say("This TV has none of the apps on FlingPort's lists — nothing to clean up.")
         } else {
             say(trf("Found on the TV: {n}, still on: {on}. Nothing is ticked — choose what to disable.",
                     ["n": "\(d.offers.count)", "on": "\(on)"]))
@@ -170,7 +170,7 @@ final class TVTweaksModel: ObservableObject {
         let run = rr.0, ip = rr.1
         let pkgs = book.packages(det.key)
         let saved = book.anim(det.key)
-        guard !pkgs.isEmpty || !saved.isEmpty else { say("Flingport hasn't changed anything on this TV."); return }
+        guard !pkgs.isEmpty || !saved.isEmpty else { say("FlingPort hasn't changed anything on this TV."); return }
         for p in pkgs { rowState[p] = (tr("waiting…"), true) }
         busy = true
         result = ""
@@ -256,7 +256,7 @@ struct TVTweaksView: View {
         } message: {
             Text(tr(TweakWords.warning) + "\n" + tr(TweakWords.disclaimer) + "\n\n" + model.confirmLines())
         }
-        .alert(trf("Turn back on everything Flingport changed on “{tv}” ({n})?",
+        .alert(trf("Turn back on everything FlingPort changed on “{tv}” ({n})?",
                    ["tv": model.det?.title ?? "", "n": "\(model.changedCount)"]),
                isPresented: $confirmRestore) {
             Button(tr("Restore all")) { model.restoreAll() }
@@ -333,7 +333,7 @@ struct TVTweaksView: View {
         if let st = model.rowState[o.pkg] {
             tag = (st.0, st.1 ? Color.green : Color.red)
         } else if o.disabled {
-            tag = mine ? (tr("disabled by Flingport"), Color.green) : (tr("already off"), Color.secondary)
+            tag = mine ? (tr("disabled by FlingPort"), Color.green) : (tr("already off"), Color.secondary)
         }
         return HStack(alignment: .top, spacing: 10) {
             Toggle("", isOn: Binding(get: { model.ticked.contains(o.pkg) },
@@ -369,12 +369,12 @@ struct TVTweaksView: View {
                     Text(tr("Faster animations (×0.5)")).font(.system(size: 12.5, weight: .semibold))
                     Spacer()
                     if det.animFast {
-                        Text(tr(saved ? "changed by Flingport" : "already 0.5"))
+                        Text(tr(saved ? "changed by FlingPort" : "already 0.5"))
                             .font(.system(size: 11, weight: .semibold)).foregroundStyle(saved ? Color.green : Color.secondary)
                     }
                 }
                 Text(tr("Window, transition and UI animations take half as long. Now: ") + now
-                     + tr(". Flingport keeps the old values and puts them back with “Restore all”."))
+                     + tr(". FlingPort keeps the old values and puts them back with “Restore all”."))
                     .font(.system(size: 11.5)).fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -385,9 +385,9 @@ struct TVTweaksView: View {
 
 /// The window's longer texts (English source; Russian in TVTweaksL10n.swift).
 enum TweakWords {
-    static let warning = "Flingport hasn't been tested on this TV; things may break. “Restore all” undoes any change."
-    static let disclaimer = "You make all changes at your own risk. Flingport and its authors accept no liability for the consequences of anything you do to your TV, including malfunctions and lost features."
-    static let onlyDisables = "Flingport only disables apps (pm disable-user) — it uninstalls nothing and wipes no data. It changes nothing by itself: only what you choose."
+    static let warning = "FlingPort hasn't been tested on this TV; things may break. “Restore all” undoes any change."
+    static let disclaimer = "You make all changes at your own risk. FlingPort and its authors accept no liability for the consequences of anything you do to your TV, including malfunctions and lost features."
+    static let onlyDisables = "FlingPort only disables apps (pm disable-user) — it uninstalls nothing and wipes no data. It changes nothing by itself: only what you choose."
     static let fireOS = "This is Fire OS (Amazon), not Google TV. Some Amazon services are protected and won't disable, and a Fire OS update may turn disabled apps back on."
 
     static func riskWord(_ r: TVTweaks.Risk) -> String {

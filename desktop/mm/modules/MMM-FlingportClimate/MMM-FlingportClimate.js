@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: BSL-1.0
-/* global Module, FlingportClimate, config */
+/* global Module, FlingPortClimate, config */
 /*
- * Room temperature, humidity and the thermostat's target on a Flingport card.
- * A MagicMirror² module by its form; the data comes from window.flingport.climate, which only Flingport has.
+ * Room temperature, humidity and the thermostat's target on a FlingPort card.
+ * A MagicMirror² module by its form; the data comes from window.flingport.climate, which only FlingPort has.
  * The module makes no network requests and never sees an address or a token.
  */
-Module.register("MMM-FlingportClimate", {
+Module.register("MMM-FlingPortClimate", {
 	defaults: {
 		units: "source",          // "source": as the thermostat; "C" or "F"
 		showHumidity: true,
@@ -19,7 +19,7 @@ Module.register("MMM-FlingportClimate", {
 	},
 
 	getStyles () {
-		return [this.file("MMM-FlingportClimate.css")];
+		return [this.file("MMM-FlingPortClimate.css")];
 	},
 
 	getTranslations () {
@@ -69,7 +69,7 @@ Module.register("MMM-FlingportClimate", {
 		try {
 			this.take(await this.api.get());
 		} catch (e) {
-			this.failure = FlingportClimate.codeOf(e) || (/permission|denied/i.test(String((e && e.message) || e)) ? "access" : "unreachable");
+			this.failure = FlingPortClimate.codeOf(e) || (/permission|denied/i.test(String((e && e.message) || e)) ? "access" : "unreachable");
 			this.draw();
 		}
 	},
@@ -82,7 +82,7 @@ Module.register("MMM-FlingportClimate", {
 	},
 
 	settled (id, source, error) {
-		this.trouble = error ? FlingportClimate.codeOf(error) || "refused" : "";
+		this.trouble = error ? FlingPortClimate.codeOf(error) || "refused" : "";
 		if (source && this.state) this.state = { ...this.state, sources: this.state.sources.map((s) => (s.id === id ? source : s)) };
 		this.draw();
 		const s = this.source();
@@ -118,7 +118,7 @@ Module.register("MMM-FlingportClimate", {
 	},
 
 	degrees (s, v) {
-		return `${this.number(FlingportClimate.convert(v, s.unit, this.unit(s)))}°`;
+		return `${this.number(FlingPortClimate.convert(v, s.unit, this.unit(s)))}°`;
 	},
 
 	modeName (mode) {
@@ -196,7 +196,7 @@ Module.register("MMM-FlingportClimate", {
 
 	press (key, dir) {
 		const s = this.source();
-		if (s && s[key] !== null) this.change(FlingportClimate.stepChange(s, key, dir));
+		if (s && s[key] !== null) this.change(FlingPortClimate.stepChange(s, key, dir));
 	},
 
 	async act () {
@@ -230,12 +230,12 @@ Module.register("MMM-FlingportClimate", {
 		if (this.failure) {
 			d.top.hidden = d.main.hidden = true;
 			if (this.failure === "access") return this.say(this.translate("NO_ACCESS"), "retry");
-			return this.say(this.translate(`ERROR_${this.failure.toUpperCase()}`), FlingportClimate.fixOf(this.failure));
+			return this.say(this.translate(`ERROR_${this.failure.toUpperCase()}`), FlingPortClimate.fixOf(this.failure));
 		}
 		if (!this.state) return this.say(this.translate("LOADING"));
 		if (!s) return this.say(this.translate("NOT_SET_UP"), "settings");
 
-		const stale = FlingportClimate.isStale(s, Date.now()), empty = s.readAt === null;
+		const stale = FlingPortClimate.isStale(s, Date.now()), empty = s.readAt === null;
 		this.drawTop(s);
 		d.main.hidden = empty;
 		d.main.classList.toggle("fpc-old", stale);
@@ -247,11 +247,11 @@ Module.register("MMM-FlingportClimate", {
 
 		if (s.error) {
 			const when = stale ? ` ${this.asOf(s)}` : "";
-			const known = FlingportClimate.CODES.includes(s.error);
-			return this.say(this.translate(known ? `ERROR_${s.error.toUpperCase()}` : "ERROR_UNREACHABLE") + when, FlingportClimate.fixOf(s.error));
+			const known = FlingPortClimate.CODES.includes(s.error);
+			return this.say(this.translate(known ? `ERROR_${s.error.toUpperCase()}` : "ERROR_UNREACHABLE") + when, FlingPortClimate.fixOf(s.error));
 		}
 		if (this.trouble) {                            // − and + are the retry here
-			return this.say(this.translate(`ERROR_${this.trouble.toUpperCase()}`), FlingportClimate.fixOf(this.trouble) === "settings" ? "settings" : "");
+			return this.say(this.translate(`ERROR_${this.trouble.toUpperCase()}`), FlingPortClimate.fixOf(this.trouble) === "settings" ? "settings" : "");
 		}
 		if (empty) return this.say(this.translate("LOADING"));
 		if (stale) return this.say(this.asOf(s), "retry");
@@ -295,7 +295,7 @@ Module.register("MMM-FlingportClimate", {
 		for (const [b, dir, text] of [[row.less, -1, "LOWER"], [row.more, 1, "RAISE"]]) {
 			b.hidden = !s.canSet;
 			// not `disabled`: at the end of the scale the button would lose the focus
-			b.setAttribute("aria-disabled", String(!s.canSet || FlingportClimate.stepChange(s, key, dir) === null));
+			b.setAttribute("aria-disabled", String(!s.canSet || FlingPortClimate.stepChange(s, key, dir) === null));
 			b.setAttribute("aria-label", this.translate(text, { what: this.translate(key.toUpperCase()), value: this.degrees(s, v) }));
 		}
 	}

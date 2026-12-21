@@ -78,7 +78,7 @@ class PrepareEnvTest(unittest.TestCase):
 
     def test_restart_does_not_compound(self):
         first = self._run(1.5)
-        again = self._run(1.5, first)               # the restarted Flingport inherits the environment
+        again = self._run(1.5, first)               # the restarted FlingPort inherits the environment
         self.assertEqual(again["QT_SCALE_FACTOR"], "1.5")
         back = self._run(1.0, again)                # and going back to 100 % undoes it
         self.assertNotIn("QT_SCALE_FACTOR", back)
@@ -96,7 +96,7 @@ class PrepareEnvTest(unittest.TestCase):
 
     def test_restart_chain_through_windows_environment(self):
         # Windows drops a variable whose value is "" from the environment a child gets: the chain
-        # 100 % → 200 % → 85 % lost FLING_SCALE_BASE and the third Flingport ran at 2 × 0.85.
+        # 100 % → 200 % → 85 % lost FLING_SCALE_BASE and the third FlingPort ran at 2 × 0.85.
         def windows(env):
             return {k: v for k, v in env.items() if v != ""}
         env = windows(self._run(None))                           # first start: nothing chosen
@@ -110,7 +110,7 @@ class PrepareEnvTest(unittest.TestCase):
         self.assertEqual(env["QT_SCALE_FACTOR"], "3")
 
     def test_restart_chain_through_real_children(self):
-        # the same through real processes: each Flingport sets its environment like at start,
+        # the same through real processes: each FlingPort sets its environment like at start,
         # writes the next scale (Settings) and starts the next one, which inherits that environment
         import subprocess
         code = """if 1:
@@ -137,7 +137,7 @@ class PrepareEnvTest(unittest.TestCase):
         self.assertEqual(out.stdout.split(), ["-", "2", "0.85", "-"], out.stderr)
 
     def test_heals_the_environment_of_0_13_2(self):
-        # what 0.13.2 left in a Flingport restarted 100 % → 200 % → 85 % on Windows (and passed on
+        # what 0.13.2 left in a FlingPort restarted 100 % → 200 % → 85 % on Windows (and passed on
         # to its restarts and to an update's setup): its own 2 taken for the system's
         stuck = {"QT_SCALE_FACTOR": "1.7", "FLING_SCALE_SET": "1.7", "FLING_SCALE_BASE": "2"}
         with mock.patch.object(P, "IS_WIN", True):

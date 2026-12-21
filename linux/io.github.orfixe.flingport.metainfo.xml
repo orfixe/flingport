@@ -4,7 +4,7 @@
   <id>io.github.orfixe.flingport</id>
   <metadata_license>MIT</metadata_license>
   <project_license>MIT</project_license>
-  <name>Flingport</name>
+  <name>FlingPort</name>
   <summary>Cast to Chromecast / Google TV and control the TV</summary>
   <summary xml:lang="ru">Трансляция на Chromecast / Google TV и пульт телевизора</summary>
   <description>

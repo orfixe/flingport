@@ -21,7 +21,7 @@ enum QuickKeysMenu {
                 switch key {
                 case power: _ = await state.pressTVKey(power)
                 case playPause:
-                    // what Flingport sent, else whatever plays on the TV
+                    // what FlingPort sent, else whatever plays on the TV
                     if casting { await state.togglePlayPause() } else { _ = await state.pressTVKey(playPause) }
                 default: _ = await state.pressTVKey(key)
                 }

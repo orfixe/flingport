@@ -24,7 +24,7 @@ final class DeskRemotes: ObservableObject {
     /// A play key that has just gone, until the TV says itself what it does.
     private var turn: (DeskRemote.Turn, tv: String)?
     private var turning: Task<Void, Never>?
-    /// This Flingport has the widgets inside.
+    /// This FlingPort has the widgets inside.
     let built = WidgetCaller(app: Bundle.main.bundleURL) != nil
     /// The card about them shows (DeskWidgetOffer). Not before it is known whether one is placed.
     @Published private(set) var offers = false

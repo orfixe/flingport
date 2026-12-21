@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-"""The *.flingkeys file: TV keys moved from one Flingport to another (PC, Mac, phone), always under a
+"""The *.flingkeys file: TV keys moved from one FlingPort to another (PC, Mac, phone), always under a
 passphrase. The same format on every platform; desktop/tests/data/vector.* is the shared test vector.
 
   {"format":"flingport-keys","v":1,"kdf":"PBKDF2-HMAC-SHA256","iter":600000,"salt":…,"nonce":…,"data":…}
@@ -138,7 +138,7 @@ def _atv(a) -> dict | None:
 
 
 def clean(content) -> dict:
-    """Only what Flingport knows, in the right types; a broken record is left out, unknown fields too."""
+    """Only what FlingPort knows, in the right types; a broken record is left out, unknown fields too."""
     if not isinstance(content, dict):
         raise KeyFileError("format", "content")
     adb, tvs = [], []

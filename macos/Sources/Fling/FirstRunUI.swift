@@ -54,7 +54,7 @@ struct FirstRunView: View {
     private var welcome: some View {
         VStack(alignment: .leading, spacing: 10) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 56, height: 56)
-            Text(tr("Welcome to Flingport")).font(.system(size: 17, weight: .semibold))
+            Text(tr("Welcome to FlingPort")).font(.system(size: 17, weight: .semibold))
             Text(tr("Videos and tabs on the TV, its remote on your Mac."))
                 .font(.system(size: 12)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -235,7 +235,7 @@ private struct CardHeight: PreferenceKey {
 
 enum FirstRunRU {
     static let exact: [String: String] = [
-        "Welcome to Flingport": "Добро пожаловать в Flingport",
+        "Welcome to FlingPort": "Добро пожаловать в FlingPort",
         "Videos and tabs on the TV, its remote on your Mac.":
             "Видео и вкладки — на ТВ, пульт — на Mac.",
         "Get started": "Начать",

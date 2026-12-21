@@ -105,7 +105,7 @@ class CastKey(unittest.TestCase):
         ours = "[services][other.desktop]\n_launch=Meta+X\n\n[services][fling-cast-tab.desktop]\n_launch=Meta+Shift+C\n"
         self.assertEqual(self.key(ours), "Meta+Shift+C")
         self.assertEqual(self.key(ours, desktop="ubuntu:GNOME"), "")
-        self.assertEqual(self.key(ours, service=None), "")            # left by a removed Flingport
+        self.assertEqual(self.key(ours, service=None), "")            # left by a removed FlingPort
         self.assertEqual(self.key(None), "")
         self.assertEqual(self.key("[services][other.desktop]\n_launch=Meta+X\n"), "")
 

@@ -33,7 +33,7 @@ final class HostInput {
         s = s.replaceFirst("^[a-z][a-z0-9+.-]*://", "");          // http://192.168.1.50:8008/…
         int slash = s.indexOf('/');
         if (slash >= 0) s = s.substring(0, slash);
-        s = s.replaceFirst(":\\d{1,5}$", "");                       // a port: Flingport tries its own
+        s = s.replaceFirst(":\\d{1,5}$", "");                       // a port: FlingPort tries its own
         s = s.replaceAll("\\.+$", "");                              // "tv.ts.net."
         if (s.isEmpty()) return bad(NOT_ADDRESS);
         if (s.matches("[\\d.,]+")) return ipv4(s.replace(',', '.'));

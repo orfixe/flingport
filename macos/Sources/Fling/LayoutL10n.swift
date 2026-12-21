@@ -55,6 +55,6 @@ enum LayoutRU {
         "Pin the remote": "Закрепить пульт",
         "Unpin the remote": "Открепить пульт",
         "Always on top": "Поверх окон",
-        "Flingport — remote": "Flingport — пульт",
+        "FlingPort — remote": "FlingPort — пульт",
     ]
 }

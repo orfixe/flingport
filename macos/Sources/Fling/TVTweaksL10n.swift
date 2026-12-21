@@ -9,11 +9,11 @@ enum TVTweaksRU {
     static let exact: [String: String] = [
         "Optimise…": "Оптимизация…",
         "Optimise TV": "Оптимизация ТВ",
-        "Flingport — optimise TV": "Flingport — оптимизация ТВ",
+        "FlingPort — optimise TV": "FlingPort — оптимизация ТВ",
         "Warning": "Внимание",
-        TweakWords.disclaimer: "Все изменения вы вносите на свой риск. Flingport и его авторы не несут ответственности за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций.",
-        TweakWords.warning: "Flingport не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».",
-        TweakWords.onlyDisables: "Flingport только отключает приложения (pm disable-user): ничего не удаляет и не стирает данные. Отключается только то, что вы выберете.",
+        TweakWords.disclaimer: "Все изменения вы вносите на свой риск. FlingPort и его авторы не несут ответственности за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций.",
+        TweakWords.warning: "FlingPort не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».",
+        TweakWords.onlyDisables: "FlingPort только отключает приложения (pm disable-user): ничего не удаляет и не стирает данные. Отключается только то, что вы выберете.",
         TweakWords.fireOS: "Это Fire OS (Amazon), а не Google TV. Часть служб Amazon защищена и не отключится, а обновление Fire OS может включить отключённое обратно.",
         "Check": "Проверить",
         "Restore all": "Вернуть всё",
@@ -28,19 +28,19 @@ enum TVTweaksRU {
         "Some feature goes away — the description says which.": "Какая функция пропадёт, сказано в описании.",
         "System parts some TVs rely on. Only if you know what you are doing.":
             "Системные части, на которые опираются некоторые ТВ. Только если понимаете, что делаете.",
-        "disabled by Flingport": "отключено Flingport",
+        "disabled by FlingPort": "отключено FlingPort",
         "already off": "уже отключено",
-        "changed by Flingport": "изменено Flingport",
+        "changed by FlingPort": "изменено FlingPort",
         "already 0.5": "уже 0,5",
         "Faster animations (×0.5)": "Анимации быстрее (×0,5)",
         "Window, transition and UI animations take half as long. Now: ":
             "Окна, переходы и анимации интерфейса в два раза короче. Сейчас: ",
-        ". Flingport keeps the old values and puts them back with “Restore all”.":
-            ". Прежние значения Flingport запомнит и вернёт кнопкой «Вернуть всё».",
+        ". FlingPort keeps the old values and puts them back with “Restore all”.":
+            ". Прежние значения FlingPort запомнит и вернёт кнопкой «Вернуть всё».",
         "windows": "окна",
         "transitions": "переходы",
         "animator": "анимации",
-        "No TV chosen — choose one in Flingport's panel.": "Телевизор не выбран — выберите его в панели Flingport.",
+        "No TV chosen — choose one in FlingPort's panel.": "Телевизор не выбран — выберите его в панели FlingPort.",
         "ADB to this TV isn't connected. Connect it in the panel's ADB block, then press “Check”.":
             "ADB к этому ТВ не подключён. Подключите его в блоке ADB в панели и нажмите «Проверить».",
         "Looking at what's installed on the TV…": "Смотрю, что установлено на ТВ…",
@@ -51,8 +51,8 @@ enum TVTweaksRU {
             "После обновления прошивки ТВ может включить приложения обратно — отключите их снова.",
         "Found on the TV: {n}, still on: {on}. Nothing is ticked — choose what to disable.":
             "Найдено на ТВ: {n}, из них включено: {on}. Ничего не отмечено — выберите сами.",
-        "This TV has none of the apps on Flingport's lists — nothing to clean up.":
-            "На этом ТВ нет приложений из списков Flingport — чистить нечего.",
+        "This TV has none of the apps on FlingPort's lists — nothing to clean up.":
+            "На этом ТВ нет приложений из списков FlingPort — чистить нечего.",
         "Faster interface": "Ускорение интерфейса",
         "Another TV is chosen — press “Check”.": "Выбран другой телевизор — нажмите «Проверить».",
         "Nothing selected.": "Ничего не выбрано.",
@@ -71,11 +71,11 @@ enum TVTweaksRU {
         "Not everything worked — see below.": "Выполнено не всё — подробности ниже.",
         "Done.": "Готово.",
         "Failed:": "Не вышло:",
-        "Flingport hasn't changed anything on this TV.": "Flingport ничего не менял на этом ТВ.",
-        "Turn back on everything Flingport changed on “{tv}” ({n})?":
-            "Включить обратно всё, что Flingport изменил на «{tv}» ({n})?",
+        "FlingPort hasn't changed anything on this TV.": "FlingPort ничего не менял на этом ТВ.",
+        "Turn back on everything FlingPort changed on “{tv}” ({n})?":
+            "Включить обратно всё, что FlingPort изменил на «{tv}» ({n})?",
         "Enabling {i} of {n}: {pkg}…": "Включаю {i} из {n}: {pkg}…",
         "Turned back on: {ok} of {n}.": "Включено обратно: {ok} из {n}.",
-        "tv-cleanup.json is missing from this Flingport": "В этой сборке Flingport нет tv-cleanup.json",
+        "tv-cleanup.json is missing from this FlingPort": "В этой сборке FlingPort нет tv-cleanup.json",
     ]
 }

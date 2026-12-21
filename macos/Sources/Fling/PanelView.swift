@@ -158,8 +158,8 @@ struct PanelView: View {
 
     private var setup: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(tr("Flingport needs catt")).font(.system(size: 13, weight: .semibold))
-            Text(tr("The Cast engine isn't installed. Install it once and Flingport will find it."))
+            Text(tr("FlingPort needs catt")).font(.system(size: 13, weight: .semibold))
+            Text(tr("The Cast engine isn't installed. Install it once and FlingPort will find it."))
                 .font(.system(size: 11.5)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
             Button(tr("Copy install command")) {

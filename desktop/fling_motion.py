@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-"""Does Flingport animate: Settings → Appearance → Animations, over the system's own switch.
+"""Does FlingPort animate: Settings → Appearance → Animations, over the system's own switch.
 
 "motion" in fling.json: "on" (always), "off", or nothing: as in the system. The system's switch is
 only ever read. FLING_NO_MOTION in the environment wins over everything.

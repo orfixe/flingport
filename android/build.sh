@@ -3,7 +3,7 @@
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 #
-# Builds Flingport for Android with Gradle (AndroidX + Material, R8):
+# Builds FlingPort for Android with Gradle (AndroidX + Material, R8):
 #   android/Fling.apk       the GitHub APK (flavor github): self-update, signed here with
 #                           the release key only. Until 0.10.12 the APK also carried the old
 #                           key ("CN=Android Debug") for Android 8 and a rotation lineage; a
@@ -54,7 +54,7 @@ if [ "$RELEASE" = 1 ]; then
         echo "Fling.apk still carries the old key or a lineage" >&2; exit 1
     fi
     # the certificate phones already trust (githubSigners in build.gradle.kts): with any other one,
-    # nobody's Flingport could update and Guard would refuse the TV
+    # nobody's FlingPort could update and Guard would refuse the TV
     WANT="${FLING_SIGNERS:-$(sed -n 's/^ *?: "\([0-9a-f]\{64\}\)".*/\1/p' build.gradle.kts | head -1)}"
     GOT="$("$APKSIGNER" verify --print-certs Fling.apk | sed -n 's/^.*certificate SHA-256 digest: *//p' | tr -d '\r' | head -1)"
     if [ -z "$GOT" ] || [ "$GOT" != "$WANT" ]; then

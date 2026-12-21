@@ -112,7 +112,7 @@ public final class SamsungHub {
         }
     }
 
-    /// Flingport starts with this TV chosen.
+    /// FlingPort starts with this TV chosen.
     func resume(ip: String) { if let tv = tv(ip: ip) { remote.resume(tv) } }
 
     /// The setup row's "Set Up Power…" for a Samsung: connect, the TV asks Allow.
@@ -336,7 +336,7 @@ public final class SamsungHub {
         }
     }
 
-    /// "Toggle" (play / pause) or "Stop": over DLNA when Flingport sent something
+    /// "Toggle" (play / pause) or "Stop": over DLNA when FlingPort sent something
     /// there, else the remote's play / stop keys.
     public func transport(_ action: String) async {
         if let ip = remote.tv?.ip, let control = dlnaControl[ip] {
@@ -361,8 +361,8 @@ public enum SamsungText {
     public static let pressAllow = "Press Allow on the TV screen"
     public static let denied = "The TV refused the connection. On the TV: General → External Device Manager → Device Connection Manager — allow Fling."
     public static let noAnswer = "The TV doesn't answer — it's off or on another network."
-    public static let unknownApp = "Flingport doesn't know this app on Samsung — open it with the remote."
-    public static let noMAC = "Flingport doesn't know the TV's MAC address yet — turn the TV on once with its remote so Flingport can remember it."
+    public static let unknownApp = "FlingPort doesn't know this app on Samsung — open it with the remote."
+    public static let noMAC = "FlingPort doesn't know the TV's MAC address yet — turn the TV on once with its remote so FlingPort can remember it."
     public static let powerOnHint = "To turn on over the network, on the TV: General → Network → Expert Settings → Power On with Mobile."
     public static let noDLNA = "The TV doesn't support DLNA or it's off."
     public static let noVoice = "Voice search isn't available on Samsung TVs — type instead."

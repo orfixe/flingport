@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-"""The key vault: what lets Flingport into each TV, so a TV is paired once.
+"""The key vault: what lets FlingPort into each TV, so a TV is paired once.
 
   DATA/keys/vault.json      Android TV remote certificates with their keys, Samsung tokens, LG keys:
                             one record per TV. Windows: encrypted with DPAPI for this user. Linux:
@@ -15,10 +15,10 @@ that took over another one's address is never given that one's secret once their
 differ. What older versions kept (DATA/atv/<ip>/, fling.json, ~/.android) is copied, not moved.
 
 DPAPI protects the file on a stolen disk, in a backup and from other accounts. It does not protect from
-a program running as the same user: that one can ask Windows to decrypt it, just as Flingport does.
+a program running as the same user: that one can ask Windows to decrypt it, just as FlingPort does.
 
 ADB. The adb *server* holds the keys, and it takes ADB_VENDOR_KEYS only when it starts; the usual one
-(port 5037) belongs to Android Studio and others too. So Flingport runs its own server on its own port
+(port 5037) belongs to Android Studio and others too. So FlingPort runs its own server on its own port
 (`adb_env`), which loads the folder above besides ~/.android/adbkey. It looks at no USB device and no
 emulator and connects to nothing by itself: those stay with the usual server. On Windows adb takes
 ~/.android from the system, not from the environment, and a TV that knows none of the keys is always
@@ -331,7 +331,7 @@ class Vault:
             self.save()
 
     def name_from(self, devices) -> None:
-        """Names for records that have none, from the TVs Flingport knows."""
+        """Names for records that have none, from the TVs FlingPort knows."""
         with self.lock:
             names = {d.get("ip"): d.get("name") for d in devices or [] if isinstance(d, dict)}
             for r in self.tvs:
@@ -582,11 +582,11 @@ def shared_adb_key() -> str:
 
 
 class AdbKeys:
-    """The folder Flingport's adb server gets as ADB_VENDOR_KEYS (it reads *.adb_key)."""
+    """The folder FlingPort's adb server gets as ADB_VENDOR_KEYS (it reads *.adb_key)."""
 
     def __init__(self, folder: str, shared: str | None = None):
         self.folder, self.shared = folder, shared or shared_adb_key()
-        self._skip = os.path.join(folder, "forgotten")    # fingerprints the user told Flingport to forget
+        self._skip = os.path.join(folder, "forgotten")    # fingerprints the user told FlingPort to forget
 
     @staticmethod
     def _parse(raw: bytes, pem: bool) -> tuple[str, bytes, bytes]:
@@ -652,7 +652,7 @@ class AdbKeys:
         return out
 
     def forget(self) -> int:
-        """Only Flingport's copies: ~/.android/adbkey belongs to every program that uses adb."""
+        """Only FlingPort's copies: ~/.android/adbkey belongs to every program that uses adb."""
         fps = self.prints()
         if fps:
             _write(self._skip, "\n".join(sorted(self._forgotten() | set(fps))).encode("ascii"))
@@ -700,7 +700,7 @@ def _adb_or_free(port: int) -> bool:
 
 
 def own_port(folder: str) -> int:
-    """This user's port, the same every time: another account's Flingport has another one."""
+    """This user's port, the same every time: another account's FlingPort has another one."""
     if folder not in _port:
         first = 5137 + zlib.crc32(os.path.normcase(os.path.abspath(folder)).encode()) % 200
         _port[folder] = next((p for p in range(first, first + 10) if _adb_or_free(p)), first)
@@ -708,7 +708,7 @@ def own_port(folder: str) -> int:
 
 
 def adb_env(adb: str) -> dict | None:
-    """What adb and scrcpy get on top of the environment so that they use Flingport's own server.
+    """What adb and scrcpy get on top of the environment so that they use FlingPort's own server.
     None: the usual shared server, as before (an old adb, a server address set by hand)."""
     if ADB is None or any(os.environ.get(k) for k in _HAND_SET) or not own_server_possible(adb):
         return None

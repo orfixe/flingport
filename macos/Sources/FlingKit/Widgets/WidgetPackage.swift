@@ -78,7 +78,7 @@ public struct WidgetPackage: Sendable {
     }
 
     /// The plain files under `folder`, relative, within the limits. A link or a special file is an error.
-    /// `limited`: false for Flingport's own runtime folder only.
+    /// `limited`: false for FlingPort's own runtime folder only.
     static func list(_ folder: URL, limited: Bool = true) throws -> [String] {
         let fm = FileManager.default
         var out: [String] = [], total = 0, seen = 0

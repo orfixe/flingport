@@ -7,7 +7,7 @@ import Foundation
 public enum TVLinkPhase: Equatable, Sendable {
     /// No session wanted (no paired Android TV chosen) or none tried yet.
     case idle
-    /// The session dropped and Flingport is connecting again since this moment.
+    /// The session dropped and FlingPort is connecting again since this moment.
     case connecting(since: Date)
     case up
 }

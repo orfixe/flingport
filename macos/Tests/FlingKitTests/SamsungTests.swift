@@ -317,7 +317,7 @@ struct SamsungTests {
 
     // MARK: - AppState with a Samsung TV selected
 
-    /// Flingport starts with a Samsung remembered: one that let this Mac in connects by itself; another is
+    /// FlingPort starts with a Samsung remembered: one that let this Mac in connects by itself; another is
     /// offered "Pair" and is not asked anything until that is pressed.
     @Test func aRememberedSamsungComesBackAfterARestart() async throws {
         for known in [true, false] {

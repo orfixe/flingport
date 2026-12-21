@@ -6,7 +6,7 @@
     <key>CFBundleIdentifier</key><string>app.orfixe.flingport.widget</string>
     <key>CFBundleExecutable</key><string>FlingportWidget</string>
     <key>CFBundleName</key><string>FlingportWidget</string>
-    <key>CFBundleDisplayName</key><string>Flingport</string>
+    <key>CFBundleDisplayName</key><string>FlingPort</string>
     <key>CFBundlePackageType</key><string>XPC!</string>
     <key>CFBundleInfoDictionaryVersion</key><string>6.0</string>
     <key>CFBundleShortVersionString</key><string>0</string>

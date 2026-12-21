@@ -51,7 +51,7 @@ class Register(unittest.TestCase):
             self.assertEqual(first.start(), "Ctrl+Alt+Shift+F10")
             got = second.start()
             if got is None:
-                self.skipTest("Win+Shift+C and Ctrl+Alt+Shift+C are taken here (Flingport running?)")
+                self.skipTest("Win+Shift+C and Ctrl+Alt+Shift+C are taken here (FlingPort running?)")
             self.assertIn(got, (P.GlobalHotkey.DEFAULT, P.GlobalHotkey.SPARE))
         finally:
             second.stop()

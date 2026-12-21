@@ -32,7 +32,7 @@ public final class AppState: ObservableObject {
     @Published public private(set) var tvPairing: TVPairing = .idle
     /// Port: bumped when a pairing starts or is given up; an older one's answer is ignored.
     private var pairingRun = 0
-    /// Set by the app (ADBGlue): types over ADB through Flingport's keyboard on the TV; false when
+    /// Set by the app (ADBGlue): types over ADB through FlingPort's keyboard on the TV; false when
     /// ADB isn't connected. Used while the network remote isn't paired.
     public var adbTypeText: ((String) async -> Bool)?
     /// Set by the app (ADBGlue): Del / Enter over ADB, for typing while the remote isn't paired.
@@ -829,7 +829,7 @@ public final class AppState: ObservableObject {
         guard !text.isEmpty else { return true }
         if isSamsungSelected { samsungText(text); return true }
         if isNetTVSelected { netTV?.text(text); return true }
-        // No paired remote but ADB works: Flingport's keyboard on the TV (any alphabet)
+        // No paired remote but ADB works: FlingPort's keyboard on the TV (any alphabet)
         if !tvPaired, let adbTypeText, await adbTypeText(text) { return true }
         let chosen = selectedDevice?.ip
         let failure = await sendATV { atv, host in try await atv.sendText(text, host: host) }

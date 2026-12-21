@@ -15,12 +15,12 @@ public struct WidgetError: Error, Equatable, Sendable {
 public enum WidgetText {
     public static let notWidget = "This is not a MagicMirror² module: no file in it calls Module.register."
     public static let noFile = "The module's main file is missing:"
-    public static let badName = "Flingport can't use a module with this name:"
+    public static let badName = "FlingPort can't use a module with this name:"
     public static let badZip = "The module's zip file is damaged."
     public static let tooBig = "The module is too big: at most 5 MB packed, 20 MB unpacked and 200 files."
     public static let badPath = "The module has a file with a forbidden name:"
     public static let link = "The module contains a link to another file:"
-    public static let badPermission = "The module asks for something this Flingport doesn't know:"
+    public static let badPermission = "The module asks for something this FlingPort doesn't know:"
     public static let cantSave = "The module couldn't be saved:"
     public static let badConfig = "The settings must be JSON in curly braces: {\"name\": \"value\"}."
 }
@@ -31,7 +31,7 @@ public enum WidgetPermission: String, CaseIterable, Codable, Sendable {
     case climate
     case climateSet = "climate.set"
     /// Port (macOS): the Wi-Fi networks this Mac saved and, with an administrator's password each
-    /// time, their passwords. Only Flingport's own bundled widget may use it (WidgetBridge.ownWiFiModule).
+    /// time, their passwords. Only FlingPort's own bundled widget may use it (WidgetBridge.ownWiFiModule).
     case wifi
 
     public var title: String {
@@ -47,7 +47,7 @@ public enum WidgetPermission: String, CaseIterable, Codable, Sendable {
     }
 }
 
-/// What Flingport reads from a MagicMirror² module's own files. The module's code is never run for
+/// What FlingPort reads from a MagicMirror² module's own files. The module's code is never run for
 /// this: the name comes from its `Module.register("…")` text and the file of that name.
 public struct WidgetModule: Equatable, Sendable {
     /// "MMM-Name"; the page loads modules/MMM-Name/MMM-Name.js.
@@ -57,7 +57,7 @@ public struct WidgetModule: Equatable, Sendable {
     public let permissions: [WidgetPermission]
     /// https hosts named in that block or found in the source: offered, never allowed by themselves.
     public let suggestedHosts: [String]
-    /// It has a node_helper.js: a program for a MagicMirror server, which Flingport never runs.
+    /// It has a node_helper.js: a program for a MagicMirror server, which FlingPort never runs.
     public let needsServer: Bool
 
     static let helper = "node_helper.js", maxHosts = 16

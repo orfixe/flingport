@@ -14,7 +14,7 @@ public struct PanelLayout: Codable, Equatable, Sendable {
     public var preset: String?
     public var order: [String]
     public var hidden: [String]
-    public var tiles: Int            // 0: Flingport picks (4 per row)
+    public var tiles: Int            // 0: FlingPort picks (4 per row)
     public var keys: String          // "s" | "m" | "l"
     public var pad: String?          // nil (the tabs) | "dpad" | "media"; absent in older stored layouts
 

@@ -63,7 +63,7 @@ class SideWindow(QWidget):
         if self.translucent:
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setAttribute(Qt.WidgetAttribute.WA_ShowWithoutActivating)
-        self.setWindowTitle("Flingport")
+        self.setWindowTitle("FlingPort")
         self.w = width(panel.body_w + 2)
         self.setFixedWidth(self.w)
         F.install_file_drop(self, panel.state)

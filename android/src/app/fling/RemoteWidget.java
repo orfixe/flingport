@@ -74,7 +74,7 @@ public class RemoteWidget extends AppWidgetProvider {
             {R.id.w_voldown, Atv.VOL_DOWN}, {R.id.w_play, Atv.PLAY_PAUSE}, {R.id.w_volup, Atv.VOL_UP},
             {R.id.w_rew, Atv.REWIND}, {R.id.w_fwd, Atv.FFWD}};
 
-    /** Flingport is on screen: it holds the remote session, so the widget's keys go through it. */
+    /** FlingPort is on screen: it holds the remote session, so the widget's keys go through it. */
     static volatile Atv foregroundAtv;
 
     // one session while keys keep coming; closed IDLE_MS after the last one
@@ -181,7 +181,7 @@ public class RemoteWidget extends AppWidgetProvider {
             Shown s = new Shown();
             long now = System.currentTimeMillis();
             s.host = p.getString("host", null);
-            s.name = s.host == null ? L.t("Откройте Flingport") : p.getString("name", L.t("ТВ"));
+            s.name = s.host == null ? L.t("Откройте FlingPort") : p.getString("name", L.t("ТВ"));
             s.line = now - p.getLong("w_say_at", 0) < p.getLong("w_say_for", SAY_MS) ? p.getString("w_say", null) : null;
             s.dot = WidgetState.dot(s.host, p.getString("w_host", null), p.getBoolean("w_on", false), p.getLong("w_at", 0), now);
             s.tiles = tiles(p, s.host);
@@ -293,7 +293,7 @@ public class RemoteWidget extends AppWidgetProvider {
     }
 
     private static void tiles(Context c, RemoteViews v, Shown s, PendingIntent open) {
-        v.setTextViewText(R.id.w_empty, L.t("Приложения появятся, когда вы откроете Flingport"));
+        v.setTextViewText(R.id.w_empty, L.t("Приложения появятся, когда вы откроете FlingPort"));
         v.setViewVisibility(R.id.w_empty, s.tiles.isEmpty() ? android.view.View.VISIBLE : android.view.View.GONE);
         v.setOnClickPendingIntent(R.id.w_empty, open);
         for (int i = 0; i < TILES.length; i++) {
@@ -518,7 +518,7 @@ public class RemoteWidget extends AppWidgetProvider {
     private static synchronized void look(Context app, String host) throws InterruptedException {
         if (new IrRemote(app).handles(host)) return;                  // IR: no network, nothing to look for
         if (!lan(app)) { refresh(app); return; }
-        Atv fg = foregroundAtv;                       // Flingport is on screen: it tells by itself (learn)
+        Atv fg = foregroundAtv;                       // FlingPort is on screen: it tells by itself (learn)
         if (fg != null) { mark(app, host, there(fg.links, host)); return; }
         final Atv s = session(app);
         boolean on = there(s.links, host);
@@ -637,7 +637,7 @@ public class RemoteWidget extends AppWidgetProvider {
             Thread.sleep(400);
             return;
         }
-        Atv fg = foregroundAtv;                       // Flingport is on screen: its own session
+        Atv fg = foregroundAtv;                       // FlingPort is on screen: its own session
         if (fg != null) { fg.key(host, code); return; }               // the app says "sent" itself
         if (!lan(app)) { say(app, L.t("Нет Wi-Fi")); return; }        // mobile data only: the TV can't be there
         if (volumeBehind(app, host, code)) return;

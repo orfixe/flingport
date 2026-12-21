@@ -356,8 +356,8 @@ public class KeysActivity extends Activity {
     private void notRead(Exception e) {
         Diag.log("keys", "import: " + e);
         KeyFile.Why w = e instanceof KeyFile.Bad ? ((KeyFile.Bad) e).why : null;
-        String m = w == KeyFile.Why.VERSION ? L.t("Этот файл сделан более новой версией Flingport. Обновите приложение.")
-                : w != null ? L.t("Это не файл ключей Flingport (.flingkeys), или он повреждён.")
+        String m = w == KeyFile.Why.VERSION ? L.t("Этот файл сделан более новой версией FlingPort. Обновите приложение.")
+                : w != null ? L.t("Это не файл ключей FlingPort (.flingkeys), или он повреждён.")
                 : L.t("Файл не прочитался.");
         ui.ask(this, L.t("Ключи не загружены"), m, null,
                 new String[]{L.t("Выбрать другой файл"), L.t("Отмена")}, new Runnable[]{this::pick, null});

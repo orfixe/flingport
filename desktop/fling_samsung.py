@@ -1,16 +1,16 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-"""Smart View for Samsung TVs (Tizen, 2016 and later), with Flingport's extras.
+"""Smart View for Samsung TVs (Tizen, 2016 and later), with FlingPort's extras.
 
-Samsung's Smart View is three things, and Flingport does all three plus more:
+Samsung's Smart View is three things, and FlingPort does all three plus more:
 
   * Screen mirroring. On a Samsung TV this is plain Miracast (Wi-Fi Display), which the
     computer's own OS speaks: Windows through its Cast panel (Win+K), Linux through
-    gnome-network-displays (its daemon's D-Bus API; Flingport runs it, it doesn't link it).
+    gnome-network-displays (its daemon's D-Bus API; FlingPort runs it, it doesn't link it).
   * The remote. Tizen TVs take keys, text and app launches over a local WebSocket
     (wss://TV:8002, older sets ws://TV:8001). The first time, the TV asks "Allow?" and
-    then hands out a token that Flingport keeps, so it never asks again.
+    then hands out a token that FlingPort keeps, so it never asks again.
   * Media. Videos, photos and music from this computer and web links go to the TV's
     DLNA renderer (UPnP AVTransport), so the TV plays them itself at full quality while
     the computer stays free.
@@ -65,7 +65,7 @@ BROWSER_APP = "org.tizen.browser"
 
 NO_KEY = "На этом ТВ нет такой кнопки"
 PHRASES = [
-    ("Flingport — Smart View", "Flingport — Smart View"),
+    ("FlingPort — Smart View", "FlingPort — Smart View"),
     ("Smart View…", "Smart View…"),
     ("Телевизор Samsung", "Samsung TV"),
     ("Искать", "Search"),
@@ -113,8 +113,8 @@ PHRASES = [
      "Manager."),
     ("ТВ не отвечает — он выключен или в другой сети.", "The TV doesn't answer — it's off or on another network."),
     ("Включаю {name}…", "Turning {name} on…"),
-    ("Flingport ещё не знает, как включить этот ТВ. Включите его пультом один раз.",
-     "Flingport can't turn this TV on yet. Turn it on with its remote once."),
+    ("FlingPort ещё не знает, как включить этот ТВ. Включите его пультом один раз.",
+     "FlingPort can't turn this TV on yet. Turn it on with its remote once."),
     ("Чтобы включать по сети, на ТВ: Общие → Сеть → Экспертные настройки → «Включение с моб. устройства».",
      "To turn on over the network, on the TV: General → Network → Expert Settings → “Power On with Mobile”."),
     ("В буфере обмена нет ссылки.", "There's no link on the clipboard."),
@@ -278,7 +278,7 @@ def miracast_sinks(stop=None) -> list[dict]:
 
 
 # Windows often gives a Miracast TV a 4:3 mode such as 1152x864: the picture is huge and
-# stretched. After "Mirror", Flingport watches for the display that appears and moves it to the
+# stretched. After "Mirror", FlingPort watches for the display that appears and moves it to the
 # largest 16:9 mode it offers (4K or 2K when the TV and Windows allow it, usually 1920x1080).
 # Displays that were there before are never touched.
 
@@ -393,7 +393,7 @@ def fix_new_tv_display(before: set) -> tuple | None:
 
 
 # Picks the TV in Windows' Cast panel (opened by Win+K) through UI Automation, so mirroring
-# is one click in Flingport. Skips when the panel already shows a connection (no accidental
+# is one click in FlingPort. Skips when the panel already shows a connection (no accidental
 # disconnect) and never clicks anything but an item named exactly like the TV.
 _CAST_PICK_PS = r"""
 param([string]$Name)
@@ -586,7 +586,7 @@ class SamsungRemote(QObject):
         self.ws = ws
         self._set("connecting")
         ws.open(QUrl(url))
-        # No answer in 4 s: the TV is asking "Allow?" or is off. A TV that already allowed Flingport
+        # No answer in 4 s: the TV is asking "Allow?" or is off. A TV that already allowed FlingPort
         # (a token) asks nothing — it is only slow (seen > 4 s while a video plays): wait longer
         # instead of telling the user to press Allow.
         self._wait_timer.start(15000 if tok else 4000)
@@ -605,7 +605,7 @@ class SamsungRemote(QObject):
 
     def _fallback_or_error(self):
         tv = self.tv
-        # A TV with the TLS port (or one that already gave Flingport a token) must stay on TLS: the
+        # A TV with the TLS port (or one that already gave FlingPort a token) must stay on TLS: the
         # plain port 8001 carries no token, so falling back there on a slow answer (a video
         # playing) put a new "Allow?" on the TV every time. Retry TLS once instead.
         tls_tv = bool(tv and (tv.get("tls") or KV.fetch(self.tokens, tv)))
@@ -993,7 +993,7 @@ class Hub(QObject):
         self.tv_dev = None               # the TV's display once mirroring is on (Windows)
         self.mira_seen: dict[str, float] = {}   # Miracast name → when the last search saw it
         self._gnd_unit = None
-        self._msg = None                 # the last status line Flingport showed for this TV
+        self._msg = None                 # the last status line FlingPort showed for this TV
         self._pause_next = True          # play / pause is two keys on a Samsung: the next press pauses
         self._off_busy = False           # power_off is asking the TV whether it is on
         self._off_when_ready = None      # (ip, until): turn it off as soon as its link is back (Samsung, LG)
@@ -1081,12 +1081,12 @@ class Hub(QObject):
         self.state.changed.emit()
 
     def has_token(self) -> bool:
-        """The chosen Samsung already let Flingport in: connecting asks nothing on its screen."""
+        """The chosen Samsung already let FlingPort in: connecting asks nothing on its screen."""
         d = self.device
         return bool(d and d.get("kind") == "samsung" and KV.fetch(self.samsung.tokens, d))
 
     def asks_nothing(self) -> bool:
-        """Connecting now puts no "Allow?" on the TV: a Samsung or an LG whose key Flingport has, unless
+        """Connecting now puts no "Allow?" on the TV: a Samsung or an LG whose key FlingPort has, unless
         it asked all the same since (it forgot this computer); the others never ask."""
         d = self.device
         if not d or is_miracast(d):
@@ -1338,7 +1338,7 @@ class Hub(QObject):
                 if d["kind"] in ("kodi", "dlna"):         # they never tell a MAC address
                     self._say("Этот ТВ не включается по сети")
                 elif d["kind"] != "roku":
-                    self._say("Flingport ещё не знает, как включить этот ТВ. Включите его пультом один раз.")
+                    self._say("FlingPort ещё не знает, как включить этот ТВ. Включите его пультом один раз.")
                 return
             self._say(_t("Включаю {name}…", name=d["name"]))
             tries = {"n": 0}
@@ -1356,7 +1356,7 @@ class Hub(QObject):
             QTimer.singleShot(2500, again)
             return
         if not d.get("mac"):
-            self._say("Flingport ещё не знает, как включить этот ТВ. Включите его пультом один раз.")
+            self._say("FlingPort ещё не знает, как включить этот ТВ. Включите его пультом один раз.")
             return
         wake(d["mac"], d["ip"])
         self._say(_t("Включаю {name}…", name=d["name"]))

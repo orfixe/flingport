@@ -19,7 +19,7 @@ public struct WorkspaceAppsReader: RunningAppsReading {
     }
 }
 
-/// The app the user is in, looking through Flingport itself (upstream PR #15). Flingport
+/// The app the user is in, looking through FlingPort itself (upstream PR #15). FlingPort
 /// becomes the active app while its panel holds the keyboard; the browser resolver must
 /// still see the browser the user came from.
 public final class FrontmostAppTracker: @unchecked Sendable {
@@ -50,7 +50,7 @@ public final class FrontmostAppTracker: @unchecked Sendable {
         return lock.withLock { Self.pick(current: current, own: own, lastOther: lastOther) }
     }
 
-    /// The current app, unless it is Flingport: then the last other app.
+    /// The current app, unless it is FlingPort: then the last other app.
     static func pick(current: String?, own: String?, lastOther: String?) -> String? {
         guard let current else { return lastOther }
         return current == own ? lastOther : current

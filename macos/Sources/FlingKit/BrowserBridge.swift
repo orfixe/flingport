@@ -4,7 +4,7 @@
 import Foundation
 import Network
 
-/// Port (desktop/fling_bridge.py): the local bridge between the Flingport browser extension
+/// Port (desktop/fling_bridge.py): the local bridge between the FlingPort browser extension
 /// (Chrome, Edge, Brave, Opera, Vivaldi, Firefox, Safari) and the app — the same protocol as
 /// on Windows / Linux, so the one extension works with every build.
 ///
@@ -17,7 +17,7 @@ import Network
 /// * optionally (`allowedIDs`) only the listed extension IDs are accepted.
 public enum BridgeHTTP {
     public static let defaultPort: UInt16 = 47613
-    /// 47613…47622: the extension looks for Flingport on the same range (PC SPARE_PORTS).
+    /// 47613…47622: the extension looks for FlingPort on the same range (PC SPARE_PORTS).
     public static let sparePorts: UInt16 = 10
     public static let maxBody = 64 * 1024
     static let extensionSchemes = ["chrome-extension://", "moz-extension://", "safari-web-extension://", "extension://"]
@@ -174,7 +174,7 @@ public final class BrowserBridge: @unchecked Sendable {
     private let fixed: Bool
     private let allowedIDs: Set<String>
     private let handler: Handler
-    /// Set for the desktop remotes: is the program at the other end (its TCP port) Flingport's own widget?
+    /// Set for the desktop remotes: is the program at the other end (its TCP port) FlingPort's own widget?
     private let widget: (@Sendable (_ from: UInt16, _ to: UInt16) -> Bool)?
     private let queue = DispatchQueue(label: "fling-bridge")
     /// The bridge was listening and stopped (called on the main actor, with the reason).
@@ -321,7 +321,7 @@ public final class BrowserBridge: @unchecked Sendable {
                 }
             }
             queue.asyncAfter(deadline: .now() + 4) {
-                box.reply(BridgeHTTP.response(code: 503, body: BridgeHTTP.json(["ok": false, "error": "Flingport is busy"]),
+                box.reply(BridgeHTTP.response(code: 503, body: BridgeHTTP.json(["ok": false, "error": "FlingPort is busy"]),
                                               origin: origin))
             }
         }

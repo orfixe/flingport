@@ -22,7 +22,7 @@ from PyQt6.QtWidgets import (QAbstractButton, QFrame, QHBoxLayout, QLabel, QLine
 F = None          # fling_app, set by it before the first window
 
 PHRASES = [
-    ("Flingport — устройства", "Flingport — devices"),
+    ("FlingPort — устройства", "FlingPort — devices"),
     ("Устройства", "Devices"),
     ("Искать снова", "Search again"), ("Не найдено", "Not found"),
     ("Ищу устройства…", "Looking for devices…"),
@@ -269,7 +269,7 @@ class DevicePicker(QWidget):
         T = F.T
         self.state = state
         self.setAttribute(Qt.WidgetAttribute.WA_NoMouseReplay)     # the click that closes it does nothing else
-        self.setWindowTitle(F.tr("Flingport — устройства"))
+        self.setWindowTitle(F.tr("FlingPort — устройства"))
         self.round = F.P.translucent_ok(state.conf)
         if self.round:
             self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)

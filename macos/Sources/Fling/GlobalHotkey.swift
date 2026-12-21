@@ -15,10 +15,10 @@ import FlingKit
 final class GlobalHotkey {
     static let label = HotkeyBindings.castTabCombo.label
 
-    /// Port: registered through HotkeyCenter, which serves every Flingport hot key with one
+    /// Port: registered through HotkeyCenter, which serves every FlingPort hot key with one
     /// event handler (a second handler would run this action for the user's shortcuts too).
     init(action: @escaping () -> Void) {
-        if !HotkeyCenter.shared.setCastTab(action) { NSLog("Flingport: hotkey ⌃⌥⌘C is taken") }
+        if !HotkeyCenter.shared.setCastTab(action) { NSLog("FlingPort: hotkey ⌃⌥⌘C is taken") }
     }
 
     deinit {

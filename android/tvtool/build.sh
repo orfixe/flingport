@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 #
-# Builds tvtool/Icons.java, Agent.java and Health.java into assets/tv-icons.dex: the tiny program Flingport
+# Builds tvtool/Icons.java, Agent.java and Health.java into assets/tv-icons.dex: the tiny program FlingPort
 # pushes to the TV over ADB (/data/local/tmp) and runs with app_process — Icons reads the real
 # names and icons of the TV's apps for the tiles, Agent ("Fling Agent") reports the TV's state and
 # problems, Speaker plays the phone's music and game sound on the TV (SpeakerService).

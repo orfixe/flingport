@@ -1,12 +1,12 @@
-/* Favourites for the TV in Flingport. MIT, (c) 2026 orfixe and the Fling port contributors.
+/* Favourites for the TV in FlingPort. MIT, (c) 2026 orfixe and the Fling port contributors.
  *
  * config.items: up to 12 tiles, each { name, url, color }. A link to a YouTube video shows the video's picture,
  * any other a tile in `color` ("#rrggbb", may be left out). Links are https.
  */
-Module.register("MMM-FlingportFavorites", {
+Module.register("MMM-FlingPortFavorites", {
   defaults: { items: [] },
 
-  getStyles() { return [this.file("MMM-FlingportFavorites.css")]; },
+  getStyles() { return [this.file("MMM-FlingPortFavorites.css")]; },
   getTranslations() { return { en: "translations/en.json", ru: "translations/ru.json" }; },
 
   start() {

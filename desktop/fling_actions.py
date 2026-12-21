@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: MIT
 """Actions another program may bind to its own keys, a wheel or a macro pad.
 
-Flingport drives the TV; what drives Flingport is the keyboard's own software (or any launcher).
-Flingport does not listen to a wheel or to HID keys itself. Such a program asks the local bridge
+FlingPort drives the TV; what drives FlingPort is the keyboard's own software (or any launcher).
+FlingPort does not listen to a wheel or to HID keys itself. Such a program asks the local bridge
 (fling_bridge, 127.0.0.1) for the list below, shows it to its user and sends back the chosen
 entry's body:
 
@@ -72,7 +72,7 @@ TITLE.update(launch=("Открыть приложение", "Open an app"), scen
 
 
 class Bad(ValueError):
-    """A request Flingport does not carry out: the client gets `code` and the text, not a 500."""
+    """A request FlingPort does not carry out: the client gets `code` and the text, not a 500."""
     def __init__(self, code: str, text: str, http: int = 400):
         super().__init__(text)
         self.code, self.http = code, http
@@ -88,7 +88,7 @@ def unknown(a) -> Bad:
 def need_tv(state, keys=False):
     """Say why nothing would happen, in a code the other program can tell apart."""
     if not state.device:
-        raise Bad("no_device", "no TV is chosen in Flingport", 409)
+        raise Bad("no_device", "no TV is chosen in FlingPort", 409)
     if not keys and not state.remote_ready and state.online.get(state.device.get("ip")) is False:
         raise Bad("unavailable", "the TV does not answer", 409)
     if keys and not state.remote_ready:
@@ -107,7 +107,7 @@ def number(body: dict, name: str, lo: int, hi: int) -> int:
 class Nudge(QObject):
     """The Cast volume by a few points, from the level the TV has now.
 
-    State.volume is the last number Flingport saw, not the TV's level: 50 until the first answer,
+    State.volume is the last number FlingPort saw, not the TV's level: 50 until the first answer,
     and not read again while the panel is closed, which is when a wheel is turned. Adding to it
     could jump the TV from 10 to 52 on one click. So the first click of a run reads the level,
     clicks meanwhile add up, and "read + sum" is sent. No answer: nothing is sent."""
@@ -247,7 +247,7 @@ def run(F, state, panel, body: dict) -> bool:
         elif a in ("volume_step", "vol_up", "vol_down", "volume"):
             need_tv(state)
         elif not state.device:
-            raise Bad("no_device", "no TV is chosen in Flingport", 409)
+            raise Bad("no_device", "no TV is chosen in FlingPort", 409)
     if a == "volume_step":
         n = number(body, "delta", -MAX_DELTA, MAX_DELTA)
         if n == 0:
@@ -278,7 +278,7 @@ def run(F, state, panel, body: dict) -> bool:
 
 
 def message(F, state, body: dict) -> str:
-    """A short line for the other program's own hint: what was asked, in Flingport's language."""
+    """A short line for the other program's own hint: what was asked, in FlingPort's language."""
     a = body.get("action")
     if a == "key":
         a = body.get("key")

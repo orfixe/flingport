@@ -29,7 +29,7 @@ import android.widget.TextView;
 import java.util.HashMap;
 import java.util.Map;
 
-/** Everything in Flingport that moves goes through here: the "Animations" setting over the system's
+/** Everything in FlingPort that moves goes through here: the "Animations" setting over the system's
  *  animator scale (MotionRule). Android's own animators know only the system's scale, and an app has
  *  no public way to give them another, so "Always" needs an animator of our own, on Choreographer.
  *  Both settings are asked each time something starts: a change works at once. The system's setting

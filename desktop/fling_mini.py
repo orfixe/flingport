@@ -265,7 +265,7 @@ class Mini(QWidget):
         if not tv:
             self.note.setText("Ищу устройства…" if s.scanning else "ТВ не выбран")
         elif no_ext:
-            self.note.setText("Нужно расширение Flingport в браузере", ("Нужно расширение браузера", "Нужно расширение"))
+            self.note.setText("Нужно расширение FlingPort в браузере", ("Нужно расширение браузера", "Нужно расширение"))
         else:
             self.page.setText((s.tab or {}).get("title") or url or "")
         self.page.setVisible(tv and bool(s.tab))

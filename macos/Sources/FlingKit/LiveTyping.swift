@@ -6,7 +6,7 @@ import Foundation
 /// Port (as on Android 0.10.8 `liveType`): "Type on TV" goes to the TV letter by letter as
 /// it is typed. A TV adds what it is sent to its field, so only the change goes: Del for each
 /// removed character, then the new ones (sending the whole field each time made "c", "ca",
-/// "cat" into "ccacat"). Flingport's keyboard on the TV over ADB is the exception: it sets
+/// "cat" into "ccacat"). FlingPort's keyboard on the TV over ADB is the exception: it sets
 /// the field to exactly the text it gets.
 public enum LiveTyping {
     public enum Step: Equatable, Sendable {
@@ -14,7 +14,7 @@ public enum LiveTyping {
         case delete(Int)
         /// These characters added at the end of the TV's field.
         case insert(String)
-        /// The TV's field becomes exactly this text (Flingport's keyboard on the TV).
+        /// The TV's field becomes exactly this text (FlingPort's keyboard on the TV).
         case setField(String)
     }
 
@@ -60,7 +60,7 @@ public struct TVTextFieldState: Equatable, Sendable {
     }
 
     /// The field after a report from the TV; `closed` is the one the keyboard last closed on.
-    /// `fresh`: the opening number a newly opened field gets (unique while Flingport runs).
+    /// `fresh`: the opening number a newly opened field gets (unique while FlingPort runs).
     public static func after(_ now: TVTextFieldState?, _ report: ATVTextField,
                              closed: TVTextFieldState? = nil, fresh: Int = 0) -> TVTextFieldState? {
         switch report {
