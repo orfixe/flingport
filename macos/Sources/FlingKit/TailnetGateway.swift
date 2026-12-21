@@ -121,7 +121,10 @@ public final class TailnetGateway: @unchecked Sendable {
                 }
             }
             clashes = clash
-            for (port, f) in forwards where wanted[port].map({ $0.0.ip != f.tvIP || $0.1.tv != f.tvPort }) ?? true {
+            // a forward whose listener failed (the port was busy, the tunnel went down and came back)
+            // is made anew: it would stay dead until the switch was turned off and on
+            for (port, f) in forwards where !f.error.isEmpty
+                || (wanted[port].map({ $0.0.ip != f.tvIP || $0.1.tv != f.tvPort }) ?? true) {
                 f.stop()
                 forwards[port] = nil
             }
@@ -201,6 +204,7 @@ public final class TailnetGateway: @unchecked Sendable {
                     guard let self else { return }
                     switch st {
                     case .failed(let e): self.error = Self.say(e); self.changed()
+                    case .waiting(let e): self.error = Self.say(e); self.changed()   // not listening: not shown as working
                     case .ready: self.error = ""; self.changed()
                     default: break
                     }

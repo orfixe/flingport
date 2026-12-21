@@ -21,6 +21,7 @@ How each package format may be redistributed, and what to watch: [docs/packaging
 |---|---|---|
 | [Python](https://www.python.org/) (with OpenSSL, libffi, SQLite, expat, zlib, bzip2, xz inside) | the runtime | PSF-2.0 (OpenSSL: Apache-2.0; libffi, expat: MIT; SQLite: public domain; zlib: Zlib; bzip2: bzip2-1.0.6; xz: 0BSD/public domain) |
 | Microsoft Visual C++ runtime (`VCRUNTIME140.dll`, `VCRUNTIME140_1.dll`) | needed by Python | Microsoft's redistributable-code terms (Visual Studio) |
+| `fling-guard.exe` (this project's Rust code) with the crates [minisign-verify](https://github.com/jedisct1/rust-minisign-verify), [sha2](https://github.com/RustCrypto/hashes) and [windows-sys](https://github.com/microsoft/windows-rs) linked in | checks that the installed files are the released ones | MIT (minisign-verify), MIT OR Apache-2.0 (sha2 and its RustCrypto parts, windows-sys) |
 | [PyQt6](https://www.riverbankcomputing.com/software/pyqt/) / [Qt 6](https://www.qt.io/) | the UI | GPL-3.0 (PyQt6), LGPL-3.0 (Qt, with the licenses of its own third-party parts: [Licenses used in Qt](https://doc.qt.io/qt-6/licenses-used-in-qt.html)) |
 | [PyQt6-sip](https://pypi.org/project/PyQt6-sip/) | PyQt6's binding layer | BSD-2-Clause |
 | [catt](https://github.com/skorokithakis/catt) | casting | BSD-2-Clause |
@@ -66,6 +67,7 @@ comes straight from its publisher over HTTPS and is checked before anything in i
 |---|---|---|---|
 | [Android platform-tools](https://developer.android.com/tools/releases/platform-tools) (adb) | dl.google.com (Google's SDK repository) | the SHA-1 Google lists in `repository2-3.xml` | [Android SDK License](https://developer.android.com/studio/terms) |
 | [scrcpy](https://github.com/Genymobile/scrcpy) (with SDL, FFmpeg, libusb and its own adb inside) | the GitHub release | the release's `SHA256SUMS.txt` (and GitHub's asset digest) | Apache-2.0 (scrcpy); see above for the parts inside |
+| [FFmpeg](https://ffmpeg.org/), the "gpl-shared" build of [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds) | the GitHub release | the release's `checksums.sha256` (and GitHub's asset digest) | GPL-3.0-or-later (this build; the FFmpeg libraries are separate files) |
 
 Copies found already installed (PATH, Android SDK, WinGet, Scoop, Chocolatey, Homebrew,
 system packages) are only run, or copied into Flingport's folder when the user asks; their own
@@ -145,6 +147,7 @@ The example modules in `widgets/examples/` are unmodified; each folder has its l
 |---|---|---|
 | [weather](https://github.com/MagicMirrorOrg/MagicMirror) | b0c5924 | MIT |
 | [MMM-WiFiPassword](https://github.com/TeraTech/MMM-WiFiPassword), with [QRCode.js](https://github.com/davidshimjs/qrcodejs) | 8a5b71d | MIT |
+| MMM-FlingportWiFi (this project's own; macOS, `macos/widgets/modules/`) | — | BSL-1.0 |
 
 ## Used by other parts
 

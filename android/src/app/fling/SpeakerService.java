@@ -365,7 +365,8 @@ public class SpeakerService extends Service {
 
     /** The captured sound doesn't depend on the phone's volume (Android records it before the
      *  speaker's volume), so the phone's media volume goes to zero while the TV plays, and back after. */
-    private void muteSpeaker(boolean on) {
+    private synchronized void muteSpeaker(boolean on) {
+        if (on && stopping) return;                                // stopped while connecting: finish() has already given the volume back
         AudioManager am = getSystemService(AudioManager.class);
         if (am == null) return;
         try {

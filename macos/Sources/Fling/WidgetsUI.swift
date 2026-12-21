@@ -75,6 +75,7 @@ enum WidgetGlue {
             guard w.module == wifiModule, let mine = resources?.appendingPathComponent("modules/" + wifiModule) else { return false }
             return sameFiles(center.installedFiles(w.module), mine)
         }
+        refreshOwnWiFi(center)
         observe(NotificationCenter.default, Climate.didChange) { climate.changed() }
         // the panel opens and closes: pages start, pause and are freed
         for name in [NSPopover.didShowNotification, NSPopover.didCloseNotification] {
@@ -94,6 +95,19 @@ enum WidgetGlue {
         observe(NSWorkspace.shared.notificationCenter, NSWorkspace.accessibilityDisplayOptionsDidChangeNotification) {
             WidgetCenter.shared.stateChanged()
         }
+    }
+
+    /// A new Flingport brings new files of its Wi-Fi module, and the copy installed by the one
+    /// before is then no longer "the bundled module, untouched": every wifi.* call was refused and
+    /// the widget said the Mac has no saved networks. The installed copy is replaced by the
+    /// bundled one; its place, config, height and store stay (WidgetLibrary.install).
+    private static func refreshOwnWiFi(_ center: WidgetCenter) {
+        guard let old = center.widgets.first(where: { $0.module == wifiModule }),
+              let mine = resources?.appendingPathComponent("modules/" + wifiModule),
+              FileManager.default.fileExists(atPath: mine.path),
+              !sameFiles(center.installedFiles(wifiModule), mine),
+              let p = try? WidgetPackage.read(folder: mine), p.module.name == wifiModule else { return }
+        if center.install(p, hosts: old.hosts), !old.enabled { center.setEnabled(wifiModule, false) }
     }
 
     private static func observe(_ center: NotificationCenter, _ name: Notification.Name, _ body: @escaping @MainActor () -> Void) {

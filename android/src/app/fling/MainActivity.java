@@ -418,6 +418,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (!editLayout) {                                              // Settings → "Вид панели" changed it
             RemoteLayout saved = RemoteLayout.parse(prefs.getString("remote_layout", null));
             if (!saved.toString().equals(lay.toString())) useLayout(saved);
+        } else if (layBefore != null) {                                 // editing, and Settings changed it meanwhile:
+            RemoteLayout saved = RemoteLayout.parse(prefs.getString("remote_layout", null));
+            if (!saved.toString().equals(layBefore.toString())) {       // "Готово" would write the edit over that change
+                finishEdit(false);
+                useLayout(saved);
+            }
         }
         resumed = true;
         boolean hap = prefs.getBoolean("haptics", true);
