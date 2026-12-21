@@ -2204,6 +2204,9 @@ class State(QObject):
         tv, d = self.conf.get("yt_lounge_tv"), self.device or {}
         if not isinstance(tv, dict) or not tv.get("ip"):
             return True
+        same = same_device(tv, d)                     # its MAC or Cast id, whatever the address
+        if same is not None:
+            return same
         if tv["ip"] == d.get("ip"):
             return True
         # the same TV under a new address, unless the old one is still in the list
@@ -2214,11 +2217,15 @@ class State(QObject):
         video: it is this TV's."""
         if vid and self.device and vid == self.yt.get("video_id") and self.lounge.is_linked \
                 and "yt_lounge_tv" not in self.conf:
-            self.conf["yt_lounge_tv"] = {"ip": self.ip, "name": self.device.get("name")}
+            self.conf["yt_lounge_tv"] = self._yt_tv()
             save_conf(self.conf)
 
+    def _yt_tv(self) -> dict:
+        d = self.device or {}
+        return {"ip": self.ip, "name": d.get("name"), **{k: d[k] for k in ("mac", "uuid") if d.get(k)}}
+
     def yt_link(self, code):
-        self._yt_link_tv = {"ip": self.ip, "name": (self.device or {}).get("name")}
+        self._yt_link_tv = self._yt_tv()
         self.yt_pairing = "linking"
         self.changed.emit()
         self.lounge.pair(code)
