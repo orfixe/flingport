@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // Copyright (c) 2026 orfixe and the Fling port contributors
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
+import AppKit
 import Combine
 import FlingKit
 import Foundation
@@ -15,7 +16,11 @@ final class DeskRemotes: ObservableObject {
     private var sinks = Set<AnyCancellable>()
     private var power: (tv: String?, on: Bool?) = (nil, nil)
     private var powerSaid: Date?
-    private var told: DeskRemote?
+    private var told: (DeskRemote, at: Date)?
+    /// When the Cast status was last read: its position is from then.
+    private var statusAt = Date.distantPast
+    private var feeding: Task<Void, Never>?
+    private var fedAt = Date.distantPast
     /// This Flingport has the widgets inside.
     let built = WidgetCaller(app: Bundle.main.bundleURL) != nil
     /// The card about them shows (DeskWidgetOffer). Not before it is known whether one is placed.
@@ -33,6 +38,9 @@ final class DeskRemotes: ObservableObject {
             .receive(on: RunLoop.main)
             .sink { [weak self] on, tv in self?.powerIs(on, tv) }
             .store(in: &sinks)
+        state.$status.sink { [weak self] _ in self?.statusAt = Date() }.store(in: &sinks)
+        // another app on the TV: what it plays is asked soon, not at the next turn
+        state.$tvCurrentApp.removeDuplicates().dropFirst().sink { [weak self] _ in self?.fedAt = .distantPast }.store(in: &sinks)
         // what changed is told once it has settled; the same again isn't
         state.objectWillChange.merge(with: ADBGlue.shared.$nowPlaying.map { _ in () })
             .debounce(for: .milliseconds(300), scheduler: RunLoop.main)
@@ -64,7 +72,7 @@ final class DeskRemotes: ObservableObject {
         if placed { DeskWidgetOffer.finish() }
         let offer = DeskWidgetOffer.shows(built: built, placed: placed)
         if offer != offers { offers = offer }
-        guard placed else { door?.stop(); door = nil; return }
+        guard placed else { door?.stop(); door = nil; feeding?.cancel(); feeding = nil; return }
         lastLook = Task { [weak self] in
             try? await Task.sleep(for: .seconds(DeskRemote.lookAgain))
             if !Task.isCancelled { self?.look() }
@@ -83,6 +91,7 @@ final class DeskRemotes: ObservableObject {
             guard why == nil else { return }
             door = b
             told = nil
+            feed()
             if let state { tell(state) }
         }
     }
@@ -96,11 +105,36 @@ final class DeskRemotes: ObservableObject {
     }
 
     private func tell(_ state: AppState) {
-        var s = now(state)
-        s.seenAgo = nil; s.powerAgo = nil            // these only grow older
-        guard door != nil, s != told else { return }
-        told = s
+        let s = now(state)
+        guard door != nil, told.map({ s.differs(from: $0.0, ago: -$0.at.timeIntervalSinceNow) }) ?? true else { return }
+        told = (s, Date())
         WidgetKit.WidgetCenter.shared.reloadAllTimelines()
+    }
+
+    /// The panel connects the TV's remote and reads what plays only while it is open. While a widget is
+    /// placed the same is done for it, seldom: not with the panel open, the Mac's screen off or the TV off.
+    private func feed() {
+        feeding?.cancel()
+        feeding = Task { [weak self] in
+            while !Task.isCancelled {
+                if let self, let state = self.state { await self.feedOnce(state) }
+                try? await Task.sleep(for: .seconds(3))
+            }
+        }
+    }
+    static let feedEvery: TimeInterval = 20
+
+    private func feedOnce(_ state: AppState) async {
+        guard door != nil, !PortServices.shared.isPanelShown(), CGDisplayIsAsleep(CGMainDisplayID()) == 0,
+              let tv = state.selectedDevice else { return }
+        if state.onlineLook(tv.ip) == nil { await state.checkOnline() }
+        guard state.onlineLook(tv.ip)?.online == true, state.selectedDevice?.ip == tv.ip else { return }
+        state.linkQuietly()
+        guard state.tvIsOn != false, state.panel != .casting,          // casting: read every 2 s already
+              -fedAt.timeIntervalSinceNow >= Self.feedEvery else { return }
+        fedAt = Date()
+        await state.refreshStatus()
+        state.readMainVolume()
     }
 
     func now(_ state: AppState) -> DeskRemote {
@@ -115,6 +149,13 @@ final class DeskRemotes: ObservableObject {
         let both = [app, title].compactMap { $0?.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
         s.showing = both.isEmpty ? nil : String(both.joined(separator: " · ").prefix(160))
         s.playing = state.status.hasMedia ? state.status.isPlaying : np.state == .playing
+        if state.status.hasMedia {
+            s.position = state.status.elapsed.map { $0 + (s.playing ? max(0, -statusAt.timeIntervalSinceNow) : 0) }
+            s.length = state.status.duration
+        } else if np.isLive {
+            s.position = np.position(); s.length = np.duration
+        }
+        if let l = s.length, l <= 0 || !l.isFinite { s.length = nil }
         s.setsLevel = state.takesVolumeLevel && !state.audioChain.waiting
         // a widget that is looked at now and then: one knock, not a poll
         if tv != nil, (s.seenAgo ?? .infinity) >= DeskRemote.lookAgain { Task { await state.checkOnline() } }
@@ -128,6 +169,7 @@ final class DeskRemotes: ObservableObject {
         if action == "look" {
             await state.checkOnline(force: true)
             state.readMainVolume()
+            fedAt = .distantPast
             return now(state).json
         }
         if action == "volume" {

@@ -173,6 +173,40 @@ struct Slide: View {
     }
 }
 
+/// Where what plays is: the time, a thin bar and the whole length. The system itself counts on, without
+/// a new timeline; paused, it stands.
+struct TimeRow: View {
+    let e: Entry
+    var body: some View {
+        if let s = e.state, let at = s.shownPosition {
+            let from = e.asked - at
+            HStack(spacing: 8) {
+                Group {
+                    if s.playing {
+                        Text(timerInterval: from...(from + (s.length ?? 86_400)), countsDown: false)
+                    } else {
+                        Text(verbatim: DeskRemote.clock(at))
+                    }
+                }
+                .frame(width: at >= 3000 ? 48 : 36, alignment: .leading)
+                if let length = s.length {
+                    Group {
+                        if s.playing {
+                            ProgressView(timerInterval: from...(from + length), countsDown: false) { EmptyView() } currentValueLabel: { EmptyView() }
+                        } else {
+                            ProgressView(value: min(at, length), total: length)
+                        }
+                    }
+                    .progressViewStyle(.linear).tint(.primary)
+                    Text(verbatim: DeskRemote.clock(length))
+                } else { Spacer(minLength: 0) }
+            }
+            .font(.caption.weight(.medium)).monospacedDigit().foregroundStyle(.secondary)
+            .lineLimit(1).frame(height: 13)
+        }
+    }
+}
+
 /// Green while the TV is on and answers; blinks, a second lit and a second not, while something plays.
 struct Dot: View {
     let e: Entry
@@ -253,7 +287,9 @@ struct MainLook: View {
                 Key.of("play_pause", e.russian).round()
                 Key.of("power", e.russian).round()
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: 5)
+            TimeRow(e: e)
+            Spacer(minLength: 5)
             VolumePlate(e: e)
         }
     }
@@ -288,15 +324,17 @@ struct PadLook: View {
                 Key.of("play_pause", e.russian).round()
                 Key.of("power", e.russian).round()
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: 4)
+            TimeRow(e: e)
+            Spacer(minLength: 4)
             HStack(alignment: .bottom, spacing: 0) {
                 Key.of("back", e.russian).round()
                 Spacer(minLength: 0)
-                Ring(russian: e.russian, size: 192)
+                Ring(russian: e.russian, size: 176)
                 Spacer(minLength: 0)
                 Key.of("home", e.russian).round()
             }
-            Spacer(minLength: 8)
+            Spacer(minLength: 4)
             VolumePlate(e: e)
         }
     }
