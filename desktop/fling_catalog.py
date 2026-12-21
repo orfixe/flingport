@@ -1305,8 +1305,8 @@ EN_PHRASES = [
      "A store of apps and mods for Android TV and phones. The site publishes no checksum — Flingport checks "
      "only the developer's signing key."),
     ("Закрытая, есть платная версия", "Closed source, with a paid version"),
-    ("Только из официальных источников. Перед установкой Flingport проверяет контрольную сумму файла и ключ разработчика.",
-     "From official sources only. Before installing, Flingport checks the file's checksum and the developer's key."),
+    ("Только из официальных источников, с проверкой контрольной суммы и ключа разработчика.",
+     "Only from official sources, with the checksum and the developer's key verified."),
     ("Приложения для ТВ", "TV apps"),
     ("Программы для компьютера", "Programs for this computer"),
     ("Обновить", "Refresh"),
@@ -1319,8 +1319,8 @@ EN_PHRASES = [
     ("Последняя версия {v}", "Latest version {v}"),
     (" для {abi}", " for {abi}"),
     ("Не удалось узнать версию: ", "Couldn't check the version: "),
-    ("Телевизор не выбран — приложения для ТВ можно будет установить, когда Flingport найдёт телевизор.",
-     "No TV selected — TV apps can be installed once Flingport finds a TV."),
+    ("ТВ не выбран. Нажмите «Выбрать ТВ», чтобы ставить приложения.",
+     "No TV selected. Click “Select TV” to install apps."),
     ("{name}: ADB не подключён. Приложения на ТВ устанавливаются через ADB.",
      "{name}: ADB isn't connected. TV apps are installed over ADB."),
     ("{name}: проверяю ADB…", "{name}: checking ADB…"),
@@ -1644,7 +1644,7 @@ class CatalogPage(QWidget):
         self._probed_ip = None
         v = QVBoxLayout(self); v.setContentsMargins(18, 6, 18, 16); v.setSpacing(10)
         self.again = F.small_button("Обновить", lambda: self.refresh(fresh=True))
-        v.addWidget(F.label("Только из официальных источников. Перед установкой Flingport проверяет контрольную сумму файла и ключ разработчика.", 11.5, T.fg_a(0.6), wrap=True))
+        v.addWidget(F.label("Только из официальных источников, с проверкой контрольной суммы и ключа разработчика.", 11.5, T.fg_a(0.6), wrap=True))
         self.strip = QFrame(); self.strip.setObjectName("tvstrip")
         self.strip.setStyleSheet(f"QFrame#tvstrip{{background:{K._css(T.acc_a(0.08))};border-radius:10px}}")
         sh = QHBoxLayout(self.strip); sh.setContentsMargins(12, 8, 10, 8); sh.setSpacing(10)
@@ -1743,8 +1743,7 @@ class CatalogPage(QWidget):
     def render_all(self):
         F, tv = K._F, self.tv
         if not tv.ip:
-            text = _tr("Телевизор не выбран — приложения для ТВ можно будет установить, "
-                       "когда Flingport найдёт телевизор.")
+            text = _tr("ТВ не выбран. Нажмите «Выбрать ТВ», чтобы ставить приложения.")
         elif not tv.adb:
             text = _tr("{name}: ADB не подключён. Приложения на ТВ устанавливаются через ADB.").format(name=tv.name)
         elif self._probing:
