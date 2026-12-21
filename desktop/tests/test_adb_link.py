@@ -6,6 +6,7 @@ Run: python -m unittest discover -s desktop/tests"""
 import os
 import subprocess
 import sys
+import threading
 import time
 import types
 import unittest
@@ -393,6 +394,35 @@ class Slept(Base):
             check(21, False)                                 # still nothing once the network is up
             self.assertIs(check(6, False), False)
             self.assertEqual(len(self.told), 1)
+
+
+class CursorFeedThread(Base):
+    def test_live_opens_the_cursor_feed_off_the_ui_thread(self):
+        s = self.state()
+        sc = A.TvScreen(s)
+        where, given, jobs = [], [], []
+
+        class Feed:
+            def __init__(self, *a):
+                pass
+
+            def open(self):
+                where.append(threading.current_thread())
+                return True
+        s.bg = lambda fn, done=None, own=False: jobs.append((fn, done))
+        s.conf["live_enc"] = {IP: {}}
+        sc.on_feed = lambda feed, wanted: given.append(wanted)
+        sc._start = lambda *a, **k: given.append("start")
+        with mock.patch.object(A.AG, "CursorFeed", Feed), mock.patch.object(A, "_adb_quick", lambda ip: True), \
+                mock.patch.object(A.P, "find_scrcpy", lambda: "scrcpy"):
+            sc.open("live")
+            self.assertEqual(where, [])
+            got = []
+            t = threading.Thread(target=lambda: got.append(jobs[0][0]()))
+            t.start()
+            t.join()
+            jobs[0][1](got[0], None)
+        self.assertEqual((where, given), ([t], [True, "start"]))
 
 
 if __name__ == "__main__":
