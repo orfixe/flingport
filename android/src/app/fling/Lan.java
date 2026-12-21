@@ -16,6 +16,7 @@ import android.system.ErrnoException;
 import android.system.OsConstants;
 
 import java.io.IOException;
+import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.HttpURLConnection;
 import java.net.InetAddress;
@@ -182,6 +183,20 @@ final class Lan {
             try { n.bindSocket(s); return s; } catch (IOException gone) { s.close(); }
         }
         return new DatagramSocket();
+    }
+
+    /** Wake-on-LAN packets for the TV at h. Blocking. */
+    static void wake(String h, List<byte[]> packets) {
+        try (DatagramSocket s = udp(h)) {
+            s.setBroadcast(true);
+            List<LanRule.Net> lan = new ArrayList<>();
+            for (Network n : nets(false)) lan.addAll(addresses(n));
+            List<byte[]> to = LanRule.broadcasts(InetAddress.getByName(h).getAddress(), lan);
+            for (int k = 0; k < 3; k++)
+                for (byte[] p : packets) for (byte[] t : to) for (int port : new int[]{9, 7})
+                    try { s.send(new DatagramPacket(p, p.length, InetAddress.getByAddress(t), port)); }
+                    catch (IOException refused) {}                 // a VPN may refuse one address: the others still go
+        } catch (Exception e) { Diag.log("lan", "wake: " + e.getMessage()); }
     }
 
     /** An HTTP request to a TV: never through the proxy set for the internet. */

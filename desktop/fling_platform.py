@@ -421,6 +421,11 @@ def _apply_ui_scale(env) -> None:
 def prepare_qt_env() -> None:
     if IS_LINUX:
         os.environ.setdefault("QT_QPA_PLATFORM", "xcb")  # popups need real positioning
+    if IS_WIN:
+        # Letters smoothed in shades of their own colour, as on a Mac or a phone. Qt's own engine for
+        # Windows (DirectWrite) tints their edges red and blue whatever the font asks for, and that
+        # shimmers on the panel's dark background on an ordinary 100 % screen.
+        os.environ.setdefault("QT_QPA_PLATFORM", "windows:fontengine=freetype")
     _apply_ui_scale(os.environ)
     if IS_WIN:
         try:   # own taskbar / notification identity instead of "Python"
@@ -1450,6 +1455,7 @@ class RemoteKeyHook:
     KEYS = {VK_LEFT, VK_UP, VK_RIGHT, VK_DOWN, VK_RETURN, VK_BACK, VK_SPACE, VK_HOME,
             VK_ESCAPE, VK_OEM_PLUS, VK_OEM_MINUS, VK_ADD, VK_SUBTRACT,
             VK_OEM_COMMA, VK_OEM_PERIOD} | VK_LETTERS
+    TEXT = VK_LETTERS | {VK_OEM_COMMA, VK_OEM_PERIOD}     # typed in any text: "only the remote's keys" leaves them
 
     # never taken, even in "all keys" mode: modifiers, lock keys, the laptop's volume / media /
     # brightness keys, Print Screen and the Windows / menu keys stay with Windows

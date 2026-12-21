@@ -3,6 +3,7 @@
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 package app.fling;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /** Which addresses are reached over the phone's own Wi‑Fi or cable, past a VPN (Lan does it).
@@ -22,6 +23,24 @@ final class LanRule {
                 if (((addr[i / 8] ^ ip[i / 8]) >> (7 - i % 8) & 1) != 0) return false;
             return true;
         }
+    }
+
+    /** Where a wake-up packet for the TV at `ip` goes: its network's broadcast address (from the phone's
+     *  mask, else as in a /24), then 255.255.255.255, which a VPN may take for itself. */
+    static List<byte[]> broadcasts(byte[] ip, List<Net> lan) {
+        List<byte[]> out = new ArrayList<>();
+        byte[] all = {-1, -1, -1, -1};
+        if (ip.length == 4) {
+            int bits = 24;
+            for (Net n : lan) if (n.addr.length == 4 && n.bits > 0 && n.bits < 31 && n.has(ip)) bits = n.bits;
+            for (int b : bits == 24 ? new int[]{24} : new int[]{bits, 24}) {
+                byte[] to = ip.clone();
+                for (int i = b; i < 32; i++) to[i / 8] |= (byte) (1 << (7 - i % 8));
+                out.add(to);
+            }
+        }
+        out.add(all);
+        return out;
     }
 
     /** 100.64.0.0/10: Tailscale. */

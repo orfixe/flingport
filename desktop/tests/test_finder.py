@@ -319,6 +319,9 @@ class Window(Base):
     """The chooser: rows by address, changed in place, all changes of a moment at once."""
 
     def window(self, s):
+        ru = mock.patch.object(A, "LANG", "ru")               # another test file may have left English
+        ru.start()
+        self.addCleanup(ru.stop)
         A.T = A.T or A.Theme(APP, {})
         A.D.F = A
         w = A.D.DevicePicker(s)

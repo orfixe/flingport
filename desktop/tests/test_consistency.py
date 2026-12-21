@@ -19,6 +19,32 @@ import fling_tools  # noqa: E402
 F, APP = M.F, M.APP
 
 
+class TextTest(M.Base):
+    """Small grey text with coloured edges was hard on the eyes on Windows at 100 %."""
+
+    def test_letters_have_no_coloured_edges_on_windows(self):
+        from unittest import mock
+        import fling_platform as P
+        for given, want in (({}, "windows:fontengine=freetype"), ({"QT_QPA_PLATFORM": "offscreen"}, "offscreen")):
+            with mock.patch.dict(os.environ, given, clear=False), mock.patch.object(P, "IS_WIN", True), \
+                    mock.patch.object(P, "IS_LINUX", False), mock.patch.object(P, "_apply_ui_scale"):
+                if not given:
+                    os.environ.pop("QT_QPA_PLATFORM", None)
+                P.prepare_qt_env()
+                self.assertEqual(os.environ["QT_QPA_PLATFORM"], want)
+
+    def test_letters_are_never_tiny(self):
+        for px in (9.0, 9.5, 10.5, 11, 12.5, 20):
+            for mono in (False, True):
+                self.assertGreaterEqual(F.font(px, mono=mono).pixelSize(), F.TEXT_MIN)
+
+    def test_quiet_text_is_not_pale(self):
+        for a, want in ((1.0, 1.0), (0.85, 0.85), (0.55, F.QUIET_MIN), (0.25, 0.5)):
+            self.assertAlmostEqual(F.ink(F.T.fg_a(a)).alphaF(), want, 2)
+        self.assertEqual(F.ink(F.T.accent), F.T.accent)
+        self.assertEqual(F.ink(None), F.T.fg)
+
+
 class SegmentedTest(M.Base):
     def test_one_height_and_radius(self):
         a = self.show(F.Segmented(["Авто", "Светлая", "Тёмная"], 0, lambda i: None))

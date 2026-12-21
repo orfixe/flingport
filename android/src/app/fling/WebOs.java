@@ -647,18 +647,7 @@ final class WebOs implements TvLink {
             if (p != null) packets.add(p);
         }
         if (packets.isEmpty()) return false;
-        bgPool.execute(() -> {
-            try (DatagramSocket s = Lan.udp(h)) {
-                s.setBroadcast(true);
-                List<String> targets = new ArrayList<>();
-                targets.add("255.255.255.255");
-                String[] parts = h.split("\\.");
-                if (parts.length == 4 && h.matches("[\\d.]+")) targets.add(parts[0] + "." + parts[1] + "." + parts[2] + ".255");
-                for (int k = 0; k < 3; k++)
-                    for (byte[] p : packets) for (String t : targets) for (int port : new int[]{9, 7})
-                        s.send(new DatagramPacket(p, p.length, InetAddress.getByName(t), port));
-            } catch (Exception ignored) {}
-        });
+        bgPool.execute(() -> Lan.wake(h, packets));
         return true;
     }
 
