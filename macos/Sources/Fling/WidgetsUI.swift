@@ -31,7 +31,7 @@ enum WidgetGlue {
     /// Titles, first settings and hosts of the modules in `samples`.
     static var bundled: [String: BundledWidget] {
         var out: [String: BundledWidget] = [:]
-        for name in ["catalog.json", "own.json"] {
+        for name in ["catalog.json", "own.json", "own-mac.json"] {
             let file = resources?.appendingPathComponent("modules/" + name)
             let data = file.flatMap { try? Data(contentsOf: $0) }
             out.merge(BundledWidget.read(catalog: data, language: Lang.isRussian ? "ru" : "en")) { a, _ in a }
@@ -40,6 +40,28 @@ enum WidgetGlue {
     }
 
     static let notNeeded = bundled.mapValues(\.notNeeded)
+    static let wifiModule = "MMM-FlingportWiFi"
+
+    /// The same files with the same bytes (the installed copy of a bundled module, untouched).
+    static func sameFiles(_ a: URL, _ b: URL) -> Bool {
+        func list(_ root: URL) -> [String: URL] {
+            var out: [String: URL] = [:]
+            let base = root.standardizedFileURL.path
+            let e = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.isRegularFileKey])
+            while let u = e?.nextObject() as? URL {
+                guard (try? u.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true else { continue }
+                let rel = String(u.standardizedFileURL.path.dropFirst(base.count + 1))
+                if !rel.split(separator: "/").contains(where: { $0.hasPrefix(".") }) { out[rel] = u }
+            }
+            return out
+        }
+        let x = list(a), y = list(b)
+        guard !x.isEmpty, Set(x.keys) == Set(y.keys) else { return false }
+        return x.allSatisfy { rel, u in
+            guard let other = y[rel], let d1 = try? Data(contentsOf: u), let d2 = try? Data(contentsOf: other) else { return false }
+            return d1 == d2
+        }
+    }
 
     static func install(state: AppState) {
         let center = WidgetCenter.shared
@@ -47,6 +69,12 @@ enum WidgetGlue {
         center.tv = AppStateWidgetTV(state: state, look: { look() },
                                      cast: { await PortServices.shared.castLink($0, start: MediaFiles.urlStart($0)) })
         center.register(climate, for: "climate")
+        // port: Wi-Fi for guests, for Flingport's own bundled module only (WiFiGuest.swift)
+        center.register(WiFiGuestProvider(), for: "wifi")
+        WidgetBridge.ownWiFiModule = { w in
+            guard w.module == wifiModule, let mine = resources?.appendingPathComponent("modules/" + wifiModule) else { return false }
+            return sameFiles(center.installedFiles(w.module), mine)
+        }
         observe(NotificationCenter.default, Climate.didChange) { climate.changed() }
         // the panel opens and closes: pages start, pause and are freed
         for name in [NSPopover.didShowNotification, NSPopover.didCloseNotification] {
