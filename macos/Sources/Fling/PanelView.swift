@@ -19,6 +19,7 @@ struct PanelView: View {
     @ObservedObject private var column = WidgetColumn.shared
     @ObservedObject private var adb = ADBGlue.shared
     @ObservedObject private var panelWidgets = PanelWidgetStore.shared
+    @ObservedObject private var firstRun = FirstRunCenter.shared
 
     var body: some View {
         if side {
@@ -86,6 +87,8 @@ struct PanelView: View {
             if missingGrants.isEmpty {
                 if case .setupNeeded = state.panel {
                     setup
+                } else if let step = firstRun.step, !step.isTour {
+                    FirstRunView(state: state, step: step)   // port: welcome, the TV, pairing (FirstRunUI.swift)
                 } else {
                     PanelHeader(state: state)     // port: LIVE, menu, Settings (PanelHeader.swift)
                     let lay = layoutStore.layout
@@ -106,6 +109,8 @@ struct PanelView: View {
                 OnboardingView(missing: missingGrants) { await recheckPermissions() }
             }
         }
+        // port: the tour dims the panel and lights the part it talks about (FirstRunUI.swift)
+        .overlayPreferenceValue(TourSpots.self) { spots in TourOverlay(state: state, spots: spots) }
     }
 
     /// Port: the parts of the panel that Settings → Panel layout orders.
@@ -117,7 +122,7 @@ struct PanelView: View {
             PanelWidgetSlot(slot: "after:cast")
             if !last { Separator() }
         default:
-            RemoteView(state: state)
+            RemoteView(state: state).tourSpot(.remote)    // port: the tour's first step (FirstRunUI.swift)
             if !last { Separator() }
         }
     }

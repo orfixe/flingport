@@ -345,9 +345,14 @@ struct WidgetSettings: View {
     @State private var removing: InstalledWidget?
     @State private var readError: WidgetError?
 
+    /// Port: the same page as the PC's Settings → Widgets (fling_widgetui.WidgetsPage): what it is,
+    /// the widgets on the panel, the ways to add one, and the ones included with Flingport.
     var body: some View {
         Form {
             Section {
+                note("Cards in the second window, beside the remote. MagicMirror² modules fit: a zip file or a folder. Flingport is not connected with the MagicMirror² project.")
+            }
+            Section(tr("On the panel")) {
                 if center.widgets.isEmpty {
                     Text(tr("No widgets yet.")).foregroundStyle(.secondary)
                 }
@@ -355,18 +360,20 @@ struct WidgetSettings: View {
                 if let e = center.error { problem(e) }
             }
             Section {
-                Button(tr("Add from a file or folder…")) { choose() }
-                if let e = readError { problem(e) }
-                note("A widget is a MagicMirror² module: its zip file (GitHub: Code → Download ZIP) or its folder. Flingport is not connected with the MagicMirror² project.")
-                note("Widgets can't see your files, your home network or your TVs' logins, and connect only to the addresses you allow.")
-            }
-            Section {
-                HStack {
-                    Text(tr("Climate"))
+                HStack(spacing: 8) {
+                    Button(tr("Add a zip…")) { choose(folder: false) }.buttonStyle(.borderedProminent)
+                    Button(tr("Add a folder…")) { choose(folder: true) }
+                    Button(tr("Find modules…")) { NSWorkspace.shared.open(Self.modulesURL) }
                     Spacer()
-                    Button(tr("Set up…")) { ClimateWindow.show() }
                 }
-                note(ClimateText.intro)
+                if let e = readError { problem(e) }
+                HStack(spacing: 4) {
+                    Image(systemName: "book").foregroundStyle(Color.accentColor)
+                    Button(tr("How to make your own widget")) { NSWorkspace.shared.open(Self.guideURL) }
+                        .buttonStyle(.link)
+                    Spacer()
+                }
+                note("Widgets can't see your files, your home network or your TVs' logins, and connect only to the addresses you allow.")
             }
             let bundled = WidgetGlue.bundled
             let offered = WidgetGlue.samples.filter { url in !center.widgets.contains { $0.id == url.lastPathComponent } }
@@ -374,9 +381,9 @@ struct WidgetSettings: View {
                 Section(tr("Included with Flingport")) {
                     ForEach(offered, id: \.self) { url in
                         HStack {
-                            Text(bundled[url.lastPathComponent]?.title ?? url.lastPathComponent)
+                            Text(verbatim: bundled[url.lastPathComponent]?.title ?? url.lastPathComponent)
                             Spacer()
-                            Button(tr("Add…")) { read(url, start: bundled[url.lastPathComponent]) }
+                            Button(tr("Add")) { read(url, start: bundled[url.lastPathComponent]) }
                         }
                     }
                 }
@@ -385,9 +392,9 @@ struct WidgetSettings: View {
         .formStyle(.grouped)
         .sheet(item: $pending) { p in WidgetApproval(package: p.package, start: p.start) { pending = nil } }
         .sheet(item: $editing) { w in WidgetEditor(widget: w) { editing = nil } }
-        .confirmationDialog(String(format: tr("Remove %@ with its settings?"), removing?.module ?? ""),
+        .confirmationDialog(String(format: tr("Remove the widget “%@” and its data?"), removing.map(title) ?? ""),
                             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
-            Button(tr("Remove"), role: .destructive) {
+            Button(tr("Delete"), role: .destructive) {
                 if let w = removing { center.remove(w.id) }
                 removing = nil
             }
@@ -395,20 +402,35 @@ struct WidgetSettings: View {
         }
     }
 
+    static let modulesURL = URL(string: "https://modules.magicmirror.builders/")!
+    /// Port: the guide on GitHub, in the panel's language.
+    static var guideURL: URL {
+        URL(string: "https://github.com/orfixe/flingport/blob/main/docs/widgets-guide" + (Lang.isRussian ? ".ru" : "") + ".md")!
+    }
+
+    /// The name people know it by (the bundled ones have theirs), as on the PC (title_of).
+    private func title(_ w: InstalledWidget) -> String {
+        WidgetGlue.bundled[w.module]?.title ?? (w.version.isEmpty ? w.module : w.module + " " + w.version)
+    }
+
     private func row(_ w: InstalledWidget) -> some View {
-        HStack {
-            Toggle(isOn: Binding(get: { w.enabled }, set: { center.setEnabled(w.id, $0) })) {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(w.version.isEmpty ? w.module : w.module + " " + w.version).lineLimit(1)
-                    if w.needsServer { note("Needs a MagicMirror server part, may not work.") }
-                }
+        let first = center.widgets.first?.id == w.id, last = center.widgets.last?.id == w.id
+        return HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(verbatim: title(w)).fontWeight(.medium).lineLimit(1)
+                if w.needsServer { note("Needs a MagicMirror server part, may not work.") }
             }
-            .toggleStyle(.checkbox)
             Spacer()
-            Button(tr("Up")) { center.move(w.id, by: -1) }.disabled(center.widgets.first?.id == w.id)
-            Button(tr("Down")) { center.move(w.id, by: 1) }.disabled(center.widgets.last?.id == w.id)
+            // as the PC: the arrows only where they can move it, their place kept
+            Button { center.move(w.id, by: -1) } label: { Image(systemName: "chevron.up") }
+                .buttonStyle(.borderless).help(tr("Up")).opacity(first ? 0 : 1).disabled(first)
+            Button { center.move(w.id, by: 1) } label: { Image(systemName: "chevron.down") }
+                .buttonStyle(.borderless).help(tr("Down")).opacity(last ? 0 : 1).disabled(last)
             Button(tr("Set up…")) { editing = w }
-            Button(tr("Remove")) { removing = w }
+            Button(tr("Delete")) { removing = w }
+            Toggle("", isOn: Binding(get: { w.enabled }, set: { center.setEnabled(w.id, $0) }))
+                .toggleStyle(.switch).labelsHidden()
+                .accessibilityLabel(title(w))
         }
         .controlSize(.small)
     }
@@ -426,13 +448,13 @@ struct WidgetSettings: View {
         Text(tr(s)).font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
 
-    private func choose() {
+    private func choose(folder: Bool? = nil) {
         let p = NSOpenPanel()
-        p.canChooseDirectories = true
-        p.canChooseFiles = true
+        p.canChooseDirectories = folder != false
+        p.canChooseFiles = folder != true
         p.allowsMultipleSelection = false
-        p.allowedContentTypes = [.zip, .folder]
-        p.message = tr("Choose a module's zip file or folder")
+        p.allowedContentTypes = folder == true ? [.folder] : folder == false ? [.zip] : [.zip, .folder]
+        p.message = tr(folder == true ? "The module's folder" : folder == false ? "Module in a zip" : "Choose a module's zip file or folder")
         NSApp.activate(ignoringOtherApps: true)
         guard p.runModal() == .OK, let url = p.url else { return }
         read(url)

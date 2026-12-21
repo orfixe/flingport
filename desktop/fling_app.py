@@ -44,7 +44,7 @@ from PyQt6.QtCore import (QObject, Qt, QTimer, QRect, QRectF, QPoint, QPointF, Q
                           pyqtSignal)
 from PyQt6.QtGui import (QAction, QColor, QFont, QIcon, QLinearGradient, QPainter, QPalette,
                          QPainterPath, QPen, QPixmap, QPolygonF, QKeySequence, QShortcut, QRegion,
-                         QCursor, QGuiApplication, QKeyEvent)
+                         QCursor, QFontMetrics, QGuiApplication, QKeyEvent)
 from PyQt6.QtNetwork import (QLocalServer, QLocalSocket, QNetworkAccessManager,
                              QNetworkRequest)
 from PyQt6.QtWidgets import (QApplication, QGraphicsOpacityEffect, QGridLayout, QHBoxLayout, QLabel,
@@ -80,6 +80,7 @@ import fling_live as LV              # LIVE picture: codec the TV encodes in har
 import fling_motion as MO            # does anything move: the setting and the system's switch
 import fling_climate_ui              # Home Assistant: temperature and thermostats
 import fling_widgetui as WG          # widgets: MagicMirror² modules in cards on the panel
+import fling_widgetdrag as WD        # a widget card dragged into the panel or back
 import fling_welcome                 # first run: language, then an animated tour (skippable)
 SV.F = sys.modules[__name__]
 
@@ -3985,6 +3986,7 @@ EN_PHRASES += [   # tray icon state, the start-at-login question
     ("Отключить автозапуск", "Turn off start at login"), ("Оставить", "Keep"),
 ]
 EN_PHRASES += [   # rows that had no English text yet
+    ("Как сделать свой виджет", "How to make your own widget"),
     ("Снимок экрана", "Screenshot"), ("Сделать снимок", "Take screenshot"), ("Как пользоваться", "How to use"),
     ("Подключение…", "Connection…"), ("Flingport — подключение ТВ", "Flingport — Connect TV"),
     ("Flingport — как пользоваться", "Flingport — How to use"),
@@ -4487,6 +4489,7 @@ TRAY_PHRASES = [
 EN_PHRASES += GW.PHRASES + TRAY_PHRASES + KA.PHRASES + AG.PHRASES
 EN_PHRASES += KUI.PHRASES
 EN_PHRASES += SV.PHRASES
+EN_PHRASES += [p for p in fling_welcome.PHRASES if p[0] not in {ru for ru, _ in EN_PHRASES}]
 EN_PHRASES.sort(key=lambda kv: -len(kv[0]))
 EN_REGEX = [(re.compile(r"(\d+) с\b"), r"\1s"),
             (re.compile(r"Приставка: (\d+) из (\d+) — звук тише"), r"The box: \1 of \2, so it is quieter")]
@@ -4495,6 +4498,7 @@ LY.bind(sys.modules[__name__])    # the panel layout the person picks (fling_lay
 PIN.bind(sys.modules[__name__])
 SIDE.bind(sys.modules[__name__])
 WG.bind(sys.modules[__name__])
+WD.bind(sys.modules[__name__])
 def lang() -> str:
     l = load_conf().get("lang", "auto")
     if l == "auto":
@@ -5549,6 +5553,9 @@ def _paint_glyph(p: QPainter, name, size, color=None, weight=1.7):
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(color or T.fg)
         for x in (.22, .5, .78):
             p.drawEllipse(QPointF(s*x, s*.5), s*.09, s*.09)
+    elif name == "grip":                                     # ≡: what a widget is dragged by
+        for y in (.3, .5, .7):
+            p.drawLine(QPointF(s*.2, s*y), QPointF(s*.8, s*y))
 
 
 def flag_icon(code, w=22, h=15):
@@ -5586,7 +5593,8 @@ class CornerBar(QWidget):
         super().__init__()
         self.panel = panel
         lay = QHBoxLayout(self); lay.setContentsMargins(12, 7, 10, 0); lay.setSpacing(4)
-        lay.addWidget(SectionSwitch("remote", lambda: None, panel.go_live))
+        self.tabs = SectionSwitch("remote", lambda: None, panel.go_live)
+        lay.addWidget(self.tabs)
         lay.addStretch(1)
         self.compact = QToolButton()
         self.compact.setIconSize(QSize(14, 14))
@@ -5594,11 +5602,7 @@ class CornerBar(QWidget):
         self.compact.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.compact.setStyleSheet("QToolButton{border:none;border-radius:6px;padding:2px}")
         self.compact.clicked.connect(panel.toggle_compact)
-        self.side = QToolButton()                       # the second window: casting, widgets, the menu
-        self.side.setIconSize(QSize(15, 15))
-        self.side.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.side.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.side.setStyleSheet(self.compact.styleSheet())
+        self.side = SidePill()                          # the second window: casting, widgets, the menu
         self.side.clicked.connect(lambda: panel.show_side(panel._side != "open"))
         self.help = QToolButton()                       # "How to use" guide
         self.help.setIcon(glyph("help", 15, T.fg_a(0.6))); self.help.setIconSize(QSize(15, 15))
@@ -5615,18 +5619,134 @@ class CornerBar(QWidget):
         self.gear.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.gear.setStyleSheet(self.compact.styleSheet())
         self.gear.clicked.connect(lambda: open_settings(panel))
-        for b in (self.side, self.help, self.gear, self.compact):
+        lay.addWidget(self.side)
+        lay.addSpacing(2)                               # the pill stands apart from the plain icons
+        for b in (self.help, self.gear, self.compact):
             b.setFixedSize(26, 26)
             Wash(b, T.acc_a(0.2), 6)                    # hover fades in, as on the keys below
             lay.addWidget(b)
 
+    def resizeEvent(self, e):
+        super().resizeEvent(e)
+        self.fit_side()
+
+    def fit_side(self):
+        """The word on the second window's button while the row has room for it: the smallest keys
+        (a 280 px panel) leave room for its icon only, still on the accent pill."""
+        lay = self.layout()
+        m = lay.contentsMargins()
+        others = self.tabs.sizeHint().width() + sum(b.width() for b in (self.help, self.gear, self.compact))
+        need = m.left() + m.right() + others + self.side.full_width() + 2 + 4 * lay.spacing() + 8
+        self.side.set_wide(self.width() >= need)
+
     def sync(self, compact, side="off", playing=False):
         self.side.setVisible(side != "off")
-        self.side.setIcon(glyph("windows2", 15, T.accent if side == "open" or playing else T.fg_a(0.6)))
+        self.side.set_state(side == "open", playing and side == "closed")
         self.side.setToolTip("Скрыть трансляцию и виджеты" if side == "open" else
                              "Показать, что играет на ТВ" if playing else "Показать трансляцию и виджеты")
         self.compact.setIcon(glyph("expand" if compact else "compact", 14, T.fg_a(0.6)))
         self.compact.setToolTip("Полный вид" if compact else "Компактный вид")
+
+
+class SidePill(QPushButton):
+    """The corner's button for the second window (casting, widgets, the menu): an icon and a short
+    word on an accent pill, so the extra window is never a grey icon among others (as on the Mac).
+    Hidden: the accent at 13 % (20 % under the mouse); open: filled with the accent, white text;
+    hidden while something plays: the accent at 26 % and a dot on its corner that pulses once when
+    it lights. The word is drawn here: "Окно" as a phrase of its own would turn up inside longer
+    texts in English."""
+    LABEL = ("Окно", "Side")
+    H, ICON = 24, 15
+
+    def __init__(self):
+        super().__init__()
+        self.on, self.badge = False, False
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.setProperty("ringRadius", self.H / 2)
+        self.setStyleSheet("QPushButton{border:none;background:transparent;padding:0}")
+        self._tint = Tint(self)
+        self._pulse = Tween(self, lambda _: self.update(), 1.0, ms=2 * WINDOW_MS)
+        self.wide = True
+        self.setFixedHeight(self.H)
+        self.setFixedWidth(self.sizeHint().width())
+
+    def text_now(self) -> str:
+        return self.LABEL[1 if LANG == "en" else 0]
+
+    def full_width(self) -> int:
+        w = QFontMetrics(self._font()).horizontalAdvance(self.text_now())
+        return 9 + self.ICON + 5 + w + 12
+
+    def set_wide(self, wide: bool):
+        if wide != self.wide:
+            self.wide = wide
+            self.setFixedWidth(self.sizeHint().width())
+            self.update()
+
+    def _font(self):
+        return font(11.5, QFont.Weight.DemiBold)
+
+    def sizeHint(self):
+        return QSize(self.full_width() if getattr(self, "wide", True) else 2 * 9 + self.ICON, self.H)
+
+    def set_state(self, on: bool, badge: bool):
+        lit = badge and not self.badge
+        if (on, badge) != (self.on, self.badge):
+            self.on, self.badge = on, badge
+            self.update()
+        if lit:                                    # once, when it lights: not on every sync
+            self._pulse.v = 0.0
+            self._pulse.to(1.0)
+
+    def colors(self) -> tuple:
+        """(background, text) now, hover and press eased in."""
+        if self.on:
+            bg, fg = QColor(T.accent), QColor("white")
+            hv = Theme.mix(bg, fg, 0.10)
+        else:
+            bg = T.acc_a(0.26 if self.badge else 0.13)
+            fg = QColor(T.accent) if T.dark else Theme.mix(T.accent, T.fg, 0.25)
+            hv = T.acc_a(0.32 if self.badge else 0.20)
+        if self._tint.hov > 0:
+            bg = Theme.mix(bg, hv, self._tint.hov) if self.on else _alpha_mix(bg, hv, self._tint.hov)
+        if self._tint.prs > 0:
+            bg, fg = Theme.mix(bg, T.primary, self._tint.prs), Theme.mix(fg, T.on_primary, self._tint.prs)
+        return bg, fg
+
+    def paintEvent(self, e):
+        bg, fg = self.colors()
+        p = QPainter(self)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(bg)
+        r = QRectF(self.rect())
+        p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
+        s = self.ICON
+        p.drawPixmap(9, (self.H - s) // 2, glyph("windows2", s, fg).pixmap(QSize(s, s), self.devicePixelRatioF()))
+        if self.wide:
+            p.setPen(fg)
+            p.setFont(self._font())
+            p.drawText(QRectF(9 + s + 5, 0, r.width() - (9 + s + 5), r.height()),
+                       Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, self.text_now())
+        if self.badge:                             # something plays in the hidden window: a 7 px dot
+            c = QPointF(r.right() - 4.5, 4.5)
+            k = self._pulse.v
+            p.setPen(Qt.PenStyle.NoPen)
+            if k < 1.0:                            # a halo that grows and fades, once
+                halo = QColor(T.accent); halo.setAlphaF(0.45 * (1 - k))
+                p.setBrush(halo)
+                p.drawEllipse(c, 3.5 + 6 * k, 3.5 + 6 * k)
+            p.setBrush(T.accent)
+            p.drawEllipse(c, 3.5, 3.5)
+        p.end()
+
+
+def _alpha_mix(a: QColor, b: QColor, t: float) -> QColor:
+    """Two see-through colours, t of the way from a to b (Theme.mix keeps a's alpha)."""
+    c = Theme.mix(a, b, t)
+    c.setAlphaF(a.alphaF() + (b.alphaF() - a.alphaF()) * t)
+    return c
 
 
 ICON_SIZES = (16, 20, 24, 32, 40, 48, 64, 96, 128, 256)
@@ -9632,6 +9752,8 @@ class Panel(QWidget):
                        "volume": self.b_vol, "keyboard": self.b_kb}
         self.r_blocks = (self.b_tv, self.b_apps, self.b_modes, self.b_vol, self.b_kb)
         self._ctl_on = False
+        # the places widgets can be dragged to, between the blocks (fling_widgetplaces)
+        self.slot_hosts = {sl: WD.SlotHost(sl) for sl in WD.WP.SLOTS}
 
         self.r_fail = label("", 11, T.fg_a(0.6), wrap=True)
         self.r_fail_box = padded(self.r_fail, 14, 0, 14, 7)
@@ -10218,6 +10340,8 @@ class Panel(QWidget):
             s.tv_text(t, whole=True)
 
     def _escape(self):
+        if WD.cancel_active():
+            return
         if self._view is not None:
             self.close_view()
             return
@@ -10582,7 +10706,7 @@ class Panel(QWidget):
         order = tuple(lay["order"])
         if order != self._order:
             self._order = order
-            for w in (*self.blocks.values(), self.b_status):
+            for w in (*self.blocks.values(), self.b_status, *self.slot_hosts.values()):
                 self.flow_l.removeWidget(w)
             # the pairing rows go right above the first remote block; the separator between
             # the cast card and the remote sits on the cast card's side that faces the remote
@@ -10591,7 +10715,15 @@ class Panel(QWidget):
             items.insert(0, self.b_status)
             if self._side == "off":                     # else it is in the second window (_widgets_show)
                 items.insert(0 if at == 0 else at + 1, self.b_cast)
-            for i, w in enumerate(items):
+            ids = {w: b for b, w in self.blocks.items()}
+            with_slots = [self.slot_hosts["top"]]
+            for w in items:
+                with_slots.append(w)
+                if w in ids:
+                    with_slots.append(self.slot_hosts["after:" + ids[w]])
+            with_slots += [h for sl, h in self.slot_hosts.items() if h not in with_slots and sl != "bottom"]
+            with_slots.append(self.slot_hosts["bottom"])
+            for i, w in enumerate(with_slots):
                 self.flow_l.insertWidget(i, w)
             st, cl = self.b_status.layout(), self.b_cast.layout()
             st.removeWidget(self.sep_remote); cl.removeWidget(self.sep_remote)
@@ -10608,6 +10740,7 @@ class Panel(QWidget):
         self.modes.pin(lay["pad"])
         self.grid_box.set_layout(lay["tiles"], {"s": 22, "m": 24, "l": 30}[lay["keys"]])
         self.b_quick.setVisible("quick" not in lay["hidden"])
+        self.widgets.place()
         if sync:
             self.sync()
 
@@ -10630,6 +10763,15 @@ class Panel(QWidget):
             keep = b == "apps" and self.grid_box.ask.isVisibleTo(self.grid_box)
             on = self._ctl_on or (b == "volume" and getattr(self, "_vol_on", False))
             w.setVisible(on and (b not in hidden or keep))
+        self.widgets.place()
+
+    def slots_on_screen(self) -> set:
+        """The places for widgets whose block is in the panel now (the others show at the bottom)."""
+        on = {"top", "bottom"}
+        for b, w in self.blocks.items():
+            if self.flow.isAncestorOf(w) and not w.isHidden():
+                on.add("after:" + b)
+        return on
 
     def toggle_compact(self):
         s = self.state
@@ -11011,6 +11153,8 @@ class Panel(QWidget):
         self.state.conf["side_window"] = bool(on)
         save_conf(self.state.conf)
         self._widgets_show(self._w_want)
+        # the corner's button says it at once (filled while open), not at the next sync
+        self.corner.sync(bool(self.state.conf.get("compact")), self._side, self.state.panel == "casting")
 
     def _widgets_show(self, want: bool):
         """Where the casting card, the widgets and the menu are: in the second window ("open"),
@@ -11251,12 +11395,15 @@ class Panel(QWidget):
         # keys even when a child button has focus (arrows still drive the TV); only while shown
         QApplication.instance().installEventFilter(self)
         super().showEvent(e)
+        self.widgets._eval()
 
     def _watch_tick(self):
         if not self.isVisible():
             self._watch.stop()
             return
         try:
+            if WD.active():
+                return
             if P.outside_click() or P.foreground_foreign(self._fg0):
                 self.hide()
         except Exception:
@@ -11298,8 +11445,10 @@ class Panel(QWidget):
             self.hide()
 
     def hideEvent(self, e):
+        WD.cancel_active()
         self._watch.stop()
         self.side.set_shown(False)
+        self.widgets._eval()
         self._glide_end(now=True)
         if self._glider is not None:
             self._glider.hide()
@@ -12974,6 +13123,14 @@ class HelpWindow(QWidget):
             self._pages[t["key"]] = area
             self.stack.addWidget(area)
         sl.addStretch(1)
+        self.tour = TonalButton(BTN_R, "padding:0 10px;", accent=True)   # the first-run guide again
+        self.tour.setText(" Пройти знакомство снова")
+        self.tour.setIcon(glyph("play", 13, T.on_primary_container)); self.tour.setIconSize(QSize(13, 13))
+        self.tour.setFont(font(12, QFont.Weight.DemiBold))
+        self.tour.setFixedHeight(BTN_H + 2)
+        self.tour.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.tour.clicked.connect(lambda: fling_welcome.replay(sys.modules[__name__], self))
+        sl.addWidget(self.tour)
         root.addWidget(side)
         root.addWidget(self.stack, 1)
         self.show_topic(self.topics[0]["key"])
@@ -13726,11 +13883,9 @@ def main():
     T = Theme(app, conf0)
     app.setStyleSheet(app_css())
     install_focus_ring(app)
-    if fling_welcome.needed(conf0):               # first run: the language first, then the tour
-        res = fling_welcome.run(sys.modules[__name__], conf0)
-        conf0 = load_conf()
-        conf0["lang"] = res["lang"]
-        conf0["welcome_done"] = VERSION
+    if fling_welcome.needed(conf0):               # first run: the welcome and the language; the guide
+        res = fling_welcome.run(sys.modules[__name__], conf0)     # over the panel comes once it is up
+        conf0 = fling_welcome.after_welcome(load_conf(), res, VERSION)
         save_conf(conf0)
         sys.modules[__name__].LANG = lang()        # tr() and install_translation read it
     install_translation()
@@ -13910,6 +14065,8 @@ def main():
     if not state.conf.get("help_seen"):
         state.conf["help_seen"] = True
         save_conf(state.conf)
+    if fling_welcome.tour_pending(state.conf):    # after «Начать» (or quit halfway): the guide over the panel
+        QTimer.singleShot(700, lambda: fling_welcome.start_tour(sys.modules[__name__], panel))
     guard_watch(app)
     # LIVE windows a killed Flingport left streaming the TV: close them (off the UI thread)
     if not P.PROFILE:

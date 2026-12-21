@@ -51,6 +51,7 @@ func tr<S: StringProtocol>(_ s: S) -> String {
     let exactTables: [[String: String]] = [
         RU.exact,
         TailscaleRU.exact,
+        FirstRunRU.exact,
         RemoteRU.exact,
         LiveL10n.ru,
         PlainWords.russian,
