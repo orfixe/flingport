@@ -55,6 +55,13 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
+- Windows and Linux: a TV that went to sleep or lost power no longer stays "connected" over ADB: keys went nowhere and "Turn on" didn't wake it.
+- Windows and Linux: after the computer slept, ADB connects again before a command, a screenshot, an APK or LIVE, and TVs are no longer reported as "not responding" while the computer's own Wi-Fi comes up.
+- Windows and Linux: after a TV restart its new Wireless debugging port is found by itself; with two TVs each keeps its own port, also after the router gives the TV a new address.
+- Windows and Linux: "Disconnect ADB" stays disconnected until you connect again; a TV that refused debugging is not asked again every 5 minutes.
+- Windows and Linux, "Connect TV": the ADB help no longer blinks while Wireless debugging waits for its code; "Check again" makes the TV ask again; a wrong code, a TV that is off and a VPN in TUN mode are named.
+- Windows and Linux: a paired box without ADB that woke over the network is no longer reported as "didn't wake".
+- Windows: LIVE with the TV cursor no longer freezes for seconds when ADB is lost.
 - Android: a TV that was unplugged or lost Wi-Fi no longer looks connected over Cast, LG webOS or debugging: the app notices in 12 to 20 seconds and connects again when the TV is back.
 - Android: the volume of a TV behind a box follows that TV's own scale, and every press moves it.
 - Android: Roku and Philips TVs are recognised after the router gives them a new address, if the TV tells its MAC; the TV's wireless debugging code window is found while the search for TVs is running.

@@ -1691,6 +1691,7 @@ _ADB_SAID: dict[str, str] = {}      # ip → the last state written to the log (
 
 _ADB_UP: list = []      # callbacks(ip) when a TV's ADB link comes up (State: keep it reachable asleep)
 _ADB_HELD: set = set()  # TVs whose ADB link worked in this run and was not closed or refused since
+_ADB_OFF: set = set()   # TVs whose ADB was switched off by hand ("Disconnect ADB"): quiet until asked for
 ADB_HOLD_FAILS = 2
 
 
@@ -1724,13 +1725,25 @@ def _adb_remember(ip: str, state: str):
 
 
 def _adb_good(ip: str):
+    if ip in _ADB_OFF:                        # a read that was under way when it was switched off
+        return
     _ADB_FAILS.pop(ip, None)
     _ADB_HELD.add(ip)
     _adb_say(ip, "device")
     _ADB_HOST[ip] = ("device", 0.0)
 
 
+def _adb_retry_now(ip: str):
+    """The TV answers again: its ADB is looked at now, not when the wait is over (up to 2 min).
+    Not "unauthorized": a new connection would ask the person again."""
+    st, _until = _ADB_HOST.get(ip, ("", 0.0))
+    if st in ("offline", "closed"):
+        _ADB_HOST[ip] = (st, 0.0)
+
+
 def _adb_cached(ip: str) -> str | None:
+    if ip in _ADB_OFF:
+        return "offline"
     hit = _ADB_HOST.get(ip)
     if not hit:
         return None
@@ -1743,10 +1756,12 @@ def _adb_cached(ip: str) -> str | None:
 
 
 def adb_port_for(ip: str, conf: dict | None = None) -> int:
-    """The ADB port that last worked for this TV (each TV its own), else the old global one, else 5555."""
+    """The ADB port that last worked for this TV (each TV its own), else 5555. The one global port
+    counts only in settings that know no TV's own: later it is just the last connected TV's."""
     c = conf if conf is not None else live_conf()
     try:
-        return int((c.get("adb_ports") or {}).get(ip) or c.get("adb_port") or 5555)
+        own = c.get("adb_ports") or {}
+        return int(own.get(ip) or (not own and c.get("adb_port")) or 5555)
     except (TypeError, ValueError):
         return 5555
 
@@ -1790,16 +1805,75 @@ _ADB_SCREENS = {
 }
 
 
+class AdbTimeout(subprocess.TimeoutExpired):
+    """adb ran out of time on this TV. In words: the plain exception is adb's whole command line."""
+    def __str__(self):
+        return "ТВ не ответил"
+
+
+def _adb_do(*args, timeout: float = 6):
+    """One adb command that talks to the server (connect, disconnect, devices); None: it hung or
+    didn't start."""
+    try:
+        return P.run([_ADB, *args], capture_output=True, text=True, timeout=timeout,
+                     encoding="utf-8", errors="replace")
+    except (subprocess.TimeoutExpired, OSError) as e:
+        print(f"adb: {args[0]}: {type(e).__name__}", flush=True)
+        return None
+
+
+def _adb_links() -> dict[str, str]:
+    """`adb devices`: {serial: device | unauthorized | offline …}."""
+    r = _adb_do("devices", timeout=5)
+    rows = [line.split() for line in ((r.stdout if r else "") or "").splitlines()]
+    return {w[0]: w[1] for w in rows if len(w) == 2}
+
+
+def _adb_alive(serial: str) -> bool | None:
+    """Does the TV itself answer on this link? `adb devices` and get-state only say what the
+    server remembers: after the computer slept, a link that is gone is still "device" there.
+    None: no answer in time (a busy TV)."""
+    try:
+        return P.run([_ADB, "-s", serial, "shell", "true"], capture_output=True, timeout=6).returncode == 0
+    except subprocess.TimeoutExpired:
+        return None
+    except OSError:
+        return False
+
+
+def _adb_link(serial: str) -> str | None:
+    """`adb connect`, and what the link is then: device | unauthorized | offline, None: no link.
+    A link the server still lists but that is dead ("offline", or "device" without an answer) is
+    dropped and made again, once: `adb connect` alone only says "already connected" to it."""
+    st = None
+    for again in (False, True):
+        made = _adb_do("connect", serial, timeout=8)
+        st = _adb_links().get(serial)
+        if st == "device" and _adb_alive(serial) is False:
+            st = "offline"
+        if st == "authorizing":
+            st = "unauthorized"
+        if st in ("device", "unauthorized") or (st is None and made is not None):
+            return st
+        _adb_do("disconnect", serial)
+        if made is None:                      # the port took the connection and said nothing: no second wait
+            return None
+    return st
+
+
 def _adb_serial(ip: str, port: int | None = None) -> str:
     """`ip:port` for adb -s / connect. Wireless debugging often uses a non-5555 port."""
     return f"{ip}:{int(port or adb_port_for(ip))}"
 
 
 def adb_cmd(ip: str, args: list[str], timeout: int = 20) -> subprocess.CompletedProcess:
-    """Run `adb -s ip:port …args` against the remembered wireless port."""
-    return P.run([_ADB, "-s", _adb_serial(ip), *args],
-                 capture_output=True, text=True, timeout=timeout,
-                 encoding="utf-8", errors="replace")
+    """Run `adb -s ip:port …args` against the remembered wireless port. AdbTimeout: no answer in time."""
+    try:
+        return P.run([_ADB, "-s", _adb_serial(ip), *args],
+                     capture_output=True, text=True, timeout=timeout,
+                     encoding="utf-8", errors="replace")
+    except subprocess.TimeoutExpired as e:
+        raise AdbTimeout(e.cmd, e.timeout) from None
 
 
 # One fixed command line for the TV's sh (nothing from the user goes into it): key=value lines
@@ -1854,20 +1928,11 @@ def adb_set_volume(ip: str, pct: int) -> tuple[int, int] | None:
 
 
 def adb_wake_probe(ip: str) -> bool:
-    """After Wake-on-LAN: is the box back? A TCP check first (cheap), then one adb connect."""
-    import socket as _s
-    port = adb_port_for(ip)
-    try:
-        _s.create_connection((ip, port), timeout=1.5).close()
-    except OSError:
-        return False
-    serial = _adb_serial(ip)
-    P.run([_ADB, "connect", serial], capture_output=True, timeout=6)
-    r = P.run([_ADB, "-s", serial, "shell", "true"], capture_output=True, timeout=6)
-    if r.returncode == 0:
-        _adb_good(ip)
-        return True
-    return False
+    """After Wake-on-LAN: is the box back? A TCP check first (cheap), then one adb connect. A box
+    that started anew has another wireless debugging port: the one it announces."""
+    port = next((p for p in (adb_port_for(ip), adb_mdns().get(ip, {}).get("connect"))
+                 if p and _port_answers(ip, p)), None)
+    return bool(port) and adb_state(ip, force=True, port=port) == "device"
 
 
 def is_firetv(maker: str, model: str) -> bool:
@@ -1945,6 +2010,7 @@ def adb_now_playing(ip: str) -> dict | None:
             d = AG.now_playing(lk.now())
         except AG.AgentError:
             d = None
+            AG.answering(serial, lk)      # a frozen agent's link goes, or every read waits it out
         if d is not None:
             _adb_good(ip)
             end = d.get("duration")
@@ -1957,29 +2023,51 @@ def adb_now_playing(ip: str) -> dict | None:
     return _dumpsys_now_playing(ip, serial)
 
 
+def _adb_heal(ip: str, serial: str) -> str | None:
+    """The link stopped working and nobody asked: drop it and connect again, once. The serial to go
+    on with, or None (remembered, with its wait). Never kill-server — the adb server may be shared
+    with other programs on this computer."""
+    if ip in _ADB_OFF:
+        return None
+    if _adb_links().get(serial) == "unauthorized":     # its question stands or was refused: a new
+        _adb_remember(ip, "unauthorized")              # connection would only ask again
+        return None
+    _adb_do("disconnect", serial)
+    port = int(serial.rpartition(":")[2])
+    if _port_answers(ip, port):
+        _adb_do("connect", serial)
+        if _adb_links().get(serial) == "unauthorized":
+            _adb_remember(ip, "unauthorized")
+            return None
+        return serial
+    # wireless debugging gets another port each time the TV restarts: the one it announces now
+    new = adb_mdns().get(ip, {}).get("connect")
+    if new and new != port:
+        return _adb_serial(ip) if adb_state(ip, force=True, port=new) == "device" else None
+    _adb_remember(ip, "offline")
+    return None
+
+
 def _dumpsys_now_playing(ip: str, serial: str, length: float | None = None) -> dict | None:
     """`length`: the video's, in seconds, when it is known."""
-    def sh(cmd, t=6):
-        return P.run([_ADB, "-s", serial, "shell", cmd], capture_output=True, text=True, timeout=t,
-                     encoding="utf-8", errors="replace")
-    r = sh("dumpsys media_session; echo __UP__; cat /proc/uptime")
-    if r.returncode != 0 or "__UP__" not in r.stdout:
-        # Only one quiet reconnect attempt; skip if the TV already refused us
-        if _adb_cached(ip) == "unauthorized":
+    def read():
+        """The report; False: the link gave none; None: no answer in time."""
+        try:
+            r = P.run([_ADB, "-s", serial, "shell", "dumpsys media_session; echo __UP__; cat /proc/uptime"],
+                      capture_output=True, text=True, timeout=6, encoding="utf-8", errors="replace")
+        except subprocess.TimeoutExpired:
             return None
-        # Heal a stale link once: drop this TV's transport and connect again. Never
-        # kill-server — the adb server is shared with other programs on this computer.
-        P.run([_ADB, "disconnect", serial], capture_output=True, timeout=6)
-        P.run([_ADB, "connect", serial], capture_output=True, timeout=6)
-        # If devices says unauthorized, remember and stop hammering the TV
-        out = P.run([_ADB, "devices"], capture_output=True, text=True, timeout=5).stdout
-        for line in out.splitlines():
-            if serial in line.split()[:1] or line.startswith(serial):
-                if "unauthorized" in line:
-                    _adb_remember(ip, "unauthorized")
-                    return None
-        r = sh("dumpsys media_session; echo __UP__; cat /proc/uptime")
-        if r.returncode != 0 or "__UP__" not in r.stdout:
+        return r if r.returncode == 0 and "__UP__" in r.stdout else False
+    r = read()
+    if r is None and not _ADB_FAILS.get(ip):  # one slow answer: a busy TV keeps its link (LIVE runs over it)
+        _adb_remember(ip, "offline")
+        return None
+    if not r:
+        # Only one quiet reconnect attempt; skip if the TV already refused us
+        if _adb_cached(ip) == "unauthorized" or not (serial := _adb_heal(ip, serial)):
+            return None
+        r = read()
+        if not r:
             # TV off / debugging switched off: rest a while, or every poll starts four adb.exe
             _adb_remember(ip, "offline")
             return None
@@ -2218,16 +2306,14 @@ class State(QObject):
             self._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
             return
         def work():
-            if not P.adb_available():
-                return {"error": "Снимок экрана: ADB не установлен. «Подключение…» → «Установить ADB»."}
-            st = adb_state(ip, force=True)           # user asked for a shot — one connect is ok
-            if st != "device":
-                return {"error": {"unauthorized": "Снимок экрана: подтвердите на ТВ «Разрешить отладку».",
-                                  "closed": "Для снимка экрана нужен ADB: «Подключение…» → шаг 3.",
-                                  "missing": "Снимок экрана: ADB не установлен. «Подключение…» → «Установить ADB»."}
-                        .get(st, "Снимок экрана: ADB не подключён. «Подключение…» → шаг 3.")}
-            r = P.run([_ADB, "-s", _adb_serial(ip), "exec-out", "screencap", "-p"],
-                               capture_output=True, timeout=20)
+            err = _adb_ready_error(ip, "Снимок экрана")     # user asked for a shot — one connect is ok
+            if err:
+                return {"error": err}
+            try:
+                r = P.run([_ADB, "-s", _adb_serial(ip), "exec-out", "screencap", "-p"],
+                          capture_output=True, timeout=20)
+            except subprocess.TimeoutExpired as e:
+                raise AdbTimeout(e.cmd, e.timeout) from None
             if r.returncode != 0 or not r.stdout.startswith(b"\x89PNG"):
                 return {"error": "Снимок экрана не получился: " + (r.stderr.decode(errors="ignore").strip() or "нет данных")}
             pics = P.pictures_dir()
@@ -2335,13 +2421,9 @@ class State(QObject):
         name = os.path.basename(paths[0])
 
         def work():
-            if not P.adb_available():
-                return {"error": "Установка APK: ADB не установлен. «Подключение…» → «Установить ADB»."}
-            st = adb_state(ip, force=True)
-            if st != "device":
-                return {"error": {"unauthorized": "Установка APK: подтвердите на ТВ «Разрешить отладку».",
-                                  "closed": "Для установки APK нужен ADB: «Подключение…» → шаг 3."}
-                        .get(st, "Установка APK: ADB не подключён. «Подключение…» → шаг 3.")}
+            err = _adb_ready_error(ip, "Установка APK")
+            if err:
+                return {"error": err}
             cmd = ["install-multiple", "-r"] if len(paths) > 1 else ["install", "-r"]
             try:
                 r = adb_cmd(ip, cmd + paths, timeout=600)
@@ -2473,10 +2555,13 @@ class State(QObject):
 
         def work():
             if action == "disconnect":
-                P.run([_ADB, "disconnect", serial], capture_output=True, timeout=8)
+                _ADB_OFF.add(ip)                        # or the next now-playing read connects it again
+                _adb_do("disconnect", serial, timeout=8)
                 _adb_remember(ip, "offline")
                 _ADB_HELD.discard(ip)                   # switched off by hand: not a missed check
                 return {"ok": True, "msg": "ADB отключён", "state": "off"}
+            if not _adb_quick(ip) and (err := _adb_ready_error(ip, "ADB")):    # the link died meanwhile
+                return {"ok": False, "err": err}
             if action == "reboot":
                 r = adb_cmd(ip, ["reboot"], timeout=15)
                 _adb_remember(ip, "closed")
@@ -2523,7 +2608,7 @@ class State(QObject):
                 self._say_for(ip, f"Команда ADB не сработала: {e or 'ТВ не ответил'}")
                 return
             if not r.get("ok"):
-                self._say_for(ip, f"ADB: {r.get('msg')}")
+                self._say_for(ip, r.get("err") or f"ADB: {r.get('msg')}")
                 return
             self._say_for(ip, None)
             if r.get("msg"):
@@ -2922,8 +3007,12 @@ class State(QObject):
 
     def _moved_to(self, d):
         """The chosen TV answers at another address now (the router gave it a new one)."""
+        same = same_device(self.device, d)
         old, self.device = self.device["ip"], d
         print(f"scan: {d.get('name')} moved {old} -> {d['ip']}", flush=True)
+        ports = self.conf.get("adb_ports")
+        if same and isinstance(ports, dict) and old in ports:      # by its own id, not by a name alone
+            ports[d["ip"]] = ports.pop(old)            # its ADB goes on; the old address may be another TV's
         rx = getattr(self, "rx", None)
         if rx is not None:                             # its sleep timer and scene go on
             rx.moved(old, self.ip)
@@ -3092,7 +3181,10 @@ class State(QObject):
     def check_online(self, force=False):
         """Probe every known TV in the background — every 6 s while the panel is open,
         every 25 s otherwise."""
-        now = time.monotonic()
+        now, wall = time.monotonic(), time.time()        # wall clock: Linux's monotonic stands still asleep
+        if self._clock_at and wall - self._clock_at > self.SLEPT_S:
+            self._awake_at = now
+        self._clock_at = wall                            # the tray's timer comes here every 10 s or sooner
         visible = bool(getattr(self, "panel_visible", None) and self.panel_visible())
         if self._online_busy or (not force and now - self._online_at < (6 if visible else 25)):
             return
@@ -3112,8 +3204,14 @@ class State(QObject):
             self._online_busy = False
             if not r:
                 return
+            if time.time() - wall > self.SLEPT_S:               # it slept in the middle of this check
+                self._awake_at = time.monotonic()
+            woke = time.monotonic() - self._awake_at < self.WAKE_S
             on, said = {}, {}
             for k, v in r.items():                              # one failed check changes nothing shown
+                if woke and v[0] is False:                      # this computer's own network isn't up yet
+                    on[k] = self.online.get(k)
+                    continue
                 known, fails, said[k] = link_step(*self._links.get(k, (None, 0)), v[0])
                 self._links[k] = (known, fails)
                 on[k] = None if v[0] is None else known
@@ -3140,6 +3238,12 @@ class State(QObject):
                 QTimer.singleShot(RECHECK_MS, lambda: self.check_online(force=True))
         self.bg(work, done)
 
+    # This computer slept (no check for SLEPT_S): for WAKE_S a TV that doesn't answer is no news.
+    # Its Wi-Fi comes up in seconds; every TV was "not responding" and then "reachable" again.
+    SLEPT_S, WAKE_S = 45.0, 20.0
+    _clock_at = 0.0
+    _awake_at = -1e9
+
     def _atv_seen(self) -> list[str]:
         """conf["atv_seen"] as a list of addresses, whatever a damaged fling.json holds: a string
         would match by substring ("192.0.2.3" in "192.0.2.30") and be remembered char by char."""
@@ -3159,6 +3263,8 @@ class State(QObject):
     def _link_up(self, d):
         """The chosen TV answers after it didn't (or for the first time): a remote session that
         isn't up starts now, quietly, instead of at the next key press."""
+        if not SV.is_sv(d):
+            _adb_retry_now(d["ip"])
         if SV.is_sv(d):
             self.sv.link_up()
         elif not self.atv.connected:
@@ -3737,9 +3843,11 @@ class State(QObject):
 
         def run():
             try:
-                adb_cmd(ip, ["shell", "input", "keyevent", str(int(code))], timeout=6)
+                if adb_cmd(ip, ["shell", "input", "keyevent", str(int(code))], timeout=6).returncode != 0:
+                    raise OSError("not sent")
             except Exception as ex:
                 print("adb key:", ex, flush=True)
+                self.bridge.call.emit(lambda: ip == self.ip and self.poll_tvm())    # mends the link
             finally:
                 with self._adb_qlock:
                     self._adb_queued -= 1
@@ -4428,6 +4536,8 @@ EN_PHRASES += [   # the TV list by kind, and the switch suggestion
      "The code on the TV has expired. On the TV: “Wireless debugging” → “Pair device with pairing code”, then "
      "enter the new one."),
     ("Ждём «Разрешить» на экране ТВ…", "Waiting for “Allow” on the TV…"),
+    ("Код не подошёл. На ТВ: «Беспроводная отладка» → «Подключить по коду» — введите новый.",
+     "The code didn't work. On the TV: “Wireless debugging” → “Pair device with pairing code”, then enter the new one."),
 ]
 
 EN_PHRASES += [   # keyboard capture modes and the key guide
@@ -7706,25 +7816,20 @@ def _adb_ready_error(ip: str, what: str) -> str | None:
     """None when ADB to this TV works (one connect is fine: the user asked), else what to do."""
     if not P.adb_available():
         return what + ": ADB не установлен. «Подключение…» → «Установить ADB»."
-    try:
-        st = adb_state(ip, force=True)
-    except subprocess.TimeoutExpired:            # adb hung on this TV: say it in words, not with adb's command line
-        st = "offline"
+    st = adb_state(ip, force=True)
     if st == "device":
         return None
+    if why := adb_why(ip):
+        return f"{what}: {why}"
     return {"unauthorized": what + ": подтвердите на ТВ «Разрешить отладку».",
             "closed": what + " работает через ADB: «Подключение…» → шаг 3."}.get(
         st, what + ": ADB не подключён. «Подключение…» → шаг 3.")
 
 
 def _adb_quick(ip: str) -> bool:
-    """The TV already answers over ADB: one `get-state` (~40 ms) instead of a fresh connect (~0.3 s)."""
-    if not ip or not P.adb_available():
-        return False
-    try:
-        return adb_cmd(ip, ["get-state"], timeout=4).stdout.strip() == "device"
-    except Exception:
-        return False
+    """The TV already answers over ADB: one empty command instead of a fresh connect (~0.3 s).
+    Not `get-state`: that is the adb server's memory, "device" for a link that died in its sleep."""
+    return bool(ip) and P.adb_available() and _adb_alive(_adb_serial(ip)) is True
 
 
 def _probe_encoders(ip: str) -> dict | None:
@@ -7785,6 +7890,7 @@ class TvScreen(QObject):
                                      # uhid = the TV's own cursor (relative, drifts from the picture); view
         self.live_quality = "auto"   # live picture: auto / clear / smooth / saver (QUALITY)
         self.output = []             # what the running scrcpy printed so far
+        self.on_feed = None          # LIVE in "TV cursor" mode: takes Fling Agent's cursor feed once it is open
         self._quiet = set()          # processes we stopped ourselves: their exit is no error
         self._h265_off = {}          # ip → until when (monotonic) H.265 is skipped: its encoder was busy
 
@@ -7849,6 +7955,7 @@ class TvScreen(QObject):
             return
         self.busy, self._asked = True, None
         what = "Экран"
+        on_feed = self.on_feed if mode == "live" else None
         if mode == "screen":                         # no window of its own yet to say it in
             s._set(last_error=self.CONNECTING)
 
@@ -7867,12 +7974,18 @@ class TvScreen(QObject):
             r = {"exe": exe}
             if ip not in (s.conf.get("live_enc") or {}):
                 r["enc"] = _probe_encoders(ip)   # first picture from this TV: which codec it has in hardware
+            if on_feed is not None:              # adb forward: up to 7 s on a dead link, so not on the UI thread
+                feed = AG.CursorFeed(_ADB, _adb_serial(ip))
+                if feed.open():
+                    r["feed"] = feed
             return r
 
         def done(r, e):
             self.busy = False
             if s.last_error == self.CONNECTING:
                 s._set(last_error=None)
+            if r and r.get("feed"):
+                on_feed(r["feed"], ip == s.ip)
             if ip != s.ip:                           # another TV chosen meanwhile: not its picture
                 asked, self._asked = self._asked, None
                 if asked:
@@ -8973,15 +9086,9 @@ class LiveWindow(QWidget):
         sc.live_audio = bool(self.state.conf.get("live_audio"))
         sc.live_mouse = self.state.conf.get("live_mouse", "sdk")
         self._cursor_off()
-        if sc.live_mouse == "uhid" and self.state.ip and _ADB:
-            # "TV cursor" with Fling Agent: exact clicks (absolute mouse) and the agent draws the cursor
-            # where the computer's mouse points — the relative HID cursor drifts (Android accelerates it)
-            feed = AG.CursorFeed(_ADB, _adb_serial(self.state.ip))
-            if feed.open():
-                sc.live_mouse = "sdk"
-                self._feed = feed
-                self._feed_timer.start()
-                print("live: Fling Agent draws the cursor (exact)", flush=True)
+        # "TV cursor" with Fling Agent: exact clicks (absolute mouse) and the agent draws the cursor
+        # where the computer's mouse points — the relative HID cursor drifts (Android accelerates it)
+        sc.on_feed = self._cursor_on if sc.live_mouse == "uhid" and _ADB else None
         q = self._quality()
         sc.live_quality = ("saver" if q == "auto" and (getattr(self, "_auto_saver", False)
                                                        or TS.prefers_saver(self.state)) else q)   # tailnet: start light
@@ -9158,12 +9265,22 @@ class LiveWindow(QWidget):
         p = self.host.mapFromGlobal(QCursor.pos())
         f.move(p.x() / w, p.y() / h)              # outside the picture: hidden
 
+    def _cursor_on(self, feed, wanted: bool):
+        """The cursor feed is open (TvScreen.open's worker). Not wanted any more: closed at once."""
+        self._cursor_off()
+        self._feed = feed
+        if not wanted or not self.isVisible():
+            self._cursor_off()
+            return
+        self.state.screen.live_mouse = "sdk"
+        self._feed_timer.start()
+        print("live: Fling Agent draws the cursor (exact)", flush=True)
+
     def _cursor_off(self):
         self._feed_timer.stop()
-        if self._feed is not None:
-            self._feed.hide()
-            self._feed.close()
-            self._feed = None
+        f, self._feed = self._feed, None
+        if f is not None:                         # adb takes the forward away: up to 5 s on a dead link
+            threading.Thread(target=lambda: (f.hide(), f.close()), daemon=True, name="fling-cursor-off").start()
 
     def _drop_container(self):
         """Let go of scrcpy's window first: SDL crashes when its owner disappears under it."""
@@ -11639,7 +11756,7 @@ class Panel(QWidget):
         # Keep the footer Android in sync (don't restart the Connected! animation every tick)
         if getattr(self, "adb_badge", None):
             want = "ok" if s.adb_ok() else "off"
-            if self.adb_badge._state in ("run", "err"):
+            if self.adb_badge._state == "run" or self.adb_badge._state == "err" and want != "ok":
                 pass
             elif self.adb_badge._state != want:
                 self.adb_badge.set_state(want)
@@ -12157,8 +12274,12 @@ def adb_state(ip: str, force: bool = False, port: int | None = None) -> str:
         return "offline"
     if force:
         _ADB_HOST.pop(ip, None)           # user retry — drop stale closed/unauthorized
+        _ADB_OFF.discard(ip)
     elif (cached := _adb_cached(ip)):
         return cached
+    _ADB_WHY.pop(ip, None)
+    if SV.NT.tunnelled(ip):               # a VPN's TUN: Windows finds the TV by its network card again after this
+        SV.NT.arp_nudge(ip)
     conf = live_conf()
     ports = []
     if port:
@@ -12183,43 +12304,52 @@ def adb_state(ip: str, force: bool = False, port: int | None = None) -> str:
     seen = set(); ports = [p for p in ports if not (p in seen or seen.add(p))]
 
     last = "closed"
-    held, silent = ip in _ADB_HELD, False
+    held, silent, mute = ip in _ADB_HELD, False, False
     for p in ports:
         got = _port_answers(ip, p, 2 if held else 1)
         if not got:
-            last = "closed"
             silent = silent or got is None
             continue
         serial = f"{ip}:{p}"
-        P.run([_ADB, "connect", serial], capture_output=True, timeout=8)
-        out = P.run([_ADB, "devices"], capture_output=True, text=True, timeout=5).stdout
-        for line in out.splitlines():
-            if not line.startswith(serial):
-                continue
-            st = line.split()[1] if len(line.split()) > 1 else "offline"
-            if st == "device":
-                with _CONF_LOCK:                                 # a worker thread: not mid-save
-                    conf["adb_port"] = p
-                    conf.setdefault("adb_ports", {})[ip] = p      # this TV's own port
-                save_conf(conf)
-                kind = ("wireless debugging, announced over mDNS" if p == ann.get("connect")
-                        else "the plain ADB port" if p == 5555 else "the saved port")
-                if _ADB_WON.get(ip) != p:                         # which way in won: once per change
-                    _ADB_WON[ip] = p
-                    print(f"adb: {ip} answers on port {p} ({kind})", flush=True)
-                _adb_good(ip)
-                if p == 5555 and ip not in (conf.get("adb_wifi_checked") or []):
-                    threading.Thread(target=_adb_wifi_once, args=(ip, serial, conf), daemon=True,
-                                     name="fling-adb-wifi").start()
-                return "device"
-            last = st if st in _ADB_BACKOFF else "offline"
-            _adb_remember(ip, last)
-            return last
-        last = "offline"
+        st = _adb_link(serial)
+        if st == "device":
+            with _CONF_LOCK:                                 # a worker thread: not mid-save
+                conf["adb_port"] = p
+                conf.setdefault("adb_ports", {})[ip] = p      # this TV's own port
+            save_conf(conf)
+            kind = ("wireless debugging, announced over mDNS" if p == ann.get("connect")
+                    else "the plain ADB port" if p == 5555 else "the saved port")
+            if _ADB_WON.get(ip) != p:                         # which way in won: once per change
+                _ADB_WON[ip] = p
+                print(f"adb: {ip} answers on port {p} ({kind})", flush=True)
+            _adb_good(ip)
+            if p == 5555 and ip not in (conf.get("adb_wifi_checked") or []):
+                threading.Thread(target=_adb_wifi_once, args=(ip, serial, conf), daemon=True,
+                                 name="fling-adb-wifi").start()
+            return "device"
+        if st == "unauthorized":                             # the TV asks: not on another port, too
+            _adb_remember(ip, st)
+            return st
+        last, mute = "offline", True                         # open, but no ADB came of it: not "switched off"
     if last == "closed" and silent and (held or saved):      # it worked a moment ago and says nothing now: not "switched off"
         last = "offline"
+        _ADB_WHY[ip] = "silent"
+    # a VPN's tunnel takes every connection itself: an open port is no TV there, only its answer is
+    if (mute or silent) and SV.NT.tunnelled(ip) and not SV.NT.talks_back(ip, (5555, 6466, 8008, 8009)):
+        last, _ADB_WHY[ip] = "offline", "vpn"
     _adb_remember(ip, last)
     return last
+
+
+_ADB_WHY: dict[str, str] = {}       # ip → why adb_state found no way in, when it is known: silent | vpn
+
+
+def adb_why(ip: str) -> str | None:
+    """The reason in words, when "switch debugging on" would be the wrong advice."""
+    return {"silent": "ТВ не отвечает — он выключен или в другой сети.",
+            "vpn": f"По адресу {ip} ТВ не ответил: связь идёт через VPN (режим TUN). "
+                   f"Отключите TUN или добавьте домашнюю сеть в исключения VPN."
+            }.get(_ADB_WHY.get(ip, ""))
 
 
 def _adb_missing_html() -> str:
@@ -12805,6 +12935,7 @@ class SetupWindow(QWidget):
         self._was_scanning = False
         self._adb_phase, self._adb_msg = "idle", ""   # idle run allow code enable fail ok
         self._adb_ip = None               # the TV the ADB step works with
+        self._adb_seen: set = set()       # the ports it announced when it was last tried
         self._seen_ip = state.ip
         self._adb_mode, self._adb_until, self._adb_busy = None, 0.0, False
         self._info: dict[str, dict] = {}  # ip → model, Android, screen, storage (one adb call)
@@ -13162,7 +13293,7 @@ class SetupWindow(QWidget):
                         help_lines=("На экране ТВ появился вопрос «Разрешить отладку по сети?».",
                                     "Отметьте «Всегда разрешать с этого компьютера» и нажмите «Разрешить».",
                                     "Flingport подключится сам."),
-                        extras=(("Проверить снова", self.adb_connect, "refresh"),))
+                        extras=(("Проверить снова", self._adb_ask_again, "refresh"),))
         if ph == "code":
             return dict(st="need", info="Введите 6 цифр с экрана ТВ:",
                         primary=("Связать", self.adb_pair, "chain"), extras=(manual,))
@@ -13342,14 +13473,21 @@ class SetupWindow(QWidget):
 
         def work():
             if fresh:
-                P.run([_ADB, "disconnect", _adb_serial(ip, port)], capture_output=True, timeout=8)
-            return adb_state(ip, force=True, port=port), adb_mdns(0).get(ip, {})
+                _adb_do("disconnect", _adb_serial(ip, port), timeout=8)
+            tried = adb_mdns(0).get(ip, {})
+            return adb_state(ip, force=True, port=port), adb_mdns(0).get(ip, {}), tried
         self.state.bg(work, lambda r, e: self._adb_after(ip, *(r or ("offline", {}))))
 
-    def _adb_after(self, ip, st, ann):
+    def _adb_ask_again(self):
+        """ "Check again" while the TV should be asking: a question that was closed on the TV comes
+        back only on a new connection (`adb connect` says "already connected" to a refused one)."""
+        self.adb_connect(fresh=True)
+
+    def _adb_after(self, ip, st, ann, tried=None):
         print(f"adb: {ip} -> {st}, announces {ann}", flush=True)
         if ip != self.state.ip:                          # another TV chosen meanwhile: not its answer
             return
+        self._adb_seen = {(tried or {}).get(k) for k in ("connect", "adb")}
         if st == "device":
             self._adb_go("ok")
             self.state.poll_tvm()
@@ -13363,6 +13501,9 @@ class SetupWindow(QWidget):
             self.sync()
         elif ann.get("pairing"):
             self._adb_ask_code()
+        elif why := adb_why(ip):
+            self._adb_go("fail", why)
+            self.state._set_adb_ui("err", why)
         else:
             self._adb_go("enable")
             self._adb_start_watch("enable", 300)
@@ -13395,11 +13536,9 @@ class SetupWindow(QWidget):
 
         def work():
             if mode == "allow":
-                out = P.run([_ADB, "devices"], capture_output=True, text=True, timeout=5).stdout
-                for line in out.splitlines():
-                    if line.startswith(ip + ":") and len(line.split()) > 1:
-                        return ("state", line.split()[1], line.split()[0])
-                return ("state", "gone", "")
+                links = [(st, serial) for serial, st in _adb_links().items() if serial.startswith(ip + ":")]
+                links.sort(key=lambda x: x[0] != "device")       # an old port's dead link may be listed, too
+                return ("state", *links[0]) if links else ("state", "gone", "")
             return ("mdns", adb_mdns(0).get(ip, {}), "")
 
         def done(r, e):
@@ -13416,7 +13555,9 @@ class SetupWindow(QWidget):
                 self._adb_after(ip, "device", {})
             elif kind == "mdns" and val.get("pairing"):
                 self._adb_ask_code()
-            elif kind == "mdns" and (val.get("connect") or val.get("adb")):
+            # a port that has just been tried (debugging is on, this computer not paired): the code
+            # is what's missing, and trying it over and over blinked the help away every 3 s
+            elif kind == "mdns" and {val.get("connect"), val.get("adb")} - self._adb_seen - {None}:
                 self._adb_stop_watch()
                 self.adb_connect()
         self.state.bg(work, done)
@@ -13442,8 +13583,8 @@ class SetupWindow(QWidget):
             port = typed if typed.isdigit() else adb_mdns(0).get(ip, {}).get("pairing")
             if not port:
                 return "no-pairing-port"
-            r = P.run([_ADB, "pair", f"{ip}:{port}", code], capture_output=True, text=True, timeout=20)
-            return (r.stdout + r.stderr).strip()
+            r = _adb_do("pair", f"{ip}:{port}", code, timeout=20)
+            return ((r.stdout or "") + (r.stderr or "")).strip() if r else "ТВ не ответил"
 
         def done(out, e):
             if ip != self.state.ip:                      # another TV chosen meanwhile: it isn't asked
@@ -13454,8 +13595,11 @@ class SetupWindow(QWidget):
             elif out == "no-pairing-port":
                 self._adb_go("fail", "Код на ТВ устарел. На ТВ: «Беспроводная отладка» → «Подключить по коду» — "
                                      "введите новый.")
+            elif out and out.startswith("Failed:"):      # adb doesn't tell a wrong code from a closed window
+                self._adb_go("fail", "Код не подошёл. На ТВ: «Беспроводная отладка» → «Подключить по коду» — "
+                                     "введите новый.")
             else:
-                self._adb_go("fail", tr("Не вышло: ") + str(out or e or ""))
+                self._adb_go("fail", tr("Не вышло: ") + tr(str(out or e or "")))
         self.state.bg(work, done)
 
     def _adb_tool(self, action: str):
