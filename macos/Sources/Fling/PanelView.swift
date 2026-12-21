@@ -89,6 +89,8 @@ struct PanelView: View {
                     setup
                 } else if let step = firstRun.step, !step.isTour {
                     FirstRunView(state: state, step: step)   // port: welcome, the TV, pairing (FirstRunUI.swift)
+                    // the step says "add it by IP at the panel's foot": the foot is there
+                    if step == .chooseTV { Separator(); DeviceFooter(state: state) }
                 } else {
                     PanelHeader(state: state)     // port: LIVE, menu, Settings (PanelHeader.swift)
                     if firstRun.step == nil { DeskWidgetOfferCard() }   // port: once after an update

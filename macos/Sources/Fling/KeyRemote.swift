@@ -181,8 +181,21 @@ final class KeyRemote {
         return false
     }
 
+    /// The "Numbers" page can be on screen: the layout has the tabs or only that page, and this TV has it.
+    private static func numbersPageShown(_ state: AppState) -> Bool {
+        let lay = PanelLayoutStore.shared.layout
+        return lay.shows("modes") && state.remoteShows("modes") && (lay.onlyMode == nil || lay.onlyMode == .num)
+            && state.remotePages.contains(.num)
+    }
+
     private func handle(_ event: NSEvent) -> Bool {
         if event.window?.firstResponder is NSText { return false }   // typing in a field
+        // Esc closes the panel whatever the keyboard switch says, and in the first run too
+        if event.keyCode == K.escape, event.modifierFlags.intersection([.command, .control, .option, .shift]) == [],
+           let popover, popover.isShown {
+            popover.performClose(nil)
+            return true
+        }
         if FirstRunCenter.shared.step != nil { return false }        // the tour: Return is its Next, not the TV's OK
         guard KeyCapture.shared.enabled else { return false }
         let mods = event.modifierFlags.intersection([.command, .control, .option, .shift])
@@ -196,12 +209,8 @@ final class KeyRemote {
         if event.modifierFlags.intersection([.command, .control, .option]) != [] { return false }
         let key = Self.remap(event.keyCode, KeyCapture.shared.scheme)
         if key == K.none { return false }
-        if key == K.escape, let popover, popover.isShown {          // Esc: close the panel, keys go back
-            popover.performClose(nil)
-            return true
-        }
         let shift = event.modifierFlags.contains(.shift)
-        if state.tvPaired, RemoteMode.current == .num, !shift, let d = Self.digits[event.keyCode] {
+        if state.tvPaired, RemoteMode.current == .num, Self.numbersPageShown(state), !shift, let d = Self.digits[event.keyCode] {
             if !event.isARepeat {
                 RemoteKeyFlash.post(TVKey.digit(d))
                 Task { await state.pressTVKey(TVKey.digit(d)) }

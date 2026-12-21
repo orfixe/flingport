@@ -99,7 +99,7 @@ works remotely and an example ACL.
 **Phone.** Install the official Tailscale app, turn it on, and add the TV in Fling by its
 Tailscale address (shown in the Tailscale app), just as you would add a TV by IP.
 
-**Mac.** In the panel footer open the TV menu (*Switch* / *TVs*) → **TVs on Tailscale…** (also in
+**Mac.** In the panel footer open the list of devices (*Switch* / *Devices*), press **+** → **TVs on Tailscale…** (also in
 the menu-bar icon's right-click menu: *Remote access (Tailscale)…*). The window lists the TVs on
 your tailnet with **Add**, takes a `100.x.y.z` address or a MagicDNS name, says what works away
 from home and shows the example ACL. Flingport finds the Tailscale app's command line client by
