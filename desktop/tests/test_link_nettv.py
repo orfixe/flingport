@@ -193,6 +193,36 @@ class BehindAVpn(unittest.TestCase):
             self.assertEqual(TA._subnet_8001("192.0.2.50"), [])
 
 
+class CastAsksDirect(unittest.TestCase):
+    def test_not_through_the_systems_proxy(self):
+        try:
+            from pychromecast import dial
+        except ImportError:
+            self.skipTest("no pychromecast")
+        asked = []
+
+        class Answer:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_a):
+                pass
+
+            def read(self):
+                return b'{"name": "TV", "device_info": {"ssdp_udn": "00000000-0000-0000-0000-000000000001"}}'
+
+        def lan(req, timeout):
+            asked.append(getattr(req, "full_url", req))
+            return Answer()
+        with mock.patch.object(dial, "_urlopen", dial._urlopen), mock.patch.object(dial, "_fling_direct", False, create=True), \
+                mock.patch.object(NT, "lan_open", lan), \
+                mock.patch("urllib.request.urlopen", lambda *a, **k: self.fail("by the system's way")):
+            A.cast_asks_direct()
+            got = dial.get_device_info("192.0.2.10", timeout=1)
+        self.assertEqual(got.friendly_name, "TV")
+        self.assertTrue(asked[0].startswith("https://192.0.2.10:8443/"), asked)
+
+
 class Relink(HubCase):
     """The TV answers, its remote doesn't: link_up(again=True), from every online check."""
     def test_every_kind_that_asks_nothing_comes_back(self):
