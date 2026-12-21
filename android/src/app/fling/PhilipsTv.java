@@ -26,7 +26,7 @@ final class PhilipsTv extends NetTv {
     @Override public String label() { return "Philips · JointSpace"; }
     @Override public int[] ports() { return new int[]{NetTvProto.PHILIPS_PORT}; }
     /** No search target of its own: it answers as a media renderer, then port 1925 says the rest. */
-    @Override String[] searchTargets() { return new String[]{WebOsProto.ST_RENDERER, "urn:schemas-upnp-org:device:Basic:1"}; }
+    @Override public String[] targets() { return new String[]{WebOsProto.ST_RENDERER, "urn:schemas-upnp-org:device:Basic:1"}; }
 
     private static String root(String h) { return "http://" + h + ":" + NetTvProto.PHILIPS_PORT + "/"; }
 

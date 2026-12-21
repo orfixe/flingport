@@ -204,7 +204,7 @@ final class Discovery {
         l.onDevices(snapshot);
     }
 
-    private static boolean same(Device a, Device b) {
+    static boolean same(Device a, Device b) {
         return a.host.equals(b.host) && a.name.equals(b.name) && eq(a.model, b.model) && eq(a.id, b.id);
     }
 

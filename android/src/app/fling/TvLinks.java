@@ -4,9 +4,13 @@
 package app.fling;
 
 import android.content.Context;
+import android.net.wifi.WifiManager;
 
+import java.net.InetSocketAddress;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.Callable;
 
 /** Every TV system with its own network remote (TvLink), in one place. An address belongs to
  *  at most one of them: of() asks them in a fixed order, and a system that has just recognised
@@ -18,8 +22,10 @@ final class TvLinks {
     final PhilipsTv philips;
     final Viera viera;
     private final TvLink[] all;
+    private final Context ctx;
 
     TvLinks(Context ctx, TvLink.Listener l) {
+        this.ctx = ctx.getApplicationContext();
         samsung = new SamsungLink(ctx, l, h -> claimed(0, h));
         webos = new WebOs(ctx, l, h -> claimed(1, h));
         roku = new Roku(ctx, l, h -> claimed(2, h));
@@ -56,14 +62,48 @@ final class TvLinks {
         return out;
     }
 
-    void discover(Runnable changed) { for (TvLink k : all) k.discover(changed); }
+    private Ssdp search;
 
-    /** A TV added by address: the first system that recognises it keeps it. Slow: off the main thread. */
-    boolean probe(String host) {
-        TvLink had = of(host);                             // its own system first: it renews what it knows
-        if (had != null && had.probe(host)) return true;
-        for (TvLink k : all) if (k != had && k.probe(host)) return true;
-        return had != null;
+    /** Looks for the TVs of every system on the Wi‑Fi, in place of a search still running; `changed`
+     *  runs off the main thread after each one found. */
+    synchronized void discover(Runnable changed) {
+        stopSearch();
+        final Ssdp mine = search = new Ssdp(Arrays.asList(all), changed);
+        new Thread(() -> {
+            WifiManager.MulticastLock lock = null;
+            try {
+                lock = ((WifiManager) ctx.getSystemService(Context.WIFI_SERVICE)).createMulticastLock("fling-ssdp");
+                lock.setReferenceCounted(false);
+                lock.acquire();
+                mine.run(Lan.udp(null), new InetSocketAddress("239.255.255.250", 1900), Ssdp.WAIT_MS);
+            } catch (Exception e) {
+                Diag.log("scan", "ssdp: " + e);
+            } finally {
+                if (lock != null) try { lock.release(); } catch (Exception ignored) {}
+            }
+        }, "ssdp").start();
+    }
+
+    synchronized void stopSearch() {
+        if (search != null) search.stop();
+        search = null;
+    }
+
+    /** A TV added by address: every system asks it at once, limitMs at most. Its own system comes
+     *  first (it renews what it knows), then the first that recognises it. Slow: off the main thread. */
+    boolean probe(String host, int limitMs) {
+        final TvLink had = of(host);
+        final List<TvLink> ask = new ArrayList<>(Arrays.asList(all));
+        if (had != null) { ask.remove(had); ask.add(0, had); }
+        final Runnable[] keep = new Runnable[ask.size()];
+        List<Callable<Boolean>> asks = new ArrayList<>();
+        for (int i = 0; i < keep.length; i++) {
+            final int k = i;
+            asks.add(() -> (keep[k] = ask.get(k).probe(host)) != null);
+        }
+        int who = TvFinder.first(limitMs, asks);
+        if (who >= 0) keep[who].run();
+        return who >= 0 || had != null;
     }
 
     void disconnect() { for (TvLink k : all) k.disconnect(); }

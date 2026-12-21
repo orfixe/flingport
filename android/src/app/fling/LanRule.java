@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 orfixe and the Fling port contributors
+// Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
+package app.fling;
+
+import java.util.List;
+
+/** Which addresses are reached over the phone's own Wi‑Fi or cable, past a VPN (Lan does it).
+ *  Plain Java: test/TvFinderCheck.java checks it. */
+final class LanRule {
+    private LanRule() {}
+
+    /** An address with its prefix length: a network of the phone, or a VPN's route. */
+    static final class Net {
+        final byte[] addr;
+        final int bits;
+        Net(byte[] addr, int bits) { this.addr = addr; this.bits = bits; }
+
+        boolean has(byte[] ip) {
+            if (ip.length != addr.length) return false;
+            for (int i = 0; i < bits; i++)
+                if (((addr[i / 8] ^ ip[i / 8]) >> (7 - i % 8) & 1) != 0) return false;
+            return true;
+        }
+    }
+
+    /** 100.64.0.0/10: Tailscale. */
+    static boolean tailnet(byte[] ip) { return ip.length == 4 && ip[0] == 100 && (ip[1] & 0xC0) == 64; }
+
+    /** 198.18.0.0/15: a proxy's made-up address, never a device at home. */
+    static boolean madeUp(byte[] ip) { return ip.length == 4 && (ip[0] & 0xFF) == 198 && (ip[1] & 0xFE) == 18; }
+
+    /** The prefix length of the home range this address is in (10/8, 172.16/12, 192.168/16); 0: none. */
+    private static int homeBits(byte[] ip) {
+        if (ip.length != 4) return 0;
+        int a = ip[0] & 0xFF, b = ip[1] & 0xFF;
+        return a == 10 ? 8 : a == 172 && b >= 16 && b < 32 ? 12 : a == 192 && b == 168 ? 16 : 0;
+    }
+
+    /** True when `ip` is in the phone's own network. Not when a VPN names that home network among
+     *  its routes: that is the way home from elsewhere (a Tailscale subnet router, WireGuard). A
+     *  VPN that takes everything names none. */
+    static boolean own(byte[] ip, List<Net> lan, List<Net> vpnRoutes) {
+        if (tailnet(ip)) return false;
+        for (Net r : vpnRoutes) {
+            int home = homeBits(r.addr);
+            if (home > 0 && r.bits >= home && r.has(ip)) return false;
+        }
+        for (Net n : lan) if (n.has(ip)) return true;
+        return false;
+    }
+}

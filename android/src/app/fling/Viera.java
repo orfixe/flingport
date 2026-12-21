@@ -23,7 +23,7 @@ final class Viera extends NetTv {
     @Override public String tag() { return "Panasonic Viera"; }
     @Override public String label() { return "Panasonic · Viera"; }
     @Override public int[] ports() { return new int[]{NetTvProto.VIERA_PORT}; }
-    @Override String[] searchTargets() { return new String[]{NetTvProto.VIERA_NRC}; }
+    @Override public String[] targets() { return new String[]{NetTvProto.VIERA_NRC}; }
 
     private static String at(String h, String path) { return "http://" + h + ":" + NetTvProto.VIERA_PORT + path; }
 

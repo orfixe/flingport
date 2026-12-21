@@ -543,6 +543,8 @@ final class L {
         e("Названия и иконки приложений ТВ.", "Names and icons of the TV's apps.");
         e("Янтарный", "Amber");
         e("Телефон не подключён к Wi‑Fi.", "The phone isn't connected to Wi‑Fi.");
+        e("VPN не пускает в домашнюю сеть. Разрешите в нём доступ к локальной сети.",
+                "The VPN blocks the home network. Allow local network access in it.");
         e("Телефон и ТВ в разных сетях Wi‑Fi.", "The phone and the TV are on different Wi‑Fi networks.");
         e("ТВ не отвечает: выключен или спит.", "The TV doesn't answer: off or asleep.");
         e("ТВ не отвечает через Tailscale.", "The TV doesn't answer over Tailscale.");
@@ -644,14 +646,10 @@ final class L {
         e("Tailscale выключен", "Tailscale is off");
         e("Tailscale не установлен", "Tailscale isn't installed");
         e("В сети", "Online");
-        e("Добавить по адресу", "Add by address");
         e("Wi‑Fi", "Wi‑Fi");
         e("Искать снова", "Search again");
         e("Ищу телевизоры…", "Looking for TVs…");
-        e("Нажмите, чтобы переключиться.", "Tap to switch.");
         e("Вернуть название ТВ", "Use the TV's own name");
-        e("Найдено: %d", "Found: %d");
-        e("Не в сети", "Offline");
         e("Открыть", "Open");
         e("ТВ включён и подключён к той же сети Wi‑Fi, что и телефон. Гостевая сеть не подходит.",
                 "The TV is on and on the same Wi‑Fi as the phone. A guest network won't do.");
@@ -659,11 +657,17 @@ final class L {
                 "The VPN on the phone is off.");
         e("Android TV и Google TV: Настройки → Система → Об устройстве → 7 раз «Сборка ОС Android TV». Затем Система → Для разработчиков → «Отладка по USB» или «Отладка по Wi‑Fi».",
                 "Android TV and Google TV: Settings → System → About → press “Android TV OS build” 7 times. Then System → Developer options → “USB debugging” or “Wireless debugging”.");
-        e("Ниже — что проверить.", "What to check is below.");
         e("Проверяю %s…", "Checking %s…");
         e("Сейчас выбран", "Selected");
+        e("Добавить телевизор", "Add a TV");
+        e("Назад к списку", "Back to the list");
+        e("IP-адрес ТВ", "The TV's IP address");
+        e("Найти", "Find");
+        e("не в сети", "offline");
+        e("Адрес и название", "Address and name");
         e("Телевизоры", "TVs");
         e("Телевизоры не найдены", "No TVs found");
+        e("ТВ из списка не отвечают: выключены или спят.", "The TVs in the list don't answer: off or asleep.");
         e("Убрать из списка", "Remove from the list");
         e("Установить", "Install");
         e("Устройство Android", "Android device");
@@ -898,14 +902,8 @@ final class L {
         e("ТВ закрыл соединение", "The TV closed the connection");
         e("Звук на ТВ остановлен: %s", "Sound on the TV stopped: %s");
         e("Звук телефона на «%s»", "Phone sound on “%s”");
-        e("Нажатие — выбрать, удержание — переименовать", "Tap to select, hold to rename");
-        e("До 10 секунд", "Up to 10 seconds");
         e("Android с отладкой", "Android with debugging");
-        e("вручную", "manual");
-        e("Для управления вне дома", "For control away from home");
-        e("Добавьте ТВ по адресу ниже", "Add the TV by its address below");
-        e("Только на этом телефоне.", "On this phone only.");
-        e("Не появился — введите адрес ТВ ниже.", "Still missing? Enter the TV's address below.");
+        e("Не появился — нажмите «+» и введите адрес ТВ.", "Still missing? Tap “+” and enter the TV's address.");
         e("Название недоступно", "Title unavailable");
         e("Для паузы и перемотки нажмите «Связать» ниже.", "Tap Pair below for pause and seek.");
         e("Для паузы нажмите «Связать» ниже.", "Tap Pair below to pause.");
