@@ -117,8 +117,8 @@ try {
     # checks it against this release's signed list)
     $app = @('Flingport.app.zip', 'Fling.app.zip') | ForEach-Object { Join-Path $MacDir $_ } |
       Where-Object { Test-Path $_ } | Select-Object -First 1
-    $inst = Get-ChildItem $MacDir -Filter "FlingPort-$Ver-mac.zip" | Select-Object -First 1
-    if (-not $app -or -not $inst) { throw "-MacDir needs Flingport.app.zip and FlingPort-$Ver-mac.zip" }
+    $inst = Get-ChildItem $MacDir -Filter "Flingport-$Ver-mac.zip" | Select-Object -First 1
+    if (-not $app -or -not $inst) { throw "-MacDir needs Flingport.app.zip and Flingport-$Ver-mac.zip" }
     Copy-Item $app (Join-Path $Rel 'Fling.app.zip') -Force
     Copy-Item $inst.FullName $Rel -Force
     Write-Host "    macOS: files from $MacDir" -ForegroundColor Cyan
@@ -141,7 +141,7 @@ try {
         Copy-Item $zip $Rel -Force
         # the Mac installer app (macos/build-installer.sh), from CI builds since 0.11.1
         # the one file a Mac user downloads (macos/build-installer.sh): the app is inside it
-        Get-ChildItem $tmp -Filter 'FlingPort-*-mac.zip' | ForEach-Object { Copy-Item $_.FullName $Rel -Force }
+        Get-ChildItem $tmp -Filter 'Flingport-*-mac.zip' | ForEach-Object { Copy-Item $_.FullName $Rel -Force }
         Write-Host "    macOS: CI build of $($r.headSha.Substring(0,7)) (run $($r.databaseId))" -ForegroundColor Cyan
         $macDone = $true
       }
@@ -179,7 +179,7 @@ try {
   Push-Location $Repo
   try { & $GitBash -o igncr linux/make-run.sh dist/release | Out-Host } finally { Pop-Location }
   if ($LASTEXITCODE -ne 0) { throw "linux/make-run.sh failed ($LASTEXITCODE)" }
-  # One name for each file: FlingPort-... Since 0.13.0 the copies under the old names (Fling-Setup,
+  # One name for each file: Flingport-... Since 0.13.0 the copies under the old names (Fling-Setup,
   # Fling.apk, Fling.app.zip) are gone: only the updaters of versions up to 0.8.9 looked for those.
   Move-Item (Join-Path $Rel "Fling-Setup-$Ver.exe") (Join-Path $Rel "Flingport-Setup-$Ver.exe")
   Move-Item (Join-Path $Rel 'Fling.apk') (Join-Path $Rel 'Flingport.apk')

@@ -3,7 +3,7 @@
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Builds "FlingPort Installer.app" (macos/installer/Installer.applescript + install.sh +
 # uninstall.sh + the app, macos/dist/Fling.app.zip from build.sh, as Flingport.app.zip) and zips
-# it: macos/dist/FlingPort-<version>-mac.zip, the one Mac file people download.
+# it: macos/dist/Flingport-<version>-mac.zip, the one Mac file people download.
 # The app inside is installed only if it is on its release's signed SHA256SUMS.txt (install.sh,
 # FLING_PORT_BUNDLED): the release must also carry that same zip as Flingport.app.zip.
 # An installer older than FlingPort already there updates from the latest release instead.
@@ -36,6 +36,6 @@ codesign --force --deep --sign - "$APP"
 codesign --verify --strict --verbose "$APP"
 
 mkdir -p "$OUT"
-rm -f "$OUT"/FlingPort-*-mac.zip "$OUT/Flingport-Installer-mac.zip"
-ditto -c -k --sequesterRsrc --keepParent "$APP" "$OUT/FlingPort-$VER-mac.zip"
-ls -l "$OUT/FlingPort-$VER-mac.zip"
+rm -f "$OUT"/Flingport-*-mac.zip "$OUT/Flingport-Installer-mac.zip"
+ditto -c -k --sequesterRsrc --keepParent "$APP" "$OUT/Flingport-$VER-mac.zip"
+ls -l "$OUT/Flingport-$VER-mac.zip"

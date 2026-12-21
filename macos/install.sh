@@ -22,7 +22,7 @@
 #   FLING_PORT_TAG=v0.5.9         a given release instead of the latest
 #   FLING_PORT_APP=…              install somewhere else than ~/Applications/Flingport.app
 #   FLING_PORT_FROM_DIR=…         take the release files from a folder instead of downloading
-#   FLING_PORT_BUNDLED=…/Flingport.app.zip   the app that came inside FlingPort-<v>-mac.zip:
+#   FLING_PORT_BUNDLED=…/Flingport.app.zip   the app that came inside Flingport-<v>-mac.zip:
 #                                 only the signed list of its release (FLING_PORT_TAG) is
 #                                 downloaded, and the zip must be on it
 #   FLING_PORT_UNVERIFIED=1       skip the signature check (your own / unofficial build).
@@ -95,7 +95,7 @@ if [ -n "${FLING_PORT_FROM_DIR:-}" ]; then
   [ -f "$TMP/Fling" ] && [ -f "$TMP/Info.plist" ] || [ -f "$TMP/Flingport.app.zip" ] || [ -f "$TMP/Fling.app.zip" ] \
     || { echo "$FLING_PORT_FROM_DIR has neither Fling + Info.plist nor Flingport.app.zip"; exit 1; }
 elif [ -n "${FLING_PORT_BUNDLED:-}" ]; then
-  # FlingPort-<v>-mac.zip: the app is in the installer, only its release's signed list comes
+  # Flingport-<v>-mac.zip: the app is in the installer, only its release's signed list comes
   # from the net (a few hundred bytes), so the zip is checked against the same list as a download
   [ "$TAG" != latest ] || { echo "FLING_PORT_BUNDLED needs FLING_PORT_TAG (the release it came from)"; exit 1; }
   [ -f "$FLING_PORT_BUNDLED" ] || { echo "No app in the installer: $FLING_PORT_BUNDLED"; exit 1; }
