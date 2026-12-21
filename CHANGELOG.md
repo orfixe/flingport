@@ -30,6 +30,13 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
+- Windows, Linux: Flingport no longer makes a TV it has never been allowed on ask "Allow debugging?" by itself.
+- Windows, Linux: volume. Keys are never repeated blind when the level can't be read, a number is never sent on another TV's scale, a held volume key lets go as soon as the goal changes, and "Even out" raises the box only once the TV is quieter.
+- Windows, Linux: an update already downloaded waits when automatic updates are switched off or the version is skipped; a download cut off carries on from where it stopped.
+- Android: a tap on a home-screen remote can't reach the TV twice, taps that waited too long are dropped, power also wakes a sleeping LG, Roku or Philips, pause and play take turns on LG and infrared TVs, and the remotes without a name say in a short message why a key didn't go.
+- Android: Settings use the full width again after turning the phone back; "Show the tips again" shows them.
+- Android: the update window opens only for a version the app found itself, not for what another app claims.
+- Android: a TV that lost its power is noticed after 16 seconds; an app action cut off halfway is no longer reported as done.
 - Windows, Linux: a TV that drops connections for a few seconds (restarting, waking up) no longer loses its pairing, and Flingport reconnects by itself. "The TV forgot this computer" now appears only after the TV has refused the key for over a minute.
 - Browser extension: "Cast from the beginning" starts at the beginning on Windows and Linux, also for a link with a time in it or a video left off halfway.
 - Browser extension: with the YouTube access on, a YouTube video inside an article goes to the TV as that video, from where it plays, not as the article.
