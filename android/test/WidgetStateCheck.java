@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 orfixe and the Fling port contributors
+package app.fling;
+
+/** JVM self-check of the home-screen remote's dot (WidgetState.java):
+ *    cd android && javac -d build/check src/app/fling/WidgetState.java test/WidgetStateCheck.java \
+ *      && java -ea -cp build/check app.fling.WidgetStateCheck */
+public final class WidgetStateCheck {
+    static {
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> System.out.println("CHECKS WidgetStateCheck " + WidgetStateCheck.checks + " " + WidgetStateCheck.failures)));
+    }
+
+    private static int failures, checks;
+
+    private static void check(String what, boolean ok) {
+        checks++;
+        if (!ok) { failures++; System.out.println("FAILED: " + what); }
+    }
+
+    public static void main(String[] a) {
+        final long t = 1_000_000_000L, min = 60_000L;
+        check("seen a minute ago: online", WidgetState.dot("tv", "tv", true, t, t + min) == WidgetState.ONLINE);
+        check("no answer a minute ago: offline", WidgetState.dot("tv", "tv", false, t, t + min) == WidgetState.OFFLINE);
+        check("an old answer says nothing", WidgetState.dot("tv", "tv", true, t, t + WidgetState.FRESH_MS + 1) == WidgetState.UNKNOWN);
+        check("an old miss says nothing either", WidgetState.dot("tv", "tv", false, t, t + 60 * min) == WidgetState.UNKNOWN);
+        check("another TV was seen: unknown", WidgetState.dot("tv", "other", true, t, t + min) == WidgetState.UNKNOWN);
+        check("never looked: unknown", WidgetState.dot("tv", null, false, 0, t) == WidgetState.UNKNOWN);
+        check("no TV chosen: unknown", WidgetState.dot(null, null, true, t, t) == WidgetState.UNKNOWN);
+        check("the clock went back: unknown", WidgetState.dot("tv", "tv", true, t, t - 1) == WidgetState.UNKNOWN);
+        check("the next look comes while the answer is still shown", WidgetState.AGAIN_MS < WidgetState.FRESH_MS);
+
+        check("the TV went away: tell", WidgetState.worthTelling("tv", false, "tv", true, t, t + 1000));
+        check("another TV: tell", WidgetState.worthTelling("b", true, "tv", true, t, t + 1000));
+        check("the same a second later: don't", !WidgetState.worthTelling("tv", true, "tv", true, t, t + 1000));
+        check("the same two minutes later: renew", WidgetState.worthTelling("tv", true, "tv", true, t, t + 2 * min));
+        check("no TV: nothing to tell", !WidgetState.worthTelling(null, true, "tv", true, t, t + 2 * min));
+
+        check("a key a second ago: the session is there", WidgetState.live("tv", "tv", 5000, 6000));
+        check("a key long ago: it is closed", !WidgetState.live("tv", "tv", 5000, 5000 + WidgetState.IDLE_MS));
+        check("another TV's session doesn't count", !WidgetState.live("tv", "b", 5000, 6000));
+        check("no key yet", !WidgetState.live("tv", null, 0, 6000));
+    }
+}

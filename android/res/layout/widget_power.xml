@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The smallest: is the TV there, power, pause -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_bg"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:padding="8dp">
+    <ImageView
+        android:id="@+id/w_dot"
+        android:layout_width="10dp"
+        android:layout_height="10dp"
+        android:layout_marginStart="8dp"
+        android:layout_marginEnd="4dp"
+        android:src="@drawable/widget_dot"
+        android:tint="@color/widget_unknown" />
+    <ImageButton
+        android:id="@+id/w_power"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:layout_margin="3dp"
+        android:background="@drawable/widget_power"
+        android:src="@drawable/ic_n_power"
+        android:tint="#FFFFFFFF"
+        android:scaleType="center" />
+    <ImageButton
+        android:id="@+id/w_play"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_weight="1"
+        android:layout_margin="3dp"
+        android:background="@drawable/widget_key"
+        android:src="@drawable/ic_live_playpause"
+        android:tint="@color/widget_fg"
+        android:scaleType="center" />
+</LinearLayout>

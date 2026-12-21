@@ -947,5 +947,7 @@ final class L {
         e("Внешний вид", "Appearance");
         e("Обновления", "Updates");
         e("Справка", "Help");
+        e("Не отвечает", "Not answering");
+        e("Неизвестно", "Unknown");
     }
 }

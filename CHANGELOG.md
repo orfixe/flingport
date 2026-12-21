@@ -11,7 +11,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ## [Unreleased]
 
 ### Added
-- Android: a remote for the home screen — a widget with the chosen TV's name, power, back, home, volume and pause, and the arrows with OK when it is made taller. A key goes over debugging when the TV already allowed the phone, else over the TV's own remote protocol (Samsung, LG and the others included).
+- Android: remotes for the home screen — four widgets to choose from: the remote (the TV's name, power, back, home, volume, pause; taller, the arrows too), one row, power with pause, and the arrows as a cross. Power is red. A dot shows whether the TV answered the last time it was looked for: green, red, or grey when that is older than 12 minutes. Nothing runs in the background for them: a key is one short connection that closes 8 seconds after the last key, and the dot is renewed by a key, by the app while it is open, and by an alarm that never wakes the phone and looks only with the screen on. Android TV, Samsung, LG and the others, and infrared TVs.
 
 ### Changed
 

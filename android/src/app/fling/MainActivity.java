@@ -565,6 +565,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                         Diag.log("tv", (m >= 0 ? "answers in " + m + " ms" : "doesn't answer") + (tn ? " (tailnet)" : ""));
                     reachable = m >= 0;
                     viaTailnet = tn;
+                    RemoteWidget.seen(MainActivity.this, h, m >= 0);          // the home-screen remote's dot: what the app sees anyway
                     pathMs = m;
                     if (m >= 0) {
                         probeMiss.clear();

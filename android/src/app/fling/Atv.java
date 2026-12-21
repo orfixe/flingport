@@ -684,6 +684,27 @@ final class Atv {
         command(host, true, () -> send(new Proto.W().msg(10, new Proto.W().varint(1, code).varint(2, 3)).out()));
     }
 
+    /** One press for a caller with no session to keep (the home-screen remote): done hears whether it
+     *  left for the TV, on the remote's thread. A TV with its own remote: sent on, done(true) at once. */
+    void keyThen(String host, int code, java.util.function.Consumer<Boolean> done) {
+        TvLink k = link(host);
+        if (k != null) { k.key(host, code); done.accept(true); return; }
+        final int n = tv;
+        io.execute(() -> {
+            boolean ok = false;
+            try {
+                connectNow(host, n);
+                send(new Proto.W().msg(10, new Proto.W().varint(1, code).varint(2, 3)).out());
+                ok = true;
+            } catch (Exception e) {
+                disconnectNow();
+                Diag.log("atv", "widget key to " + host + ": " + e);
+            } finally {
+                done.accept(ok);
+            }
+        });
+    }
+
     /** The key held down (true) or let go: the TV repeats it itself, as with its own remote. */
     void hold(String host, int code, boolean down) {
         command(host, down, () -> send(new Proto.W().msg(10, new Proto.W().varint(1, code).varint(2, down ? 1 : 2)).out()));

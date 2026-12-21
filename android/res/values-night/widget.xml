@@ -4,5 +4,5 @@
     <color name="widget_key">#33384C</color>
     <color name="widget_press">#33B6C4FF</color>
     <color name="widget_fg">#E4E2EA</color>
-    <color name="widget_dim">#8AE4E2EA</color>
+    <color name="widget_on">#3FB950</color>
 </resources>

@@ -159,7 +159,7 @@
 
         <receiver android:name=".SleepTimer" android:exported="false" />
 
-        <!-- the home-screen remote -->
+        <!-- the home-screen remotes: one entry in the launcher's list each (RemoteWidget) -->
         <receiver
             android:name=".RemoteWidget"
             android:exported="true"
@@ -168,6 +168,33 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_remote" />
+        </receiver>
+        <receiver
+            android:name=".RemoteWidget$Strip"
+            android:exported="true"
+            android:label="@string/widget_strip_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_strip" />
+        </receiver>
+        <receiver
+            android:name=".RemoteWidget$Small"
+            android:exported="true"
+            android:label="@string/widget_power_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_power" />
+        </receiver>
+        <receiver
+            android:name=".RemoteWidget$Pad"
+            android:exported="true"
+            android:label="@string/widget_pad_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_pad" />
         </receiver>
 
         <!-- the report for the developer (Diag.report): shared from cache/reports only -->
