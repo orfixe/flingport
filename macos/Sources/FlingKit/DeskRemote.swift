@@ -240,14 +240,17 @@ public struct DeskRemote: Equatable, Sendable {
     }
 
     /// Again and again, for as long as the timeline goes: a few seconds at the beginning, there and back.
-    /// Nothing changes while it rests, so that takes no entries; at most `slideMost` of them in all.
+    /// Nothing changes while it rests, so that takes no entries; at most `slideMost` of them in all: a
+    /// very long name rests longer instead of stopping for good.
     public static let slideRest = 6.0, slideMost = 150
-    private static func slideRound(_ steps: Int) -> Double { slideRest + Double(steps) * slideEvery }
+    private static func slideRound(_ steps: Int, _ whole: Double) -> Double {
+        max(slideRest + Double(steps) * slideEvery, whole / Double(max(1, slideMost / steps)))
+    }
     public static func slideTicks(_ steps: Int, for seconds: Double) -> [Double] {
         guard steps > 0 else { return [] }
-        let rounds = min(Int(seconds / slideRound(steps)), slideMost / steps)
-        return (0..<max(rounds, 1)).flatMap { r in
-            (0..<steps).map { Double(r) * slideRound(steps) + slideRest + Double($0) * slideEvery }
+        let round = slideRound(steps, seconds)
+        return (0..<max(1, Int(seconds / round))).flatMap { r in
+            (0..<steps).map { Double(r) * round + slideRest + Double($0) * slideEvery }
         }
     }
     /// The step at a moment of that timeline: 0 while it rests.
