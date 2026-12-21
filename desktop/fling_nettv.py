@@ -76,6 +76,7 @@ _DIGITS = {7 + i: str(i) for i in range(10)}
 
 URI_POINTER = "ssap://com.webos.service.networkinput/getPointerInputSocket"
 URI_OFF = "ssap://system/turnOff"
+URI_POWER = "ssap://com.webos.service.tvpower/power/getPowerState"
 URI_APPS = "ssap://com.webos.applicationManager/listLaunchPoints"
 URI_LAUNCH = "ssap://system.launcher/launch"
 URI_OPEN = "ssap://system.launcher/open"
@@ -136,6 +137,15 @@ def webos_request(id_: str, uri: str, payload: dict | None = None) -> str:
     if payload:
         m["payload"] = payload
     return json.dumps(m)
+
+
+def webos_is_on(payload: dict) -> bool:
+    """getPowerState's answer. A set in standby that keeps its network still takes connections, and
+    turnOff turns it on (aiowebostv's power_off guards against the same). "Request Power Off" and
+    the like: it is on its way there already."""
+    p = payload or {}
+    return p.get("state") not in (None, "", "Power Off", "Suspend", "Active Standby") \
+        and not re.search(r"power off|active standby|suspend", str(p.get("processing") or ""), re.I)
 
 
 def webos_button(name: str) -> str:
@@ -2042,7 +2052,7 @@ def make_remotes(conf: dict, save) -> dict:
 
         def key(self, code: int) -> bool:
             k = ROKU_KEYS.get(int(code))
-            return self._post("/keypress/" + k) if k else True
+            return self._post("/keypress/" + k, again=int(code) in (223, 224)) if k else True   # one way: safe twice
 
         def text(self, s: str) -> bool:
             tv = self.tv
@@ -2244,6 +2254,9 @@ def make_remotes(conf: dict, save) -> dict:
             elif typ == "response" and id_ == "reg" and p.get("pairingType") and self.state == "connecting":
                 self._set("waiting")                    # the TV asks on its screen
                 self._timer.start(60000)
+            elif id_ == "power":                        # off(): an older set has no such question
+                if typ == "error" or p.get("returnValue") is False or webos_is_on(p):
+                    self._request(URI_OFF)
             elif typ == "response" and id_ == "ptr":
                 self._open_pointer(p.get("socketPath"))
             elif typ == "response" and id_ == "apps":
@@ -2292,10 +2305,16 @@ def make_remotes(conf: dict, save) -> dict:
                     self._request(URI_POINTER, None, "ptr")
             return True
 
+        def off(self) -> bool:
+            """Off, never on: the set is asked first whether it is on."""
+            return self._request(URI_POWER, None, "power")
+
         def key(self, code: int) -> bool:
             code = int(code)
-            if code in (26, 223):
+            if code == 26:
                 return self._request(URI_OFF)
+            if code == 223:
+                return self.off()
             if code == 66:
                 return self._request(URI_ENTER)
             if code == 67:

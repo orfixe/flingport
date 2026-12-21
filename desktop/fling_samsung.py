@@ -1010,7 +1010,7 @@ class Hub(QObject):
         self._msg = None                 # the last status line Flingport showed for this TV
         self._pause_next = True          # play / pause is two keys on a Samsung: the next press pauses
         self._off_busy = False           # power_off is asking the TV whether it is on
-        self._off_when_ready = None      # (ip, until): turn it off as soon as its link is back
+        self._off_when_ready = None      # (ip, until): turn it off as soon as its link is back (Samsung, LG)
         self._held: list[tuple] = []     # (ip, "key" | "text", value, when): pressed while the link was down
 
     def _save(self):
@@ -1122,6 +1122,10 @@ class Hub(QObject):
     def _on_net(self, r, st):
         if r is not self._net():
             return
+        off, self._off_when_ready = (self._off_when_ready, None) if st in ("ready", "error", "denied") \
+            else (None, self._off_when_ready)
+        if st == "ready" and off and off[0] == self.device.get("ip") and time.monotonic() < off[1]:
+            self.power_off()                            # the sleep timer found the link down
         if st in ("denied", "error"):
             self._held = []                             # never sent: the line below says why
         if st == "ready":
@@ -1364,8 +1368,18 @@ class Hub(QObject):
         if not d or is_miracast(d):
             return False
         r = self._net()
+        if r is not None and d["kind"] == "webos" and r.state != "ready":
+            # its link dropped: the off went nowhere, without a word. Back up first, then off
+            if r.state in ("denied", "waiting") or not NT._webos_key(d, self.conf):
+                self._say(NT.status_text("webos", "waiting" if r.state == "waiting" else "denied"))    # not let in
+                return True
+            self._off_when_ready = (d["ip"], time.monotonic() + 20)
+            if r.state in ("off", "error"):
+                self._quiet = True                    # no answer: the TV is off already
+                r.connect_to(d)
+            return True
         if r is not None:
-            r.key(223)                                # LG, Roku: "off"; Philips asks its state first
+            r.key(223)                                # Roku: "off"; LG and Philips are asked first whether they are on
             return True
         if self._off_busy:
             return True                               # one question at a time: two keys would toggle it back
