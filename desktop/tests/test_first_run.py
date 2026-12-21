@@ -104,7 +104,8 @@ class Guide(M.PanelTest):
                 if key == "side":
                     self.assertEqual(c.spot.targets, [self.panel.corner.side])
                 c.act()
-            self.assertEqual(seen, [(f"Шаг {i} из 3", True, True) for i in (1, 2, 3)])
+            step = "Step {} of 3" if F.LANG == "en" else "Шаг {} из 3"
+            self.assertEqual(seen, [(step.format(i), True, True) for i in (1, 2, 3)])
             self.assertEqual(c.ended, "done")
             self.assertTrue(s.conf["first_run_done"])
 
