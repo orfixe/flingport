@@ -122,9 +122,9 @@ struct RemoteView: View {
                 .padding(.horizontal, 3)
             barLine
             Button { animate(.easeInOut(duration: 0.15)) { showKeyHelp.toggle() } } label: {
-                Image(systemName: showKeyHelp ? "questionmark.circle.fill" : "questionmark.circle").font(.system(size: 13))
+                Image(systemName: showKeyHelp ? "questionmark.circle.fill" : "questionmark.circle").font(.system(size: 13 * k))
                     .foregroundStyle(showKeyHelp ? Color.accentColor : .secondary)
-                    .frame(width: 34, height: 30).contentShape(Rectangle())
+                    .frame(width: 34 * k, height: 30 * k).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help(tr("How the keyboard controls the TV")).accessibilityLabel(tr("How the keyboard controls the TV"))
@@ -139,12 +139,15 @@ struct RemoteView: View {
             .help(tr(capture.enabled ? "The Mac's keys go to the TV while this panel is open. Click to turn this off"
                                      : "Off: the keys stay with the Mac. Click to control the TV from the keyboard"))
         }
-        .frame(height: 30)
+        .frame(height: 30 * k)
         .background(Color.primary.opacity(0.06), in: Capsule())
         .frame(maxWidth: .infinity)
     }
 
-    private var barLine: some View { Rectangle().fill(Color.primary.opacity(0.1)).frame(width: 1, height: 16) }
+    /// Port: the rows under the ring follow Settings → Panel → Key size, as the keys above them do.
+    private var k: CGFloat { CGFloat(layoutStore.layout.keyScale) }
+
+    private var barLine: some View { Rectangle().fill(Color.primary.opacity(0.1)).frame(width: 1, height: 16 * k) }
 
     /// The page with `keyboardRow` is on the panel: no second switch in the header.
     private var hasKeyboardRow: Bool { layoutStore.layout.shows("modes") && state.remoteShows("modes") }
@@ -168,7 +171,7 @@ struct RemoteView: View {
         } label: {
             label()
                 .foregroundStyle(on ? Color.accentColor : Color.secondary)
-                .frame(width: 40, height: 24)
+                .frame(width: 40, height: 24).scaleEffect(min(k, 1.15)).frame(width: 40 * min(k, 1.15), height: 24 * k)
                 .background(on ? Color.accentColor.opacity(0.18) : Color.clear, in: Capsule())
                 .contentShape(Rectangle())
         }
@@ -343,13 +346,13 @@ struct RemoteView: View {
                     }
                 } label: {
                     HStack(spacing: 6) {
-                        Image(systemName: "keyboard").font(.system(size: 13, weight: .medium))
+                        Image(systemName: "keyboard").font(.system(size: 13 * k, weight: .medium))
                         if !showTypeField {
-                            Text(tr("Type on the TV")).font(.system(size: 12, weight: .semibold))
+                            Text(tr("Type on the TV")).font(.system(size: 12 * k, weight: .semibold))
                                 .lineLimit(1).minimumScaleFactor(0.8)
                         }
                     }
-                    .frame(maxWidth: showTypeField ? 32 : .infinity, minHeight: 28, maxHeight: 28)
+                    .frame(maxWidth: showTypeField ? 32 * k : .infinity, minHeight: 28 * k, maxHeight: 28 * k)
                     .modifier(PillFace(hovering: typeHover, active: showTypeField, radius: 8))
                 }
                 .buttonStyle(KeyPressStyle())
@@ -401,9 +404,9 @@ struct RemoteView: View {
                     Task { await state.toggleVoiceSearch() }
                 } label: {
                     Image(systemName: state.tvVoiceActive ? "mic.fill" : "mic")
-                        .font(.system(size: 13))
+                        .font(.system(size: 13 * k))
                         .foregroundStyle(state.tvVoiceActive ? AnyShapeStyle(Color.red) : AnyShapeStyle(.foreground))
-                        .frame(width: 32, height: 28)
+                        .frame(width: 32 * k, height: 28 * k)
                         .modifier(PillFace(hovering: micHover, radius: 8))
                 }
                 .buttonStyle(KeyPressStyle())
