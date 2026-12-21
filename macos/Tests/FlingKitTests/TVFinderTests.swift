@@ -170,6 +170,40 @@ private final class Way: @unchecked Sendable {
         #expect(s.devices.isEmpty && s.selectedDevice == nil)
     }
 
+    /// The chosen TV removed by hand: no other takes its place, now or by the next search; the person chooses.
+    @Test func afterTheChosenTVIsForgottenNoOtherIsChosenByItself() async {
+        let w = Way()
+        let s = make(w)
+        s.devices = [bedroom, kitchen]
+        s.selectedDevice = bedroom
+        await s.forgetTV(ip: bedroom.ip)
+        #expect(s.devices == [kitchen] && s.selectedDevice == nil)
+        w.sees(kitchen); w.sees(bedroom); w.ends()
+        await s.findTVs()
+        #expect(s.selectedDevice == nil, "the search lists them and chooses none")
+        #expect(Set(s.devices) == [kitchen, bedroom])
+        await s.select(device: kitchen)
+        #expect(s.selectedDevice == kitchen && !s.choiceRemoved)
+    }
+
+    /// The same after a restart; a first start, with nothing ever chosen, still takes the first TV.
+    @Test func theRemovedChoiceIsRememberedOverARestart() throws {
+        let name = "fling.tests.\(UUID().uuidString)"
+        let d = try #require(UserDefaults(suiteName: name))
+        defer { d.removePersistentDomain(forName: name) }
+        let memory = DeviceMemory(defaults: d)
+        memory.save(selected: nil, known: [kitchen])
+        #expect(!memory.choiceRemoved)
+        #expect(DeviceMemory.merge(found: [kitchen], known: [], selected: nil).selected == kitchen, "a first start")
+        memory.save(selected: bedroom, known: [bedroom, kitchen])
+        memory.forget(ip: bedroom.ip)
+        #expect(memory.choiceRemoved && memory.load().selected == nil && memory.load().known == [kitchen])
+        #expect(DeviceMemory.merge(found: [kitchen], known: [kitchen], selected: nil, chooses: false).selected == nil)
+        #expect(DeviceMemory.merge(found: nil, known: [kitchen], selected: nil, chooses: false).selected == nil)
+        memory.save(selected: kitchen, known: [kitchen])
+        #expect(!memory.choiceRemoved)
+    }
+
     // MARK: why there is nothing
 
     @Test func thePhasesSayWhyNothingWasFound() async {

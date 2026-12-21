@@ -76,7 +76,7 @@ public extension AppState {
             DeviceMemory.merge(found: all.map(listed), known: devices, selected: old, alsoSeen: names,
                                mac: { TVMACBook.shared.mac(for: $0) },
                                castID: { ids[$0] ?? CastIDBook.shared.id(for: $0) }, stillThere: stillThere,
-                               listedBefore: Set(devices.map(\.ip)).subtracting(addedByFind))
+                               listedBefore: Set(devices.map(\.ip)).subtracting(addedByFind), chooses: !choiceRemoved)
         }
         var next = merged()
         // The router gave the chosen TV a new address: its pairing goes along (upstream PR #16).
@@ -95,7 +95,7 @@ public extension AppState {
         guard still else { saveDeviceMemory(); return }
         guard !devices.isEmpty else { return }
         // away from home (nothing found, nothing chosen) a saved TV — e.g. on the tailnet — is picked
-        let chosen = next.selected ?? (old == nil ? devices.first : nil)
+        let chosen = next.selected ?? (old == nil && !choiceRemoved ? devices.first : nil)
         let changed = old?.ip != chosen?.ip
         if changed { interactionGeneration += 1 }               // a status read under way is the old TV's
         if changed, old != nil { leaveTV() }

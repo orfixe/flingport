@@ -10,6 +10,7 @@ public struct DeviceMemory {
     private let defaults: UserDefaults
     private static let selectedKey = "port.selectedDevice"
     private static let knownKey = "port.knownDevices"
+    private static let removedKey = "port.choiceRemoved"
 
     public init(defaults: UserDefaults) { self.defaults = defaults }
 
@@ -33,15 +34,23 @@ public struct DeviceMemory {
         func st(_ d: DeviceInfo) -> Stored { Stored(ip: d.ip, name: d.name, model: d.model) }
         if let selected, let data = try? enc.encode(st(selected)) {
             defaults.set(data, forKey: Self.selectedKey)
+            defaults.removeObject(forKey: Self.removedKey)
         }
         if let data = try? enc.encode(known.map(st)) { defaults.set(data, forKey: Self.knownKey) }
     }
+
+    /// The chosen TV was removed by hand and none was chosen since: no other is chosen in its place,
+    /// now, by the next search or after a restart. The person chooses.
+    public var choiceRemoved: Bool { defaults.bool(forKey: Self.removedKey) }
 
     /// A TV removed by hand, also when it was the chosen one and none is chosen after it
     /// (`save` keeps the last choice then).
     public func forget(ip: String) {
         let now = load()
-        if now.selected?.ip == ip { defaults.removeObject(forKey: Self.selectedKey) }
+        if now.selected?.ip == ip {
+            defaults.removeObject(forKey: Self.selectedKey)
+            defaults.set(true, forKey: Self.removedKey)
+        }
         if now.known.contains(where: { $0.ip == ip }) { save(selected: nil, known: now.known.filter { $0.ip != ip }) }
     }
 
@@ -63,6 +72,8 @@ public struct DeviceMemory {
     ///   another one is not taken for it: two "Samsung TV"s are not told apart by name (PC 4e95b4d).
     /// - `castID`: the Cast id at an address (its mDNS record), the same way after the card: the
     ///   first of the two both addresses have decides (PC same_device).
+    /// - `chooses`: with no TV chosen the first one is (a first start); false after the chosen TV was
+    ///   removed by hand (`choiceRemoved`).
     /// - `listedBefore`: the addresses on the list before this search (it adds TVs to `known` as they
     ///   answer); nil: `known` is that list.
     /// - `stillThere`: the device at an address says the Cast id it said before this search: the same
@@ -71,12 +82,12 @@ public struct DeviceMemory {
                              alsoSeen: [DeviceInfo] = [], mac: (String) -> String? = { _ in nil },
                              castID: (String) -> String? = { _ in nil },
                              stillThere: (String) -> Bool = { _ in false },
-                             listedBefore: Set<String>? = nil)
+                             listedBefore: Set<String>? = nil, chooses: Bool = true)
         -> (devices: [DeviceInfo], selected: DeviceInfo?) {
         guard let found, !found.isEmpty else {
             var devices = known
             if let selected, !devices.contains(where: { $0.ip == selected.ip }) { devices.append(selected) }
-            return (devices, selected ?? devices.first)
+            return (devices, selected ?? (chooses ? devices.first : nil))
         }
         func card(_ ip: String) -> String? {
             mac(ip).map { $0.lowercased().replacingOccurrences(of: "-", with: ":") }.flatMap { $0.isEmpty ? nil : $0 }
@@ -112,7 +123,7 @@ public struct DeviceMemory {
             }
         }
         for tv in found where placed.insert(tv.ip).inserted { devices.append(tv) }
-        guard let sel = selected else { return (devices, devices.first) }
+        guard let sel = selected else { return (devices, chooses ? devices.first : nil) }
         let there = found.first { $0.ip == sel.ip }
         let sameName = (found + alsoSeen).contains { $0.ip == sel.ip && $0.name == sel.name }
         if there != nil, sameName || stillThere(sel.ip) { return (devices, devices.first { $0.ip == sel.ip }) }
