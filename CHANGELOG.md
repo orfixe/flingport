@@ -40,6 +40,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
+- Windows and Linux, the notice about another video on the TV: it comes only when the video has played for 8 seconds, at most once a minute, and not twice for the same video. Previews in YouTube's list and videos skipped at once stay silent. Windows: it is a small card with the whole cover instead of a square cut to an icon; a click opens the panel, a new card replaces the old one, and nothing shows over a full-screen program.
 - Windows and Linux, remote access: NetBird could not be chosen for the gateway (its addresses were taken for Tailscale's), and a ZeroTier card on Linux was taken for the home network.
 - Windows: text is easier on the eyes: letters no longer have red and blue edges, the smallest ones are a size larger, grey lines are brighter (Linux too).
 - Windows and Linux: a media player (DLNA) that is gone is said to be gone in about 4 s instead of 8.
