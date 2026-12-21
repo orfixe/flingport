@@ -54,10 +54,8 @@ PHRASES = [
     ("пульт Android TV", "Android TV remote"), ("разрешение Samsung", "Samsung permission"),
     ("разрешение LG", "LG permission"), ("ТВ больше не принимает этот ключ", "the TV no longer accepts this key"),
     ("Телевизоры", "TVs"),
-    ("Flingport узнаёт эти телевизоры и по новому адресу, повторно связывать их не нужно.",
-     "Flingport knows these TVs under a new address too; they don't need pairing again."),
-    ("Пока пусто: ключ появится, когда вы свяжете Flingport с телевизором.",
-     "Nothing yet: a key appears when you pair Flingport with a TV."),
+    ("Узнаются и по новому адресу", "Recognised at a new address too"),
+    ("Пусто. Свяжите ТВ — ключ появится.", "Empty. Pair a TV and its key appears."),
     ("Забыть…", "Forget…"), ("Телевизор без имени", "Unnamed TV"),
     ("Забыть этот телевизор?", "Forget this TV?"),
     ("Чтобы снова управлять им, нужно будет связать Flingport с ТВ заново.",
@@ -254,8 +252,8 @@ class KeysPage:
                 w.deleteLater()
         for rec in list(vault.tvs):
             self.list.addWidget(self._row(rec))
-        self.hint.setText("Flingport узнаёт эти телевизоры и по новому адресу, повторно связывать их не нужно."
-                          if vault.tvs else "Пока пусто: ключ появится, когда вы свяжете Flingport с телевизором.")
+        self.hint.setText("Узнаются и по новому адресу"
+                          if vault.tvs else "Пусто. Свяжите ТВ — ключ появится.")
         n = len(KV.ADB.prints()) if KV.ADB else 0
         old = bool(KV.ADB) and P.adb_available() and not KV.own_server_possible(F._ADB)
         self.adb_n.setText(F.tr("Сохранено ключей: ") + str(n))

@@ -26,9 +26,8 @@ F = None          # fling_app, set by run() / start_tour()
 # The welcome, before translation is installed: (Russian, English)
 UI = {
     "title": ("Добро пожаловать в Flingport", "Welcome to Flingport"),
-    "body": ("Видео и вкладки\u00a0— на телевизор, пульт ТВ\u00a0— на компьютере. Дальше\u00a0— "
-             "несколько коротких шагов.",
-             "Videos and tabs on the TV, the TV's remote on your computer. A few short steps follow."),
+    "body": ("Видео и вкладки\u00a0— на телевизор, пульт ТВ\u00a0— на компьютере.",
+             "Videos and tabs on the TV, the TV's remote on your computer."),
     "lang": ("Язык", "Language"),
     "start": ("Начать", "Get started"), "skip": ("Пропустить", "Skip"),
 }
@@ -36,17 +35,15 @@ UI = {
 # The guide over the panel: key → (title, text). Russian here, English through tr().
 STEPS = {
     "tv": ("Выберите телевизор",
-           "Flingport ищет телевизоры в этой сети. Выберите свой в списке — или добавьте по IP."),
+           "Выберите ТВ из списка или добавьте по IP."),
     "pair": ("Свяжите пульт",
-             "Один раз: ТВ покажет код из 6 знаков, наберите его в панели. Тогда заработают стрелки, "
-             "приложения и ввод текста."),
+             "ТВ покажет код из 6 знаков — наберите его в панели. Один раз."),
     "remote": ("Пульт — в главном окне",
                "Стрелки, громкость и приложения ТВ. Пока панель открыта, клавиатура тоже управляет ТВ."),
     "side": ("Трансляция и виджеты",
-             "Отправка вкладок и файлов, что играет на ТВ, и виджеты — во втором окне. Кнопка «Окно» "
-             "показывает и прячет его."),
+             "Вкладки, файлы и виджеты — во втором окне. Кнопка «Окно»."),
     "settings": ("Настройки",
-                 "Тема, язык, вид панели и клавиши. Рядом «?» — справка, там же можно пройти знакомство снова."),
+                 "Тема, язык, вид панели. «?» — справка."),
 }
 PIN_TEXT = "Наберите в панели код с экрана ТВ."
 ACTIONS = {"tv": "Выбрать ТВ", "pair": "Связать"}
@@ -55,22 +52,17 @@ TOUR = ("remote", "side", "settings")
 
 PHRASES = [
     ("Выберите телевизор", "Choose your TV"),
-    ("Flingport ищет телевизоры в этой сети. Выберите свой в списке — или добавьте по IP.",
-     "Flingport looks for TVs on this network. Pick yours from the list, or add one by IP."),
+    ("Выберите ТВ из списка или добавьте по IP.", "Pick your TV from the list or add it by IP."),
     ("Свяжите пульт", "Pair the remote"),
-    ("Один раз: ТВ покажет код из 6 знаков, наберите его в панели. Тогда заработают стрелки, "
-     "приложения и ввод текста.",
-     "Once: the TV shows a 6-character code, type it in the panel. Then the arrows, apps and typing work."),
+    ("ТВ покажет код из 6 знаков — наберите его в панели. Один раз.",
+     "The TV shows a 6-character code — type it in the panel. Once."),
     ("Пульт — в главном окне", "The remote is the main window"),
     ("Стрелки, громкость и приложения ТВ. Пока панель открыта, клавиатура тоже управляет ТВ.",
      "Arrows, volume and the TV's apps. While the panel is open, the keyboard drives the TV too."),
     ("Трансляция и виджеты", "Casting and widgets"),
-    ("Отправка вкладок и файлов, что играет на ТВ, и виджеты — во втором окне. Кнопка «Окно» "
-     "показывает и прячет его.",
-     "Casting tabs and files, what plays on the TV, and widgets are in the second window. "
-     "The “Side” button shows and hides it."),
-    ("Тема, язык, вид панели и клавиши. Рядом «?» — справка, там же можно пройти знакомство снова.",
-     "Theme, language, panel layout and keys. The “?” beside it is the guide, where you can take this tour again."),
+    ("Вкладки, файлы и виджеты — во втором окне. Кнопка «Окно».",
+     "Tabs, files and widgets are in the side window. The “Side” button."),
+    ("Тема, язык, вид панели. «?» — справка.", "Theme, language, layout. “?” is the guide."),
     ("Наберите в панели код с экрана ТВ.", "Type the code from the TV's screen in the panel."),
     ("Выбрать ТВ", "Choose TV"), ("Позже", "Later"), ("Далее", "Next"), ("Телевизор", "TV"), ("Пульт", "Remote"),
     ("Готово", "Done"), ("Пропустить", "Skip"), ("Пропустить знакомство", "Skip the tour"),

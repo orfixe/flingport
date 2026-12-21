@@ -58,9 +58,8 @@ PHRASES = [
     (PERMISSION_TEXT["keys"], "Press remote keys"), (PERMISSION_TEXT["volume"], "Change the volume"),
     (PERMISSION_TEXT["launch"], "Open links on the TV"), (PERMISSION_TEXT["climate"], "See the room temperature"),
     (PERMISSION_TEXT["climate.set"], "Change the temperature on the thermostat"),
-    ("Карточки во втором окне, рядом с пультом. Подходят модули MagicMirror²: zip-файл или папка. Flingport не связан с проектом MagicMirror².",
-     "Cards in the second window, beside the remote. MagicMirror² modules work here: a zip file or a folder. "
-     "Flingport is not affiliated with the MagicMirror² project."),
+    ("Модули MagicMirror² (zip или папка) во втором окне. Flingport с проектом не связан.",
+     "MagicMirror² modules (zip or folder) in the side window. Not affiliated with the project."),
     ("Виджетов пока нет.", "No widgets yet."), ("Найти модули…", "Find modules…"),
     ("Добавить zip…", "Add a zip…"), ("Добавить папку…", "Add a folder…"),
     ("Модуль в zip (*.zip)", "Module in a zip (*.zip)"), ("Папка модуля", "The module's folder"),
@@ -1220,8 +1219,7 @@ class WidgetsPage(QWidget):
         self.library = cards.library if cards is not None else W.Library()
         v = QVBoxLayout(self); v.setContentsMargins(*F.PAGE_MARGINS); v.setSpacing(F.PAGE_SPACING)
         v.addWidget(S.heading("Виджеты"))
-        v.addWidget(S.note("Карточки во втором окне, рядом с пультом. Подходят модули MagicMirror²: zip-файл или папка. "
-                           "Flingport не связан с проектом MagicMirror²."))
+        v.addWidget(S.note("Модули MagicMirror² (zip или папка) во втором окне. Flingport с проектом не связан."))
         v.addWidget(S.section("На панели"))
         box, self.mine = S.card(); v.addWidget(box)
         row = QHBoxLayout(); row.setSpacing(8)

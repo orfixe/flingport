@@ -58,21 +58,13 @@ PHRASES = [
     ("Оформление", "Appearance"), ("Основные", "General"), ("Пульт", "Remote"),
     ("Трансляция", "Casting"), ("О программе", "About"),
     ("Климат", "Climate"), ("Настроить климат…", "Set up climate…"),
-    ("Температура в комнате и термостат из Home Assistant для виджета.",
-     "The room temperature and the thermostat from Home Assistant, for the widget."),
+    ("Home Assistant → виджет «Климат»", "Home Assistant → Climate widget"),
     # Appearance
     ("Тема", "Theme"), ("Тёмные", "Dark"), ("Светлые", "Light"), ("Как в системе", "Match system"),
-    ("Светлая или тёмная — как в Windows, и меняется вместе с ней.",
-     "Light or dark to match Windows, and switches along with it."),
-    ("Светлая или тёмная — как в системе, и меняется вместе с ней.",
-     "Light or dark to match your system, and switches along with it."),
+    ("Меняется вместе с системой", "Follows the system"),
     ("Днём:", "Day:"), ("Ночью:", "Night:"),
     ("Цвет акцента", "Accent colour"),
-    ("Системный — цвет акцента Windows, меняется вместе с ним",
-     "System — the Windows accent colour, following its changes"),
-    ("Системный — цвет акцента системы, меняется вместе с ним",
-     "System — your system's accent colour, following its changes"),
-    ("Из темы — свой цвет у каждой темы", "From the theme — each theme has its own colour"),
+    ("Цвет акцента системы", "The system's accent"), ("Цвет темы", "Theme colour"),
     ("Из темы", "From the theme"),
     ("Синий", "Blue"), ("Фиолетовый", "Purple"), ("Розовый", "Pink"), ("Красный", "Red"),
     ("Оранжевый", "Orange"), ("Жёлтый", "Yellow"), ("Зелёный", "Green"), ("Бирюзовый", "Teal"),
@@ -81,30 +73,23 @@ PHRASES = [
     ("Чёрный фон в тёмной теме.", "Black background in dark themes."),
     ("Только в тёмной теме.", "Dark themes only."),
     ("Предпросмотр", "Preview"),
-    ("Наведите на тему, чтобы посмотреть, как будет выглядеть панель.",
-     "Hover over a theme to see how the panel will look."),
+    ("Наведите на тему для предпросмотра", "Hover a theme to preview"),
     ("Применить", "Apply"), ("Отменить", "Cancel"),
-    ("Чтобы применить изменения, Flingport перезапустится.",
-     "Flingport restarts to apply the changes; it takes a couple of seconds."),
-    ("Размер панели, кнопок, текста и всех окон Flingport.",
-     "The size of the panel, buttons, text and every Flingport window."),
+    ("Применится после перезапуска", "Applies after a restart"),
+    ("Все окна и текст", "All windows and text"),
     ("Масштаб", "Scale"),
     # the preview's sample content
     ("Лоу-фай для работы и учёбы", "Lo-fi beats to work and study to"),
     ("YouTube · Гостиная", "YouTube · Living room"),   # the TV name alone is not a phrase: real TV names stay as they are
     # General
     ("Язык", "Language"),
-    ("Flingport перезапустится на выбранном языке.", "Flingport restarts in the chosen language."),
-    ("Запускать при входе в систему", "Start at login"),
-    ("Flingport работает в области уведомлений, открывается по щелчку или Win+Shift+C.",
-     "Flingport runs in the notification area and opens with a click or Win+Shift+C."),
-    ("Flingport работает в трее, открывается по щелчку.", "Flingport runs in the tray and opens with a click."),
+    ("Нужен перезапуск", "Restarts Flingport"),
+    ("Значок в трее · Win+Shift+C", "Tray icon · Win+Shift+C"), ("Значок в трее", "Tray icon"),
     ("Компактная панель", "Compact panel"),
     ("Уведомлять о связи", "Notify about the connection"),
-    ("Когда выбранный ТВ перестаёт отвечать или снова выходит на связь.", "When the chosen TV stops answering or comes back."),
+    ("ТВ пропал или вернулся", "TV lost or back"),
     ("Отправка вкладок браузера", "Casting browser tabs"),
-    ("Кнопка «Отправить эту вкладку» и подсказка про расширение для Chrome и Edge.",
-     "The “Cast this tab” button and the hint about the Chrome and Edge extension."),
+    ("Кнопка в панели и подсказка про расширение", "Panel button and the extension hint"),
     ("Сборка ", "Build "), ("из исходников", "from source"), ("есть несохранённые изменения", "uncommitted changes"),
     ("Пройти знакомство снова", "Take the tour again"),
     ("Только то, что играет, громкость и выбор ТВ.", "Only what's playing, the volume and the TV switcher."),
@@ -121,35 +106,26 @@ PHRASES = [
     (" (вернул настройки сна)", " (put the sleep settings back)"),
     ("мало места", "low storage"), ("мало памяти", "low memory"), ("перегрев", "overheating"),
     ("слабый Wi‑Fi", "weak Wi‑Fi"), ("отладка выключена", "debugging off"),
-    ("Пока панель открыта, стрелки, Enter, Пробел, Backspace, Home и +/− уходят на ТВ. "
-     "Esc закрывает панель.",
-     "While the panel is open, the arrows, Enter, Space, Backspace, Home and +/− go to the TV. "
-     "Esc closes the panel."),
+    ("При открытой панели: стрелки, Enter, Пробел, Backspace, Home, +/−. Esc — закрыть",
+     "Panel open: arrows, Enter, Space, Backspace, Home, +/−. Esc closes"),
     ("ADB-консоль…", "ADB console…"),
     # Casting
     ("Отправить вкладку", "Cast the tab"),
-    ("Сочетание клавиш работает везде, даже когда панель закрыта.",
-     "The shortcut works anywhere, even when the panel is closed."),
-    (" Нажмите на него, чтобы сменить.", " Click it to change it."),
+    ("Работает и при закрытой панели.", "Works with the panel closed."),
+    (" Нажмите, чтобы сменить.", " Click to change it."),
     ("Нажмите сочетание…", "Press the keys…"), ("Нужен Win, Ctrl или Alt", "Needs Win, Ctrl or Alt"),
     (" занято другой программой, работает ", " is taken by another app; working: "),
     ("Не назначено", "Not set"),
     ("Все сочетания заняты другими программами.", "Every shortcut is taken by other apps."),
     ("Уведомлять о смене видео", "Notify when the video changes"),
-    ("Когда на ТВ начинается другое видео или трек, а панель закрыта.",
-     "When the TV moves on to another video or track while the panel is closed."),
-    ("Связь с расширением браузера", "Browser extension connection"),
-    ("Расширение сообщает Flingport, какая вкладка открыта, и добавляет кнопку Flingport на панель браузера. "
-     "Изменение вступит в силу после перезапуска Flingport.",
-     "The extension tells Flingport which tab is open and adds a Flingport button to the browser toolbar. "
-     "The change takes effect after Flingport restarts."),
+    ("Только при закрытой панели", "Only with the panel closed"),
+    ("Расширение браузера", "Browser extension"),
+    ("Видит открытую вкладку, добавляет кнопку в браузер. Нужен перезапуск.",
+     "Sees the open tab, adds a toolbar button. Needs a restart."),
     ("Установить расширение…", "Install the extension…"),
     # About
     ("Версия ", "Version "),
-    ("Отправляйте видео и вкладки браузера на Chromecast и Google TV и управляйте телевизором "
-     "с компьютера: пульт, громкость, приложения, экран ТВ вживую.",
-     "Cast videos and browser tabs to a Chromecast or Google TV and control the TV from your "
-     "computer: remote, volume, apps and the TV's screen, live."),
+    ("Видео и вкладки — на ТВ, пульт — на компьютере.", "Videos and tabs on the TV, its remote on your computer."),
     ("Авторы", "Authors"),
     ("© 2026 orfixe и участники порта Fling", "© 2026 orfixe and the Fling port contributors"),
     ("Оригинальный Fling для macOS создали {a} и {b}", "The original Fling for macOS was made by {a} and {b}"),
@@ -166,15 +142,11 @@ PHRASES = [
     ("Анимации", "Animations"), ("Всегда", "Always"), ("Выключены", "Off"),
     ("Анимации выключены переменной окружения FLING_NO_MOTION.",
      "Animations are switched off by the FLING_NO_MOTION environment variable."),
-    ("Всё меняется сразу, без движения.", "Everything changes at once, with no movement."),
-    ("Flingport анимирует всегда. Как открываются и сворачиваются сами окна, решает система.",
-     "Flingport always animates. How the windows themselves open and minimise is up to the system."),
+    ("Кроме открытия окон — оно как в системе", "Except window open/close, which follows the system"),
     ("Сейчас в системе анимации включены.", "Animations are on in the system now."),
-    ("Сейчас в системе анимации выключены, поэтому Flingport тоже не анимирует.",
-     "Animations are off in the system now, so Flingport does not animate either."),
+    ("В системе сейчас выключены", "Off in the system now"),
     ("Скопировать сведения", "Copy details"), ("Скопировано", "Copied"),
-    ("Версия Flingport, системы, Python и Qt — для сообщения о проблеме.",
-     "The Flingport, system, Python and Qt versions, for a problem report."),
+    ("Версии для отчёта о проблеме", "Versions for a bug report"),
 ]
 
 _registered = False
@@ -1112,8 +1084,7 @@ class SettingsWindow(QWidget):
         auto_row = QHBoxLayout(); auto_row.setSpacing(14)
         auto_row.addWidget(self._card("auto"), 0, Qt.AlignmentFlag.AlignTop)
         av = QVBoxLayout(); av.setSpacing(6); av.setContentsMargins(0, 2, 0, 0)
-        av.addWidget(note("Светлая или тёмная — как в Windows, и меняется вместе с ней." if sys.platform == "win32"
-                          else "Светлая или тёмная — как в системе, и меняется вместе с ней."))
+        av.addWidget(note("Меняется вместе с системой"))
         self.pick_dark = self._variant_button("theme_dark", TH.DARK_IDS)
         self.pick_light = self._variant_button("theme_light", TH.LIGHT_IDS)
         g = QGridLayout(); g.setHorizontalSpacing(8); g.setVerticalSpacing(5)
@@ -1143,9 +1114,7 @@ class SettingsWindow(QWidget):
         left.addWidget(section("Цвет акцента"))
         ar = QHBoxLayout(); ar.setSpacing(0); ar.setContentsMargins(0, 0, 0, 0)
         self.dots = {}
-        tips = {"auto": "Системный — цвет акцента Windows, меняется вместе с ним" if sys.platform == "win32"
-                        else "Системный — цвет акцента системы, меняется вместе с ним",
-                "theme": "Из темы — свой цвет у каждой темы"}
+        tips = {"auto": "Цвет акцента системы", "theme": "Цвет темы"}
         tips["custom"] = "Свой цвет"
         for key in ("auto", "theme", *TH.ACCENTS, "custom"):
             d = AccentDot(key, self._dot_color(key))
@@ -1185,7 +1154,7 @@ class SettingsWindow(QWidget):
                                      self.scales.index(self.pend["ui_scale"]), self._pick_scale, focus=True)
         sr.addWidget(self.scale_seg); sr.addStretch(1)
         sv.addLayout(sr)
-        sv.addWidget(note("Размер панели, кнопок, текста и всех окон Flingport."))
+        sv.addWidget(note("Все окна и текст"))
         left.addWidget(sw)
 
         left.addWidget(section("Анимации"))
@@ -1199,7 +1168,7 @@ class SettingsWindow(QWidget):
         right.addWidget(self.preview_title)
         self.preview = PreviewPanel()
         right.addWidget(self.preview, 0, Qt.AlignmentFlag.AlignHCenter)
-        hint = note("Наведите на тему, чтобы посмотреть, как будет выглядеть панель.", 10.5)
+        hint = note("Наведите на тему для предпросмотра", 10.5)
         hint.setFixedWidth(PreviewPanel.W - 12)
         hint.setContentsMargins(8, 0, 0, 0)
         right.addWidget(hint)
@@ -1213,7 +1182,7 @@ class SettingsWindow(QWidget):
         bar = QHBoxLayout(self.look_bar); bar.setSpacing(8)
         m = F.PAGE_MARGINS
         bar.setContentsMargins(m[0], 10, m[2], 10)
-        bar.addWidget(note("Чтобы применить изменения, Flingport перезапустится.", 11), 1)
+        bar.addWidget(note("Применится после перезапуска", 11), 1)
         self.b_cancel = button("Отмена", self._cancel)
         self.b_apply = button("Применить", self._apply, primary=True)
         F.add_confirm(bar, self.b_apply, self.b_cancel)
@@ -1244,16 +1213,17 @@ class SettingsWindow(QWidget):
         if F.MO.forced_off():
             s = "Анимации выключены переменной окружения FLING_NO_MOTION."
         elif m == "off":
-            s = "Всё меняется сразу, без движения."
+            s = ""                                         # nothing to add
         elif m == "on":
-            s = "Flingport анимирует всегда. Как открываются и сворачиваются сами окна, решает система."
+            s = "Кроме открытия окон — оно как в системе"
         elif F.MO.system():
             s = "Сейчас в системе анимации включены."
         else:
-            s = "Сейчас в системе анимации выключены, поэтому Flingport тоже не анимирует."
+            s = "В системе сейчас выключены"
         s = F.tr(s)
         if self.motion_note.text() != s:
             self.motion_note.setText(s)
+        self.motion_note.setVisible(bool(s))                # «Выключены»: nothing to say
 
     def _set_motion(self, i):
         m = F.MO.MODES[i]
@@ -1480,31 +1450,30 @@ class SettingsWindow(QWidget):
             row.addWidget(b)
         row.addStretch(1)
         lay.addLayout(row)
-        lay.addWidget(note("Flingport перезапустится на выбранном языке."))
+        lay.addWidget(note("Нужен перезапуск"))
         v.addWidget(box)
 
         box, lay = card()
         self.t_login = toggle_row(
-            "Запускать при входе в систему",
-            "Flingport работает в области уведомлений, открывается по щелчку или Win+Shift+C." if sys.platform == "win32"
-            else "Flingport работает в трее, открывается по щелчку.",
+            "Запускать при входе",
+            "Значок в трее · Win+Shift+C" if sys.platform == "win32" else "Значок в трее",
             F.login_enabled(), lambda on: on != F.login_enabled() and F.toggle_login())
         lay.addWidget(self.t_login)
         lay.addWidget(self._hr())
-        lay.addWidget(toggle_row("Уведомлять о связи", "Когда выбранный ТВ перестаёт отвечать или снова выходит на связь.",
+        lay.addWidget(toggle_row("Уведомлять о связи", "ТВ пропал или вернулся",
                                  bool(self.state.conf.get("notify_tv", True)), self._set_notify_tv))
         lay.addWidget(self._hr())
         lay.addWidget(toggle_row("Компактная панель", "Только то, что играет, громкость и выбор ТВ.",
                                  bool(self.state.conf.get("compact")), self._set_compact))
         lay.addWidget(self._hr())
         lay.addWidget(toggle_row("Отправка вкладок браузера",
-                                 "Кнопка «Отправить эту вкладку» и подсказка про расширение для Chrome и Edge.",
+                                 "Кнопка в панели и подсказка про расширение",
                                  not self.state.conf.get("hide_tabs"), self._set_tabs))
         v.addWidget(box)
 
         box, lay = card()
         lay.addWidget(F.label("Климат", 12.5, weight=QFont.Weight.DemiBold))
-        lay.addWidget(note("Температура в комнате и термостат из Home Assistant для виджета."))
+        lay.addWidget(note("Home Assistant → виджет «Климат»"))
         row = QHBoxLayout()
         row.addWidget(button("Настроить климат…", self._open_climate))
         row.addStretch(1)
@@ -1564,12 +1533,11 @@ class SettingsWindow(QWidget):
         box, lay = card()
         lay.addWidget(toggle_row(
             "Клавиатура как пульт",
-            "Пока панель открыта, стрелки, Enter, Пробел, Backspace, Home и +/− уходят на ТВ. "
-            "Esc закрывает панель.",
+            "При открытой панели: стрелки, Enter, Пробел, Backspace, Home, +/−. Esc — закрыть",
             self._kb_on(), self._set_kb))
         lay.addWidget(toggle_row(                     # fling_keepawake: the box stays on the network asleep
-            "Не терять связь со спящим ТВ",
-            "Приставку можно будет включать с компьютера или телефона. Во сне она потребляет чуть больше.",
+            "Включать ТВ по сети",
+            "Приставка не теряет сеть во сне; расход чуть выше",
             self.state.conf.get("tv_keep_net", True), self._set_keep_net))
         v.addWidget(box)
         # an Android TV box plugged into a TV: the TV's own volume (fling_tvaudio)
@@ -1625,16 +1593,13 @@ class SettingsWindow(QWidget):
                 text += " " + F.tr("По HDMI-CEC телевизоры Samsung громкость от приставки не принимают.")
             self.tva_note.setText(text)
         elif t:
-            self.tva_note.setText(F.tr("По сети: − / + и «без звука» уходят на телевизор «%s». Уровень он не сообщает, "
-                                       "поэтому ползунок — только у самой приставки.") % TA.clean_name(t.get("name", "")))
+            self.tva_note.setText(F.tr("По сети на «%s»: − / + и без звука. Ползунок — только у приставки.") % TA.clean_name(t.get("name", "")))
         elif mode == "cec":
-            self.tva_note.setText(F.tr("По HDMI-CEC: − / + уходят на приставку, а она передаёт их телевизору. Уровня громкости "
-                                       "по CEC не видно, поэтому ползунка нет."))
+            self.tva_note.setText(F.tr("HDMI-CEC: − / + через приставку, без ползунка"))
         elif pref == "cec":
             self.tva_note.setText(F.tr("HDMI-CEC на приставке не включился: нужен ADB («Подключение…»)."))
         else:
-            text = F.tr("Телевизор не найден: один раз подключите его в «Подключение…», чтобы управлять его "
-                        "громкостью по сети.")
+            text = F.tr("ТВ не найден — добавьте его в «Подключение…»")
             if tva.cec_offered():                            # not behind a Samsung alone: it ignores CEC volume
                 text += " " + F.tr("Если у телевизора нет управления по сети, выберите HDMI-CEC.")
             self.tva_note.setText(text)
@@ -1705,8 +1670,8 @@ class SettingsWindow(QWidget):
         row = QHBoxLayout(); row.setSpacing(10)
         col = QVBoxLayout(); col.setSpacing(2)
         col.addWidget(F.label("Отправить вкладку", 12.5, weight=QFont.Weight.DemiBold))
-        col.addWidget(note("Сочетание клавиш работает везде, даже когда панель закрыта."
-                           + (" Нажмите на него, чтобы сменить." if P.IS_WIN else "")))
+        col.addWidget(note("Работает и при закрытой панели."
+                           + (" Нажмите, чтобы сменить." if P.IS_WIN else "")))
         row.addLayout(col, 1)
         if P.IS_WIN:
             key = HotkeyButton(F.SHORTCUT_LABEL or "Не назначено")
@@ -1752,13 +1717,12 @@ class SettingsWindow(QWidget):
 
         box, lay = card()
         lay.addWidget(toggle_row("Уведомлять о смене видео",
-                                 "Когда на ТВ начинается другое видео или трек, а панель закрыта.",
+                                 "Только при закрытой панели",
                                  self.state.conf.get("notify_track", True),
                                  lambda on: (self._save(notify_track=bool(on)), self.state.changed.emit())))
         lay.addWidget(self._hr())
-        lay.addWidget(toggle_row("Связь с расширением браузера",
-                                 "Расширение сообщает Flingport, какая вкладка открыта, и добавляет кнопку Flingport на панель браузера. "
-                                 "Изменение вступит в силу после перезапуска Flingport.",
+        lay.addWidget(toggle_row("Расширение браузера",
+                                 "Видит открытую вкладку, добавляет кнопку в браузер. Нужен перезапуск.",
                                  self.state.conf.get("bridge", not P.PROFILE),
                                  lambda on: self._save(bridge=bool(on))))
         v.addWidget(box)
@@ -1805,8 +1769,7 @@ class SettingsWindow(QWidget):
         tour_row = QHBoxLayout(); tour_row.setContentsMargins(0, 6, 0, 0)
         tour_row.addWidget(tour); tour_row.addStretch(1)
         tv.addLayout(tour_row)
-        d = F.label("Отправляйте видео и вкладки браузера на Chromecast и Google TV и управляйте телевизором "
-                    "с компьютера: пульт, громкость, приложения, экран ТВ вживую.", 12.5, T.fg_a(0.85), wrap=True)
+        d = F.label("Видео и вкладки — на ТВ, пульт — на компьютере.", 12.5, T.fg_a(0.85), wrap=True)
         d.setContentsMargins(0, 4, 0, 0)
         tv.addWidget(d)
         top.addLayout(tv, 1)
@@ -1832,13 +1795,13 @@ class SettingsWindow(QWidget):
             lay.addLayout(br)
             lay.addWidget(self._hr())
             conf = self.state.conf
-            lay.addWidget(toggle_row("Проверять обновления автоматически",
-                                     "Раз в день Flingport смотрит, не вышла ли новая версия.",
+            lay.addWidget(toggle_row("Проверять обновления",
+                                     "Раз в день",
                                      conf.get("upd_check", True), lambda on: self._upd_set("upd_check", on)))
             if up.can_install():
                 lay.addWidget(self._hr())
-                lay.addWidget(toggle_row("Устанавливать обновления автоматически",
-                                         "Новая версия скачивается в фоне, проверяется подписью релиза и ставится, когда панель закрыта и экран ТВ не показывается. Затем Flingport перезапускается.",
+                lay.addWidget(toggle_row("Автообновление",
+                                         "В фоне, с проверкой подписи; ставится при закрытой панели",
                                          conf.get("upd_auto", True), lambda on: self._upd_set("upd_auto", on)))
             up.status.connect(self._upd_status)
             self._upd_status("found" if up.rel else ("ready" if up.ready else ""))
@@ -1880,7 +1843,7 @@ class SettingsWindow(QWidget):
 
         row = QHBoxLayout(); row.setSpacing(10)
         self.b_copy = button("Скопировать сведения", self._copy_info, icon_name="copy")
-        self.b_copy.setToolTip("Версия Flingport, системы, Python и Qt — для сообщения о проблеме.")
+        self.b_copy.setToolTip("Версии для отчёта о проблеме")
         row.addWidget(self.b_copy)
         row.addStretch(1)
         v.addLayout(row)
