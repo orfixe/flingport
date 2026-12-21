@@ -71,6 +71,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - macOS: a TV's Cast id is kept by its IPv4 address also when the Mac reached it over IPv6.
 - The release script refuses a commit whose tests have not passed on GitHub (`-SkipTests` releases anyway).
 - Tests: two tests of the first run and of dragging widgets passed only on a Russian system and failed on GitHub's English one.
+- macOS, Wi-Fi for guests: a network saved with a password that is not in the Mac's keychain is no longer shown as an open network with a code that joins nothing — the widget says the password isn't saved here. The kind of network (open, WEP, WPA) is the one macOS saved for it, not a guess from the password's length; an open network no longer asks for the Mac's password; a network that signs in with an account says a QR code can't do that.
+- macOS, Wi-Fi for guests: a password with letters that are not Latin, a quote or a backslash is read as it is (it came back as hex digits); "Cancelled" is said on a Mac in any language (it was told by the English word in the answer).
+- macOS, Wi-Fi for guests: the panel stays open while macOS asks for the Mac's password and takes the keys back after it, so the code shows where it was asked for (the panel closed, and a code not looked at within two minutes was lost).
+- macOS, remote access: a TV ticked for the gateway keeps its tick when the router gives it another address (it is known by its network card and its Cast id); the gateway led nowhere until the TV was ticked again.
 
 ## [0.13.4] - 2026-12-21
 

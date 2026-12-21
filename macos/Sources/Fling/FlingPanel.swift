@@ -34,6 +34,9 @@ final class FlingPanel: NSObject, NSWindowDelegate {
     private var shownAt = Date.distantPast
     private let side: SideWindow
     private var sideWatch: AnyCancellable?
+    /// Port: how many things asked the panel to stay while a window of macOS itself has the keys
+    /// (`hold`). Counted: two may overlap.
+    private var holds = 0
     /// The second window's content (PanelView with `side`).
     var sideContent: NSView? {
         didSet {
@@ -131,13 +134,29 @@ final class FlingPanel: NSObject, NSWindowDelegate {
         // another app came forward (the desktop, the Dock, ⌘Tab): closes, as a transient popover
         appSwitch = NotificationCenter.default.addObserver(forName: NSApplication.didResignActiveNotification,
                                                            object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.performClose(nil) }
+            MainActor.assumeIsolated { if self?.holds == 0 { self?.performClose(nil) } }
         }
         // a click in another app: the panel closes, as a transient popover
         outsideClicks = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
-            MainActor.assumeIsolated { self?.performClose(nil) }
+            MainActor.assumeIsolated { if self?.holds == 0 { self?.performClose(nil) } }
         }
         NotificationCenter.default.post(name: NSPopover.didShowNotification, object: self)
+    }
+
+    /// Port: macOS asks for the Mac's password in a window of its own (Wi-Fi for guests reads a
+    /// network's password): that window takes the keys and is clicked, which closed the panel —
+    /// and the widget's answer, the QR code, then came to a panel that was shut, or was lost when
+    /// the page was freed two minutes later. While held the panel stays open, under that window
+    /// (not above it, as a status-bar window would be); let go, it takes the keys back.
+    func hold(_ on: Bool) {
+        holds = max(0, holds + (on ? 1 : -1))
+        let level: NSWindow.Level = holds > 0 ? .normal : .statusBar
+        window.level = level
+        side.level = level
+        guard holds == 0, isShown else { return }
+        shownAt = Date()                               // coming forward again: see windowDidResignKey
+        NSApp.activate(ignoringOtherApps: true)
+        window.makeKeyAndOrderFront(nil)
     }
 
     func performClose(_ sender: Any?) {
@@ -194,9 +213,9 @@ final class FlingPanel: NSObject, NSWindowDelegate {
 
     /// Another Flingport window took the keys (Settings, a dialog): the panel goes, as a popover.
     func windowDidResignKey(_ notification: Notification) {
-        guard isShown else { return }
+        guard isShown, holds == 0 else { return }
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.isShown, !self.window.isKeyWindow,
+            guard let self, self.isShown, self.holds == 0, !self.window.isKeyWindow,
                   !(NSApp.keyWindow is PanelChildWindow) else { return }
             if Date().timeIntervalSince(self.shownAt) < 0.6, NSApp.keyWindow == nil {
                 self.window.makeKeyAndOrderFront(nil)          // still coming forward: take the keys back

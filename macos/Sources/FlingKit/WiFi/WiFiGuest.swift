@@ -5,7 +5,10 @@
 // The list of saved networks comes from `networksetup` (no password asked); a network's password
 // from the System keychain through `security`, which makes macOS ask for an administrator's
 // password each time. Only Flingport's own bundled widget gets it (WidgetBridge.ownWiFiModule).
+// What kind a network is (open, WEP, WPA, with an account) comes from the Mac's own saved profile
+// of it (CoreWLAN), so a network whose password is not in the keychain is not taken for an open one.
 import CoreImage
+import CoreWLAN
 import Foundation
 
 /// The kind of network, as a Wi-Fi QR code names it ("T:" field).
@@ -67,8 +70,54 @@ public enum WiFiQR {
     }
 }
 
+/// What the Mac saved about a network besides its password.
+public enum WiFiSavedKind: Sendable, Equatable {
+    case open, wep, personal
+    /// Signs in with an account or a certificate (802.1X): a QR code can't carry that.
+    case enterprise
+
+    /// The saved profiles of this Mac's Wi-Fi, by network name. Needs no permission and asks nothing.
+    public static let ofThisMac: @Sendable (String) -> WiFiSavedKind? = { ssid in
+        let profiles = CWWiFiClient.shared().interface()?.configuration()?.networkProfiles.array as? [CWNetworkProfile]
+        guard let p = profiles?.first(where: { $0.ssid == ssid }) else { return nil }
+        switch p.security {
+        case .none: return .open
+        case .WEP: return .wep
+        case .wpaPersonal, .wpaPersonalMixed, .wpa2Personal, .personal, .wpa3Personal, .wpa3Transition: return .personal
+        case .dynamicWEP, .wpaEnterprise, .wpaEnterpriseMixed, .wpa2Enterprise, .enterprise, .wpa3Enterprise: return .enterprise
+        default: return nil                 // unknown, or one macOS adds later: worked out from the password
+        }
+    }
+}
+
 /// What `networksetup` and `security` print.
 public enum WiFiSaved {
+    /// What `security find-generic-password -g` writes to standard error → the password.
+    /// `password: "text"` when it is plain; `password: 0x70C3A4  "p\303\244"` when a byte of it is not
+    /// plain ASCII (or is a quote or a backslash): then the bytes are read from the hex, as UTF-8.
+    /// (`-w` prints such a password as bare hex digits, which can't be told from a password made
+    /// of hex digits.) Nil: no such line.
+    public static func password(_ printed: String) -> String? {
+        let mark = "password: "
+        guard let line = printed.split(separator: "\n", omittingEmptySubsequences: true).first(where: { $0.hasPrefix(mark) }) else { return nil }
+        let rest = line.dropFirst(mark.count)
+        if rest.hasPrefix("0x") {
+            let hex = rest.dropFirst(2).prefix { $0.isHexDigit }
+            guard hex.count % 2 == 0 else { return nil }
+            var bytes: [UInt8] = []
+            var i = hex.startIndex
+            while i < hex.endIndex {
+                let j = hex.index(i, offsetBy: 2)
+                guard let b = UInt8(hex[i..<j], radix: 16) else { return nil }
+                bytes.append(b)
+                i = j
+            }
+            return String(bytes: bytes, encoding: .utf8)
+        }
+        if rest.count >= 2, rest.hasPrefix("\""), rest.hasSuffix("\"") { return String(rest.dropFirst().dropLast()) }
+        return rest.isEmpty ? "" : nil
+    }
+
     /// `networksetup -listallhardwareports` → the Wi-Fi port's device ("en0").
     public static func device(_ ports: String) -> String? {
         var wifi = false
@@ -99,8 +148,16 @@ public final class WiFiGuestProvider: WidgetProvider {
     /// Runs a tool: (path, arguments) → (exit status, standard output, standard error).
     public typealias Run = @Sendable (String, [String]) async -> (Int32, String, String)
     private let run: Run
+    private let kind: @Sendable (String) -> WiFiSavedKind?
+    /// macOS is about to ask for the Mac's password (true) and has been answered (false): its
+    /// window belongs to another program, and the panel must not close for it (WidgetGlue).
+    public var asking: (@Sendable (Bool) -> Void)?
 
-    public init(run: @escaping Run = WiFiGuestProvider.process) { self.run = run }
+    public init(run: @escaping Run = WiFiGuestProvider.process,
+                kind: @escaping @Sendable (String) -> WiFiSavedKind? = WiFiSavedKind.ofThisMac) {
+        self.run = run
+        self.kind = kind
+    }
 
     public func widgetsActive(_ active: Bool) {}
 
@@ -130,19 +187,42 @@ public final class WiFiGuestProvider: WidgetProvider {
     func card(ssid: String, hidden: Bool) async throws -> [String: Any] {
         // only a network this Mac has saved: no reading of other keychain items by name
         guard try await networks().contains(ssid) else { throw WidgetError(WidgetBridge.Refusal.args) }
-        let (status, out, err) = await run("/usr/bin/security",
-                                           ["find-generic-password", "-D", "AirPort network password", "-a", ssid, "-w",
-                                            "/Library/Keychains/System.keychain"])
+        let saved = kind(ssid)
+        if saved == .enterprise { throw WidgetError("enterprise") }
         var password: String?
-        switch status {
-        case 0:
-            password = out.hasSuffix("\n") ? String(out.dropLast()) : out
-        case 44:                                        // errSecItemNotFound: nothing saved
-            password = nil
-        default:
-            throw WidgetError(err.lowercased().contains("cancel") ? "cancelled" : "failed")
+        if saved != .open {                             // an open network has nothing to ask for
+            asking?(true)
+            // -g, not -w: see WiFiSaved.password. The password comes on standard error.
+            let (status, _, err) = await run("/usr/bin/security",
+                                             ["find-generic-password", "-D", "AirPort network password", "-a", ssid, "-g",
+                                              "/Library/Keychains/System.keychain"])
+            asking?(false)
+            switch status {
+            case 0:
+                guard let p = WiFiSaved.password(err) else { throw WidgetError("failed") }
+                password = p
+            case 44:                                    // errSecItemNotFound: nothing saved
+                password = nil
+            case 128:                                   // errSecUserCanceled; its text is in the Mac's language
+                throw WidgetError("cancelled")
+            default:
+                throw WidgetError(err.lowercased().contains("cancel") ? "cancelled" : "failed")
+            }
         }
-        guard let security = WiFiSecurity.of(password: password) else { throw WidgetError("unknownKind") }
+        let security: WiFiSecurity
+        switch saved {
+        case .open?:
+            security = .open
+        case .wep?, .personal?:
+            // saved as a network with a password, and the password is not in this keychain (it was
+            // removed, or never came with the profile): not an open network — a code saying so
+            // would not join it
+            guard let p = password, !p.isEmpty else { throw WidgetError("noPassword") }
+            security = saved == .wep ? .wep : .wpa
+        default:                                        // no profile of it: from the password itself
+            guard let s = WiFiSecurity.of(password: password) else { throw WidgetError("unknownKind") }
+            security = s
+        }
         let text = WiFiQR.text(ssid: ssid, password: password, security: security, hidden: hidden)
         return ["ssid": ssid, "security": security.rawValue, "hidden": hidden,
                 "password": password ?? NSNull(), "qr": WiFiQR.png(text) ?? NSNull()]
