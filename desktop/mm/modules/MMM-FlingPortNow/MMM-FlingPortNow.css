@@ -1,0 +1,40 @@
+/* SPDX-License-Identifier: MIT */
+.MMM-FlingPortNow .fpn-card {
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--color-text);
+}
+
+.MMM-FlingPortNow [hidden] { display: none !important }
+
+.fpn-tv {
+  font-size: 12px;
+  color: var(--color-text-dimmed);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fpn-app, .fpn-title {
+  color: var(--color-text-bright);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.fpn-title { font-size: 15px; font-weight: 500 }
+
+.fpn-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 14px;
+  margin-top: 4px;
+  color: var(--color-text-dimmed);
+  font-variant-numeric: tabular-nums;
+}
+
+.fpn-note {
+  margin-top: 6px;
+  color: var(--color-text-dimmed);
+}

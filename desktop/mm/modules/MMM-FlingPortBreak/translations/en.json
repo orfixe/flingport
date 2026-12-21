@@ -1,0 +1,12 @@
+{
+  "DURATION": "Break length",
+  "MINUTES": "{value} minutes",
+  "CUSTOM": "Custom",
+  "CUSTOM_ASK": "Minutes (1–180):",
+  "START": "Start",
+  "CONTINUE": "Continue",
+  "PAUSE": "Pause",
+  "RESET": "Reset",
+  "FINISH": "Finish",
+  "DONE": "Break is over."
+}

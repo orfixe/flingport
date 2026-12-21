@@ -1,0 +1,16 @@
+{
+  "name": "mmm-flingportnow",
+  "version": "1.0.0",
+  "description": "Now on TV: real status, app, title, pause and volume. Needs FlingPort.",
+  "license": "MIT",
+  "author": "orfixe",
+  "private": true,
+  "main": "MMM-FlingPortNow.js",
+  "scripts": {
+    "test": "node --test test/model.test.mjs"
+  },
+  "flingport": {
+    "permissions": ["state"],
+    "hosts": []
+  }
+}

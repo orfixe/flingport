@@ -1,0 +1,14 @@
+{
+  "ONLY": "This mini app works in FlingPort.",
+  "NO_TV": "No TV selected.",
+  "NO_DATA": "No data",
+  "AWAY": "The TV is off or away.",
+  "TV": "TV",
+  "APP": "App",
+  "TITLE": "Title",
+  "PLAYING": "Playing",
+  "PAUSED": "Paused",
+  "PLAY_UNKNOWN": "Play state unknown",
+  "VOLUME": "Volume {value}",
+  "VOL_UNKNOWN": "Volume unknown"
+}
