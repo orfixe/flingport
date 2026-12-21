@@ -170,7 +170,7 @@ public enum TVFindText {
     public static let searching = "Looking for devices…"
     public static let empty = "No devices found"
     /// The same with known TVs on the list.
-    public static let nobodyAnswered = "No device answered just now"
+    public static let nobodyAnswered = "Nobody answered"
     public static let noNetwork = "This Mac isn't connected to a network."
     public static let noPermission = "macOS doesn't let Flingport onto the local network. Allow it in System Settings → Privacy & Security → Local Network."
     public static let vpnBlocks = "The VPN on this Mac keeps Flingport out of your home network. Turn it off, or allow local network access in its settings."
