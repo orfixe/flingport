@@ -223,43 +223,6 @@ public struct DeskRemote: Equatable, Sendable {
         return [asked] + Set(out.dropFirst().map { $0 + 0.05 }.filter { $0 > asked }).sorted()
     }
 
-    // MARK: - a name too long for its place
-
-    /// A widget moves only between the entries of its timeline: one each `slideEvery` seconds, a glide
-    /// of up to `slideBy` points between two. The start and the end stand still for one entry.
-    public static let slideEvery = 2.0, slideBy = 56.0
-    /// Entries of one way there and back.
-    public static func slideSteps(_ over: Double) -> Int { over <= 0 ? 0 : 2 * Int((over / slideBy).rounded(.up)) + 2 }
-    /// How far to the left the text is at `step`; after the last one it is back at its beginning.
-    public static func slide(_ over: Double, step: Int) -> Double {
-        let n = slideSteps(over)
-        guard step > 0, step < n else { return 0 }
-        let there = (n - 2) / 2
-        // 0 … there: to the end; there + 1: stands; then back
-        return step <= there ? min(over, Double(step) * slideBy) : min(over, Double(n - 1 - step) * slideBy)
-    }
-
-    /// Again and again, for as long as the timeline goes: a few seconds at the beginning, there and back.
-    /// Nothing changes while it rests, so that takes no entries; at most `slideMost` of them in all: a
-    /// very long name rests longer instead of stopping for good.
-    public static let slideRest = 6.0, slideMost = 150
-    private static func slideRound(_ steps: Int, _ whole: Double) -> Double {
-        max(slideRest + Double(steps) * slideEvery, whole / Double(max(1, slideMost / steps)))
-    }
-    public static func slideTicks(_ steps: Int, for seconds: Double) -> [Double] {
-        guard steps > 0 else { return [] }
-        let round = slideRound(steps, seconds)
-        return (0..<max(1, Int(seconds / round))).flatMap { r in
-            (0..<steps).map { Double(r) * round + slideRest + Double($0) * slideEvery }
-        }
-    }
-    /// The step at a moment of that timeline: 0 while it rests.
-    public static func slideStep(_ steps: Int, at seconds: Double, for whole: Double) -> Int {
-        let ticks = slideTicks(steps, for: whole)
-        guard let i = ticks.lastIndex(where: { $0 <= seconds + 0.01 }) else { return 0 }
-        return (i % steps + 1) % steps
-    }
-
     // MARK: - the time
 
     /// Worth showing: something is on, and the TV said where it is.
