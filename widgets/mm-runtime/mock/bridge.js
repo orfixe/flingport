@@ -1,6 +1,6 @@
 "use strict";
 /*
- * A stand-in for Flingport's native side, for a browser. serve.py puts it into the runtime page.
+ * A stand-in for FlingPort's native side, for a browser. serve.py puts it into the runtime page.
  * URL parameters: module, config (JSON), dark=0|1, lang=ru|en, motion=0|1, height, title, perms (comma list).
  * Not part of the app: the platforms inject their own __flingportCall.
  */
