@@ -10,7 +10,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
-## [0.13.5] - 2026-12-21
+## [0.13.5] - 2026-12-22
 
 ### Added
 - Android, Settings → Appearance → Player card: the card in the notification shade is yours. Its colour (as the cover, one of the accents, the wallpaper's or any hue) and the four buttons around pause: the player's own, any TV key or a TV app, each with a name and an icon.
@@ -25,6 +25,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Changed
 
+- Windows and Linux, the compact view ("Menu" → "Compact view"): a small player. The cover with the title, one row of keys with pause in the middle, the volume, and a line with the TV, LIVE, the menu and the way back to the full view. With no TV chosen or paired it says what to do.
 - Windows, LIVE: the panel's own remote stands beside the picture — the arrows, back, home, pause, volume, each with its name. Clicking the picture presses there, the right button is Back, the wheel scrolls; one line under the picture says so. The mouse and keyboard modes are gone; sound, window size, the cursor on the TV, quality and power are on one page, "Screen and sound". A large window no longer runs off a small or zoomed screen.
 - Windows and Linux: a switch under the arrows, "Control from the keyboard", as on the Mac, instead of a strip with modes at the top of the panel. On, the arrow keys and W A S D move the TV (Enter or E is OK, Backspace or Q is Back). LIVE on Windows has the same switch: off, the keyboard types on the TV; a text field open on the TV gets the letters by itself.
 - Windows and Linux, the panel: fewer buttons. Settings, the app catalog, the compact view, the guide, pinning the remote and the Android TV keys are under "Menu"; scenes, the sleep timer and dimming are under "⋯" beside "Power". The connection icons at the foot show only when something needs a look. Rows, switches and the volume bar are larger, and the cards take the theme's own tint.

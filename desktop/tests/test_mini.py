@@ -116,6 +116,13 @@ class Mini(M.PanelTest):
         k = self.show(playing=True, queue=True, ready=False).keys
         self.assertEqual(self.seen(k.stop, k.prev, k.next, k.back, k.power), [True, True, True, False, False])
 
+    def test_the_files_row_goes_with_the_full_view(self):
+        p = self.panel
+        for compact in (False, True, False, True):
+            self.st.conf["compact"] = compact
+            p.sync()                                                        # at once, with no signal of the state
+            self.assertEqual(p.i_open.isHidden(), compact)
+
     def test_the_menu_has_what_works_only(self):
         send, again = F.tr("Отправить эту вкладку"), F.tr("Обновить, что играет")
         self.assertFalse({send, again} & set(self.menu()))                  # nothing plays: the key is on the card
