@@ -23,7 +23,7 @@ import subprocess
 import threading
 import time
 
-from PyQt6.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, QSize, Qt, QTimer
+from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, QSize, Qt, QTimer
 from PyQt6.QtGui import QAction, QColor, QCursor, QFont, QFontMetrics, QGuiApplication, QIcon, QPainter, QPainterPath, QPalette, QPen, QPixmap
 from PyQt6.QtWidgets import (QApplication, QCheckBox, QGridLayout, QHBoxLayout, QInputDialog, QLabel,
                              QListWidget, QMenu, QPushButton, QSizePolicy, QStackedWidget, QStyle,
@@ -122,10 +122,7 @@ EN = [
     ("Все приложения с ТВ уже на плитках", "Every app on the TV has a tile already"),
     # more menu, power, sleep timer
     ("Ещё: сцены, таймер сна, затемнение, включение", "More: scenes, sleep timer, dimming, power"),
-    ("Включить", "Turn on"), ("Выключить", "Turn off"), ("Включить ТВ", "Turn on the TV"), ("Выключить ТВ", "Turn off the TV"),
-    ("Выключить ТВ через", "Turn off the TV in"), ("Темнее картинка, не подсветка", "Darkens the picture, not the backlight"),
-    ("Клавиатура компьютера", "Computer keyboard"),
-    ("Несколько действий одной кнопкой", "Several actions, one button"),
+    ("Включить", "Turn on"), ("Выключить", "Turn off"),
     ("Таймер сна", "Sleep timer"), ("Отменить таймер", "Cancel the timer"),
     ("Затемнение", "Dimming"), ("Выкл.", "Off"),
     ("Затемняет картинку чёрным слоем поверх неё. Подсветку ТВ это не меняет.",
@@ -134,7 +131,7 @@ EN = [
      "Dimming works through Fling Agent on the TV — ADB is needed."),
     ("ТВ не разрешил Fling Agent рисовать поверх приложений.",
      "The TV didn't let Fling Agent draw over other apps."),
-    ("Таймер сна: ТВ выключится через ", "Sleep timer: the TV turns off in "), ("Выключится через ", "Turns off in "),
+    ("Таймер сна: ТВ выключится через ", "Sleep timer: the TV turns off in "),
     ("Через минуту ТВ выключится по таймеру сна.", "The sleep timer turns the TV off in a minute."),
     ("Таймер сна: выключаю ТВ.", "Sleep timer: turning the TV off."),
     ("Таймер сна отменён: выбран другой ТВ.", "Sleep timer cancelled: another TV was selected."),
@@ -149,7 +146,7 @@ EN = [
      "Пробел — пауза; End — без звука. Работает, даже когда панель закрыта.",
      "Ctrl+Alt+Shift with the arrows, Enter, Backspace or Home control the TV; Page Up / Page Down set the volume; "
      "Space pauses; End mutes. Works even with the panel closed."),
-    ("Медиаклавиши управляют ТВ", "Media keys control the TV"),
+    ("Медиаклавиши клавиатуры управляют ТВ", "Keyboard media keys control the TV"),
     ("Клавиши «Играть/Пауза», «Следующий», «Предыдущий» и «Стоп» на клавиатуре управляют ТВ, "
      "а не плеерами на компьютере.",
      "The keyboard's Play/Pause, Next, Previous and Stop keys control the TV instead of players on the computer."),
@@ -169,13 +166,13 @@ EN = [
     ("» запущена.", "” started."),
     ("ТВ не сообщает громкость — шаг пропущен.", "the TV doesn't report its volume — step skipped."),
     ("ТВ «", "TV “"), ("» не найден — сцена не запущена. Найдите ТВ: «Выбрать» внизу панели.",
-     "” not found — the scene didn't run. Find the TV: “Select TV” at the bottom of the panel."),
+     "” not found — the scene didn't run. Find the TV: “Select” at the bottom of the panel."),
     ("» остановлена: выбран другой ТВ.", "” stopped: another TV was selected."),
     ("Flingport — сцена", "Flingport — scene"), ("Сцена", "Scene"),
     ("Сцена выполняет шаги по порядку: например, включает ТВ, открывает приложение и ставит громкость. "
-     "Запустить её можно из меню «Ещё» на панели, из меню значка в трее или командой ",
+     "Запустить её можно из меню «⋯» на панели, из меню значка в трее или командой ",
      "A scene runs its steps in order: for example, it turns on the TV, opens an app and sets the volume. "
-     "Run it from the “More” menu on the panel, from the tray icon menu or with the command "),
+     "Run it from the “⋯” menu on the panel, from the tray icon menu or with the command "),
     ("Название", "Name"), ("Сначала переключиться на ТВ: ", "Switch to this TV first: "),
     ("Добавить шаг", "Add a step"), ("Выше", "Up"), ("Ниже", "Down"), ("Удалить шаг", "Delete step"),
     ("Удалить сцену", "Delete scene"), ("Сохранить", "Save"), ("Запустить", "Run"),
@@ -1115,83 +1112,47 @@ def scene_templates(state) -> list[dict]:
 DIM_CHOICES = (0, 20, 40, 60, 80)
 
 
-def fill_more_menu(m: QMenu, state, panel, page="main", go=None):
-    """"Ещё", one flat list at a time: a line that leads further ("Сцены ›") opens its own list in
-    the same place, with "‹ Назад" on top, instead of menus over menus. `go(page)`: that list next."""
+def fill_more_menu(m: QMenu, state, panel, tray=False):
     rx = controller(state)
-    go = go or (lambda page: None)
     m.setToolTipsVisible(True)
-
-    def head(text):                                  # a quiet line that isn't a command
-        m.addAction(tr(text)).setEnabled(False)
-
-    def door(text, page, now=""):                    # the state now, then the arrow
-        m.addAction(tr(text) + (": " + now if now else "") + "  ›", lambda: go(page))
-
-    if page != "main":
-        m.addAction("‹  " + tr("Назад"), lambda: go("scenes" if page == "scene_edit" else "main"))
+    sm = m.addMenu(tr("Сцены"))
+    fill_scenes_menu(sm, state, panel)
+    tm = m.addMenu(tr("Таймер сна"))
+    left = rx.sleep_left
+    for mins in SLEEP_CHOICES:
+        tm.addAction(tr(f"{mins} мин"), lambda n=mins: rx.set_sleep(n))
+    if left is not None:
+        tm.addSeparator()
+        tm.addAction(tr("Отменить таймер"), lambda: rx.set_sleep(None))
+    dm = m.addMenu(tr("Затемнение"))
+    dm.setToolTipsVisible(True)
+    dm.menuAction().setToolTip(tr("Затемняет картинку чёрным слоем поверх неё. Подсветку ТВ это не меняет."))
+    for pct in DIM_CHOICES:
+        a = dm.addAction(tr("Выкл.") if pct == 0 else f"{pct} %", lambda p=pct: rx.set_dim(p))
+        a.setCheckable(True)
+        a.setChecked(rx.dim_level == pct)
+    if not tray:
         m.addSeparator()
-    if page == "main":
-        left = rx.sleep_left
-        m.addAction(tr("Закрепить пульт"), lambda: (panel._glide_end(now=True), F.PIN.pin(panel)))
-        if state.adb_ok():
-            m.addAction(F.tr("Клавиши Android TV"), panel._adb_pad_toggle)
+        m.addAction(tr("Включить"), rx.tv_on)
+        m.addAction(tr("Выключить"), rx.tv_off)
+    if hotkeys_supported():
         m.addSeparator()
-        door("Сцены", "scenes")
-        door("Таймер сна", "sleep", "" if left is None else tr(f"{max(1, math.ceil(left / 60))} мин"))
-        door("Затемнение", "dim", f"{rx.dim_level} %" if rx.dim_level else "")
-        if hotkeys_supported():
-            door("Клавиатура компьютера", "keys")
-        m.addSeparator()
-        m.addAction(tr("Включить ТВ"), rx.tv_on)
-        m.addAction(tr("Выключить ТВ"), rx.tv_off)
-    elif page == "scenes":
-        scenes = rx.scenes()
-        if scenes:
-            for sc in scenes:
-                m.addAction(sc["name"], lambda sc=sc: rx.run_scene(sc))
-            m.addSeparator()
-            door("Изменить", "scene_edit")
-        else:
-            head("Несколько действий одной кнопкой")
-        m.addAction(tr("Новая сцена…"), lambda: open_scene_editor(state, panel, None))
-        m.addSeparator()
-        head("Готовые сцены")
-        for t in scene_templates(state):
-            m.addAction(t["name"], lambda t=t: open_scene_editor(state, panel, None, t))
-    elif page == "scene_edit":
-        for i, sc in enumerate(rx.scenes()):
-            m.addAction(sc["name"], lambda i=i: open_scene_editor(state, panel, i))
-    elif page == "sleep":
-        head("Выключить ТВ через")
-        for mins in SLEEP_CHOICES:
-            m.addAction(tr(f"{mins} мин"), lambda n=mins: rx.set_sleep(n))
-        if rx.sleep_left is not None:
-            m.addSeparator()
-            m.addAction(tr("Отменить таймер"), lambda: rx.set_sleep(None))
-    elif page == "dim":
-        head("Темнее картинка, не подсветка")
-        for pct in DIM_CHOICES:
-            a = m.addAction(tr("Выкл.") if pct == 0 else f"{pct} %", lambda p=pct: rx.set_dim(p))
-            a.setCheckable(True)
-            a.setChecked(rx.dim_level == pct)
-    elif page == "keys":
-        _hotkey_items(m, state, lambda: go("keys"))  # a switch: the list stays, with its new state
+        _hotkey_items(m, state)
 
 
-def _hotkey_items(m: QMenu, state, after=lambda: None):
+def _hotkey_items(m: QMenu, state):
     if hotkeys_supported():
         for key, title, tip in (
                 ("tv_hotkeys", "Клавиши пульта в любой программе",
                  "Ctrl+Alt+Shift и стрелки, Enter, Backspace, Home — пульт; Page Up / Page Down — громкость; "
                  "Пробел — пауза; End — без звука. Работает, даже когда панель закрыта."),
-                ("tv_media_keys", "Медиаклавиши управляют ТВ",
+                ("tv_media_keys", "Медиаклавиши клавиатуры управляют ТВ",
                  "Клавиши «Играть/Пауза», «Следующий», «Предыдущий» и «Стоп» на клавиатуре управляют ТВ, "
                  "а не плеерами на компьютере."),
                 ("tv_volume_keys", "Клавиши громкости управляют ТВ",
                  "Клавиши и колесо громкости на клавиатуре меняют громкость ТВ, пока он выбран и отвечает. "
                  "Громкость компьютера они в это время не меняют. Действует на все подключённые клавиатуры.")):
-            a = m.addAction(tr(title), lambda k=key: (_toggle_conf(state, k), after()))
+            a = m.addAction(tr(title), lambda k=key: _toggle_conf(state, k))
             a.setCheckable(True); a.setChecked(bool(state.conf.get(key)))
             a.setToolTip(tr(tip))
 
@@ -1202,6 +1163,24 @@ def _toggle_conf(state, key):
     controller(state).restart_hotkeys()
 
 
+def fill_scenes_menu(sm: QMenu, state, panel):
+    rx = controller(state)
+    scenes = rx.scenes()
+    for sc in scenes:
+        sm.addAction(sc["name"], lambda sc=sc: rx.run_scene(sc))
+    if not scenes:
+        sm.addAction(tr("Сцен пока нет")).setEnabled(False)
+    sm.addSeparator()
+    sm.addAction(tr("Новая сцена…"), lambda: open_scene_editor(state, panel, None))
+    tm = sm.addMenu(tr("Готовые сцены"))
+    for t in scene_templates(state):
+        tm.addAction(t["name"], lambda t=t: open_scene_editor(state, panel, None, t))
+    if scenes:
+        em = sm.addMenu(tr("Изменить"))
+        for i, sc in enumerate(scenes):
+            em.addAction(sc["name"], lambda i=i: open_scene_editor(state, panel, i))
+
+
 def more_button(panel) -> QPushButton:
     """"Ещё" in the remote header: pin the remote, Android keys, scenes, sleep timer, turn on / off."""
     b = F.KeyPill(F.tr("Ещё") + " ▾")
@@ -1209,15 +1188,13 @@ def more_button(panel) -> QPushButton:
     b.setFixedSize(64, 32)
 
     def show():
-        page = ["main"]
-        while page:                                  # one list after another, all in the same place
-            m = QMenu(panel)
-            fill_more_menu(m, panel.state, panel, page.pop(), page.append)
-            # as wide as the panel's own rows, inside the panel: it covers nothing else
-            left = panel.mapToGlobal(QPoint(12, 0)).x()
-            m.setFixedWidth(max(m.sizeHint().width(), panel.width() - 24))
-            m.exec(QPoint(left, b.mapToGlobal(b.rect().bottomLeft()).y() + 4))
-            m.deleteLater()
+        m = QMenu(panel)
+        m.addAction(tr("Закрепить пульт"), lambda: (panel._glide_end(now=True), F.PIN.pin(panel)))
+        if panel.state.adb_ok():
+            m.addAction(F.tr("Клавиши Android TV"), panel._adb_pad_toggle)
+        m.addSeparator()
+        fill_more_menu(m, panel.state, panel)
+        m.exec(b.mapToGlobal(b.rect().bottomLeft()))
     b.clicked.connect(show)
     return b
 
@@ -1255,7 +1232,7 @@ class SleepRow(QWidget):
         if left is None:
             self.setVisible(False)
             return
-        self.text.setText(f"Выключится через {max(1, math.ceil(left / 60))} мин")
+        self.text.setText(f"Таймер сна: ТВ выключится через {max(1, math.ceil(left / 60))} мин")
         self.setVisible(True)
 
 
@@ -1515,14 +1492,6 @@ class AppGrid(QWidget):
         self._icons_asked: set = set()
         self.sync()
 
-    def _fit_cols(self, apps) -> int:
-        """As many tiles in a row as leave every name whole: four at most, two at least."""
-        fm = QFontMetrics(F.font(10.5, QFont.Weight.DemiBold))
-        need = max((fm.horizontalAdvance(tile_name(a)) + (32 if TI.icon_file(a.get("pkg")) else 12) for a in apps), default=0)
-        room = getattr(self.panel, "body_w", 316) - 24
-        most = 3 if any(TI.icon_file(a.get("pkg")) for a in apps) else 4
-        return next((n for n in range(most, 2, -1) if (room - 4 * (n - 1)) / n >= need), 2)
-
     def _build(self, apps):
         while self.grid.count():
             w = self.grid.takeAt(0).widget()
@@ -1531,7 +1500,7 @@ class AppGrid(QWidget):
                 w.setParent(None)        # gone from the panel now, freed on the next loop turn
                 w.deleteLater()
         self.chips = []
-        cols = self.per_row or self._fit_cols(apps)
+        cols = self.per_row or (3 if any(TI.icon_file(a.get("pkg")) for a in apps) else 4)   # with icons: wider tiles
         for c in range(max(cols, self.grid.columnCount(), 4)):
             self.grid.setColumnStretch(c, 1 if c < cols else 0)
         for i, a in enumerate(apps):
@@ -2280,7 +2249,7 @@ class SceneEditor(QWidget):
         v = QVBoxLayout(self); v.setContentsMargins(18, 16, 18, 16); v.setSpacing(10)
         v.addWidget(F.label("Сцена", 17, weight=QFont.Weight.Bold))
         hint = F.label("Сцена выполняет шаги по порядку: например, включает ТВ, открывает приложение и ставит громкость. "
-                       "Запустить её можно из меню «Ещё» на панели, из меню значка в трее или командой ",
+                       "Запустить её можно из меню «⋯» на панели, из меню значка в трее или командой ",
                        11.5, T.fg_a(0.6), wrap=True)
         hint.setText(hint.text() + "fling scene \"…\".")
         v.addWidget(hint)

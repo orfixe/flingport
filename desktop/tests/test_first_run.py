@@ -190,8 +190,7 @@ class Pill(M.PanelTest):
                 self.assertLessEqual(a.geometry().right(), b.geometry().left(), (size, a, b))
             self.assertLessEqual(c.menu.geometry().right(), c.width(), size)
             if size == "s":
-                self.assertFalse(c.side.wide)                       # the smallest keys: the word without its icon
-                self.assertTrue(c.side.word or c.side.word_width() > c.side.width())
+                self.assertFalse(c.side.wide)                       # the smallest keys: the icon only
             # the word is drawn only with room for it (whole texts with the real fonts: test_text_fits)
             if c.side.wide:
                 need = c.tabs.sizeHint().width() + c.side.full_width() + c.menu.sizeHint().width()
