@@ -92,7 +92,14 @@ python3 "$EXT_OUT/build.py" chrome firefox >/dev/null
   # Hardened runtime (macOS guard): no code injection through DYLD_* variables, no
   # unsigned libraries, no debugger attach. The entitlements re-allow the microphone
   # (voice search) and Apple Events (browser tab) under it.
-  codesign --force --deep --options runtime --entitlements "$ROOT/macos/Fling.entitlements" --sign "$SIGN_ID" "$APP"
+  # The remotes for the Mac's desktop. Signed first and on its own: a widget runs only in a sandbox,
+  # and --deep would give it the app's entitlements instead.
+  "$ROOT/macos/build-widget.sh" "$APP" || { echo "WARNING: the desktop widgets didn't build: the app is WITHOUT them"; rm -rf "$APP/Contents/PlugIns"; }
+  if [ -d "$APP/Contents/PlugIns" ]; then
+    codesign --force --options runtime --entitlements "$ROOT/macos/DesktopWidget/Widget.entitlements" --sign "$SIGN_ID" \
+      "$APP/Contents/PlugIns/FlingportWidget.appex"
+  fi
+  codesign --force --options runtime --entitlements "$ROOT/macos/Fling.entitlements" --sign "$SIGN_ID" "$APP"
   codesign --verify --strict --verbose "$APP"
   echo "built: $APP"
 )

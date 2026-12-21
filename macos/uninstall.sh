@@ -59,6 +59,9 @@ gone "$APP" "$H/Applications/Fling Port.app" \
   "$L/Preferences/$ID.plist" \
   "$L/Logs/Fling Port" "$L/Logs/Fling.log" "$L/Logs/Fling.log.1"
 
+# the desktop remotes' own folder: macOS guards it and may keep it (it holds only a port and the language)
+rm -rf "$L/Containers/$ID.widget" 2>/dev/null || true
+
 # Open at login (SMAppService) is registered for the app itself: with the app gone macOS has
 # nothing to start, and drops the entry from Login Items.
 echo ""

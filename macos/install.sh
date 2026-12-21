@@ -233,6 +233,8 @@ if [ -f "$ZIP" ]; then
   ditto -x -k "$ZIP" "$TMP/unpacked"
   # the app's own files: the widget page, the TV keyboard and helper, the browser extension
   RES="$(find "$TMP/unpacked" -type d -path '*.app/Contents/Resources' -print -quit)"
+  # the remotes for the desktop (macos/DesktopWidget)
+  WIDGET="$(find "$TMP/unpacked" -type d -path '*.app/Contents/PlugIns/FlingportWidget.appex' -print -quit)"
 fi
 if [ ! -f "$TMP/Fling" ]; then
   BIN="$(find "$TMP/unpacked" -type f -path '*/Contents/MacOS/Fling' -print -quit)"
@@ -254,6 +256,7 @@ NEW="$(mktemp -d "$(dirname "$APP")/.flingport-new.XXXXXX")"
 B="$NEW/$(basename "$APP")"
 mkdir -p "$B/Contents/MacOS" "$B/Contents/Resources"
 [ -z "${RES:-}" ] || cp -R "$RES/." "$B/Contents/Resources/"
+[ -z "${WIDGET:-}" ] || { mkdir -p "$B/Contents/PlugIns"; cp -R "$WIDGET" "$B/Contents/PlugIns/"; }
 rm -f "$B/Contents/Resources/install-receipt.plist"       # only this script writes it, below
 mv "$TMP/Fling" "$B/Contents/MacOS/Fling"
 mv "$TMP/Info.plist" "$B/Contents/Info.plist"
@@ -289,7 +292,22 @@ EOF
 # changes with every build, so macOS asks for the TV key again each time).
 SIGN_ID="$(security find-identity -p codesigning 2>/dev/null | awk '/"Fling Local"/ {print $2; exit}')"
 SIGN_ID="${SIGN_ID:--}"
-codesign --force --deep --options runtime --entitlements "$TMP/Fling.entitlements" -s "$SIGN_ID" "$B"
+if [ -n "${WIDGET:-}" ]; then
+  # first and on its own: a widget runs only in a sandbox (same as macos/DesktopWidget/Widget.entitlements)
+  cat > "$TMP/Widget.entitlements" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>com.apple.security.app-sandbox</key><true/>
+    <key>com.apple.security.network.client</key><true/>
+</dict>
+</plist>
+EOF
+  xattr -cr "$B/Contents/PlugIns" 2>/dev/null || true
+  codesign --force --options runtime --entitlements "$TMP/Widget.entitlements" -s "$SIGN_ID" "$B/Contents/PlugIns/FlingportWidget.appex"
+fi
+codesign --force --options runtime --entitlements "$TMP/Fling.entitlements" -s "$SIGN_ID" "$B"
 xattr -cr "$B" 2>/dev/null || true
 codesign --verify --strict "$B"
 

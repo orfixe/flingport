@@ -102,6 +102,13 @@ Fling.app/Contents/MacOS/Fling --verify-release SHA256SUMS.txt Fling Info.plist
   (`TVAgent.swift`, `TVIcons.swift`, `TVHelper.swift`);
 - **Optimise TV…** in the ADB block: `pm disable-user` only, Safe / Caution / Expert, Restore all
   (`TVTweaks.swift`, lists in `android/assets/tv-cleanup.json`);
+- **desktop remotes** (`DesktopWidget/`, WidgetKit; built by `build-widget.sh`, which needs full Xcode: without it
+  the app is built without them): right click on the desktop → Edit Widgets → Flingport. The widget is a sandboxed
+  extension with no keys of its own; it asks the app (`FlingKit/DeskRemote.swift`, `Fling/DeskRemotes.swift`) on
+  127.0.0.1, a port of 47631–47640 that is open only while a widget is placed. The app answers only its own widget:
+  it looks up which process holds the other end of the connection and compares its running code with the widget
+  inside the app (`WidgetCaller.swift`). What this can't stop: a program that already runs as you and replaces the
+  app's files, or clicks the widget in your place.
 - **widgets** (Settings → Widgets, none until one is added): MagicMirror² modules as cards in the panel's second window
   (`Sources/FlingKit/Widgets/`, `WidgetsUI.swift`; the page is `widgets/mm-runtime/`). A module is untrusted:
   a web view of its own with an in-memory data store, files only from its own origin, https only to the
