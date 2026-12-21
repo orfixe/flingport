@@ -365,8 +365,7 @@ class GatewayStop(unittest.TestCase):
 
 class Search(unittest.TestCase):
     def test_search_runs_and_gives_pairs(self):
-        got = NT.ssdp_search(("urn:flingport-test:none:1",), timeout=0.3, mx=1)
-        self.assertIsInstance(got, list)
+        got = list(NT.ssdp_search(("urn:flingport-test:none:1",), timeout=0.3, mx=1))
         for text, ip in got:
             self.assertIsInstance(text, str)
             self.assertIsInstance(ip, str)

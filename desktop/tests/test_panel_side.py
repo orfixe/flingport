@@ -8,7 +8,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
 import test_motion as M  # noqa: E402
-from PyQt6.QtCore import QRect  # noqa: E402
+from PyQt6.QtCore import QRect, Qt  # noqa: E402
 from PyQt6.QtTest import QTest  # noqa: E402
 from PyQt6.QtWidgets import QWidget  # noqa: E402
 
@@ -141,18 +141,18 @@ class Side(M.PanelTest):
                 self.assertEqual(p.side.geometry().bottom(), p.geometry().bottom())
                 self.assertGreaterEqual(p.side.height(), p.height())
 
-    def test_the_tv_list_keeps_its_size_in_the_panel(self):
-        """Opened in place of the panel, the TV list was cut to the remote's size: by any change
-        of state (place()), and at once with animations off."""
+    def test_a_window_keeps_its_size_in_the_panel(self):
+        """Opened in place of the panel, a window was cut to the remote's size: by any change of
+        state (place()), and at once with animations off."""
         p = self.panel
-        import fling_devices as D
         for moving in (True, False):
-            with mock.patch.object(F, "motion", lambda: moving), mock.patch.object(F, "PANEL", [p]), \
-                    mock.patch.object(D.DevicePicker, "search", lambda self: None):
+            w = F.QWidget(None, Qt.WindowType.Window)
+            w.setFixedWidth(380)
+            with mock.patch.object(F, "motion", lambda: moving), mock.patch.object(F, "PANEL", [p]):
                 self._open()
                 QTest.qWait(300)
                 was = p.width()
-                p._picker_toggle()
+                F.present(w)
                 QTest.qWait(500)
                 wide = p.width()
                 self.assertGreaterEqual(wide, 380, moving)
@@ -164,6 +164,33 @@ class Side(M.PanelTest):
                 QTest.qWait(500)
                 self.assertEqual(p.width(), was, moving)
                 p.hide()
+            w.deleteLater()
+
+    def test_the_tv_list_is_a_popover_over_the_panel(self):
+        p = self.panel
+        with mock.patch.object(type(p.state), "scan", lambda self: None):
+            self._open()
+            QTest.qWait(300)
+            box = p.geometry()
+            QTest.mousePress(p.dev_name, Qt.MouseButton.LeftButton)      # the TV's name opens it too
+            w = p._devices
+            self.assertTrue(w.isVisible() and p.isVisible())
+            self.assertIsNone(p._view)
+            QTest.qWait(400)
+            self.assertEqual(p.geometry(), box)
+            self.assertLess(w.geometry().bottom(), p.switch.mapToGlobal(p.switch.rect().topLeft()).y())
+            QTest.keyClick(w, Qt.Key.Key_Escape)
+            self.assertFalse(w.isVisible())
+            p.switch.click()                                 # the click that closed it isn't one to open it
+            self.assertFalse(w.isVisible())
+            QTest.qWait(300)
+            p.switch.click()
+            self.assertTrue(w.isVisible())
+            p._hook_key(0x1B, False, False)                  # Esc by the keyboard hook: the list only
+            self.assertEqual((w.isVisible(), p.isVisible()), (False, True))
+            p._picker_toggle(True)
+            p.hide()
+            self.assertFalse(w.isVisible())                  # gone with the panel
 
     def test_a_samsung_that_does_not_answer_is_not_an_empty_panel(self):
         p, s = self.panel, self.panel.state

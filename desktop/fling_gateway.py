@@ -610,8 +610,8 @@ _VPN_HINTS = ("tailscale", "zerotier", "netbird", "wireguard", "wg", "openvpn", 
 
 
 def interfaces() -> list[dict]:
-    """IPv4 addresses on this computer that could carry a VPN: [{"name", "ip", "net", "vpn"}].
-    Loopback and link-local are left out; VPN-looking adapters first."""
+    """IPv4 addresses on this computer: [{"name", "ip", "net", "vpn", "index", "dev"}] (`dev`:
+    the system's name of the interface, `index`: its number). Loopback and link-local are left out; VPN-looking adapters first."""
     out = []
     try:
         from PyQt6.QtNetwork import QAbstractSocket, QNetworkInterface
@@ -632,7 +632,8 @@ def interfaces() -> list[dict]:
                 net = ipaddress.IPv4Network(f"{ip}/{plen}", strict=False)
                 low = name.lower()
                 vpn = is_tailnet_ip(ip) or any(h in low for h in _VPN_HINTS)
-                out.append({"name": name, "ip": ip, "net": net, "vpn": vpn})
+                out.append({"name": name, "ip": ip, "net": net, "vpn": vpn,
+                            "index": it.index(), "dev": it.name()})
     except Exception as e:
         print("gateway: interfaces:", e, flush=True)
     return sorted(out, key=lambda d: (not d["vpn"], d["name"].lower()))

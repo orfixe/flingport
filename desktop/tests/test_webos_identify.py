@@ -46,8 +46,7 @@ class Identify(unittest.TestCase):
         for name, fake in (("_open", lambda ip, port, timeout=0.6: port in self.open_ports),
                            ("_ws_hello", lambda ip, timeout=2.5: False),
                            ("kodi_identify", lambda *a, **k: None),
-                           ("dlna_identify", lambda *a, **k: None),
-                           ("_not_cast", lambda ip: False)):
+                           ("dlna_identify", lambda *a, **k: None)):
             self.addCleanup(setattr, NT, name, getattr(NT, name))
             setattr(NT, name, fake)
 

@@ -139,19 +139,22 @@ def child(lang: str, out: str, home: str) -> None:
                 audit(tops, f"{where} adb keys")
                 p._adb_pad_toggle()
             if keys == "m" and paired:
-                # windows shown in place of the panel keep the size they asked for
-                p._picker_toggle(True)
-                pump(1.0)
-                v = p._view
-                if v is None:
-                    bad.append(f"{where}: the TV list did not open in the panel")
-                else:
-                    audit([p], f"{where} tv list")
-                    want = p._view_rect
-                    if p.size() != want.size():
-                        bad.append(f"{where}: TV list window is {p.width()}x{p.height()}, asked {want.width()}x{want.height()}")
-                p.close_view(animate=False)
+                p._picker_toggle(True)               # the TV chooser, in each of its states
+                w = p._devices
+                known, st.devices = st.devices, []
+                for note in ("none", "vpn", "offline"):
+                    st.search_note = note
+                    w.sync()
+                    pump(0.2)
+                    audit([w], f"{where} no TVs: {note}")
+                st.devices = known
+                w.sync()
+                w.show_add(True)
+                pump(0.5)
+                audit([w], f"{where} add a TV")
+                w.hide()
                 pump(0.3)
+                # windows shown in place of the panel keep the size they asked for
                 TW = F.tvtweaks()
                 TW.ADB_READY = lambda ip: None
 

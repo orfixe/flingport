@@ -508,8 +508,9 @@ class ScenesAndTimer(Base):
         rx.set_sleep(30)
         moved = dict(TV_A, ip="192.0.2.77")
         with mock.patch.object(A.CAST, "available", True), \
-                mock.patch.object(A, "cast_scan", lambda known: [moved, dict(TV_B)]), \
-                mock.patch.object(s.sv, "scan", lambda done: None):
+                mock.patch.object(A, "cast_scan", lambda known, **k: [moved, dict(TV_B)]), \
+                mock.patch.object(SV, "miracast_sinks", lambda stop=None: []), \
+                mock.patch.object(SV, "search", lambda *a: ([], "")):
             s.scan()
             self.assertTrue(spin(lambda: s.ip == "192.0.2.77"))
         self.assertIsNotNone(rx.sleep_left)
@@ -536,8 +537,9 @@ class DamagedSettings(Base):
     def test_one_bad_tv_added_by_ip_leaves_the_others(self):
         s = self.state(manual=["x", {"name": "no address"}, {"ip": "192.0.2.50", "name": "Kitchen"}])
         with mock.patch.object(A.CAST, "available", True), \
-                mock.patch.object(A, "cast_scan", lambda known: [dict(TV_A)]), \
-                mock.patch.object(s.sv, "scan", lambda done: None):
+                mock.patch.object(A, "cast_scan", lambda known, **k: [dict(TV_A)]), \
+                mock.patch.object(SV, "miracast_sinks", lambda stop=None: []), \
+                mock.patch.object(SV, "search", lambda *a: ([], "")):
             s.devices = []
             s.scan()
             self.assertTrue(spin(lambda: s.devices, 2))

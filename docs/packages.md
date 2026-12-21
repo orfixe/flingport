@@ -147,7 +147,7 @@ AppImage moved, the package removed and installed as an AppImage) is rewritten a
 `linux/fling` takes `FLING_APP_DIR`, `FLING_PYTHON` and `FLING_FOREGROUND` from the package's wrapper.
 
 All three use the same files: `linux/stage-app.sh DIR` collects what the `.run` ships (`desktop/*.py`
-without comments, `bt_remote.py`, `mm/`, `tv-icons.dex`, `tv-agent.apk`, the launchers, the notices)
+without comments, `bt_remote.py`, `mm/`, `tv-icons.dex`, `tv-agent.apk`, `tv_adb_howto.webp`, the launchers, the notices)
 plus `linux/flingport.desktop`, `flingport-cast-tab.desktop`, the icons and the AppStream file
 `linux/io.github.orfixe.flingport.metainfo.xml`. The packages' command is `flingport` (the `.run` keeps
 `fling`); both can be installed side by side, they share settings (`~/.config/fling.json`) and data.

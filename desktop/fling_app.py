@@ -57,7 +57,8 @@ M.F = sys.modules[__name__]
 
 import fling_tools                     # adb / scrcpy: find, choose, install (the Tools window)
 import fling_catalog                   # extra modules from official sources (the Catalog tab)
-import fling_devices as D              # the TV chooser window (search animation, cards, add by IP)
+import fling_finder as FF              # the search for TVs, without Qt
+import fling_devices as D              # the TV chooser: a popover above «Выбрать»
 import fling_tailscale as TS           # remote access over Tailscale: tailnet TVs, keep-alive, settings page
 TS.F = sys.modules[__name__]
 import fling_typing as KB            # typing on the TV: what changed in the field, what the TV says of it
@@ -413,66 +414,77 @@ def catt_scan() -> list[dict]:
             devs.append({"ip": ip, "name": " - ".join(parts[1:-1]), "model": parts[-1]})
     return devs
 
-def cast_scan(known: frozenset = frozenset(), limit: float = 5.0) -> list[dict]:
+def cast_scan(known: frozenset = frozenset(), limit: float = 5.0, emit=None, stop=None) -> list[dict]:
     """The list catt_scan() gives, found inside this process (pychromecast — what catt uses):
     no `catt scan` process (in the setup build a whole second Fling.exe), and no fixed wait.
     A TV answers the search in a fraction of a second, so the search ends 1 s after the last
     answer once every Cast device Flingport already knew (`known`: their addresses) has answered,
-    not sooner than 1.5 s; a known TV that stays silent gets the full `limit`, as before."""
+    not sooner than 1.5 s; a known TV that stays silent gets the full `limit`, as before.
+    `emit([tv])` gets each TV as it answers, and again once its maker is known; `stop`
+    (a threading.Event) ends the search."""
     import pychromecast
     import zeroconf
     from pychromecast.discovery import CastBrowser, SimpleCastListener
     last = [time.monotonic()]
+    stop = stop or threading.Event()
 
     def seen(_uuid, _service):
         last[0] = time.monotonic()
 
-    zc = zeroconf.Zeroconf()
+    def describe(info):
+        # the maker's name comes from the TV itself, not from the search answer
+        maker, model = info.manufacturer, info.model_name
+        d = {"ip": info.host, "name": info.friendly_name or info.host}
+        if info.uuid and info.cast_type != "group":
+            d["uuid"] = str(info.uuid)              # the same TV after the router gives it a new address
+        if not maker:
+            if emit:
+                emit([dict(d)])
+            try:
+                cc = pychromecast.get_chromecast_from_cast_info(info, zc, tries=1, timeout=4)
+                try:
+                    cc.wait(timeout=4)
+                    maker, model = cc.cast_info.manufacturer, cc.cast_info.model_name or model
+                finally:
+                    cc.disconnect(timeout=1)
+            except Exception:
+                pass
+        if info.cast_type != "group":         # a speaker group borrows the address of one of its members
+            KV.VAULT.saw(info.host, {"cast": info.uuid}, info.friendly_name or "")
+        d["model"] = f"{maker} {model}"             # as `catt scan` prints it
+        if emit:
+            emit([dict(d)])
+        return d
+
+    mine = [a for a in SV.NT.local_ipv4() if not SV.NT.fake_ip(a)]
+    try:
+        zc = zeroconf.Zeroconf(interfaces=mine or zeroconf.InterfaceChoice.All)
+    except OSError:                                 # an address that just went away
+        zc = zeroconf.Zeroconf()
     browser = CastBrowser(SimpleCastListener(seen, None, seen), zc)
-    devs: list[dict] = []
+    pool = ThreadPoolExecutor(8, "fling-cast")
+    jobs: dict = {}                                 # address → (is it a group, its description)
     try:
         browser.start_discovery()
         t0 = time.monotonic()
-        while True:
-            time.sleep(0.1)
+        while not stop.wait(0.1) and not P.UPDATING:
             now = time.monotonic()
             infos = [i for i in list(browser.devices.values()) if _is_ipv4(i.host)]   # IPv6 hits re-prompt / fail ADB
-            if now - t0 >= limit or P.UPDATING:
+            for i in sorted(infos, key=lambda i: i.cast_type == "group"):
+                if i.host not in jobs or (jobs[i.host][0] and i.cast_type != "group"):   # one line per address
+                    jobs[i.host] = (i.cast_type == "group", pool.submit(describe, i))
+            if now - t0 >= limit or (infos and now - t0 >= 1.5 and now - last[0] >= 1.0
+                                     and known <= {i.host for i in infos}):
                 break
-            if infos and now - t0 >= 1.5 and now - last[0] >= 1.0 and known <= {i.host for i in infos}:
-                break
-
-        def describe(info):
-            # the maker's name comes from the TV itself, not from the search answer
-            maker, model = info.manufacturer, info.model_name
-            if not maker:
-                try:
-                    cc = pychromecast.get_chromecast_from_cast_info(info, zc, tries=1, timeout=4)
-                    try:
-                        cc.wait(timeout=4)
-                        maker, model = cc.cast_info.manufacturer, cc.cast_info.model_name or model
-                    finally:
-                        cc.disconnect(timeout=1)
-                except Exception:
-                    pass
-            if info.cast_type != "group":         # a speaker group borrows the address of one of its members
-                KV.VAULT.saw(info.host, {"cast": info.uuid}, info.friendly_name or "")
-            d = {"ip": info.host, "name": info.friendly_name or info.host,
-                 "model": f"{maker} {model}"}           # as `catt scan` prints it
-            if info.uuid and info.cast_type != "group":
-                d["uuid"] = str(info.uuid)              # the same TV after the router gives it a new address
-            return d
-
-        if infos:
-            with ThreadPoolExecutor(max_workers=min(8, len(infos))) as ex:
-                devs = list(ex.map(describe, infos))
+        while not stop.is_set() and any(not j.done() for _g, j in jobs.values()):
+            stop.wait(0.05)
+        return sorted((j.result() for _g, j in jobs.values() if j.done()), key=lambda d: d["name"])
     finally:
+        pool.shutdown(wait=False, cancel_futures=True)
         try:
             browser.stop_discovery()
         finally:
             zc.close()
-    devs.sort(key=lambda d: d["name"])
-    return devs
 
 
 def catt_info(ip: str) -> dict:
@@ -550,7 +562,7 @@ class CastLink:
     def _connect(self, ip):
         import pychromecast
         from pychromecast.discovery import get_device_info
-        dev = get_device_info(ip)
+        dev = get_device_info(ip, timeout=8)         # 4 s by HTTPS, 4 s by HTTP
         if not dev:
             raise CattError("Телевизор не ответил. Убедитесь, что он включён, и попробуйте снова.")
         # tries=None: pychromecast keeps reconnecting by itself when the TV sleeps / wakes
@@ -2079,7 +2091,9 @@ class State(QObject):
         if self.device and not isinstance(self.device.get("name"), str):
             self.device["name"] = self.device["ip"]
         self.cast_in_flight = False
-        self.scanning = False
+        self.finder = FF.Finder(self.bridge.call.emit, self._search_found, self._search_ended)
+        self.search_note = ""        # the last search found nothing: none | offline | vpn
+        self.seen_at = {}            # address → when a search last saw the TV
         self.last_error = None
         self.tv_pairing = "idle"     # idle | starting | pin | verifying | failed
         self.tv_pairing_msg = ""
@@ -2633,7 +2647,9 @@ class State(QObject):
             save_conf(self.conf)
         self.changed.emit()
 
-    def bg(self, fn, done=None):
+    def bg(self, fn, done=None, own=False):
+        """`fn` off the UI thread, then done(result, error) on it. `own`: a thread of its own — a
+        job someone waits for doesn't queue behind a slow ADB."""
         def run():
             try:
                 r, e = fn(), None
@@ -2641,7 +2657,7 @@ class State(QObject):
                 r, e = None, ex
             if done:
                 self.bridge.call.emit(lambda: done(r, e))
-        self.pool.submit(run)
+        threading.Thread(target=run, daemon=True).start() if own else self.pool.submit(run)
 
     @property
     def ip(self):
@@ -2736,69 +2752,136 @@ class State(QObject):
                 self.scan()
         self.bg(work, done)
 
+    @property
+    def scanning(self) -> bool:
+        return self.finder.running
+
+    @property
+    def net_scanning(self) -> bool:
+        """The home network is still being searched (Miracast displays, which take longer, aside)."""
+        return self.finder.busy("cast", "net")
+
     def scan(self):
+        """Looks for TVs (fling_finder): Cast, the TVs with a network remote of their own and
+        Miracast displays at once; each TV joins the list as it is found."""
         self._scanned = True
-        self.scanning = True
-        self.changed.emit()
-        self.sv.scan(self._merge_sv)                   # Samsung TVs and Miracast displays, in parallel
-        def done(found, e):
-            self.scanning = False                      # search finished (UI stops showing "Searching…")
-            if P.UPDATING:                             # the scan was cut off for the setup: change nothing
-                return
-            if e is not None:
-                # catt failed (cut off, crashed, timed out): that says nothing about which TVs are
-                # there, so keep the list — "none found" would switch to a Samsung found in parallel
-                # (and the remote then looked unpaired).
-                print("scan: catt failed, keeping the known TVs:", e, flush=True)
-                found = [d for d in self.devices if not SV.is_sv(d)]
-            found = list(found or [])
-            own = [d for d in self.devices if SV.is_sv(d)]      # Samsung / Miracast found meanwhile
-            own_ips = {d["ip"] for d in own}
-            # a TV that is both (an LG with Chromecast built in) is one line, as in _merge_sv:
-            # two lines with one address could not be told apart, and the second never opened
-            found = [d for d in found if d["ip"] not in own_ips] + own
-            known = {d["ip"] for d in found}
-            found += [d for d in self.conf.get("manual", []) if d["ip"] not in known]   # TVs added by IP
-            if not found:
-                self.changed.emit()
-                return
-            if self.device and self.device["ip"] not in [d["ip"] for d in found]:
-                same = moved_device(self.device, found)
-                if same:                               # the same TV under a new address (DHCP)
-                    self._moved_to(same)
-                else:
-                    # the chosen TV didn't answer this time (asleep, off, a slow mDNS reply): keep
-                    # it — its dot shows it offline — instead of quietly switching to another TV
-                    found.append(self.device)
-            self.devices = found
-            if not self.device:
-                self.device = found[0]
-            self.conf.update(devices=[d for d in found if not SV.is_miracast(d)], device=self.device)
-            save_conf(self.conf)
-            self.atv.switch(None if SV.is_sv(self.device) else self.ip)
-            if SV.is_sv(self.device):
-                self.sv.select(self.device)
-            else:
-                self.atv.connect(self.ip)
-            self.changed.emit()
-            self.refresh()
+        if P.UPDATING:
+            return
         known = frozenset(d["ip"] for d in self.devices
                           if not SV.is_sv(d) and not d.get("manual") and not TS.is_tailscale(d))
 
-        def search():
+        def cast(emit, stop):
             if CAST.available:
                 t0 = time.monotonic()
                 try:
-                    found = cast_scan(known)
+                    found = cast_scan(known, emit=emit, stop=stop)
                 except Exception as ex:                # no multicast socket, a zeroconf error: ask catt
                     print("scan: in-process search failed, asking catt:", repr(ex), flush=True)
                 else:
                     print(f"scan: {len(found)} Cast device(s) in {time.monotonic() - t0:.1f} s", flush=True)
-                    if not found:                      # as catt says it: done() keeps the known TVs
-                        raise CattError("No devices found")
                     return found
             return catt_scan()
-        self.bg(search, done)
+        sources = {"cast": cast, "net": lambda emit, stop: SV.search(emit, stop, self.sv.dlna_loc)}
+        if P.IS_WIN:
+            sources["miracast"] = lambda emit, stop: SV.miracast_sinks(stop)
+        if self.finder.start(sources):
+            self._found_now, self._no_tv = {}, ""
+            self.search_note = ""
+            self.changed.emit()
+
+    def stop_scan(self):
+        if self.finder.cancel():
+            self._choose()
+            self.changed.emit()
+
+    def _search_found(self, name, tvs):
+        if P.UPDATING:                                 # cut off for the setup: change nothing
+            return
+        for d in tvs:
+            self.seen_at[d["ip"]] = time.monotonic()
+            self._found_now.setdefault(name, {})[d["ip"]] = d
+            if d["ip"] not in self.online:             # it has just answered
+                self.mark_online(d["ip"])
+        self.devices = FF.merge(self.devices, tvs, SV.is_sv)
+        self.changed.emit()
+
+    def _search_ended(self, name, got, err):
+        if P.UPDATING:
+            return
+        if err is not None:                            # says nothing about which TVs are there: keep the list
+            print(f"scan: {name} failed, keeping the known TVs:", err, flush=True)
+        else:
+            {"cast": self._cast_ended, "net": self._net_ended, "miracast": self._miracast_ended}[name](got)
+        manual = self.conf.get("manual", [])           # TVs added by IP
+        have = {d["ip"] for d in self.devices}
+        self.devices += [d for d in manual if d["ip"] not in have]
+        if not self.scanning and not any(self._found_now.values()):
+            self.search_note = self._no_tv or "none"
+        self._choose()
+        self.conf["devices"] = [d for d in self.devices if not SV.is_miracast(d)]
+        save_conf(self.conf)
+        self.changed.emit()
+        if name == "cast" and self.device:
+            if SV.is_sv(self.device):
+                self.sv.link_up()
+            else:
+                self.atv.connect(self.ip)
+            self.refresh()
+
+    def _drop(self, gone):
+        """TVs a finished search didn't see leave the list. Not the chosen one (asleep, off, a slow
+        answer: its dot says so) and not those added by IP: the search never saw them."""
+        keep = {self.ip, *(d["ip"] for d in self.conf.get("manual", []))}
+        self.devices = [d for d in self.devices if d["ip"] in keep or d.get("manual") or not gone(d)]
+
+    def _cast_ended(self, found):
+        self._search_found("cast", found)
+        ips = {d["ip"] for d in found}
+        if not ips:                                    # nobody answered: no reason to forget anyone
+            return
+        d = self.device
+        if d and not SV.is_sv(d) and d["ip"] not in ips and d["ip"] not in {m["ip"] for m in self.conf.get("manual", [])}:
+            same = moved_device(d, found)
+            if same:                                   # the same TV under a new address (DHCP)
+                self._moved_to(same)
+                self.conf["device"] = self.device
+                self.atv.switch(self.ip)
+                self.devices = [x for x in self.devices if x["ip"] != d["ip"]]
+        self._drop(lambda x: not SV.is_sv(x) and x["ip"] not in ips)
+
+    def _net_ended(self, got):
+        found, self._no_tv = got
+        self._search_found("net", found)
+        if self._no_tv:                                # the network was out of reach
+            return
+        ips = {d["ip"] for d in found}
+        d = self.device
+        if SV.is_sv(d) and not SV.is_miracast(d) and not d.get("manual") and d["ip"] not in ips:
+            moved = moved_device(d, found)             # a Samsung / LG / Roku with a new address
+            if moved:
+                self.device = None                     # select_device: a new TV, its remote starts over
+                self.select_device(moved)
+                self.devices = [x for x in self.devices if x["ip"] != d["ip"]]
+                rx = getattr(self, "rx", None)
+                if rx is not None:
+                    rx.moved(d["ip"], moved["ip"])
+        self._drop(lambda x: SV.is_sv(x) and not SV.is_miracast(x) and x["ip"] not in ips)
+        self.devices = FF.merge(self.devices, list(self._found_now.get("cast", {}).values()), SV.is_sv)
+
+    def _miracast_ended(self, sinks):
+        self.sv.mira_seen = {m["name"]: time.monotonic() for m in sinks}
+        named = {d["name"] for d in self.devices if SV.is_sv(d) and not SV.is_miracast(d)}
+        found = [{"name": m["name"], "ip": "wfd:" + m["name"], "kind": "miracast", "model": "Miracast · Wi‑Fi Direct"}
+                 for m in sinks if m["name"] not in named]
+        self._search_found("miracast", found)
+        self._drop(lambda x: SV.is_miracast(x) and x["ip"] not in {m["ip"] for m in found})
+
+    def _choose(self):
+        """No TV chosen yet: the first by name, once the home network has been searched; a Miracast
+        display (it only mirrors) when there is nothing else."""
+        if self.device or not self.devices or self.net_scanning:
+            return
+        self.select_device(min(self.devices, key=lambda d: (SV.is_miracast(d), d["name"].lower())))
 
     def _moved_to(self, d):
         """The chosen TV answers at another address now (the router gave it a new one)."""
@@ -2807,31 +2890,6 @@ class State(QObject):
         rx = getattr(self, "rx", None)
         if rx is not None:                             # its sleep timer and scene go on
             rx.moved(old, self.ip)
-
-    def _merge_sv(self, extra):
-        """Samsung / Miracast results join the TV list (Cast results keep their place)."""
-        if P.UPDATING:                                 # cut off for the setup: change nothing
-            return
-        ips = {d["ip"] for d in extra}
-        # TVs added by IP stay: the search doesn't see them (that is why they were added), and an
-        # LG or a Roku added so was gone from the list after every search, its line in the menu too
-        self.devices = [d for d in self.devices if (not SV.is_sv(d) or d.get("manual")) and d["ip"] not in ips] + extra
-        if not self.device and self.devices:
-            self.select_device(self.devices[0])
-            return
-        d = self.device
-        if SV.is_sv(d) and not SV.is_miracast(d) and not d.get("manual") and d["ip"] not in ips:
-            moved = moved_device(d, extra)             # a Samsung / LG / Roku with a new address
-            if moved:
-                was = d["ip"]
-                self.device = None                     # select_device: a new TV, its remote starts over
-                self.select_device(moved)
-                rx = getattr(self, "rx", None)
-                if rx is not None:
-                    rx.moved(was, moved["ip"])
-        self.conf["devices"] = [d for d in self.devices if not SV.is_miracast(d)]
-        save_conf(self.conf)
-        self.changed.emit()
 
     _PROBE_PORTS = {"samsung": (8001, 8002, 9197), **SV.NT.PORTS, None: (8009, 8008, 6466, 5555)}
 
@@ -2894,14 +2952,9 @@ class State(QObject):
         return out
 
     @staticmethod
-    def _probe(d, mira_seen):
-        """(online, open ports): True / False / None, and which of the TV's ports answered.
-        A TV that said nothing is asked once more: one lost packet is not "off"."""
-        r = State._probe_once(d, mira_seen)
-        return State._probe_once(d, mira_seen) if r[0] is False else r
-
-    @staticmethod
     def _probe_once(d, mira_seen, _again=False):
+        """(online, open ports): True / False / None, and which of the TV's ports answered. One
+        lost packet is not "off": link_step waits for a second failed check."""
         if SV.is_miracast(d):                       # Wi-Fi Direct: only a search can see it
             seen = mira_seen.get(d["name"])
             return (True if seen and time.monotonic() - seen < 300 else None), ()
@@ -2909,14 +2962,18 @@ class State(QObject):
         ports = State._PROBE_PORTS.get(d.get("kind"), State._PROBE_PORTS[None])
         if d.get("kind") in ("kodi", "dlna") and isinstance(d.get("port"), int):
             ports = (d["port"], *ports)                # a renderer's own port, as its description said
-        socks, port_of, open_, live = [], {}, set(), []
+        socks, port_of, open_, live, direct = [], {}, set(), [], set()
         # a VPN in TUN mode accepts any connection itself: only the TV's own answer counts there
         tun = SV.NT.tunnelled(d["ip"])
+        card = SV.NT.detour(d["ip"]) if tun else None   # … unless it goes past the VPN, by the network card
         try:                                         # all ports at once: about 1 s for a TV that's gone
-            for port in ports:
+            for port, by_card in [(p, b) for p in ports for b in ((True, False) if card else (False,))]:
                 c = _s.socket(_s.AF_INET, _s.SOCK_STREAM)
                 c.setblocking(False)
                 try:
+                    if by_card:
+                        SV.NT.bind_card(c, card)
+                        direct.add(c)
                     c.connect((d["ip"], port))
                 except (BlockingIOError, InterruptedError):
                     pass
@@ -2928,7 +2985,7 @@ class State(QObject):
                 _, w, x = select.select([], socks, socks, max(0.0, end - time.monotonic()))
                 for c in w:
                     if c.getsockopt(_s.SOL_SOCKET, _s.SO_ERROR) == 0:
-                        (live.append(c) if tun else open_.add(port_of[c]))
+                        (live.append(c) if tun and c not in direct else open_.add(port_of[c]))
                 for c in set(w) | set(x):            # answered / refused: done with it
                     if c in socks:
                         socks.remove(c)
@@ -2936,7 +2993,7 @@ class State(QObject):
                             c.close()
                 if not w and not x:
                     break
-            if live:
+            if live and not open_:
                 open_ |= State._talk_back(live, port_of)
             if tun and not open_ and not _again and SV.NT.arp_nudge(d["ip"]):
                 return State._probe_once(d, mira_seen, _again=True)   # it answered: now by the card
@@ -3012,7 +3069,7 @@ class State(QObject):
 
         def work():
             with ThreadPoolExecutor(max_workers=8) as ex:
-                return dict(zip([d["ip"] for d in devs], ex.map(lambda d: State._probe(d, seen), devs)))
+                return dict(zip([d["ip"] for d in devs], ex.map(lambda d: State._probe_once(d, seen), devs)))
 
         def done(r, e):
             self._online_busy = False
@@ -3110,21 +3167,6 @@ class State(QObject):
         self.changed.emit()
         self.refresh()
 
-    def device_label(self, d):
-        """Menu text for one TV: its name plus hints (address if names clash, remote paired, added by IP)."""
-        marks = []
-        if sum(1 for x in self.devices if x["name"] == d["name"]) > 1:
-            marks.append(d["ip"])          # identical names: tell them apart by address
-        if d.get("firetv"):
-            marks.append("Fire TV")
-        if self.atv.paired(d["ip"]):
-            marks.append("пульт ✓")
-        if TS.is_tailscale(d):
-            marks.append("Tailscale")
-        elif d.get("manual"):                      # added by hand, not found by discovery
-            marks.append("по IP")
-        return d["name"] + (f"  ·  {', '.join(marks)}" if marks else "")
-
     def add_device_ip(self, ip, via=None, name=None):
         """Add a TV that discovery can't see (other subnet, mDNS blocked) by its IP address.
         via="tailscale": a tailnet address (fling_tailscale.add) — Cast, remote or ADB answering is enough.
@@ -3154,26 +3196,30 @@ class State(QObject):
                 raise vpn
             # elsewhere the home network can't be asked (arp_nudge is Windows only), and a TUN that
             # passes it on (Clash, sing-box "direct") does reach the TV: its own answer decides below
-            own = SV.device_info(ip)                   # a TV with its own network remote: no Cast port to ask
-            own = dict(own, kind="samsung") if own else SV.NT.identify(ip)   # … or an LG, Roku, Philips, Panasonic, Kodi, DLNA
+            # everything at once, 4 s for all of it. Its own network remote first: a TV that has
+            # one needs no Cast port. Cast (8009), or only the Android TV remote (6466) / ADB (5555):
+            # a box without Cast built in is still driven by the remote
+            ports = (8009, 6466, 5555)
+
+            def name():                                # the TV's own name from its DIAL device description
+                xml = SV.NT.http("GET", f"http://{ip}:8008/ssdp/device-desc.xml", timeout=2).decode("utf-8", "ignore")
+                m = re.search(r"<friendlyName>([^<]+)</friendlyName>", xml)
+                return m and m[1].strip()
+            faked = SV.NT.once(lambda: tun or SV.NT.fakes_connects(ip))
+            asks = SV.NT.Asks({
+                "own": lambda: SV.look(ip, faked=faked), "name": name, "faked": faked,
+                "talks": lambda: faked() and SV.NT.talks_back(ip, (8009, 8008, 6466, 5555), timeout=0.8),
+                **{p: lambda p=p: SV.NT._open(ip, p, 2.0) for p in ports}}, 4.0)
+            own = asks.first("own")                    # Samsung, LG, Roku, Philips, Panasonic, Kodi, DLNA
             if own:
                 return dict(own, manual=True)
-            if tun and not SV.NT.talks_back(ip, (8009, 8008, 6466, 5555)):   # a box with ADB only too
+            if not asks.first(*ports):
+                raise vpn if tun else RuntimeError(
+                    f"По адресу {ip} не ответил ни один ТВ. Проверьте, что телевизор включён "
+                    f"и подключён к той же сети, что и компьютер.")
+            if asks.first("faked") and not asks.first("talks"):
                 raise vpn
-            # Cast (8009), or only the Android TV remote (6466) / ADB (5555): a box without Cast
-            # built in is still driven by the remote, and was refused as "port 8009 closed"
-            if not any(SV.NT._open(ip, port, 2.0) for port in (8009, 6466, 5555)):
-                raise RuntimeError(f"По адресу {ip} не ответил ни один ТВ. Проверьте, что телевизор включён "
-                                   f"и подключён к той же сети, что и компьютер.")
-            tv_name = ip
-            try:   # the TV's own name from its DIAL device description
-                import urllib.request
-                with urllib.request.urlopen(f"http://{ip}:8008/ssdp/device-desc.xml", timeout=4) as r:   # closes the connection
-                    xml = r.read().decode("utf-8", "ignore")
-                m = re.search(r"<friendlyName>([^<]+)</friendlyName>", xml)
-                tv_name = m[1].strip() if m else ip
-            except Exception:
-                pass
+            tv_name = asks.first("name") or ip
             return {"ip": ip, "name": tv_name, "model": "", "manual": True}
 
         def done(d, e):
@@ -3191,7 +3237,7 @@ class State(QObject):
             if self.device and self.device["ip"] == ip:
                 self.device = None
             self.select_device(d)
-        self.bg(work, done)                            # network checks run off the UI thread
+        self.bg(work, done, own=True)                  # network checks run off the UI thread
         return ip
 
     def forget_device(self, d):
@@ -4081,14 +4127,8 @@ EN_PHRASES += [   # rows that had no English text yet
     ("Пульт", "Remote"),
 ]
 EN_PHRASES += [   # Connect TV window, TV menu, screenshots
-    ('Добавить по IP…', 'Add by IP…'),
-    ('Добавить ТВ по IP', 'Add TV by IP'),
-    ('IP-адрес телевизора (Настройки → Сеть на ТВ):', "The TV's IP address (Settings → Network on the TV):"),
-    ('ТВ не найдены', 'No TVs found'),
-    ('Убрать добавленный вручную', 'Remove the TV added by IP'),
     ('Найти ТВ заново', 'Search for TVs again'),
     ('Ищу…', 'Searching…'),
-    ('пульт ✓', 'remote ✓'),
     ('по IP', 'by IP'),
     ('Это не похоже на IP-адрес (пример: 192.168.1.50).', "That doesn't look like an IP address (e.g. 192.168.1.50)."),
     (' нет Chromecast / Google TV (порт 8009 закрыт)', ' there is no Chromecast / Google TV (port 8009 is closed)'),
@@ -4403,7 +4443,7 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
     ("Не находится — добавьте ТВ по IP в том же окне: Настройки → Сеть на ТВ.",
      "Not found — add the TV by IP in the same window: Settings → Network on the TV."),
     ("Выбрать другой…", "Choose another…"), ("Выбрать из списка…", "Choose from the list…"),
-    ("Найти", "Find"), ("Добавить по IP…", "Add by IP…"),
+    ("Найти", "Find"),
     ("ТВ ещё не выбран. Flingport найдёт его в вашей сети.", "No TV chosen yet. Flingport finds it on your network."),
     ("Ничего не нашлось.", "Nothing found."),
     ("Компьютер и ТВ должны быть в одной сети Wi‑Fi (или по кабелю в том же роутере).",
@@ -4552,7 +4592,7 @@ EN_PHRASES += [   # Connect TV: the steps, their states and the ADB commands
 EN_PHRASES += fling_tools.EN_PHRASES   # the Tools window keeps its texts next to its code
 EN_PHRASES += fling_catalog.EN_PHRASES
 EN_PHRASES += M.PHRASES
-EN_PHRASES += D.PHRASES + [("Найти в сети…", "Find on the network…")]
+EN_PHRASES += D.PHRASES
 EN_PHRASES += TS.PHRASES
 TRAY_PHRASES = [
     ("Включить или выключить ТВ", "Turn the TV on or off"), ("Продолжить", "Resume"),
@@ -7457,59 +7497,6 @@ class VolumeRow(QWidget):
 
 # ---------------------------------------------------------------- the panel (PanelView.swift)
 
-def status_dot_icon(on) -> QIcon:
-    """A small round status mark: green = answers, red = doesn't, grey = not known yet."""
-    k = 2.0
-    pm = QPixmap(int(12 * k), int(12 * k)); pm.setDevicePixelRatio(k)
-    pm.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pm); p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(T.green if on is True else T.red if on is False else T.fg_a(0.35))
-    p.drawEllipse(QRectF(3, 3, 6, 6)); p.end()
-    return QIcon(pm)
-
-
-def fill_device_menu(menu: QMenu, s: "State", parent=None, others_only: bool = False):
-    """Device chooser used by the panel footer, the tray menu and the Connect TV window.
-    others_only: the footer, which already shows the chosen TV — only the other TVs are listed."""
-    menu.clear()
-    cur = s.device["ip"] if s.device else None
-    groups = [(t, [d for d in ds if not (others_only and d["ip"] == cur)]) for t, ds in s.grouped_devices()]
-    groups = [(t, ds) for t, ds in groups if ds]
-    for title, ds in groups:
-        if len(groups) > 1:                        # a heading only when there's more than one kind
-            menu.addSection(tr(title))
-        for d in ds:
-            on = s.tv_status(d)
-            a = menu.addAction(status_dot_icon(on), s.device_label(d))
-            a.setCheckable(True)
-            a.setChecked(bool(s.device) and d["ip"] == s.device["ip"])
-            a.setToolTip(tr({True: "В сети", False: "Не в сети"}.get(on, "Проверяю связь…")))
-            a.triggered.connect(lambda _=False, d=d: s.select_device(d))
-    if others_only:                                # «Выбрать» next to it opens the search and Add by IP
-        return
-    if not s.devices:
-        a = menu.addAction("ТВ не найдены"); a.setEnabled(False)
-    if groups or not s.devices:
-        menu.addSeparator()
-    def find():                                    # the chooser window: animation + cards
-        holder = getattr(s, "_panel_ref", None)
-        D.open_picker(sys.modules[__name__], holder) if holder is not None else s.scan()
-    menu.addAction("Найти в сети…", find)
-    def ask_ip():
-        from PyQt6.QtWidgets import QInputDialog
-        ip, ok = QInputDialog.getText(parent, tr("Добавить ТВ по IP"),
-                                      tr("IP-адрес телевизора (Настройки → Сеть на ТВ):"), text="192.168.1.")
-        if ok and ip:
-            s.add_device_ip(ip)
-    menu.addAction("Добавить по IP…", ask_ip)
-    manual = [d for d in s.devices if d.get("manual")]
-    if manual:
-        fm = menu.addMenu("Убрать добавленный вручную")
-        for d in manual:
-            fm.addAction(d["name"], lambda d=d: s.forget_device(d))
-
-
 def pick_apk(state: "State"):
     """Choose APK file(s) and install them on the TV. Several files = one split app."""
     from PyQt6.QtWidgets import QFileDialog
@@ -9405,6 +9392,7 @@ class Panel(QWidget):
                 else Qt.WindowType.Popup)
         super().__init__(None, kind | Qt.WindowType.FramelessWindowHint | Qt.WindowType.NoDropShadowWindowHint)
         self._view = None                  # a Flingport window shown in place of the panel (present)
+        self._devices = None               # the TV chooser (_picker_toggle), made on first use
         self._view_box = None
         self._view_anim = None             # sliding in or out
         self._view_closing = None          # what ends the sliding out
@@ -9905,11 +9893,11 @@ class Panel(QWidget):
         ft = QHBoxLayout(); ft.setContentsMargins(14, 5, 14, 9); ft.setSpacing(7)
         self.dot = QLabel(); self.dot.setFixedSize(6, 6)
         self.dev_name = NameLabel(11.5)
-        # the TV's name is a quick switcher: every TV with its status, one click away
+        # the TV's name opens the same list as "Choose": every TV with its status, one click away
         self.dev_name.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.dev_name.mousePressEvent = lambda e: self._tv_menu()
+        self.dev_name.mousePressEvent = lambda e: self._picker_toggle()
         self.dot.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.dot.mousePressEvent = lambda e: self._tv_menu()
+        self.dot.mousePressEvent = lambda e: self._picker_toggle()
         self.adb_badge = AdbBadge(18, compact=True)
         self.adb_badge.clicked.connect(self._adb_badge_click)
         self.remote_badge = AdbBadge(18, compact=True, icon="remote", tips=REMOTE_TIPS)
@@ -9922,7 +9910,7 @@ class Panel(QWidget):
         self.switch.setStyleSheet(f"QToolButton{{border:none;padding:0 3px;color:{Theme.css(T.accent)};"
                                   "background:transparent}QToolButton::menu-indicator{image:none}")
         Wash(self.switch, T.acc_a(0.12), 6)
-        # the TV chooser window: searches at once, with an animation and a card per TV
+        # the TV chooser (fling_devices), a popover above this button; it searches at once
         # clicked passes checked=False, which _picker_toggle reads as "close".
         self.switch.clicked.connect(lambda: self._picker_toggle())
         self.ts_note = label("", 10.5, T.fg_a(0.5))   # "via Tailscale · 38 ms" for a tailnet TV
@@ -10025,7 +10013,8 @@ class Panel(QWidget):
 
     def _visible_field(self):
         """The text field on screen, in the panel or in its second window."""
-        return next((e for w in (self, self.side) for e in w.findChildren(QLineEdit) if e.isVisible()), None)
+        tops = (self, self.side, *((self._devices,) if self._devices is not None else ()))
+        return next((e for w in tops for e in w.findChildren(QLineEdit) if e.isVisible()), None)
 
     def _owns(self, w) -> bool:
         return w is self or w is self.side or self.isAncestorOf(w) or self.side.isAncestorOf(w)
@@ -10058,6 +10047,8 @@ class Panel(QWidget):
         aw = QApplication.activeWindow()
         other = aw is not None and aw not in (self, self.side) and not isinstance(aw, QMenu)
         active = self.isVisible() and not editing and not other and self._view is None
+        if self._picking():                  # the TV chooser is up: only Esc, wherever the focus is
+            h.keys, h.swallow_all, active = {0x1B}, False, self.isVisible() and not editing
         if active != h.active:
             print(f"remote keys: {'on' if active else 'off'} (mode={mode}, remote={s.remote_ready}, "
                   f"panel={s.panel}, editing={editing})", flush=True)
@@ -10065,7 +10056,7 @@ class Panel(QWidget):
         # say so while the keys go to the TV instead of the app the user was in
         if not h.active:
             self._kb_help(False)
-        self._show_kb_strip(h.active and tv, mode)
+        self._show_kb_strip((h.active or self._picking()) and tv, mode)      # no jump under the chooser
 
     # Keyboard capture, one switch with three modes (conf "kb_mode"):
     #   all     the whole keyboard goes to Flingport while the panel is open (default): remote keys
@@ -10240,7 +10231,8 @@ class Panel(QWidget):
         if self._keys_stay_behind():
             self._ungrab_keys()
             return
-        if self.isVisible() and self._view is None and not self._editing() and self._kb_capture():
+        if self.isVisible() and self._view is None and not self._picking() and not self._editing() \
+                and self._kb_capture():
             try:
                 self.grabKeyboard()
             except Exception:
@@ -10296,6 +10288,11 @@ class Panel(QWidget):
 
     def _handle_key(self, e) -> bool:
         """Map a key press to TV remote / cast actions. Max layout compatibility."""
+        if self._picking():
+            if e.key() == Qt.Key.Key_Escape:
+                self._picker_toggle(False)
+                return True
+            return False
         if self._view is not None:
             if e.key() == Qt.Key.Key_Escape:
                 self.close_view()
@@ -10450,6 +10447,9 @@ class Panel(QWidget):
     def _escape(self):
         if WD.cancel_active():
             return
+        if self._picking():
+            self._picker_toggle(False)
+            return
         if self._view is not None:
             self.close_view()
             return
@@ -10539,15 +10539,6 @@ class Panel(QWidget):
         if self._view is w:
             self.close_view(animate=False)
         w.show(); w.raise_(); w.activateWindow()
-
-    def _tv_menu(self):
-        m = QMenu(self)
-        fill_device_menu(m, self.state, self, others_only=True)   # the footer already names this TV
-        if m.isEmpty():                            # no other TV: the chooser itself
-            self._picker_toggle(True)
-            return
-        self.state.check_online(force=True)
-        m.exec(self.dev_name.mapToGlobal(self.dev_name.rect().bottomLeft()))
 
     def _hide_tabs(self):
         self.state.conf["hide_tabs"] = True
@@ -10758,19 +10749,34 @@ class Panel(QWidget):
             self.setMinimumSize(0, 0); self.setMaximumSize(16777215, 16777215)
             self.setGeometry(want)
 
-    def _picker_toggle(self, show=None):
-        """The TV chooser, in place of the panel."""
-        if self._view is not None and self._view is getattr(self, "_devices", None):
+    def _picker_toggle(self, show=None, by=None, search=True):
+        """The TV chooser: a popover above "Choose", or over the window `by` that asked for it."""
+        w = self._devices
+        if w is not None and w.isVisible():
             if show is not True:
-                self.close_view()
+                w.hide()
             return
-        if show is False:
+        # the click that closes it (it is a popup) lands on the button too: not a wish to open it again
+        if show is False or (show is None and w is not None and time.monotonic() - w.closed_at < 0.25):
             return
-        if getattr(self, "_devices", None) is None:
+        if w is None:
             D.F = sys.modules[__name__]
-            self._devices = D.DevicePicker(self.state)
-        present(self._devices)
-        self._devices.search()
+            w = self._devices = D.DevicePicker(self.state)
+            w.closed.connect(self._picker_closed)
+        self._ungrab_keys()
+        w.open_by(by or (self.switch if self.isVisible() else self))
+        self._update_keyhook()
+        self.state.check_online(force=True)
+        if search:
+            w.search()
+
+    def _picker_closed(self):
+        if self.isVisible():
+            self._grab_keys()
+        self._update_keyhook()
+
+    def _picking(self) -> bool:
+        return self._devices is not None and self._devices.isVisible()
 
     def _even_volume(self):
         """The box to its top, the TV down by as much: the same loudness, one slider from now on.
@@ -11570,6 +11576,7 @@ class Panel(QWidget):
     def hideEvent(self, e):
         WD.cancel_active()
         self._watch.stop()
+        self._picker_toggle(False)
         self.side.set_shown(False)
         self.widgets._eval()
         self._glide_end(now=True)
@@ -12523,9 +12530,9 @@ class SetupWindow(QWidget):
                 port = adb_port_for(s.ip) if s.ip else 5555
                 self.wip.setText(s.ip or "")
                 self.wconn.setText(str(port) if port != 5555 else "")
-        if self._was_scanning and not s.scanning and self.auto:
+        if self._was_scanning and not s.net_scanning and self.auto:
             QTimer.singleShot(200, self.auto_next)
-        self._was_scanning = s.scanning
+        self._was_scanning = s.net_scanning
         if self._adb_mode and s.adb_ok():               # connected meanwhile (the panel, a command)
             self._adb_stop_watch()
         self.adb_card.setVisible(not SV.is_miracast(s.device))
@@ -12595,7 +12602,7 @@ class SetupWindow(QWidget):
                         (f" · найдено {n}" if n > 1 else ""),
                         extras=(("Выбрать другой…", self._picker, "tv"),))
         if self._searched:
-            return dict(st="fail", info="Ничего не нашлось.",
+            return dict(st="fail", info=D.SAID.get(s.search_note, "Ничего не нашлось."),
                         help_lines=("Компьютер и ТВ должны быть в одной сети Wi‑Fi (или по кабелю в том же роутере).",
                                     "ТВ включён, а не в глубоком сне.",
                                     "Не находится — добавьте ТВ по IP в том же окне: Настройки → Сеть на ТВ."),
@@ -12746,7 +12753,9 @@ class SetupWindow(QWidget):
         """The one TV window: it searches (the list fills in as TVs answer), lists, adds by
         address and shows Tailscale TVs; the same window the panel's "Choose" opens."""
         self._searched = True
-        D.open_picker(sys.modules[__name__], getattr(self.state, "_panel_ref", None) or self)
+        panel = getattr(self.state, "_panel_ref", None)
+        if panel is not None:
+            D.open_picker(panel, by=self)
 
     def _adb_go(self, phase: str, msg: str = ""):
         self._adb_phase, self._adb_msg = phase, msg
