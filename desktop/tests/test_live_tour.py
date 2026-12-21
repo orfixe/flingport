@@ -70,16 +70,38 @@ def child(lang: str, home: str, shots: str) -> None:
         w.show_tips()
         if w.tips is not None:
             bad.append(f"{size}: shown twice")
-        m = w.more_btn.menu()
-        w._more_menu(m)
-        seen += [a.text() for x in (m, *(a.menu() for a in m.actions() if a.menu())) for a in x.actions()]
-        for b in w.findChildren(F.QToolButton):
-            if b.isVisible() and b.width() < b.sizeHint().width() and b.text():
-                bad.append(f"{size}: {b.text()} is cut")
-        if shots:
+        # the column's two pages: every key has its name, whole, and nothing hangs below the picture
+        for page in (0, 1):
+            w.show_page(page)
             app.processEvents()
-            w.grab().save(os.path.join(shots, f"live-{lang}-{size}-plain.png"))
-            m.adjustSize(); m.grab().save(os.path.join(shots, f"menu-{lang}-{size}.png"))
+            for b in w.findChildren(F.QAbstractButton):
+                if not b.isVisible() or not b.text():
+                    continue
+                seen.append(b.text())
+                if b.fontMetrics().horizontalAdvance(b.text()) > b.width() - 6:
+                    bad.append(f"{size} page {page}: {b.text()} is cut")
+            if w.side.height() > w.host.height():
+                bad.append(f"{size} page {page}: the column is {w.side.height()} px, the picture {w.host.height()}")
+            if shots:
+                F.time.sleep(0.4); app.processEvents()
+                w.grab().save(os.path.join(shots, f"live-{lang}-{size}-page{page}.png"))
+        w.show_page(0)
+        # a start that fails before scrcpy says why and offers another try
+        w._opening = True
+        st._set(last_error="E42")
+        if not w.retry.isVisible() or "E42" not in w.msg.text():
+            bad.append(f"{size}: a failed start is not told")
+        keys = []
+        st.tv_key = keys.append
+        w._escape()
+        if keys or w.isVisible():
+            bad.append(f"{size}: Esc without a picture closes the window")
+        w.show()
+        w.container = 1
+        w._escape()
+        w.container = None
+        if keys != [F.KEY["back"]]:
+            bad.append(f"{size}: Esc over the picture is Back")
         w.hide()
     print("RESULT " + json.dumps({"bad": bad, "seen": seen}))
     sys.stdout.flush()
@@ -89,11 +111,14 @@ def child(lang: str, home: str, shots: str) -> None:
 class LiveTour(unittest.TestCase):
     def run_in(self, lang):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home:
-            env = dict(os.environ, QT_QPA_PLATFORM="offscreen", PYTHONIOENCODING="utf-8")
+            with open(os.path.join(home, "screen.json"), "w", encoding="utf-8") as f:   # room for "Large"
+                json.dump({"screens": [{"name": "test", "x": 0, "y": 0, "width": 1920, "height": 1080,
+                                        "logicalDpi": 96, "dpr": 1}]}, f)
+            env = dict(os.environ, QT_QPA_PLATFORM="offscreen:configfile=screen.json", PYTHONIOENCODING="utf-8")
             if sys.platform == "win32":
                 env.setdefault("QT_QPA_FONTDIR", os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts"))
             r = subprocess.run([sys.executable, os.path.abspath(__file__), "child", lang, home],
-                               capture_output=True, text=True, encoding="utf-8", env=env, timeout=120)
+                               capture_output=True, text=True, encoding="utf-8", env=env, cwd=home, timeout=120)
         line = next((x for x in (r.stdout or "").splitlines() if x.startswith("RESULT ")), None)
         self.assertIsNotNone(line, r.stderr[-2000:])
         got = json.loads(line[7:])

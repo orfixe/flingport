@@ -208,11 +208,12 @@ def tonal(accent: str, bg: str, dark: bool) -> dict[str, str]:
     _, c, h = oklch(accent)
     pc = min(c, 0.16)                  # primary: the accent's own colourfulness
     sc = min(c * 0.35, 0.05)           # keys: the same hue, calmer
-    nc = min(c * 0.12, 0.014)          # pads: barely tinted
+    _, bc, bh = oklch(bg)
+    nc = min(bc, 0.014)                # pads: the background's own tint, not the accent's
     bt = tone(bg)
     P = lambda t: at_tone(h, pc, t)
     S = lambda t: at_tone(h, sc, t)
-    N = lambda t: at_tone(h, nc, t)
+    N = lambda t: at_tone(bh, nc, t)
     if dark:
         kt = max(30.0, bt + 13)
         r = dict(primary=P(80), on_primary=P(20), primary_container=P(30), on_primary_container=P(90),

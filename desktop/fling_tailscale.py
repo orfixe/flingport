@@ -119,8 +119,8 @@ PHRASES = [
      "Tailscale: through the {relay} relay, so the delay is higher than with a direct connection."),
     ("ТВ не отвечает через Tailscale. Flingport переподключится, когда связь восстановится.",
      "The TV isn't answering over Tailscale. Flingport reconnects by itself once the connection is back."),
-    ("Через Tailscale — 960 px · 30 к/с. Качество — справа вверху.",
-     "Via Tailscale: 960 px · 30 fps. Quality: top right."),
+    ("Через Tailscale — 960 px · 30 к/с. Качество — в «Экран и звук».",
+     "Via Tailscale: 960 px · 30 fps. Quality is in “Screen and sound”."),
     # adding
     ("Проверяю {ip} через Tailscale…", "Checking {ip} over Tailscale…"),
     ("По адресу {ip} не отвечают ни Cast, ни пульт, ни ADB. Включён ли Tailscale на ТВ?",

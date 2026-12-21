@@ -185,15 +185,15 @@ class Pill(M.PanelTest):
             p.apply_layout({**LY.preset("classic"), "keys": size})
             p.place()
             QTest.qWait(50)
-            row = [c.tabs, c.side, c.help, c.gear, c.compact]
+            row = [c.tabs, c.side, c.menu]
             for a, b in zip(row, row[1:]):
                 self.assertLessEqual(a.geometry().right(), b.geometry().left(), (size, a, b))
-            self.assertLessEqual(c.compact.geometry().right(), c.width(), size)
+            self.assertLessEqual(c.menu.geometry().right(), c.width(), size)
             if size == "s":
                 self.assertFalse(c.side.wide)                       # the smallest keys: the icon only
             # the word is drawn only with room for it (whole texts with the real fonts: test_text_fits)
             if c.side.wide:
-                need = c.tabs.sizeHint().width() + c.side.full_width() + 3 * 26
+                need = c.tabs.sizeHint().width() + c.side.full_width() + c.menu.sizeHint().width()
                 self.assertLessEqual(need, c.width(), size)
 
 

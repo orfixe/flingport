@@ -25,8 +25,8 @@ HELP = {
    "• [send] Отправка на ТВ: вкладка браузера, ссылка, файлы.\n"
    "• [setup] «Подключение…» — три шага. В первый раз начните отсюда.\n"
    "• [tv] Выбранный ТВ и связь с ним. «Выбрать» — другой ТВ.\n"
-   "• [side] «Окно» вверху панели показывает и прячет второе окно: отправка на ТВ, что играет и виджеты. Пока оно спрятано и на ТВ что-то играет, на кнопке горит точка.\n"
-   "• «?» вверху панели — эта справка, шестерёнка — настройки. Внизу справки — «Пройти знакомство снова»."
+   "• [side] «Трансляция» вверху панели показывает и прячет второе окно: отправка на ТВ, что играет и виджеты. Пока оно спрятано и на ТВ что-то играет, на кнопке горит точка.\n"
+   "• «Меню» вверху панели — настройки, каталог приложений и эта справка. Внизу справки — «Пройти знакомство снова»."
   ],
   [
    "Подключить телевизор",
@@ -55,11 +55,11 @@ HELP = {
    "LIVE — экран ТВ на компьютере",
    "• [tabs] Вкладка «● LIVE» вверху панели. Видео идёт с ТВ (через scrcpy, Flingport скачает его сам), мышь и "
    "клавиатура управляют ТВ. Нужна отладка (шаг 3).\n"
-   "• Качество — кнопка справа вверху: размер кадра, кадры/с и поток. «Авто» (1280 px · 60 к/с) само "
-   "снижается до 960 px · 30 к/с, если сеть не успевает. Самый быстрый отклик — 960 px · 60 к/с.\n"
-   "• Мышь: «Мышь» — щелчок ровно туда, куда наведено. «Курсор» — курсор виден и на самом ТВ; с "
-   "Fling Agent он стоит точно под мышью. «Только смотреть» — без управления.\n"
-   "• В строке сверху: отклик — на сколько мс видео в окне отстаёт от ТВ (замеряет Fling Agent), "
+   "• Мышь: щелчок по картинке нажимает в этом месте, правая кнопка — «Назад», колёсико листает. Буквы с клавиатуры "
+   "печатаются на ТВ. Рядом — тот же пульт, что в панели.\n"
+   "• «Экран и звук» под пультом: где слышно звук, размер окна, курсор на экране ТВ и качество. «Авто» "
+   "(1280 px · 60 к/с) само снижается до 960 px · 30 к/с, если сеть не успевает.\n"
+   "• В меню качества: отклик — на сколько мс видео в окне отстаёт от ТВ (замеряет Fling Agent), "
    "пинг — только сеть.\n"
    "• «Диагностика LIVE…» в меню качества: отклик, пинг, кадры/с, кодек и совет, что улучшить.\n"
    "• Видео YouTube и Netflix в LIVE может быть чёрным — защита от записи; меню видно."
@@ -132,8 +132,8 @@ HELP = {
    "• [send] Casting: the browser tab, a link, files.\n"
    "• [setup] “Connection…” — three steps. Start here the first time.\n"
    "• [tv] The chosen TV and its link. “Select” picks another TV.\n"
-   "• [side] “Side” at the top of the panel shows and hides the second window: casting, what plays and widgets. While it is hidden and something plays on the TV, a dot lights on the button.\n"
-   "• “?” at the top of the panel opens this guide, the gear opens Settings. At the bottom of this guide: “Take the tour again”."
+   "• [side] “Casting” at the top of the panel shows and hides the second window: casting, what plays and widgets. While it is hidden and something plays on the TV, a dot lights on the button.\n"
+   "• “Menu” at the top of the panel holds Settings, the app catalog and this guide. At the bottom of this guide: “Take the tour again”."
   ],
   [
    "Connect your TV",
@@ -162,10 +162,10 @@ HELP = {
    "LIVE — the TV's screen on the computer",
    "• [tabs] The “● LIVE” tab at the top of the panel. The video comes from the TV (via scrcpy; Flingport downloads "
    "it), the mouse and keyboard control the TV. Needs debugging (step 3).\n"
-   "• Quality is the button at the top right: frame size, fps and bit rate. “Auto” (1280 px · 60 fps) "
-   "steps down to 960 px · 30 fps when the network can't keep up. The quickest response is 960 px · 60 fps.\n"
-   "• Mouse: “Mouse” clicks exactly where it points. “TV cursor” shows the cursor on the TV itself; with "
-   "Fling Agent it sits right under the mouse. “Just watch” — no control.\n"
+   "• Mouse: a click on the picture presses there, the right button is Back, the wheel scrolls. Letters from the "
+   "keyboard are typed on the TV. Beside it is the same remote as in the panel.\n"
+   "• “Screen and sound” under the remote: where the sound plays, window size, the cursor on the TV and quality. "
+   "“Auto” (1280 px · 60 fps) steps down to 960 px · 30 fps when the network can't keep up.\n"
    "• In the line at the top: response — how many ms the video in the window is behind the TV (Fling "
    "Agent measures it), ping — the network alone.\n"
    "• “LIVE diagnostics…” in the quality menu: response, ping, fps, codec and a tip.\n"
@@ -244,8 +244,8 @@ WINDOWS = {
    "• [send] Отправка на ТВ: вкладка браузера, ссылка, файлы.\n"
    "• [setup] «Подключение…» — три шага. В первый раз начните отсюда.\n"
    "• [tv] Выбранный ТВ и связь с ним. «Выбрать» — другой ТВ.\n"
-   "• [side] «Окно» вверху панели показывает и прячет второе окно: отправка на ТВ, что играет и виджеты. Пока оно спрятано и на ТВ что-то играет, на кнопке горит точка.\n"
-   "• «?» вверху панели — эта справка, шестерёнка — настройки. Внизу справки — «Пройти знакомство снова».",
+   "• [side] «Трансляция» вверху панели показывает и прячет второе окно: отправка на ТВ, что играет и виджеты. Пока оно спрятано и на ТВ что-то играет, на кнопке горит точка.\n"
+   "• «Меню» вверху панели — настройки, каталог приложений и эта справка. Внизу справки — «Пройти знакомство снова».",
   "Отправить видео на ТВ":
    "• Поставьте расширение Flingport в браузер (Chrome, Edge, Firefox). Оно сообщает Flingport, какая вкладка открыта, и продолжает видео на ТВ с того же места.\n"
    "• [cast] «Отправить эту вкладку» в панели или кнопка Flingport в браузере. Из любой программы — Win+Shift+C (если занято — Ctrl+Alt+Shift+C; в панели написано, какое работает). Сменить: Настройки → Трансляция.\n"
@@ -277,8 +277,8 @@ WINDOWS = {
    "• [send] Casting: the browser tab, a link, files.\n"
    "• [setup] “Connection…” — three steps. Start here the first time.\n"
    "• [tv] The chosen TV and its link. “Select” picks another TV.\n"
-   "• [side] “Side” at the top of the panel shows and hides the second window: casting, what plays and widgets. While it is hidden and something plays on the TV, a dot lights on the button.\n"
-   "• “?” at the top of the panel opens this guide, the gear opens Settings. At the bottom of this guide: “Take the tour again”.",
+   "• [side] “Casting” at the top of the panel shows and hides the second window: casting, what plays and widgets. While it is hidden and something plays on the TV, a dot lights on the button.\n"
+   "• “Menu” at the top of the panel holds Settings, the app catalog and this guide. At the bottom of this guide: “Take the tour again”.",
   "Cast video to TV":
    "• Add the Flingport extension to the browser (Chrome, Edge, Firefox). It tells Flingport which tab is open and continues the video on the TV from the same spot.\n"
    "• [cast] “Cast this tab” in the panel or the Flingport button in the browser. From any app: Win+Shift+C (if taken, Ctrl+Alt+Shift+C; the panel says which one works). To change it: Settings → Casting.\n"
