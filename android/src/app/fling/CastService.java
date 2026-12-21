@@ -64,6 +64,7 @@ public class CastService extends Service implements Cast.Listener {
      *  (`am start-foreground-service -n app.fling.debug/app.fling.CastService -a app.fling.DEMO --es title … --es sub … --es app … --ez stuck true`). */
     private static final String ACTION_DEMO = "app.fling.DEMO";
     private boolean demo;
+    private boolean over;                     // destroyed: a cover or a title that comes later is dropped
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService bg = Executors.newSingleThreadExecutor();
@@ -178,6 +179,7 @@ public class CastService extends Service implements Cast.Listener {
 
     @Override public void onDestroy() {
         running = false;
+        over = true;
         prefs.unregisterOnSharedPreferenceChangeListener(onPrefs);
         main.removeCallbacksAndMessages(null);
         queue = Collections.emptyList();
@@ -399,6 +401,7 @@ public class CastService extends Service implements Cast.Listener {
     }
 
     private void update() {
+        if (over) return;
         stopIfIdle(false);
         if (st == null || !st.hasMedia()) { if (st != null) session.setActive(false); post(); return; }
         if (!relativeVolume && st.volume >= 0) volume.setCurrentVolume(Math.round(st.volume / 5f));
@@ -632,7 +635,8 @@ public class CastService extends Service implements Cast.Listener {
                 .setCategory(Notification.CATEGORY_TRANSPORT);
         Integer color = cardColor(this, look.color);
         if (color != null) b.setColor(color);
-        if (art != null) b.setLargeIcon(art);
+        if (color != null && Build.VERSION.SDK_INT < 30) b.setLargeIcon(onCard(icon, color));   // up to Android 10 the card's colour comes from this picture alone
+        else if (art != null) b.setLargeIcon(art);
         else if (media && icon != null) b.setLargeIcon(icon);
         boolean playing = media && st.playing();
         String[] slots = look.now(q, true);                            // up to Android 12 these are the card's buttons
