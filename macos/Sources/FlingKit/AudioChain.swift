@@ -120,7 +120,8 @@ public struct AudioChain: Equatable, Sendable {
 
     public static func decide(_ f: Facts) -> AudioChain {
         if f.direct {                              // a network TV on its own: its level, else its keys
-            return AudioChain(hops: [Hop(kind: .tv, name: f.selfName, via: .device, level: f.selfLevel,
+            return AudioChain(hops: [Hop(kind: .tv, name: f.selfName, host: f.tvHost,
+                                         via: f.tvHost == nil ? .device : .network, level: f.selfLevel,
                                          max: f.selfLevel >= 0 ? Swift.max(f.selfMax, 1) : -1)], direct: true)
         }
         if let o = f.output, o.external {          // a speaker of its own: the TV / receiver don't matter

@@ -192,6 +192,50 @@ import Testing
         #expect(await until { tv.sets.last == 20 })
     }
 
+    /// The Samsung itself is chosen, no box: its level is shown and set in percent.
+    @Test func aChosenSamsungShowsAndTakesItsLevel() async throws {
+        let tv = TV(30)
+        let s = try make(tv)
+        s.selectedDevice = DeviceInfo(ip: tvIP, name: "Demo Living Room", model: "")
+        #expect(s.mainVolume == .waiting && !s.mainIsBehindBox && !s.mainIsCast)
+        s.readMainVolume()
+        #expect(await until { s.mainVolume == .level(30) })
+        #expect(s.takesVolumeLevel && s.mainMuted == false)
+        #expect(await s.setMainVolume(12))
+        #expect(await until { tv.sets.last == 12 })
+        #expect(s.mainVolume == .level(12))
+        tv.level = 13                                    // a key of its own remote
+        s.samsungVolumeKeySent()
+        #expect(await until { s.mainVolume == .level(13) })
+    }
+
+    /// Many Samsungs refuse SetVolume: the level goes by the keys of the remote that is open.
+    @Test func aChosenSamsungThatRefusesALevelIsWalkedByItsOpenRemote() async throws {
+        let s = try make(TV(30))
+        let tv = try #require(s.samsung?.known.first)
+        var r = DLNARenderer(name: "TV", maker: "Samsung", model: "", avt: "", avtService: "")
+        r.rc = "http://192.0.2.20:9197/rc"; r.rcService = NetTVProto.upnpRC
+        let renderer = r
+        final class Keys: SamsungVolumeKeys {
+            var onChange: (() -> Void)?
+            func hasToken(_ tokenKey: String) -> Bool { true }
+            func press(_ key: String, host: String, tokenKey: String) async -> Bool { Issue.record("a second connection"); return false }
+            func pair(host: String, tokenKey: String, name: String) {}
+            func asking(_ host: String) -> Bool { false }
+        }
+        let level = Locked(30)
+        s.behindBox = BehindBoxVolume(send: { req in
+            if req.body?.contains("SetVolume") == true { throw NetTVNet.Refused(status: 500) }
+            return "<CurrentVolume>\(level.get())</CurrentVolume><CurrentMute>0</CurrentMute>"
+        }, findRenderer: { _ in renderer }, webosKeys: { [:] }, samsungKeys: Keys(), stepGap: .zero)
+        s.behindBox.openRemote = { _, key in level.mutate { $0 += key == "KEY_VOLUP" ? 1 : -1 }; return true }
+        s.selectedDevice = tv.device
+        s.readMainVolume()
+        #expect(await until { s.mainVolume == .level(30) })
+        #expect(await s.setMainVolume(26))
+        #expect(await until { level.get() == 26 })
+    }
+
     // MARK: - scenes and widgets
 
     @Test func aSceneSetsTheTVNotTheBox() async throws {

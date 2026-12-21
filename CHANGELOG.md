@@ -42,6 +42,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Fixed
 - macOS, Samsung, LG, Roku, Philips, Panasonic and other network TVs: a key the TV doesn't have says so ("This TV has no such key") instead of doing nothing.
+- macOS: a Samsung chosen by itself shows its volume in percent, in the panel and on the widget, and takes a level.
 - macOS: with a Samsung or an LG chosen, a restart left the remote unconnected and the panel said only "Online": a TV that let this Mac in connects by itself again, any other shows "Pair".
 - macOS: a click on the menu-bar icon closes the open panel; it closed and opened again.
 - macOS, Samsung TVs: the Subtitles and Settings keys of the remote send their keys; they did nothing.
