@@ -688,6 +688,8 @@ final class L {
         e("ТВ не принимает пульт.", "The TV doesn't accept the remote.");
         e("Связать заново", "Pair again");
         e("Переподключить", "Reconnect");
+        e("Проверить связь", "Check connection");
+        e("%s. Нажмите, чтобы проверить связь с этим ТВ.", "%s. Tap to check this TV.");
         e("Спросить", "Ask");
         e("Разрешить", "Allow");
         e("Как включить", "How to turn it on");
@@ -701,6 +703,10 @@ final class L {
         e("Не удалось скачать scrcpy-server: ", "Couldn't download scrcpy-server: ");
 
         // LIVE: screen and mini remote (LiveActivity)
+        e("ТВ больше не выбран. Закройте LIVE и откройте снова из пульта.",
+          "No TV is selected. Close LIVE and open it again from the remote.");
+        e("Выбран другой ТВ. Закройте LIVE и откройте снова из пульта.",
+          "Another TV is selected. Close LIVE and open it again from the remote.");
         e("Подключение…", "Connecting…");
         e("Переподключение…", "Reconnecting…");
         e("Снижаю качество…", "Lowering the quality…");

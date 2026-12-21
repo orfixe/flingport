@@ -31,7 +31,9 @@ S=src/app/fling
     run AdbWhoCheck    $S/AdbWho.java test/AdbWhoCheck.java
     run LauncherCheck  test/LauncherCheck.java
     run WidgetStateCheck $S/WidgetState.java test/WidgetStateCheck.java
+    run LiveSelectionCheck $S/LiveSelection.java test/LiveSelectionCheck.java
     run AppClocksCheck $S/AppClocks.java test/AppClocksCheck.java
+
     run AudioChainCheck $S/AudioChain.java test/AudioChainCheck.java
     run CardLookCheck  $S/CardLook.java $S/CustomKeys.java $S/SamsungProto.java $S/WebOsProto.java test/CardLookCheck.java
     run CastAuthCheck  $S/CastAuth.java $S/Proto.java test/jvm/L.java test/CastAuthCheck.java
