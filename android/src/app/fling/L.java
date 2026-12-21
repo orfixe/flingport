@@ -688,6 +688,8 @@ final class L {
         e("ТВ не принимает пульт.", "The TV doesn't accept the remote.");
         e("Связать заново", "Pair again");
         e("Переподключить", "Reconnect");
+        e("Проверить связь", "Check connection");
+        e("%s. Нажмите, чтобы проверить связь с этим ТВ.", "%s. Tap to check this TV.");
         e("Спросить", "Ask");
         e("Разрешить", "Allow");
         e("Как включить", "How to turn it on");

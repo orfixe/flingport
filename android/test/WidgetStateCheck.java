@@ -60,5 +60,14 @@ public final class WidgetStateCheck {
         check("a tap that waited a second still goes", !WidgetState.late(5000, 6000));
         check("a tap that waited three is dropped", WidgetState.late(5000, 8000));
         check("no key yet", !WidgetState.live("tv", null, 0, 6000));
+
+        check("offline: offer recheck", WidgetState.offerRecheck(true, false, true, false, 0));
+        check("offline is a check, not reconnect", WidgetState.recheckIsCheck(true));
+        check("connecting under 5 s: no button", !WidgetState.offerRecheck(true, false, false, true, 4999));
+        check("connecting 5 s: reconnect button", WidgetState.offerRecheck(true, false, false, true, 5000)
+                && !WidgetState.recheckIsCheck(false));
+        check("no host: no recheck", !WidgetState.offerRecheck(false, false, true, false, 0));
+        check("IR-only: no recheck", !WidgetState.offerRecheck(true, true, true, false, 0));
+        check("up and idle: no recheck", !WidgetState.offerRecheck(true, false, false, false, 0));
     }
 }
