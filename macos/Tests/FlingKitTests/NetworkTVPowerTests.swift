@@ -383,6 +383,21 @@ struct NetworkTVPowerTests {
         #expect((d.dictionary(forKey: NetTVHub.keysKey) as? [String: String])?.count == 2)
     }
 
+    // MARK: - keys a TV doesn't have
+
+    @Test func eachKindKnowsWhichKeysItHas() {
+        for kind in [NetTVKind.webos, .philips, .viera, .roku] { #expect(!kind.has(key: TVKey.audioTrack)) }
+        for color in [TVKey.red, TVKey.green, TVKey.yellow, TVKey.blue] {
+            #expect(!NetTVKind.roku.has(key: color))
+            #expect(NetTVKind.webos.has(key: color) && NetTVKind.philips.has(key: color) && NetTVKind.viera.has(key: color))
+        }
+        // never "no such key" for power, play / pause and volume
+        for kind in NetTVKind.allCases {
+            for code: Int32 in [26, 224, 85, 24, 25, 164] { #expect(kind.has(key: code), "\(kind) \(code)") }
+        }
+        #expect(!NetTVKind.dlna.has(key: ATVKeyCode.dpadUp) && NetTVKind.kodi.has(key: ATVKeyCode.dpadUp))
+    }
+
     // MARK: - the search
 
     @Test func searchSourcesAndGroups() {
