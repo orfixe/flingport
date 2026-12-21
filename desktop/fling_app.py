@@ -5764,7 +5764,7 @@ class CornerBar(QWidget):
         p = self.panel
         go = go or (lambda page: None)
         if page == "keys":
-            m.addAction("‹  " + tr("Назад"), lambda: go("main"))
+            R.stay(m.addAction("‹  " + tr("Назад"), lambda: go("main")))
             m.addSeparator()
             R.fill_more_menu(m, p.state, p, "keys", go)
             return
@@ -5777,15 +5777,13 @@ class CornerBar(QWidget):
         if p.state.adb_ok():
             m.addAction(tr("Клавиши Android TV"), p._adb_pad_toggle)
         if R.hotkeys_supported():
-            m.addAction(tr("Клавиатура компьютера") + "  ›", lambda: go("keys"))
+            R.stay(m.addAction(tr("Клавиатура компьютера") + "  ›", lambda: go("keys")))
 
     def _open_menu(self):
-        page = ["main"]
-        while page:                                  # one list after another, in the same place
-            m = QMenu(self.panel)
-            self.fill_menu(m, page.pop(), page.append)
-            m.exec(self.menu.mapToGlobal(self.menu.rect().bottomLeft()))
-            m.deleteLater()
+        m = R.PagedMenu(self.panel, lambda m, page, go: self.fill_menu(m, page, go))   # its pages turn in place
+        m.setMinimumWidth(m.sizeHint().width())
+        m.exec(self.menu.mapToGlobal(self.menu.rect().bottomLeft()))
+        m.deleteLater()
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
