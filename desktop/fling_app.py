@@ -5312,6 +5312,9 @@ def label(text="", px=12.5, color=None, weight=QFont.Weight.Normal, wrap=False):
     l.setWordWrap(wrap)
     return l
 
+_SET_TEXT, _SET_TIP = QLabel.setText, QWidget.setToolTip   # Qt's own, before install_translation wraps them
+
+
 class OneLine(QLabel):
     """A label that stays on one line whatever the language: what doesn't fit ends in … and the
     whole text is in the tooltip (a line that wraps makes the panel a row taller). Given shorter
@@ -5350,8 +5353,9 @@ class OneLine(QLabel):
         w = max(10, self.contentsRect().width())
         forms = (self._full, *self._short)
         fit = next((f for f in forms if fm.horizontalAdvance(f) <= w), None)
-        QLabel.setText(self, fit if fit is not None else fm.elidedText(forms[-1], Qt.TextElideMode.ElideRight, w))
-        QLabel.setToolTip(self, "" if fit == self._full else self._full)
+        # translated already, or a name that must not be ("Телевизор в гостиной" is not "TV в гостиной")
+        _SET_TEXT(self, fit if fit is not None else fm.elidedText(forms[-1], Qt.TextElideMode.ElideRight, w))
+        _SET_TIP(self, "" if fit == self._full else self._full)
 
 
 def fit_window(w, width, height, min_w=0, min_h=0, frac=0.86):
