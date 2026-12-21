@@ -78,6 +78,9 @@ struct SamsungTests {
 
     @Test func androidKeysMapToSamsungKeys() {
         let k = SamsungProtocol.androidKeys
+        // the panel's Subtitles and Settings keys: without a name the press goes nowhere
+        #expect(k[TVKey.captions] == "KEY_CAPTION")
+        #expect(k[TVKey.settings] == "KEY_MENU")
         #expect(k[ATVKeyCode.dpadUp] == "KEY_UP")
         #expect(k[ATVKeyCode.dpadCenter] == "KEY_ENTER")
         #expect(k[ATVKeyCode.back] == "KEY_RETURN")
