@@ -49,6 +49,7 @@ public final class SwitchCheck {
         one("timed thread", SwitchCheck::timedThread);
         one("debugging answer", SwitchCheck::adbAnswer);
         one("debugging question", SwitchCheck::adbQuestion);
+        one("debugging streams", SwitchCheck::adbLate);
         one("levels", SwitchCheck::levels);
         one("typing", SwitchCheck::typing);
         one("saved lists", SwitchCheck::savedLists);
@@ -502,6 +503,39 @@ public final class SwitchCheck {
     }
 
     // ------------------------------------------------------------ what the screen keeps per TV
+
+    /** A TV slow to open a shell: given up on, then it opens after all. */
+    private static void adbLate() throws Exception {
+        try (java.net.ServerSocket tv = new java.net.ServerSocket(0, 5, java.net.InetAddress.getByName("127.0.0.1"))) {
+            final BlockingQueue<Integer> shut = new LinkedBlockingQueue<>();
+            Thread t = new Thread(() -> {
+                try (java.net.Socket s = tv.accept()) {
+                    java.io.DataInputStream in = new java.io.DataInputStream(s.getInputStream());
+                    java.io.OutputStream o = s.getOutputStream();
+                    Adb.read(in);
+                    Adb.send(o, Adb.CNXN, 0x01000000, 4096, "device::\0".getBytes());
+                    int slow = Adb.read(in).a0;                       // the first shell: no answer in time
+                    int next = Adb.read(in).a0;
+                    Adb.send(o, Adb.OKAY, 70, slow, null);            // now it opens
+                    Adb.send(o, Adb.OKAY, 71, next, null);
+                    Adb.send(o, Adb.WRTE, 71, next, "hello".getBytes());
+                    Adb.send(o, Adb.CLSE, 71, next, null);
+                    for (Adb.Msg m; (m = Adb.read(in)) != null; ) if (m.cmd == Adb.CLSE) shut.add(m.a1);
+                } catch (Exception ignored) {}
+            });
+            t.setDaemon(true);
+            t.start();
+            Adb.choose("127.0.0.1");
+            try (AdbLink l = AdbLink.open(new Adb(new android.content.Context()), "127.0.0.1", tv.getLocalPort())) {
+                boolean gaveUp = false;
+                try { l.shell("slow", 200); } catch (java.io.IOException e) { gaveUp = true; }
+                check("a shell the TV doesn't open is given up on", gaveUp);
+                check("the next one works on the same connection", "hello".equals(l.shell("next", 2000)));
+                Integer id = shut.poll(2, TimeUnit.SECONDS);
+                check("the late one is closed on the TV: " + id, id != null && id == 70);
+            }
+        }
+    }
 
     private static void levels() {
         LevelWalk w = new LevelWalk();

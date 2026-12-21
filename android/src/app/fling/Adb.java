@@ -266,6 +266,7 @@ final class Adb {
                 }
             }
             s.setTcpNoDelay(true);   // keys and touches must not wait for Nagle
+            Lan.watch(s);
             s.setSoTimeout(8000);
             DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(s.getInputStream(), 64 * 1024));
             OutputStream o = s.getOutputStream();

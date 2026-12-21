@@ -7,5 +7,6 @@ import java.net.Socket;
 /** JVM-only: no networks to choose from. */
 final class Lan {
     static void init(android.content.Context c) {}
+    static void watch(Socket s) {}
     static Socket socket(String host) { return new Socket(); }
 }

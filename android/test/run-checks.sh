@@ -48,7 +48,7 @@ S=src/app/fling
     run SpeakerCheck   $S/SpeakerProto.java tvtool/SpeakerWire.java test/SpeakerCheck.java
     run SamsungCheck   $S/WebOsProto.java $S/SamsungProto.java test/SamsungCheck.java
     run ScrcpyCheck    $S/ScrcpyProto.java test/ScrcpyCheck.java
-    run SwitchCheck    $S/Atv.java $S/Cast.java $S/Dial.java $S/Adb.java $S/AppClocks.java $S/LevelWalk.java $S/TypedText.java $S/TvField.java $S/OldTvKeyboard.java \
+    run SwitchCheck    $S/Atv.java $S/Cast.java $S/Dial.java $S/Adb.java $S/AdbLink.java $S/AppClocks.java $S/LevelWalk.java $S/TypedText.java $S/TvField.java $S/OldTvKeyboard.java \
                        $S/Saved.java $S/YtLounge.java $S/Proto.java $S/WebOsProto.java $S/KeyBook.java $S/KeyFile.java \
                        $(find test/jvm/switch -name '*.java') test/SwitchCheck.java
     run TalkBackCheck  $S/TalkBack.java test/TalkBackCheck.java
