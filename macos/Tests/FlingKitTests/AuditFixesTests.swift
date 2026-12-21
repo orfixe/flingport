@@ -251,9 +251,21 @@ struct LGLinkDownTests {
 
 // MARK: - the pairing mark
 
+/// Holds a connection until the test lets it go: no clock, so a slow machine changes nothing.
+private actor Hold {
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+    private var free = 0
+    func wait() async {
+        if free > 0 { free -= 1; return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+    /// One connection: the one that waits, else the next one.
+    func letGo() { if waiting.isEmpty { free += 1 } else { waiting.removeFirst().resume() } }
+}
+
 /// A TV that takes this Mac's certificate (`.accepts`), refuses it, or doesn't answer.
 private final class OneTV: ATVTransporting, @unchecked Sendable {
-    enum Mode { case accepts, refuses, silent, silentAfterAWhile }
+    enum Mode { case accepts, refuses, silent, silentAfter(Hold) }
     private let mode: Mode
     private var frames: [Data]
     private let lock = NSLock()
@@ -270,8 +282,8 @@ private final class OneTV: ATVTransporting, @unchecked Sendable {
         case .accepts: return
         case .refuses: throw ATVError.tlsHandshakeFailed("-9825: misc. bad certificate")
         case .silent: throw ATVError.connectionTimeout
-        case .silentAfterAWhile:
-            try await Task.sleep(for: .milliseconds(300))
+        case .silentAfter(let hold):
+            await hold.wait()
             throw ATVError.connectionTimeout
         }
     }
@@ -346,16 +358,19 @@ private final class OneTV: ATVTransporting, @unchecked Sendable {
         let vault = KeyVault(directory: dir)
         vault.setPaired("192.0.2.10", true)
         vault.setPaired("192.0.2.10", false)
-        let tries = Locked(0)
-        let state = restarted(dir, .silentAfterAWhile, tries: tries)
+        let tries = Locked(0), hold = Hold()
+        let state = restarted(dir, .silentAfter(hold), tries: tries)
         for _ in 0..<3 { state.tryDroppedPairing("192.0.2.10") }
         #expect(await until { tries.get() == 1 })
         state.tryDroppedPairing("192.0.2.10")
         try await Task.sleep(for: .milliseconds(100))
         #expect(state.quietTries["192.0.2.10"] == 1)
-        // it ended without an answer: the next check may try again
+        #expect(tries.get() == 1)
+        // it ended without an answer: the next check may try again, once
+        await hold.letGo()
         #expect(await until { state.tryDroppedPairing("192.0.2.10"); return tries.get() == 2 })
         #expect(state.quietTries["192.0.2.10"] == 2)
+        await hold.letGo()
     }
 
     @Test func aTVNeverPairedIsNotKnockedOn() async throws {
