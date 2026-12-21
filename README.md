@@ -195,7 +195,7 @@ too: ZeroTier, NetBird, WireGuard. See [docs/tailscale.md](docs/tailscale.md).
 ### Windows and appearance
 - On the computer the main panel holds the remote; casting, files and widgets are in a second window
   beside it. A button in the panel's corner hides that window.
-- Widgets: quick keys, climate, “What's on”, favourites, weather, Wi-Fi for guests and
+- Widgets (on the computer and the Mac): quick keys, climate, “What's on”, favourites, weather, Wi-Fi for guests and
   [MagicMirror²](widgets/README.md) modules.
 - 11 themes on the computer, Material You on Android.
 - English and Russian interface.

@@ -25,9 +25,6 @@ S=src/app/fling
     run AppClocksCheck $S/AppClocks.java test/AppClocksCheck.java
     run AudioChainCheck $S/AudioChain.java test/AudioChainCheck.java
     run CastAuthCheck  $S/CastAuth.java $S/Proto.java test/jvm/L.java test/CastAuthCheck.java
-    run ClimateCheck   $S/WebOsProto.java $S/ClimateProto.java $S/HomeAssistant.java $S/ClimateHub.java \
-                       $S/KeyFile.java $S/KeyBox.java $S/ClimateSecrets.java \
-                       $S/JsLiteral.java $S/WidgetPackage.java $S/WidgetRules.java $S/WidgetCatalog.java $S/WidgetStore.java $S/WidgetProvider.java $S/WidgetApi.java $S/WidgetClimate.java test/ClimateCheck.java
     run CustomKeysCheck $S/CustomKeys.java $S/SamsungProto.java $S/WebOsProto.java test/CustomKeysCheck.java
     run DiscoveryCheck $S/CastBook.java test/DiscoveryCheck.java
     run DpadQuarterCheck $S/DpadQuarter.java test/DpadQuarterCheck.java
@@ -50,9 +47,7 @@ S=src/app/fling
     run TvMovesCheck   $S/TvMoves.java test/TvMovesCheck.java
     run TvAudioCheck   $S/WebOsProto.java $S/NetTvProto.java $S/TvAudioProto.java test/TvAudioCheck.java
     run WebOsCheck     $S/WebOsProto.java test/WebOsCheck.java
-    run WidgetCheck    $S/WebOsProto.java $S/JsLiteral.java $S/WidgetPackage.java $S/WidgetRules.java $S/WidgetNet.java $S/WidgetStore.java $S/WidgetCatalog.java $S/WidgetProvider.java $S/WidgetApi.java \
-                       $S/ClimateProto.java $S/HomeAssistant.java $S/ClimateHub.java $S/WidgetClimate.java test/WidgetCheck.java
 } | tee "$out/result.txt"
 
 awk '/^CHECKS/ { n++; total += $3; if ($4 != "0") bad++ }
-     END { printf "android checks: %d programs, %d checks, %d with failures\n", n, total, bad; exit (n == 26 && bad == 0) ? 0 : 1 }' "$out/result.txt"
+     END { printf "android checks: %d programs, %d checks, %d with failures\n", n, total, bad; exit (n == 24 && bad == 0) ? 0 : 1 }' "$out/result.txt"

@@ -115,9 +115,9 @@ F-Droid builds the app from source on its own server and signs it with its own k
 the obstacle (all of the APK is free software); building is:
 
 - **Flavour.** The GitHub build updates itself from GitHub and pins its signing key (Guard), and the
-  Play build drops user widgets and the exact alarm. This branch adds a flavour `fdroid` to
-  `android/build.gradle.kts`: the Play build's no-op Updater, no REQUEST_INSTALL_PACKAGES, user widgets
-  on, exact alarm kept, and an empty signer pin (F-Droid's key would otherwise be refused). Not built
+  Play build drops the exact alarm. This branch adds a flavour `fdroid` to
+  `android/build.gradle.kts`: the Play build's no-op Updater, no REQUEST_INSTALL_PACKAGES,
+  exact alarm kept, and an empty signer pin (F-Droid's key would otherwise be refused). Not built
   here (no Android SDK on this machine): run `./gradlew assembleFdroidRelease` once before submitting.
 - **Prebuilt files in `android/assets/`.** F-Droid's scanner refuses binaries in the source.
   The draft `android/fdroid/app.fling.yml` removes them and:

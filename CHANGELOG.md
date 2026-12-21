@@ -12,7 +12,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Changed
 
-- Android, the TV search: a device found by network debugging names itself — the name its owner gave it, its maker and model, a TV or a phone icon — when it already knows this phone (asked over ADB without a prompt on its screen). One that doesn't is "Android device" with "doesn't know this phone yet" and an icon of its own (a screen with a phone), not a bare "ADB device" with a phone's icon. The list keeps a steady order, named ones first. A device added by its address is named the same way.
+- Android, the TV search: a device found by network debugging names itself — the name its owner gave it, its maker and model, a TV or a phone icon — when it already knows this phone (asked over ADB without a prompt on its screen). One that doesn't is "Android device" with an icon of its own (a screen with a phone), not a bare "ADB device" with a phone's icon. The list keeps a steady order, named ones first. A device added by its address is named the same way.
+
+### Removed
+
+- Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
 - Windows, Linux: the guide's "Getting started" picture — the number of "Remote | LIVE" no longer hides under the number of the Side button, and its line no longer runs across that button; a number whose way to the margin is taken sits on the corner of its own frame.

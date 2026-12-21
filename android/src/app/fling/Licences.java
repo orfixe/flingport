@@ -19,12 +19,12 @@ import java.util.List;
 
 /** Settings → About → Open-source licences: the texts that travel inside the APK —
  *  assets/licenses/ (build.gradle.kts copies the port's LICENSE, NOTICE, CREDITS and
- *  THIRD-PARTY-NOTICES, the Apache-2.0 text, openscreen's BSD licence) and assets/mm/licenses/
- *  (the widget runtime's libraries). A list, then one text at a time, as the files are. */
+ *  THIRD-PARTY-NOTICES, the Apache-2.0 text, openscreen's BSD licence). A list, then one text
+ *  at a time, as the files are. */
 final class Licences {
     private Licences() {}
 
-    static final String DIR = "licenses", WIDGETS = "mm/licenses";
+    static final String DIR = "licenses";
 
     /** The port's files in the order a reader wants them; any other file comes after, by name. */
     private static final String[] ORDER = {"LICENSE", "NOTICE", "CREDITS.md", "THIRD-PARTY-NOTICES.md",
@@ -32,11 +32,6 @@ final class Licences {
 
     /** What a file is, in a line. */
     static String describe(String path) {
-        if (path.startsWith(WIDGETS + "/")) {
-            String n = path.substring(WIDGETS.length() + 1);
-            if (n.endsWith(".txt")) n = n.substring(0, n.length() - 4);
-            return L.t("Виджеты") + ": " + n;
-        }
         switch (path.substring(path.lastIndexOf('/') + 1)) {
             case "LICENSE": return L.t("Лицензия Flingport (MIT)");
             case "NOTICE": return L.t("Уведомление об авторстве");
@@ -48,16 +43,13 @@ final class Licences {
         }
     }
 
-    /** Asset paths: the port's folder first (known names in ORDER, then the rest), then the widgets'. */
-    static List<String> files(String[] port, String[] widgets) {
+    /** Asset paths: the known names in ORDER, then the rest by name. */
+    static List<String> files(String[] port) {
         List<String> out = new ArrayList<>();
         List<String> have = new ArrayList<>(Arrays.asList(port == null ? new String[0] : port));
         for (String n : ORDER) if (have.remove(n)) out.add(DIR + "/" + n);
         Collections.sort(have);
         for (String n : have) out.add(DIR + "/" + n);
-        List<String> w = new ArrayList<>(Arrays.asList(widgets == null ? new String[0] : widgets));
-        Collections.sort(w, String.CASE_INSENSITIVE_ORDER);
-        for (String n : w) out.add(WIDGETS + "/" + n);
         return out;
     }
 
@@ -66,7 +58,7 @@ final class Licences {
     }
 
     static void show(Activity a, Ui ui) {
-        List<String> paths = files(list(a, DIR), list(a, WIDGETS));
+        List<String> paths = files(list(a, DIR));
         if (paths.isEmpty()) {
             ui.ask(a, L.t("Лицензии открытого ПО"), L.t("Тексты лицензий не найдены в этой сборке."), null,
                     new String[]{L.t("Закрыть")}, new Runnable[]{null});
