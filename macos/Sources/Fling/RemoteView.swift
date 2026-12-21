@@ -265,7 +265,7 @@ struct RemoteView: View {
             }
             Spacer()
             if showBadge, !hasKeyboardRow { keyboardBadge }
-            RemoteMoreMenu(state: state)                 // port: scenes, sleep timer, on / off
+            RemoteMoreMenu(state: state)                 // port: scenes, sleep timer, dimming
             KeyButton(symbol: "power", size: 26, danger: true, state: state, code: ATVKeyCode.power)
                 .help(tr(powerHelp))
                 .padding(.leading, 6)
