@@ -423,6 +423,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         } else if (layBefore != null) {                                 // editing, and Settings changed it meanwhile:
             RemoteLayout saved = RemoteLayout.parse(prefs.getString("remote_layout", null));
             if (!saved.toString().equals(layBefore.toString())) {       // "Готово" would write the edit over that change
+                tilesBefore = null;                                     // only the layout gives way to Settings
+                customBefore = null;
                 finishEdit(false);
                 useLayout(saved);
             }
@@ -665,6 +667,17 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         return reachable == null ? LINK_CONNECTING : LINK_UP;
     }
 
+    /** What the header says about an Android TV. */
+    private String nowLine() {
+        switch (WidgetState.now(linkState() == LINK_OFFLINE, linkState() == LINK_CONNECTING, tvOn, tvApp, tvApp != null && HIDDEN.contains(tvApp))) {
+            case WidgetState.N_AWAY: return offlineCause();
+            case WidgetState.N_CONNECTING: return L.t("Подключаюсь…");
+            case WidgetState.N_OFF: return L.t("ТВ выключен");
+            case WidgetState.N_APP: return appName(tvApp);
+            default: return L.t("Главный экран");
+        }
+    }
+
     /** The connection in words, for a tap on the TV's name and for screen readers; on screen it
      *  is only the dot: green — connected, red — the TV doesn't answer, grey — connecting. */
     private String pathLabel() {
@@ -730,6 +743,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         row.addView(names, Ui.lpW(1));
         final Ui.M3Switch mute = ui.new M3Switch(prefs.getBoolean("speaker_mute", true));
         mute.onChange = () -> prefs.edit().putBoolean("speaker_mute", mute.on).apply();
+        mute.setContentDescription(L.t("Без звука на телефоне"));
         row.addView(mute, Ui.lp(-2, -2));
         col.addView(row, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 0));
         Runnable music = () -> speakerStart(h, false), game = () -> speakerStart(h, true);
@@ -1091,6 +1105,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private static void setIfNew(TextView t, String s) { if (!s.contentEquals(t.getText())) t.setText(s); }
 
     /** One volume block: the device's name over its slider, the number at the end. */
+    /** For TalkBack: whose volume it is. */
+    private static void nameVolume(View slider, String whose) {
+        String s = L.t("Громкость") + (whose == null || whose.isEmpty() ? "" : ": " + whose);
+        if (!s.contentEquals(slider.getContentDescription() == null ? "" : slider.getContentDescription())) slider.setContentDescription(s);
+    }
+
     private View volSliderRow(TextView label, Ui.Slider s, TextView num, boolean mute) {
         LinearLayout col = ui.col();
         col.setPadding(ui.dp(6), ui.dp(4), ui.dp(6), 0);
@@ -2186,6 +2206,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         });
         row.addView(no, ui.margins(Ui.lp(-2, -2), 0, 0, 8, 0));
         row.addView(yes);
+        ui.reach(box, no);
+        ui.reach(box, yes);
         box.addView(row);
         return box;
     }
@@ -2303,14 +2325,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 x.setBackground(ui.oval(ui.red));
                 FrameLayout.LayoutParams xp = new FrameLayout.LayoutParams(ui.dp(18), ui.dp(18), Gravity.TOP | Gravity.END);
                 xp.setMargins(0, ui.dp(3), ui.dp(3), 0);
-                FrameLayout hit = new FrameLayout(this);            // the place to tap: the tile's corner, 40 dp
+                FrameLayout hit = new FrameLayout(this);            // the place to tap: the tile's corner, 48 dp
                 hit.addView(x, xp);
                 hit.setContentDescription(L.f("Убрать %s", app[0]));
                 hit.setOnClickListener(v -> { List<String[]> l = apps(); if (idx < l.size()) { l.remove(idx); saveApps(l); } });
                 hit.setOnLongClickListener(v -> { startTileDrag(cell, idx); return true; });
                 hit.setVisibility(editTiles ? View.VISIBLE : View.GONE);
                 tileBadges.add(hit);
-                cell.addView(hit, new FrameLayout.LayoutParams(ui.dp(40), ui.dp(40), Gravity.TOP | Gravity.END));
+                cell.addView(hit, new FrameLayout.LayoutParams(ui.dp(48), Math.min(ui.dp(48), tileH), Gravity.TOP | Gravity.END));
                 cell.setOnDragListener((v, ev) -> onTileDrag(v, ev, idx));
                 cellView = cell;
             } else {
@@ -2377,6 +2399,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void setEditTiles(boolean on) {
         boolean was = editTiles;
         editTiles = on;
+        backWhileEditing(on || editLayout);
         if (was != on && (tilesStrip || !on)) { buildApps(); sync(); return; }   // row <-> grid
         for (View b : tileBadges) b.setVisibility(on ? View.VISIBLE : View.GONE);
         if (tileBar != null) tileBar.setVisibility(on && !editLayout ? View.VISIBLE : View.GONE);
@@ -2592,8 +2615,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         }
         android.widget.ScrollView sv = new android.widget.ScrollView(this) {
             @Override protected void onMeasure(int w, int hs) {
-                int max = (int) (getResources().getDisplayMetrics().heightPixels * 0.55f);
-                super.onMeasure(w, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST));
+                super.onMeasure(w, Ui.listHeight(this, 0.55f, hs));
             }
         };
         sv.addView(col);
@@ -3579,6 +3601,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         return dictation;
     }
 
+    /** Starts listening, or stops it. Also a click without a touch: TalkBack's double tap, a keyboard. */
+    private void micPress() {
+        if (voice) dictation().stop();
+        else if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
+        else dictation().start();
+    }
+
     /** Hold to talk; a short tap starts it and the recognizer stops at a pause. */
     private boolean micTouch(View v, MotionEvent e) {
         switch (e.getActionMasked()) {
@@ -3587,12 +3617,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
                 micDown = SystemClock.uptimeMillis();
                 micWasOn = voice;
-                if (voice) { dictation().stop(); return true; }
-                if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, REQ_MIC);
-                    return true;
-                }
-                dictation().start();
+                micPress();
                 return true;
             case MotionEvent.ACTION_UP:
             case MotionEvent.ACTION_CANCEL:
@@ -3799,18 +3824,18 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 chip.setSingleLine(true);
                 chip.setEllipsize(TextUtils.TruncateAt.END);
                 chip.setGravity(Gravity.CENTER);
+                ui.reach(col, chip);
                 grid.addView(chip, ui.margins(Ui.lpW(1), 3, 0, 3, 0));
             }
             for (int i = (g.length - 1) % 3; i != 0 && i < 3; i++) grid.addView(new View(this), ui.margins(Ui.lpW(1), 3, 0, 3, 0));
         }
         col.addView(pickerHeader(L.t("Другое")));
         col.addView(ui.row(L.t("Приложение"), "tv_play", null, false, v -> { dlg[0].dismiss(); addCustomApp(); }));
-        col.addView(ui.row(L.t("Свой текст"), "send", null, false, v -> { dlg[0].dismiss(); addCustomText(); }));
-        col.addView(ui.row(L.t("Громкость на уровень"), "spk_wave", null, false, v -> { dlg[0].dismiss(); addCustomVolume(); }));
+        col.addView(ui.row(L.t("Свой текст"), "send", null, false, v -> { dlg[0].dismiss(); addCustomText("", null); }));
+        col.addView(ui.row(L.t("Громкость на уровень"), "spk_wave", null, false, v -> { dlg[0].dismiss(); addCustomVolume("", null); }));
         android.widget.ScrollView sv = new android.widget.ScrollView(this) {
             @Override protected void onMeasure(int w, int hs) {
-                int max = (int) (getResources().getDisplayMetrics().heightPixels * 0.6f);
-                super.onMeasure(w, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST));
+                super.onMeasure(w, Ui.listHeight(this, 0.6f, hs));
             }
         };
         sv.addView(col);
@@ -3840,29 +3865,33 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         dlg[0] = ui.ask(this, L.t("Приложение"), null, col, new String[]{L.t("Отмена")}, new Runnable[]{null});
     }
 
-    private void addCustomText() {
+    /** named, wrong: asked again, with the name typed before and what was missing. */
+    private void addCustomText(String named, String wrong) {
         final EditText text = ui.field(L.t("Введите текст"), false);
         final EditText name = ui.field(L.t("Название кнопки"), false);
+        name.setText(named);
         LinearLayout col = ui.col();
         col.addView(text);
         col.addView(name, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 0));
-        ui.ask(this, L.t("Свой текст"), L.t("Кнопка напечатает его на ТВ."), col,
+        ui.ask(this, L.t("Свой текст"), wrong != null ? wrong : L.t("Кнопка напечатает его на ТВ."), col,
                 new String[]{L.t("Добавить"), L.t("Отмена")}, new Runnable[]{() -> {
                     String t = text.getText().toString();
-                    if (t.isEmpty()) return;
                     String n = name.getText().toString().trim();
+                    if (t.isEmpty()) { addCustomText(n, L.t("Введите текст, который напечатает кнопка.")); return; }
                     custom.add(new CustomKeys.Key("t", t, n.isEmpty() ? (t.length() > 12 ? t.substring(0, 12) + "…" : t) : n, "send"));
                     saveCustom();
                 }, null});
     }
 
-    private void addCustomVolume() {
+    private void addCustomVolume(String typed, String wrong) {
         final EditText lvl = ui.field("20", false);
+        lvl.setText(typed);
+        lvl.setSelection(lvl.length());
         lvl.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
-        ui.ask(this, L.t("Громкость на уровень"), L.t("От 0 до 100."), lvl,
+        ui.ask(this, L.t("Громкость на уровень"), wrong != null ? wrong : L.t("От 0 до 100."), lvl,
                 new String[]{L.t("Добавить"), L.t("Отмена")}, new Runnable[]{() -> {
                     String v = lvl.getText().toString().trim();
-                    if (!CustomKeys.valid("v", v)) { say(L.t("Нужно число от 0 до 100.")); return; }
+                    if (!CustomKeys.valid("v", v)) { addCustomVolume(v, L.t("Нужно число от 0 до 100.")); return; }
                     custom.add(new CustomKeys.Key("v", v, L.f("Громкость %s", v), "spk_wave"));
                     saveCustom();
                 }, null});
@@ -3876,6 +3905,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private String openBlock;
     /** The layout before arranging began: Back puts it back. */
     private RemoteLayout layBefore;
+    /** With it: the tiles ({their pref, its value or null}) and the person's own keys. */
+    private String[] tilesBefore;
+    private String customBefore;
     private LinearLayout editPanel, blocksBox, volKeysRow;
     private final Map<String, Block> blocks = new java.util.HashMap<>();
     private Block linkBlock;
@@ -4049,6 +4081,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         back.setContentDescription(L.t("Назад"));
         View home = fast.hold(ui.remoteKey("home", null, 50 * kf, Ui.K_KEY, v -> tvKey(Atv.HOME)), Atv.HOME, () -> host);
         home.setContentDescription(L.t("Домой"));
+        ui.reach(dp, back);
+        ui.reach(dp, home);
         row.addView(back);
         row.addView(new View(this), Ui.lp(ui.dp(96 * kf), 1));
         row.addView(home);
@@ -4102,10 +4136,13 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         LinearLayout low = ui.row();
         low.setGravity(Gravity.CENTER);
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, keyH, 1);
-        low.addView(wideKey("back", "Назад", Atv.BACK, kf), bp);
+        View bk = wideKey("back", "Назад", Atv.BACK, kf), hm = wideKey("home", "Домой", Atv.HOME, kf);
+        ui.reach(dp, bk);                                             // 37 dp high on a narrow phone, the gaps around it are free
+        ui.reach(dp, hm);
+        low.addView(bk, bp);
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(0, keyH, 1);
         hp.setMargins(ui.dp(8 * kf), 0, 0, 0);
-        low.addView(wideKey("home", "Домой", Atv.HOME, kf), hp);
+        low.addView(hm, hp);
         if (side) {
             View mute = ui.remoteKey("spk_slash", null, 48 * kf, Ui.K_KEY, v -> { v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP); tvKey(Atv.MUTE); });
             mute.setContentDescription(L.t("Без звука"));
@@ -4335,11 +4372,15 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void setEditLayout(boolean on) {
         if (on == editLayout) return;
         openBlock = null;
-        if (on) { layBefore = lay.copy(); fillEditPanel(); }
+        if (on) {
+            layBefore = lay.copy();
+            tilesBefore = new String[]{appsKey(), prefs.getString(appsKey(), null)};
+            customBefore = custom.toString();
+            fillEditPanel();
+        }
         editLayout = on;
         setEditTiles(on);                                              // the tiles drag and lose ✕ as before
         buildCustom();
-        backWhileEditing(on);
         if (on) ctlBox.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
         applyLayout();
     }
@@ -4348,8 +4389,15 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
     private void finishEdit(boolean save) {
         if (dragBlock != null) { Block b = dragBlock; dragBlock = null; settleDrag(b); }
         if (save) prefs.edit().putString("remote_layout", lay.toString()).apply();
-        else if (layBefore != null) { lay = layBefore; rebuildKeys(); buildApps(); buildCustom(); }
+        else if (layBefore != null) {
+            lay = layBefore;
+            if (tilesBefore != null) prefs.edit().putString(tilesBefore[0], tilesBefore[1]).apply();   // null: the TV's own again
+            if (customBefore != null) { custom = CustomKeys.parse(customBefore); prefs.edit().putString("custom_keys", custom.toString()).apply(); }
+            rebuildKeys(); buildApps(); buildCustom();
+        }
         layBefore = null;
+        tilesBefore = null;
+        customBefore = null;
         setEditLayout(false);
         if (save) toast(L.t("Пульт сохранён"));
     }
@@ -4398,6 +4446,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         done.setPadding(ui.dp(16), ui.dp(9), ui.dp(16), ui.dp(9));
         done.setBackground(ui.rippleRound(ui.accA(ui.dark ? 0.22f : 0.14f), 14));
         done.setOnClickListener(v -> finishEdit(true));
+        ui.reach(tvCard, done);
         top.addView(done);
         editPanel.addView(top, ui.margins(Ui.lp(-1, -2), 10, 0, 6, 10));
         Ui.Chips pr = ui.new Chips();                                 // in a row; one under another when "Классический" would be cut
@@ -4439,12 +4488,14 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         return r[0];
     }
 
-    /** Back while arranging: the layout from before, not leaving the app. */
+    /** Back while arranging the remote: as it was before; the tiles alone: done. Not leaving the app. */
+    private void backFromEdit() { if (editLayout) finishEdit(false); else setEditTiles(false); }
+
     private void backWhileEditing(boolean on) {
         if (Build.VERSION.SDK_INT < 33) return;                        // onBackPressed below
         android.window.OnBackInvokedDispatcher d = getOnBackInvokedDispatcher();
         if (on && backCb == null) {
-            android.window.OnBackInvokedCallback cb = () -> finishEdit(false);
+            android.window.OnBackInvokedCallback cb = this::backFromEdit;
             backCb = cb;
             d.registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, cb);
         } else if (!on && backCb != null) {
@@ -4455,7 +4506,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() {
-        if (editLayout) { finishEdit(false); return; }
+        if (editLayout || editTiles) { backFromEdit(); return; }
         super.onBackPressed();
     }
 
@@ -4527,22 +4578,19 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         });
         FrameLayout frame = new FrameLayout(this);
         frame.addView(scroll, new FrameLayout.LayoutParams(-1, -1));
-        noticeBar = ui.row();
-        noticeBar.setGravity(Gravity.CENTER_VERTICAL);
+        notice = ui.text("", 14, ui.fg, false);
+        noticeActs = ui.new Ends();
+        // the repairs beside the words; two of them, or a large font, leave no room for the words: under them
+        noticeBar = ui.new Beside(notice, new TextView[]{notice}, 32, noticeActs, 0.4f, true);
         noticeBar.setPadding(ui.dp(14), ui.dp(6), ui.dp(8), ui.dp(6));
         noticeBar.setMinimumHeight(ui.dp(48));
         noticeBar.setElevation(ui.dp(10));                          // a clear shadow: it floats above the page
         noticeBar.setVisibility(View.GONE);
         noticeBar.setOnClickListener(v -> hideNotice.run());
-        notice = ui.text("", 14, ui.fg, false);
         notice.setLineSpacing(0, 1.15f);
         notice.setCompoundDrawablePadding(ui.dp(10));
         notice.setGravity(Gravity.CENTER_VERTICAL);
         notice.setPadding(0, ui.dp(6), 0, ui.dp(6));
-        noticeBar.addView(notice, Ui.lpW(1));
-        noticeActs = ui.row();
-        noticeActs.setGravity(Gravity.CENTER_VERTICAL);
-        noticeBar.addView(noticeActs);
         FrameLayout.LayoutParams np = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
         frame.addView(noticeBar, np);
         setContentView(frame);
@@ -4555,9 +4603,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 top = ins.getSystemWindowInsetTop(); bottom = ins.getSystemWindowInsetBottom();
                 left = ins.getSystemWindowInsetLeft(); right = ins.getSystemWindowInsetRight();
             }
-            scroll.setPadding(left, top, right, bottom);
+            // on the frame, not the list inside: over the keyboard the list must really get shorter, only then
+            // does it bring the field being typed in into view (padding of its own it doesn't count)
+            v.setPadding(left, top, right, bottom);
             int side = ui.dp(14);
-            np.setMargins(left + side, 0, right + side, bottom + ui.dp(14));
+            np.setMargins(side, 0, side, side);
             np.width = getResources().getConfiguration().screenWidthDp > 520 ? ui.dp(480) : -1;   // tablets: the column's width
             noticeBar.setLayoutParams(np);
             return Build.VERSION.SDK_INT >= 30 ? WindowInsets.CONSUMED : ins.consumeSystemWindowInsets();
@@ -4660,6 +4710,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         nowSub = ui.text("", 14, ui.fgA(0.5f), false);
         nowCard.addView(nowSub, ui.margins(Ui.lp(-1, -2), 4, 4, 4, 0));
         nowProg = ui.new Slider();
+        nowProg.setContentDescription(L.t("Перемотка"));
         nowProg.listener = (v, user) -> {
             if (!user) return;
             Cast.Status cs = view();
@@ -4716,6 +4767,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         for (TextView t : new TextView[]{xLink, xSpeed, xRestart}) {
             t.setPadding(ui.dp(10), ui.dp(7), ui.dp(10), ui.dp(7));
             extra.addView(t, ui.margins(Ui.lp(-2, -2), 3, 0, 3, 0));
+            ui.reach(nowCard, t);
         }
         android.widget.HorizontalScrollView xs = new android.widget.HorizontalScrollView(this);
         xs.setHorizontalScrollBarEnabled(false);
@@ -4731,6 +4783,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         volSpk = ui.icon("spk_wave", ui.fgA(0.5f), 18);
         vol.addView(volSpk);
         castVol = ui.new Slider();
+        castVol.setContentDescription(L.t("Громкость"));
         castVol.listener = (v, user) -> {
             castVolNum.setText(v + "%");
             volPending = v;
@@ -4855,6 +4908,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         pinOk.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
         pinOk.setBackground(ui.rippleRound(ui.accA(0.12f), 10));
         pinOk.setOnClickListener(v -> submitPin());
+        ui.reach(pinBox, pinOk);
         pr.addView(pinOk, ui.margins(Ui.lp(-2, -2), 8, 0, 0, 0));
         pinBox.addView(pr);
         pinBox.addView(ui.row(L.t("Отмена"), null, null, false, v -> atv.cancelPairing()), ui.margins(Ui.lp(-1, -2), -12, 6, -12, 0));
@@ -4900,9 +4954,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         keys.addView(edit, ui.margins(Ui.lp(ui.dp(hk), ui.dp(hk)), 0, 0, 8, 0));
         pinned = prefs.getBoolean("pin_remote", false);
         final FrameLayout pin = (FrameLayout) ui.key(pinned ? "pin_fill" : "pin", null, hk, false, null);
-        pin.setContentDescription(L.t("Закрепить пульт"));
+        pin.setContentDescription(L.t(pinned ? "Открепить пульт" : "Закрепить пульт"));
         pin.setOnClickListener(v -> {
             setPinned(!pinned);
+            pin.setContentDescription(L.t(pinned ? "Открепить пульт" : "Закрепить пульт"));
             v.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
             Motion.of(pin).scale(Motion.on(this) ? 0.8f : 1f).ms(90).end(() -> {
                 ((ImageView) pin.getChildAt(0)).setImageDrawable(new Ui.Glyph(pinned ? "pin_fill" : "pin", ui.onTonal, 1.3f));
@@ -4925,6 +4980,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         TextView longest = ui.text(L.t("Подключаюсь…"), 17 * 0.8f, ui.fg, true);
         LinearLayout hdr = ui.new Beside(hv, new TextView[]{hl, longest}, 0, keys, 0, true);
         hdr.setPadding(ui.dp(10), 0, ui.dp(6), ui.dp(10));
+        ui.reach(hv, reconnKey);                                     // hv takes touches itself (a long press), hdr has the rest
+        ui.reach(hdr, reconnKey);
         irHide.add(more);
         adbOnly.add(more);
         ctlHdr = hdr;
@@ -5022,6 +5079,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         boxVolLink.setOnClickListener(v -> { boxVolOpen = volRows[0].getVisibility() != View.VISIBLE; sync(); });
         boxVolLink.setVisibility(View.GONE);
         sb.body.addView(boxVolLink, Ui.lp(-1, -2));
+        ui.reach(sb.body, boxVolLink);
         TextView hw = ui.text(L.t("Работают и кнопки телефона"), 12, ui.fgA(0.35f), false);
         hw.setGravity(Gravity.CENTER);
         hwHint = hw;
@@ -5061,7 +5119,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             return true;
         });
         ty.addView(typeEdit, Ui.lpW(1));
-        micKey = (FrameLayout) ui.key("mic", null, 44, false, null);
+        micKey = (FrameLayout) ui.key("mic", null, 44, false, v -> micPress());   // touches go to micTouch, which keeps them
         micKey.setOnTouchListener(this::micTouch);
         micKey.setContentDescription(L.t("Голосовой ввод"));
         micIcon = (ImageView) micKey.getChildAt(0);
@@ -6037,10 +6095,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                        : samState.equals("waiting") ? ownK.askText()
                        : samState.equals("denied") ? L.t("ТВ не разрешил подключение")
                        : samState.equals("error") || samState.equals("offline") ? L.t("ТВ не отвечает") : L.t("Подключаюсь…"))
-                    : tvApp != null && HIDDEN.contains(tvApp) ? L.t("Главный экран")
-                    : linkState() == LINK_OFFLINE ? offlineCause()
-                    : linkState() == LINK_CONNECTING ? L.t("Подключаюсь…")
-                    : tvApp != null ? appName(tvApp) : Boolean.FALSE.equals(tvOn) ? L.t("ТВ выключен") : L.t("Главный экран");
+                    : nowLine();
             tvNow.setText(now);
             syncConnecting();
             for (TextView c : chips) ui.setChipActive(c, c.getTag().equals(tvApp));
@@ -6058,6 +6113,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             AudioChain ch = chain();
             AudioChain.Hop m = mainHop = ch.main;
             setIfNew(tvVolLabel, m.name);
+            nameVolume(tvVolSlider, m.name);
             tvVolRow.setVisibility(m.known() || ch.waiting ? View.VISIBLE : View.GONE);
             tvVolSlider.setEnabled(!ch.waiting);
             if (ch.waiting) { tvVolSlider.set(0); tvVolNum.setText("…"); }
@@ -6076,6 +6132,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 volRows[i].setVisibility(o != null && open ? View.VISIBLE : View.GONE);
                 if (o == null) continue;
                 setIfNew(volLabels[i], o.name);
+                nameVolume(volSliders[i], o.name);
                 if (!moving(o)) { volSliders[i].set(o.pct()); volNums[i].setText(o.pct() + "%"); }
                 line.append(line.length() == 0 ? "" : " · ").append(L.f("Громкость %s: %s из %s", o.name, String.valueOf(o.level), String.valueOf(o.max)));
             }

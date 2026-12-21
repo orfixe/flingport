@@ -320,6 +320,12 @@ final class Ui {
         }
 
         @Override protected void onMeasure(int w, int h) {
+            if (stacked && second.getVisibility() == GONE) {             // alone again: a line, as at first
+                stacked = false;
+                setOrientation(HORIZONTAL);
+                setGravity(Gravity.CENTER_VERTICAL);
+                first.setLayoutParams(new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+            }
             if (MeasureSpec.getMode(w) != MeasureSpec.UNSPECIFIED && second.getVisibility() != GONE) {
                 int any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
                 second.measure(any, any);
@@ -344,6 +350,28 @@ final class Ui {
                 }
             }
             super.onMeasure(w, h);
+        }
+    }
+
+    /** A few buttons at the end of a line; wider than the place: one under another. */
+    final class Ends extends LinearLayout {
+        Ends() { super(ctx); setGravity(Gravity.CENTER_VERTICAL | Gravity.END); }
+
+        @Override protected void onMeasure(int w, int h) {
+            int any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED), line = getPaddingLeft() + getPaddingRight();
+            for (int i = 0; i < getChildCount(); i++) {
+                View c = getChildAt(i);
+                LayoutParams p = (LayoutParams) c.getLayoutParams();
+                c.measure(any, any);
+                line += c.getMeasuredWidth() + p.leftMargin + p.rightMargin;
+            }
+            boolean asked = MeasureSpec.getMode(w) == MeasureSpec.UNSPECIFIED;      // how wide would one line be?
+            if (!asked) {
+                int to = line > MeasureSpec.getSize(w) ? VERTICAL : HORIZONTAL;
+                if (to != getOrientation()) setOrientation(to);
+            }
+            super.onMeasure(w, h);
+            if (asked) setMeasuredDimension(line, getMeasuredHeight());
         }
     }
 
@@ -691,6 +719,9 @@ final class Ui {
         private View to;
         private float dx, dy;
 
+        private final java.util.List<View> inside = new java.util.ArrayList<>();
+        private final android.graphics.Rect at = new android.graphics.Rect();
+
         private Reach(ViewGroup box, int min) {
             super(new android.graphics.Rect(), box);
             this.box = box;
@@ -714,21 +745,45 @@ final class Ui {
             if (p.getTouchDelegate() == null) p.setTouchDelegate(new Reach(p, min));
         }
 
+        /** A key whose own row is no higher than it: `box`, further out, has the room around it. */
+        static void in(ViewGroup box, View key, int min) {
+            if (!(box.getTouchDelegate() instanceof Reach)) box.setTouchDelegate(new Reach(box, min));
+            ((Reach) box.getTouchDelegate()).inside.add(key);
+        }
+
+        private boolean holds(View v) {
+            android.view.ViewParent p = v.getParent();
+            while (p != null && p != box) p = p.getParent();
+            return p == box;
+        }
+
+        private float best;
+
+        /** The key nearest to the touch, when its 48 dp reach there. */
+        private void offer(View c, float x, float y) {
+            if (c.getVisibility() != View.VISIBLE || !c.isEnabled() || !(c.isClickable() || rows.contains(c))) return;
+            float gx = Math.max(0, (min - c.getWidth()) / 2f), gy = Math.max(0, (min - c.getHeight()) / 2f);
+            if (gx == 0 && gy == 0) return;
+            at.set(0, 0, c.getWidth(), c.getHeight());
+            box.offsetDescendantRectToMyCoords(c, at);
+            if (x < at.left - gx || x >= at.right + gx || y < at.top - gy || y >= at.bottom + gy) return;
+            float mx = Math.max(0, Math.min(c.getWidth() - 1, x - at.left)), my = Math.max(0, Math.min(c.getHeight() - 1, y - at.top));
+            float far = (float) Math.hypot(x - at.left - mx, y - at.top - my);
+            if (to != null && far >= best) return;
+            to = c;                                          // the touch, moved to the nearest point of the key
+            best = far;
+            dx = mx - x;
+            dy = my - y;
+        }
+
         @Override public boolean onTouchEvent(MotionEvent e) {
             int act = e.getActionMasked();
             if (act == MotionEvent.ACTION_DOWN) {
                 to = null;
                 float x = e.getX(), y = e.getY();
-                for (int i = 0; i < box.getChildCount() && to == null; i++) {
-                    View c = box.getChildAt(i);
-                    if (c.getVisibility() != View.VISIBLE || !c.isEnabled() || !(c.isClickable() || rows.contains(c))) continue;
-                    float gx = Math.max(0, (min - c.getWidth()) / 2f), gy = Math.max(0, (min - c.getHeight()) / 2f);
-                    if (gx == 0 && gy == 0) continue;
-                    if (x < c.getLeft() - gx || x >= c.getRight() + gx || y < c.getTop() - gy || y >= c.getBottom() + gy) continue;
-                    to = c;                                  // the touch, moved to the nearest point of the key
-                    dx = Math.max(0, Math.min(c.getWidth() - 1, x - c.getLeft())) - x;
-                    dy = Math.max(0, Math.min(c.getHeight() - 1, y - c.getTop())) - y;
-                }
+                for (int i = 0; i < box.getChildCount(); i++) offer(box.getChildAt(i), x, y);
+                inside.removeIf(v -> !holds(v));             // rebuilt since
+                for (View v : inside) if (v.isShown()) offer(v, x, y);
             }
             if (to == null) return false;
             MotionEvent m = MotionEvent.obtain(e);
@@ -739,6 +794,9 @@ final class Ui {
             return took;
         }
     }
+
+    /** Touches up to 48 dp around `key` are its own, as far as `box` (any view around it) goes. */
+    void reach(ViewGroup box, View key) { Reach.in(box, key, dp(48)); }
 
     /** Equal chips in one row; when a word of one would be cut even at the smallest size (three
      *  long names on a narrow screen), the chips go one under another, each the full width. */
@@ -820,6 +878,10 @@ final class Ui {
             setClickable(true);
             setOnClickListener(v -> toggle());
             describe();
+            addOnAttachStateChangeListener(new OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View v) { Reach.on(v, dp(48)); }
+                @Override public void onViewDetachedFromWindow(View v) {}
+            });
         }
 
         void toggle() { set(!on, true); }
@@ -836,7 +898,14 @@ final class Ui {
         }
 
         private void describe() {
-            if (android.os.Build.VERSION.SDK_INT >= 30) setStateDescription(on ? "✓" : "—");
+            if (android.os.Build.VERSION.SDK_INT >= 30) setStateDescription(on ? L.t("Включено") : L.t("Выключено"));
+        }
+
+        @Override public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo info) {
+            super.onInitializeAccessibilityNodeInfo(info);
+            info.setClassName("android.widget.Switch");
+            info.setCheckable(true);
+            info.setChecked(on);
         }
 
         @Override protected void onMeasure(int w, int h) { setMeasuredDimension(dp(52), dp(32)); }
@@ -898,6 +967,57 @@ final class Ui {
         return ask(a, title, message, extra, labels, actions, false);
     }
 
+    /** The height for a dialog's list: a part of the screen, and never more than the dialog has left for it. */
+    static int listHeight(View v, float share, int given) {
+        int max = (int) (v.getResources().getDisplayMetrics().heightPixels * share);
+        if (View.MeasureSpec.getMode(given) != View.MeasureSpec.UNSPECIFIED) max = Math.min(max, View.MeasureSpec.getSize(given));
+        return View.MeasureSpec.makeMeasureSpec(max, View.MeasureSpec.AT_MOST);
+    }
+
+    /** A dialog's card: words that scroll when the window is too low for them (large font, many rows, the
+     *  keyboard), and the buttons under them, always there. So many buttons that no words would be left:
+     *  the buttons scroll with the words. */
+    private final class Sheet extends LinearLayout {
+        private final LinearLayout words, keys;
+        private final android.widget.ScrollView scroll;               // null: `list` scrolls by itself
+
+        Sheet(LinearLayout words, View list, LinearLayout keys) {
+            super(ctx);
+            this.words = words; this.keys = keys;
+            setOrientation(VERTICAL);
+            LayoutParams p = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT, 1f);   // the one that gives way
+            if (list == null) {
+                scroll = new android.widget.ScrollView(ctx);
+                scroll.addView(words, new FrameLayout.LayoutParams(-1, -2));
+                addView(scroll, p);
+            } else {
+                scroll = null;
+                p.topMargin = dp(16);
+                addView(words, lp(-1, -2));
+                addView(list, p);
+            }
+            addView(keys, lp(-1, -2));
+        }
+
+        @Override protected void onMeasure(int w, int h) {
+            if (scroll != null && MeasureSpec.getMode(h) != MeasureSpec.UNSPECIFIED) {
+                int line = MeasureSpec.makeMeasureSpec(MeasureSpec.getSize(w) - getPaddingLeft() - getPaddingRight(), MeasureSpec.EXACTLY);
+                int any = MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED);
+                boolean under = keys.getParent() == this;
+                keys.measure(line, any);
+                words.measure(line, any);
+                int text = words.getMeasuredHeight() - (under ? 0 : keys.getMeasuredHeight());
+                int left = MeasureSpec.getSize(h) - getPaddingTop() - getPaddingBottom() - keys.getMeasuredHeight();
+                boolean fits = left >= Math.min(text, dp(160));
+                if (fits != under) {
+                    ((ViewGroup) keys.getParent()).removeView(keys);
+                    (fits ? this : words).addView(keys, lp(-1, -2));
+                }
+            }
+            super.onMeasure(w, h);
+        }
+    }
+
     /** The first button deletes, resets or turns something off: red, and not drawn as the main one. */
     Dialog askRisky(Activity a, String title, String message, View extra, String[] labels, Runnable[] actions) {
         return ask(a, title, message, extra, labels, actions, true);
@@ -906,18 +1026,20 @@ final class Ui {
     private Dialog ask(Activity a, String title, String message, View extra, String[] labels, Runnable[] actions, boolean risky) {
         Dialog d = new Dialog(a);
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
-        LinearLayout box = col();
+        LinearLayout words = col(), keys = col();
+        boolean own = extra instanceof android.widget.ScrollView;        // a long list scrolls by itself, under the title
+        Sheet box = new Sheet(words, own ? extra : null, keys);
         GradientDrawable bg = round(card, 28);
         if (card == page) bg.setStroke(Math.max(1, dp(1)), fgA(0.16f));   // AMOLED: black on black needs an edge
         box.setBackground(bg);
         box.setPadding(dp(24), dp(24), dp(24), dp(16));
-        box.addView(text(title, 20, fg, true));
+        words.addView(text(title, 20, fg, true));
         if (message != null && !message.isEmpty()) {
             TextView m = text(message, 15, fgA(0.72f), false);
             m.setLineSpacing(dp(3), 1f);
-            box.addView(m, margins(lp(-1, -2), 0, 12, 0, 0));
+            words.addView(m, margins(lp(-1, -2), 0, 12, 0, 0));
         }
-        if (extra != null) box.addView(extra, margins(lp(-1, -2), 0, 16, 0, 0));
+        if (extra != null && !own) words.addView(extra, margins(lp(-1, -2), 0, 16, 0, 0));
         for (int i = 0; i < labels.length; i++) {
             final Runnable act = actions[i];
             boolean main = i == 0, warn = main && risky;
@@ -927,7 +1049,7 @@ final class Ui {
             b.setPadding(dp(16), dp(12), dp(16), dp(12));
             b.setBackground(rippleRound(main && !warn ? accA(dark ? 0.22f : 0.14f) : tonal, 14));
             b.setOnClickListener(v -> { d.dismiss(); if (act != null) act.run(); });
-            box.addView(b, margins(lp(-1, -2), 0, main ? 20 : 8, 0, 0));
+            keys.addView(b, margins(lp(-1, -2), 0, main ? 20 : 8, 0, 0));
         }
         d.setContentView(box);
         Window w = d.getWindow();
@@ -1346,6 +1468,7 @@ final class Ui {
         bp.setMargins(0, dp(8), dp(8), 0);
         btn.setElevation(dp(2));
         f.addView(btn, bp);
+        reach(f, btn);
         return f;
     }
 
