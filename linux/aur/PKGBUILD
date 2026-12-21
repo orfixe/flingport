@@ -20,6 +20,8 @@ optdepends=('python-dbus: KDE notifications and the Bluetooth remote'
             'android-tools: adb from the system (Flingport can download its own)'
             'scrcpy: the TV screen on the computer (Flingport can download its own)'
             'libpulse: parecord, TV sound on the computer'
+            'qt6-imageformats: the picture of the TV menus when no TV is found'
+            'libnotify: notices (notify-send)'
             'xorg-xprop: window detection on X11')
 options=('!debug')
 # catt, androidtvremote2 and pyytlounge are pip-installed into the venv in build() (network). The
