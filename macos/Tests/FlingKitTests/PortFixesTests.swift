@@ -50,7 +50,7 @@ private final class Typed: @unchecked Sendable {
         listener.newConnectionHandler = { $0.cancel() }
         listener.start(queue: .global())
         defer { listener.cancel() }
-        #expect(await waitFor { listener.port?.rawValue ?? 0 != 0 })
+        #expect(await waitFor { listener.state == .ready })
         let port = try #require(listener.port?.rawValue)
 
         let state = AppState(catt: nil, browsers: BrowserReader(runner: Quiet()))
