@@ -430,6 +430,7 @@ public class SettingsActivity extends Activity {
             if (i < names.size()) {
                 TextView t = ui.chip(names.get(i), x -> on.accept(at));
                 if (names.get(i).equals(now)) ui.setChipActive(t, true);
+                ui.reach(col, t);
                 v = t;
             }
             row.addView(v, ui.margins(Ui.lpW(1), 3, 0, 3, 0));

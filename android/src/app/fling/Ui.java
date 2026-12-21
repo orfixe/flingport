@@ -719,6 +719,9 @@ final class Ui {
         private View to;
         private float dx, dy;
 
+        private final java.util.List<View> inside = new java.util.ArrayList<>();
+        private final android.graphics.Rect at = new android.graphics.Rect();
+
         private Reach(ViewGroup box, int min) {
             super(new android.graphics.Rect(), box);
             this.box = box;
@@ -742,21 +745,45 @@ final class Ui {
             if (p.getTouchDelegate() == null) p.setTouchDelegate(new Reach(p, min));
         }
 
+        /** A key whose own row is no higher than it: `box`, further out, has the room around it. */
+        static void in(ViewGroup box, View key, int min) {
+            if (!(box.getTouchDelegate() instanceof Reach)) box.setTouchDelegate(new Reach(box, min));
+            ((Reach) box.getTouchDelegate()).inside.add(key);
+        }
+
+        private boolean holds(View v) {
+            android.view.ViewParent p = v.getParent();
+            while (p != null && p != box) p = p.getParent();
+            return p == box;
+        }
+
+        private float best;
+
+        /** The key nearest to the touch, when its 48 dp reach there. */
+        private void offer(View c, float x, float y) {
+            if (c.getVisibility() != View.VISIBLE || !c.isEnabled() || !(c.isClickable() || rows.contains(c))) return;
+            float gx = Math.max(0, (min - c.getWidth()) / 2f), gy = Math.max(0, (min - c.getHeight()) / 2f);
+            if (gx == 0 && gy == 0) return;
+            at.set(0, 0, c.getWidth(), c.getHeight());
+            box.offsetDescendantRectToMyCoords(c, at);
+            if (x < at.left - gx || x >= at.right + gx || y < at.top - gy || y >= at.bottom + gy) return;
+            float mx = Math.max(0, Math.min(c.getWidth() - 1, x - at.left)), my = Math.max(0, Math.min(c.getHeight() - 1, y - at.top));
+            float far = (float) Math.hypot(x - at.left - mx, y - at.top - my);
+            if (to != null && far >= best) return;
+            to = c;                                          // the touch, moved to the nearest point of the key
+            best = far;
+            dx = mx - x;
+            dy = my - y;
+        }
+
         @Override public boolean onTouchEvent(MotionEvent e) {
             int act = e.getActionMasked();
             if (act == MotionEvent.ACTION_DOWN) {
                 to = null;
                 float x = e.getX(), y = e.getY();
-                for (int i = 0; i < box.getChildCount() && to == null; i++) {
-                    View c = box.getChildAt(i);
-                    if (c.getVisibility() != View.VISIBLE || !c.isEnabled() || !(c.isClickable() || rows.contains(c))) continue;
-                    float gx = Math.max(0, (min - c.getWidth()) / 2f), gy = Math.max(0, (min - c.getHeight()) / 2f);
-                    if (gx == 0 && gy == 0) continue;
-                    if (x < c.getLeft() - gx || x >= c.getRight() + gx || y < c.getTop() - gy || y >= c.getBottom() + gy) continue;
-                    to = c;                                  // the touch, moved to the nearest point of the key
-                    dx = Math.max(0, Math.min(c.getWidth() - 1, x - c.getLeft())) - x;
-                    dy = Math.max(0, Math.min(c.getHeight() - 1, y - c.getTop())) - y;
-                }
+                for (int i = 0; i < box.getChildCount(); i++) offer(box.getChildAt(i), x, y);
+                inside.removeIf(v -> !holds(v));             // rebuilt since
+                for (View v : inside) if (v.isShown()) offer(v, x, y);
             }
             if (to == null) return false;
             MotionEvent m = MotionEvent.obtain(e);
@@ -767,6 +794,9 @@ final class Ui {
             return took;
         }
     }
+
+    /** Touches up to 48 dp around `key` are its own, as far as `box` (any view around it) goes. */
+    void reach(ViewGroup box, View key) { Reach.in(box, key, dp(48)); }
 
     /** Equal chips in one row; when a word of one would be cut even at the smallest size (three
      *  long names on a narrow screen), the chips go one under another, each the full width. */
@@ -848,6 +878,10 @@ final class Ui {
             setClickable(true);
             setOnClickListener(v -> toggle());
             describe();
+            addOnAttachStateChangeListener(new OnAttachStateChangeListener() {
+                @Override public void onViewAttachedToWindow(View v) { Reach.on(v, dp(48)); }
+                @Override public void onViewDetachedFromWindow(View v) {}
+            });
         }
 
         void toggle() { set(!on, true); }
@@ -1434,6 +1468,7 @@ final class Ui {
         bp.setMargins(0, dp(8), dp(8), 0);
         btn.setElevation(dp(2));
         f.addView(btn, bp);
+        reach(f, btn);
         return f;
     }
 
