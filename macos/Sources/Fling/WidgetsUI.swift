@@ -70,7 +70,10 @@ enum WidgetGlue {
                                      cast: { await PortServices.shared.castLink($0, start: MediaFiles.urlStart($0)) })
         center.register(climate, for: "climate")
         // port: Wi-Fi for guests, for Flingport's own bundled module only (WiFiGuest.swift)
-        center.register(WiFiGuestProvider(), for: "wifi")
+        let wifi = WiFiGuestProvider()
+        // macOS's password window is another program's: the panel waits for the answer under it
+        wifi.asking = { on in Task { @MainActor in PortServices.shared.holdPanel(on) } }
+        center.register(wifi, for: "wifi")
         WidgetBridge.ownWiFiModule = { w in
             guard w.module == wifiModule, let mine = resources?.appendingPathComponent("modules/" + wifiModule) else { return false }
             return sameFiles(center.installedFiles(w.module), mine)

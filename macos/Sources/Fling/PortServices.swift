@@ -28,6 +28,8 @@ final class PortServices: ObservableObject {
 
     /// Set by StatusItemController.
     var isPanelShown: () -> Bool = { false }
+    /// Port: the panel stays open while a window of macOS itself is answered (FlingPanel.hold).
+    var holdPanel: (Bool) -> Void = { _ in }
     var openPanel: () -> Void = {}
     /// Port (protocol 2 `toggle_panel`): opens the panel, or closes it when open.
     var togglePanel: () -> Void = {}
