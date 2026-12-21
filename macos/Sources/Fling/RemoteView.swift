@@ -17,7 +17,9 @@ import FlingKit
 struct RemoteView: View {
     @ObservedObject var state: AppState
     @State private var typed = ""
-    @State private var showTypeField = false
+    @State private var showTypeField = ShotHarness.typeFieldOpen
+    @State private var typeHover = false                   // port
+    @State private var micHover = false                    // port
     @AppStorage("typeLive") private var liveTyping = true
     @State private var typist: LiveTypist?           // port: what the TV field holds, changes in order (LiveTyping.swift)
     @State private var liveTask: Task<Void, Never>?
@@ -115,17 +117,16 @@ struct RemoteView: View {
         HStack(spacing: 8) {
             Toggle(isOn: Binding(get: { capture.enabled },
                                  set: { v in animate(.easeInOut(duration: 0.12)) { capture.enabled = v } })) {
-                Text(tr("Keyboard")).font(.system(size: 11.5))
-                    .foregroundStyle(capture.enabled ? .primary : .secondary)
+                Text(tr("Keyboard")).font(.system(size: 11)).foregroundStyle(.secondary)
                     .lineLimit(1).minimumScaleFactor(0.8)
             }
             .toggleStyle(.switch).controlSize(.mini)
             .help(tr(capture.enabled ? "The Mac's keys go to the TV while this panel is open. Click to turn this off"
                                      : "Off: the keys stay with the Mac. Click to control the TV from the keyboard"))
             Button { animate(.easeInOut(duration: 0.15)) { showKeyHelp.toggle() } } label: {
-                Image(systemName: showKeyHelp ? "questionmark.circle.fill" : "questionmark.circle").font(.system(size: 13))
+                Image(systemName: showKeyHelp ? "questionmark.circle.fill" : "questionmark.circle").font(.system(size: 12))
                     .foregroundStyle(showKeyHelp ? Color.accentColor : .secondary)
-                    .frame(width: 22, height: 22).contentShape(Rectangle())
+                    .frame(width: 20, height: 20).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .help(tr("How the keyboard controls the TV")).accessibilityLabel(tr("How the keyboard controls the TV"))
@@ -149,7 +150,7 @@ struct RemoteView: View {
                 .help(tr("Move with W A S D (E = OK, Q = Back)"))
         }
         .padding(2)
-        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 7))
+        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 6.5))
     }
 
     private func schemeOption<L: View>(_ scheme: KeyScheme, @ViewBuilder label: () -> L) -> some View {
@@ -159,7 +160,7 @@ struct RemoteView: View {
         } label: {
             label()
                 .foregroundStyle(on ? Color.accentColor : Color.secondary)
-                .frame(width: 44, height: 30)
+                .frame(width: 38, height: 25)
                 .background(on ? Color.accentColor.opacity(0.18) : Color.clear, in: RoundedRectangle(cornerRadius: 5))
                 .contentShape(Rectangle())
         }
@@ -309,7 +310,7 @@ struct RemoteView: View {
         .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 4)
     }
 
-    /// Keyboard icon reveals the type field; mic stays beside it.
+    /// The wide key reveals the type field in its place; mic stays beside it.
     /// Transport unchanged: `AppState.sendTVText` → Android TV Remote IME.
     /// Keyboard button, three ways to get text onto the TV:
     ///  • Live (default): every letter shows up on the TV as you type; Return
@@ -332,17 +333,20 @@ struct RemoteView: View {
                         resetTyping()
                     }
                 } label: {
-                    Image(systemName: "keyboard")
-                        .font(.system(size: 11.5, weight: .medium))
-                        .foregroundStyle(Color.primary)
+                    HStack(spacing: 6) {
+                        Image(systemName: "keyboard").font(.system(size: 13, weight: .medium))
+                        if !showTypeField {
+                            Text(tr("Type on the TV")).font(.system(size: 12, weight: .semibold))
+                                .lineLimit(1).minimumScaleFactor(0.8)
+                        }
+                    }
+                    .frame(maxWidth: showTypeField ? 32 : .infinity, minHeight: 28, maxHeight: 28)
+                    .modifier(PillFace(hovering: typeHover, active: showTypeField, radius: 8))
                 }
-                .buttonStyle(.plain)
-                .frame(width: 24, height: 22)
-                .background(showTypeField ? Color.accentColor.opacity(0.22)
-                                          : Color.primary.opacity(0.07),
-                            in: RoundedRectangle(cornerRadius: 5))
+                .buttonStyle(KeyPressStyle())
+                .onHover { typeHover = $0 }
                 .help(tr(showTypeField ? "Hide keyboard" : "Keyboard — type text (right-click for options)"))
-                .accessibilityLabel(tr(showTypeField ? "Hide keyboard" : "Show keyboard"))
+                .accessibilityLabel(tr(showTypeField ? "Hide keyboard" : "Type on the TV"))
                 .contextMenu {
                     Button(tr(liveTyping ? "✓ Live — letters appear as you type" : "Live — letters appear as you type")) {
                         liveTyping = true
@@ -386,14 +390,13 @@ struct RemoteView: View {
                     Task { await state.toggleVoiceSearch() }
                 } label: {
                     Image(systemName: state.tvVoiceActive ? "mic.fill" : "mic")
-                        .font(.system(size: 11.5))
-                        .foregroundStyle(state.tvVoiceActive ? Color.red : Color.primary)
+                        .font(.system(size: 13))
+                        .foregroundStyle(state.tvVoiceActive ? AnyShapeStyle(Color.red) : AnyShapeStyle(.foreground))
+                        .frame(width: 32, height: 28)
+                        .modifier(PillFace(hovering: micHover, radius: 8))
                 }
-                .buttonStyle(.plain)
-                .frame(width: 24, height: 22)
-                .background(state.tvVoiceActive ? Color.red.opacity(0.15)
-                                                : Color.primary.opacity(0.07),
-                            in: RoundedRectangle(cornerRadius: 5))
+                .buttonStyle(KeyPressStyle())
+                .onHover { micHover = $0 }
                 .help(tr(state.tvVoiceActive ? "Stop voice search" : "Voice search"))
             }
             if state.tvVoiceActive {
@@ -864,8 +867,8 @@ private struct MiniKeys: View {
         }
     }
     private func cap(_ t: String) -> some View {
-        Text(verbatim: t).font(.system(size: 7.5, weight: .bold, design: .rounded))
-            .frame(width: 11, height: 11)
+        Text(verbatim: t).font(.system(size: 7, weight: .bold, design: .rounded))
+            .frame(width: 9.5, height: 9.5)
             .overlay(RoundedRectangle(cornerRadius: 2.5).strokeBorder(lineWidth: 0.8))
     }
 }
