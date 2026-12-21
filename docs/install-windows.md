@@ -130,7 +130,7 @@ Flingport in Safari → Settings → Extensions.
 | Away from home | remote access over Tailscale: *Settings → Remote access* and the **Via Tailscale** group in the TV chooser — see [Remote access over Tailscale](tailscale.md) |
 | Settings, themes | *Menu* at the top of the panel or *Settings…* in the tray menu: 11 themes, accent colour, "As the system", remote and casting options, About |
 | Next-video notifications | on by default (green bell); click "Notify when the video changes" to turn off (red bell) |
-| Guide, compact view | *Menu* at the top of the panel. Compact view keeps the artwork and ⏪ ⏯ ⏩ ⏹ keys — labels show on hover |
+| Guide, compact view | *Menu* at the top of the panel. Compact view is a small panel: what plays, Back, Home, ⏪ ⏯ ⏩ ⏹, Power, the volume and one line with the TV, LIVE, *Menu* and the way back to the full view — labels show on hover |
 | Language, light / dark | the globe (RU \| EN) and the moon (Auto \| Light \| Dark) at the bottom of the panel |
 | Start with Windows | "Start at login" |
 | Commands | `fling`, `fling setup`, `fling settings`, `fling about`, `fling tools`, `fling catalog`, `fling cast-tab`, `fling clip`, `fling screenshot`, `fling install-apk app.apk`, `fling send file…`, `fling play file/folder/playlist…`, `fling slideshow folder`, `fling next` / `fling prev`, `fling scene "Name"`, `fling sleep-timer 30`, `fling tv-on` / `fling tv-off`, `fling help`, `fling quit` |
