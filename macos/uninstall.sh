@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
-# Removes Flingport from this Mac: the app and what it keeps for this user (settings, TV keys,
-# logs, caches, its Keychain items). Run by "Flingport Installer.app" → Uninstall, or by hand:
+# Removes FlingPort from this Mac: the app and what it keeps for this user (settings, TV keys,
+# logs, caches, its Keychain items). Run by "FlingPort Installer.app" → Uninstall, or by hand:
 #   bash macos/uninstall.sh            (asks nothing: the installer asked before)
 #
-# Kept, because they are not only Flingport's:
+# Kept, because they are not only FlingPort's:
 #   ~/Pictures/Fling        screenshots taken from the TV (your files)
 #   ~/.android/adbkey       adb's own key, shared with every adb on this Mac
 #   ~/.local/bin/catt, uv   tools installed with uv, other programs may use them
@@ -31,7 +31,7 @@ gone() {   # gone <path>…: removes what exists and says so
   done
 }
 
-# the running copy first (only this one: a Flingport somewhere else keeps running)
+# the running copy first (only this one: a FlingPort somewhere else keeps running)
 for a in "$APP" "$H/Applications/Fling Port.app"; do
   pkill -f "$a/Contents/MacOS/Fling" 2>/dev/null || true
   pkill -f "$a/Contents/PlugIns/FlingportWidget.appex/Contents/MacOS/FlingportWidget" 2>/dev/null || true
@@ -45,8 +45,8 @@ if [ -f "$DER" ] && [ -z "${FLING_PORT_HOME:-}" ]; then
   security delete-identity -Z "$SHA1" >/dev/null 2>&1 && echo "removed: Keychain identity \"Fling Android TV Remote\""
 fi
 if [ -z "${FLING_PORT_HOME:-}" ]; then
-  while security delete-internet-password -l "Flingport · Kodi" >/dev/null 2>&1; do echo "removed: Keychain \"Flingport · Kodi\""; done
-  while security delete-generic-password -s "Flingport · Climate" >/dev/null 2>&1; do echo "removed: Keychain \"Flingport · Climate\""; done
+  while security delete-internet-password -l "FlingPort · Kodi" >/dev/null 2>&1; do echo "removed: Keychain \"FlingPort · Kodi\""; done
+  while security delete-generic-password -s "FlingPort · Climate" >/dev/null 2>&1; do echo "removed: Keychain \"FlingPort · Climate\""; done
   defaults delete "$ID" >/dev/null 2>&1 || true
 fi
 
@@ -66,6 +66,6 @@ rm -rf "$L/Containers/$ID.widget" 2>/dev/null || true
 # Open at login (SMAppService) is registered for the app itself: with the app gone macOS has
 # nothing to start, and drops the entry from Login Items.
 echo ""
-if [ "$removed" -eq 0 ]; then echo "Flingport was not installed here: nothing to remove."
-else echo "Flingport removed."; fi
+if [ "$removed" -eq 0 ]; then echo "FlingPort was not installed here: nothing to remove."
+else echo "FlingPort removed."; fi
 echo "Kept: ~/Pictures/Fling, ~/.android/adbkey, catt and uv in ~/.local/bin."

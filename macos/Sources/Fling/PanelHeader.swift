@@ -39,7 +39,7 @@ struct PanelHeader: View {
                 Button(tr("Tools…")) { ToolsWindowController.shared.show(state: state) }
                 Button(tr("Take the tour again")) { FirstRunCenter.shared.replay() }
                 Divider()
-                Button(tr("Quit Flingport")) { NSApp.terminate(nil) }
+                Button(tr("Quit FlingPort")) { NSApp.terminate(nil) }
             } label: {
                 Image(systemName: "ellipsis.circle").font(.system(size: 13))
             }

@@ -102,7 +102,7 @@ public extension AppState {
         }
     }
 
-    /// "Forget this TV": Flingport drops its address, key and app list. A TV still on the
+    /// "Forget this TV": FlingPort drops its address, key and app list. A TV still on the
     /// network comes back with the next search.
     func forgetNetTV(ip: String) async {
         netTV?.forget(ip: ip)

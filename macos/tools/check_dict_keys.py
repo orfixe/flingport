@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 """A key written twice in a Swift [String: String] literal crashes the app the first time the
 table is read ("Dictionary literal contains duplicate keys"), so a translation table would take
-Flingport down in Russian only. build.sh runs this over the overlay and stops on such a key.
+FlingPort down in Russian only. build.sh runs this over the overlay and stops on such a key.
 
     python3 macos/tools/check_dict_keys.py macos/Sources"""
 import collections

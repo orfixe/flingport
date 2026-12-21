@@ -12,7 +12,7 @@ enum SettingsWindow {
     @MainActor static func make() -> NSWindow {
         let host = NSHostingController(rootView: SettingsView())
         let w = NSWindow(contentViewController: host)
-        w.title = tr("Flingport Settings")
+        w.title = tr("FlingPort Settings")
         w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
         // The tabs are scrolling forms with no height of their own: on macOS 27 the window
         // was only as high as the tab bar.
@@ -107,7 +107,7 @@ private struct GeneralSettings: View {
                     Text("Русский").tag("ru")
                 }
                 .onChange(of: lang) { _, v in Lang.set(v == "system" ? nil : v) }
-                Note("Restarts Flingport")
+                Note("Restarts FlingPort")
             }
             Section {
                 Toggle(tr("Open at Login"), isOn: $login)
@@ -192,7 +192,7 @@ private struct CastingSettings: View {
                     Button(tr("Open Chrome extensions")) { ExtensionFiles.openPage("Google Chrome", "chrome://extensions") }
                     Button(tr("Open Edge extensions")) { ExtensionFiles.openPage("Microsoft Edge", "edge://extensions") }
                 }
-                if s.extensionSeen { Note("✓ An extension has connected to Flingport.") }
+                if s.extensionSeen { Note("✓ An extension has connected to FlingPort.") }
             }
         }
         .formStyle(.grouped)

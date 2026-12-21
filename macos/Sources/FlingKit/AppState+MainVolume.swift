@@ -3,7 +3,7 @@
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import Foundation
 
-/// The volume Flingport shows, always in percent.
+/// The volume FlingPort shows, always in percent.
 public enum MainVolume: Equatable, Sendable {
     case level(Int)
     /// The TV was found, its level wasn't read yet: "…", nothing to drag.
@@ -16,7 +16,7 @@ public enum MainVolume: Equatable, Sendable {
 
 /// Port: one rule for every place that shows or sets the volume (the panel, widgets, scenes, the
 /// bridge, Shortcuts, the Touch Bar, the menu), the same as on the PC and Android: a TV or
-/// receiver behind the box that Flingport reaches over the network is the one shown and changed,
+/// receiver behind the box that FlingPort reaches over the network is the one shown and changed,
 /// never the box. What that is, `audioChain` decides; the Cast volume stands in without a remote.
 @MainActor
 extension AppState {

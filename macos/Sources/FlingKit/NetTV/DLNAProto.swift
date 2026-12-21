@@ -166,7 +166,7 @@ public enum DLNAProto {
     }
 
     /// One play / pause key: Pause while it plays, else Play. With no state from the renderer,
-    /// what Flingport last sent decides.
+    /// what FlingPort last sent decides.
     public static func toggle(state: String?, lastPlaying: Bool) -> String {
         let st = (state ?? "").uppercased()
         if st.isEmpty { return lastPlaying ? "Pause" : "Play" }
@@ -237,7 +237,7 @@ public enum DLNAProto {
         return NetTVProto.matches(v, "\\d{1,4}") ? min(r.volumeTop, Int(v) ?? 0) : nil
     }
 
-    /// The same as 0–100, as Flingport shows it.
+    /// The same as 0–100, as FlingPort shows it.
     public static func percent(_ xml: String, _ r: DLNARenderer) -> Int? {
         rawVolume(xml, r).map { Int((Double($0) * 100 / Double(r.volumeTop)).rounded()) }
     }

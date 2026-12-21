@@ -269,7 +269,7 @@ public enum TVTweaks {
         return Result(pkg: p, ok: ok, msg: lastLine(text))
     }
 
-    /// Turns a package Flingport switched off back on (install-existing first if it went missing).
+    /// Turns a package FlingPort switched off back on (install-existing first if it went missing).
     public static func enable(_ run: Run, _ p: String) -> Result {
         guard let on = enableArgs(p), let again = installExistingArgs(p) else {
             return Result(pkg: String(p.prefix(80)), ok: false, msg: "bad package name")
@@ -317,14 +317,14 @@ public enum TVTweaks {
     }
 }
 
-/// What Flingport changed, per TV (UserDefaults "tvTweaks"; desktop conf "tv_tweaks").
+/// What FlingPort changed, per TV (UserDefaults "tvTweaks"; desktop conf "tv_tweaks").
 public final class TVTweaksBook {
     public struct Record: Codable, Equatable {
         public var model = ""
         public var ip = ""
         public var serial = ""
-        public var pkgs: [String: String] = [:]          // package → when Flingport switched it off
-        public var anim: [String: String]?               // the values before Flingport's first change
+        public var pkgs: [String: String] = [:]          // package → when FlingPort switched it off
+        public var anim: [String: String]?               // the values before FlingPort's first change
     }
 
     static let key = "tvTweaks"

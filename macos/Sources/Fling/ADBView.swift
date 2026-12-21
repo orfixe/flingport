@@ -19,7 +19,7 @@ enum ADBGlue {
         let adb = shared
         adb.somethingCasting = { [weak state] in state?.panel == .casting }
         adb.artworkLookup = { title, artist in await youtubeLookup(title: title, artist: artist) }
-        // typing without the paired remote: over ADB, any alphabet (Flingport's keyboard on the TV)
+        // typing without the paired remote: over ADB, any alphabet (FlingPort's keyboard on the TV)
         state.adbTypeText = { text in await adb.typeText(text) }
         state.adbEditKey = { code in await adb.editKey(code) }
         // port: SLEEP / WAKEUP over ADB (Google TV ignores them over the remote protocol)
@@ -231,7 +231,7 @@ struct ADBSection: View {
                     .textFieldStyle(.roundedBorder).font(.system(size: 11.5, design: .monospaced))
                     .frame(width: 64)
             }
-            Text(tr("Usually not needed: Flingport finds the ports itself. On the TV: Wireless debugging → IP address & Port."))
+            Text(tr("Usually not needed: FlingPort finds the ports itself. On the TV: Wireless debugging → IP address & Port."))
                 .font(.system(size: 10)).foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
             HStack {
@@ -290,13 +290,13 @@ struct ADBSection: View {
         case .unknown where adb.ip != nil:
             return "ADB shows what really plays on the TV, takes screenshots and installs apps."
         case .missing:
-            return "Flingport uses adb from Android platform-tools. Install it in Terminal, then press Try again:"
+            return "FlingPort uses adb from Android platform-tools. Install it in Terminal, then press Try again:"
         case .waitingAllow:
-            return "Look at the TV screen: press “Allow” and tick “Always allow from this computer”. Flingport connects by itself as soon as you do."
+            return "Look at the TV screen: press “Allow” and tick “Always allow from this computer”. FlingPort connects by itself as soon as you do."
         case .needsCode:
             return "The TV shows pairing — type the 6 digits from the TV screen and press Pair."
         case .debuggingOff:
-            return "Turn on debugging on the TV — Flingport notices by itself:\n1. Settings → About → press “Build” 7 times.\n2. Settings → Developer options → “Network debugging” (or “USB debugging”).\nAndroid 11+: “Wireless debugging” → “Pair device with pairing code” — the code shows on the TV, type it here."
+            return "Turn on debugging on the TV — FlingPort notices by itself:\n1. Settings → About → press “Build” 7 times.\n2. Settings → Developer options → “Network debugging” (or “USB debugging”).\nAndroid 11+: “Wireless debugging” → “Pair device with pairing code” — the code shows on the TV, type it here."
         default:
             return nil
         }

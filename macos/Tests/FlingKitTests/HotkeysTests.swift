@@ -32,7 +32,7 @@ import Testing
 
     @Test func test_reserved_and_taken_combinations_say_by_whom() {
         var b = HotkeyBindings()
-        #expect(b.problem(HotkeyBindings.castTabCombo, for: "mute") == .reserved("Flingport: cast the current tab"))
+        #expect(b.problem(HotkeyBindings.castTabCombo, for: "mute") == .reserved("FlingPort: cast the current tab"))
         #expect(b.problem(KeyCombo(keyCode: 21, modifiers: c | s), for: "mute") == .reserved("macOS: screenshot"))
         let up = KeyCombo(keyCode: 126, modifiers: k | o)
         #expect(b.set(up, for: "vol_up") == nil)

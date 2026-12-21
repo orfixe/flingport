@@ -19,11 +19,11 @@ public final class ADBController: ObservableObject {
         case missing
         case working
         case connected(port: Int)
-        /// The TV shows "Allow debugging?" — Flingport connects once it's pressed.
+        /// The TV shows "Allow debugging?" — FlingPort connects once it's pressed.
         case waitingAllow
         /// The TV shows "Pair with code" — six digits needed.
         case needsCode
-        /// No ADB port answers: debugging is off. Flingport connects once it's on.
+        /// No ADB port answers: debugging is off. FlingPort connects once it's on.
         case debuggingOff
         case failed(String)
     }
@@ -63,7 +63,7 @@ public final class ADBController: ObservableObject {
     public var onCECVolume: ((String, CECVolume?) -> Void)?
     private var cecReadAt: [String: Date] = [:]
     static let cecEvery: TimeInterval = 60
-    /// Bumped around every switch Flingport makes: a read begun before it is not believed.
+    /// Bumped around every switch FlingPort makes: a read begun before it is not believed.
     private var cecChange = 0
     @Published public private(set) var switchingCEC = false
     /// Boxes whose last HDMI-CEC question had no answer.
@@ -463,7 +463,7 @@ public final class ADBController: ObservableObject {
         return (c, ip)
     }
 
-    /// Quit: stops Flingport's own adb server only (Android Studio's is left alone).
+    /// Quit: stops FlingPort's own adb server only (Android Studio's is left alone).
     public func shutdown() {
         stopWatch()
         client?.stopOwnServer()

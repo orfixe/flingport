@@ -30,7 +30,7 @@ final class HotkeyCenter: ObservableObject {
 
     private init() { installHandler() }
 
-    // MARK: Flingport's own ⌃⌥⌘C
+    // MARK: FlingPort's own ⌃⌥⌘C
 
     /// Registers ⌃⌥⌘C (nil removes it). False when another app has it.
     @discardableResult
@@ -78,7 +78,7 @@ final class HotkeyCenter: ObservableObject {
         var ref: EventHotKeyRef?
         let status = RegisterEventHotKey(combo.keyCode, combo.modifiers, EventHotKeyID(signature: Self.signature, id: id),
                                          GetApplicationEventTarget(), 0, &ref)
-        if status == noErr, let ref { refs[id] = ref } else { NSLog("Flingport: hot key %@ refused (%d)", combo.label, status) }
+        if status == noErr, let ref { refs[id] = ref } else { NSLog("FlingPort: hot key %@ refused (%d)", combo.label, status) }
         return status
     }
 

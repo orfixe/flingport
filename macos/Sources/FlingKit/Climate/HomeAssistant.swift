@@ -105,7 +105,7 @@ public actor HomeAssistant: ClimateProvider {
         req.httpMethod = method
         req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization")
         req.setValue("application/json", forHTTPHeaderField: "Accept")
-        req.setValue("Flingport", forHTTPHeaderField: "User-Agent")
+        req.setValue("FlingPort", forHTTPHeaderField: "User-Agent")
         if let body {
             req.httpBody = try? JSONSerialization.data(withJSONObject: body)
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")

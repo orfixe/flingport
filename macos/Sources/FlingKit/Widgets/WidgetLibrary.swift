@@ -9,7 +9,7 @@ public struct InstalledWidget: Equatable, Identifiable, Sendable {
     public let version: String
     /// Approved at install; a call outside these is refused whatever the files say.
     public let permissions: Set<WidgetPermission>
-    /// The module has a node_helper.js, which Flingport doesn't run.
+    /// The module has a node_helper.js, which FlingPort doesn't run.
     public let needsServer: Bool
     /// Approved one by one; none at first.
     public fileprivate(set) var hosts: [String]

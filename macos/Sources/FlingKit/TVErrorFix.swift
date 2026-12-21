@@ -108,7 +108,7 @@ public enum TVLinkState: Equatable, Sendable {
         switch self {
         case .up: return "Online"
         case .connecting: return TVLinkState.connectingText
-        case .offline: return "Offline — Flingport can't reach this TV"
+        case .offline: return "Offline — FlingPort can't reach this TV"
         case .unknown: return "Checking…"
         }
     }

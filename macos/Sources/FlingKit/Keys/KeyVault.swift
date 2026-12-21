@@ -22,7 +22,7 @@ enum OwnerOnly {
     }
 }
 
-/// Port: the keys this Mac got from its TVs, in Flingport's own folder: pair once, and neither a new
+/// Port: the keys this Mac got from its TVs, in FlingPort's own folder: pair once, and neither a new
 /// address nor a reinstall asks again. Which TV gets what: `VaultBook`.
 ///
 /// `~/Library/Application Support/Fling Port/keys` (0700): `vault.json` (TVs, Samsung tokens, LG
@@ -67,7 +67,7 @@ public final class KeyVault: @unchecked Sendable {
         }
     }
 
-    /// vault.json is there but can't be read. It is kept; what is learnt now lives until Flingport quits.
+    /// vault.json is there but can't be read. It is kept; what is learnt now lives until FlingPort quits.
     public var unreadable: Bool { locked { _unreadable } }
     /// The last change didn't reach the disk.
     public var saveFailed: Bool { locked { _saveFailed } }

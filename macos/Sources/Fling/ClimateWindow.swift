@@ -8,7 +8,7 @@ import SwiftUI
 /// Port: the app's one ClimateHub. `didChange` is posted on the main thread after every new reading;
 /// ask hub.snapshot() for the data. Nothing runs before the first call.
 enum Climate {
-    static let didChange = Notification.Name("FlingportClimateDidChange")
+    static let didChange = Notification.Name("FlingPortClimateDidChange")
     static let settings = ClimateSettings()
     static let hub = ClimateHub(changed: {
         DispatchQueue.main.async { NotificationCenter.default.post(name: Climate.didChange, object: nil) }
@@ -61,7 +61,7 @@ enum ClimateText {
         case .auth: return "Home Assistant didn't accept the token. Make a new one in the profile and paste all of it."
         case .blocked: return "Home Assistant blocked this Mac after failed logins. Remove its address from ip_bans.yaml and restart Home Assistant."
         case .busy: return "Home Assistant asks to wait. Try again in a minute."
-        case .locked: return "The Keychain didn't give or take the token. Paste it again, and allow Flingport if the Keychain asks."
+        case .locked: return "The Keychain didn't give or take the token. Paste it again, and allow FlingPort if the Keychain asks."
         case .shortcut: return "Choose a shortcut that exists; its name can't begin with a dash."
         case .output: return "The shortcut ran, but gave no temperature. Its last action must output text with a number."
         case .unavailable, .refused, .invalid: return "The shortcut didn't finish. Run it once in the Shortcuts app and allow what it asks for."
@@ -399,7 +399,7 @@ enum ClimateRU {
         ClimateText.error(.auth): "Home Assistant не принял токен. Создайте новый в профиле и вставьте его целиком.",
         ClimateText.error(.blocked): "Home Assistant заблокировал этот Mac после неудачных входов. Уберите его адрес из ip_bans.yaml и перезапустите Home Assistant.",
         ClimateText.error(.busy): "Home Assistant просит подождать. Повторите через минуту.",
-        ClimateText.error(.locked): "Связка ключей не отдала или не приняла токен. Вставьте его ещё раз и разрешите доступ Flingport, если связка ключей спросит.",
+        ClimateText.error(.locked): "Связка ключей не отдала или не приняла токен. Вставьте его ещё раз и разрешите доступ FlingPort, если связка ключей спросит.",
         ClimateText.error(.shortcut): "Выберите существующую команду; её название не может начинаться с дефиса.",
         ClimateText.error(.output): "Команда выполнилась, но не выдала температуру. Последнее действие должно выводить текст с числом.",
         ClimateText.error(.refused): "Команда не завершилась. Выполните её один раз в приложении «Быстрые команды» и разрешите то, что она попросит.",

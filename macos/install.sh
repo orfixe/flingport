@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-# Install for the macOS Flingport build.
+# Install for the macOS FlingPort build.
 #
 # Do NOT download Fling.app.zip in Safari/Chrome — macOS quarantines browser
 # downloads and often removes ad-hoc-signed apps as “malware”.
@@ -12,7 +12,7 @@
 # Every downloaded file is checked against the release's SHA256SUMS.txt, whose signature
 # (SHA256SUMS.txt.minisig) must verify with the Fling release key below — see SECURITY.md.
 # The check uses `minisign` (installed with Homebrew when missing), or an already
-# installed, verified Flingport (`Fling --verify-release`). Nothing is installed if the
+# installed, verified FlingPort (`Fling --verify-release`). Nothing is installed if the
 # files don't match.
 #
 # Needs: macOS 14+. While the repository is private, `gh` logged into an account
@@ -22,15 +22,15 @@
 #   FLING_PORT_TAG=v0.5.9         a given release instead of the latest
 #   FLING_PORT_APP=…              install somewhere else than ~/Applications/Flingport.app
 #   FLING_PORT_FROM_DIR=…         take the release files from a folder instead of downloading
-#   FLING_PORT_BUNDLED=…/Flingport.app.zip   the app that came inside Flingport-<v>-mac.zip:
+#   FLING_PORT_BUNDLED=…/Flingport.app.zip   the app that came inside FlingPort-<v>-mac.zip:
 #                                 only the signed list of its release (FLING_PORT_TAG) is
 #                                 downloaded, and the zip must be on it
 #   FLING_PORT_UNVERIFIED=1       skip the signature check (your own / unofficial build).
-#                                 Flingport then runs its guard in report-only mode.
+#                                 FlingPort then runs its guard in report-only mode.
 #   FLING_PORT_ALLOW_DOWNGRADE=1  allow installing a release older than the installed one
-#   FLING_PORT_NO_LAUNCH=1        don't start Flingport at the end
+#   FLING_PORT_NO_LAUNCH=1        don't start FlingPort at the end
 #   FLING_PORT_NO_BREW=1          don't install minisign with Homebrew: use its own pinned build
-#                                 (Flingport Installer.app sets it, no change to the Mac's Homebrew)
+#                                 (FlingPort Installer.app sets it, no change to the Mac's Homebrew)
 set -euo pipefail
 
 REPO="${FLING_PORT_REPO:-orfixe/flingport}"     # was orfixe/flingport (GitHub redirects it)
@@ -54,7 +54,7 @@ uname | grep -q Darwin || { echo "Run this on a Mac."; exit 1; }
 
 TMP="$(mktemp -d)"
 NEW="" OLD_COPY="" DONE=false
-# Whatever goes wrong, the Flingport that was installed stays (or comes back), and it is said.
+# Whatever goes wrong, the FlingPort that was installed stays (or comes back), and it is said.
 finish() {
   local rc=$?
   trap - EXIT
@@ -63,7 +63,7 @@ finish() {
       rm -rf "$APP"; mv "$OLD_COPY" "$APP"
       [ ! -f "$TMP/install.plist.old" ] || cp -p "$TMP/install.plist.old" "$RECORD"
     fi
-    if [ "$rc" -ne 0 ] && [ -d "$APP" ]; then echo "The Flingport you had is still there: $APP"; fi
+    if [ "$rc" -ne 0 ] && [ -d "$APP" ]; then echo "The FlingPort you had is still there: $APP"; fi
   fi
   [ -z "$NEW" ] || rm -rf "$NEW"
   rm -rf "$TMP"
@@ -95,11 +95,11 @@ if [ -n "${FLING_PORT_FROM_DIR:-}" ]; then
   [ -f "$TMP/Fling" ] && [ -f "$TMP/Info.plist" ] || [ -f "$TMP/Flingport.app.zip" ] || [ -f "$TMP/Fling.app.zip" ] \
     || { echo "$FLING_PORT_FROM_DIR has neither Fling + Info.plist nor Flingport.app.zip"; exit 1; }
 elif [ -n "${FLING_PORT_BUNDLED:-}" ]; then
-  # Flingport-<v>-mac.zip: the app is in the installer, only its release's signed list comes
+  # FlingPort-<v>-mac.zip: the app is in the installer, only its release's signed list comes
   # from the net (a few hundred bytes), so the zip is checked against the same list as a download
   [ "$TAG" != latest ] || { echo "FLING_PORT_BUNDLED needs FLING_PORT_TAG (the release it came from)"; exit 1; }
   [ -f "$FLING_PORT_BUNDLED" ] || { echo "No app in the installer: $FLING_PORT_BUNDLED"; exit 1; }
-  echo "==> Taking Flingport ${TAG#v} from the installer"
+  echo "==> Taking FlingPort ${TAG#v} from the installer"
   cp "$FLING_PORT_BUNDLED" "$TMP/Flingport.app.zip"
   if [ "${FLING_PORT_UNVERIFIED:-}" != 1 ]; then
     echo "==> Downloading the signed file list of $TAG"
@@ -147,12 +147,12 @@ else
 fi
 
 # ---------------------------------------------------------------- verify
-# A verified Flingport already installed may check the list itself: its code signature,
+# A verified FlingPort already installed may check the list itself: its code signature,
 # its install receipt and the recorded hash of its program must all still be right.
 installed_verifier() {
   local exe="$APP/Contents/MacOS/Fling" receipt="$APP/Contents/Resources/install-receipt.plist"
   [ -x "$exe" ] && [ -f "$receipt" ] && [ -f "$RECORD" ] || return 1
-  grep -q -- '--verify-release' "$exe" || return 1   # a Flingport that has the check at all
+  grep -q -- '--verify-release' "$exe" || return 1   # a FlingPort that has the check at all
   [ "$(plutil -extract verified raw -o - "$receipt" 2>/dev/null)" = true ] || return 1
   codesign --verify --strict "$APP" 2>/dev/null || return 1
   local want got
@@ -167,9 +167,9 @@ VERSION=""
 VERIFIED=false
 if [ "${FLING_PORT_UNVERIFIED:-}" = 1 ]; then
   echo "==> FLING_PORT_UNVERIFIED=1: NOT checking the release signature."
-  echo "    Only do this for a build you made yourself. Flingport's guard will only report."
+  echo "    Only do this for a build you made yourself. FlingPort's guard will only report."
 else
-  echo "==> Checking the release signature (Flingport release key ${RELEASE_KEY:0:12}…)"
+  echo "==> Checking the release signature (FlingPort release key ${RELEASE_KEY:0:12}…)"
   [ -s "$TMP/SHA256SUMS.txt" ] && [ -s "$TMP/SHA256SUMS.txt.minisig" ] \
     || refuse "the release has no signed file list (SHA256SUMS.txt + .minisig)."
   if ! command -v minisign >/dev/null && ! installed_verifier >/dev/null && command -v brew >/dev/null \
@@ -193,7 +193,7 @@ else
     OUT="$("$MINISIGN" -V -m "$TMP/SHA256SUMS.txt" -x "$TMP/SHA256SUMS.txt.minisig" -P "$RELEASE_KEY" 2>&1)" \
       || refuse "SHA256SUMS.txt is not signed with the Fling release key (minisign: ${OUT##*$'\n'})."
     TC="$(printf '%s\n' "$OUT" | sed -n 's/^Trusted comment: //p')"
-    case "$TC" in fling-release*) ;; *) refuse "the signed list is not a Flingport release list ($TC)." ;; esac
+    case "$TC" in fling-release*) ;; *) refuse "the signed list is not a FlingPort release list ($TC)." ;; esac
     VERSION="$(printf '%s\n' "$TC" | tr ' ' '\n' | sed -n 's/^version=//p')"
   elif VERIFIER="$(installed_verifier)"; then
     OUT="$("$VERIFIER" --verify-release "$TMP/SHA256SUMS.txt" "$TMP/SHA256SUMS.txt.minisig" 2>&1)" \
@@ -265,7 +265,7 @@ rm -f "$B/Contents/Resources/install-receipt.plist"       # only this script wri
 mv "$TMP/Fling" "$B/Contents/MacOS/Fling"
 mv "$TMP/Info.plist" "$B/Contents/Info.plist"
 if [ "$VERIFIED" = true ]; then
-  # sealed by the signature below; tells Flingport's guard to enforce (SECURITY.md)
+  # sealed by the signature below; tells FlingPort's guard to enforce (SECURITY.md)
   cat > "$B/Contents/Resources/install-receipt.plist" <<EOF
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -327,7 +327,7 @@ mv "$B" "$APP"
 pkill -f "$APP/Contents/PlugIns/FlingportWidget.appex/Contents/MacOS/FlingportWidget" 2>/dev/null || true
 
 # The hash of the signed program, outside the bundle (a sealed file can't hold the hash of
-# what seals it). Flingport compares it at every start.
+# what seals it). FlingPort compares it at every start.
 if [ "$VERIFIED" = true ]; then
   mkdir -p "$(dirname "$RECORD")"
   cat > "$RECORD" <<EOF
@@ -344,7 +344,7 @@ EOF
 else
   rm -f "$RECORD"   # a record of an earlier verified install would not match this one
 fi
-DONE=true           # what comes now can be done later from Flingport itself
+DONE=true           # what comes now can be done later from FlingPort itself
 
 install_catt() {
   local uv
@@ -357,7 +357,7 @@ install_catt() {
   "$uv" tool install catt
 }
 if [ ! -x "$HOME/.local/bin/catt" ] && ! command -v catt >/dev/null 2>&1; then
-  install_catt || echo "catt couldn't be installed now. Flingport works as a remote; to cast, install it later in Flingport: Tools."
+  install_catt || echo "catt couldn't be installed now. FlingPort works as a remote; to cast, install it later in FlingPort: Tools."
 fi
 
 if [ "${FLING_PORT_NO_LAUNCH:-}" != 1 ]; then
@@ -367,7 +367,7 @@ fi
 echo ""
 echo "Done — look for the cast icon in the menu bar."
 if [ "$VERIFIED" = true ]; then
-  echo "Verified: signed release ${VERSION:-?}. Flingport will ask once before it runs catt,"
+  echo "Verified: signed release ${VERSION:-?}. FlingPort will ask once before it runs catt,"
   echo "uv or other tools that aren't signed by Apple or a known developer."
 fi
 echo "This is a port made with the authors' permission (CREDITS.md): original code Damion Rashford,"

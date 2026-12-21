@@ -18,7 +18,7 @@ final class MediaKeyTap: ObservableObject {
     static let shared = MediaKeyTap()
 
     @Published private(set) var enabled = MediaKeySetting.load()
-    /// The tap is in place: the keys reach Flingport.
+    /// The tap is in place: the keys reach FlingPort.
     @Published private(set) var active = false
     @Published private(set) var trusted = AXIsProcessTrusted()
 
@@ -59,7 +59,7 @@ final class MediaKeyTap: ObservableObject {
         guard let port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap,
                                            eventsOfInterest: mask, callback: mediaKeyTapCallback, userInfo: nil)
         else {
-            NSLog("Flingport: media keys: the event tap was refused")
+            NSLog("FlingPort: media keys: the event tap was refused")
             active = false
             return
         }
@@ -85,7 +85,7 @@ final class MediaKeyTap: ObservableObject {
         if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
     }
 
-    /// True: the event is Flingport's, the Mac doesn't get it.
+    /// True: the event is FlingPort's, the Mac doesn't get it.
     fileprivate func handle(_ event: CGEvent) -> Bool {
         guard let ns = NSEvent(cgEvent: event), ns.type == .systemDefined,
               let key = MediaKeyEvent(subtype: Int(ns.subtype.rawValue), data1: ns.data1)

@@ -6,7 +6,7 @@ import Foundation
 /// Port (as on the PC): what the "new video on the TV" notification says and shows.
 /// Title: the video's name. Text: its channel and / or the app playing it. Picture: the
 /// video's cover when it is known, else the icon of the app playing it (the one the TV
-/// gives for its tiles), else none: macOS then shows Flingport's own icon.
+/// gives for its tiles), else none: macOS then shows FlingPort's own icon.
 /// No other brand's logo is drawn in; only what the TV or the video page gives.
 public struct TrackNotice: Equatable, Sendable {
     public enum Picture: Equatable, Sendable {

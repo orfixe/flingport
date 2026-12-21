@@ -9,7 +9,7 @@ import Foundation
 /// the network, its own remote takes the volume — without choosing that TV in the panel.
 ///
 /// Which one: the maker its CEC vendor id names (Samsung, LG, Philips, Panasonic, else a Roku
-/// TV or a UPnP renderer of that maker), and when Flingport knows several of that maker, the
+/// TV or a UPnP renderer of that maker), and when FlingPort knows several of that maker, the
 /// one whose name is the name the TV gives itself over CEC. None, or several alike: nothing —
 /// the chain stays as HDMI-CEC alone decides it. Pure: `BehindBoxTests` checks the choices.
 public enum BehindBox {
@@ -17,7 +17,7 @@ public enum BehindBox {
     public enum Way: String, Sendable {
         /// A Samsung: its UPnP RenderingControl (port 9197), no "Allow?" on the TV.
         case samsung
-        /// An LG with a key Flingport already has (it never asks "Allow?" for this).
+        /// An LG with a key FlingPort already has (it never asks "Allow?" for this).
         case webos
         case philips
         /// A Panasonic: RenderingControl on its port 55000.
@@ -28,7 +28,7 @@ public enum BehindBox {
         case upnp
     }
 
-    /// A TV or receiver Flingport knows on the network.
+    /// A TV or receiver FlingPort knows on the network.
     public struct Candidate: Equatable, Sendable {
         public var host: String
         public var name: String
@@ -491,7 +491,7 @@ public final class BehindBoxVolume {
                                headers: ["SOAPACTION": call.0]))
     }
 
-    /// The LG's own socket (not the panel's), with the key Flingport already has.
+    /// The LG's own socket (not the panel's), with the key FlingPort already has.
     @discardableResult
     private func session(_ c: BehindBox.Candidate) -> WebOSSession {
         lgIdle?.cancel()

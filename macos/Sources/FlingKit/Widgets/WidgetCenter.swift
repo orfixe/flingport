@@ -4,7 +4,7 @@
 import Combine
 import Foundation
 
-/// The widgets of this Flingport: the installed modules, their running pages and the panel's
+/// The widgets of this FlingPort: the installed modules, their running pages and the panel's
 /// opening and closing. The app sets `tv` and `runtime` once; with no module added nothing runs.
 @MainActor
 public final class WidgetCenter: ObservableObject {
@@ -14,7 +14,7 @@ public final class WidgetCenter: ObservableObject {
     /// A change that couldn't be saved.
     @Published public var error: WidgetError?
 
-    /// Flingport's shared page: index.html, runtime/, vendor/.
+    /// FlingPort's shared page: index.html, runtime/, vendor/.
     public var runtime: URL?
     public var tv: WidgetTV?
 

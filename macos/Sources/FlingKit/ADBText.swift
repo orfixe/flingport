@@ -4,7 +4,7 @@
 import Foundation
 
 /// Port: typing on the TV over ADB alone (no paired remote), as on the PC and Android since
-/// Flingport's own keyboard for the TV was dropped: `input text` adds Latin letters, digits and
+/// FlingPort's own keyboard for the TV was dropped: `input text` adds Latin letters, digits and
 /// signs to the focused field, in the TV's own keyboard. Other alphabets need the paired remote.
 public enum ADBText {
     /// The shell command that adds `text` to the TV's field; nil when it has a character
@@ -20,7 +20,7 @@ public enum ADBText {
     /// Said when the text has letters ADB can't type.
     public static let needsRemote = "Over ADB only Latin letters, digits and signs reach the TV. Pair the remote (TV keys) to type in any language."
 
-    /// Flingport's keyboard for the TV (app.fling.keyboard), which older versions put there.
+    /// FlingPort's keyboard for the TV (app.fling.keyboard), which older versions put there.
     static let oldKeyboard = "app.fling.keyboard"
     /// The remote service's input method: never set by hand (it crashes).
     static let remoteBridge = "com.google.android.tv.remote.service"

@@ -3,8 +3,8 @@
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import Foundation
 
-/// A module that comes with Flingport, as modules/catalog.json describes it
-/// (Flingport's own: modules/own.json; the same files as on the PC).
+/// A module that comes with FlingPort, as modules/catalog.json describes it
+/// (FlingPort's own: modules/own.json; the same files as on the PC).
 public struct BundledWidget: Equatable, Sendable {
     public let title: String
     /// What its `config` starts with, a JSON object as text.

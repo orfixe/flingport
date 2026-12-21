@@ -2,14 +2,14 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-    <key>CFBundleName</key><string>Flingport</string>
-    <key>CFBundleDisplayName</key><string>Flingport</string>
+    <key>CFBundleName</key><string>FlingPort</string>
+    <key>CFBundleDisplayName</key><string>FlingPort</string>
     <!-- Port build — do not reuse the upstream bundle id -->
     <key>CFBundleIdentifier</key><string>app.orfixe.flingport</string>
     <key>CFBundleExecutable</key><string>Fling</string>
     <key>CFBundlePackageType</key><string>APPL</string>
     <!-- in Finder and in the list of desktop widgets; drawn by macos/tools/make_icon.swift -->
-    <key>CFBundleIconFile</key><string>Flingport</string>
+    <key>CFBundleIconFile</key><string>FlingPort</string>
     <key>CFBundleShortVersionString</key><string>0.13.5</string>
     <key>CFBundleVersion</key><string>65</string>
     <key>LSMinimumSystemVersion</key><string>14.0</string>
@@ -18,7 +18,7 @@
     <key>CFBundleLocalizations</key><array><string>en</string><string>ru</string></array>
     <key>NSAppleEventsUsageDescription</key>
     <string>Fling Port reads the address of your frontmost browser tab so it can send it to your TV. Port of Fling (Damion Rashford / Tatiana) by orfixe, with their permission.</string>
-    <!-- Port: "Open With → Flingport" on an .apk installs it on the TV over ADB -->
+    <!-- Port: "Open With → FlingPort" on an .apk installs it on the TV over ADB -->
     <key>CFBundleDocumentTypes</key>
     <array>
         <dict>
@@ -42,13 +42,13 @@
         </dict>
     </array>
     <key>NSMicrophoneUsageDescription</key>
-    <string>Flingport streams your voice to the TV for voice search.</string>
+    <string>FlingPort streams your voice to the TV for voice search.</string>
     <!-- port: each Cast TV's own id from its mDNS record (CastIDs.swift) -->
     <key>NSBonjourServices</key>
     <array>
         <string>_googlecast._tcp</string>
     </array>
     <key>NSLocalNetworkUsageDescription</key>
-    <string>Flingport finds your TVs and boxes on this network and sends them the remote's keys.</string>
+    <string>FlingPort finds your TVs and boxes on this network and sends them the remote's keys.</string>
 </dict>
 </plist>

@@ -6,7 +6,7 @@ import Foundation
 import Darwin
 #endif
 
-/// Port (desktop `fling_tvagent.py`): Fling Agent (app.fling.tv, android/tvagent) — Flingport's
+/// Port (desktop `fling_tvagent.py`): Fling Agent (app.fling.tv, android/tvagent) — FlingPort's
 /// small companion app on the TV. Installed over ADB only after the person allowed the TV helper;
 /// it opens apps by their launcher entry and dims the picture (a black layer, 0–80 %).
 ///
@@ -132,7 +132,7 @@ public enum TVAgent {
             return r.stdout + r.stderr
         }
         if installedCode(sh("dumpsys package \(package) | grep -m1 versionCode=")) < versionCode {
-            guard let apk else { return "tv-agent.apk is missing from this Flingport" }
+            guard let apk else { return "tv-agent.apk is missing from this FlingPort" }
             // port: another build's copy is replaced, a newer one kept (TVHelperInstall)
             if let why = TVHelperInstall.install(package, apk: apk, ip: ip, adb: adb) { return why }
         }

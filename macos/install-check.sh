@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Checks macos/install.sh in a temporary home folder: a first install, an update, and updates that break in the
-# middle - the Flingport that was there must stay. Nothing is downloaded, started or installed outside that folder.
+# middle - the FlingPort that was there must stay. Nothing is downloaded, started or installed outside that folder.
 # On a Mac the system's own tools do the work; elsewhere (Git Bash, Linux) the Mac-only ones are stand-ins.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -12,7 +12,7 @@ mkdir -p "$T/home/.local/bin" "$T/bin" "$T/bad" "$T/rel"
 tr -d '\r' < "$HERE/install.sh" > "$T/install.sh"
 
 stub() { printf '#!/bin/sh\n%s\n' "$3" > "$1/$2"; chmod +x "$1/$2"; }
-stub "$T/bin" pkill 'echo "$2" >> "$HOME/pkill.txt"'                              # never the Flingport that runs on this computer
+stub "$T/bin" pkill 'echo "$2" >> "$HOME/pkill.txt"'                              # never the FlingPort that runs on this computer
 stub "$T/bin" security 'exit 0'
 stub "$T/bin" curl 'exit 22'                              # no network: catt can't be installed
 stub "$T/bin" uv 'exit 1'

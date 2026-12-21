@@ -358,7 +358,7 @@ struct MiniPanelView: View {
             Button(tr("Tools…")) { ToolsWindowController.shared.show(state: state) }
             Button(tr("Settings…")) { PortServices.shared.openSettings() }
             Divider()
-            Button(tr("Quit Flingport")) { NSApp.terminate(nil) }
+            Button(tr("Quit FlingPort")) { NSApp.terminate(nil) }
         } label: {
             Text(tr("Menu")).font(.system(size: 11))
         }
