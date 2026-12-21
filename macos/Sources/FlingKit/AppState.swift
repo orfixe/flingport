@@ -89,6 +89,8 @@ public final class AppState: ObservableObject {
     var mainVolumeAsk = 0
     /// Port: the addresses the search under way put on the list (AppState+Finder).
     var addedByFind: Set<String> = []
+    /// Port: the chosen TV was removed by hand: no other is chosen by itself (DeviceMemory.choiceRemoved).
+    var choiceRemoved = false
     var samsungLevelRead: Task<Void, Never>?
     /// Development only: the volume chain the README pictures show (ShotHarness). nil in the app.
     @Published public var shotAudioChain: AudioChain?
@@ -208,7 +210,8 @@ public final class AppState: ObservableObject {
         // Port: the TV chosen before a restart (an update) is still the one in use.
         if let saved = deviceMemory?.load() {
             devices = DeviceMemory.merge(found: nil, known: saved.known, selected: saved.selected).devices
-            selectedDevice = saved.selected ?? saved.known.first
+            choiceRemoved = deviceMemory?.choiceRemoved ?? false
+            selectedDevice = saved.selected ?? (choiceRemoved ? nil : saved.known.first)
         }
         // Port: TVs added over Tailscale are on the list before (and without) a scan
         devices = TailnetTVStore.shared.merged(into: devices)
@@ -400,6 +403,7 @@ public final class AppState: ObservableObject {
         lastError = nil
         if switching { leaveTV() }
         selectedDevice = device
+        choiceRemoved = false
         if atvLink.host != device.ip { atvLink.stop() }      // port: reconnecting by itself (AppState+Link)
         switchAdvisor.reset()
         suggestedDevice = nil
@@ -1197,15 +1201,19 @@ public final class AppState: ObservableObject {
         devices.removeAll { $0.ip == ip }
         deviceMemory?.forget(ip: ip)                    // or it is back after a restart
         guard selectedDevice?.ip == ip else { return }
+        dropChoice()
+    }
+
+    /// The chosen TV was removed by hand: none is chosen now, and no other takes its place by itself.
+    func dropChoice() {
         interactionGeneration += 1                      // a search under way would put it back
         leaveTV()
-        selectedDevice = devices.first
+        selectedDevice = nil
+        choiceRemoved = true
         saveDeviceMemory()
         samsungSelectionChanged()
         netTVSelectionChanged()
-        waitForCastVolume()
         refreshTVPaired()
-        let next = selectedDevice?.ip
-        Task { await self.closeLeftSession(keeping: next) }
+        Task { await self.closeLeftSession(keeping: nil) }
     }
 }
