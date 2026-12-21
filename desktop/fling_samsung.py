@@ -107,12 +107,14 @@ PHRASES = [
     ("Добавить", "Add"),
     ("Подключено к {name}", "Connected to {name}"),
     ("Нажмите «Разрешить» на экране ТВ", "Press “Allow” on the TV screen"),
-    ("ТВ не разрешил подключение. В настройках ТВ: Общие → Диспетчер внешних устройств → Диспетчер подключения устройств — разрешите Fling.",
-     "The TV refused the connection. On the TV: General → External Device Manager → Device Connection Manager — allow Fling."),
+    ("ТВ не разрешил подключение. Разрешите Fling на ТВ: Общие → Диспетчер внешних устройств → Диспетчер "
+     "подключения устройств.",
+     "The TV refused the connection. Allow Fling on the TV: General → External Device Manager → Device Connection "
+     "Manager."),
     ("ТВ не отвечает — он выключен или в другой сети.", "The TV doesn't answer — it's off or on another network."),
     ("Включаю {name}…", "Turning {name} on…"),
-    ("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Flingport его запомнил.",
-     "Flingport doesn't know the TV's MAC address — turn the TV on once with its remote so Flingport remembers it."),
+    ("Flingport ещё не знает, как включить этот ТВ. Включите его пультом один раз.",
+     "Flingport can't turn this TV on yet. Turn it on with its remote once."),
     ("Чтобы включать по сети, на ТВ: Общие → Сеть → Экспертные настройки → «Включение с моб. устройства».",
      "To turn on over the network, on the TV: General → Network → Expert Settings → “Power On with Mobile”."),
     ("В буфере обмена нет ссылки.", "There's no link on the clipboard."),
@@ -135,8 +137,8 @@ PHRASES = [
     (NO_KEY, "This TV has no such key"),
     ("Нет соединения с ТВ", "No connection to the TV"),
     ("На этот ТВ можно отправить видео, музыку или фото.", "This TV takes videos, music and photos."),
-    ("Это приложение Flingport не знает на Samsung — откройте его пультом.",
-     "Flingport doesn't know this app on Samsung — open it with the remote."),
+    ("На Samsung это приложение открывается только пультом ТВ.",
+     "On a Samsung this app opens only with the TV's own remote."),
     ("По Wi‑Fi Direct доступен только повтор экрана — нажмите «Повтор экрана».",
      "Over Wi‑Fi Direct only screen mirroring works — press “Mirror screen”."),
     ("На Samsung можно отправить видео, музыку или фото.", "You can send videos, music or photos to a Samsung."),
@@ -1152,8 +1154,8 @@ class Hub(QObject):
         elif st == "waiting":
             self._say("Нажмите «Разрешить» на экране ТВ")
         elif st == "denied":
-            self._say("ТВ не разрешил подключение. В настройках ТВ: Общие → Диспетчер внешних устройств → "
-                      "Диспетчер подключения устройств — разрешите Fling.")
+            self._say("ТВ не разрешил подключение. Разрешите Fling на ТВ: Общие → Диспетчер внешних устройств → "
+                      "Диспетчер подключения устройств.")
         elif st == "error" and not getattr(self, "_quiet", False):
             self._say("ТВ не отвечает — он выключен или в другой сети.")
         self.state.changed.emit()
@@ -1291,7 +1293,7 @@ class Hub(QObject):
         elif re.match(r"https?://", link or ""):
             sent = self.samsung.launch(BROWSER_APP, 4, link)
         else:
-            self._say("Это приложение Flingport не знает на Samsung — откройте его пультом.")
+            self._say("На Samsung это приложение открывается только пультом ТВ.")
             return
         if sent:
             self._pause_next = True                 # something new plays: the next press pauses
@@ -1312,7 +1314,7 @@ class Hub(QObject):
                 r.key(NT.WAKEUP)                          # a Roku TV that sleeps lightly answers this
             if not NT.wake(d.get("mac") or "", d["ip"]):
                 if d["kind"] != "roku":
-                    self._say("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Flingport его запомнил.")
+                    self._say("Flingport ещё не знает, как включить этот ТВ. Включите его пультом один раз.")
                 return
             self._say(_t("Включаю {name}…", name=d["name"]))
             tries = {"n": 0}
@@ -1328,7 +1330,7 @@ class Hub(QObject):
             QTimer.singleShot(2500, again)
             return
         if not d.get("mac"):
-            self._say("Не знаю MAC-адрес ТВ — включите его один раз пультом, чтобы Flingport его запомнил.")
+            self._say("Flingport ещё не знает, как включить этот ТВ. Включите его пультом один раз.")
             return
         wake(d["mac"], d["ip"])
         self._say(_t("Включаю {name}…", name=d["name"]))

@@ -72,9 +72,8 @@ PHRASES = [
     ("Как идёт видео", "How the video goes"),
     ("Отклик замерил Fling Agent: курсор в углу ТВ и время, когда он появился здесь.",
      "Fling Agent measured the response time: a cursor in the TV's corner and the time it took to show here."),
-    ("Это только пинг. Ещё 50–150 мс уходит на сжатие кадра на ТВ; без Fling Agent это не замерить. Меньше всего — при 960 px · 60 к/с.",
-     "This is only the ping. The video also waits for the TV to encode the frame, usually 50–150 ms; "
-     "without Fling Agent that can't be measured. Lowest at 960 px · 60 fps."),
+    ("Это только пинг. ТВ добавляет ещё 50–150 мс, точнее покажет Fling Agent. Быстрее всего — 960 px · 60 к/с.",
+     "Ping only. The TV adds another 50–150 ms; Fling Agent measures it exactly. 960 px · 60 fps is the quickest."),
 ] + [(ru, en) for ru, en in PROBLEMS.values()]
 FIXABLE = ("net_standby_off", "vendor_suspend", "wifi_sleeps")   # the agent (or Flingport over ADB) fixes these
 
