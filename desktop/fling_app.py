@@ -387,17 +387,18 @@ def same_device(a: dict, b: dict) -> bool | None:
     return None
 
 
-def moved_device(old: dict, found: list[dict]) -> dict | None:
+def moved_device(old: dict, found: list[dict], known=()) -> dict | None:
     """The entry in `found` that is `old` under a new address (the router gave it another one), or
     None. Its MAC or Cast id first; only without those the same name (and model), and only when one
-    TV has it: two "Samsung TV"s are not told apart by name."""
+    TV has it: two "Samsung TV"s are not told apart by name. `known`: the addresses listed before
+    this search; a TV there is another one of the same name (its twin in the next room), not `old`."""
     if not old:
         return None
     by_id = [d for d in found if d.get("ip") != old.get("ip") and same_device(old, d)]
     if len(by_id) == 1:
         return by_id[0]
     same = [d for d in found if d.get("ip") != old.get("ip") and same_device(old, d) is None
-            and d.get("name") == old.get("name") and d.get("kind") == old.get("kind")
+            and d.get("ip") not in known and d.get("name") == old.get("name") and d.get("kind") == old.get("kind")
             and (not d.get("model") or not old.get("model") or d["model"] == old["model"])]
     return same[0] if len(same) == 1 else None
 
@@ -2788,8 +2789,11 @@ class State(QObject):
             sources["miracast"] = lambda emit, stop: SV.miracast_sinks(stop)
         if self.finder.start(sources):
             self._found_now, self._no_tv = {}, ""
+            self._known_ips = frozenset(d["ip"] for d in self.devices)
             self.search_note = ""
             self.changed.emit()
+
+    _known_ips = frozenset()     # on the list when the search began
 
     def stop_scan(self):
         if self.finder.cancel():
@@ -2804,7 +2808,7 @@ class State(QObject):
         for d in tvs:
             self.seen_at[d["ip"]] = time.monotonic()
             self._found_now.setdefault(name, {})[d["ip"]] = d
-            if d["ip"] not in self.online:             # it has just answered
+            if not self.online.get(d["ip"]):           # it has just answered
                 self.mark_online(d["ip"])
         self.devices = FF.merge(self.devices, tvs, SV.is_sv)
         self._own_remote()
@@ -2832,8 +2836,11 @@ class State(QObject):
         manual = self.conf.get("manual", [])           # TVs added by IP
         have = {d["ip"] for d in self.devices}
         self.devices += [d for d in manual if d["ip"] not in have]
-        if not self.scanning and not any(self._found_now.values()):
-            self.search_note = self._no_tv or "none"
+        if not self.net_scanning and not any(self._found_now.get(n) for n in ("cast", "net")):
+            if self._no_tv:                            # a neighbour's Miracast display doesn't hide the reason
+                self.search_note = self._no_tv
+            elif not self.scanning and not self._found_now.get("miracast"):
+                self.search_note = "none"
         self._choose()
         self.conf["devices"] = [d for d in self.devices if not SV.is_miracast(d)]
         save_conf(self.conf)
@@ -2851,7 +2858,7 @@ class State(QObject):
         and goes by itself, a Miracast display or a media player (DLNA)."""
         keep = {self.ip, *(d["ip"] for d in self.conf.get("manual", []))}
         self.devices = [d for d in self.devices if d["ip"] in keep or d.get("manual") or not gone(d)
-                        or not (d.get("kind") in ("miracast", "dlna") or moved_device(d, found))]
+                        or not (d.get("kind") in ("miracast", "dlna") or moved_device(d, found, self._known_ips))]
 
     def _cast_ended(self, found):
         self._search_found("cast", found)
@@ -2859,13 +2866,21 @@ class State(QObject):
         if not ips:                                    # nobody answered: no reason to forget anyone
             return
         d = self.device
-        if d and not SV.is_sv(d) and d["ip"] not in ips and d["ip"] not in {m["ip"] for m in self.conf.get("manual", [])}:
-            same = moved_device(d, found)
+        here = next((x for x in found if d and x["ip"] == d["ip"]), None)
+        other = here is not None and same_device(d, here) is False     # the router gave its address to another TV
+        if d and not SV.is_sv(d) and (here is None or other) and d["ip"] not in {m["ip"] for m in self.conf.get("manual", [])}:
+            same = moved_device(d, found, self._known_ips)
             if same:                                   # the same TV under a new address (DHCP)
                 self._moved_to(same)
                 self.conf["device"] = self.device
                 self.atv.switch(self.ip)
-                self.devices = [x for x in self.devices if x["ip"] != d["ip"]]
+                if not other:
+                    self.devices = [x for x in self.devices if x["ip"] != d["ip"]]
+            elif other:                                # it isn't here: the one that is, under its own name
+                self.device = None
+                self.select_device(here)
+        elif here is not None and not SV.is_sv(d) and here.get("name") != d.get("name") and same_device(d, here):
+            self.device = self.conf["device"] = {**d, "name": here["name"]}      # renamed on the TV
         self._drop(lambda x: not SV.is_sv(x) and x["ip"] not in ips, found)
 
     def _net_ended(self, got):
@@ -2876,7 +2891,7 @@ class State(QObject):
         ips = {d["ip"] for d in found}
         d = self.device
         if SV.is_sv(d) and not SV.is_miracast(d) and not d.get("manual") and d["ip"] not in ips:
-            moved = moved_device(d, found)             # a Samsung / LG / Roku with a new address
+            moved = moved_device(d, found, self._known_ips)   # a Samsung / LG / Roku with a new address
             if moved:
                 self.device = None                     # select_device: a new TV, its remote starts over
                 self.select_device(moved)
@@ -2899,6 +2914,8 @@ class State(QObject):
         """No TV chosen yet: the first by name, once the home network has been searched; a Miracast
         display (it only mirrors) when there is nothing else."""
         if self.device or not self.devices or self.net_scanning:
+            return
+        if self._no_tv and all(SV.is_miracast(d) for d in self.devices):     # home is out of reach: not a neighbour's
             return
         self.select_device(min(self.devices, key=lambda d: (SV.is_miracast(d), d["name"].lower())))
 
@@ -9979,8 +9996,12 @@ class Panel(QWidget):
         self.r_sv_setup = MenuRow("Подключение…", icon="tv", on=self.open_setup)
         self.r_sv_mirror = MenuRow("Повтор экрана", icon="play_on_tv",
                                    on=lambda: (self.hide(), state.sv.mirror()))
+        self.r_sv_wake = MenuRow("Включить", icon="power", on=state.wake)      # asleep: its keys wait, this one doesn't
+        wl.addWidget(self.r_sv_wake)
         wl.addWidget(self.r_sv_setup); wl.addWidget(self.r_sv_mirror)
         v.addWidget(self.r_sv_wait)
+        self.r_sleep_alone = R.SleepRow(state)        # the timer runs on while the remote's own row is out of sight
+        v.addWidget(self.r_sleep_alone)
 
         self.r_bt = QWidget()
         bl2 = QVBoxLayout(self.r_bt); bl2.setContentsMargins(14, 6, 14, 8); bl2.setSpacing(6)
@@ -11267,6 +11288,8 @@ class Panel(QWidget):
         self.r_sv_wait.setVisible(sv_wait)
         if sv_wait:
             self.r_sv_state.setText(tr(s.sv.status_text()))
+            self.r_sv_wake.setVisible(s.device.get("kind") in ("samsung", "webos", "roku", "philips")
+                                      and s.sv.remote.state not in ("ready", "waiting", "connecting"))
             for w in (self.r_sv_setup, self.r_sv_mirror):     # under the remote already: once is enough
                 w.setVisible(self._side != "off")
         # The TV forgot this PC (reset / update) while ADB still sends the keys: the remote looks
@@ -11314,6 +11337,9 @@ class Panel(QWidget):
         self.modes.sync(bt_only)
         self.r_more.setVisible(not bt_only)
         self.r_sleep.sync()
+        self.r_sleep_alone.sync()
+        if not show_remote or self.r_sleep.isVisibleTo(self):
+            self.r_sleep_alone.hide()
         # one volume slider (see the block above): the TV's when it tells its level, else the box's
         asked = volume_asked(s)                    # the same row, "…" until the TV answers
         tv_vol = tv_volume_known(s) is not None or asked

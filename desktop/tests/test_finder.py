@@ -338,6 +338,42 @@ class StateSearch(Base):
         self.assertIn("192.0.2.91", [d["ip"] for d in s.conf["devices"]])
 
 
+    def test_a_twin_in_the_next_room_is_not_the_chosen_tv(self):
+        mine, twin = tv(80, "webos", name="LG C2"), tv(81, "webos", name="LG C2")
+        s = self.state(device=dict(mine))
+        s.devices = [dict(mine), dict(twin)]
+        self.scan(s, net=[twin])                              # mine is off
+        self.assertTrue(spin(lambda: not s.scanning))
+        self.assertEqual(s.ip, mine["ip"])
+        self.assertEqual(self.ips(s), [mine["ip"], twin["ip"]])
+
+    def test_another_tv_at_the_chosen_address(self):
+        hall, kids = tv(50, name="Hall", uuid="a"), tv(50, name="Kids", uuid="b")
+        for found, ip, name in (([kids, {**hall, "ip": "192.0.2.70"}], "192.0.2.70", "Hall"), ([kids], "192.0.2.50", "Kids"),
+                                ([{**hall, "name": "Den"}], "192.0.2.50", "Den")):
+            s = self.state(device=dict(hall))
+            s.devices = [dict(hall)]
+            self.scan(s, cast=found)
+            self.assertTrue(spin(lambda: not s.scanning))
+            self.assertEqual((s.ip, s.device["name"]), (ip, name))
+
+    def test_a_neighbours_display_does_not_hide_the_vpn(self):
+        s = self.state(device=None)
+        s.devices = []
+        self.scan(s, why="vpn")
+        with mock.patch.object(SV, "miracast_sinks", lambda stop=None: [{"name": "Neighbour"}]):
+            self.assertTrue(spin(lambda: not s.scanning))
+        self.assertEqual(s.search_note, "vpn")
+        self.assertIsNone(s.device)
+
+    def test_a_tv_that_answers_again_is_online_at_once(self):
+        s = self.state()
+        s.online[TV_A["ip"]] = False
+        self.scan(s, cast=[TV_A])
+        self.assertTrue(spin(lambda: not s.scanning))
+        self.assertTrue(s.online[TV_A["ip"]])
+
+
 class Window(Base):
     """The chooser: rows by address, changed in place, all changes of a moment at once."""
 
@@ -382,9 +418,15 @@ class Window(Base):
             s.search_note = note
             w.sync()
             self.assertEqual(line(), A.D.SAID[note])
-        s.search_note, s.devices = "none", []
+            self.assertTrue(w.again.isVisible())
+        s.search_note = "none"
+        s.online.update({d["ip"]: False for d in s.devices})
+        w.sync()
+        self.assertEqual(line(), "Не найдено")
+        s.devices = []
         w.sync()
         self.assertEqual(line(), A.D.SAID["none"])
+        self.assertFalse(w.again.isVisible())                 # the button below says it in words
         self.assertTrue(w.empty.isVisible())
         self.assertIsNotNone(w.howto.movie)
         w.show_add(True)

@@ -13,6 +13,7 @@ from PyQt6.QtTest import QTest  # noqa: E402
 from PyQt6.QtWidgets import QWidget  # noqa: E402
 
 import fling_layout as LY  # noqa: E402
+import fling_remote as R  # noqa: E402
 import fling_side as SIDE  # noqa: E402
 
 F = M.F
@@ -204,6 +205,13 @@ class Side(M.PanelTest):
             self.assertTrue(p.r_sv_wait.isVisibleTo(p))
             self.assertEqual(p.r_sv_state.text(), F.tr(s.sv.status_text()))
             self.assertTrue(p.r_sv_setup.isVisibleTo(p) and p.r_sv_mirror.isVisibleTo(p))
+            for state, on in (("error", True), ("waiting", False)):
+                with mock.patch.object(s.sv.samsung, "state", state):
+                    p.sync()
+                    self.assertEqual(p.r_sv_wake.isVisibleTo(p), on)      # asleep: it can be turned on here
+            with mock.patch.object(R.Remote, "sleep_left", property(lambda self: 600)):
+                p.sync()
+                self.assertTrue(p.r_sleep_alone.isVisibleTo(p))           # the timer can be seen and cancelled
             s.conf["compact"] = True                      # the menu is under the remote: its rows once
             p.sync()
             self.assertFalse(p.r_sv_wait.isVisibleTo(p))
