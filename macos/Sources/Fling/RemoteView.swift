@@ -113,20 +113,10 @@ struct RemoteView: View {
         .padding(.horizontal, 14).padding(.top, 2).padding(.bottom, 8)
     }
 
-    /// The switch, the keys it switches and "?" as one control: one rounded bar, its parts the same
+    /// The keys, "?" and the switch that turns them on, at the right as macOS puts a switch, as one control: one rounded bar, its parts the same
     /// height with hairlines between them. No word needed (VoiceOver hears one).
     private var keyboardSwitch: some View {
         HStack(spacing: 0) {
-            Toggle(isOn: Binding(get: { capture.enabled },
-                                 set: { v in animate(.easeInOut(duration: 0.12)) { capture.enabled = v } })) {
-                Text(tr("Keyboard"))
-            }
-            .labelsHidden()
-            .toggleStyle(.switch).controlSize(.mini)
-            .padding(.leading, 10).padding(.trailing, 9)
-            .help(tr(capture.enabled ? "The Mac's keys go to the TV while this panel is open. Click to turn this off"
-                                     : "Off: the keys stay with the Mac. Click to control the TV from the keyboard"))
-            barLine
             schemeSwitch.help(legendHelp)              // port: the key legend is the switch's tooltip
                 .disabled(!capture.enabled).opacity(capture.enabled ? 1 : 0.35)
                 .padding(.horizontal, 3)
@@ -138,6 +128,16 @@ struct RemoteView: View {
             }
             .buttonStyle(.plain)
             .help(tr("How the keyboard controls the TV")).accessibilityLabel(tr("How the keyboard controls the TV"))
+            barLine
+            Toggle(isOn: Binding(get: { capture.enabled },
+                                 set: { v in animate(.easeInOut(duration: 0.12)) { capture.enabled = v } })) {
+                Text(tr("Keyboard"))
+            }
+            .labelsHidden()
+            .toggleStyle(.switch).controlSize(.mini)
+            .padding(.leading, 9).padding(.trailing, 10)
+            .help(tr(capture.enabled ? "The Mac's keys go to the TV while this panel is open. Click to turn this off"
+                                     : "Off: the keys stay with the Mac. Click to control the TV from the keyboard"))
         }
         .frame(height: 30)
         .background(Color.primary.opacity(0.06), in: Capsule())
