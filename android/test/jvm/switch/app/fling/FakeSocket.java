@@ -27,6 +27,10 @@ final class FakeSocket extends SSLSocket {
     static final X509Certificate CERT = new Cert();
     final BlockingQueue<byte[]> sent = new LinkedBlockingQueue<>();
     volatile boolean shut;
+    /** How long the phone waits for the next word; hush(): the TV is unplugged, that time is over. */
+    volatile int soTimeout;
+    private static final byte[] HUSH = new byte[0];
+    void hush() { said.add(HUSH); }
     private final BlockingQueue<byte[]> said = new LinkedBlockingQueue<>();
     private static final byte[] END = new byte[0];
 
@@ -48,6 +52,7 @@ final class FakeSocket extends SSLSocket {
                 if (shut) throw new java.net.SocketException("Socket closed");
                 try { now = said.take(); } catch (InterruptedException e) { throw new IOException(e); }
                 at = 0;
+                if (now == HUSH) { now = END; if (soTimeout > 0) throw new java.net.SocketTimeoutException("Read timed out"); continue; }
                 if (now == END) { if (shut) throw new java.net.SocketException("Socket closed"); said.add(END); return -1; }
             }
             return now[at++] & 255;
@@ -68,7 +73,7 @@ final class FakeSocket extends SSLSocket {
     @Override public InputStream getInputStream() { return in; }
     @Override public OutputStream getOutputStream() { return out; }
     @Override public void close() { shut = true; said.add(END); }
-    @Override public void setSoTimeout(int ms) {}
+    @Override public void setSoTimeout(int ms) { soTimeout = ms; }
 
     @Override public SSLSession getSession() {
         return (SSLSession) java.lang.reflect.Proxy.newProxyInstance(FakeSocket.class.getClassLoader(), new Class<?>[]{SSLSession.class},

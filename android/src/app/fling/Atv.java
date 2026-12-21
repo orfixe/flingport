@@ -79,6 +79,19 @@ final class Atv {
         return e;
     }
 
+    /** The same for a thread that also does things later or again and again. */
+    static java.util.concurrent.ScheduledExecutorService timed(String name) {
+        java.util.concurrent.ScheduledThreadPoolExecutor e = new java.util.concurrent.ScheduledThreadPoolExecutor(1, r -> {
+            Thread t = new Thread(r, name);
+            t.setDaemon(true);
+            return t;
+        });
+        e.setKeepAliveTime(30, TimeUnit.SECONDS);
+        e.allowCoreThreadTimeOut(true);
+        e.setRemoveOnCancelPolicy(true);                   // a stopped ping doesn't keep the thread
+        return e;
+    }
+
     private volatile SSLSocket sock;
     /** The session socket closed on purpose (disconnect, a new connect): its end is no drop. */
     private volatile SSLSocket quit;
