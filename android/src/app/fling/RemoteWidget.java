@@ -251,6 +251,16 @@ public class RemoteWidget extends AppWidgetProvider {
         v.setOnClickPendingIntent(R.id.w_name, open);
         v.setOnClickPendingIntent(R.id.w_status, look);
         v.setOnClickPendingIntent(R.id.w_dot, look);
+        {                                                             // TalkBack: status/dot recheck the chosen TV
+            String st = s.status(c);
+            if (host != null && !st.isEmpty()) {
+                String a11y = (s.dot == WidgetState.OFFLINE || s.dot == WidgetState.UNKNOWN)
+                        ? L.f("%s. Нажмите, чтобы проверить связь с этим ТВ.", st) : st;
+                v.setContentDescription(R.id.w_status, a11y);
+                v.setContentDescription(R.id.w_dot, a11y);
+            }
+            v.setContentDescription(R.id.w_name, s.name);
+        }
         boolean ours = Guard.genuine(c);                              // a repacked copy sends nothing, as in the app
         for (int[] key : KEYS) {
             v.setContentDescription(key[0], says(key[1]));
