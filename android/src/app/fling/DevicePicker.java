@@ -494,10 +494,11 @@ final class DevicePicker {
             }
             if (!rows.containsKey(h)) rows.put(h, adbRow(h));      // not already a TV's row
         }
-        int online = 0;
+        int online = 0, asked = 0;                                // asked: all but the IR ones
         for (String h : finder.order(rows.keySet())) {
             Row r = rows.get(h);
             if (r.dot > 0) online++;
+            if (!r.ir) asked++;
             (r.adbOnly ? adb : found).add(r);
         }
         place(list, found);
@@ -513,7 +514,7 @@ final class DevicePicker {
         spin.setVisibility(busy || checking ? View.VISIBLE : View.GONE);
         again.setVisibility(!busy && (adding || online == 0) ? View.VISIBLE : View.GONE);
         int state = TvFinder.state(busy, online, Lan.here(), Lan.blocked());
-        String s = said != null ? said : adding && state == TvFinder.FOUND ? L.t("Адрес из настроек сети ТВ") : state(state, found.isEmpty());
+        String s = said != null ? said : adding && state == TvFinder.FOUND ? L.t("Адрес из настроек сети ТВ") : state(state, asked == 0);
         note.setTextColor(said != null ? saidBad ? ui.red : ui.fgA(0.7f) : state == TvFinder.BLOCKED || state == TvFinder.NO_WIFI ? ui.orange : ui.fgA(0.7f));
         if (!s.contentEquals(note.getText())) note.setText(s);     // a new text only: TalkBack reads it out
         note.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE);
