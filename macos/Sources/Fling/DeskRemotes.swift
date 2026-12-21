@@ -10,14 +10,21 @@ import WidgetKit
 /// link to the TV: it asks here, and its keys go out as the panel's own do. The port is open only
 /// while a widget is placed, on 127.0.0.1, and only to that widget (WidgetCaller).
 @MainActor
-final class DeskRemotes {
+final class DeskRemotes: ObservableObject {
     static let shared = DeskRemotes()
     private var sinks = Set<AnyCancellable>()
     private var power: (tv: String?, on: Bool?) = (nil, nil)
     private var powerSaid: Date?
     private var told: DeskRemote?
+    /// This Flingport has the widgets inside.
+    let built = WidgetCaller(app: Bundle.main.bundleURL) != nil
+    /// The card about them shows (DeskWidgetOffer). Not before it is known whether one is placed.
+    @Published private(set) var offers = false
+
+    func dismissOffer() { DeskWidgetOffer.finish(); offers = false }
 
     func start(_ state: AppState) {
+        if FirstRun.needed() { DeskWidgetOffer.finish() }       // a fresh install isn't an update
         guard sinks.isEmpty, let caller = WidgetCaller(app: Bundle.main.bundleURL) else { return }
         self.caller = caller
         self.state = state
@@ -46,7 +53,7 @@ final class DeskRemotes {
 
     /// Is a widget placed? Listens while one is; looked at again now and then only while listening.
     private func look() {
-        WidgetCenter.shared.getCurrentConfigurations { r in
+        WidgetKit.WidgetCenter.shared.getCurrentConfigurations { r in
             let placed = ((try? r.get()) ?? []).isEmpty == false
             Task { @MainActor in self.widgets(placed: placed) }
         }
@@ -54,6 +61,9 @@ final class DeskRemotes {
 
     private func widgets(placed: Bool) {
         lastLook?.cancel()
+        if placed { DeskWidgetOffer.finish() }
+        let offer = DeskWidgetOffer.shows(built: built, placed: placed)
+        if offer != offers { offers = offer }
         guard placed else { door?.stop(); door = nil; return }
         lastLook = Task { [weak self] in
             try? await Task.sleep(for: .seconds(DeskRemote.lookAgain))
@@ -90,7 +100,7 @@ final class DeskRemotes {
         s.seenAgo = nil; s.powerAgo = nil            // these only grow older
         guard door != nil, s != told else { return }
         told = s
-        WidgetCenter.shared.reloadAllTimelines()
+        WidgetKit.WidgetCenter.shared.reloadAllTimelines()
     }
 
     func now(_ state: AppState) -> DeskRemote {

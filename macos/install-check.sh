@@ -70,9 +70,11 @@ if $real; then ok "its signature holds" 'codesign --verify --strict "$APP"'; fi
 if $real; then
   Z="$T/z/Fling.app/Contents"; X="$Z/PlugIns/FlingportWidget.appex/Contents"
   mkdir -p "$Z/MacOS" "$Z/Resources" "$X/MacOS"
-  cp /usr/bin/true "$Z/MacOS/Fling"; cp /usr/bin/true "$X/MacOS/FlingportWidget"
+  cp /usr/bin/true "$Z/MacOS/Fling"; echo x > "$Z/Resources/x"; cp /usr/bin/true "$X/MacOS/FlingportWidget"
   plist 1.2.0; mv "$T/rel/Info.plist" "$Z/Info.plist"; rm "$T/rel/Fling"
   sed -e 's/>Fling</>FlingportWidget</' -e 's/installcheck/installcheck.widget/' -e 's/APPL/XPC!/' "$Z/Info.plist" > "$X/Info.plist"
+  ditto -c -k --keepParent "$Z/PlugIns/FlingportWidget.appex" "$Z/Resources/desktop-widget.zip"; rm -rf "$Z/PlugIns"
+  codesign --force -s - "$T/z/Fling.app" 2>/dev/null            # a signature bound to its Info.plist, as the release's
   ditto -c -k --keepParent "$T/z/Fling.app" "$T/rel/Flingport.app.zip"
   ok "an update from the zip" 'run "$T/bin" FLING_PORT_UNVERIFIED=1 && grep -q 1.2.0 "$APP/Contents/Info.plist"'
   ok "the widgets are there, sandboxed" 'codesign -d --entitlements - "$APP/Contents/PlugIns/FlingportWidget.appex" 2>&1 | grep -q app-sandbox'

@@ -80,6 +80,17 @@ struct DeskRemoteTests {
         #expect(tv(volume: 35, muted: true).level == "Muted")
     }
 
+    @Test func theOfferIsForAnUpdateAndOnce() {
+        let d = UserDefaults(suiteName: "dw-\(UUID().uuidString)")!
+        #expect(!DeskWidgetOffer.shows(built: true, placed: false, d), "a fresh install")
+        d.set(Data(), forKey: "port.knownDevices")
+        #expect(DeskWidgetOffer.shows(built: true, placed: false, d))
+        #expect(!DeskWidgetOffer.shows(built: false, placed: false, d))
+        #expect(!DeskWidgetOffer.shows(built: true, placed: true, d))
+        DeskWidgetOffer.finish(d)
+        #expect(!DeskWidgetOffer.shows(built: true, placed: false, d))
+    }
+
     @Test func aPressThatWaitedIsDropped() {
         #expect(!DeskRemote.late(tapped: t, now: t + 1))
         #expect(DeskRemote.late(tapped: t, now: t + 3))

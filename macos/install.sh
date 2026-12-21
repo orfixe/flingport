@@ -234,11 +234,15 @@ if [ -f "$ZIP" ]; then
   # the app's own files: the widget page, the TV keyboard and helper, the browser extension
   RES="$(find "$TMP/unpacked" -type d -path '*.app/Contents/Resources' -print -quit)"
   # the remotes for the desktop (macos/DesktopWidget)
-  WIDGET="$(find "$TMP/unpacked" -type d -path '*.app/Contents/PlugIns/FlingportWidget.appex' -print -quit)"
+  if [ -f "${RES:-}/desktop-widget.zip" ]; then
+    ditto -x -k "$RES/desktop-widget.zip" "$TMP/widget"
+    rm "$RES/desktop-widget.zip"
+    WIDGET="$TMP/widget/FlingportWidget.appex"
+  fi
 fi
 if [ ! -f "$TMP/Fling" ]; then
   BIN="$(find "$TMP/unpacked" -type f -path '*/Contents/MacOS/Fling' -print -quit)"
-  PLIST="$(find "$TMP/unpacked" -type f -path '*/Contents/Info.plist' -print -quit)"
+  PLIST="$(find "$TMP/unpacked" -type f -path '*.app/Contents/Info.plist' -print -quit)"
   cp "$BIN" "$TMP/Fling"
   cp "$PLIST" "$TMP/Info.plist"
 fi
