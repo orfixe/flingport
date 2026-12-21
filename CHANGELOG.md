@@ -30,6 +30,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
+- Browser extension: the right-click menu casts the player that was clicked, from where it is, and pauses it; a small muted clip no longer wins over the film you paused; a slow TV gets two minutes instead of an early "sent"; the YouTube card never casts to a TV other than the one picked.
 - Mac: one lost request no longer takes a Roku, Philips or Panasonic remote off the screen while the TV answers; a DLNA volume key does nothing when the level can't be read, instead of silencing the TV; a copy signed with the Mac's own "Fling Local" certificate starts again.
 - Documentation: what goes to the internet, how the Catalog checks apps, and who can reach the browser bridge are described as they are.
 - Windows, Linux: Flingport no longer makes a TV it has never been allowed on ask "Allow debugging?" by itself.

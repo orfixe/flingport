@@ -66,46 +66,7 @@
     "message": "Flingport needs catt — open the Flingport panel."
   },
   "pairHint": {
-    "message": "Pair once with the TV to unlock apps, the d-pad and typing."
-  },
-  "turnOn": {
-    "message": "Turn on"
-  },
-  "setUpRemote": {
-    "message": "Pair"
-  },
-  "onTheTv": {
-    "message": "On the TV"
-  },
-  "tvOff": {
-    "message": "TV is off"
-  },
-  "nowApp": {
-    "message": "Now: $1"
-  },
-  "power": {
-    "message": "Power"
-  },
-  "back": {
-    "message": "Back"
-  },
-  "home": {
-    "message": "Home"
-  },
-  "scrollHint": {
-    "message": "or scroll here to move around the TV"
-  },
-  "volDown": {
-    "message": "Vol −"
-  },
-  "mute": {
-    "message": "Mute"
-  },
-  "volUp": {
-    "message": "Vol +"
-  },
-  "typeOnTv": {
-    "message": "Type text ↵"
+    "message": "Pair the TV in Flingport first."
   },
   "openPanel": {
     "message": "Open the Flingport panel"

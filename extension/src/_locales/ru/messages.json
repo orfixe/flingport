@@ -66,46 +66,7 @@
     "message": "Для работы Flingport нужен catt — откройте панель Flingport."
   },
   "pairHint": {
-    "message": "Свяжите Flingport с ТВ один раз — и здесь появятся приложения, стрелки и ввод текста."
-  },
-  "turnOn": {
-    "message": "Включить"
-  },
-  "setUpRemote": {
-    "message": "Связать"
-  },
-  "onTheTv": {
-    "message": "На телевизоре"
-  },
-  "tvOff": {
-    "message": "ТВ выключен"
-  },
-  "nowApp": {
-    "message": "Сейчас: $1"
-  },
-  "power": {
-    "message": "Питание"
-  },
-  "back": {
-    "message": "Назад"
-  },
-  "home": {
-    "message": "Домой"
-  },
-  "scrollHint": {
-    "message": "или прокручивайте здесь колёсико вместо стрелок"
-  },
-  "volDown": {
-    "message": "Тише"
-  },
-  "mute": {
-    "message": "Без звука"
-  },
-  "volUp": {
-    "message": "Громче"
-  },
-  "typeOnTv": {
-    "message": "Введите текст ↵"
+    "message": "Сначала свяжите ТВ в Flingport."
   },
   "openPanel": {
     "message": "Открыть панель Flingport"
