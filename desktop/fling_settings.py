@@ -45,7 +45,7 @@ LATEST_API = "https://api.github.com/repos/orfixe/flingport/releases/latest"
 PAGES = (   # key, sidebar title, icon, tile colour
     ("appearance", "Оформление", "palette", "#af52de"),
     ("layout", "Вид панели", "layout", "#ff9f0a"),
-    ("widgets", "Виджеты", "widgets", "#ff375f"),
+    ("widgets", "Мини-приложения", "widgets", "#ff375f"),
     ("general", "Основные", "gear", "#8e8e93"),
     ("remote", "Пульт", "remote", "#0a84ff"),
     ("keys", "Ключи", "key", "#ff375f") ,
@@ -57,6 +57,7 @@ PAGES = (   # key, sidebar title, icon, tile colour
 PHRASES = [
     ("FlingPort — настройки", "FlingPort — Settings"),
     ("Оформление", "Appearance"), ("Основные", "General"), ("Пульт", "Remote"),
+    ("Мини-приложения", "Mini apps"),
     ("Трансляция", "Casting"), ("О программе", "About"),
     ("Климат", "Climate"), ("Настроить климат…", "Set up climate…"),
     ("Температура из Home Assistant в виджете", "Home Assistant's temperature in a widget"),
