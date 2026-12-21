@@ -38,6 +38,8 @@ public struct DeskRemote: Equatable, Sendable {
     public var russian = false
     /// Something plays on it now: the dot blinks.
     public var playing = false
+    /// Something is there and stands still. Neither: it isn't known.
+    public var paused = false
     /// The TV takes a level, not only "louder" and "quieter": the bar can be clicked.
     public var setsLevel = false
     /// Where what plays is, and how long it is, in seconds; nil: the TV doesn't say.
@@ -45,10 +47,10 @@ public struct DeskRemote: Equatable, Sendable {
 
     public init(tv: String? = nil, online: Bool? = nil, seenAgo: Double? = nil, on: Bool? = nil, powerAgo: Double? = nil,
                 showing: String? = nil, volume: Int? = nil, muted: Bool = false, russian: Bool = false,
-                playing: Bool = false, setsLevel: Bool = false,
+                playing: Bool = false, paused: Bool = false, setsLevel: Bool = false,
                 position: Double? = nil, length: Double? = nil) {
         self.position = position; self.length = length
-        self.playing = playing; self.setsLevel = setsLevel
+        self.playing = playing; self.paused = paused; self.setsLevel = setsLevel
         self.tv = tv; self.online = online; self.seenAgo = seenAgo; self.on = on; self.powerAgo = powerAgo
         self.showing = showing; self.volume = volume; self.muted = muted; self.russian = russian
     }
@@ -57,7 +59,7 @@ public struct DeskRemote: Equatable, Sendable {
 
     public var json: [String: Any] {
         var o: [String: Any] = ["ok": true, "app": "fling", "lang": russian ? "ru" : "en", "muted": muted,
-                                "playing": playing, "sets_level": setsLevel]
+                                "playing": playing, "paused": paused, "sets_level": setsLevel]
         o["tv"] = tv; o["online"] = online; o["seen_ago"] = seenAgo; o["on"] = on; o["power_ago"] = powerAgo
         o["showing"] = showing; o["volume"] = volume; o["position"] = position; o["length"] = length
         return o
@@ -72,7 +74,8 @@ public struct DeskRemote: Equatable, Sendable {
                           powerAgo: o["power_ago"] as? Double, showing: o["showing"] as? String,
                           volume: o["volume"] as? Int, muted: o["muted"] as? Bool ?? false,
                           russian: o["lang"] as? String == "ru",
-                          playing: o["playing"] as? Bool ?? false, setsLevel: o["sets_level"] as? Bool ?? false,
+                          playing: o["playing"] as? Bool ?? false, paused: o["paused"] as? Bool ?? false,
+                          setsLevel: o["sets_level"] as? Bool ?? false,
                           position: o["position"] as? Double, length: o["length"] as? Double)
     }
 
@@ -221,6 +224,27 @@ public struct DeskRemote: Equatable, Sendable {
         if let powerAgo { out.append(asked + (Self.stateFor - powerAgo)) }
         if let seenAgo { out.append(asked + (Self.freshFor - seenAgo)) }
         return [asked] + Set(out.dropFirst().map { $0 + 0.05 }.filter { $0 > asked }).sorted()
+    }
+
+    // MARK: - play and pause
+
+    /// What the play key does now, as its sign: pause while it plays, play while it stands still, both
+    /// when the TV doesn't say.
+    public enum PlayKey: Equatable, Sendable { case play, pause, either }
+    public var playKey: PlayKey { on == false ? .either : playing ? .pause : paused ? .play : .either }
+
+    /// The play key went, and the TV hasn't said yet what came of it: the widget turns at once.
+    public struct Turn: Sendable {
+        public let playing: Bool, position: Double?, at: Date
+        /// nil when it isn't known what played: then there is nothing to turn.
+        public init?(_ s: DeskRemote, at: Date) {
+            guard s.playKey != .either else { return nil }
+            playing = !s.playing; position = s.position; self.at = at
+        }
+    }
+    public mutating func apply(_ t: Turn, now: Date) {
+        playing = t.playing; paused = !t.playing
+        position = t.position.map { $0 + (t.playing ? max(0, now.timeIntervalSince(t.at)) : 0) }
     }
 
     // MARK: - the time
