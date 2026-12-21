@@ -104,7 +104,18 @@ python3 "$EXT_OUT/build.py" chrome firefox >/dev/null
   echo "built: $APP"
 )
 
-ditto -c -k --sequesterRsrc --keepParent "$WORK/fling/build/Fling.app" "$OUT/Fling.app.zip"
+# In the zip the widget is packed (Resources/desktop-widget.zip); install.sh unpacks it into PlugIns.
+# Installers up to 0.13.3 take the first Info.plist they find in the zip: a second one, the widget's,
+# could be it, and the update would stop.
+ZIPPED="$WORK/zip/Fling.app"
+mkdir -p "$WORK/zip"
+cp -R "$WORK/fling/build/Fling.app" "$ZIPPED"
+if [ -d "$ZIPPED/Contents/PlugIns" ]; then
+  ditto -c -k --keepParent "$ZIPPED/Contents/PlugIns/FlingportWidget.appex" "$ZIPPED/Contents/Resources/desktop-widget.zip"
+  rm -rf "$ZIPPED/Contents/PlugIns"
+  codesign --force --options runtime --entitlements "$ROOT/macos/Fling.entitlements" --sign "$SIGN_ID" "$ZIPPED"
+fi
+ditto -c -k --sequesterRsrc --keepParent "$ZIPPED" "$OUT/Fling.app.zip"
 cp -R "$WORK/fling/build/Fling.app" "$OUT/Fling.app"
 cp "$WORK/fling/build/Fling.app/Contents/MacOS/Fling" "$OUT/Fling"
 cp "$ROOT/macos/Info.plist" "$OUT/Info.plist"
