@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-# Builds dist/FlingPort-<version>-<arch>.AppImage: one file that runs on most Linux desktops
+# Builds dist/Flingport-<version>-<arch>.AppImage: one file that runs on most Linux desktops
 # without installing anything. Inside: a relocatable CPython (python-build-standalone, fetched by
 # uv), PyQt6, lz4, catt, androidtvremote2, pyytlounge from PyPI, and FlingPort's own files.
 #
@@ -100,11 +100,11 @@ if [[ -z $TOOL ]]; then
         "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-$(uname -m).AppImage"
     chmod 755 "$TOOL"
 fi
-IMG="$OUT/FlingPort-$VER-$ARCH.AppImage"
+IMG="$OUT/Flingport-$VER-$ARCH.AppImage"
 # APPIMAGE_EXTRACT_AND_RUN: works in containers without FUSE. -u: AppImageUpdate / zsync updates
 # from the GitHub releases (appimagetool also writes $IMG.zsync: upload it with the image).
 APPIMAGE_EXTRACT_AND_RUN=1 ARCH="$ARCH" "$TOOL" --no-appstream \
-    -u "gh-releases-zsync|orfixe|flingport|latest|FlingPort-*-$ARCH.AppImage.zsync" \
+    -u "gh-releases-zsync|orfixe|flingport|latest|Flingport-*-$ARCH.AppImage.zsync" \
     "$APPDIR" "$IMG"
 rm -rf "$APPDIR"
 echo "$IMG"

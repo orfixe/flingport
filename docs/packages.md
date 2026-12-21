@@ -75,7 +75,7 @@ To publish a version:
 
 Prepared: `macos/homebrew/flingport.rb`, a cask for a tap of the project's own. It downloads
 `Flingport-<v>-mac.zip` and runs the installer script that is inside it (`macos/install.sh`), the same
-way "Flingport Installer.app" does: the app is checked against the release's signed `SHA256SUMS.txt`
+way "FlingPort Installer.app" does: the app is checked against the release's signed `SHA256SUMS.txt`
 and installed to `~/Applications/Flingport.app` with its install receipt, so the macOS guard enforces
 as after a normal install. `brew uninstall` quits and removes the app; `brew uninstall --zap` also
 removes settings, caches and logs (the Keychain items only `macos/uninstall.sh` removes).
