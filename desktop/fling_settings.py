@@ -1651,9 +1651,12 @@ class SettingsWindow(QWidget):
         p = self.holder
         if p is not None and hasattr(p, "_set_kb_mode"):
             if p._kb_capture() != bool(on):
-                p._set_kb_mode("all" if on else "off")   # also grabs / frees the keys right away
+                p._switch_kb(on)                         # also grabs / frees the keys right away
         else:
-            self._save(kb_mode="all" if on else "off", kb_capture=None)
+            c = self.state.conf
+            was = c.get("kb_was") if c.get("kb_mode") == "off" else c.get("kb_mode")
+            was = "remote" if was == "remote" else None  # on again, the keyboard is as it was
+            self._save(kb_mode=(was or "all") if on else "off", kb_was=None if on else was, kb_capture=None)
 
     def _page_cast(self):
         T = F.T

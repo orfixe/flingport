@@ -2794,6 +2794,8 @@ class State(QObject):
     def stop_scan(self):
         if self.finder.cancel():
             self._choose()
+            self.conf["devices"] = [d for d in self.devices if not SV.is_miracast(d)]     # what it found so far
+            save_conf(self.conf)
             self.changed.emit()
 
     def _search_found(self, name, tvs):
@@ -2805,7 +2807,20 @@ class State(QObject):
             if d["ip"] not in self.online:             # it has just answered
                 self.mark_online(d["ip"])
         self.devices = FF.merge(self.devices, tvs, SV.is_sv)
+        self._own_remote()
         self.changed.emit()
+
+    def _own_remote(self):
+        """The chosen TV was listed as a Chromecast first and turned out to have a network remote of
+        its own (an LG with Chromecast built in): it is chosen again as what it is. Not for Kodi,
+        a DLNA player or a Philips: those answer on an Android TV too, whose remote says more."""
+        d = self.device
+        if not d or SV.is_sv(d) or self.tv_paired:
+            return
+        now = next((x for x in self.devices if x["ip"] == d["ip"]), None)
+        if now and now.get("kind") in ("webos", "samsung", "roku", "viera"):
+            self.device = None                         # select_device: a new TV, its remote starts over
+            self.select_device(now)
 
     def _search_ended(self, name, got, err):
         if P.UPDATING:
@@ -7428,6 +7443,8 @@ def volume_asked(s: "State") -> bool:
     isn't the TV's (the box's top, the Cast volume, the 50 % Flingport starts with)."""
     if s.tva.asking():
         return True
+    if SV.is_sv(getattr(s, "device", None)):          # driven directly, it tells no level: its keys at once
+        return False
     if tv_volume_known(s) or s.tva.keys_only() or not s.tva.fresh_box():
         return False
     return not s.tv_volume if s.tv_paired else (s.status or {}).get("volume") is None
@@ -10005,7 +10022,7 @@ class Panel(QWidget):
         # modes: Arrows (the pad) · Touchpad · Numbers · Media
         self.modes = R.ModeStack(state, pad)
         rl.addWidget(self.modes)              # keyboard keys: in each button's tooltip
-        self.kb_switch = KeyboardRow(self._kb_capture(), lambda on: self._set_kb_mode("all" if on else "off"))
+        self.kb_switch = KeyboardRow(self._kb_capture(), self._switch_kb)
         rl.addWidget(self.kb_switch)
         self.b_vol, rl = block()              # the whole volume block moves / hides as one
         # TV volume: the level the TV reports, as a slider; TVs that don't report one keep the keys
@@ -10295,8 +10312,16 @@ class Panel(QWidget):
     def _kb_capture(self) -> bool:
         return self._kb_mode() != "off"
 
+    def _switch_kb(self, on: bool):
+        """The on/off switch: on again, the keyboard is as it was ("remote" stays "remote")."""
+        self._set_kb_mode(self.state.conf.get("kb_was", "all") if on else "off")
+
     def _set_kb_mode(self, m: str):
         s = self.state
+        if m != "off" or self._kb_mode() == "all":
+            s.conf.pop("kb_was", None)
+        elif self._kb_mode() == "remote":
+            s.conf["kb_was"] = "remote"
         s.conf["kb_mode"] = m
         s.conf.pop("kb_capture", None)
         save_conf(s.conf)
@@ -12831,7 +12856,7 @@ class SetupWindow(QWidget):
         # One window finds and chooses the TV (fling_devices.DevicePicker: the list fills in
         # while it searches, add by address, Tailscale TVs); this step only opens it.
         s = self.state
-        if s.scanning:
+        if s.net_scanning or (s.scanning and not s.device):      # Miracast alone takes up to 25 s
             return dict(st="run", info="Ищу устройства в сети… (до 10 с)",
                         extras=(("Открыть список…", self._picker, "tv"),))
         if s.device:

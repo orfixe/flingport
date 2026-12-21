@@ -315,6 +315,29 @@ class StateSearch(Base):
         self.assertEqual(self.ips(s), [TV_A["ip"], TV_B["ip"]])
 
 
+    def test_a_chosen_lg_listed_as_cast_first_gets_its_own_remote(self):
+        s = self.state()
+        self.scan(s, cast=[TV_A], net=[{**TV_A, "kind": "webos"}])
+        self.assertTrue(spin(lambda: not s.scanning))
+        self.assertEqual((s.ip, s.device.get("kind")), (TV_A["ip"], "webos"))
+        self.assertEqual(s.conf["device"].get("kind"), "webos")
+
+    def test_a_player_on_an_android_tv_does_not_take_its_remote(self):
+        for kind in ("kodi", "dlna", "philips"):
+            s = self.state()
+            self.scan(s, cast=[TV_A], net=[{**TV_A, "kind": kind}])
+            self.assertTrue(spin(lambda: not s.scanning))
+            self.assertIsNone(s.device.get("kind"), kind)
+
+    def test_what_a_cancelled_search_found_is_saved(self):
+        s, mira = self.state(), threading.Event()
+        self.addCleanup(mira.set)
+        self.scan(s, cast=[TV_A], mira=mira)
+        s._search_found("net", [tv(91, "roku")])
+        s.stop_scan()
+        self.assertIn("192.0.2.91", [d["ip"] for d in s.conf["devices"]])
+
+
 class Window(Base):
     """The chooser: rows by address, changed in place, all changes of a moment at once."""
 
