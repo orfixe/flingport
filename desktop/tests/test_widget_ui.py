@@ -247,6 +247,26 @@ class CardsTest(unittest.TestCase):
         self.assertEqual(self.lib.get("MMM-WiFiPassword")["hosts"], [])
         self.assertFalse(page.more_box.isVisibleTo(page))
 
+    def test_komplekte_lists_miniapps_not_modules(self):
+        """Empty library: «В комплекте» shows miniapp kind (or missing), not kind:module."""
+        page = self.page()
+        offered = [os.path.basename(p) for p in W.bundled() if U.offer_in_miniapps_list(p)]
+        self.assertTrue(offered)
+        for mini in ("MMM-FlingPortNow", "MMM-FlingPortBreak", "MMM-FlingPortVolume"):
+            self.assertIn(mini, offered)
+            self.assertEqual(U.NAMES[mini], (
+                {"MMM-FlingPortNow": "Сейчас на ТВ", "MMM-FlingPortBreak": "Перерыв",
+                 "MMM-FlingPortVolume": "Громкость"}[mini],
+                {"MMM-FlingPortNow": "Now on TV", "MMM-FlingPortBreak": "Break",
+                 "MMM-FlingPortVolume": "Volume"}[mini]))
+        self.assertEqual(page.more.count(), len(offered))
+        self.assertTrue(page.more_box.isVisibleTo(page))
+        self.assertEqual(self.lib.records, [])  # listed ≠ installed
+        for name in ("MMM-FlingPortKeys", "MMM-FlingPortClimate", "weather"):
+            path = os.path.join(W.assets(), "modules", name)
+            if U.catalog_kind(path) == "module":
+                self.assertNotIn(name, offered)
+
     def test_nothing_is_written_without_a_yes(self):
         page = self.page()
         with unittest.mock.patch.object(U.AddDialog, "exec", lambda d: QDialog.DialogCode.Rejected):
