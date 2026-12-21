@@ -377,7 +377,6 @@ final class L {
         e("Play Игры", "Play Games");                       // TV app names (MainActivity.KNOWN_APPS)
         e("%s Гц", "%s Hz");
         e("Назад", "Back");
-        e("Оформление", "Appearance");
         e("Светлая", "Light");
         e("Тёмная", "Dark");
         e("Авто", "Auto");
@@ -612,7 +611,6 @@ final class L {
         e("YouTube на телефоне не установлен.", "YouTube isn't installed on the phone.");
         e("Ссылка с текущим моментом скопирована.", "Link to this moment copied.");
         e("Ссылка скопирована.", "Link copied.");
-        e("Пульт и трансляция", "Remote and casting");
         e("Уведомление с кнопками", "Playback notification");
         e("Пульт ТВ", "TV remote");
         e("Питание", "Power");
@@ -945,8 +943,9 @@ final class L {
         e("Пока нет", "None yet");
         e("ТВ не выбран", "No TV selected");
         e("Адрес из настроек сети ТВ", "Address from the TV's network settings");
-        e("Дополнительно", "Advanced");
-        e("Обновления и справка", "Updates and help");
         e("В системе анимации выключены.", "Animations are off in the system.");
+        e("Внешний вид", "Appearance");
+        e("Обновления", "Updates");
+        e("Справка", "Help");
     }
 }
