@@ -456,7 +456,7 @@ enum PickerRU {
         "Add a device": "Добавить устройство",
         "Forget this device": "Забыть это устройство",
         TVFindText.empty: "Устройства не найдены",
-        TVFindText.nobodyAnswered: "Никто не ответил",
+        TVFindText.nobodyAnswered: "Не найдено",
         TVFindText.noNetwork: "Mac не подключён к сети.",
         TVFindText.noPermission: "macOS не пускает Flingport в локальную сеть. Разрешите: Системные настройки → Конфиденциальность и безопасность → Локальная сеть.",
         TVFindText.vpnBlocks: "VPN на этом Mac не пускает Flingport в домашнюю сеть. Выключите его или разрешите в нём доступ к локальной сети.",
