@@ -69,5 +69,15 @@ public final class WidgetStateCheck {
         check("no host: no recheck", !WidgetState.offerRecheck(false, false, true, false, 0));
         check("IR-only: no recheck", !WidgetState.offerRecheck(true, true, true, false, 0));
         check("up and idle: no recheck", !WidgetState.offerRecheck(true, false, false, false, 0));
+
+        check("TalkBack invites when away", WidgetState.inviteRecheck(WidgetState.OFFLINE));
+        check("TalkBack invites when stale", WidgetState.inviteRecheck(WidgetState.UNKNOWN));
+        check("TalkBack quiet when online", !WidgetState.inviteRecheck(WidgetState.ONLINE));
+        check("cleared host: no stuck online",
+                WidgetState.lineFor(null, "tv", true, t, t + min, 1, "a.b") == WidgetState.L_UNKNOWN);
+        check("other host: no stuck online",
+                WidgetState.lineFor("b", "tv", true, t, t + min, 1, "a.b") == WidgetState.L_UNKNOWN);
+        check("same host still online",
+                WidgetState.lineFor("tv", "tv", true, t, t + min, 1, "a.b") == WidgetState.L_APP);
     }
 }
