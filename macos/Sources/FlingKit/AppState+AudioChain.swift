@@ -20,6 +20,13 @@ extension AppState {
             var f = AudioChain.Facts()
             f.direct = true
             f.selfName = device.name
+            if let tv = chosenSamsung {                   // its remote says no level: UPnP does
+                f.tvHost = tv.host
+                if let v = behindBox.levels[tv.host] { f.selfLevel = v.level; f.selfMax = v.max }
+                var chain = AudioChain.decide(f)
+                chain.waiting = behindBox.unread(tv)
+                return chain
+            }
             if let v = tvVolume { f.selfLevel = v.level; f.selfMax = v.max }
             return AudioChain.decide(f)
         }
@@ -50,6 +57,19 @@ extension AppState {
         return chain
     }
 
+    /// The chosen TV when it is a Samsung.
+    var chosenSamsung: BehindBox.Candidate? {
+        guard let tv = selectedSamsung else { return nil }
+        return BehindBox.candidates(samsung: [tv], netTVs: [], renderer: { _ in nil }, webosKeys: [:]).first
+    }
+
+    /// Everything whose level is read over the network now.
+    private var networkHops: [BehindBox.Candidate] {
+        if let tv = chosenSamsung { return [tv] }
+        let net = behindBoxFound
+        return [net.tv, net.receiver].compactMap { $0 }
+    }
+
     /// The TV and the receiver behind the chosen box that the Mac knows on the network.
     var behindBoxFound: (tv: BehindBox.Candidate?, receiver: BehindBox.Candidate?) {
         guard let box = selectedDevice?.ip, let cec = cecVolume, BehindBox.wanted(cec),
@@ -66,8 +86,7 @@ extension AppState {
 
     func behindBox(_ hop: AudioChain.Hop) -> BehindBox.Candidate? {
         guard let host = hop.host else { return nil }
-        let net = behindBoxFound
-        return [net.tv, net.receiver].compactMap { $0 }.first { $0.host == host }
+        return networkHops.first { $0.host == host }
     }
 
     /// A slider of the chain moved, on the hop's own scale.
@@ -96,7 +115,9 @@ extension AppState {
     public func volumeKey(of hop: AudioChain.Hop, _ code: Int32) async {
         switch hop.via {
         case .device: await pressTVKey(code, own: true)
-        case .network: if let c = behindBox(hop) { await behindBox.key(c, code) }
+        case .network:
+            if isSamsungSelected { await pressTVKey(code, own: true) }      // its own remote is open
+            else if let c = behindBox(hop) { await behindBox.key(c, code) }
         case .none: break
         }
     }
@@ -127,8 +148,18 @@ extension AppState {
 
     /// Reads the network hops' levels (the panel asks while the volume block is shown).
     public func refreshNetworkHops() async {
-        let net = behindBoxFound
-        for c in [net.tv, net.receiver].compactMap({ $0 }) { await behindBox.refresh(c) }
+        for c in networkHops { await behindBox.refresh(c) }
+    }
+
+    /// A volume key went to the chosen Samsung: its level is read once the keys have settled.
+    func samsungVolumeKeySent() {
+        guard let tv = chosenSamsung else { return }
+        samsungLevelRead?.cancel()
+        samsungLevelRead = Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(400))
+            guard !Task.isCancelled else { return }
+            await self?.behindBox.refresh(tv, force: true)
+        }
     }
 
     /// The volume block is gone: the LG socket of a TV behind the box closes.

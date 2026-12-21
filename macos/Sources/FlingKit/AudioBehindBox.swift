@@ -268,6 +268,14 @@ public final class BehindBoxVolume {
 
     public func asking(_ c: BehindBox.Candidate) -> Bool { c.way == .samsung && samsungKeys.asking(c.host) }
 
+    /// The chosen Samsung's remote is open already: its key goes there, no second connection. False: not open.
+    var openRemote: ((_ host: String, _ key: String) -> Bool)?
+
+    private func press(_ key: String, host: String, tokenKey: String) async -> Bool {
+        if openRemote?(host, key) == true { return true }
+        return await samsungKeys.press(key, host: host, tokenKey: tokenKey)
+    }
+
     /// The Samsung goes by its keys: RenderingControl refused and it gave this Mac a token.
     private func byKeys(_ c: BehindBox.Candidate) -> Bool {
         c.way == .samsung && upnpSetFails.contains(c.host) && samsungKeys.hasToken(c.keyID)
@@ -389,7 +397,7 @@ public final class BehindBoxVolume {
             let target = wanted[c.host] ?? first
             guard target != now else { break }
             let up = target > now
-            guard await samsungKeys.press(up ? "KEY_VOLUP" : "KEY_VOLDOWN", host: c.host, tokenKey: c.keyID) else {
+            guard await press(up ? "KEY_VOLUP" : "KEY_VOLDOWN", host: c.host, tokenKey: c.keyID) else {
                 throw URLError(.cannotConnectToHost)
             }
             now += up ? 1 : -1
@@ -403,7 +411,7 @@ public final class BehindBoxVolume {
         let up = code == ATVKeyCode.volumeUp, mute = code == ATVKeyCode.volumeMute
         if byKeys(c) {
             let k = mute ? "KEY_MUTE" : up ? "KEY_VOLUP" : "KEY_VOLDOWN"
-            if await samsungKeys.press(k, host: c.host, tokenKey: c.keyID), !mute, let r = real[c.host] {
+            if await press(k, host: c.host, tokenKey: c.keyID), !mute, let r = real[c.host] {
                 real[c.host] = max(0, min(100, r + (up ? 1 : -1)))
             }
             await refresh(c, force: true)
