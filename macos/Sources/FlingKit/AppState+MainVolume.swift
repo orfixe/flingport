@@ -88,7 +88,8 @@ extension AppState {
     /// itself when its level isn't known.
     func stepBehindBox(_ code: Int32) async {
         guard let m = audioChain.main, let c = behindBox(m) else { return }
-        let step = code == ATVKeyCode.volumeUp ? 2 : code == ATVKeyCode.volumeDown ? -2 : 0
+        let one = behindBox.step(c)                      // 2, or one step of a TV with a short scale
+        let step = code == ATVKeyCode.volumeUp ? one : code == ATVKeyCode.volumeDown ? -one : 0
         if step != 0, let now = behindBox.levels[c.host]?.level, behindBox.canSet(c) { behindBox.set(c, now + step) }
         else { await behindBox.key(c, code) }
     }

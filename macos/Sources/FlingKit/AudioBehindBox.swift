@@ -332,6 +332,13 @@ public final class BehindBoxVolume {
         if levels[c.host] != got { levels[c.host] = got; onChange?() }
     }
 
+    /// One press of − / + in percent: 2, and never less than one step of the TV's own scale (a
+    /// renderer that counts to 20 moves by 5).
+    public func step(_ c: BehindBox.Candidate) -> Int {
+        guard [.samsung, .viera, .upnp].contains(c.way), let top = renderers[c.host]?.volumeTop, top < 50 else { return 2 }
+        return Int((100 / Double(top)).rounded(.up))
+    }
+
     /// The slider moved: 0–100.
     public func set(_ c: BehindBox.Candidate, _ level: Int) {
         let v = max(0, min(100, level))
@@ -443,6 +450,8 @@ public final class BehindBoxVolume {
             var now = levels[c.host]?.level
             if now == nil, let x = try? await soap(r.rc, DLNAProto.getVolume(r)) { now = DLNAProto.percent(x, r) }
             guard let now else { return }
+            // a short scale of its own: one of its steps, never a press that rounds to nothing
+            if r.volumeTop != 100 { set(c, now + (up ? 1 : -1) * step(c)); return }
             set(c, VolumeStep.next(level: now, max: 100, up: up))
         }
     }
