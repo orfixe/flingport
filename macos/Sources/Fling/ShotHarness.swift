@@ -46,10 +46,10 @@ enum ShotHarness {
             save(PanelView(state: state, probesPermissions: false).fixedSize(), only, folder)
             exit(0)
         }
-        // FLING_SHOT_KEYS=1: only the film behind "?" (KeyboardHelp), 15 pictures a second
+        // FLING_SHOT_KEYS=1: only the film behind "?" (KeyboardHelp), 20 pictures a second
         if ProcessInfo.processInfo.environment["FLING_SHOT_KEYS"] != nil {
-            for i in 0..<Int(KeyboardDemo.length * 15) {
-                let r = ImageRenderer(content: KeyboardHelp(scheme: .arrows, moment: Double(i) / 15).frame(width: 290).padding(8)
+            for i in 0..<Int(KeyboardDemo.length * 20) {
+                let r = ImageRenderer(content: KeyboardHelp(scheme: .arrows, moment: Double(i) / 20).frame(width: 290).padding(8)
                     .background(Color(white: dark ? 0.16 : 0.95)).environment(\.colorScheme, dark ? .dark : .light))
                 r.scale = 2
                 guard let img = r.cgImage else { exit(1) }
