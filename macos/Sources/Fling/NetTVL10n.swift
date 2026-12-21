@@ -29,8 +29,6 @@ enum NetTVRU {
         NetTVText.notAnIP: "Это не похоже на IP-адрес (пример: 192.168.1.50).",
         NetTVText.noSuchTVAddress: "Такого адреса не бывает у телевизора (пример: 192.168.1.50).",
         NetTVText.ownAddress: "Это адрес самого Мака, а не ТВ. IP телевизора — на ТВ: Настройки → Сеть.",
-        "Add by IP…": "Добавить по IP…",
-        "Forget a TV": "Забыть ТВ",
         "The TV answers, but its remote didn't connect.": "ТВ отвечает, но пульт не подключился.",
         "Connect again and choose “Accept” on the TV's screen with the TV's own remote.":
             "Подключитесь снова и на экране ТВ выберите «Принять» пультом от телевизора.",
@@ -49,7 +47,7 @@ enum NetTVRU {
         (#"^(LG|Roku|Philips|Panasonic) · not allowed on the TV$"#, "$1 · ТВ не разрешил подключение"),
         (#"^(LG|Roku|Philips|Panasonic) · the TV doesn't answer$"#, "$1 · ТВ не отвечает"),
         (#"^(LG|Roku|Philips|Panasonic|Kodi) · the TV answers, its remote is off$"#, "$1 · ТВ отвечает, пульт выключен"),
-        (#"^No Samsung, LG, Roku, Philips, Panasonic, Kodi, Fire TV or DLNA renderer answers at (.+)\. Google TV and Chromecast are found on the network by themselves\.$"#,
-         "По адресу $1 не отвечает ни Samsung, ни LG, Roku, Philips, Panasonic, Kodi, Fire TV или DLNA-плеер. Google TV и Chromecast находятся в сети сами."),
+        (#"^No Samsung, LG, Roku, Philips, Panasonic, Kodi, Fire TV or DLNA renderer answers at (.+)\. No Google TV or Chromecast answers there either\.$"#,
+         "По адресу $1 не отвечает ни Samsung, ни LG, Roku, Philips, Panasonic, Kodi, Fire TV или DLNA-плеер. Google TV и Chromecast там тоже нет."),
     ].map { (try! NSRegularExpression(pattern: $0.0), $0.1) }
 }

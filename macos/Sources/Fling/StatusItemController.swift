@@ -98,6 +98,7 @@ final class StatusItemController: NSObject {
         // Not awaited: `refresh()` is subprocess I/O, and blocking init on it
         // stops the run loop from ever drawing the status item.
         Task { await state.refresh() }
+        state.autoFind()                            // port: the search for TVs runs by itself
     }
 
     /// Port: checks around the Mac's sleep, or without its network, say nothing about the TV
@@ -131,6 +132,7 @@ final class StatusItemController: NSObject {
                 // Closed-popover ticks only feed the menu-bar clock; a full
                 // refresh would spawn browser reads nothing displays.
                 if self.popover.isShown {
+                    self.state.autoFind()
                     await self.state.refresh()
                 } else {
                     await self.state.refreshStatus()

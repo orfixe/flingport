@@ -41,6 +41,7 @@ extension AppState {
             await startTVPairing()
         case .chooseTV:
             lastError = nil
+            startFinding()
             await refresh()
         }
     }

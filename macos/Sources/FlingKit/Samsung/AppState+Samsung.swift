@@ -96,20 +96,7 @@ public extension AppState {
         "\(device.name) — \(translate(kind(of: device).label))"
     }
 
-    /// Cast devices, then Samsung TVs; a Samsung also seen over Cast is listed once,
-    /// as Samsung. (The chooser sorts by kind: `devicesByKind`.)
-    func mergeDevices(cast: [DeviceInfo], samsung tvs: [SamsungTV]) -> [DeviceInfo] {
-        let sv = tvs.map(\.device)
-        let ips = Set(sv.map(\.ip))
-        return cast.filter { !ips.contains($0.ip) } + sv
-    }
-
     // MARK: - routing (called from AppState when a Samsung TV is selected)
-
-    internal func samsungScan() async -> [SamsungTV] {
-        guard let samsung else { return [] }
-        return await samsung.scan()
-    }
 
     internal func samsungSelectionChanged() {
         samsung?.select(ip: selectedSamsung?.ip)

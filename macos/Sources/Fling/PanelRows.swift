@@ -246,54 +246,7 @@ struct TVPinEntry: View {
 /// Always the last row of the panel, in every state.
 struct DeviceFooter: View {
     @ObservedObject var state: AppState
-    @ObservedObject private var pairOffers = PairOfferStore.shared   // port: "Not needed"
-    // Port: "Add by IP…" edited in place (a dialog would close the panel)
-    @State private var addingIP = false
-    @State private var ipText = ""
-    @State private var checking = false
-    @State private var message: String?
-    @FocusState private var ipFocused: Bool
-
-    private var addRow: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(tr("The TV's IP address (Settings → Network on the TV):"))
-                .font(.system(size: 10.5)).foregroundStyle(.secondary)
-            HStack(spacing: 6) {
-                TextField("192.0.2.10", text: $ipText)
-                    .textFieldStyle(.roundedBorder)
-                    .font(.system(size: 11.5, design: .monospaced))
-                    .focused($ipFocused)
-                    .disabled(checking)
-                    .onSubmit { addTV() }
-                    .onExitCommand { addingIP = false }
-                if checking {
-                    BusyMark()
-                } else {
-                    Button(tr("Add")) { addTV() }.controlSize(.small)
-                        .disabled(ipText.trimmingCharacters(in: .whitespaces).isEmpty)
-                    Button(tr("Cancel")) { addingIP = false; message = nil }.controlSize(.small)
-                }
-            }
-            if let message {
-                Text(tr(message)).font(.system(size: 10.5)).foregroundStyle(.orange)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-        }
-        .padding(.top, 4)
-        .onAppear { DispatchQueue.main.async { ipFocused = true } }
-    }
-
-    private func addTV() {
-        let ip = ipText
-        guard !checking else { return }
-        checking = true
-        message = nil
-        Task {
-            let why = await state.addTV(ip: ip)
-            checking = false
-            if let why { message = why } else { addingIP = false; ipText = "" }
-        }
-    }
+    @State private var anchor = AnchorView.Box()
 
     // Port: one link state for the dot, the remote's title and the error line (AppState+Link)
     private var dotColor: Color {
@@ -333,38 +286,20 @@ struct DeviceFooter: View {
                     .help(dotHelp)
                 TailnetBadge(state: state)    // port: "via Tailscale · 38 ms"
                 Spacer()
-                // Port: always there, for the TVs on Tailscale (RemoteAccessView.swift)
-                Menu(tr(state.devices.count > 1 ? "Switch" : "TVs")) {
-                    // Port: sorted by kind, each labelled with it (Google TV, Chromecast, Samsung)
-                    ForEach(state.devicesByKind) { device in
-                        Button(state.chooserLabel(device, translate: { tr($0) })
-                               + (device.isTailnet ? " · Tailscale" : "")
-                               + (state.tvOnline[device.ip] == false ? " — " + tr("Offline") : "")) {
-                            Task { await state.select(device: device) }
-                        }
+                // Port: the TVs, their search and adding one, in a small window over this button
+                Button { TVPickerWindow.toggle(state: state, from: anchor.view) } label: {
+                    HStack(spacing: 3) {
+                        Text(tr(state.devices.count > 1 ? "Switch" : "TVs"))
+                        Image(systemName: "chevron.up").font(.system(size: 8, weight: .semibold))
                     }
-                    if !state.devices.isEmpty { Divider() }
-                    // Port: a TV discovery can't see (another subnet, SSDP blocked)
-                    Button(tr("Add by IP…")) { addingIP = true; message = nil }
-                    // Port: pairing after "Not needed" hid its offer (PairOfferRows.swift)
-                    if pairOffers.hidden(for: state) {
-                        Button(tr("Pair…")) { pairOffers.pair(state) }
-                    }
-                    let own = state.forgettableNetTVs
-                    if !own.isEmpty {
-                        Menu(tr("Forget a TV")) {
-                            ForEach(own) { d in
-                                Button(d.name + " (" + d.ip + ")") { Task { await state.forgetNetTV(ip: d.ip) } }
-                            }
-                        }
-                    }
-                    Button(tr("TVs on Tailscale…")) { RemoteAccessWindow.show(state: state) }
+                    .padding(.vertical, 2)
+                    .contentShape(Rectangle())
                 }
-                .menuStyle(.borderlessButton)
+                .buttonStyle(.plain)
                 .fixedSize()
+                .background(AnchorView(box: anchor))
                 .font(.system(size: 11))
             }
-            if addingIP { addRow }
         }
         .padding(.horizontal, 14)
         .padding(.top, 5)

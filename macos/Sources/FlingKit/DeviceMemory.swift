@@ -52,7 +52,8 @@ public struct DeviceMemory {
     /// - The chosen TV seen under a new address (DHCP) is followed only when
     ///   that is unambiguous: exactly one TV with its name (and model, if known).
     /// - The chosen TV not seen this time (asleep, off, a slow mDNS reply) stays
-    ///   chosen and stays in the list, shown offline.
+    ///   chosen and stays in the list, shown offline; so does every other known TV.
+    /// - The list keeps its order: a TV that moved keeps its place, new ones come last.
     /// - Another TV answering on the chosen TV's old address doesn't silently become the
     ///   chosen one (it would inherit its pairing): nothing is chosen until the user picks
     ///   (upstream PR #16). `alsoSeen`: the same search before its duplicates were dropped —
@@ -71,11 +72,6 @@ public struct DeviceMemory {
             if let selected, !devices.contains(where: { $0.ip == selected.ip }) { devices.append(selected) }
             return (devices, selected ?? devices.first)
         }
-        var devices = found
-        guard let sel = selected else { return (devices, devices.first) }
-        let there = found.first { $0.ip == sel.ip }
-        let sameName = (found + alsoSeen).contains { $0.ip == sel.ip && $0.name == sel.name }
-        if let there, sameName { return (devices, there) }
         func card(_ ip: String) -> String? {
             mac(ip).map { $0.lowercased().replacingOccurrences(of: "-", with: ":") }.flatMap { $0.isEmpty ? nil : $0 }
         }
@@ -86,15 +82,47 @@ public struct DeviceMemory {
             if let x = cast(a), let y = cast(b) { return x == y }
             return nil
         }
-        let byID = found.filter { $0.ip != sel.ip && same(sel.ip, $0.ip) == true }
-        if byID.count == 1 { return (devices, byID[0]) }
-        let moved = found.filter {
-            $0.name == sel.name && ($0.model.isEmpty || sel.model.isEmpty || $0.model == sel.model)
-                && same(sel.ip, $0.ip) == nil                       // known to be another TV: not it
+        /// Where a TV that isn't at its address is now, when that is unambiguous.
+        func moved(_ tv: DeviceInfo) -> DeviceInfo? {
+            let byID = found.filter { $0.ip != tv.ip && same(tv.ip, $0.ip) == true }
+            if byID.count == 1 { return byID[0] }
+            let byName = found.filter {
+                $0.ip != tv.ip && $0.name == tv.name && sameModel($0.model, tv.model)
+                    && same(tv.ip, $0.ip) == nil                // known to be another TV: not it
+            }
+            return byName.count == 1 ? byName[0] : nil
         }
-        if moved.count == 1 { return (devices, moved[0]) }
+        var devices: [DeviceInfo] = []
+        var placed = Set<String>()
+        let old = Set(known.map(\.ip))
+        for tv in known {
+            if let now = found.first(where: { $0.ip == tv.ip }) {
+                if placed.insert(tv.ip).inserted { devices.append(fresher(now, over: tv)) }
+            } else if let now = moved(tv), !old.contains(now.ip) || same(tv.ip, now.ip) == true {
+                // listed at its new address already: the old entry goes
+                if !old.contains(now.ip), placed.insert(now.ip).inserted { devices.append(now) }
+            } else {                                            // off, or a namesake of a known one
+                devices.append(tv)
+            }
+        }
+        for tv in found where placed.insert(tv.ip).inserted { devices.append(tv) }
+        guard let sel = selected else { return (devices, devices.first) }
+        let there = found.first { $0.ip == sel.ip }
+        let sameName = (found + alsoSeen).contains { $0.ip == sel.ip && $0.name == sel.name }
+        if there != nil, sameName { return (devices, devices.first { $0.ip == sel.ip }) }
+        if let now = moved(sel) { return (devices, now) }
         if there != nil { return (devices, nil) }
-        devices.append(sel)
+        if !devices.contains(where: { $0.ip == sel.ip }) { devices.append(sel) }
         return (devices, sel)
+    }
+
+    /// One model: catt's scan wrote the maker before it ("Google Inc. Chromecast"), mDNS doesn't.
+    static func sameModel(_ a: String, _ b: String) -> Bool {
+        a.isEmpty || b.isEmpty || a == b || a.hasSuffix(" " + b) || b.hasSuffix(" " + a)
+    }
+
+    /// The entry after the TV was seen again: a kept one that says the same or more stays.
+    static func fresher(_ now: DeviceInfo, over old: DeviceInfo) -> DeviceInfo {
+        now.name == old.name && (now.model.isEmpty || old.model.hasSuffix(" " + now.model)) ? old : now
     }
 }

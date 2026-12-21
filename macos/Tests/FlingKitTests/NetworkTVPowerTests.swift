@@ -271,7 +271,7 @@ struct NetworkTVPowerTests {
         let on = SamsungTV(ip: tv.ip, name: tv.name, model: tv.model, mac: tv.mac, isOn: true)
         try await withDefaults { d in
             let hub = makeHub(sim, d, probe: { _ in on })
-            _ = await hub.add(ip: tv.ip)
+            hub.keep(tv)
             hub.select(ip: tv.ip)
             hub.remote.close()
             await hub.powerOff()                          // waits for the link…

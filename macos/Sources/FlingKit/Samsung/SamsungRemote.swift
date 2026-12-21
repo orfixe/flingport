@@ -94,6 +94,7 @@ public final class SamsungRemote {
         }
         let cfg = URLSessionConfiguration.ephemeral
         cfg.timeoutIntervalForRequest = 10
+        cfg.connectionProxyDictionary = [:]
         let session = URLSession(configuration: cfg, delegate: delegate, delegateQueue: nil)
         let task = session.webSocketTask(with: url)
         self.session = session

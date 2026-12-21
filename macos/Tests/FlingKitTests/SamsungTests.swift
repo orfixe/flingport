@@ -335,7 +335,9 @@ struct SamsungTests {
             let state = AppState(catt: CattClient(executable: "/usr/bin/catt", runner: runner),
                                  browsers: BrowserReader(runner: runner))
             state.enableSamsung(hub)
-            await state.refresh()
+            state.finder.sources = { [TVFindSource { report in await hub.find(report: report); return .finished }] }
+            state.finder.hasNetwork = { true }
+            await state.findTVs()
             #expect(state.devices.map(\.ip) == ["127.0.0.1"])
             #expect(state.isSamsungSelected)
             let selected = try #require(state.selectedDevice)
@@ -370,17 +372,20 @@ struct SamsungTests {
         }
     }
 
-    @Test func knownSamsungTVStaysListedWhenItDoesntAnswer() async {
+    @Test func aKnownSamsungThatDoesntAnswerIsKeptButNotSeen() async {
         await withDefaults { d in
             let tv = SamsungTV(ip: "10.9.9.9", name: "Bedroom", model: "", mac: "")
             let first = SamsungHub(remote: SamsungRemote(tokens: MemorySamsungTokens()), defaults: d,
                                    discover: { .init(tvs: [tv], dlna: [:]) }, probe: { _ in nil })
-            _ = await first.scan()
+            let seen = Locked<[TVFound]>([])
+            await first.find { tvs in seen.mutate { $0 += tvs } }
+            #expect(seen.get().map(\.device.name) == ["Bedroom"])
             let later = SamsungHub(remote: SamsungRemote(tokens: MemorySamsungTokens()), defaults: d,
                                    discover: { .init(tvs: [], dlna: [:]) }, probe: { _ in nil })
-            let list = await later.scan()
-            #expect(list.map(\.name) == ["Bedroom"])
-            #expect(list.first?.isOn == false)
+            seen.mutate { $0 = [] }
+            await later.find { tvs in seen.mutate { $0 += tvs } }
+            #expect(seen.get().isEmpty, "a remembered TV is not an answer")
+            #expect(later.known.map(\.name) == ["Bedroom"])
         }
     }
 }

@@ -473,24 +473,10 @@ enum MediaTVNet {
         req.httpBody = Data(body.utf8)
         req.setValue("application/json", forHTTPHeaderField: "Content-Type")
         for (k, v) in headers { req.setValue(v, forHTTPHeaderField: k) }
-        let cfg = URLSessionConfiguration.ephemeral
-        cfg.timeoutIntervalForRequest = timeout
-        cfg.timeoutIntervalForResource = timeout + 2
-        cfg.connectionProxyDictionary = [:]
-        let session = URLSession(configuration: cfg, delegate: NoRedirect(), delegateQueue: nil)
-        defer { session.finishTasksAndInvalidate() }
-        let (data, resp) = try await session.data(for: req)
-        let http = resp as? HTTPURLResponse
+        let (data, http) = try await TVHTTP.data(for: req, timeout: timeout)
         var h: [String: String] = [:]
-        for (k, v) in http?.allHeaderFields ?? [:] { h["\(k)"] = "\(v)" }
-        return Answer(status: http?.statusCode ?? 0, headers: h, text: String(decoding: data.prefix(1 << 20), as: UTF8.self))
-    }
-
-    private final class NoRedirect: NSObject, URLSessionTaskDelegate {
-        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
-                        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
-            completionHandler(nil)
-        }
+        for (k, v) in http.allHeaderFields { h["\(k)"] = "\(v)" }
+        return Answer(status: http.statusCode, headers: h, text: String(decoding: data.prefix(1 << 20), as: UTF8.self))
     }
 }
 

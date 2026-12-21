@@ -71,6 +71,8 @@ python3 "$EXT_OUT/build.py" chrome firefox >/dev/null
   cp "$ROOT/android/assets/tv-agent.apk" "$ROOT/android/assets/tv-icons.dex" "$APP/Contents/Resources/"
   # Optimise TV's lists (TVTweaksWindow.swift), the same file as the PC and Android apps
   cp "$ROOT/android/assets/tv-cleanup.json" "$APP/Contents/Resources/"
+  # The TV's menus on the way to debugging (TVPicker.swift, no TVs found), the Android app's file
+  cp "$ROOT/android/res/raw/tv_adb_howto.webp" "$APP/Contents/Resources/"
   # Widgets (WidgetsUI.swift): the page that shows a MagicMirror² module, the same files as the PC
   # and Android apps, and the modules that come with Flingport. mock/ is for development only.
   mkdir -p "$APP/Contents/Resources/widgets/modules"
