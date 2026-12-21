@@ -29,7 +29,7 @@ done
 for lang in en ru; do
   mkdir "$TMP/$lang"
   FLING_SHOT_KEYS=1 "$BIN" --shots "$TMP/$lang" -lang "$lang"
-  ffmpeg -v error -y -framerate 15 -i "$TMP/$lang/keys-%03d.png" -vf "split[a][b];[a]palettegen=max_colors=96:stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" "$HERE/mac-keyboard-$lang.gif"
+  ffmpeg -v error -y -framerate 20 -i "$TMP/$lang/keys-%03d.png" -vf "split[a][b];[a]palettegen=max_colors=160:stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4:diff_mode=rectangle" "$HERE/mac-keyboard-$lang.gif"
 done
 # the style samples are eight remotes: half size keeps them near the other PNGs
 for f in "$HERE"/mac-key-styles-*.png; do sips --resampleWidth 1600 "$f" >/dev/null; done
