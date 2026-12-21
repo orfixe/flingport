@@ -540,6 +540,9 @@ final class L {
         e("ТВ не отвечает: выключен или спит.", "The TV doesn't answer: off or asleep.");
         e("ТВ не отвечает через %s.", "The TV doesn't answer over %s.");
         e("Без помощника", "Skip the helper");
+        e("Выберите ТВ", "Choose the TV");
+        e("Включаю ТВ…", "Turning the TV on…");
+        e("На этот ТВ уходит только первый файл", "Only the first file goes to this TV");
         e("Поставить", "Install");
         e("Показывает названия и иконки приложений ТВ.", "Shows the names and icons of the TV's apps.");
         e("Чёткий LIVE", "Sharp LIVE");
