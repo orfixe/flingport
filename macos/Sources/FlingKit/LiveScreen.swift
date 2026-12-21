@@ -96,6 +96,19 @@ public enum LiveError: Error, Equatable, Sendable {
     case closed(String)
 }
 
+/// Initial scrcpy window box. Coordinates are SDL/scrcpy's: origin at the top-left of the
+/// primary display (macOS secondary screens may use negative x). See `windowFrame`.
+public struct LiveWindowFrame: Equatable, Sendable {
+    public var x: Int
+    public var y: Int
+    public var width: Int
+    public var height: Int
+
+    public init(x: Int, y: Int, width: Int, height: Int) {
+        self.x = x; self.y = y; self.width = width; self.height = height
+    }
+}
+
 public enum Scrcpy {
     /// Ask the TV's encoder for low latency: realtime priority and at most one frame held
     /// (MediaCodec KEY_PRIORITY / KEY_LATENCY).
@@ -103,18 +116,55 @@ public enum Scrcpy {
     /// An exit this soon after the start is the TV refusing something, not the user closing.
     public static let quickExit: TimeInterval = 15
 
+    /// Place the window in the top-trailing corner of the panel screen's visible area.
+    /// `visible*` is Cocoa (origin bottom-left). `primaryMaxY` is the top of the *primary*
+    /// screen in Cocoa (`NSScreen.screens[0].frame.maxY`) — SDL/scrcpy use CGDisplayBounds,
+    /// where that edge is y = 0. Using max(all screens) breaks a display *above* the primary
+    /// (SDL y must go negative there).
+    public static func windowFrame(visibleMinX: Double, visibleMinY: Double,
+                                   visibleWidth: Double, visibleHeight: Double,
+                                   primaryMaxY: Double,
+                                   mode: LiveMode, maxVideoSize: Int) -> LiveWindowFrame {
+        let margin = 12.0
+        var width: Double
+        var height: Double
+        switch mode {
+        case .mouseOnly:
+            width = 440
+            height = 120
+        case .screen:
+            width = min(Double(maxVideoSize), max(160, visibleWidth - 2 * margin))
+            height = max(90, (width * 9 / 16).rounded())
+            if height > visibleHeight - 2 * margin {
+                height = max(90, visibleHeight - 2 * margin)
+                width = max(160, (height * 16 / 9).rounded())
+            }
+        }
+        let x = visibleMinX + visibleWidth - width - margin
+        let cocoaBottom = visibleMinY + visibleHeight - height - margin
+        let sdlY = primaryMaxY - (cocoaBottom + height)
+        return LiveWindowFrame(x: Int(x.rounded()), y: Int(sdlY.rounded()),
+                               width: Int(width.rounded()), height: Int(height.rounded()))
+    }
+
     /// scrcpy's command line for one start. `mouse` overrides the option's mouse
-    /// (the UHID → taps fallback).
+    /// (the UHID → taps fallback). `window` pins the window to the panel's screen.
     public static func arguments(serial: String, title: String, mode: LiveMode,
                                  options: LiveOptions, lowLatency: Bool,
-                                 mouse: String? = nil) -> [String] {
+                                 mouse: String? = nil,
+                                 window: LiveWindowFrame? = nil) -> [String] {
         var args = ["-s", serial, "--window-title=\(title)"]
         switch mode {
         case .mouseOnly:
             // port: --no-power-on: scrcpy's server presses POWER at its start when the screen is
             // off, and the mouse alone must not switch a sleeping TV on (LIVE with a picture may)
-            args += ["--no-video", "--no-audio", "--no-power-on", "--mouse=\(mouse ?? "uhid")",
-                     "--window-width=440", "--window-height=120"]
+            args += ["--no-video", "--no-audio", "--no-power-on", "--mouse=\(mouse ?? "uhid")"]
+            if let window {
+                args += ["--window-x=\(window.x)", "--window-y=\(window.y)",
+                         "--window-width=\(window.width)", "--window-height=\(window.height)"]
+            } else {
+                args += ["--window-width=440", "--window-height=120"]
+            }
         case .screen:
             if options.mouse == .watch {
                 args.append("--no-control")
@@ -128,6 +178,10 @@ public enum Scrcpy {
             args += ["--max-size=\(q.size)", "--max-fps=\(q.fps)",
                      "--video-bit-rate=\(q.bitRate)", "--video-buffer=0"]
             if lowLatency { args.append("--video-codec-options=\(lowLatencyCodecOptions)") }
+            if let window {
+                args += ["--window-x=\(window.x)", "--window-y=\(window.y)",
+                         "--window-width=\(window.width)", "--window-height=\(window.height)"]
+            }
         }
         return args
     }
@@ -299,6 +353,8 @@ public final class TVScreen: ObservableObject {
     private var process: Process?
     private var quiet = Set<ObjectIdentifier>()
     private var pending = ""
+    /// Set by the app before open: scrcpy opens on the panel's screen (not the primary by chance).
+    public var placement: LiveWindowFrame?
 
     private static let plainKey = "live.plain"
 
@@ -369,7 +425,8 @@ public final class TVScreen: ObservableObject {
                        mode: LiveMode, mouse: String?) {
         let low = mode == .screen && !prefersPlain(ip)
         let args = Scrcpy.arguments(serial: serial, title: title(mode), mode: mode,
-                                    options: options, lowLatency: low, mouse: mouse)
+                                    options: options, lowLatency: low, mouse: mouse,
+                                    window: placement)
         let usedMouse = mouse ?? (mode == .mouseOnly ? "uhid" : options.mouse.scrcpyMouse)
         let p = Process()
         p.executableURL = URL(fileURLWithPath: exe)

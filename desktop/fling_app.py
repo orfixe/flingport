@@ -8417,6 +8417,19 @@ def _screen_shot(widget) -> QPixmap:
     return scr.grabWindow(0, g.x() - scr.geometry().x(), g.y() - scr.geometry().y(), g.width(), g.height())
 
 
+def live_video_size(av_w: int, av_h: int, *, side_w: int, tips_h: int,
+                    preset: tuple[int, int], full: bool) -> tuple[int, int]:
+    """Picture size for one screen's logical available area (Windows display scale already
+    applied by Qt). Pure: size and place must use the same screen's numbers."""
+    w = av_w - 2 - 8 - side_w
+    h = av_h - 2 - 44 - 34 - tips_h
+    w = min(w, int(h * 16 / 9))
+    if not full:                                  # "Large" on a small or zoomed screen: what fits
+        w = min(w, preset[0])
+    w = w // 2 * 2
+    return w, round(w * 9 / 16)
+
+
 class LiveWindow(QWidget):
     """Windows: the TV's live screen next to the tray, with the panel's own remote beside it.
 
@@ -9005,19 +9018,22 @@ class LiveWindow(QWidget):
         s = self.state.conf.get("live_size")
         return s if s in self.SIZES else "M"
 
-    def _video_size(self):
-        scr = (self.screen() or QGuiApplication.primaryScreen()).availableGeometry()
-        # what is left of the screen beside the column and between the header and the line below
-        w = scr.width() - 2 - 8 - self.SIDE_W
-        h = scr.height() - 2 - 44 - 34 - (self.tips.sizeHint().height() if self.tips else 0)
-        w = min(w, int(h * 16 / 9))
-        if not self._full:                        # "Large" on a small or zoomed screen: what fits
-            w = min(w, self.SIZES[self._size()][0])
-        w = w // 2 * 2
-        return w, round(w * 9 / 16)
+    def _target_screen(self):
+        """One screen for size and place: under the cursor, like the panel (Windows scale is
+        already in that screen's logical availableGeometry)."""
+        return (QGuiApplication.screenAt(QCursor.pos())
+                or self.screen()
+                or QGuiApplication.primaryScreen())
 
-    def _apply_size(self):
-        w, h = self._video_size()
+    def _video_size(self, screen=None):
+        scr = screen or self._target_screen()
+        av = scr.availableGeometry()
+        tips_h = self.tips.sizeHint().height() if self.tips else 0
+        return live_video_size(av.width(), av.height(), side_w=self.SIDE_W, tips_h=tips_h,
+                               preset=self.SIZES[self._size()], full=self._full)
+
+    def _apply_size(self, screen=None):
+        w, h = self._video_size(screen)
         self.host.setFixedSize(w, h)
         self.side.setFixedHeight(max(h, self.side.minimumSizeHint().height()))
         self.full_btn.setText(" " + tr("Выйти из полного экрана" if self._full else "Во весь экран"))
@@ -9033,17 +9049,21 @@ class LiveWindow(QWidget):
             self._full = False
             self.state.conf["live_size"] = key
             save_conf(self.state.conf)
-        self._apply_size()
+        scr = self._target_screen()                # one screen for size + place + deferred place
+        self._apply_size(scr)
         self.layout().activate()                  # the new size now, so place() sees it
         self.adjustSize()
-        self.place()
-        QTimer.singleShot(0, self.place)
+        self.place(scr)
+        QTimer.singleShot(0, lambda s=scr: self.place(s))
         QTimer.singleShot(30, self._place)
 
-    def place(self):
-        """Next to the tray, like the panel; centred when it fills the screen."""
+    def place(self, screen=None):
+        """Next to the tray, like the panel; centred when it fills the screen. Resolves the
+        screen once (or uses the one passed in) for both size and move — deferred place keeps it."""
+        scr = screen or self._target_screen()
+        self._apply_size(scr)
+        self.layout().activate()
         self.adjustSize()
-        scr = QGuiApplication.screenAt(QCursor.pos()) or QGuiApplication.primaryScreen()
         full, av = scr.geometry(), scr.availableGeometry()
         if self._full:
             self.move(av.left() + (av.width() - self.width()) // 2, av.top() + (av.height() - self.height()) // 2)
