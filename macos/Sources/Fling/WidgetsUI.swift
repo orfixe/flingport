@@ -70,7 +70,7 @@ enum WidgetGlue {
                                      cast: { await PortServices.shared.castLink($0, start: MediaFiles.urlStart($0)) })
         center.register(climate, for: "climate")
         // port: Wi-Fi for guests, for Flingport's own bundled module only (WiFiGuest.swift)
-        let wifi = WiFiGuestProvider()
+        let wifi = WiFiGuestProvider(keep: KeychainWiFiGuestKeep())      // read once, then kept in the Keychain
         // macOS's password window is another program's: the panel waits for the answer under it
         wifi.asking = { on in Task { @MainActor in PortServices.shared.holdPanel(on) } }
         center.register(wifi, for: "wifi")
