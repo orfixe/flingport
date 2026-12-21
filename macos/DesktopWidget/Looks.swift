@@ -33,7 +33,7 @@ struct Key: View {
 
     /// A round key of the one size they all have.
     func round() -> some View { frame(width: Self.size, height: Self.size) }
-    nonisolated static let size: CGFloat = 52
+    static let size: CGFloat = 52
 
     static func of(_ a: String, _ ru: Bool, bare: Bool = false) -> Key {
         func k(_ icon: String, _ r: String, _ e: String) -> Key { Key(action: a, icon: icon, name: ru ? r : e, bare: bare) }
@@ -118,11 +118,11 @@ struct Head: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
             if let tv = e.state?.tv {
-                Slide(text: tv, kind: .name, step: e.step)
+                Slide(text: tv, kind: .name, from: e.asked)
                 Button(intent: RemoteKey("look")) {
                     HStack(spacing: Self.dotGap) {
                         Dot(e: e)
-                        Slide(text: e.line, kind: .line, step: e.step).foregroundStyle(.secondary)
+                        Slide(text: e.line, kind: .line, from: e.asked).foregroundStyle(.secondary)
                     }
                     .contentShape(Rectangle())
                 }
@@ -133,43 +133,46 @@ struct Head: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
-    nonisolated static let dotGap: CGFloat = 6, dot: CGFloat = 8, gap: CGFloat = 10
-    /// The room for the name in a widget of this size: the margins and two round keys off. The small one
-    /// wraps its name instead.
-    nonisolated static func width(_ family: WidgetFamily, _ size: CGSize) -> CGFloat {
-        family == .systemSmall ? 0 : size.width - 32 - 2 * (Key.size + gap)
-    }
+    static let dotGap: CGFloat = 6, dot: CGFloat = 8, gap: CGFloat = 10
 }
 
-/// One line; one that is too long glides to its end and back (DeskRemote.slide), its edges fading.
+/// One line. One that is too long glides to its end in half a minute, rests and begins again, for as long as
+/// the widget is there: behind it stands a timer in FlingportSlide.ttf (macos/tools/make_widget_fonts.py), an
+/// empty space the system makes wider every second, and the line is held at the right.
 struct Slide: View {
     enum Kind { case name, line }
-    let text: String, kind: Kind, step: Int
+    let text: String, kind: Kind, from: Date
+    @Environment(\.accessibilityReduceMotion) private var still
     var body: some View {
         GeometryReader { g in
-            let over = Self.over(text, kind, g.size.width + (kind == .line ? Head.dot + Head.dotGap : 0))
-            let x = DeskRemote.slide(over, step: step)
-            Text(text).font(kind == .name ? .headline : .subheadline).lineLimit(1).fixedSize()
-                .offset(x: -x)
-                .animation(.linear(duration: DeskRemote.slideEvery), value: x)
-                .frame(width: g.size.width, height: g.size.height, alignment: .leading)
-                .clipped()
-                .mask {
-                    HStack(spacing: 0) {
-                        LinearGradient(colors: [x > 0 ? .clear : .black, .black], startPoint: .leading, endPoint: .trailing).frame(width: 12)
-                        Rectangle()
-                        LinearGradient(colors: [.black, x < over ? .clear : .black], startPoint: .leading, endPoint: .trailing).frame(width: 12)
+            let size = Self.size(text, kind), over = size.width - g.size.width
+            let line = Text(text).font(kind == .name ? .headline : .subheadline)
+            if over <= 0 || still {
+                line.lineLimit(1).frame(width: g.size.width, height: g.size.height, alignment: .leading)
+            } else {
+                let way = over + Self.fade
+                Text("\(line)\(Text(from, style: .timer).font(.custom("FlingportSlide", fixedSize: way)))")
+                    .multilineTextAlignment(.trailing).lineLimit(1)
+                    .frame(width: size.width + way + 1, height: g.size.height, alignment: .trailing)
+                    .offset(x: -way - 1)
+                    .frame(width: g.size.width, height: g.size.height, alignment: .leading)
+                    .clipped()
+                    .mask {
+                        HStack(spacing: 0) {
+                            Rectangle()
+                            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: Self.fade)
+                        }
                     }
-                }
+            }
         }
         .frame(height: kind == .name ? 17 : 15)
         .accessibilityElement().accessibilityLabel(text)
     }
-    /// How much of the text doesn't fit into the head's `width`.
-    nonisolated static func over(_ text: String, _ kind: Kind, _ width: CGFloat) -> Double {
+    static let fade: CGFloat = 12
+    static func size(_ text: String, _ kind: Kind) -> CGSize {
         let font = NSFont.preferredFont(forTextStyle: kind == .name ? .headline : .subheadline)
-        let room = kind == .name ? width : width - Head.dot - Head.dotGap
-        return max(0, Double(ceil((text as NSString).size(withAttributes: [.font: font]).width) + 2 - room))
+        let size = (text as NSString).size(withAttributes: [.font: font])
+        return CGSize(width: ceil(size.width) + 1, height: size.height)
     }
 }
 

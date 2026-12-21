@@ -98,8 +98,6 @@ struct Entry: TimelineEntry {
     var russian = false
     /// When the app said all this: the time what plays has reached counts from here.
     var asked = Date.now
-    /// How far a long name has gone (DeskRemote.slide).
-    var step = 0
 }
 
 struct Provider: TimelineProvider {
@@ -111,30 +109,24 @@ struct Provider: TimelineProvider {
     func placeholder(in context: Context) -> Entry { Self.sample }
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) {
         if context.isPreview { completion(Self.sample); return }
-        Task { completion(await entries(0)[0]) }
+        Task { completion(await entries()[0]) }
     }
     /// Asked again after a key, when the app says something changed, and rarely by the clock (WidgetKit
     /// itself holds that back while nobody looks at the desktop).
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-        Task { completion(Timeline(entries: await entries(Head.width(context.family, context.displaySize)), policy: .after(.now + DeskRemote.lookAgain))) }
+        Task { completion(Timeline(entries: await entries(), policy: .after(.now + DeskRemote.lookAgain))) }
     }
-    /// `width`: the room for the name; 0: none is shown that could be too long.
-    private func entries(_ width: CGFloat) async -> [Entry] {
+    /// As few as can be: each is a whole view, drawn before a key's answer shows (Looks.swift, Slide).
+    private func entries() async -> [Entry] {
         let s = await Link.find()?.state
         let now = Date.now
         guard let s else { return [Entry(date: now, state: nil, russian: Link.russian)] }
         let p = Link.last
-        let moments = s.moments(p, asked: now)
-        // a long name goes there and back again and again, until the next look
-        let steps = width <= 0 ? 0 : max(DeskRemote.slideSteps(Slide.over(s.tv ?? "", .name, width)),
-                                         DeskRemote.slideSteps(Slide.over(s.line(p, asked: now, now: moments.last(where: { $0 < now + 60 }) ?? now), .line, width)))
-        let whole = DeskRemote.lookAgain
-        let ticks = DeskRemote.slideTicks(steps, for: whole).map { now + $0 }
-        return Set(moments + ticks).sorted().map {
+        return s.moments(p, asked: now).map {
             Entry(date: $0, state: s, line: s.line(p, asked: now, now: $0),
                          passing: s.passing(p, asked: now, now: $0) != nil,
                          dot: s.dot(asked: now, now: $0), lit: s.lit(asked: now, now: $0), russian: s.russian,
-                         asked: now, step: DeskRemote.slideStep(steps, at: $0.timeIntervalSince(now), for: whole))
+                         asked: now)
         }
     }
 }
