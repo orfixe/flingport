@@ -509,8 +509,8 @@ class DevicePicker(QWidget):
     def _kind(self, d, online) -> str:
         if online is False:
             return F.tr("нет связи" if self.state.search_note == "vpn" else "не в сети")
-        if d.get("via") == "tailscale":
-            return "Tailscale"
+        if d.get("via"):
+            return F.TS.net_name(d)
         k = self.state.device_kind(d)
         return TYPES.get(k) or F.SV.NT.KINDS.get(k, "")
 

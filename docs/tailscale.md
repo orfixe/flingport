@@ -45,12 +45,26 @@ or the internet), accepts only tailnet addresses, and no other program can take 
 It adds well under a millisecond per key press. With the computer asleep or off, the TV can't be
 reached this way.
 
+### ZeroTier or NetBird instead of Tailscale
+
+*Settings → Remote access → Through this computer → Network* (Windows and Linux). All three are free at
+home (as of December 2026: ZeroTier up to 10 devices in one network, NetBird up to 5 users and 100
+devices). Install the network's own app on the home computer and on the phone, put both on the same
+network, press *Allow in the firewall* again on Windows, and add the TV on the phone by the address the
+checklist shows. The gateway listens on that one network's address and lets in only its devices.
+
+Is it faster? With a direct connection the delay is that of the line itself, the same with all three.
+The difference is when Tailscale can't connect directly and goes through a relay (the tooltip in the
+panel's footer says so): another network may get through directly there. Try it and compare the
+milliseconds shown next to the TV. Flingport doesn't tell a direct ZeroTier or NetBird path from a
+relayed one.
+
 ### Expert settings
 
 *Expert* under the checklist (folded by default):
 
 - **Gateway address**: Tailscale (automatic), or the address of another VPN on this computer —
-  ZeroTier, NetBird, Headscale, WireGuard, OpenVPN. The gateway then listens on that address and
+  Headscale, WireGuard, OpenVPN. The gateway then listens on that address and
   lets in only that VPN's network; the firewall rule follows it (press *Allow in the firewall* again).
 - **Own forwards**: `port → TV address:port`, e.g. `15555 → 192.0.2.21:5555` for a second Android TV
   (`adb connect <computer>:15555`). Type it and press Enter; ✕ removes it.

@@ -43,7 +43,15 @@ final class LanRule {
         return out;
     }
 
-    /** 100.64.0.0/10: Tailscale. */
+    /** True when `ip` is a neighbour in the VPN's own network (a ZeroTier or NetBird device): not one of
+     *  the phone's Wi‑Fi, and not merely somewhere the VPN has a route to. */
+    static boolean neighbour(byte[] ip, List<Net> vpn, List<Net> lan) {
+        for (Net n : lan) if (n.has(ip)) return false;
+        for (Net n : vpn) if (n.addr.length == 4 && n.bits >= 8 && n.bits <= 30 && n.has(ip)) return true;
+        return false;
+    }
+
+    /** 100.64.0.0/10: Tailscale, and NetBird too. */
     static boolean tailnet(byte[] ip) { return ip.length == 4 && ip[0] == 100 && (ip[1] & 0xC0) == 64; }
 
     /** 198.18.0.0/15: a proxy's made-up address, never a device at home. */

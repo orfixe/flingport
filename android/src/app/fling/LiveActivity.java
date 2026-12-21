@@ -967,7 +967,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         chipRow.setOrientation(LinearLayout.HORIZONTAL);
         chipRow.setGravity(Gravity.CENTER_VERTICAL);
         chipRow.setVisibility(View.GONE);
-        badge = pill("Tailscale");
+        badge = pill(Tailnet.name(host));
         badge.setVisibility(View.GONE);
         chipRow.addView(badge);
         chip = pill("");

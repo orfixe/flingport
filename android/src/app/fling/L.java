@@ -18,6 +18,7 @@ final class L {
     private static final Map<String, String> EN = new HashMap<>();
 
     static void init(Context ctx) {
+        Tailnet.init(ctx);
         Diag.init(ctx);                                    // every screen, service and receiver calls init first
         String pref = ctx.getSharedPreferences("fling", Context.MODE_PRIVATE).getString("lang", "auto");
         if ("en".equals(pref)) en = true;
@@ -141,13 +142,14 @@ final class L {
         e("Добавить", "Add");
         // remote access (Tailscale) and the path chip
         e("Удалённый доступ", "Remote access");
-        e("Чтобы управлять телевизором вне дома, установите Tailscale на телефон и на ТВ. На ТВ его установит Flingport для ПК — из «Каталога».", "To control the TV away from home, install Tailscale on the phone and on the TV. Flingport for PC installs it on the TV from its Catalog.");
-        e("Установить Tailscale", "Install Tailscale");
+        e("Чтобы управлять ТВ вне дома, выберите сеть и установите её на телефон и на домашний компьютер. Все три бесплатны для дома.", "To control the TV away from home, choose a network and install it on the phone and on the computer at home. All three are free for home use.");
+        e("Установить %s", "Install %s");
+        e("Включите %s и добавьте ТВ по его адресу в этой сети.", "Turn %s on and add the TV by its address in that network.");
         e("Tailscale выключен. Включите его, чтобы управлять телевизором вне дома.", "Tailscale is off. Turn it on to control the TV away from home.");
         e("Добавить по адресу…", "Add by address…");
-        e("Открыть Tailscale", "Open Tailscale");
-        e("Связь с ТВ через Tailscale", "Connected to the TV via Tailscale");
-        e("Связь с ТВ через Tailscale · %d мс", "Connected to the TV via Tailscale · %d ms");
+        e("Открыть %s", "Open %s");
+        e("Связь с ТВ через %s", "Connected to the TV via %s");
+        e("Связь с ТВ через %s · %d мс", "Connected to the TV via %s · %d ms");
         e("Экран на телефоне", "Screen on the phone");
         e("Экран ТВ на телефоне: смотрите и управляйте — дома и через Tailscale.", "The TV screen on your phone: watch and control it, at home or over Tailscale.");
         e("Снимок экрана", "Screenshot");
@@ -535,7 +537,7 @@ final class L {
                 "The VPN blocks the home network. Allow local network access in it.");
         e("Телефон и ТВ в разных сетях Wi‑Fi.", "The phone and the TV are on different Wi‑Fi networks.");
         e("ТВ не отвечает: выключен или спит.", "The TV doesn't answer: off or asleep.");
-        e("ТВ не отвечает через Tailscale.", "The TV doesn't answer over Tailscale.");
+        e("ТВ не отвечает через %s.", "The TV doesn't answer over %s.");
         e("Без помощника", "Skip the helper");
         e("Поставить", "Install");
         e("Показывает названия и иконки приложений ТВ.", "Shows the names and icons of the TV's apps.");
@@ -627,7 +629,7 @@ final class L {
         e("GitHub ограничил число проверок с этого адреса. Попробуйте через час.", "GitHub limited checks from this address. Try again in an hour.");
         e("Tailscale включён", "Tailscale is on");
         e("Tailscale выключен", "Tailscale is off");
-        e("Tailscale не установлен", "Tailscale isn't installed");
+        e("Вне дома", "Away from home");
         e("В сети", "Online");
         e("Wi‑Fi", "Wi‑Fi");
         e("Искать снова", "Search again");

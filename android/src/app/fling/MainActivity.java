@@ -546,7 +546,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             if (h == null || ir.handles(h)) { reachable = null; main.postDelayed(this, PROBE_OK); return; }   // IR: no path to measure
             final int n = tvNo;
             bg(() -> {
-                boolean tn = Tailnet.routedViaTailnet(h);
+                boolean tn = Tailnet.routedViaTailnet(h) || Tailnet.isTailnetHost(h);
                 boolean fake = Tailnet.fakesConnects(h);              // a VPN in TUN mode: only the TV's own answer counts
                 TvLink k = links.of(h);
                 long ms = k == null ? -1 : fake ? anyPort(true, h, k.ports()) : k.pingMs(h, 3000);   // the TV's own remote (LG)
@@ -558,6 +558,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     if (ms < 0) ms = fake ? anyPort(true, h, 8009, 8008, 8001) : anyPort(false, h, 8009, 8001, 5555);
                 }
                 final long m = ms;
+                if (m >= 0) Tailnet.learn(MainActivity.this, h);
                 final boolean remote = atvPort, android = k == null;
                 main.post(() -> {
                     if (n != tvNo || !h.equals(host)) { main.post(probe); return; }
@@ -669,7 +670,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (!reachable) return offlineCause();
         if (linkState() == LINK_CONNECTING) return L.t("Подключаюсь…");
         if (linkState() == LINK_OFFLINE) return L.t("ТВ не отвечает");
-        if (viaTailnet) return pathMs > 0 ? L.f("Связь с ТВ через Tailscale · %d мс", pathMs) : L.t("Связь с ТВ через Tailscale");
+        if (viaTailnet) return pathMs > 0 ? L.f("Связь с ТВ через %s · %d мс", Tailnet.name(host), pathMs) : L.f("Связь с ТВ через %s", Tailnet.name(host));
         return L.t("На связи");
     }
 
@@ -1349,7 +1350,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (!m.equals(L.t("ТВ не отвечает. Он включён и в той же сети?"))
                 && !m.equals(L.t("ТВ не отвечает."))) return m;
         if (Boolean.TRUE.equals(reachable)) return m;               // the TV answers: the network isn't the cause
-        if (Tailnet.isTailnetHost(host)) return L.t("ТВ не отвечает через Tailscale.");
+        if (Tailnet.isTailnetHost(host)) return L.f("ТВ не отвечает через %s.", Tailnet.name(host));
         try {
             java.net.InetAddress.getByName(host);                                // a numeric address: no lookup
             return Lan.near(host) ? Lan.blocked() ? L.t(VPN_BLOCKS) : L.t("ТВ не отвечает: выключен или спит.")   // same network: it's the TV
@@ -3205,21 +3206,34 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         sync();
     }
 
-    /** Tailscale: Flingport has no VPN of its own; the official app puts the phone on the tailnet. */
+    /** Flingport has no VPN of its own: the app of Tailscale, ZeroTier or NetBird puts the phone on that network. */
     private void remoteAccess() {
         String title = L.t("Удалённый доступ");
-        if (!Tailnet.installed(this)) {
+        Tailnet.Net net = Tailnet.installed(this);
+        if (net == null) {
+            Tailnet.Net[] all = Tailnet.Net.values();
+            String[] names = new String[all.length + 1];
+            Runnable[] go = new Runnable[all.length + 1];
+            for (int i = 0; i < all.length; i++) {
+                final Tailnet.Net n = all[i];
+                names[i] = L.f("Установить %s", n.title);
+                go[i] = () -> n.openStore(this);
+            }
+            names[all.length] = L.t("Отмена");
             ui.ask(this, title,
-                    L.t("Чтобы управлять телевизором вне дома, установите Tailscale на телефон и на ТВ. На ТВ его установит Flingport для ПК — из «Каталога»."),
-                    null, new String[]{L.t("Установить Tailscale"), L.t("Отмена")},
-                    new Runnable[]{() -> Tailnet.openStore(this), null});
+                    L.t("Чтобы управлять ТВ вне дома, выберите сеть и установите её на телефон и на домашний компьютер. Все три бесплатны для дома."),
+                    null, names, go);
+        } else if (net != Tailnet.Net.TAILSCALE) {
+            ui.ask(this, title, L.f("Включите %s и добавьте ТВ по его адресу в этой сети.", net.title),
+                    null, new String[]{L.t("Добавить по адресу…"), L.f("Открыть %s", net.title), L.t("Отмена")},
+                    new Runnable[]{DevicePicker::add, () -> net.open(this), null});
         } else {
             ui.ask(this, title,
                     Lan.tailscale()
                             ? L.t("Tailscale включён. Добавьте ТВ по адресу из Tailscale.")
                             : L.t("Tailscale выключен. Включите его, чтобы управлять телевизором вне дома."),
-                    null, new String[]{L.t("Добавить по адресу…"), L.t("Открыть Tailscale"), L.t("Отмена")},
-                    new Runnable[]{DevicePicker::add, () -> Tailnet.open(this), null});
+                    null, new String[]{L.t("Добавить по адресу…"), L.f("Открыть %s", net.title), L.t("Отмена")},
+                    new Runnable[]{DevicePicker::add, () -> net.open(this), null});
         }
     }
 

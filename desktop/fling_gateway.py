@@ -25,6 +25,7 @@ from __future__ import annotations
 import collections
 import ipaddress
 import json
+import re
 import socket
 import sys
 import threading
@@ -51,6 +52,33 @@ ALL_PORTS = sorted({p for ps in KIND_PORTS.values() for _, p in ps})
 FIREWALL_RULE = "Fling TV gateway (Tailscale)"
 TAILNET_CIDR = "100.64.0.0/10"
 BUF = 256 * 1024
+
+# Private networks between a person's own devices, free at home: name, its network card (Windows: the
+# name, Linux: ztXXXXXXXX and wt0), where to get it. Flingport only reads the computer's addresses.
+NETWORKS = {
+    "tailscale": ("Tailscale", re.compile(r"tailscale", re.I), "https://tailscale.com/download"),
+    "zerotier": ("ZeroTier", re.compile(r"zerotier|^zt[a-z0-9]{8,13}$", re.I), "https://www.zerotier.com/download/"),
+    "netbird": ("NetBird", re.compile(r"netbird|^wt\d+$", re.I), "https://docs.netbird.io/get-started/install"),
+}
+
+
+def network_of(card: dict) -> str:
+    """Which of NETWORKS this card (interfaces()) belongs to, or "". The name first: NetBird gives
+    addresses out of the same 100.64.0.0/10 as Tailscale."""
+    for key, (_, rx, _) in NETWORKS.items():
+        if rx.search(card.get("name") or "") or rx.search(card.get("dev") or ""):
+            return key
+    return "tailscale" if card.get("vpn") and is_tailnet_ip(card.get("ip", "")) else ""
+
+
+def network_for(ip: str, cards: list[dict]) -> str:
+    """The private network this address is reached through, or ""."""
+    try:
+        a = ipaddress.IPv4Address(ip)
+    except ValueError:
+        return ""
+    at = [c for c in cards if network_of(c) and a in c["net"]]
+    return network_of(max(at, key=lambda c: c["net"].prefixlen)) if at else ""
 CONNECT_TIMEOUT = 4.0
 RECHECK = 30.0          # how often the computer's tailnet address is looked up again
 
@@ -248,7 +276,7 @@ def ports_for(kind: str, adb_port: int = 5555):
 class Gateway:
     """The forwards for the chosen TVs, kept in step with the conf and the tailnet address.
 
-    conf["gateway"] = {"on": bool, "tvs": [ip, …], "iface": "tailscale" | "<IPv4 of a VPN
+    conf["gateway"] = {"on": bool, "tvs": [ip, …], "iface": a key of NETWORKS | "<IPv4 of a VPN
     interface>", "extra": [{"listen", "tv", "port"}, …]}. `resolve(ip)` → (name, kind, adb port)
     or None comes from fling_app (the TV list); `tailnet_ip()` → this computer's 100.x or "", or
     (address, network) for another VPN — only that network may connect."""
@@ -549,6 +577,11 @@ def _tr(s: str) -> str:
     return F.tr(s) if F else s
 
 
+def net_text(ru: str, key: str) -> str:
+    """A text about Tailscale, said about another network."""
+    return _tr(ru).replace("Tailscale", NETWORKS.get(key, NETWORKS["tailscale"])[0])
+
+
 # ---------------------------------------------------------------- app glue
 
 def attach(state):
@@ -570,9 +603,9 @@ def attach(state):
 
     def tailnet_ip():
         want = (state.conf.get("gateway") or {}).get("iface") or "tailscale"
-        if want != "tailscale":                       # another VPN: its address, its network only
+        if want != "tailscale":                       # another network: its address, its devices only
             for it in interfaces():
-                if it["ip"] == want:
+                if it["ip"] == want or network_of(it) == want:
                     return it["ip"], it["net"]
             return ""
         try:
@@ -605,7 +638,7 @@ def attach(state):
     return gw
 
 
-_VPN_HINTS = ("tailscale", "zerotier", "netbird", "wireguard", "wg", "openvpn", "tap", "tun", "vpn",
+_VPN_HINTS = ("wireguard", "wg", "openvpn", "tap", "tun", "vpn",
               "headscale", "nebula", "hamachi", "radmin")
 
 
@@ -631,7 +664,8 @@ def interfaces() -> list[dict]:
                     plen = 10 if is_tailnet_ip(ip) else 24
                 net = ipaddress.IPv4Network(f"{ip}/{plen}", strict=False)
                 low = name.lower()
-                vpn = is_tailnet_ip(ip) or any(h in low for h in _VPN_HINTS)
+                vpn = is_tailnet_ip(ip) or any(h in low for h in _VPN_HINTS) \
+                    or bool(network_of({"name": name, "dev": it.name()}))
                 out.append({"name": name, "ip": ip, "net": net, "vpn": vpn,
                             "index": it.index(), "dev": it.name()})
     except Exception as e:
@@ -698,6 +732,20 @@ PHRASES += [
     ("Tailscale стоит на самом телевизоре, компьютер не нужен.",
      "Tailscale runs on the TV itself, no computer needed."),
     ("Подключение по шагам", "Step by step"),
+    ("Сеть", "Network"),
+    ("Все три бесплатны для дома и ведут напрямую, когда это удаётся. Задержка велика — попробуйте другую.",
+     "All three are free at home and connect directly when they can. If the delay is high, try another one."),
+    ("Компьютер в сети Tailscale", "This computer is on Tailscale"),
+    ("Создайте сеть на my.zerotier.com, добавьте в неё компьютер и телефон и разрешите оба (Auth).",
+     "Create a network at my.zerotier.com, join it from this computer and the phone, and authorize both (Auth)."),
+    ("Откройте NetBird и войдите. Тот же аккаунт понадобится на телефоне.",
+     "Open NetBird and sign in. The phone will need the same account."),
+    ("Установите там Tailscale, войдите в ту же сеть и добавьте ТВ в Flingport по адресу {ip}.",
+     "Install Tailscale there, join the same network and add the TV in Flingport by the address {ip}."),
+    ("Брандмауэр Windows может не пускать устройства к шлюзу. Правило разрешит только порты ТВ и "
+     "только адреса сети Tailscale. Windows спросит разрешение администратора.",
+     "Windows Firewall may keep devices away from the gateway. The rule allows only the TV ports and only "
+     "addresses of the Tailscale network. Windows will ask for administrator approval."),
     ("Tailscale установлен на этом компьютере", "Tailscale is installed on this computer"),
     ("Tailscale не установлен. Установите его и войдите.",
      "Tailscale isn't installed. Install it and sign in."),
@@ -804,7 +852,8 @@ class _Step:
         self.mark = QLabel(); self.mark.setFixedSize(18, 18)
         h.addWidget(self.mark, 0, Qt.AlignmentFlag.AlignTop)
         col = QVBoxLayout(); col.setSpacing(1)
-        col.addWidget(F.label(title, 12.5))
+        self.title = F.label(title, 12.5)
+        col.addWidget(self.title)
         self.note = F.plain(S.note(""))
         col.addWidget(self.note)
         h.addLayout(col, 1)
@@ -904,12 +953,13 @@ class _Advanced:
         m = self._menu_cls(self.iface)
         gw = self.state.gateway
         cur = gw.cfg.get("iface") or "tailscale"
-        a = m.addAction(_tr("Tailscale (автоматически)"), lambda: self.set_iface("tailscale"))
-        a.setCheckable(True); a.setChecked(cur == "tailscale")
+        for key, (title, _, _) in NETWORKS.items():
+            a = m.addAction(net_text("Tailscale (автоматически)", key), lambda k=key: self.set_iface(k))
+            a.setCheckable(True); a.setChecked(cur == key)
         if self.ifaces:
             m.addSeparator()
         for it in self.ifaces:
-            if is_tailnet_ip(it["ip"]):
+            if network_of(it):
                 continue
             a = m.addAction(f"{it['name']} — {it['ip']}", lambda ip=it["ip"]: self.set_iface(ip))
             a.setCheckable(True); a.setChecked(cur == it["ip"])
@@ -952,7 +1002,7 @@ class _Advanced:
         gw = self.state.gateway
         snap = gw.snapshot()
         cur = gw.cfg.get("iface") or "tailscale"
-        name = "Tailscale" if cur == "tailscale" else next(
+        name = NETWORKS[cur][0] if cur in NETWORKS else next(
             (f"{i['name']} — {i['ip']}" for i in self.ifaces if i["ip"] == cur), cur)
         self.iface.setText(_tr(name) + "  ▾")
         self.iface_note.setText(
@@ -1041,9 +1091,19 @@ def mode_section(win, v):
     lay.setSpacing(4)
     off_note = S.note("Удалённый доступ выключен. Выберите режим выше и пройдите шаги.")
     lay.addWidget(off_note)
+    net_box = QWidget(); nl = QVBoxLayout(net_box); nl.setContentsMargins(0, 0, 0, 4); nl.setSpacing(4)
+    nl.addWidget(F.label("Сеть", 12.5))
+    nets = list(NETWORKS)
+    net_seg = F.Segmented([NETWORKS[k][0] for k in nets], -1, lambda i: pick_net(nets[i]), stretch=True,
+                          follow=False, focus=True)
+    nl.addWidget(net_seg)
+    nl.addWidget(S.note("Все три бесплатны для дома и ведут напрямую, когда это удаётся. Задержка велика — попробуйте другую."))
+    lay.addWidget(net_box)
     st_inst = _Step(lay, "Tailscale установлен на этом компьютере",
                     S.button("Скачать Tailscale", lambda: QDesktopServices.openUrl(QUrl(TS.DOWNLOAD)), primary=True))
     st_login = _Step(lay, "Вход в Tailscale выполнен", S.button("Открыть Tailscale", _open_tailscale_app, primary=True))
+    st_other = _Step(lay, "Компьютер в сети Tailscale",           # ZeroTier, NetBird: the card is there
+                     S.button("Скачать", lambda: QDesktopServices.openUrl(QUrl(NETWORKS[chosen_net()][2])), primary=True))
     st_tvs = _Step(lay, "ТВ для шлюза выбраны")
     awake_sw = S.Toggle(state.conf.get("gateway_no_sleep", True))
 
@@ -1070,7 +1130,19 @@ def mode_section(win, v):
 
     gw_steps = (st_tvs, st_awake, st_fw, st_test, st_phone)
     direct_steps = (st_tvts, st_added)
-    info = {"net": None, "fw": None, "test": None}
+    info = {"net": None, "fw": None, "test": None, "cards": None}
+
+    def chosen_net() -> str:
+        """The key of NETWORKS the gateway serves; an address picked by hand: whose it is, or ""."""
+        cur = state.gateway.cfg.get("iface") or "tailscale" if mode_of(state) == "gateway" else "tailscale"
+        return cur if cur in NETWORKS else network_for(cur, info["cards"] or [])
+
+    def pick_net(key):
+        state.gateway.cfg["iface"] = key
+        save(state)
+        info["test"] = None
+        render()
+        QTimer.singleShot(1500, run_test)
     tv_rows: dict = {}
 
     def run_test():
@@ -1116,11 +1188,18 @@ def mode_section(win, v):
     def render():
         mode = mode_of(state)
         seg.select(keys.index(mode) if mode in keys else -1)
-        desc.setText(_tr(next(d for k, _, d in MODES if k == mode)))
+        cur = chosen_net()
+        ours = cur == "tailscale"
+        name = NETWORKS[cur][0] if cur else _tr("VPN")
+        say = lambda s: net_text(s, cur) if cur else _tr(s).replace("Tailscale", name)
+        desc.setText(say(next(d for k, _, d in MODES if k == mode)))
         off = mode == "off"
         off_note.setVisible(off)
+        net_box.setVisible(mode == "gateway")
+        net_seg.select(nets.index(cur) if cur in nets else -1)
         for s in (st_inst, st_login):
-            s.w.setVisible(not off)
+            s.w.setVisible(not off and ours)
+        st_other.w.setVisible(not off and not ours)
         for s in gw_steps:
             s.w.setVisible(mode == "gateway")
         tv_box.setVisible(mode == "gateway")
@@ -1145,6 +1224,13 @@ def mode_section(win, v):
                      show_btn=have_cli and not running)
         if mode == "gateway":
             snap = state.gateway.snapshot()
+            if not ours:
+                st_other.title.setText(say("Компьютер в сети Tailscale"))
+                st_other.set(bool(snap["host"]), snap["host"] or {
+                    "zerotier": "Создайте сеть на my.zerotier.com, добавьте в неё компьютер и телефон и разрешите оба (Auth).",
+                    "netbird": "Откройте NetBird и войдите. Тот же аккаунт понадобится на телефоне."}.get(cur, ""),
+                    show_btn=bool(cur) and not snap["host"])
+            st_fw.title.setText(say("Брандмауэр пускает устройства Tailscale"))
             chosen = [ip for ip in state.gateway.tvs() if any(d["ip"] == ip for d in state.devices)]
             st_tvs.set(bool(chosen or state.gateway.extra()), "" if chosen else "Отметьте телевизоры ниже.")
             for ip, lab in tv_rows.items():
@@ -1166,7 +1252,9 @@ def mode_section(win, v):
                 st_fw.set(bool(fw), "Брандмауэр Windows: правило есть" if fw else
                           "Порты или сеть шлюза поменялись — обновите правило." if fw is False and firewall_rule_exists() else
                           "Брандмауэр Windows может не пускать устройства к шлюзу. Правило разрешит только порты ТВ и "
-                          "только адреса Tailscale (100.64.0.0/10). Windows спросит разрешение администратора.")
+                          "только адреса Tailscale (100.64.0.0/10). Windows спросит разрешение администратора." if ours else
+                          say("Брандмауэр Windows может не пускать устройства к шлюзу. Правило разрешит только порты ТВ и "
+                              "только адреса сети Tailscale. Windows спросит разрешение администратора."))
             host = snap["host"]
             ready = bool(host and any(r["ok"] for rows in snap["tvs"].values() for r in rows))
             t = info["test"]
@@ -1176,11 +1264,12 @@ def mode_section(win, v):
                 st_test.set(t[0], t[1] or "ТВ не отвечает через шлюз")
             if host:
                 st_phone.set(True if t and t[0] else None,
-                             _tr("Установите там Tailscale с тем же аккаунтом и добавьте ТВ в Flingport по адресу {ip}.")
+                             say("Установите там Tailscale с тем же аккаунтом и добавьте ТВ в Flingport по адресу {ip}." if ours else
+                                 "Установите там Tailscale, войдите в ту же сеть и добавьте ТВ в Flingport по адресу {ip}.")
                              .replace("{ip}", host))
             else:
-                st_phone.set(False, "Tailscale на этом компьютере не подключён. Шлюз включится, когда Tailscale подключится."
-                             if net else "")
+                st_phone.set(False, say("Tailscale на этом компьютере не подключён. Шлюз включится, когда Tailscale подключится.")
+                             if net or not ours else "")
         else:
             peers = [p for p in (net or {}).get("peers", []) if TS.tv_score(p.get("host", ""), p.get("os", "")) >= 1]
             st_tvts.set(bool(peers) if running else None,
@@ -1194,9 +1283,9 @@ def mode_section(win, v):
     def refresh():
         def done(r, e):
             if r:
-                info["net"], info["fw"] = r
+                info["net"], info["fw"], info["cards"] = r
             render()
-        state.bg(lambda: (TS.tailnet(), firewall_current(state.gateway)), done)
+        state.bg(lambda: (TS.tailnet(), firewall_current(state.gateway), interfaces()), done)
         if adv.box.isVisible():
             adv.refresh_ifaces()
         run_test()

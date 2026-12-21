@@ -46,8 +46,8 @@ final class Help {
            + "• Держит ТВ на связи во сне — поэтому включение работает без пульта.\n"
            + "• Следит за местом, памятью, нагревом и Wi‑Fi: проблема — уведомление на ТВ. Состояние видно и в телефоне: кнопка «⋯» вверху → строка «Fling Agent»."},
             {"Вне дома",
-             "• Установите Tailscale на телефон.\n"
-           + "• Есть дома компьютер с Flingport — включите на нём «Настройки → Удалённый доступ → Через этот компьютер» и добавьте ТВ по адресу, который он покажет. Tailscale на ТВ тогда не нужен.\n"
+             "• Установите на телефон Tailscale, ZeroTier или NetBird: все три бесплатны для дома.\n"
+           + "• Есть дома компьютер с Flingport — включите на нём «Настройки → Удалённый доступ → Через этот компьютер» и добавьте ТВ по адресу, который он покажет. На самом ТВ тогда ничего не нужно.\n"
            + "• Нет компьютера — поставьте Tailscale на сам ТВ и добавьте ТВ по его адресу из Tailscale: «+» в списке ТВ."},
             {"Если не работает",
              "• ТВ не нашёлся — «Искать снова» или «+» в списке ТВ.\n"
@@ -90,8 +90,8 @@ final class Help {
            + "• Keeps the TV reachable while it sleeps — that's why turning it on works without the remote.\n"
            + "• Watches storage, memory, heat and Wi‑Fi: a problem means a notification on the TV. The phone shows it too: the “⋯” key at the top → the “Fling Agent” line."},
             {"Away from home",
-             "• Install Tailscale on the phone.\n"
-           + "• A computer with Flingport at home? Turn on Settings → Remote access → “Through this computer” there and add the TV by the address it shows. No Tailscale on the TV needed then.\n"
+             "• Install Tailscale, ZeroTier or NetBird on the phone: all three are free at home.\n"
+           + "• A computer with Flingport at home? Turn on Settings → Remote access → “Through this computer” there and add the TV by the address it shows. Nothing is needed on the TV itself then.\n"
            + "• No computer: put Tailscale on the TV itself and add the TV by its Tailscale address: “+” in the TV list."},
             {"If it doesn't work",
              "• TV not found — “Search again” or “+” in the TV list.\n"

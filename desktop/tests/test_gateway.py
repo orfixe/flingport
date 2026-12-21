@@ -47,6 +47,69 @@ def free_port():
     return p
 
 
+def card(name, ip, bits, dev="", vpn=True):
+    import ipaddress
+    return {"name": name, "dev": dev, "ip": ip, "vpn": vpn, "index": 1,
+            "net": ipaddress.IPv4Network(f"{ip}/{bits}", strict=False)}
+
+
+class OtherNetworks(unittest.TestCase):
+    """ZeroTier and NetBird next to Tailscale: told apart, and each lets in only its own devices."""
+    TS = card("Tailscale", "100.64.0.10", 10)
+    NB = card("wt0", "100.90.1.2", 16)
+    ZT = card("ZeroTier One [0123456789abcdef]", "10.147.17.5", 24)
+    HOME = card("Ethernet", "192.168.77.20", 24, vpn=False)
+
+    def test_whose_card(self):
+        for c, want in ((self.TS, "tailscale"), (self.NB, "netbird"), (self.ZT, "zerotier"), (self.HOME, ""),
+                        (card("zt5u4y7abc", "10.147.17.5", 24), "zerotier"),
+                        (card("Ethernet 2", "100.64.9.9", 10, vpn=False), ""),        # a carrier's NAT
+                        (card("wg0", "10.8.0.2", 24), "")):
+            self.assertEqual(GW.network_of(c), want, c["name"])
+
+    def test_whose_address(self):
+        cards = [self.HOME, self.TS, self.NB, self.ZT]
+        for ip, want in (("10.147.17.9", "zerotier"), ("100.90.7.7", "netbird"), ("100.100.1.1", "tailscale"),
+                         ("192.168.77.50", ""), ("10.147.18.9", ""), ("living-room", "")):
+            self.assertEqual(GW.network_for(ip, cards), want, ip)
+
+    def attached(self, iface, cards):
+        class Emit:
+            def emit(self, *_): pass
+
+        class State:
+            conf = {"gateway": {"on": False, "tvs": [], "iface": iface}}
+            devices = []
+            bridge = type("B", (), {"call": Emit()})()
+        from unittest import mock
+        with mock.patch.object(GW, "interfaces", lambda: cards), mock.patch.object(GW, "IS_WIN", False), \
+                mock.patch.object(GW.Gateway, "start", lambda self: None):
+            return GW.attach(State()).tailnet_ip()
+
+    def test_the_gateway_follows_the_chosen_network_only(self):
+        cards = [self.HOME, self.TS, self.NB, self.ZT]
+        self.assertEqual(self.attached("zerotier", cards), ("10.147.17.5", self.ZT["net"]))
+        self.assertEqual(self.attached("netbird", cards), ("100.90.1.2", self.NB["net"]))
+        self.assertEqual(self.attached("zerotier", [self.HOME, self.TS]), "")       # not joined: nothing opens
+        self.assertFalse(GW.in_net("192.168.77.50", self.ZT["net"]))
+        self.assertFalse(GW.in_net("100.64.0.11", self.ZT["net"]))
+
+    def test_a_tv_there_is_away_from_home(self):
+        import fling_tailscale as TS
+        from unittest import mock
+        import fling_nettv as NT
+        with mock.patch.object(NT, "cards", lambda *a: [self.HOME, self.TS, self.NB, self.ZT]):
+            self.assertTrue(TS.wants("10.147.17.9"))
+            self.assertFalse(TS.wants("192.168.77.50"))
+            self.assertEqual([TS.network(i) for i in ("10.147.17.9", "100.90.7.7", "100.100.1.1")],
+                             ["zerotier", "netbird", "tailscale"])
+            self.assertEqual([c["name"] for c in NT.home_cards()], ["Ethernet"])
+        d = {"ip": "10.147.17.9", "via": "zerotier"}
+        self.assertTrue(TS.is_tailscale(d))
+        self.assertEqual(TS.net_name(d), "ZeroTier")
+        self.assertIn("ZeroTier", TS.cast_blocked(dict(d, cast=False)))
+
+
 class TailnetRule(unittest.TestCase):
     def test_range(self):
         self.assertTrue(GW.is_tailnet_ip("100.64.0.1"))

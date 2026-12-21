@@ -289,6 +289,11 @@ public final class TvFinderCheck {
         check("a VPN's own way to that home network stays", !LanRule.own(ip("192.168.77.50"), lan, Arrays.asList(net("192.168.77.0", 24))));
         check("also a wider one", !LanRule.own(ip("192.168.77.50"), lan, Arrays.asList(net("192.168.0.0", 16))));
         check("Tailscale keeps the ordinary route", !LanRule.own(ip("100.100.1.2"), Arrays.asList(net("100.64.0.0", 10)), none));
+        List<LanRule.Net> zt = Arrays.asList(net("10.147.17.5", 24)), wg = Arrays.asList(net("10.8.0.2", 32));
+        check("a ZeroTier neighbour", LanRule.neighbour(ip("10.147.17.9"), zt, lan) && !LanRule.neighbour(ip("10.147.18.9"), zt, lan));
+        check("a home TV isn't one", !LanRule.neighbour(ip("192.168.77.50"), zt, lan)
+                && !LanRule.neighbour(ip("192.168.77.50"), Arrays.asList(net("192.168.0.9", 16)), lan));
+        check("nor what a VPN only leads to", !LanRule.neighbour(ip("10.8.0.1"), wg, lan) && !LanRule.neighbour(ip("10.8.0.1"), Arrays.asList(net("0.0.0.0", 0)), lan));
         check("the edges of 100.64/10", LanRule.tailnet(ip("100.64.0.1")) && LanRule.tailnet(ip("100.127.9.9"))
                 && !LanRule.tailnet(ip("100.128.0.1")) && !LanRule.tailnet(ip("100.63.0.1")));
         check("a proxy's made-up address", LanRule.madeUp(ip("198.18.0.5")) && LanRule.madeUp(ip("198.19.255.1")) && !LanRule.madeUp(ip("198.20.0.1")));

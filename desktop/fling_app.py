@@ -3171,10 +3171,10 @@ class State(QObject):
 
     def add_device_ip(self, ip, via=None, name=None):
         """Add a TV that discovery can't see (other subnet, mDNS blocked) by its IP address.
-        via="tailscale": a tailnet address (fling_tailscale.add) — Cast, remote or ADB answering is enough.
+        via="tailscale" / "zerotier" / "netbird": an address there (fling_tailscale.add) — Cast, remote or ADB answering is enough.
         Returns the address as it will be listed (spaces, commas and leading zeros gone), or None
         when it isn't one: the chooser waits for that address to appear."""
-        if via == "tailscale":
+        if via:
             ip = ip.strip()
         else:
             ip, why = parse_ip(ip)
@@ -3183,8 +3183,8 @@ class State(QObject):
                 return None
 
         def work():
-            if via == "tailscale":
-                return TS.probe_tv(ip, name)
+            if via:
+                return TS.probe_tv(ip, name, via)
             if ip in SV.NT.local_ipv4():               # a host-name lookup: may take seconds, never on the UI thread
                 raise RuntimeError("Это адрес самого компьютера, а не телевизора. IP телевизора — на ТВ: Настройки → Сеть.")
             # a VPN in TUN mode accepts every connection itself: without the TV's own answer to the
