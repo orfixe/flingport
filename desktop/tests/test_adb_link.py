@@ -11,11 +11,11 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
-from test_tv_switch import APP, Base, TV_A  # noqa: E402
+from test_tv_switch import APP, Base, TV_A, TV_B  # noqa: E402
 
 import fling_app as A  # noqa: E402
 
-IP = TV_A["ip"]
+IP, B_IP = TV_A["ip"], TV_B["ip"]
 REPORT = "package=org.demo\n active=true\n state=PlaybackState {state=3, position=1000, speed=1.0, updated=0}\n" \
          " metadata: size=1, description=Demo, A, null\n__UP__\n5.0 1.0\n"
 
@@ -245,6 +245,21 @@ class Link(WithAdb):
         self.adb.dead.add(f"{IP}:5555")
         s.adb_action("home")
         self.assertEqual(s.last_error, "ADB: ТВ не отвечает — он выключен или в другой сети.")
+
+    # ---- ports and addresses
+
+    def test_a_tv_does_not_inherit_the_last_ones_port(self):
+        self.assertEqual(A.adb_port_for(B_IP, {"adb_port": 37001, "adb_ports": {IP: 37001}}), 5555)
+        self.assertEqual(A.adb_port_for(IP, {"adb_port": 5555, "adb_ports": {IP: 37001}}), 37001)
+        self.assertEqual(A.adb_port_for(IP, {"adb_port": 37001}), 37001)            # settings of old
+
+    def test_the_port_follows_the_tv_to_its_new_address(self):
+        new = "192.0.2.33"
+        for old_id, new_id, want in (("u1", "u1", {new: 37001}), (None, None, {IP: 37001})):
+            s = self.state(adb_ports={IP: 37001})
+            s.device["uuid"] = old_id
+            s._moved_to({**TV_A, "ip": new, "uuid": new_id})
+            self.assertEqual(s.conf["adb_ports"], want)
 
     def test_back_on_the_network_its_adb_is_looked_at_at_once(self):
         s = self.state()
