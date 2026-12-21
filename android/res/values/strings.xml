@@ -5,4 +5,6 @@
     <string name="tile_label">Pause</string>
     <string name="settings_label">Settings</string>
     <string name="install_label">Install on TV</string>
+    <string name="widget_label">TV remote</string>
+    <string name="widget_about">Power, arrows, volume and pause on the home screen.</string>
 </resources>
