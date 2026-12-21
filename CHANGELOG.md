@@ -48,6 +48,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ### Fixed
 - macOS, Samsung, LG, Roku, Philips, Panasonic and other network TVs: a key the TV doesn't have says so ("This TV has no such key") instead of doing nothing.
 - macOS: a Samsung chosen by itself shows its volume in percent, in the panel and on the widget, and takes a level.
+- macOS: with two TVs of one model and name, the chosen one off, a search no longer moves the choice to the other one; a device renamed in Google Home, or a Samsung or an LG chosen under its Cast name, stays chosen.
+- macOS: Esc closes the panel also with the keyboard switch off and during the first run. The Mac's digit keys go to the TV only while the "Numbers" page can be seen.
+- macOS, the first run: the step "Choose your TV" has the panel's foot it sends you to for adding a TV by its address; for a Samsung or an LG the pairing step says to choose "Allow" on the TV and shows what the TV answered; Return in the code field no longer presses "Next".
+- macOS, the pinned remote: no keyboard switch there (the keys work while the panel is open); its window is wide enough for the touchpad page.
 - macOS: with a Samsung or an LG chosen, a restart left the remote unconnected and the panel said only "Online": a TV that let this Mac in connects by itself again, any other shows "Pair".
 - macOS: a click on the menu-bar icon closes the open panel; it closed and opened again.
 - macOS, Samsung TVs: the Subtitles and Settings keys of the remote send their keys; they did nothing.

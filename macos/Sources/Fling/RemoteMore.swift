@@ -12,6 +12,7 @@ struct RemoteMoreMenu: View {
     @ObservedObject var extras: RemoteExtrasController
 
     init(state: AppState) { extras = RemoteExtrasController.of(state) }
+    @Environment(\.flingKeyScale) private var keyScale      // port: as big as the power key beside it
 
     var body: some View {
         Menu {
@@ -52,13 +53,13 @@ struct RemoteMoreMenu: View {
             }
             // port: no "Turn on" / "Turn off" here: the power key is beside this one
         } label: {
-            Image(systemName: "ellipsis").font(.system(size: 11, weight: .semibold))
+            Image(systemName: "ellipsis").font(.system(size: 11 * keyScale, weight: .semibold))
         }
         .menuStyle(.borderlessButton)
         .menuIndicator(.hidden)
         .fixedSize()
         // the borderless menu drops a label's background, so the circle sits behind it
-        .frame(width: 26, height: 26)
+        .frame(width: 26 * keyScale, height: 26 * keyScale)
         .background(Circle().fill(Color.primary.opacity(0.07)))
         .contentShape(Circle())
         .help(tr("More: scenes, sleep timer, dimming"))
