@@ -476,6 +476,8 @@ final class L {
         e("Код — 6 цифр с экрана ТВ.", "The code is the 6 digits on the TV screen.");
         e("Связываю…", "Pairing…");
         e("Не получилось.", "Didn't work.");
+        e("На ТВ включена «Беспроводная отладка»: с ней ADB работает и после перезагрузки ТВ. Выключить её можно в настройках ТВ «Для разработчиков».",
+                "“Wireless debugging” was turned on for the TV, so ADB keeps working after the TV restarts. You can turn it off in the TV's Developer options.");
         e("Сопряжение по коду требует Android 12 или новее.", "Pairing with a code needs Android 12 or newer.");
         e("Введите код с экрана YouTube на ТВ.", "Type the code from YouTube on the TV.");
         e("YouTube не ответил, попробуйте ещё раз.", "YouTube didn't answer, try again.");
