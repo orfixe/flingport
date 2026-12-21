@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Settings → Remote → "Клавиатура как пульт" follows the panel's keyboard mode (conf "kb_mode"),
+"""Settings → Remote → "Управлять с клавиатуры" follows the panel's keyboard mode (conf "kb_mode"),
 not the older "kb_capture" switch that choosing a mode removes. Run: python -m unittest discover -s desktop/tests"""
 import os
 import sys
