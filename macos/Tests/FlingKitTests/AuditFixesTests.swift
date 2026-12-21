@@ -253,7 +253,7 @@ struct LGLinkDownTests {
 
 /// A TV that takes this Mac's certificate (`.accepts`), refuses it, or doesn't answer.
 private final class OneTV: ATVTransporting, @unchecked Sendable {
-    enum Mode { case accepts, refuses, silent }
+    enum Mode { case accepts, refuses, silent, silentAfterAWhile }
     private let mode: Mode
     private var frames: [Data]
     private let lock = NSLock()
@@ -270,6 +270,9 @@ private final class OneTV: ATVTransporting, @unchecked Sendable {
         case .accepts: return
         case .refuses: throw ATVError.tlsHandshakeFailed("-9825: misc. bad certificate")
         case .silent: throw ATVError.connectionTimeout
+        case .silentAfterAWhile:
+            try await Task.sleep(for: .milliseconds(300))
+            throw ATVError.connectionTimeout
         }
     }
     func send(_ message: Data) async throws {}
@@ -331,8 +334,28 @@ private final class OneTV: ATVTransporting, @unchecked Sendable {
             state.tryDroppedPairing("192.0.2.10")
             try await Task.sleep(for: .milliseconds(150))
         }
+        #expect(await until { state.quietTries["192.0.2.10"] == AppState.maxQuietTries }, "its no is remembered")
         #expect(tries.get() == 1)
         #expect(state.lastError == nil && !state.tvPaired)
+    }
+
+    /// Two checks close together: the second one neither starts nor counts another attempt.
+    @Test func oneQuietAttemptAtATime() async throws {
+        let dir = try folder()
+        defer { try? FileManager.default.removeItem(at: dir) }
+        let vault = KeyVault(directory: dir)
+        vault.setPaired("192.0.2.10", true)
+        vault.setPaired("192.0.2.10", false)
+        let tries = Locked(0)
+        let state = restarted(dir, .silentAfterAWhile, tries: tries)
+        for _ in 0..<3 { state.tryDroppedPairing("192.0.2.10") }
+        #expect(await until { tries.get() == 1 })
+        state.tryDroppedPairing("192.0.2.10")
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(state.quietTries["192.0.2.10"] == 1)
+        // it ended without an answer: the next check may try again
+        #expect(await until { state.tryDroppedPairing("192.0.2.10"); return tries.get() == 2 })
+        #expect(state.quietTries["192.0.2.10"] == 2)
     }
 
     @Test func aTVNeverPairedIsNotKnockedOn() async throws {

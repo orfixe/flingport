@@ -115,7 +115,8 @@ import Testing
     @MainActor @Test func theTVsTextIsTakenOnlyWhenQuiet() async {
         var tv = ""
         var steps: [LiveTyping.Step] = []
-        let typist = LiveTypist(setsWholeField: { false }) { step, _ in
+        var clock = Date(timeIntervalSince1970: 1_000_000)
+        let typist = LiveTypist(setsWholeField: { false }, now: { clock }) { step, _ in
             steps.append(step)
             switch step {
             case .delete(let n): tv.unicodeScalars.removeLast(n)
@@ -132,9 +133,12 @@ import Testing
         #expect(steps == [.insert("s")], "only the new letter goes, nothing typed twice")
         // a late answer to our own step ("cat") right after it must not roll the field back
         #expect(!typist.adopt("cat"))
+        clock += 0.5
+        #expect(!typist.adopt("cat"))
         #expect(typist.sent == "cats")
         // quiet: the TV's text (typed on the TV) is taken, and changes go from it
-        #expect(typist.adopt("cats!", quiet: 0))
+        clock += 0.2
+        #expect(typist.adopt("cats!"))
         tv = "cats!"
         typist.update("cats")
         await typist.flush()
