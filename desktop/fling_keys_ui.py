@@ -290,7 +290,7 @@ class KeysPage:
     def say(self, text: str, bad: bool = False):
         T = self.F.T
         self.said.setText(text)
-        self.said.setStyleSheet(f"color:{self.F.Theme.css(T.red if bad else T.fg_a(0.6))};background:transparent")
+        self.said.setStyleSheet(f"color:{self.F.Theme.css(T.red if bad else T.fg_a(0.7))};background:transparent")
         self.said.show()
 
     def _ask(self, title: str, text: str, action: str) -> bool:

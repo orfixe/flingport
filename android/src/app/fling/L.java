@@ -97,10 +97,6 @@ final class L {
         e("Отчёт для разработчика", "Report for the developer");
         e("Отправить отчёт", "Send the report");
         e("Отчёт не получился: ", "The report failed: ");
-        e("Новая версия скачивается и устанавливается автоматически, пока Flingport закрыт. Android может один раз попросить подтверждение.",
-                "A new version downloads and installs automatically while Flingport is closed. Android may ask you to confirm once.");
-        e("Раз в день Flingport проверяет обновления на GitHub, даже когда закрыт, и сообщает о новой версии.",
-                "Once a day Flingport checks GitHub for updates, even when closed, and tells you about a new version.");
         e("Связь оборвалась, повторяю (%d из %d)…", "The connection dropped, trying again (%d of %d)…");
         e("Не найден сервер %s: нет интернета или DNS не отвечает.", "Can't find the server %s: no internet, or DNS isn't answering.");
         e("Сервер %s не ответил вовремя. Попробуйте ещё раз или в другой сети.", "The server %s didn't answer in time. Try again, or on another network.");
@@ -289,8 +285,6 @@ final class L {
         e("Этого приложения нет на ТВ.", "This app isn't on the TV.");
         e("Забыть", "Forget");
         // Updater
-        e("Версия %s · Проверить обновления", "Version %s · Check for updates");
-        e("Версия %s", "Version %s");
         e("У вас последняя версия (%s).", "You have the latest version (%s).");
         e("Не удалось проверить обновления: ", "Couldn't check for updates: ");
         e("В версии %s нет файла Flingport.apk.", "Version %s has no Flingport.apk file.");
@@ -323,8 +317,6 @@ final class L {
         e("Для этого языка на телефоне нет распознавания речи.", "The phone has no speech recognition for this language.");
         e("Распознавание речи не сработало (код %d).", "Speech recognition failed (code %d).");
         e("Сменить", "Switch");
-        e("Flingport для Android", "Flingport for Android");
-        e("Пульт и трансляция на телевизор", "Remote and casting for your TV");
         e("Воспроизводится", "Playing");
         e("видеофайл · Chromecast", "video file · Chromecast");
         e("откроется в YouTube", "opens in YouTube");
@@ -332,7 +324,6 @@ final class L {
         e("откроется на ТВ", "opens on the TV");
         e("Отправить вместо текущего", "Cast this instead");
         e("Недавние", "Recent");
-        e("Сейчас: %s", "Now: %s");
         e("ТВ выключен", "TV is off");
         e("Подключаюсь…", "Connecting…");
         e("Главный экран", "Home screen");
@@ -405,7 +396,6 @@ final class L {
         e("Закрыть «%s»", "Close %s");
         e("«%s» закрыто", "%s closed");
         e("Очистить кэш приложений", "Clear the apps' cache");
-        e("Настройки ТВ", "TV settings");
         e("Перезагрузить ТВ", "Restart the TV");
         e("Скрыть громкость приставки", "Hide the box's volume");
         e("Громкость %s: %s из %s", "%s volume: %s of %s");
@@ -563,7 +553,6 @@ final class L {
         e("Нужна отладка по Wi‑Fi", "Needs Wi‑Fi debugging");
         e("Ведите пальцем — курсор, касание — клик", "Slide to move, tap to click");
         e("Два пальца — прокрутка и «Назад»", "Two fingers: scroll and Back");
-        e("Кнопки громкости телефона меняют громкость телевизора", "The phone's volume keys change the TV's volume");
         e("без звука", "muted");
         e("Громкость — на ТВ за приставкой", "Volume on the TV behind the box");
         e("Громкость меняет сам телевизор.", "The TV itself changes the volume.");
@@ -605,10 +594,8 @@ final class L {
         e("YouTube на ТВ не подключён", "YouTube on the TV isn't linked");
         e("Код не подошёл — проверьте его на экране ТВ.", "The code didn't work — check it on the TV screen.");
         e("На телефоне", "On the phone");
-        e("Дорожка", "Audio track");
         e("С начала", "From the start");
         e("Скорость", "Speed");
-        e("YouTube на телефоне не установлен.", "YouTube isn't installed on the phone.");
         e("Ссылка с текущим моментом скопирована.", "Link to this moment copied.");
         e("Ссылка скопирована.", "Link copied.");
         e("Уведомление с кнопками", "Playback notification");
@@ -618,7 +605,6 @@ final class L {
         e("Громче", "Volume up");
         e("Пауза / пуск", "Play / pause");
         e("Кнопки громкости телефона", "Phone volume keys");
-        e("О приложении", "About");
         e("О проекте", "About the project");
         // Settings → About → Open-source licences (Licences)
         e("Лицензии открытого ПО", "Open-source licences");
@@ -633,7 +619,6 @@ final class L {
         e("BSD 3-Clause: корневые сертификаты Cast (openscreen)", "BSD 3-Clause: Cast root certificates (openscreen)");
         e("Не удалось открыть файл", "Couldn't open the file");
         e("Версия", "Version");
-        e("Сообщить о проблеме", "Report a problem");
         e("Flingport — порт Fling (Damion Rashford, Tatiana). Разработка: orfixe. Лицензия MIT.",
           "Flingport is a port of Fling (Damion Rashford, Tatiana). Developed by orfixe. MIT License.");
         e("Проверить обновления", "Check for updates");
@@ -672,7 +657,6 @@ final class L {
         e("Устройство Android", "Android device");
         // infrared remote (IrRemote, IrUi)
         e("ИК", "IR");
-        e("ИК-пульт", "IR remote");
         e("Добавить по ИК", "Add by IR");
         e("Наведите телефон на ТВ и нажмите «Питание»", "Point the phone at the TV and tap “Power”");
         e("Вариант %d из %d", "Option %d of %d");
@@ -697,7 +681,6 @@ final class L {
         e("Связать заново", "Pair again");
         e("Переподключить", "Reconnect");
         e("Спросить", "Ask");
-        e("Включить отладку", "Turn on debugging");
         e("Разрешить", "Allow");
         e("Как включить", "How to turn it on");
         e("Отладка разрешена.", "Debugging allowed.");
@@ -773,7 +756,6 @@ final class L {
         e("Аналоговый пульт", "Analog remote");
         e("Круг вместо кнопок-стрелок.", "A circle instead of the arrow keys.");
         // Settings → the remote keys' look (the same words as the desktop app)
-        e("Кнопки пульта", "Remote keys");
         // Settings → the main screen's layout (the desktop app's "Вид панели")
         e("Вид панели", "Panel layout");
         e("Шаблон", "Preset");
@@ -945,7 +927,6 @@ final class L {
         e("Обновления", "Updates");
         e("Справка", "Help");
         e("Не отвечает", "Not answering");
-        e("Неизвестно", "Unknown");
         e("Нет Wi-Fi", "No Wi-Fi");
         e("Свяжите ТВ в приложении", "Pair the TV in the app");
         e("Не отправлено", "Not sent");

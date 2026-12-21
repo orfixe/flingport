@@ -239,4 +239,13 @@ final class TvIcons {
         for (byte x : MessageDigest.getInstance("SHA-256").digest(d)) s.append(String.format("%02x", x));
         return s.toString();
     }
+
+    /** An app's name for the person: the TV's own, a known one, else made from the package. */
+    static String appLabel(Context c, String pkg) {
+        String l = label(c, pkg);                       // the TV's own name ("Спящий режим" for Dreamx)
+        if (l != null) return l;
+        for (String[] a : MainActivity.TV_APPS) if (a[2].equals(pkg)) return a[0];
+        String tail = pkg.substring(pkg.lastIndexOf('.') + 1);
+        return tail.isEmpty() ? pkg : Character.toUpperCase(tail.charAt(0)) + tail.substring(1);
+    }
 }

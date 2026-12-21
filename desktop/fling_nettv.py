@@ -1802,12 +1802,15 @@ def _dlna_at(ip: str, url: str, deadline: float) -> dict | None:
 
 def dlna_renderer(ip: str, location: str = "", timeout: float = 3.0) -> dict | None:
     """The MediaRenderer at this address, with its control URLs: at `location`, at the usual
-    places, else where its SSDP answer says."""
+    places (both asked at once), else where its SSDP answer says."""
     deadline = time.monotonic() + timeout
-    urls = [location] if location else []
-    urls += [f"http://{ip}:{p}{path}" for p, path in _KNOWN_DESCRIPTIONS if _open(ip, p, 0.3)]
-    for url in urls:
-        got = _dlna_at(ip, url, deadline)
+    asks = Asks({"location": lambda: location and _dlna_at(ip, location, deadline),
+                 **{p: lambda p=p: _open(ip, p, 0.3) for p, _path in _KNOWN_DESCRIPTIONS}}, timeout)
+    got = asks.first("location")
+    if got:
+        return got
+    for p, path in _KNOWN_DESCRIPTIONS:
+        got = asks.first(p) and _dlna_at(ip, f"http://{ip}:{p}{path}", deadline)
         if got:
             return got
     if time.monotonic() < deadline:
@@ -2330,9 +2333,8 @@ def _more_remotes(Remote, HttpRemote, conf: dict, save) -> list:
             super().connect_to(tv)
 
         def _find(self, tv) -> dict:
-            r = dlna_renderer(tv["ip"], tv.get("location") or "")
-            if not r and tv.get("location"):
-                r = dlna_renderer(tv["ip"])              # many renderers take a new port on every start
+            # many renderers take a new port on every start: time is left to ask where it is now
+            r = dlna_renderer(tv["ip"], tv.get("location") or "", 3.5)
             if not r:
                 raise OSError("no MediaRenderer")
             tv["location"], tv["port"] = r["location"], r["port"]
