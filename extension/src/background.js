@@ -189,7 +189,7 @@ function embedPage(raw) {
 // What "Cast this tab" sends: the page, or — on a page whose only player is another site's
 // embedded one — that video's own page.
 function castTarget(tab, media) {
-  const page = media && media.embed && !(media.time > 0) ? embedPage(media.embed) : null;
+  const page = media && media.embed ? embedPage(media.embed) : null;
   return page ? { url: page, embedded: true } : { url: cleanUrl(tab.url), embedded: false };
 }
 
@@ -479,6 +479,9 @@ function probeMedia() {
         ended: false, video: true, src: "", embed: src.slice(0, 2000) }; }
     }
   }
+  // inside another site's player (its frame answers when the extension has access to that site):
+  // the video is this frame's, not the article's around it
+  if (best && !best.embed && window !== window.top) best.embed = location.href.slice(0, 2000);
   if (best) {
     try {
       const md = navigator.mediaSession && navigator.mediaSession.metadata;
@@ -587,6 +590,14 @@ function exactPoint(m) {
   return Math.floor(m.time);
 }
 
+// Where the TV starts. 0 is said aloud: null means "the app decides" (?t= in the link, else
+// where it was left off), and "from the beginning" must not become that.
+function startPoint(mode, media, url) {
+  if (mode === "start") return 0;
+  if (mode === "now") return exactPoint(media) ?? urlStart(url);
+  return resumePoint(media) ?? (media && media.time > 0 ? null : urlStart(url));
+}
+
 // ------------------------------------------------------------ badge
 
 const DEFAULT_TITLE = "Flingport";
@@ -658,16 +669,14 @@ async function castTab(tab, mode = "auto") {
     return { ok: false, error: why };
   }
   const media = await probeTab(tab.id);
-  let start = null;
-  if (mode === "now") start = exactPoint(media) ?? urlStart(tab.url);
-  else if (mode === "auto") start = resumePoint(media) ?? (media && media.time > 0 ? null : urlStart(tab.url));
   const target = castTarget(tab, media);
+  const start = startPoint(mode, media, target.embedded ? target.url : tab.url);
   const yt = await youtubeChoices(tab);
   const r = await sendCast({
     url: target.url,
     // an embedded video's title is its own, not the article's: the app finds it
     title: (media && media.title) || (target.embedded ? "" : tab.title || ""),
-    start: target.embedded && mode !== "start" ? urlStart(target.url) : start,
+    start,
     media_src: media && media.src ? media.src : "",
     audio_track: yt.audio_track || null, captions: yt.captions || null,
   });

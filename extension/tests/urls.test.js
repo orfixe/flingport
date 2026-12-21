@@ -18,7 +18,7 @@ const ctx = { chrome: stub(), navigator: { userAgent: "Chrome/130" }, URL, URLSe
               setTimeout, clearTimeout, console };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
-vm.runInContext(code + "\n;globalThis.__t = { cleanUrl, embedPage, castTarget, urlStart, parseClock, ytVideo };", ctx);
+vm.runInContext(code + "\n;globalThis.__t = { cleanUrl, embedPage, castTarget, urlStart, parseClock, ytVideo, startPoint };", ctx);
 const B = ctx.__t;
 
 test("embedded players → the video's own page", () => {
@@ -66,4 +66,20 @@ test("timestamps in links", () => {
   assert.equal(B.urlStart("https://www.twitch.tv/videos/1?t=1h2m3s"), 3723);
   assert.equal(B.urlStart("https://vimeo.com/1#t=90s"), 90);
   assert.equal(B.urlStart("https://example.com/a.mp4#t=2"), null);       // ≤ 3 s: from the start
+});
+
+test("where the TV starts", () => {
+  const at = (time) => ({ time, duration: 600, ended: false });
+  const link = "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=90";
+  assert.equal(B.startPoint("start", at(200), link), 0);          // not null: null lets the app use ?t=
+  assert.equal(B.startPoint("auto", at(200), link), 200);
+  assert.equal(B.startPoint("auto", null, link), 90);
+  assert.equal(B.startPoint("now", at(4), link), 4);
+});
+
+test("a video playing inside an article goes as the video", () => {
+  const tab = { url: "https://blog.example/post" };
+  const t = B.castTarget(tab, { time: 42, duration: 600, embed: "https://www.youtube.com/embed/dQw4w9WgXcQ" });
+  assert.equal(t.url, "https://www.youtube.com/watch?v=dQw4w9WgXcQ");
+  assert.equal(B.castTarget(tab, { time: 42, embed: "https://ads.example/frame" }).url, tab.url);
 });

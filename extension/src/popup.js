@@ -46,8 +46,15 @@ function hostOf(u) {
 async function act(body) {
   const r = await send("action", body);
   if (r && r.ok) render(r);
-  else showError(r && r.error);
+  else holdError(r && r.error);
   return r;
+}
+
+// What a press answered stays readable: the status, asked every second, has no error of its own
+let heldUntil = 0;
+function holdError(msg) {
+  heldUntil = msg ? Date.now() + 6000 : 0;
+  showError(msg);
 }
 
 function showError(msg) {
@@ -101,7 +108,7 @@ function render(s) {
     $("volVal").textContent = s.volume ?? "";
   }
 
-  showError(s.error);
+  if (s.error || Date.now() > heldUntil) showError(s.error);
 
   // footer
   $("dot").classList.toggle("on", !!s.device);
@@ -166,7 +173,7 @@ async function castWith(type, body) {
   const r = await send(type, body);
   busyCast = false;
   if (r && r.ok) render(r);
-  else showError(r && r.error);
+  else holdError(r && r.error);
   renderTab();
   loadRecent();
 }

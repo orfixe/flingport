@@ -91,6 +91,7 @@ import Testing
         #expect(try BridgeActions.int(["delta": -10.0], for: step) == -10)
         #expect(throws: BridgeActions.Failure.self) { try BridgeActions.int(["delta": 0], for: step) }
         #expect(throws: BridgeActions.Failure.self) { try BridgeActions.int(["delta": 11], for: step) }
+        #expect(throws: BridgeActions.Failure.self) { try BridgeActions.int(["delta": 1e300], for: step) }
         #expect(throws: BridgeActions.Failure.self) { try BridgeActions.int([:], for: step) }
         let scene = BridgeActions.action("scene")!
         #expect(try BridgeActions.choice(["name": "Movie night"], for: scene, values: ["Movie night"]) == "Movie night")

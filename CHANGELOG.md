@@ -30,6 +30,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
+- Browser extension: "Cast from the beginning" starts at the beginning on Windows and Linux, also for a link with a time in it or a video left off halfway.
+- Browser extension: with the YouTube access on, a YouTube video inside an article goes to the TV as that video, from where it plays, not as the article.
+- Browser extension: an error after a press stays readable for a few seconds instead of vanishing within one.
+- Mac: an absurd number sent to the browser bridge is refused instead of closing the app.
 - Windows, Linux: the guide's "Getting started" picture — the number of "Remote | LIVE" no longer hides under the number of the Side button, and its line no longer runs across that button; a number whose way to the margin is taken sits on the corner of its own frame.
 - Windows, Linux: the panel drawn in Settings → Appearance shows the arrows ring and the Side button, as the panel itself does.
 - Android: holding an arrow of the ring no longer turns into scrolling the page from the second press on (the ring's request not to be intercepted reached the page only once).
