@@ -140,7 +140,7 @@ private enum RU {
         "Enter the code on the TV screen": "Введите код с экрана телевизора",
         "Pair": "Связать",
         "Cancel": "Отмена",
-        "No device found": "ТВ не найден",
+        "No device found": "Устройство не найдено",
         "Switch": "Сменить",
         // remote
         "Contacting TV…": "Связываюсь с ТВ…",

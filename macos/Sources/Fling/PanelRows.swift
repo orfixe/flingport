@@ -289,7 +289,7 @@ struct DeviceFooter: View {
                 // Port: the TVs, their search and adding one, in a small window over this button
                 Button { TVPickerWindow.toggle(state: state, from: anchor.view) } label: {
                     HStack(spacing: 3) {
-                        Text(tr(state.devices.count > 1 ? "Switch" : "TVs"))
+                        Text(tr(state.devices.count > 1 ? "Switch" : "Devices"))
                         Image(systemName: "chevron.up").font(.system(size: 8, weight: .semibold))
                     }
                     .padding(.vertical, 2)
