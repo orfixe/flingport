@@ -17,15 +17,13 @@ def modules_dir():
 
 
 def own_modules():
-    with open(os.path.join(modules_dir(), "own.json"), encoding="utf-8") as f:
-        return {m["module"]: m for m in json.load(f)["modules"]}
+    return {m["module"]: m for m in W.load_catalog(os.path.join(modules_dir(), "own.json"))}
 
 
 def mac_own_modules():
     root = os.path.abspath(os.path.join(W.assets(), "..", ".."))
     path = os.path.join(root, "macos", "widgets", "modules", "own-mac.json")
-    with open(path, encoding="utf-8") as f:
-        return {m["module"]: m for m in json.load(f)["modules"]}
+    return {m["module"]: m for m in W.load_catalog(path)}
 
 
 class MiniAppsCatalog(unittest.TestCase):
@@ -38,6 +36,18 @@ class MiniAppsCatalog(unittest.TestCase):
             self.assertEqual(own[name].get("hosts"), [])
             self.assertFalse(own[name].get("enabled"))  # not auto-added
             self.assertEqual(U.NAMES[name], (ru, en), name)
+            self.assertEqual(own[name].get("kind"), "miniapp", name)
+            self.assertIs(own[name].get("offline"), True, name)
+
+    def test_own_json_kind_miniapp_offline(self):
+        """Catalog v2: Now / Break / Volume are mini apps that need no network hosts."""
+        own = own_modules()
+        loaded = {m["module"]: m for m in W.load_catalog(os.path.join(modules_dir(), "own.json"))}
+        for name in MINI:
+            self.assertEqual(own[name].get("kind"), "miniapp", name)
+            self.assertIs(own[name].get("offline"), True, name)
+            self.assertEqual(loaded[name].get("kind"), "miniapp", name)
+            self.assertIs(loaded[name].get("offline"), True, name)
 
     def test_settings_section_is_mini_apps(self):
         self.assertIn(("Мини-приложения", "Mini apps"), U.PHRASES)
@@ -52,6 +62,8 @@ class MiniAppsCatalog(unittest.TestCase):
             self.assertIn(name, mac, name)
             self.assertEqual(mac[name]["title"]["ru"], ru)
             self.assertEqual(mac[name]["title"]["en"], en)
+            self.assertEqual(mac[name].get("kind"), "miniapp", name)
+            self.assertIs(mac[name].get("offline"), True, name)
 
     def test_bundled_start_matches_folder(self):
         for name in MINI:
@@ -60,6 +72,30 @@ class MiniAppsCatalog(unittest.TestCase):
             start = W.bundled_start(path, "en")
             self.assertEqual(start.get("hosts"), [])
             self.assertIn("config", start)
+            self.assertEqual(start.get("kind"), "miniapp", name)
+            self.assertIs(start.get("offline"), True, name)
+
+    def test_komplekte_list_prefers_miniapp_kind(self):
+        """«В комплекте» offers miniapp; kind:module stays out; missing kind still offered."""
+        for name in MINI:
+            path = os.path.join(modules_dir(), name)
+            self.assertTrue(U.offer_in_miniapps_list(path), name)
+            kind = U.catalog_kind(path)
+            if kind is not None:
+                self.assertEqual(kind, "miniapp", name)
+        for name in ("MMM-FlingPortKeys", "MMM-FlingPortClimate", "MMM-FlingPortAbout",
+                     "MMM-FlingPortFavorites", "weather"):
+            path = os.path.join(modules_dir(), name)
+            if not os.path.isdir(path):
+                continue
+            kind = U.catalog_kind(path)
+            if kind == "module":
+                self.assertFalse(U.offer_in_miniapps_list(path), name)
+            elif kind is None:
+                self.assertTrue(U.offer_in_miniapps_list(path), name)
+        # pre-v2 / unknown entry: missing kind still offered (no auto-install)
+        self.assertTrue(U.offer_in_miniapps_list(os.path.join(modules_dir(), "not-in-catalog")))
+        self.assertIsNone(U.catalog_kind(os.path.join(modules_dir(), "not-in-catalog")))
 
 
 class MiniAppsPackage(unittest.TestCase):
@@ -91,11 +127,13 @@ class MiniAppsPackage(unittest.TestCase):
         path = os.path.join(modules_dir(), "MMM-FlingPortNow")
         pkg = W.Package(W.read_package(path))
         start = W.bundled_start(path, "en")
+        self.assertEqual(start.get("kind"), "miniapp")
         rec = lib.install(pkg, list(pkg.permissions), [], start)
         self.assertEqual(rec["module"], "MMM-FlingPortNow")
         self.assertTrue(rec["enabled"])  # enabled only after explicit install
         self.assertEqual(rec["permissions"], ["state"])
         self.assertEqual(rec["hosts"], [])
+        self.assertNotIn("kind", rec)  # UI metadata; not part of the installed record
 
 
 class MiniAppsNoNetwork(unittest.TestCase):

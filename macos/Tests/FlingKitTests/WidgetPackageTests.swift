@@ -215,6 +215,8 @@ struct WidgetLibraryTests {
         let demo = try #require(ru["MMM-Demo"])
         #expect(demo == BundledWidget(title: "Демо", config: #"{"a":2}"#, height: 120, hosts: ["api.example.com"],
                                       notNeeded: ["b.example.com"]))
+        #expect(demo.kind == nil)
+        #expect(demo.offline == nil)
         #expect(BundledWidget.read(catalog: nil, language: "en").isEmpty)
 
         let root = FakeModule.tempFolder()
@@ -226,6 +228,23 @@ struct WidgetLibraryTests {
         try lib.setConfig("MMM-Demo", #"{"a":3}"#)
         try lib.install(FakeModule.package(), hosts: [], start: demo)
         #expect(lib.widgets[0].config == #"{"a":3}"#)            // the person's own stay
+    }
+
+    @Test func aBundledCatalogV2KeepsKindAndOffline() throws {
+        let catalog = Data(#"{"v":2,"modules":[{"module":"MMM-Keys","kind":"module","title":{"en":"Keys"},"hosts":[],"height":0,"config":{"en":{}},"extra":true},{"module":"MMM-Now","kind":"miniapp","offline":true,"title":{"en":"Now"},"hosts":[],"height":0,"config":{"en":{}}},{"module":"MMM-Break","kind":"miniapp","offline":false,"title":{"en":"Break"},"hosts":[],"height":0,"config":{"en":{"minutes":10}}},{"module":"MMM-Odd","kind":"widget","offline":true,"title":{"en":"Odd"},"hosts":[],"height":0,"config":{"en":{}}}]}"#.utf8)
+        let en = BundledWidget.read(catalog: catalog, language: "en")
+        #expect(en.count == 4)
+        #expect(en["MMM-Keys"] == BundledWidget(title: "Keys", config: "{}", height: 0, hosts: [], notNeeded: [],
+                                                kind: .module, offline: nil))
+        #expect(en["MMM-Now"] == BundledWidget(title: "Now", config: "{}", height: 0, hosts: [], notNeeded: [],
+                                               kind: .miniapp, offline: true))
+        #expect(en["MMM-Break"]?.kind == .miniapp)
+        #expect(en["MMM-Break"]?.offline == false)
+        #expect(en["MMM-Odd"]?.kind == nil)                      // unknown kind ignored
+        #expect(en["MMM-Odd"]?.offline == true)
+
+        let noVersion = Data(#"{"modules":[{"module":"A","title":{"en":"A"},"height":0,"config":{"en":{}}}]}"#.utf8)
+        #expect(BundledWidget.read(catalog: noVersion, language: "en")["A"]?.kind == nil)
     }
 
     @Test func configIsAJSONObject() throws {
