@@ -47,7 +47,7 @@
         android:dataExtractionRules="@xml/data_extraction_rules">
 
         <activity
-            android:name=".FlingPort"
+            android:name=".Flingport"
             android:exported="true"
             android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize"
@@ -80,7 +80,7 @@
              always had, so icons already on home screens stay. Never remove one -->
         <activity-alias
             android:name=".MainActivity"
-            android:targetActivity=".FlingPort"
+            android:targetActivity=".Flingport"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -89,7 +89,7 @@
         </activity-alias>
         <activity-alias
             android:name=".IconYou"
-            android:targetActivity=".FlingPort"
+            android:targetActivity=".Flingport"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_you"
@@ -101,7 +101,7 @@
         </activity-alias>
         <activity-alias
             android:name=".IconNight"
-            android:targetActivity=".FlingPort"
+            android:targetActivity=".Flingport"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_night"
@@ -113,7 +113,7 @@
         </activity-alias>
         <activity-alias
             android:name=".IconPaper"
-            android:targetActivity=".FlingPort"
+            android:targetActivity=".Flingport"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_paper"
@@ -125,7 +125,7 @@
         </activity-alias>
         <activity-alias
             android:name=".IconSea"
-            android:targetActivity=".FlingPort"
+            android:targetActivity=".Flingport"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_sea"
@@ -137,7 +137,7 @@
         </activity-alias>
         <activity-alias
             android:name=".IconSunset"
-            android:targetActivity=".FlingPort"
+            android:targetActivity=".Flingport"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_sunset"
@@ -149,7 +149,7 @@
         </activity-alias>
         <activity-alias
             android:name=".IconForest"
-            android:targetActivity=".FlingPort"
+            android:targetActivity=".Flingport"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_forest"
@@ -161,7 +161,7 @@
         </activity-alias>
         <activity-alias
             android:name=".IconGraphite"
-            android:targetActivity=".FlingPort"
+            android:targetActivity=".Flingport"
             android:enabled="false"
             android:exported="true"
             android:icon="@mipmap/ic_launcher_graphite"
