@@ -8161,7 +8161,9 @@ class LiveWindow(QWidget):
         # one quiet line: what a click on the picture does right now / what's going on
         self.hint = label("", 10.5, T.fg_a(0.5))
         self.hint.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        root.addWidget(padded(self.hint, 14, 0, 14, 8))
+        self.hint_row = padded(self.hint, 14, 0, 14, 8)
+        root.addWidget(self.hint_row)
+        self.tips = None                          # the first LIVE's three tips (fling_welcome.LiveTips)
         self.status_text = ""
 
         self.remote = None                        # the d-pad flyout, made on first use
@@ -8212,6 +8214,40 @@ class LiveWindow(QWidget):
         s = QFrame(); s.setFixedSize(9, 18)
         s.setStyleSheet(f"border:none;border-left:1px solid {Theme.css(T.fg_a(0.14))};margin-left:4px")
         return s
+
+    # -- the first LIVE: three short tips in a strip at the bottom
+
+    def mouse_tip(self) -> str:
+        """What a click on the picture does in the mouse mode chosen now."""
+        now = self.state.conf.get("live_mouse", "sdk")
+        return next((t for k, _, _, t in self.MOUSE if k == now), self.MOUSE[0][3])
+
+    def show_tips(self):
+        """Before the window takes its place, so that it is placed with the strip."""
+        if self.tips is not None or self.state.conf.get("live_tour_done"):
+            return
+        fling_welcome.F = sys.modules[__name__]
+        self.tips = fling_welcome.LiveTips(self)
+        self.hint_row.hide()                      # it says what the first tip does
+        self.layout().addWidget(self.tips)
+
+    def tips_done(self):
+        """Read or skipped: the strip goes, the window's bottom edge stays where it was."""
+        t, self.tips = self.tips, None
+        if t is None:
+            return
+        self.state.conf["live_tour_done"] = True
+        save_conf(self.state.conf)
+        was = self.frameGeometry().bottom()
+        t.hide()
+        self.layout().removeWidget(t)
+        t.deleteLater()
+        self.hint_row.show()
+        self.layout().activate()
+        self.adjustSize()
+        self.move(self.x(), self.y() + was - self.frameGeometry().bottom())
+        QTimer.singleShot(0, self._place)
+        QTimer.singleShot(0, self._focus_picture)
 
     def _show_remote(self):
         if self.remote is None:
@@ -8492,7 +8528,7 @@ class LiveWindow(QWidget):
         if self._full:                            # the largest 16:9 that fits the screen
             scr = (self.screen() or QGuiApplication.primaryScreen()).availableGeometry()
             w = scr.width() - 2 - 16
-            h = scr.height() - 2 - 44 - 40 - 26
+            h = scr.height() - 2 - 44 - 40 - 26 - (self.tips.sizeHint().height() if self.tips else 0)
             w = min(w, int(h * 16 / 9)) // 2 * 2
             return w, w * 9 // 16
         return self.SIZES[self._size()]
@@ -8503,6 +8539,9 @@ class LiveWindow(QWidget):
         for key, b in self.size_btns.items():
             b.setChecked(not self._full and key == self._size())
         self.full_btn.setChecked(self._full)
+        if self.tips is not None:
+            self.tips.fit()
+            QTimer.singleShot(0, lambda: self.tips and self.tips.spot.follow())
 
     def set_size(self, key):
         if key == "F":
@@ -8551,6 +8590,7 @@ class LiveWindow(QWidget):
         """Grow out of the panel: the panel's picture turns into this window's."""
         a, ra = panel.grab(), panel.frameGeometry()
         self._full = False
+        self.show_tips()
         self._apply_size()
         self.layout().activate()
         self.adjustSize()
@@ -8601,6 +8641,8 @@ class LiveWindow(QWidget):
 
     def showEvent(self, e):
         super().showEvent(e)
+        if self.tips is not None:                 # the outline knows its place only now
+            QTimer.singleShot(0, lambda: self.tips and self.tips.show_step())
         if self.container is None and not self.state.screen.running("live") and not self.state.screen.busy:
             QTimer.singleShot(50, self.start)     # after the layout settles: scrcpy is born in place
 
@@ -8839,6 +8881,7 @@ def open_live(state: "State"):
     if w is None:
         w = state._live = LiveWindow(state)
     if not w.isVisible():
+        w.show_tips()
         w.place()
     w.show(); w.raise_(); w.activateWindow()
     P.force_foreground(int(w.winId()))          # a tray app's window would open behind others

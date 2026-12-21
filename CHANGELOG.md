@@ -21,6 +21,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - macOS: remotes for the desktop and Notification Center — three widgets: the remote (the TV's name, what is on, power, pause, volume), a small one (power, volume) and a large one with the arrows, back and home. A press shows at once ("Turning off…"), "On" and "Off" come from the TV itself; a key that didn't go says why. Round keys and a ring of arrows, as in Control Center. A click on the volume bar sets that level, the dot blinks while something plays, a name too long for its place glides to its end and back, the time of what plays goes on by itself with a thin bar, all of it also with the panel closed, and power stays red in the glass style (macOS 15 and later). The app has its icon now, in Finder and in the list of widgets. They work while Flingport runs; closed, a click on the widget opens it. After the update the panel says once how to add them (right-click the desktop → Edit Widgets… → Flingport).
 - macOS, Settings → General: "Volume over HDMI-CEC", as on the PC. Switched on, a box passes − / + on to the TV or receiver behind it, in the panel and in the desktop widgets. Off until chosen; it shows what the box itself says, needs ADB, and is not offered behind a Samsung alone, which ignores it.
 - Android, Settings → Remote: "Say when a key was sent" — a short message once a key has left for the TV. Off at first.
+- LIVE: three short tips the first time the TV's screen opens (Windows, Android) — how to control it on the picture, the keys, and what to do when it lags or the video is black. "Show the tips again" brings them back.
 
 ### Changed
 
@@ -46,6 +47,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
+- Android, Samsung and Panasonic TVs: the pause key only ever sent "play". It now pauses and plays in turn, from the app, the tile and the home-screen remotes.
+- Samsung TVs: "Subtitles" and "Settings" on the remote did nothing on the computer, nor did "Settings" on Android.
 - Windows, Linux: with a receiver or soundbar between the box and a Samsung TV, volume over HDMI-CEC is no longer switched off each time ADB connects.
 - Android, the player card: YouTube started on the TV shows the video's cover again; without one Android coloured the card after Flingport's icon. The buttons beside pause show ±30 s when that is what they do.
 - Windows and Linux, the notice about another video on the TV: it comes only when the video has played for 8 seconds, at most once a minute, and not twice for the same video. Previews in YouTube's list and videos skipped at once stay silent. Windows: it is a small card with the whole cover instead of a square cut to an icon; a click opens the panel, a new card replaces the old one, and nothing shows over a full-screen program.

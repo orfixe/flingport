@@ -937,7 +937,7 @@ public class SettingsActivity extends Activity {
             toMain();
         }));
         c.addView(ui.row(L.t("Показать подсказки снова"), "refresh", null, false, v -> {
-            prefs.edit().putBoolean("tour_again", true).apply();
+            prefs.edit().putBoolean("tour_again", true).remove("live_tour").apply();   // LIVE's own at its next start
             toMain();                                    // the main screen runs the tips when it comes back
         }));
     }

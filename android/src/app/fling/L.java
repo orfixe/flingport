@@ -701,6 +701,11 @@ final class L {
         e("Повторить", "Retry");
         e("Видео с ТВ прервалось.", "The video from the TV stopped.");
         e("Телефон не может показать видео с этого ТВ.", "This phone can't play the video from this TV.");
+        e("Управляйте прямо по картинке", "Control it on the picture");
+        e("Громкость, пауза, клавиатура и мышь. С мышью палец двигает курсор на ТВ.", "Volume, pause, keyboard and mouse. With the mouse on, your finger moves the TV's cursor.");
+        e("Скрывает и возвращает кнопки.", "Hides the keys and brings them back.");
+        e("Если что-то не так", "If something is off");
+        e("Здесь видна задержка. Чёрное видео в YouTube или Netflix — защита от записи, меню при этом видно.", "The delay shows here. Black video in YouTube or Netflix is copy protection; the menus still show.");
         e("Касание — OK, свайп — стрелки, удержание — «Назад»", "Tap for OK, swipe for the arrows, press and hold for Back");
         e("Домой", "Home");
         e("Вверх", "Up");

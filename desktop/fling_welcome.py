@@ -67,6 +67,13 @@ PHRASES = [
     ("Выбрать ТВ", "Choose TV"), ("Позже", "Later"), ("Далее", "Next"), ("Телевизор", "TV"), ("Пульт", "Remote"),
     ("Готово", "Done"), ("Пропустить", "Skip"), ("Пропустить знакомство", "Skip the tour"),
     ("Пройти знакомство снова", "Take the tour again"),
+    ("Управляйте прямо по картинке", "Control it on the picture"),
+    ("Мышь и клавиатура", "Mouse and keyboard"),
+    ("Здесь выбирают, как мышь управляет ТВ и печатает ли клавиатура на ТВ.",
+     "Choose here how the mouse controls the TV and whether the keyboard types on it."),
+    ("Если что-то не так", "If something is off"),
+    ("Тормозит — выберите здесь меньше кадров или пикселей. Чёрное видео YouTube и Netflix — защита от записи.",
+     "Lagging? Pick fewer frames or pixels here. Black YouTube or Netflix video is copy protection."),
 ]
 
 
@@ -741,6 +748,93 @@ class Coach(QWidget):
         p.end()
 
 
+class LiveTips(QWidget):
+    """LIVE's own guide, once (fling.json "live_tour_done"): three short steps in a strip under the keys.
+    Not a card over the picture: that is scrcpy's window, nothing of ours can be drawn on it."""
+
+    def __init__(self, live):
+        super().__init__()
+        self.live, self.i = live, 0
+        self.spot = Spot(live)
+        T = F.T
+        h = QHBoxLayout(self)
+        h.setContentsMargins(14, 6, 8, 10)
+        h.setSpacing(8)
+        text = QVBoxLayout()
+        text.setSpacing(2)
+        self.title = F.label("", 12.5, T.fg, QFont.Weight.DemiBold)
+        self.body = F.label("", 12, T.fg_a(0.78), wrap=True)
+        self.body.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        text.addWidget(self.title)
+        text.addWidget(self.body)
+        h.addLayout(text, 1)
+        self.skip = QPushButton(F.tr("Пропустить"))
+        self.skip.setStyleSheet(f"QPushButton{{border:none;border-radius:{F.BTN_R}px;background:transparent;"
+                                f"color:{_css(T.fg_a(0.7))};padding:0 8px}}"
+                                f"QPushButton:hover{{color:{_css(T.fg)};background:{_css(T.fg_a(0.06))}}}")
+        self.skip.clicked.connect(self.end)
+        keep = self.skip.sizePolicy()
+        keep.setRetainSizeWhenHidden(True)                    # gone on the last step, the text stays where it was
+        self.skip.setSizePolicy(keep)
+        self.next = QPushButton()
+        self.next.setStyleSheet(F.primary_css(F.BTN_R, "padding:0 14px;"))
+        self.next.clicked.connect(self.go_next)
+        for b in (self.skip, self.next):
+            b.setFont(F.font(12))
+            b.setFixedHeight(F.BTN_H)
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setFocusPolicy(Qt.FocusPolicy.NoFocus)          # typing goes on to the TV
+            h.addWidget(b, 0, Qt.AlignmentFlag.AlignBottom)
+        self.fit()
+
+    def steps(self) -> list:
+        w = self.live
+        return [("Управляйте прямо по картинке", w.mouse_tip(), [w.host]),
+                ("Мышь и клавиатура", "Здесь выбирают, как мышь управляет ТВ и печатает ли клавиатура на ТВ.",
+                 [*w.mouse_btns.values(), w.kb_btn]),
+                ("Если что-то не так", "Тормозит — выберите здесь меньше кадров или пикселей. "
+                 "Чёрное видео YouTube и Netflix — защита от записи.", [w.health])]
+
+    def fit(self):
+        """As wide as the picture, and one height for every step: the window doesn't jump."""
+        wide = 90
+        for t in ("Далее", "Готово"):
+            self.next.setText(F.tr(t))
+            wide = max(wide, self.next.sizeHint().width())
+        self.next.setFixedWidth(wide)
+        w = self.live.host.width() + 16
+        self.setFixedWidth(w)
+        free = w - 14 - 8 - 2 * 8 - self.skip.sizeHint().width() - wide
+        tall = 0
+        for _, body, _ in self.steps():
+            self.body.setText(F.typo_ru(F.tr(body)))
+            tall = max(tall, self.body.heightForWidth(free))
+        self.body.setFixedSize(free, tall)
+        self.show_step()
+
+    def show_step(self):
+        steps = self.steps()
+        title, body, at = steps[self.i]
+        self.title.setText(f"{self.i + 1}/{len(steps)} · {F.typo_ru(F.tr(title))}")
+        self.body.setText(F.typo_ru(F.tr(body)))
+        last = self.i == len(steps) - 1
+        self.next.setText(F.tr("Готово" if last else "Далее"))
+        self.skip.setVisible(not last)
+        self.spot.point(at)
+
+    def go_next(self):
+        if self.i + 1 >= len(self.steps()):
+            self.end()
+            return
+        self.i += 1
+        self.show_step()
+
+    def end(self):
+        self.spot.hide()
+        self.spot.deleteLater()
+        self.live.tips_done()
+
+
 def start_tour(app_module, panel, on_done=None) -> Coach:
     """The guide over the panel, now: the panel is shown first."""
     global F
@@ -765,6 +859,7 @@ def replay(app_module, parent=None):
     panel = F.PANEL[0] if F.PANEL else None
     if panel is None:
         return None
+    panel.state.conf.pop("live_tour_done", None)      # LIVE's own tips too, when it is opened next
     if panel._view is not None:
         panel.close_view(animate=False)
     for name in ("_help", "_settings"):

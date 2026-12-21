@@ -44,6 +44,8 @@ import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.ArrayDeque;
+import java.util.List;
+import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
@@ -53,8 +55,8 @@ import java.util.concurrent.Executors;
  *    tap = OK, swipe = arrow in that direction (held after the swipe = auto-repeat),
  *    press and hold = Back.
  *  The mini remote (Back, Home, arrows, volume, play/pause, keyboard, close) opens with the
- *  remote handle in the bottom corner and hides itself 3 s after the last touch. A one-line hint
- *  with this rule shows on the first LIVE start. The phone's volume keys change the TV volume.
+ *  remote handle in the bottom corner. The first LIVE start shows three or four short tips
+ *  (Tour): this rule, the keys, why the picture may be black. The phone's volume keys change the TV volume.
  *
  *  Extras: "host" (String), "port" (int, ADB port of the TV). */
 public final class LiveActivity extends Activity implements SurfaceHolder.Callback {
@@ -257,6 +259,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     private void connect(boolean again) {
         if (BuildConfig.DEBUG && getIntent().getBooleanExtra("demo", false)) {   // debug builds: the keys only, no TV
             status.setVisibility(View.GONE);
+            if (getIntent().getBooleanExtra("tour", false)) { chipRow.setVisibility(View.VISIBLE); updateChip(null); firstTips(); }
             return;
         }
         if (!resumed || !surfaceReady) return;
@@ -384,7 +387,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         updateChip(null);
         h.removeCallbacks(tick);
         h.postDelayed(tick, 1000);
-        firstHint();
+        firstTips();
     }
 
     private void failed(Exception e, boolean auto) {
@@ -561,15 +564,21 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         hideOverlay.run();
     }
 
-    private void firstHint() {
+    /** The first LIVE start: short tips over the real screen. Again after "Show the tips again". */
+    private void firstTips() {
         SharedPreferences p = getSharedPreferences("fling", Context.MODE_PRIVATE);
-        if (p.getBoolean("live_hint", false)) return;
-        p.edit().putBoolean("live_hint", true).apply();
-        hint.setVisibility(View.VISIBLE);
-        hint.setAlpha(1f);
-        showOverlay();
-        h.postDelayed(() -> Motion.of(hint).alpha(0f).ms(400)
-                .end(() -> hint.setVisibility(View.GONE)).start(), 5000);
+        if (p.getBoolean("live_tour", false)) return;
+        p.edit().putBoolean("live_tour", true).apply();
+        if (!portrait) showOverlay();
+        List<Tour.Step> steps = new ArrayList<>();
+        steps.add(new Tour.Step(frame, L.t("Управляйте прямо по картинке"),
+                L.t("Касание — OK, свайп — стрелки, удержание — «Назад»")));
+        steps.add(new Tour.Step(bottomKeys, L.t("Кнопки"),
+                L.t("Громкость, пауза, клавиатура и мышь. С мышью палец двигает курсор на ТВ.")));
+        steps.add(new Tour.Step(handle, L.t("Пульт"), L.t("Скрывает и возвращает кнопки.")));   // sideways only
+        steps.add(new Tour.Step(chipRow, L.t("Если что-то не так"),
+                L.t("Здесь видна задержка. Чёрное видео в YouTube или Netflix — защита от записи, меню при этом видно.")));
+        root.post(() -> { if (!isFinishing()) Tour.start(this, ui, null, steps, null); });   // after the keys have their places
     }
 
     /** The first time the mouse goes on: how it works and where its settings are. */
@@ -996,8 +1005,8 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         lpH.bottomMargin = ui.dp(14);
         root.addView(handle, lpH);
 
-        // first-start hint
-        hint = pill(L.t("Касание — OK, свайп — стрелки, удержание — «Назад»"));
+        // a line for a moment: how the mouse works
+        hint = pill("");
         hint.setVisibility(View.GONE);
         FrameLayout.LayoutParams lpHint = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
         lpHint.topMargin = ui.dp(52);

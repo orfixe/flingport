@@ -55,6 +55,7 @@ final class Tour {
         accelerate = AnimationUtils.loadInterpolator(a, android.R.interpolator.fast_out_linear_in);
     }
 
+    /** `scroll`: what the steps may be scrolled in; null: everything is on the screen already (LIVE). */
     static void start(Activity a, Ui ui, ScrollView scroll, List<Step> steps, Runnable fullGuide) {
         Tour t = new Tour(a, ui, scroll, steps, fullGuide);
         if (!t.steps.isEmpty()) t.open();
@@ -100,6 +101,9 @@ final class Tour {
         overlay.setAlpha(0f);
         Motion.of(overlay).alpha(1f).ms(220).ease(decelerate).start();
         overlay.post(this::advance);                       // after the overlay has its size
+        overlay.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {   // turned (LIVE isn't restarted)
+            if (index >= 0 && or > ol && (r - l != or - ol || b - t != ob - ot)) v.post(this::turned);
+        });
     }
 
     /** Status bar / navigation bar heights, so the card never hides under them. */
@@ -122,8 +126,18 @@ final class Tour {
         return b;
     }
 
+    /** The screen was turned: the same step in its new place, or the next one if its part is gone. */
+    private void turned() {
+        if (overlay == null) return;
+        Motion.cancel(bubble);
+        busy = false;
+        if (steps.get(index).target.isShown()) reveal();
+        else advance();
+    }
+
     private void advance() {
         if (busy) return;
+        while (index + 1 < steps.size() && !steps.get(index + 1).target.isShown()) steps.remove(index + 1);
         if (index + 1 >= steps.size()) { close(); return; }
         busy = true;
         index++;
@@ -137,6 +151,7 @@ final class Tour {
     /** Bring the target into view (smoothly), then continue. */
     private void scrollTo(View target, Runnable then) {
         if (overlay == null) return;                     // closed while the step was changing
+        if (scroll == null) { then.run(); return; }
         int[] t = new int[2], s = new int[2];
         target.getLocationInWindow(t);
         scroll.getLocationInWindow(s);
