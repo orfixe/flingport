@@ -13,6 +13,7 @@ struct PanelHeader: View {
     @ObservedObject private var screen: TVScreen = Live.screen
     @ObservedObject private var column = WidgetColumn.shared
     @ObservedObject private var adb = ADBGlue.shared
+    @AppStorage(MiniPanel.defaultsKey) private var mini = false      // port: MiniPanelView.swift
 
     var body: some View {
         HStack(spacing: 6) {
@@ -50,6 +51,7 @@ struct PanelHeader: View {
                 .tourSpot(.side)
             icon("gearshape", "Settings…") { PortServices.shared.openSettings() }
                 .tourSpot(.settings)
+            icon("arrow.down.right.and.arrow.up.left", "Mini view") { mini = true }
         }
         .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 4)
     }

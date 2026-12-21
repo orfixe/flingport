@@ -47,6 +47,18 @@ enum ShotHarness {
         // FLING_SHOT_LAYOUT=compact|big|dpad|media: that preset of Settings → Panel (checking its look)
         if let preset = ProcessInfo.processInfo.environment["FLING_SHOT_LAYOUT"] { PanelLayoutStore.shared.layout = .preset(preset) }
 
+        // FLING_SHOT_MINI=idle|playing: the mini view (MiniPanelView)
+        if let mini = ProcessInfo.processInfo.environment["FLING_SHOT_MINI"] {
+            UserDefaults.standard.set(true, forKey: MiniPanel.defaultsKey)
+            if mini == "playing" {
+                state.apply(tab: TabRef(url: "https://www.youtube.com/watch?v=demo", title: "Big Buck Bunny", browser: .chrome),
+                            status: CastStatus(title: ru ? "Большой кролик Бак — короткометражный фильм" : "Big Buck Bunny, a short film about a rabbit",
+                                               elapsed: 116, duration: 596, volume: 40, muted: false, state: .playing))
+            } else {
+                state.apply(tab: TabRef(url: "https://www.youtube.com/watch?v=demo", title: ru ? "Большой кролик Бак — YouTube" : "Big Buck Bunny - YouTube", browser: .chrome),
+                            status: CastStatus(title: nil, elapsed: nil, duration: nil, volume: 40, muted: false))
+            }
+        }
         // FLING_SHOT_PANEL=<name>: only the panel, as <name>.png (the README's hero.gif, one per theme)
         if let only = ProcessInfo.processInfo.environment["FLING_SHOT_PANEL"], !only.isEmpty {
             save(PanelView(state: state, probesPermissions: false).fixedSize(), only, folder)
