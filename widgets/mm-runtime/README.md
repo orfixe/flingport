@@ -1,7 +1,7 @@
 # The runtime for MagicMirror² modules
 
 Plain JavaScript, no build step, the same files on every platform. One page shows one module, loaded without changes.
-The code in `runtime/` is partly MagicMirror²'s own (2.38.0, MIT). Flingport is not connected with the MagicMirror² project.
+The code in `runtime/` is partly MagicMirror²'s own (2.38.0, MIT). FlingPort is not connected with the MagicMirror² project.
 
 **Copy into the app:** `index.html`, `runtime/`, `vendor/`, `licenses/` (about 1.2 MB, 0.5 MB packed). `mock/` is for development only.
 
@@ -64,7 +64,7 @@ A change of language, config or approved hosts: reload the page.
   A module that writes its text in a fixed white gets a dark card in the light theme too.
 - A module wider than the card is scaled down, to half size at most. One taller than the card scrolls.
 - With motion off, fades are skipped and CSS animations and transitions end at once. A module's own JavaScript animation cannot be
-  stopped from outside; one written for Flingport looks at `flingport.state()`.
+  stopped from outside; one written for FlingPort looks at `flingport.state()`.
 - Left out: `custom.css`, animate.css effects, Roboto, the other modules a module may want to talk to.
 
 ## Trying a module in a browser

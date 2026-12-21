@@ -2,15 +2,15 @@
 
 [Русский](README.ru.md)
 
-A Flingport widget is a [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) module, loaded without changes and shown as
+A FlingPort widget is a [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) module, loaded without changes and shown as
 a card on the panel. Modules that run entirely in the browser can work; about a quarter of the official list is like that, and
-not all of those do ([what works](#what-works)). Flingport is not connected with the MagicMirror² project.
+not all of those do ([what works](#what-works)). FlingPort is not connected with the MagicMirror² project.
 
 ## Install one
 
 1. Get the module as a zip or a folder: on GitHub, **Code → Download ZIP**. For an example from this folder:
    `python widgets/pack.py OUT_FOLDER`, or add its folder from `widgets/examples/`.
-2. In Flingport: **Settings → Widgets**, add the zip or the folder.
+2. In FlingPort: **Settings → Widgets**, add the zip or the folder.
 3. Look at what it asks for. Tick only the sites it needs; with none ticked it has no internet access.
 4. Edit its settings. They are the `config: {…}` part of the module's own README, written as JSON: names in double quotes, no
    comments, no comma after the last item.
@@ -27,10 +27,10 @@ All are in `examples/`, unmodified, with their licence and a `SOURCE.md` (reposi
 | `weather` (MagicMirror² 2.33.0) | the weather now, or a forecast with `"type": "forecast"` | MIT | see below |
 | [MMM-WiFiPassword](https://github.com/TeraTech/MMM-WiFiPassword) | a QR code for guests to join the Wi-Fi. The labels "Network" and "Password" are English only | MIT | nothing |
 
-**What's on** (`MMM-FlingportAbout`, Flingport's own) sends the title of what plays on the TV to `en.wikipedia.org` or
+**What's on** (`MMM-FlingportAbout`, FlingPort's own) sends the title of what plays on the TV to `en.wikipedia.org` or
 `ru.wikipedia.org`, only when you press its button. `{"auto": true}` looks up every title by itself.
 
-**Favourites for the TV** (`MMM-FlingportFavorites`, Flingport's own) has up to 12 tiles in its settings. `color` may be left out;
+**Favourites for the TV** (`MMM-FlingportFavorites`, FlingPort's own) has up to 12 tiles in its settings. `color` may be left out;
 a YouTube video shows its picture from `i.ytimg.com`:
 
     {"items": [{"name": "YouTube", "url": "https://www.youtube.com/", "color": "#c4302b"},
@@ -130,7 +130,7 @@ and a `package.json` that says what it needs. The user approves it when adding t
 The name in `Module.register` is the module's name and the name of its main file: letters, digits, `.`, `_`, `-`, up to 64.
 MagicMirror²'s [module documentation](https://docs.magicmirror.builders/development/introduction.html) covers the rest.
 
-What Flingport keeps for each module, outside its folder:
+What FlingPort keeps for each module, outside its folder:
 
 | Field | Meaning |
 |---|---|
@@ -143,7 +143,7 @@ What Flingport keeps for each module, outside its folder:
 
 ### `window.flingport`
 
-It exists only in Flingport, so check `if (window.flingport)`. Every call but `on` returns a Promise, which fails without the permission.
+It exists only in FlingPort, so check `if (window.flingport)`. Every call but `on` returns a Promise, which fails without the permission.
 
 | Call | Permission | |
 |---|---|---|
@@ -155,7 +155,7 @@ It exists only in Flingport, so check `if (window.flingport)`. Every call but `o
 | `flingport.store.get(key)`, `.set(key, value)` | none | the module's own storage, 64 KiB in all |
 | `flingport.climate.get()` | `climate` | `{configured, sources: [{id, name, current, target, low, high, min, max, step, unit, humidity, mode, modes, canSet, readAt, error}]}` |
 | `flingport.climate.set(id, {target})`, or `{low, high}`, or `{mode}` | `climate.set` | the new source |
-| `flingport.climate.setup()` | `climate` | opens Flingport's climate settings |
+| `flingport.climate.setup()` | `climate` | opens FlingPort's climate settings |
 | `flingport.on("climate", fn)` | `climate` | `fn` gets the same as `climate.get()` |
 
 Take colours from `--color-text`, `--color-text-dimmed`, `--color-text-bright`, `--color-background` and `--color-accent`, so that

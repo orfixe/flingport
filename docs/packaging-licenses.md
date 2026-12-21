@@ -1,6 +1,6 @@
 # Packaging licences
 
-What each Flingport build carries, under which licence, and what that means for every way the
+What each FlingPort build carries, under which licence, and what that means for every way the
 builds are (or could be) distributed. Checked on 2026-12-20 against the tree at `a44d6d9`, the
 installed 0.13.1 Windows build and the PyPI metadata of the exact versions the Windows build
 resolves. This is an engineering review, not legal advice.
@@ -37,14 +37,14 @@ publish each package is [packages.md](packages.md).
    carries Google's adb.exe) rely on. It is an argument, not a grant: Google ships these particular
    binaries under the SDK licence, and `AdbWinUsbApi.dll` / `AdbWinApi.dll` (the USB driver API) are not
    obviously AOSP-built. **The safe choice is not to bundle them.** This branch adds
-   `windows\build.ps1 -NoPlatformTools`: the build leaves the folder out, and Flingport already
+   `windows\build.ps1 -NoPlatformTools`: the build leaves the folder out, and FlingPort already
    downloads the official zip from dl.google.com for the user (Connection / Tools, SHA-1 checked
    against Google's repository index) the first time ADB is needed — the user then gets it from Google
    under Google's terms. The default build is unchanged until the maintainer decides; the decision
    carries over to winget, which installs the same setup.
    The zip also holds GPL-2.0 programs (`mke2fs.exe` from e2fsprogs, `make_f2fs*.exe` from
    f2fs-tools, per its `NOTICE.txt`): shipping them would oblige the release to offer their source
-   (GPLv2 §3). Flingport only runs adb, so `build.ps1` now keeps just `adb.exe`, `AdbWinApi.dll`,
+   (GPLv2 §3). FlingPort only runs adb, so `build.ps1` now keeps just `adb.exe`, `AdbWinApi.dll`,
    `AdbWinUsbApi.dll`, `NOTICE.txt` and `source.properties` — that removes the GPL obligation, not
    the SDK-licence question.
    scrcpy's own copy of adb is already left out of the setup. The Linux `.run`, the Mac app and the
@@ -58,7 +58,7 @@ publish each package is [packages.md](packages.md).
    requests; Apache §4(a) requires a copy of the licence) or Python itself. **Fixed:**
    `tools/collect_licenses.py` (run by `build.ps1`) copies every package's own licence files and
    Python's `LICENSE.txt` into `licenses\` with an `INDEX.txt`; `fling.iss` treats `licenses` as one of
-   Flingport's own folders, so an update replaces it whole (fling-guard would count a stale file as
+   FlingPort's own folders, so an update replaces it whole (fling-guard would count a stale file as
    tampering). Checked against a venv of the exact versions: 40 packages, none without a licence file.
 
 3. **The Android APK carried no licence texts** for AndroidX / Material (Apache-2.0), the bundled
@@ -125,7 +125,7 @@ publish each package is [packages.md](packages.md).
 Only `desktop/*.py`, `desktop/mm/` (with its licence texts), `linux/*`, `tv-icons.dex`, `tv-agent.apk`
 (built from `android/tvtool`, `android/tvagent`, MIT), `tv_adb_howto.webp` (from `android/res/raw`) and the four notice files. `install.sh` installs
 PyQt6, lz4, adb, scrcpy from the user's own distribution or PyPI / the publishers, on the user's
-machine — Flingport does not redistribute them. Fine for any channel that ships this file.
+machine — FlingPort does not redistribute them. Fine for any channel that ships this file.
 
 ### Docker image (`linux/Dockerfile`, ghcr.io/orfixe/flingport)
 
@@ -159,7 +159,7 @@ licences (packages.md → F-Droid).
 ## 3. Trademarks and names
 
 "Chromecast", "Google TV", "Android", "YouTube", "Samsung", "LG", "Roku", "Philips", "Panasonic" are
-used only to say what Flingport works with (nominative use); store listings must not use their logos
+used only to say what FlingPort works with (nominative use); store listings must not use their logos
 or suggest endorsement. The Android robot attribution (CC BY 3.0) is in CREDITS.md. "Fling" and the
 Fling logo are the original authors'; the port uses them with their permission (CREDITS.md) — keep
 that credit in every store listing (the drafts in this branch do).

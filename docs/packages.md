@@ -1,6 +1,6 @@
 # Packages
 
-Where Flingport can be installed from besides GitHub Releases, what is prepared in this repository
+Where FlingPort can be installed from besides GitHub Releases, what is prepared in this repository
 for each, and what a maintainer does to publish it. Nothing here is submitted automatically: every
 store or package index is a deliberate, manual step. The licence side of each format is in
 [packaging-licenses.md](packaging-licenses.md).
@@ -32,7 +32,7 @@ The templates hold `${VERSION}`, `${VERSION_CODE}` and `${SHA256:<release file>}
 # after windows/release.ps1 (it runs this itself at the end, from dist/release/SHA256SUMS.txt)
 python tools/package_manifests.py
 # for a release already on GitHub: downloads SHA256SUMS.txt and checks its signature with
-# fling-guard (built here, on PATH or the installed Flingport) or minisign
+# fling-guard (built here, on PATH or the installed FlingPort) or minisign
 python tools/package_manifests.py --tag v0.13.1
 ```
 
@@ -49,7 +49,7 @@ point at a file the release key did not sign.
 
 Prepared: `windows/winget/` — version, installer and en-US / ru-RU locale manifests (schema 1.10).
 The installer manifest says what the setup is: Inno Setup, per-user (`Scope: user`, no UAC), product
-code `{6F1C2B9E-…}_is1` from `fling.iss`, the `fling` command and the `.apk` menu. Flingport keeps
+code `{6F1C2B9E-…}_is1` from `fling.iss`, the `fling` command and the `.apk` menu. FlingPort keeps
 updating itself after a winget install (it runs the same setup over the same uninstall entry), and
 winget sees the new version there.
 
@@ -81,7 +81,7 @@ as after a normal install. `brew uninstall` quits and removes the app; `brew uni
 removes settings, caches and logs (the Keychain items only `macos/uninstall.sh` removes).
 
 Not for the main `homebrew/cask` repository: Homebrew requires casks there to pass Gatekeeper, and
-Flingport is signed ad hoc, not with a Developer ID and notarized. That needs an Apple Developer
+FlingPort is signed ad hoc, not with a Developer ID and notarized. That needs an Apple Developer
 Program membership; until then, a tap.
 
 To publish:
@@ -96,7 +96,7 @@ Users then install with `brew install --cask orfixe/tap/flingport`.
 ## IzzyOnDroid (Android)
 
 [IzzyOnDroid](https://apt.izzysoft.de/fdroid/) is an F-Droid repository that ships the developer's own
-APK from GitHub Releases, signed with the project's key. It fits Flingport as it is: free licences, no
+APK from GitHub Releases, signed with the project's key. It fits FlingPort as it is: free licences, no
 proprietary libraries or trackers, the APK attached to every release. The GitHub APK's self-update
 stays (IzzyOnDroid allows it and may tag it); the guard's signer pin keeps working because the APK is
 the same.
@@ -140,7 +140,7 @@ solved, IzzyOnDroid is the simpler Android store.
 
 The app no longer assumes `linux/install.sh`'s `~/.local` layout. Every launcher exports
 `FLING_LAUNCHER` — its own path: `~/.local/bin/fling`, `/usr/bin/flingport`, or the `.AppImage` file
-(`$APPIMAGE`) — and Flingport runs that command to restart itself and writes it into its login entry
+(`$APPIMAGE`) — and FlingPort runs that command to restart itself and writes it into its login entry
 (`~/.config/autostart/fling.desktop`). Without the variable it falls back to `~/.local/bin/fling` for
 install.sh's copy and to `python fling_app.py` otherwise; a login entry whose program is gone (the
 AppImage moved, the package removed and installed as an AppImage) is rewritten at the next start.
@@ -163,7 +163,7 @@ What comes from where:
 | AUR | Arch's `python` | Arch packages | venv in `/opt/flingport/venv` | optdepends |
 
 catt, androidtvremote2 and pyytlounge are not in Debian or Fedora, hence the venv. adb and scrcpy are
-never bundled: the system's are used, or Flingport downloads the official builds as it does today.
+never bundled: the system's are used, or FlingPort downloads the official builds as it does today.
 
 ### .deb
 
@@ -208,7 +208,7 @@ libraries Qt loads (libEGL, libGL, libxkbcommon, libxcb-cursor0, fontconfig) and
 gi for KDE notifications and the Bluetooth remote. Test on a clean VM of another distribution
 (Fedora, openSUSE), then attach the `.AppImage` and `.zsync` to the release (and `SHA256SUMS.txt`).
 The update information points at `gh-releases-zsync|orfixe|flingport|latest|…`, so AppImageUpdate /
-Gear Lever can update it. Flingport's own update check keeps only announcing new versions on Linux.
+Gear Lever can update it. FlingPort's own update check keeps only announcing new versions on Linux.
 
 ### AUR
 
@@ -233,7 +233,7 @@ recipes above has been built for real yet.
 The extension zips of every release are store-ready (Manifest V3; Firefox 128+ with its gecko id).
 - **Chrome Web Store** — a developer account (one-time fee), upload `flingport-chrome-<v>.zip`, fill
   the privacy form: the permissions are `tabs`, `activeTab`, `scripting`, `storage`, `contextMenus`,
-  `alarms`, the host `http://127.0.0.1/*` (the Flingport app on the same computer) and optional
+  `alarms`, the host `http://127.0.0.1/*` (the FlingPort app on the same computer) and optional
   YouTube hosts; no data leaves the computer.
 - **Microsoft Edge Add-ons** — the same zip, through Partner Center (free).
 - **Firefox AMO** — upload `flingport-firefox-<v>.zip`. `extension/build.py` strips comments, which AMO
@@ -245,9 +245,9 @@ The extension zips of every release are store-ready (Manifest V3; Firefox 128+ w
 
 | Format | Why not (now) |
 |---|---|
-| **Scoop** | Scoop unpacks installers instead of running them. Flingport's setup does real work (Start menu, Send to, the `.apk` menu, PATH, autostart, moving the old version aside for the guard), and the app updates itself by running the setup, which would install a second copy outside Scoop's folder. Legally fine; winget covers the same users without these problems. |
+| **Scoop** | Scoop unpacks installers instead of running them. FlingPort's setup does real work (Start menu, Send to, the `.apk` menu, PATH, autostart, moving the old version aside for the guard), and the app updates itself by running the setup, which would install a second copy outside Scoop's folder. Legally fine; winget covers the same users without these problems. |
 | **Chocolatey** | Legally fine, but it duplicates winget, every version goes through human moderation, and Chocolatey runs elevated while the setup is per-user (it would install into the admin's profile when that is another account). Worth it only if users ask. |
-| **Microsoft Store** | Needs an Authenticode-signed installer (EXE/MSI submission) or an MSIX package; Flingport has no code-signing certificate. |
+| **Microsoft Store** | Needs an Authenticode-signed installer (EXE/MSI submission) or an MSIX package; FlingPort has no code-signing certificate. |
 | **homebrew/cask** (main repo), **Mac App Store** | Homebrew's main repository and Apple require a Developer ID signature and notarization; the App Store also requires the sandbox, which rules out running adb, scrcpy and catt. |
 | **Linux: Flatpak, Snap, .rpm** | No licence problem — everything involved is free software. Flatpak needs host networking for mDNS, D-Bus access to BlueZ, read access to the Firefox profile and KDE's shortcut settings, and every Python dependency as a module source, which Flathub reviews closely; Snap has similar confinement questions; .rpm would follow the .deb recipe. The .deb, AppImage and AUR recipes are above. |
-| **Any channel that would ship Google's platform-tools elsewhere** | See packaging-licenses.md, problem 1: Flingport downloads them from Google for the user instead. |
+| **Any channel that would ship Google's platform-tools elsewhere** | See packaging-licenses.md, problem 1: FlingPort downloads them from Google for the user instead. |

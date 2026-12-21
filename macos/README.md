@@ -1,6 +1,6 @@
 # Private macOS build (keyboard icon)
 
-Port build of Flingport for macOS with the keyboard-icon `RemoteView` change, and the
+Port build of FlingPort for macOS with the keyboard-icon `RemoteView` change, and the
 Mac keyboard as the TV remote while the panel is open (`KeyRemote.swift`).
 Fling is by Damion Rashford and Tatiana, see [CREDITS.md](../CREDITS.md).
 This build is not affiliated with them.
@@ -14,25 +14,25 @@ avoids this by installing via `curl` / Terminal — we do the same.
 ## Install on a Mac without Terminal / Установка без Терминала
 
 `Flingport-<version>-mac.zip` from the release, the one Mac file: "Flingport Installer.app"
-with Flingport inside. It installs it only if it matches the release's signed `SHA256SUMS.txt`
-(the same `install.sh` as below; only that small list is downloaded) and starts Flingport.
-Run it again to update or to remove Flingport: an installer older than the Flingport you have
+with FlingPort inside. It installs it only if it matches the release's signed `SHA256SUMS.txt`
+(the same `install.sh` as below; only that small list is downloaded) and starts FlingPort.
+Run it again to update or to remove FlingPort: an installer older than the FlingPort you have
 downloads the latest release.
 
 There is no Apple Developer ID, so macOS asks once before the installer runs:
 
 1. Download `Flingport-<version>-mac.zip` (Safari unpacks it; in Chrome / Firefox open the zip).
-2. Open "Flingport Installer" → "Not opened" → **Done**.
-3. System Settings → Privacy & Security → at the bottom: "Flingport Installer" was blocked →
+2. Open "FlingPort Installer" → "Not opened" → **Done**.
+3. System Settings → Privacy & Security → at the bottom: "FlingPort Installer" was blocked →
    **Open Anyway** → **Open Anyway** → Touch ID or password.
-4. **Install**. Flingport appears in the menu bar.
+4. **Install**. FlingPort appears in the menu bar.
 
 Remove: open the installer again → **Uninstall…** → **Uninstall**. Removed: the app,
 `~/Library/Application Support/Fling Port` and `…/Fling` (settings, TV keys), logs, caches,
-Flingport's Keychain items. Kept: `~/Pictures/Fling`, `~/.android/adbkey`, catt and uv.
+FlingPort's Keychain items. Kept: `~/Pictures/Fling`, `~/.android/adbkey`, catt and uv.
 By hand: `bash macos/uninstall.sh`.
 
-RU: `Flingport-<версия>-mac.zip` из релиза, один файл, Flingport внутри. Без Developer ID macOS один раз спрашивает:
+RU: `Flingport-<версия>-mac.zip` из релиза, один файл, FlingPort внутри. Без Developer ID macOS один раз спрашивает:
 открыть установщик → «Готово»; Системные настройки → Конфиденциальность и безопасность →
 внизу «Все равно открыть» → «Все равно открыть» → Touch ID или пароль; затем **Установить**.
 Удаление: снова открыть установщик → **Удалить…** → **Удалить**.
@@ -57,13 +57,13 @@ Or from a clone:
 
 Installs to `~/Applications/Flingport.app` (until 0.8.9 `Fling Port.app`: renamed in place), re-signs locally, strips quarantine.
 Nothing is installed unless the files match the release's signed `SHA256SUMS.txt`
-(checked with `minisign` or an already installed, verified Flingport).
+(checked with `minisign` or an already installed, verified FlingPort).
 `FLING_PORT_UNVERIFIED=1` installs your own build without the check (the guard then only
 reports); `FLING_PORT_FROM_DIR=<folder>` takes the release files from a folder.
 
 ## Guard
 
-`Sources/FlingKit/Guard/` — self check at start, a check of every program Flingport starts,
+`Sources/FlingKit/Guard/` — self check at start, a check of every program FlingPort starts,
 CPU watchdog, `~/Library/Logs/Fling Port/guard.log`. See
 [SECURITY.md → macOS](../SECURITY.md#what-protects-you-after-the-install-macos).
 Code that starts programs uses `GuardedProcess.run` / `GuardedProcess.launch` (or
@@ -88,7 +88,7 @@ Fling.app/Contents/MacOS/Fling --verify-release SHA256SUMS.txt Fling Info.plist
   manifest to install. Safari: `extension/safari/build-safari.sh` needs full Xcode
   (`safari-web-extension-converter`), which the Command Line Tools don't have.
 - **⌃⌥⌘C** casts the current tab from anywhere (Carbon hot key, no Accessibility permission);
-  upstream's ⌘⇧C works in Flingport's own windows, and in other apps once allowed
+  upstream's ⌘⇧C works in FlingPort's own windows, and in other apps once allowed
   (*Settings → Casting → Allow ⌘⇧C in other apps…*);
 - files / folders / m3u / pls as a **queue**, **photo slideshows**, subtitles, resume
   (`MediaFiles.swift`, `MediaQueue.swift` — one lasting `catt cast` per item);
@@ -103,7 +103,7 @@ Fling.app/Contents/MacOS/Fling --verify-release SHA256SUMS.txt Fling Info.plist
 - **Optimise TV…** in the ADB block: `pm disable-user` only, Safe / Caution / Expert, Restore all
   (`TVTweaks.swift`, lists in `android/assets/tv-cleanup.json`);
 - **desktop remotes** (`DesktopWidget/`, WidgetKit; built by `build-widget.sh`, which needs full Xcode: without it
-  the app is built without them): right click on the desktop → Edit Widgets → Flingport. The widget is a sandboxed
+  the app is built without them): right click on the desktop → Edit Widgets → FlingPort. The widget is a sandboxed
   extension with no keys of its own; it asks the app (`FlingKit/DeskRemote.swift`, `Fling/DeskRemotes.swift`) on
   127.0.0.1, a port of 47631–47640 that is open only while a widget is placed. The app answers only its own widget:
   it looks up which process holds the other end of the connection and compares its running code with the widget

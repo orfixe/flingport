@@ -1,6 +1,6 @@
-# Flingport browser extension — source for review
+# FlingPort browser extension — source for review
 
-This is the source of the Flingport extension as submitted to addons.mozilla.org. The submitted
+This is the source of the FlingPort extension as submitted to addons.mozilla.org. The submitted
 files are the same code with its comments removed by `tools/strip_comments.py`; nothing is
 minified, bundled or transpiled, and there are no third-party libraries.
 
@@ -31,7 +31,7 @@ sha256sum extension/dist/fling-firefox-*.zip      # macOS: shasum -a 256 …
 
 ## What the extension does
 
-It talks only to the Flingport desktop app on the same computer (`http://127.0.0.1:47613`, or the
+It talks only to the FlingPort desktop app on the same computer (`http://127.0.0.1:47613`, or the
 next free port up to 47622) and asks it to play the current tab on a TV (Chromecast / Google TV).
 It sends no data anywhere else. See `extension/store/privacy.md` in the repository:
 https://github.com/orfixe/flingport/tree/main/extension/store
