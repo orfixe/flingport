@@ -84,6 +84,8 @@ public extension AppState {
         // list is all this search still says.
         if let old, let new = next.selected, old.ip != new.ip, !old.isTailnet {
             await atv?.movePairing(from: old.ip, to: new.ip)
+            // its ADB port too: the TV trusts this Mac's key at any address, so ADB comes back by itself
+            if let port = adbPorts.port(for: old.ip), adbPorts.port(for: new.ip) == nil { adbPorts.setPort(port, for: new.ip) }
         } else if let old, next.selected == nil {
             await atv?.doubtPairing(host: old.ip)               // the TV there now may be another
         }

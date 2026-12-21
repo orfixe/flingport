@@ -145,8 +145,12 @@ final class MediaTVDriver {
             let answers = await Task.detached { NetTVNet.ssdp(targets: [DLNAProto.rendererST], timeout: 1.2, only: ip) }.value
             return DLNAProto.locations(answers.map(\.text))
         }, describe: { url in
-            guard let x = try? await NetTVNet.text("GET", url, timeout: 2.5) else { return nil }
-            return DLNAProto.describe(x, url: url).flatMap { DLNAProto.ownedBy($0, ip: ip) }
+            guard let x = try? await NetTVNet.text("GET", url, timeout: 2.5),
+                  var r = DLNAProto.describe(x, url: url).flatMap({ DLNAProto.ownedBy($0, ip: ip) }) else { return nil }
+            // its volume's own scale, when it isn't 0–100
+            if let d = r.rcDescription, let scpd = try? await NetTVNet.text("GET", d, timeout: 2),
+               let top = DLNAProto.volumeMax(scpd: scpd), top != 100 { r.volumeMax = top }
+            return r
         })
     }
 
@@ -310,8 +314,8 @@ final class MediaTVDriver {
                     try await soap(r.rc, DLNAProto.setMute(r, !m))
                 } else {
                     // an answer without a level: nothing is sent (0 ± 2 would silence the TV)
-                    guard let now = NetTVProto.volumeOf(try await soap(r.rc, DLNAProto.getVolume(r))) else { return MediaTVText.noVolume }
-                    try await soap(r.rc, DLNAProto.setVolume(r, now + (code == ATVKeyCode.volumeUp ? 2 : -2)))
+                    guard let now = DLNAProto.rawVolume(try await soap(r.rc, DLNAProto.getVolume(r)), r) else { return MediaTVText.noVolume }
+                    try await soap(r.rc, DLNAProto.setVolume(r, raw: DLNAProto.stepped(raw: now, up: code == ATVKeyCode.volumeUp, r)))
                 }
                 return nil
             }
@@ -405,7 +409,7 @@ final class MediaTVDriver {
             return TVVolume(level: v.level, max: 100, muted: v.muted)
         case .dlna:
             guard let r = renderer(tv.ip), !r.rc.isEmpty,
-                  let x = try? await soap(r.rc, DLNAProto.getVolume(r)), let v = NetTVProto.volumeOf(x) else { return nil }
+                  let x = try? await soap(r.rc, DLNAProto.getVolume(r)), let v = DLNAProto.percent(x, r) else { return nil }
             let m = (try? await soap(r.rc, DLNAProto.getMute(r))).map(DLNAProto.muted) ?? false
             return TVVolume(level: v, max: 100, muted: m)
         default:

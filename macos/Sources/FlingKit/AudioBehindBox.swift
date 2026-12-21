@@ -298,7 +298,7 @@ public final class BehindBoxVolume {
         switch c.way {
         case .samsung, .viera, .upnp:
             guard let r = await rc(c) else { break }
-            if let x = try? await soap(r.rc, DLNAProto.getVolume(r)), let v = NetTVProto.volumeOf(x) {
+            if let x = try? await soap(r.rc, DLNAProto.getVolume(r)), let v = DLNAProto.percent(x, r) {
                 let m = (try? await soap(r.rc, DLNAProto.getMute(r))).map(DLNAProto.muted) ?? false
                 got = TVVolume(level: v, max: 100, muted: m)
                 real[c.host] = v
@@ -391,7 +391,7 @@ public final class BehindBoxVolume {
         var now: Int
         if let r = real[c.host] { now = r } else {
             guard let r = await rc(c), let x = try? await soap(r.rc, DLNAProto.getVolume(r)),
-                  let v = NetTVProto.volumeOf(x) else { throw URLError(.cannotConnectToHost) }
+                  let v = DLNAProto.percent(x, r) else { throw URLError(.cannotConnectToHost) }
             now = v
         }
         for _ in 0..<100 {
@@ -441,7 +441,7 @@ public final class BehindBoxVolume {
                 return
             }
             var now = levels[c.host]?.level
-            if now == nil, let x = try? await soap(r.rc, DLNAProto.getVolume(r)) { now = NetTVProto.volumeOf(x) }
+            if now == nil, let x = try? await soap(r.rc, DLNAProto.getVolume(r)) { now = DLNAProto.percent(x, r) }
             guard let now else { return }
             set(c, VolumeStep.next(level: now, max: 100, up: up))
         }
