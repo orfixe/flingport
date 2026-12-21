@@ -74,10 +74,7 @@ public class SettingsActivity extends Activity {
         FrameLayout center = new FrameLayout(this);
         center.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
         scroll.addView(center);
-        root.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) -> {   // tablets: a centred column, like the main screen
-            int max = ui.dp(480);
-            if (r - l > max && v.getLayoutParams().width != max) { v.getLayoutParams().width = max; v.requestLayout(); }
-        });
+        ui.column(root, 480);
         setContentView(scroll);
         scroll.setOnApplyWindowInsetsListener((v, ins) -> {
             if (Build.VERSION.SDK_INT >= 30) {
@@ -140,7 +137,7 @@ public class SettingsActivity extends Activity {
     /** The look the list of categories was built in: a page under it may change it. */
     private String lookSeen;
 
-    private String lookNow() { return Ui.theme(this) + "|" + Ui.amoled(this) + "|" + Ui.accentId(this) + "|" + L.lang(this); }
+    private String lookNow() { return Ui.theme(this) + "|" + Ui.amoled(this) + "|" + Ui.accentId(this) + "|" + L.lang(this) + L.english(); }
 
     /** "First steps", "Show the tips again": they show on the main screen, so back to it past the list. */
     private void toMain() {
@@ -664,7 +661,7 @@ public class SettingsActivity extends Activity {
             toMain();
         }));
         c.addView(ui.row(L.t("Показать подсказки снова"), "refresh", null, false, v -> {
-            prefs.edit().putBoolean("help_seen", false).apply();
+            prefs.edit().putBoolean("tour_again", true).apply();
             toMain();                                    // the main screen runs the tips when it comes back
         }));
     }

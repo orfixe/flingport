@@ -146,12 +146,14 @@ final class Updater {
      *  True when the intent was that tap (the caller then does nothing else with it). */
     boolean fromIntent(Intent i) {
         if (i == null || !ACTION_OFFER.equals(i.getAction())) return false;
-        Release r = Release.from(i);
+        // what this app itself was told by GitHub: any app can start this screen with a version and a link of its own
+        Release r = Release.ofJson(prefs.getString("upd_offer", ""));
         i.setAction(Intent.ACTION_MAIN);                 // not again on rotation
         NotificationManager nm = a.getSystemService(NotificationManager.class);
         if (nm != null) nm.cancel(N_AVAILABLE);
         String have = installedVersion(a);
-        if (r == null || !newer(r.version, have)) { toast(L.f("У вас последняя версия (%s).", have)); return true; }
+        if (r == null) { check(true); return true; }
+        if (!newer(r.version, have)) { toast(L.f("У вас последняя версия (%s).", have)); return true; }
         main.post(() -> { if (!a.isFinishing()) offer(r, have); });
         return true;
     }
@@ -486,8 +488,9 @@ final class Updater {
     /** "Version X is out" with "Update": the download starts in the background. */
     static void notifyAvailable(Context ctx, Release r) {
         String have = installedVersion(ctx);
-        Intent open = r.into(new Intent(ctx, MainActivity.class).setAction(ACTION_OFFER)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP));
+        ctx.getSharedPreferences("fling", Context.MODE_PRIVATE).edit().putString("upd_offer", r.json()).apply();   // fromIntent()
+        Intent open = new Intent(ctx, MainActivity.class).setAction(ACTION_OFFER)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_SINGLE_TOP);
         String text = L.f("Установлена %s.", have);
         Notification n = note(ctx, CH_UPDATES)
                 .setContentTitle(L.f("Новая версия Flingport %s", r.version))

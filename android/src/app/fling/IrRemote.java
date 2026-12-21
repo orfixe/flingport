@@ -41,7 +41,7 @@ final class IrRemote {
     private volatile boolean holding;
     private volatile int downCode = -1;
     private volatile long upAt;
-    private boolean toggle;
+    private static boolean toggle;                          // one for the app: the widget makes a new IrRemote per tap
 
     IrRemote(Context c) {
         prefs = c.getSharedPreferences("fling", Context.MODE_PRIVATE);

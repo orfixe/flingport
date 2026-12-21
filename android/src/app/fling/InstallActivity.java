@@ -167,10 +167,7 @@ public class InstallActivity extends Activity {
         FrameLayout center = new FrameLayout(this);
         center.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
         scroll.addView(center);
-        root.addOnLayoutChangeListener((v, l, t, r, bt, ol, ot, or, ob) -> {   // tablets: a centred column
-            int max = ui.dp(480);
-            if (r - l > max && v.getLayoutParams().width != max) { v.getLayoutParams().width = max; v.requestLayout(); }
-        });
+        ui.column(root, 480);
         setContentView(scroll);
         scroll.setOnApplyWindowInsetsListener((v, ins) -> {
             if (Build.VERSION.SDK_INT >= 30) {

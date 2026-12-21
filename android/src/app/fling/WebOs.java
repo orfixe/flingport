@@ -433,7 +433,7 @@ final class WebOs implements TvLink {
             if (!k.isEmpty() && h != null && !k.equals(clientKey(h))) KeyVault.keep(ctx, b -> b.make(h).lg = k);
             asking = false;
             ready = true;
-            pauseNext = true;
+            pauseNext = !WebOsProto.stillPaused(h, prefs.getString("lg_paused", null), prefs.getLong("lg_paused_at", 0), System.currentTimeMillis());
             l.onLink(this, "ready", "");
             try {
                 askPointer(w);
@@ -590,7 +590,11 @@ final class WebOs implements TvLink {
         if (code == Atv.ENTER) { call(h, WebOsProto.URI_ENTER, null); return; }      // the keyboard's Enter
         if (code == 67) { call(h, WebOsProto.URI_DELETE, WebOsProto.map("count", 1)); return; }   // DEL
         String b;
-        if (code == Atv.PLAY_PAUSE) { b = pauseNext ? "PAUSE" : "PLAY"; pauseNext = !pauseNext; }
+        if (code == Atv.PLAY_PAUSE) {
+            b = pauseNext ? "PAUSE" : "PLAY";
+            prefs.edit().putString("lg_paused", pauseNext ? h : null).putLong("lg_paused_at", System.currentTimeMillis()).apply();   // for the next session (the widget's are short)
+            pauseNext = !pauseNext;
+        }
         else b = WebOsProto.buttonFor(code);
         if (b != null) button(h, b);
     }

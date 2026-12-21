@@ -952,5 +952,8 @@ final class L {
         e("Нет Wi-Fi", "No Wi-Fi");
         e("Свяжите ТВ в приложении", "Pair the TV in the app");
         e("Не отправлено", "Not sent");
+        e("У ТВ нет такой кнопки", "This TV has no such key");
+        e("Включаю ТВ", "Turning the TV on");
+        e("Раз в сутки.", "Once a day.");
     }
 }

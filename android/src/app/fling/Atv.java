@@ -480,6 +480,7 @@ final class Atv {
         imeCounter = imeField = 0;
         field = lastField = null;
         sock = dial.open(() -> Tls.connect(host, 6466, me, 8000), () -> n == tv);
+        sock.setSoTimeout(SILENT_MS);                       // unplugged TVs say no goodbye: the session ends, the next key reconnects
         if (n != tv) { disconnectNow(); throw new Superseded(); }
         out = new BufferedOutputStream(sock.getOutputStream());
         final CountDownLatch st = new CountDownLatch(1);
@@ -667,6 +668,9 @@ final class Atv {
 
     private interface ThrowingSend { void run() throws Exception; }
 
+    /** The TV pings every 5 s; this long without a word, and it isn't there any more. */
+    private static final int SILENT_MS = 16_000;
+
     /** The TV keeps one pairing per client name, so every phone pairs under its own:
      *  the name the person gave the phone, else its model. */
     private String clientName() {
@@ -685,8 +689,9 @@ final class Atv {
     }
 
     /** One press for a caller with no session to keep (the home-screen remote): done hears whether it
-     *  left for the TV, on the remote's thread. A TV with its own remote: sent on, done(true) at once. */
-    void keyThen(String host, int code, java.util.function.Consumer<Boolean> done) {
+     *  left for the TV, on the remote's thread. A TV with its own remote: sent on, done(true) at once.
+     *  `take` is asked right before the key leaves: false, and it doesn't (the caller sent it another way). */
+    void keyThen(String host, int code, java.util.function.BooleanSupplier take, java.util.function.Consumer<Boolean> done) {
         TvLink k = link(host);
         if (k != null) { k.key(host, code); done.accept(true); return; }
         final int n = tv;
@@ -694,8 +699,10 @@ final class Atv {
             boolean ok = false;
             try {
                 connectNow(host, n);
-                send(new Proto.W().msg(10, new Proto.W().varint(1, code).varint(2, 3)).out());
-                ok = true;
+                if (take.getAsBoolean()) {
+                    send(new Proto.W().msg(10, new Proto.W().varint(1, code).varint(2, 3)).out());
+                    ok = true;
+                }
             } catch (Exception e) {
                 disconnectNow();
                 Diag.log("atv", "widget key to " + host + ": " + e);

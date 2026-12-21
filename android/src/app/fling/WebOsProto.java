@@ -510,4 +510,9 @@ final class WebOsProto {
             }
         }
     }
+
+    /** Did this app pause that TV not long ago? Then the next play/pause is "play". */
+    static boolean stillPaused(String host, String pausedHost, long at, long now) {
+        return host != null && host.equals(pausedHost) && now >= at && now - at < 3 * 3600_000L;
+    }
 }

@@ -22,6 +22,7 @@ import android.widget.RemoteViews;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** The remotes on the home screen. Four of them in the launcher's list, one code:
  *    RemoteWidget  the TV's name, power; volume and pause
@@ -76,6 +77,7 @@ public class RemoteWidget extends AppWidgetProvider {
         Diag.log("widget", "not sent: " + why);
         prefs(app).edit().putString("w_say", why).putLong("w_say_at", System.currentTimeMillis()).apply();
         refresh(app);
+        if (!named(app)) main.post(() -> android.widget.Toast.makeText(app, why, android.widget.Toast.LENGTH_SHORT).show());
         main.removeCallbacks(close);
         main.postDelayed(close, SAY_MS + 500);
     }
@@ -94,6 +96,15 @@ public class RemoteWidget extends AppWidgetProvider {
         } catch (Exception e) {
             Diag.log("widget", "refresh: " + e);
         }
+    }
+
+    /** A widget with the TV's name is placed: the reason shows there. The strip and the small one have no text. */
+    private static boolean named(Context c) {
+        try {
+            AppWidgetManager m = AppWidgetManager.getInstance(c);
+            return m.getAppWidgetIds(new ComponentName(c, RemoteWidget.class)).length > 0
+                    || m.getAppWidgetIds(new ComponentName(c, Pad.class)).length > 0;
+        } catch (Exception e) { return true; }
     }
 
     private static boolean placed(Context c) {
@@ -164,9 +175,13 @@ public class RemoteWidget extends AppWidgetProvider {
     private static void mark(Context c, String host, boolean on) {
         prefs(c).edit().putString("w_host", host).putBoolean("w_on", on).putLong("w_at", System.currentTimeMillis()).apply();
         refresh(c);
+        later(c, WidgetState.AGAIN_MS);
+    }
+
+    private static void later(Context c, long ms) {
         try {                                                         // ELAPSED_REALTIME without _WAKEUP: waits for the phone to be awake
             c.getSystemService(AlarmManager.class).set(AlarmManager.ELAPSED_REALTIME,
-                    SystemClock.elapsedRealtime() + WidgetState.AGAIN_MS, lookLater(c));
+                    SystemClock.elapsedRealtime() + ms, lookLater(c));
         } catch (Exception e) {
             Diag.log("widget", "alarm: " + e);
         }
@@ -223,14 +238,19 @@ public class RemoteWidget extends AppWidgetProvider {
         if (A_LOOK.equals(a) && !i.getBooleanExtra("asked", false)) {  // the alarm: only with the screen on, only with a widget
             PowerManager pm = app.getSystemService(PowerManager.class);
             if (!placed(app)) return;
-            if ((pm != null && !pm.isInteractive()) || !lan(app)) { refresh(app); return; }   // the old answer fades to grey, no network
+            if ((pm != null && !pm.isInteractive()) || !lan(app)) {        // the old answer fades to grey, no network; asked again later
+                refresh(app);
+                later(app, WidgetState.ASLEEP_MS);
+                return;
+            }
         }
         if (code == Atv.POWER && !Power.take(host, SystemClock.elapsedRealtime())) return;   // a double tap is one press
         Diag.log("widget", (A_KEY.equals(a) ? "tap, key " + code : "look") + " for " + host);
         final android.content.BroadcastReceiver.PendingResult done = r.goAsync();                         // the network is never touched on the main thread
+        final long at = SystemClock.elapsedRealtime();
         new Thread(() -> {
             try {
-                if (A_KEY.equals(a)) press(app, host, code); else look(app, host);
+                if (A_KEY.equals(a)) press(app, host, code, at); else look(app, host);
             } catch (Exception e) {
                 Diag.log("widget", a + ": " + e);
             } finally {
@@ -265,10 +285,19 @@ public class RemoteWidget extends AppWidgetProvider {
         return atv;
     }
 
-    private static synchronized void press(Context app, String host, int code) throws Exception {
+    /** `at`: when it was tapped. Taps wait for each other here; one that waited too long is dropped,
+     *  as in the app: volume must not go on moving after the finger has stopped. */
+    private static synchronized void press(Context app, String host, int code, long at) throws Exception {
         appCtx = app;
+        if (WidgetState.late(at, SystemClock.elapsedRealtime())) { Diag.log("widget", "key " + code + " dropped: tapped over 2 s ago"); return; }
         IrRemote ir = new IrRemote(app);
-        if (ir.handles(host)) { ir.key(host, code); Thread.sleep(400); return; }   // the phone's emitter; the burst leaves first
+        if (ir.handles(host)) {                                     // the phone's emitter; the burst leaves first
+            int c = code == Atv.PLAY_PAUSE ? playOrPause(app, ir, host) : code;
+            if (!ir.has(host, c)) { say(app, L.t("У ТВ нет такой кнопки")); return; }
+            ir.key(host, c);
+            Thread.sleep(400);
+            return;
+        }
         Atv fg = TvRemoteService.foregroundAtv;                       // Flingport is on screen: its own session
         if (fg != null) { fg.key(host, code); return; }
         if (!lan(app)) { say(app, L.t("Нет Wi-Fi")); return; }        // mobile data only: the TV can't be there
@@ -278,7 +307,15 @@ public class RemoteWidget extends AppWidgetProvider {
         if (!live) {                                                  // the first key looks first: an absent TV costs 3 s, not 20
             boolean on = there(s.links, host);
             mark(app, host, on);
-            if (!on) { say(app, L.t("Не отвечает")); return; }
+            if (!on) {
+                TvLink off = s.links.of(host);
+                if (code == Atv.POWER && off != null) {               // asleep with its ports closed: only Wake-on-LAN reaches it
+                    off.wake(host);
+                    say(app, L.t("Включаю ТВ"));
+                    Thread.sleep(1000);
+                } else say(app, L.t("Не отвечает"));
+                return;
+            }
         }
         boolean sent;
         String how;
@@ -291,9 +328,12 @@ public class RemoteWidget extends AppWidgetProvider {
             how = "remote";
             final CountDownLatch gone = new CountDownLatch(1);
             final boolean[] ok = {false};
-            s.keyThen(host, code, v -> { ok[0] = v; gone.countDown(); });
-            sent = gone.await(live ? 2500 : 6000, TimeUnit.MILLISECONDS) && ok[0];
-            if (!sent) sent = adbKey(app, host, code);                // the remote didn't take it: debugging, if allowed
+            final AtomicInteger way = new AtomicInteger();            // who has the key: 0 nobody yet, 1 the remote, 2 given up on it
+            s.keyThen(host, code, () -> way.compareAndSet(0, 1), v -> { ok[0] = v; gone.countDown(); });
+            boolean said = gone.await(live ? 2500 : 4500, TimeUnit.MILLISECONDS);
+            sent = said ? ok[0] : !way.compareAndSet(0, 2);           // no answer yet, but the key is on its way: not twice
+            if (!sent && SystemClock.elapsedRealtime() - at < 6000)   // a broadcast has 10 s in all
+                sent = adbKey(app, host, code);                       // the remote didn't take it: debugging, if allowed
         } else {                                                      // not paired: debugging, if this TV already allowed the phone
             how = "adb";
             sent = adbKey(app, host, code);
@@ -305,6 +345,16 @@ public class RemoteWidget extends AppWidgetProvider {
         lastAt = SystemClock.elapsedRealtime();
         main.removeCallbacks(close);
         main.postDelayed(close, WidgetState.IDLE_MS);
+    }
+
+    /** An IR TV has two keys and says nothing back: pause and play take turns. */
+    private static int playOrPause(Context app, IrRemote ir, String host) {
+        int play = android.view.KeyEvent.KEYCODE_MEDIA_PLAY, pause = android.view.KeyEvent.KEYCODE_MEDIA_PAUSE;
+        if (!ir.has(host, pause)) return play;
+        if (!ir.has(host, play)) return pause;
+        boolean paused = host.equals(prefs(app).getString("w_ir_paused", null));
+        prefs(app).edit().putString("w_ir_paused", paused ? null : host).apply();
+        return paused ? play : pause;
     }
 
     /** Over debugging, with a key the TV already allowed: never asks "Allow debugging?". */

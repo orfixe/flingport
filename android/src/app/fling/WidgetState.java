@@ -17,6 +17,13 @@ final class WidgetState {
     /** A session a key opened closes after this long without another key, ms. */
     static final long IDLE_MS = 8_000L;
 
+    /** The screen is off or there is no Wi-Fi: look again after this long, once the phone is awake anyway, ms. */
+    static final long ASLEEP_MS = 30 * 60_000L;
+    /** A tap that waited longer than this for the ones before it is dropped, ms. */
+    static final long LATE_MS = 2_000L;
+
+    static boolean late(long tapped, long now) { return now - tapped > LATE_MS; }
+
     /** host: the chosen TV; seenHost, on, at: the last look (wall clock, ms). */
     static int dot(String host, String seenHost, boolean on, long at, long now) {
         if (host == null || !host.equals(seenHost)) return UNKNOWN;
