@@ -19,8 +19,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Changed
 
-- macOS, the panel: a switch under the arrows, "Keyboard", with a "?" that shows in a short film which key does what on the TV, beside the choice of arrow keys or WASD, instead of a tiny "⌨ esc" in the header. Off, the keys stay with the Mac.
-- macOS, the panel: typing on the TV is a wide key with its name, "Type on the TV", with the microphone beside it, instead of a small icon; the "Keyboard" switch above is quieter.
+- macOS, the panel: under the arrows a switch for the Mac's keyboard beside the choice of arrow keys or WASD, and a "?" that shows in a short film which key does what on the TV, instead of a tiny "⌨ esc" in the header. Off, the keys stay with the Mac.
+- macOS, the panel: typing on the TV is a wide key with its name, "Type on the TV", with the microphone beside it, instead of a small icon.
 - macOS, the menu bar: the Flingport logo redrawn sharp for that size, its dot green or red for whether your TV answers, and no clock beside it. It moves only when something changes, and with the panel closed the TV is asked what plays every 10 seconds, not every 2.
 - macOS, the TV list ("Devices": boxes, speakers and media players are found too): a small window over "Switch" at the panel's foot instead of a system menu; the panel stays open behind it. Each TV has a dot (answers or not), its kind or "Offline"; + adds one by its address or from Tailscale in the same window; a right click forgets a TV of any kind. It says why nothing is found: no network, no permission for the local network, a VPN in the way. With no TVs it shows what to check, with the animated picture of the TV's menus from the Android app.
 - Android, the TV list: a small window under the TV's name instead of a whole screen; the remote stays in sight. "+" adds a TV by its address, by infrared or over Tailscale and looks for devices with network debugging; a long press on a TV shows its address and changes its name. The list keeps its order while it is searching.
