@@ -11,7 +11,7 @@
 
 .PARAMETER NoPlatformTools
   Leave Google's Android platform-tools (adb) out of the build: their licence does not allow
-  passing them on (docs/packaging-licenses.md). Flingport downloads them from Google when needed.
+  passing them on (docs/packaging-licenses.md). FlingPort downloads them from Google when needed.
 
 .PARAMETER Sign
   Sign fling.manifest with fling-sign (the key stays on the maintainer's machine).
@@ -68,10 +68,10 @@ $VerInfo = Join-Path $Work 'version.txt'
 VSVersionInfo(
   ffi=FixedFileInfo(filevers=($($n[0]),$($n[1]),$($n[2]),0), prodvers=($($n[0]),$($n[1]),$($n[2]),0)),
   kids=[StringFileInfo([StringTable('040904B0', [
-    StringStruct('CompanyName', 'Flingport for Windows (port by orfixe)'),
-    StringStruct('FileDescription', 'Flingport'),
+    StringStruct('CompanyName', 'FlingPort for Windows (port by orfixe)'),
+    StringStruct('FileDescription', 'FlingPort'),
     StringStruct('FileVersion', '$Ver'),
-    StringStruct('ProductName', 'Flingport'),
+    StringStruct('ProductName', 'FlingPort'),
     StringStruct('ProductVersion', '$Ver'),
     StringStruct('OriginalFilename', 'Fling.exe')])]),
     VarFileInfo([VarStruct('Translation', [1033, 1200])])]
@@ -123,7 +123,7 @@ if ($NoPlatformTools) {
   # them on (docs/packaging-licenses.md): this build leaves them out, and Tools / Connection
   # downloads them from Google for the user the first time ADB is needed.
   Remove-Item (Join-Path $Out 'platform-tools') -Recurse -Force -ErrorAction SilentlyContinue
-  Write-Host '    left out (-NoPlatformTools): Flingport downloads them from Google when needed' -ForegroundColor Yellow
+  Write-Host '    left out (-NoPlatformTools): FlingPort downloads them from Google when needed' -ForegroundColor Yellow
 } elseif (-not (Test-Path $Adb)) {
   # kept between builds (refreshed weekly) and retried: a moment without network must not stop a release
   $zipAdb = Join-Path $Work 'platform-tools.zip'
@@ -145,7 +145,7 @@ if ($NoPlatformTools) {
   Expand-Archive $zipAdb -DestinationPath $Out -Force
 }
 if (-not $NoPlatformTools) {
-  # Flingport runs adb alone: the rest of the zip (fastboot, mke2fs and make_f2fs under GPL-2.0,
+  # FlingPort runs adb alone: the rest of the zip (fastboot, mke2fs and make_f2fs under GPL-2.0,
   # sqlite3, etc1tool, hprof-conv) stays out of the setup, and with it a GPL source obligation
   $keep = 'adb.exe', 'AdbWinApi.dll', 'AdbWinUsbApi.dll', 'NOTICE.txt', 'source.properties'
   Get-ChildItem (Join-Path $Out 'platform-tools') | Where-Object { $keep -notcontains $_.Name } |
@@ -153,7 +153,7 @@ if (-not $NoPlatformTools) {
 }
 
 # scrcpy (TV screen + mouse) ships inside, so the first "TV screen" needs no download.
-# Its own adb.exe is left out: Flingport points scrcpy at the bundled platform-tools adb.
+# Its own adb.exe is left out: FlingPort points scrcpy at the bundled platform-tools adb.
 Write-Host '==> scrcpy' -ForegroundColor Cyan
 $ScrDir = Join-Path $Out 'scrcpy'
 if (-not (Test-Path (Join-Path $ScrDir 'scrcpy.exe'))) {
