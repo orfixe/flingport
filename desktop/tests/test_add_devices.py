@@ -170,7 +170,7 @@ class AddByIp(Base):
     def test_this_computers_own_address(self):
         s = self.state()
         self.assertEqual(self.add(s, "192.0.2.200"), "192.0.2.200")    # checked off the UI thread …
-        self.assertIn("самого компьютера", s.last_error)                # … and said when known
+        self.assertIn("Это адрес компьютера", s.last_error)                # … and said when known
         self.assertEqual(self.asked_on, [False])                         # gethostbyname_ex can hang on DNS
         self.assertFalse(any(d["ip"] == "192.0.2.200" for d in s.devices))
 
@@ -184,7 +184,7 @@ class AddByIp(Base):
     def test_nothing_there_names_every_kind_it_tried(self):
         s = self.state()
         self.add(s, "192.0.2.42")
-        self.assertIn("не ответил ни один ТВ", s.last_error)
+        self.assertIn("ТВ не ответил. Он должен быть включён", s.last_error)
         self.assertNotIn("8009", s.last_error)
         self.assertNotIn("192.0.2.42", [d["ip"] for d in s.devices])
 

@@ -139,7 +139,7 @@ Flingport in Safari → Settings → Extensions.
 
 | Symptom | Fix |
 |---|---|
-| "No device found" | Same network? Allow Fling/Python on **Private** networks in Windows Firewall; set your network profile to **Private**. VPNs, guest Wi-Fi and router "client isolation" block discovery — add the TV by IP (**Select** in the panel footer → Add by IP) |
+| "No TV selected" | Same network? Allow Fling/Python on **Private** networks in Windows Firewall; set your network profile to **Private**. VPNs, guest Wi-Fi and router "client isolation" block discovery — add the TV by IP (**Select** in the panel footer → Add by IP) |
 | Extension says the app isn't running | Start Flingport. If port 47613 is taken, set `"bridge_port"` in `fling.json` and the same port in the extension settings |
 | "Cast this tab" is grey | Install the extension and open a video tab |
 | Pause ignored on YouTube | Pair the remote — YouTube on the TV ignores Cast pause |

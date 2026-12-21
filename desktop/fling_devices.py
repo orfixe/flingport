@@ -35,10 +35,10 @@ PHRASES = [
      "A VPN blocks the home network. Allow access to the local network in it."),
     ("1. Включите телевизор.", "1. Turn the TV on."),
     ("2. Подключите его к той же сети, что и компьютер.", "2. Connect it to the same network as this computer."),
-    ("3. На Android TV включите отладку: Система → Об устройстве → 7 раз «Сборка ОС», "
-     "затем Для разработчиков → «Отладка по USB» или «по Wi‑Fi».",
-     "3. On Android TV turn debugging on: System → About → press “Android TV OS build” 7 times, "
-     "then Developer options → “USB debugging” or “Wireless debugging”."),
+    ("3. На Android TV включите отладку: Система → Об устройстве → 7 раз «Сборка», затем Для разработчиков → "
+     "«Отладка по USB».",
+     "3. On Android TV turn on debugging: System → About → press “Build” 7 times, then Developer options → “USB "
+     "debugging”."),
     ("4. Или нажмите «+» и впишите адрес телевизора.", "4. Or press “+” and type the TV's address."),
     ("не в сети", "offline"),
     ("нет связи", "no connection"),
@@ -47,7 +47,7 @@ PHRASES = [
     ("Назад к списку", "Back to the list"),
     ("Добавить", "Add"),
     ("IP-адрес ТВ", "The TV's IP address"),
-    ("IP-адрес можно найти на ТВ: Настройки → Сеть.", "The TV shows its IP address in Settings → Network."),
+    ("Адрес — на ТВ: Настройки → Сеть.", "The address is on the TV: Settings → Network."),
     ("Проверяю {ip}…", "Checking {ip}…"),
     ("через Tailscale", "via Tailscale"),
 ]
@@ -57,8 +57,8 @@ SAID = {"none": "Устройства не найдены",
         "offline": "Нет сети. Подключите компьютер к Wi‑Fi или кабелем к роутеру.",
         "vpn": "VPN не пускает в домашнюю сеть. Разрешите в нём доступ к локальной сети."}
 STEPS = ("1. Включите телевизор.", "2. Подключите его к той же сети, что и компьютер.",
-         "3. На Android TV включите отладку: Система → Об устройстве → 7 раз «Сборка ОС», "
-         "затем Для разработчиков → «Отладка по USB» или «по Wi‑Fi».",
+         "3. На Android TV включите отладку: Система → Об устройстве → 7 раз «Сборка», затем Для разработчиков → "
+         "«Отладка по USB».",
          "4. Или нажмите «+» и впишите адрес телевизора.")
 TYPES = {"androidtv": "Android TV", "chromecast": "Chromecast", "samsung": "Samsung", "miracast": "Miracast"}
 
@@ -352,7 +352,7 @@ class DevicePicker(QWidget):
         self.add.clicked.connect(self.add_ip)
         ar.addWidget(self.add)
         av.addLayout(ar)
-        av.addWidget(F.label("IP-адрес можно найти на ТВ: Настройки → Сеть.", 10.5, T.fg_a(0.55), wrap=True))
+        av.addWidget(F.label("Адрес — на ТВ: Настройки → Сеть.", 10.5, T.fg_a(0.55), wrap=True))
         self.tailnet = None                     # TVs on the tailnet (fling_tailscale): made on the first "+"
         self.add_box.hide()
         v.addWidget(self.add_box)
