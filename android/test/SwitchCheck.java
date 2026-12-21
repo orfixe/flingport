@@ -45,6 +45,8 @@ public final class SwitchCheck {
         one("cast command", SwitchCheck::castCommand);
         one("cast load", SwitchCheck::castLoad);
         one("cast status", SwitchCheck::castStatus);
+        one("cast gone", SwitchCheck::castGone);
+        one("timed thread", SwitchCheck::timedThread);
         one("debugging answer", SwitchCheck::adbAnswer);
         one("debugging question", SwitchCheck::adbQuestion);
         one("levels", SwitchCheck::levels);
@@ -405,6 +407,35 @@ public final class SwitchCheck {
         c.leave();
         Cast.Status s = c.status();
         check("the last TV's film and volume stay: " + s.title + ", " + s.volume, s.title == null && s.volume == -1 && !s.hasMedia());
+    }
+
+    /** The TV is unplugged: no goodbye, only silence. */
+    private static void castGone() throws Exception {
+        List<FakeSocket> a = new CopyOnWriteArrayList<>();
+        Tls.TVS.put(A, port -> { FakeSocket s = new FakeSocket(); a.add(s); return s; });
+        Cast c = new Cast(null, new Said());
+        c.connect(A);
+        within(2000, () -> a.size() == 1 && all(a.get(0)).contains("GET_STATUS"));
+        int t = a.get(0).soTimeout;
+        check("silence is allowed for some pings, not for ever: " + t, t > 10000 && t <= 30000);
+        a.get(0).hush();
+        check("a silent TV's socket is closed", within(2000, () -> a.get(0).shut));
+        c.setVolume(30);
+        check("the next command connects again", within(2000, () -> a.size() == 2 && all(a.get(1)).contains("SET_VOLUME")));
+        c.leave();
+    }
+
+    private static void timedThread() throws Exception {
+        java.util.concurrent.ScheduledThreadPoolExecutor e = (java.util.concurrent.ScheduledThreadPoolExecutor) Atv.timed("check");
+        e.setKeepAliveTime(100, TimeUnit.MILLISECONDS);
+        java.util.concurrent.atomic.AtomicInteger n = new java.util.concurrent.atomic.AtomicInteger();
+        java.util.concurrent.ScheduledFuture<?> f = e.scheduleWithFixedDelay(n::incrementAndGet, 250, 250, TimeUnit.MILLISECONDS);
+        check("runs again and again, longer apart than the thread idles", within(3000, () -> n.get() >= 3));
+        f.cancel(false);
+        check("no thread is left when nothing is to do", within(3000, () -> e.getPoolSize() == 0));
+        CountDownLatch again = new CountDownLatch(1);
+        e.execute(again::countDown);
+        check("and a later task still runs", again.await(2, TimeUnit.SECONDS));
     }
 
     // ------------------------------------------------------------ debugging (ADB)

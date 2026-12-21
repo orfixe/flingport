@@ -53,7 +53,7 @@ final class Samsung {
     private final Context ctx;
     private final Listener l;
     private final SharedPreferences prefs;
-    private final java.util.concurrent.ScheduledExecutorService io = Executors.newSingleThreadScheduledExecutor();
+    private final java.util.concurrent.ScheduledExecutorService io = Atv.timed("samsung");
     private final ExecutorService bgPool = Executors.newCachedThreadPool();
 
     private volatile Ws ws;

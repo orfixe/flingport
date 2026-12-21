@@ -19,7 +19,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
-import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
@@ -85,13 +84,16 @@ final class Cast {
     static final String NS_RECV = "urn:x-cast:com.google.cast.receiver";
     static final String NS_MEDIA = "urn:x-cast:com.google.cast.media";
     static final String DEFAULT_RECEIVER = "CC1AD845";
+    /** Nothing at all from the TV for this long, though it answers a ping every 5 s: it is gone. */
+    static final int SILENT_MS = 16000;
     private static final String SENDER = "sender-0", RECEIVER = "receiver-0";
 
     private static final Map<String, String[]> OEMBED = new HashMap<>();
+    private static final Map<String, Long> OEMBED_AGAIN = new HashMap<>();   // no answer (no internet): when to ask again
 
     private final Context ctx;
     private final Listener l;
-    private final ScheduledExecutorService io = Executors.newSingleThreadScheduledExecutor();
+    private final ScheduledExecutorService io = Atv.timed("cast");
 
     private volatile SSLSocket sock;
     private DataOutputStream out;
@@ -172,7 +174,7 @@ final class Cast {
         try {                                       // a real Cast device, no man in the middle
             sock.setSoTimeout(8000);
             CastAuth.authenticate(sock, new DataInputStream(sock.getInputStream()), out, SENDER, RECEIVER);
-            sock.setSoTimeout(0);
+            sock.setSoTimeout(SILENT_MS);           // unplugged TVs say no goodbye: the next command reconnects
         } catch (Exception e) {
             closeNow();
             throw e;
@@ -294,6 +296,7 @@ final class Cast {
         } catch (Exception ignored) {
         } finally {
             if (s == sock) markDown();
+            Tls.closeQuietly(s);
         }
     }
 
@@ -428,16 +431,21 @@ final class Cast {
     private void fetchYouTube(int n, String id) {
         synchronized (OEMBED) {
             if (OEMBED.containsKey(id)) return;
+            Long again = OEMBED_AGAIN.get(id);
+            if (again != null && SystemClock.elapsedRealtime() < again) return;
             OEMBED.put(id, new String[]{null, null});   // in-flight marker
         }
         Thread t = new Thread(() -> {
             String title = null, author = null;
+            boolean told = false;
             HttpURLConnection c = null;
             try {
                 c = (HttpURLConnection) new URL("https://www.youtube.com/oembed?format=json&url=https://www.youtube.com/watch?v=" + id).openConnection();
                 c.setConnectTimeout(4000);
                 c.setReadTimeout(4000);
-                if (c.getResponseCode() == 200) {
+                int code = c.getResponseCode();
+                told = code < 500;                              // a private video: no title, ever
+                if (code == 200) {
                     byte[] body = readAll(c.getInputStream());
                     JSONObject j = new JSONObject(new String(body, StandardCharsets.UTF_8));
                     title = j.optString("title", null);
@@ -445,7 +453,10 @@ final class Cast {
                 }
             } catch (Exception ignored) {
             } finally { if (c != null) c.disconnect(); }
-            synchronized (OEMBED) { OEMBED.put(id, new String[]{title, author}); }
+            synchronized (OEMBED) {
+                if (title != null || told) OEMBED.put(id, new String[]{title, author});
+                else { OEMBED.remove(id); OEMBED_AGAIN.put(id, SystemClock.elapsedRealtime() + 60_000); }
+            }
             boolean changed = false;
             synchronized (st) {
                 if (id.equals(st.contentId) && st.title == null && title != null) {
