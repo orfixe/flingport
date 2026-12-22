@@ -544,7 +544,7 @@ def controls():
 # ------------------------------------------------------------------ extension.gif
 
 # (caption, the panel's shot, popup shown, ring round "Install")
-EXT_STEPS = [("Flingport can't see the browser's tabs yet", "pc-noext", False, True),
+EXT_STEPS = [("FlingPort can't see the browser's tabs yet", "pc-noext", False, True),
              ("Install: Flingport adds its extension to Chrome or Edge", "pc-noext", True, True),
              ("Any tab to the TV in one click: from the panel or the browser", "pc-ext", True, False),
              ("Win+Shift+C from any app; change it in Settings → Casting", "pc-ext", True, False)]
