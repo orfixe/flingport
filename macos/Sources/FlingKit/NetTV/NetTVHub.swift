@@ -56,7 +56,6 @@ public final class NetTVHub {
     private var vieraTurn: Int?
     private var vieraTurns = 0
     static let knownKey = "netTVs", keysKey = "webosKeys", appsKey = "netTVApps"
-    static let vizioTokensKey = "vizioTokens", braviaPSKKey = "braviaPSK"
     static let vidaaCertKey = "vidaaCert", vidaaKeyKey = "vidaaKey"
     private var vidaaCertWarned = false
 
@@ -479,17 +478,29 @@ public final class NetTVHub {
         }
     }
 
-    private func vizioTokens() -> [String: String] {
-        (defaults.dictionary(forKey: Self.vizioTokensKey) as? [String: String]) ?? [:]
+    /// Port: a Vizio token and a Bravia key come from the Keychain (NetTVSecrets.swift), read once per
+    /// TV and kept in memory while FlingPort runs; they are in no settings file and no log.
+    public var secrets: NetTVSecretStore = KeychainNetTVSecrets() { didSet { secretCache = [:] } }
+    private var secretCache: [String: String?] = [:]
+
+    private func secret(_ kind: NetTVKind, _ ip: String) -> String? {
+        let key = kind.rawValue + ":" + ip
+        if let hit = secretCache[key] { return hit }
+        let s = secrets.secret(kind, ip: ip)
+        secretCache[key] = .some(s)
+        return s
     }
 
-    private func vizioToken(_ ip: String) -> String? { NetTVProto.vizioToken(vizioTokens(), ip: ip) }
-
-    private func braviaPSKs() -> [String: String] {
-        (defaults.dictionary(forKey: Self.braviaPSKKey) as? [String: String]) ?? [:]
+    /// What the person typed or the TV handed out for the TV at `ip`; empty removes it.
+    public func setSecret(_ value: String, kind: NetTVKind, ip: String) {
+        let v = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if v.isEmpty { secrets.remove(kind: kind, ip: ip) } else { secrets.save(v, kind: kind, ip: ip) }
+        secretCache[kind.rawValue + ":" + ip] = nil
     }
 
-    private func braviaPSK(_ ip: String) -> String? { NetTVProto.braviaPSK(braviaPSKs(), ip: ip) }
+    private func vizioToken(_ ip: String) -> String? { secret(.vizio, ip) }
+
+    private func braviaPSK(_ ip: String) -> String? { secret(.bravia, ip) }
 
     private func vidaaCerts() -> (String, String)? {
         NetTVProto.vidaaCertPaths(cert: defaults.string(forKey: Self.vidaaCertKey),
@@ -565,7 +576,7 @@ public final class NetTVHub {
                 if !list.isEmpty { saveApps(tv.ip, list) }
             }
         case .philips, .viera: await readVolume(tv)
-        case .webos, .kodi, .dlna, .firetv: break
+        case .webos, .kodi, .dlna, .firetv, .vizio, .bravia, .vidaa: break
         }
     }
 

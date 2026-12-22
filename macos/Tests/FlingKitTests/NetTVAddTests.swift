@@ -24,11 +24,11 @@ struct NetTVAddTests {
         let line = NetTVText.nothingAt("192.0.2.7")
         #expect(line.contains("answers at 192.0.2.7."))
         // "Add TV by IP…" also finds these (NetTVHub.identify), so the line names them too
-        for name in ["Samsung", "LG", "Roku", "Philips", "Panasonic", "Kodi", "Fire TV", "DLNA"] {
+        for name in ["Samsung", "LG", "Roku", "Philips", "Panasonic", "Vizio", "Sony Bravia", "Hisense VIDAA", "Kodi", "Fire TV", "DLNA"] {
             #expect(line.contains(name), "\(name) missing")
         }
         // the Russian pattern in Fling/NetTVL10n.swift is written against this exact wording
-        #expect(line.hasPrefix("No Samsung, LG, Roku, Philips, Panasonic, Kodi, Fire TV or DLNA renderer answers at 192.0.2.7."))
+        #expect(line.hasPrefix("No Samsung, LG, Roku, Philips, Panasonic, Vizio, Sony Bravia, Hisense VIDAA, Kodi, Fire TV or DLNA renderer answers at 192.0.2.7."))
     }
 
     @MainActor @Test func forgetDropsTheTV() {
