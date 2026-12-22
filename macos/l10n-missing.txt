@@ -1,0 +1,133 @@
+# English phrases of the Mac app that the tables in ExtraL10n.swift have no words for (mac/0136 4806f2c8, FLING_SHOT_MISSING=1).
+# A language is whole from 95 % of all phrases translated anywhere (1070 now: the Russian tables and the 29 packs together).
+# Each line is one key, exactly as tr() looks it up.
+
+## 1. Missing in all 29 languages: 98 phrases the Mac app shows and the Russian tables have
+© 2026 orfixe and the Fling port contributors
+A DLNA TV plays files and direct links to video or music, not web pages.
+About
+ADB keys work after FlingPort restarts.
+Allow USB debugging on the Fire TV screen.
+Authors
+Check for updates
+Checking for updates…
+Choose a shortcut that exists; its name can't begin with a dash.
+Confirm on the TV screen
+Connected, but Home Assistant has no thermostats and no temperature or humidity sensors.
+Connected. Choose what to show.
+Couldn't check. Open “Releases” below.
+Credits
+Development build
+Dim
+Dimming works through Fling Agent on the TV — ADB is needed.
+Fast forward
+Fire TV is driven over ADB, and adb isn't installed — install it in the Tools tab.
+FlingPort can't read its saved TV keys.
+FlingPort doesn't know the TV's MAC address yet — turn the TV on once with its remote so FlingPort can remember it.
+FlingPort doesn't know this app on Samsung — open it with the remote.
+FlingPort hasn't been tested on this TV; things may break. “Restore all” undoes any change.
+FlingPort only disables apps (pm disable-user) — it uninstalls nothing and wipes no data. It changes nothing by itself: only what you choose.
+Gets the new target as its input, for example 22.5.
+GitHub can't be reached. Try again later.
+Home Assistant asks to wait. Try again in a minute.
+Home Assistant blocked this Mac after failed logins. Remove its address from ip_bans.yaml and restart Home Assistant.
+Home Assistant didn't accept the token. Make a new one in the profile and paste all of it.
+Home Assistant doesn't answer. Check the address and the port (usually :8123), and that this Mac is on the same network and may look for devices on it (System Settings → Privacy & Security → Local Network).
+In Displays, press + and choose the TV under AirPlay, or use Control Center ▸ Screen Mirroring. Samsung TVs from 2018 on take AirPlay; Miracast isn't available on macOS.
+It must end with the temperature as text, such as 21.5 °C. The widget's README explains JSON with the humidity and the target.
+Kept on this Mac in files only your user account can read. Kodi logins are in the Keychain.
+Kodi asks for its web server login.
+Kodi didn't take this login — check it in Kodi: Settings → Services → Control.
+License
+Links
+macOS doesn't let FlingPort onto the local network. Allow it in System Settings → Privacy & Security → Local Network.
+Made in Home Assistant: your profile → Security → Long-lived access tokens.
+MIT License, for the code of this port.
+No devices found
+No keys to export yet.
+No secure connection: the system doesn't trust the certificate, or this address needs http://.
+No TV has an address like that (e.g. 192.168.1.50).
+OK
+On the Fire TV: Settings → My Fire TV → Developer options → ADB debugging: On.
+Open the panel
+Open the release page
+Paste the token for this address.
+Press Allow on the TV screen
+Releases
+Report a problem
+Saved. The temperature will show in the widget.
+Show / hide the panel
+Something other than Home Assistant answers at this address.
+Source code
+That didn't work. Try again.
+That doesn't look like an address. Example: http://homeassistant.local:8123
+That doesn't look like an IP address (e.g. 192.168.1.50).
+That is this Mac's own address, not the TV's. The TV's IP is on the TV: Settings → Network.
+The climate settings and the token are deleted from this Mac. You can revoke the token in your Home Assistant profile.
+The file has everything needed to control these TVs. It is encrypted with your passphrase; Kodi logins aren't in it.
+The file is kept. Restore sets it aside and takes the copy of an earlier version; without one, pair the TVs again.
+The file is kept. Restore sets it aside and takes the keys saved by earlier versions; TVs paired since then will ask again.
+The Keychain didn't give or take the token. Paste it again, and allow FlingPort if the Keychain asks.
+The keys couldn't be saved. Check the free space on the disk and try again.
+The list of shortcuts can't be read. Open the Shortcuts app once and try again.
+The original Fling for macOS was made by {a} and {b}
+The passphrase needs at least 8 characters.
+The passphrases differ.
+The room temperature and the thermostat, shown by the Climate widget.
+The shortcut didn't finish. Run it once in the Shortcuts app and allow what it asks for.
+The shortcut ran, but gave no temperature. Its last action must output text with a number.
+The token is saved. Paste a new one to replace it.
+The TV didn't let Fling Agent draw over other apps.
+The TV doesn't answer — it's off or on another network.
+The TV doesn't support DLNA or it's off.
+The TV refused the command.
+The TV refused the connection.
+The TV refused the connection. On the TV: General → External Device Manager → Device Connection Manager — allow Fling.
+The VPN on this Mac keeps FlingPort out of your home network. Turn it off, or allow local network access in its settings.
+Third-party notices
+This address is outside the home network: it needs https://, or the token would travel unencrypted.
+This address isn't encrypted (http): people on your network could see the token.
+This address redirects to another one. Enter the one that stays in the browser's address bar.
+This app isn't on the TV.
+This file is from a newer FlingPort. Update FlingPort on this Mac.
+This file is too big for a key file.
+This is Fire OS (Amazon), not Google TV. Some Amazon services are protected and won't disable, and a Fire OS update may turn disabled apps back on.
+This isn't a FlingPort key file, or it is damaged.
+This Mac isn't connected to a network.
+This Mac's key for Android TV can't be read.
+This one can't be turned on or off over the network.
+This TV can't be turned on over the network.
+This TV doesn't change its volume over the network.
+This TV doesn't open links.
+This TV doesn't take text over the network.
+This TV has no app list over the network — open the app with its remote.
+This TV has no such key
+To turn on over the network, on the TV: General → Network → Expert Settings → Power On with Mobile.
+Turn on a thermostat or choose a sensor.
+TVs that allowed this Mac. Recognised at a new address too.
+Version 
+Version available: 
+Voice search isn't available on Samsung TVs — type instead.
+Volume step
+What's new
+With one thermostat, the sensor's values show on it; otherwise on their own.
+Wrong passphrase, or the file was changed.
+You have the latest version.
+You make all changes at your own risk. FlingPort and its authors accept no liability for the consequences of anything you do to your TV, including malfunctions and lost features.
+
+## 2. Keys only the seven new tables have (kk be uz az ka hy ky) and the Mac app never asks for: 12, the PC's wording.
+## The Mac's own phrases say "widget" there and are translated. Take these keys out: they only make the total larger.
+A mini app is a MagicMirror² module: its zip file (GitHub: Code → Download ZIP) or its folder. FlingPort is not connected with the MagicMirror² project.
+Casting, tabs and mini apps. This button shows or hides the window.
+Drop the mini app here
+How to make your own mini app
+Mini app menu
+Mini app settings…
+The mini app couldn't be opened.
+The mini app doesn't respond.
+The mini app stopped working.
+The mini app wants to connect to the internet
+This FlingPort was installed without its mini app files. Install it again from the app's zip file.
+This macOS can't keep mini apps apart from the home network, so they stay off.
+
+## 3. Keys the packs have and the Russian tables don't (Russian gets them another way): nothing to do, listed for the count
