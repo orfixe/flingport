@@ -1,0 +1,155 @@
+"""FlingPort mini-apps (Now / Break / Volume): catalog, package shape, permissions, no auto-panel."""
+import json, os, tempfile, unittest
+
+import fling_widgetui as U
+import fling_widgets as W
+
+MINI = ("MMM-FlingPortNow", "MMM-FlingPortBreak", "MMM-FlingPortVolume")
+TITLES = {
+    "MMM-FlingPortNow": ("Сейчас на ТВ", "Now on TV"),
+    "MMM-FlingPortBreak": ("Перерыв", "Break"),
+    "MMM-FlingPortVolume": ("Громкость", "Volume"),
+}
+
+
+def modules_dir():
+    return os.path.join(W.assets(), "modules")
+
+
+def own_modules():
+    return {m["module"]: m for m in W.load_catalog(os.path.join(modules_dir(), "own.json"))}
+
+
+def mac_own_modules():
+    root = os.path.abspath(os.path.join(W.assets(), "..", ".."))
+    path = os.path.join(root, "macos", "widgets", "modules", "own-mac.json")
+    return {m["module"]: m for m in W.load_catalog(path)}
+
+
+class MiniAppsCatalog(unittest.TestCase):
+    def test_in_own_json_with_ru_en_titles(self):
+        own = own_modules()
+        for name, (ru, en) in TITLES.items():
+            self.assertIn(name, own, name)
+            self.assertEqual(own[name]["title"]["ru"], ru)
+            self.assertEqual(own[name]["title"]["en"], en)
+            self.assertEqual(own[name].get("hosts"), [])
+            self.assertFalse(own[name].get("enabled"))  # not auto-added
+            self.assertEqual(U.NAMES[name], (ru, en), name)
+            self.assertEqual(own[name].get("kind"), "miniapp", name)
+            self.assertIs(own[name].get("offline"), True, name)
+
+    def test_own_json_kind_miniapp_offline(self):
+        """Catalog v2: Now / Break / Volume are mini apps that need no network hosts."""
+        own = own_modules()
+        loaded = {m["module"]: m for m in W.load_catalog(os.path.join(modules_dir(), "own.json"))}
+        for name in MINI:
+            self.assertEqual(own[name].get("kind"), "miniapp", name)
+            self.assertIs(own[name].get("offline"), True, name)
+            self.assertEqual(loaded[name].get("kind"), "miniapp", name)
+            self.assertIs(loaded[name].get("offline"), True, name)
+
+    def test_settings_section_is_mini_apps(self):
+        self.assertIn(("Мини-приложения", "Mini apps"), U.PHRASES)
+        self.assertIn(("Мини-приложений пока нет.", "No mini apps yet."), U.PHRASES)
+        self.assertIn(("Добавить мини-приложение", "Add a mini app"), U.PHRASES)
+        self.assertIn(("Удалить мини-приложение «{n}» вместе с его данными?",
+                       "Remove the mini app “{n}” and its data?"), U.PHRASES)
+
+    def test_in_own_mac_json(self):
+        mac = mac_own_modules()
+        for name, (ru, en) in TITLES.items():
+            self.assertIn(name, mac, name)
+            self.assertEqual(mac[name]["title"]["ru"], ru)
+            self.assertEqual(mac[name]["title"]["en"], en)
+            self.assertEqual(mac[name].get("kind"), "miniapp", name)
+            self.assertIs(mac[name].get("offline"), True, name)
+
+    def test_bundled_start_matches_folder(self):
+        for name in MINI:
+            path = os.path.join(modules_dir(), name)
+            self.assertTrue(os.path.isdir(path), path)
+            start = W.bundled_start(path, "en")
+            self.assertEqual(start.get("hosts"), [])
+            self.assertIn("config", start)
+            self.assertEqual(start.get("kind"), "miniapp", name)
+            self.assertIs(start.get("offline"), True, name)
+
+    def test_komplekte_list_prefers_miniapp_kind(self):
+        """«В комплекте» offers miniapp; kind:module stays out; missing kind still offered."""
+        for name in MINI:
+            path = os.path.join(modules_dir(), name)
+            self.assertTrue(U.offer_in_miniapps_list(path), name)
+            kind = U.catalog_kind(path)
+            if kind is not None:
+                self.assertEqual(kind, "miniapp", name)
+        for name in ("MMM-FlingPortKeys", "MMM-FlingPortClimate", "MMM-FlingPortAbout",
+                     "MMM-FlingPortFavorites", "weather"):
+            path = os.path.join(modules_dir(), name)
+            if not os.path.isdir(path):
+                continue
+            kind = U.catalog_kind(path)
+            if kind == "module":
+                self.assertFalse(U.offer_in_miniapps_list(path), name)
+            elif kind is None:
+                self.assertTrue(U.offer_in_miniapps_list(path), name)
+        # pre-v2 / unknown entry: missing kind still offered (no auto-install)
+        self.assertTrue(U.offer_in_miniapps_list(os.path.join(modules_dir(), "not-in-catalog")))
+        self.assertIsNone(U.catalog_kind(os.path.join(modules_dir(), "not-in-catalog")))
+
+
+class MiniAppsPackage(unittest.TestCase):
+    def test_register_name_matches_file_and_permissions(self):
+        expect = {
+            "MMM-FlingPortNow": ["state"],
+            "MMM-FlingPortBreak": [],
+            "MMM-FlingPortVolume": ["state", "volume"],
+        }
+        for name, perms in expect.items():
+            path = os.path.join(modules_dir(), name)
+            pkg = W.Package(W.read_package(path))
+            self.assertEqual(pkg.name, name)
+            self.assertEqual(pkg.permissions, perms)
+            self.assertEqual(pkg.hosts, [])
+            self.assertFalse(pkg.helper)
+            self.assertIn(name + ".js", pkg.files)
+            self.assertIn("package.json", pkg.files)
+            self.assertIn("translations/en.json", pkg.files)
+            self.assertIn("translations/ru.json", pkg.files)
+
+    def test_install_is_manual_not_preenabled_in_empty_library(self):
+        """Catalog lists them; an empty library has none until the user adds."""
+        root = tempfile.mkdtemp(prefix="fling-mini-")
+        lib = W.Library(root)
+        self.assertEqual(lib.records, [])
+        for name in MINI:
+            self.assertIsNone(lib.get(name))
+        path = os.path.join(modules_dir(), "MMM-FlingPortNow")
+        pkg = W.Package(W.read_package(path))
+        start = W.bundled_start(path, "en")
+        self.assertEqual(start.get("kind"), "miniapp")
+        rec = lib.install(pkg, list(pkg.permissions), [], start)
+        self.assertEqual(rec["module"], "MMM-FlingPortNow")
+        self.assertTrue(rec["enabled"])  # enabled only after explicit install
+        self.assertEqual(rec["permissions"], ["state"])
+        self.assertEqual(rec["hosts"], [])
+        self.assertNotIn("kind", rec)  # UI metadata; not part of the installed record
+
+
+class MiniAppsNoNetwork(unittest.TestCase):
+    def test_package_json_hosts_empty_and_no_fetch_hosts_required(self):
+        for name in MINI:
+            folder = os.path.join(modules_dir(), name)
+            with open(os.path.join(folder, "package.json"), encoding="utf-8") as f:
+                pj = json.load(f)
+            self.assertEqual(pj["flingport"]["hosts"], [])
+            for fname in os.listdir(folder):
+                if not fname.endswith((".js", ".mjs")):
+                    continue
+                with open(os.path.join(folder, fname), encoding="utf-8") as f:
+                    body = f.read()
+                self.assertNotRegex(body, r"https?://", fname)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -3,11 +3,11 @@
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import Foundation
 
-/// Port: Russian for widgets: the cards, Settings → Widgets and the texts of FlingKit/Widgets.
+/// Port: Russian for widgets: the cards, Settings → Mini apps and the texts of FlingKit/Widgets.
 enum WidgetsRU {
     static let exact: [String: String] = [
-        "Widgets": "Виджеты",
-        "No widgets yet.": "Виджетов пока нет.",
+        "Mini apps": "Мини-приложения",
+        "No mini apps yet.": "Мини-приложений пока нет.",
         "Add from a file or folder…": "Добавить из файла или папки…",
         "Add…": "Добавить…",
         "Add": "Добавить",
@@ -29,12 +29,12 @@ enum WidgetsRU {
         "Needs a MagicMirror server part, may not work.": "Нужна серверная часть MagicMirror, может не работать.",
         "A widget is a MagicMirror² module: its zip file (GitHub: Code → Download ZIP) or its folder. FlingPort is not connected with the MagicMirror² project.":
             "Виджет — это модуль MagicMirror²: его zip-файл (GitHub: Code → Download ZIP) или папка. FlingPort не связан с проектом MagicMirror².",
-        "Widgets can't see your files, your home network or your TVs' logins, and connect only to the addresses you allow.":
-            "Виджеты не видят ваши файлы, домашнюю сеть и ключи телевизоров и подключаются только к разрешённым вами адресам.",
+        "Mini apps can't see your files, your home network or your TVs' logins, and connect only to the addresses you allow.":
+            "Мини-приложения не видят ваши файлы, домашнюю сеть и ключи телевизоров и подключаются только к разрешённым вами адресам.",
         "Add %@?": "Добавить %@?",
         "Replace %@?": "Заменить %@?",
-        "Remove the widget “%@” and its data?": "Удалить виджет «%@» вместе с его данными?",
-        // port: Settings → Widgets as on the PC (fling_widgetui.WidgetsPage)
+        "Remove the mini app “%@” and its data?": "Удалить мини-приложение «%@» вместе с его данными?",
+        // port: Settings → Mini apps as on the PC (fling_widgetui.WidgetsPage)
         "MagicMirror² modules (zip or folder) in the side window. Not affiliated with the project.":
             "Модули MagicMirror² (zip или папка) во втором окне. FlingPort с проектом не связан.",
         "On the panel": "На панели",
