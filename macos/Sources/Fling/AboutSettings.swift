@@ -85,7 +85,7 @@ struct AboutSettings: View {
         case .done(.latest): Text(tr("You have the latest version.")).foregroundStyle(.secondary)
         case .done(.newer(let version, let page)):
             Text(tr("Version available: ") + version)
-            Link(tr("Open the release page"), destination: page)
+            Link(tr("Open the release page"), destination: page).lookLink()
         case .done(.offline): Text(tr("GitHub can't be reached. Try again later.")).foregroundStyle(.secondary)
         case .done(.failed): Text(tr("Couldn't check. Open “Releases” below.")).foregroundStyle(.secondary)
         }
@@ -100,7 +100,7 @@ struct AboutSettings: View {
     }
 
     private func link(_ title: String, _ address: String) -> some View {
-        Link(tr(title), destination: URL(string: address)!)
+        Link(tr(title), destination: URL(string: address)!).lookLink()
     }
 
     /// "The original Fling for macOS was made by Damion Rashford and Tatiana", the names as links.

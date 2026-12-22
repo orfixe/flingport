@@ -37,11 +37,11 @@ final class StatusItemController: NSObject {
         // No fixed contentSize: panel height varies by state, and pinning it
         // clips the taller states.
         // Port: up to the screen's height, then it scrolls (PanelScroll.swift)
-        let host = NSHostingController(rootView: PanelScroll { PanelView(state: state) })
+        let host = NSHostingController(rootView: PanelScroll { PanelView(state: state) }.look(glass: true))
         host.sizingOptions = [.preferredContentSize]
         popover.contentViewController = host
         // Port: the second window beside it (tabs, what plays, widgets; FlingPanel.swift)
-        popover.sideContent = NSHostingView(rootView: PanelView(state: state, side: true))
+        popover.sideContent = NSHostingView(rootView: PanelView(state: state, side: true).look(glass: true))
 
         if let button = statusItem.button {
             button.image = MenuBarLogo.image(.unchecked)   // port: the PC logo (MenuBarLogo.swift)
@@ -62,6 +62,10 @@ final class StatusItemController: NSObject {
             .sink { [weak self] in self?.popover.animates = Motion.shared.on; self?.animate() }
             .store(in: &cancellables)
         popover.animates = Motion.shared.on
+        // Port: Settings → Appearance changed the icon (LookUI.swift)
+        NotificationCenter.default.publisher(for: Look.changed).receive(on: RunLoop.main)
+            .sink { [weak self] _ in self?.animate() }
+            .store(in: &cancellables)
 
         startPolling()
         watchMac()

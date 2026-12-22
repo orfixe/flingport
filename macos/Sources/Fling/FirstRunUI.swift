@@ -66,7 +66,7 @@ struct FirstRunView: View {
             HStack(spacing: 8) {
                 Text(tr("Language")).font(.system(size: 12)).foregroundStyle(.secondary)
                 // the words change in place; the restart is left out on the first run
-                LanguagePicker(offersSystem: false, relaunch: false) {
+                LanguagePicker(relaunch: false) {
                     welcomeLang = Lang.current
                     run.language = Lang.current
                 }

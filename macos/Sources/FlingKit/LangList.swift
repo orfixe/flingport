@@ -7,7 +7,8 @@ import Foundation
 /// `fling_langs.py` and Android's `LangPacks`. No AppKit and no settings here: every language
 /// picker and "As the system" go through these, and the tests check them.
 public enum LangList {
-    /// The codes, in the order of the languages' own names: Latin script first, then Greek,
+    /// The codes, in the order of the languages' own names (the pickers put the Mac's language,
+    /// English and Russian above the rest, see `choices`): Latin script first, then Greek,
     /// Cyrillic, Armenian, Georgian, Arabic, Devanagari, Thai, Chinese, Japanese, Korean.
     public static let all: [String] = [
         "az", "id", "cs", "de", "en", "es", "fr", "it", "hu", "nl", "uz", "pl", "pt", "ro", "sv", "vi", "tr",
@@ -26,12 +27,14 @@ public enum LangList {
 
     public static func native(_ code: String) -> String { natives[code] ?? code }
 
-    /// What the first run's welcome offers: the languages alone. The one the app found on the Mac
-    /// (`resolve`) is the marked one there, so "As the system" has no line of its own.
-    public static let firstRunChoices: [String?] = all.map { Optional($0) }
-
-    /// What Settings offers, in this order: nil ("As the system") first, then the languages.
-    public static let choices: [String?] = [nil] + all.map { Optional($0) }
+    /// What every language picker offers (the first run's welcome and Settings), in this order:
+    /// nil ("As the system"), the Mac's own language, English, Russian, then the rest in the
+    /// order of `all`. No language twice: on a Mac in English or Russian that line is not repeated.
+    public static func choices(system: String, in codes: [String] = all) -> [String?] {
+        var head: [String] = []
+        for code in [system, "en", "ru"] where codes.contains(code) && !head.contains(code) { head.append(code) }
+        return [nil] + head.map { Optional($0) } + codes.filter { !head.contains($0) }.map { Optional($0) }
+    }
 
     /// A code older systems still write for a language of ours.
     private static let aliases = ["in": "id"]

@@ -85,8 +85,8 @@ struct PortPanelRows: View {
                 .font(.system(size: 10)).foregroundStyle(.tertiary)
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 2)
-            Button(tr("How")) { PortServices.shared.openSettings() }.buttonStyle(.link).font(.system(size: 10))
-            Button(tr("Hide")) { settings.extensionHint = false }.buttonStyle(.link).font(.system(size: 10))
+            Button(tr("How")) { PortServices.shared.openSettings() }.buttonStyle(LookLinkStyle()).font(.system(size: 10))
+            Button(tr("Hide")) { settings.extensionHint = false }.buttonStyle(LookLinkStyle()).font(.system(size: 10))
         }
         .padding(.horizontal, 14).padding(.vertical, 4)
     }

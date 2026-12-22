@@ -53,7 +53,7 @@ final class TVPickerWindow: NSPanel, NSWindowDelegate, PanelChildWindow {
         delegate = self
         let glass = FlingPanel.glass()
         contentView = glass
-        let host = NSHostingController(rootView: TVPicker(state: state) { [weak self] in self?.dismiss() })
+        let host = NSHostingController(rootView: TVPicker(state: state) { [weak self] in self?.dismiss() }.look())
         host.sizingOptions = [.preferredContentSize]
         host.view.frame = glass.bounds
         host.view.autoresizingMask = [.width, .height]

@@ -110,7 +110,7 @@ struct VolumeChainView: View {
                    let plan = VolumeEvenOut.plan(main: main, box: hop,
                                                  mainNow: main.via == .device ? state.tvVolumeTarget : nil) {
                     Button(VolumeText.evenOut) { evenOut(main: main, box: hop, plan) }
-                        .buttonStyle(.link)
+                        .buttonStyle(LookLinkStyle())
                         .font(.system(size: 10.5))
                         .help(VolumeText.evenOutHelp(hop))
                 }
@@ -146,7 +146,7 @@ struct VolumeChainView: View {
                     .lineLimit(1)
             } else if state.canAllowControl(hop) {
                 Button(VolumeText.allowControl) { state.allowControl(of: hop) }
-                    .buttonStyle(.link)
+                    .buttonStyle(LookLinkStyle())
                     .font(.system(size: 10.5))
                     .help(VolumeText.allowControlHelp)
             }

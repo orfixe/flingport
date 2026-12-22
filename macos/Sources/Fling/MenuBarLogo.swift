@@ -17,10 +17,46 @@ enum MenuBarLogo {
     private static var cache: [String: NSImage] = [:]
 
     @MainActor static func image(_ look: Look, frame: Int? = nil) -> NSImage {
+        // Settings → Appearance → "Menu bar icon in the icon's colours": the app's icon, small
+        if AppLook.shared.colourBar {
+            let c = LookArt.colours(AppLook.shared.choice.icon)
+            let key = "c-\(look)-\(frame ?? -1)-\(AppLook.shared.choice.icon.rawValue)-\(c.from.hashValue)"
+            if let img = cache[key] { return img }
+            let img = drawPlate(look, frame: frame, colours: c, edge: AppLook.shared.choice.icon == .paper)
+            cache[key] = img
+            return img
+        }
         let key = "\(look)-\(frame ?? -1)"
         if let img = cache[key] { return img }
         let img = draw(look, frame: frame)
         cache[key] = img
+        return img
+    }
+
+    /// The icon's plate with its sign, 18 points; the dot in the TV keeps telling the state, and the
+    /// whole is dimmed until the TV has answered.
+    private static func drawPlate(_ look: Look, frame: Int?, colours c: (from: NSColor, to: NSColor, sign: NSColor), edge: Bool) -> NSImage {
+        let img = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { _ in
+            guard let g = NSGraphicsContext.current?.cgContext else { return false }
+            if look == .unchecked || look == .unreachable { g.setAlpha(0.6) }
+            g.beginTransparencyLayer(auxiliaryInfo: nil)
+            let rect = CGRect(x: 1, y: 1, width: 16, height: 16)
+            let plate = CGPath(roundedRect: rect, cornerWidth: 4, cornerHeight: 4, transform: nil)
+            g.saveGState()
+            g.addPath(plate); g.clip()
+            if let grad = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB), colors: [c.from.cgColor, c.to.cgColor] as CFArray, locations: [0, 1]) {
+                g.drawLinearGradient(grad, start: CGPoint(x: 1, y: 17), end: CGPoint(x: 17, y: 1), options: [])
+            }
+            g.restoreGState()
+            if edge { g.addPath(plate); g.setStrokeColor(NSColor.black.withAlphaComponent(0.18).cgColor); g.setLineWidth(0.5); g.strokePath() }
+            let dot: NSColor? = look == .casting || look == .connected ? NSColor(srgbRed: 0.35, green: 0.95, blue: 0.5, alpha: 1)
+                : look == .unreachable ? NSColor(srgbRed: 1, green: 0.35, blue: 0.3, alpha: 1) : nil
+            LookArt.sign(g, in: rect, colour: c.sign, lit: frame.flatMap { $0 < 3 ? $0 : nil }, dot: dot, swell: frame == 3)
+            g.endTransparencyLayer()
+            return true
+        }
+        img.isTemplate = false
+        img.accessibilityDescription = "FlingPort"
         return img
     }
 

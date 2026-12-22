@@ -205,7 +205,7 @@ enum SceneEditorWindow {
         w.title = tr("FlingPort — scene")
         w.isReleasedWhenClosed = false
         w.contentViewController = NSHostingController(rootView: SceneEditorView(
-            extras: extras, scene: start, isNew: isNew, close: { [weak w] in w?.close() }))
+            extras: extras, scene: start, isNew: isNew, close: { [weak w] in w?.close() }).look())
         w.setContentSize(NSSize(width: 460, height: 500))
         w.center()
         window = w

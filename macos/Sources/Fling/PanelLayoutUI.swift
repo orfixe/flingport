@@ -136,7 +136,7 @@ enum PinnedRemote {
         w.isReleasedWhenClosed = false
         w.hidesOnDeactivate = false
         w.becomesKeyOnlyIfNeeded = true
-        w.contentViewController = NSHostingController(rootView: PinnedRemoteView(state: state))
+        w.contentViewController = NSHostingController(rootView: PinnedRemoteView(state: state).look())
         w.minSize = NSSize(width: 260, height: 300)
         if !w.setFrameUsingName("FlingportPinnedRemote") { w.center() }
         w.setFrameAutosaveName("FlingportPinnedRemote")
