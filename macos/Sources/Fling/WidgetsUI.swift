@@ -291,7 +291,6 @@ struct WidgetCard: View {
     /// Port: shown in the panel (dragged there), not in the second window.
     var inPanel = false
     @State private var hovering = false
-    static let controlsHeight: CGFloat = 18, controlsTuck: CGFloat = 4
     /// Addresses to approve, without those a bundled module does well without.
     private var asks: [String] { runner.blocked.filter { !(BundledWidget.find(widget.module, in: WidgetGlue.bundled)?.notNeeded ?? []).contains($0) } }
 
@@ -312,32 +311,30 @@ struct WidgetCard: View {
                 .buttonStyle(.plain)
                 .help(tr("Unfold"))
             }
-            // The card's own controls have a line of their own above the page. They lay over its top right
-            // corner before, on the end of a first line that runs the whole width ("Now on TV", the third
-            // tile of "Favourites"). Always there, dim: the page takes the hover, so it can't call them up.
-            if !collapsed {
-                HStack(spacing: 2) {
-                    WidgetGrip(id: widget.id)
-                    Button { WidgetColumn.shared.toggle(widget.id) } label: {
-                        Image(systemName: "chevron.up.circle.fill").foregroundStyle(Color.secondary)
-                    }
-                    .buttonStyle(.plain).help(tr("Fold")).accessibilityLabel(tr("Fold"))
-                    menu
-                }
-                .opacity(hovering || !asks.isEmpty ? 1 : 0.45)
-                .frame(maxWidth: .infinity, alignment: .trailing)
-                .padding(.trailing, 5)
-                .frame(height: Self.controlsHeight)
-                .zIndex(1)
-            }
             content
                 .frame(height: collapsed ? 0 : nil).clipped()
                 .opacity(collapsed ? 0 : 1)
-                .padding(.top, collapsed ? 0 : -Self.controlsTuck)       // the page has an empty edge of its own
         }
             .frame(maxWidth: .infinity)
             .background(Color.primary.opacity(0.05))
             .clipShape(RoundedRectangle(cornerRadius: 12))
+            .overlay(alignment: .topTrailing) {
+                // Always there, dim: the widget's web page takes the hover, so it can't call them up. They
+                // lie in the page's top edge, which the page keeps empty for them (WidgetWeb.controlsRoom):
+                // before, they covered the end of a first line that ran the whole width.
+                if !collapsed {
+                    HStack(spacing: 2) {
+                        WidgetGrip(id: widget.id)
+                        Button { WidgetColumn.shared.toggle(widget.id) } label: {
+                            Image(systemName: "chevron.up.circle.fill").foregroundStyle(Color.secondary)
+                        }
+                        .buttonStyle(.plain).help(tr("Fold")).accessibilityLabel(tr("Fold"))
+                        menu
+                    }
+                    .opacity(hovering || !asks.isEmpty ? 1 : 0.45)
+                    .padding(.horizontal, 5).padding(.top, 2)
+                }
+            }
             .onHover { hovering = $0 }
             .accessibilityElement(children: .contain)
             .accessibilityLabel(widget.module)
@@ -347,6 +344,7 @@ struct WidgetCard: View {
         if case .stopped(let why) = runner.phase {
             VStack(alignment: .leading, spacing: 6) {
                 Text(widget.module).font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
+                    .padding(.trailing, 56)                     // the card's controls
                 Text(tr(why)).font(.system(size: 11)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
