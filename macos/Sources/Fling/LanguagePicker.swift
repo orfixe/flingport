@@ -7,8 +7,9 @@ import FlingKit
 
 /// Port: the language picker. The language is chosen in two places only, and both use this:
 ///
-/// Settings (`offersSystem`): "As the system" first, with the language it gives now beside it,
-/// then every language; the stored choice is marked, "As the system" when nothing is stored.
+/// Settings (`offersSystem`): "As the system" first, shown as a globe with the name of the
+/// language the Mac gives now ("🌐 Русский"), then every language; the stored choice is marked,
+/// the globe's line when nothing is stored.
 ///
 /// The first run's welcome: the languages only. FlingPort already shows itself in the language it
 /// found on the Mac (English when the Mac's is not one of ours) and that language is the marked

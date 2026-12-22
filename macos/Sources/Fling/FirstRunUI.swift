@@ -12,6 +12,9 @@ final class FirstRunCenter: ObservableObject {
     static let shared = FirstRunCenter()
     /// Nil: not running.
     @Published var step: FirstRunStep? = FirstRun.needed() ? .welcome : nil
+    /// The language the welcome was switched to, in place: what is drawn beside the welcome (the
+    /// side window with the tab and the mini apps) is drawn again in it.
+    @Published var language = Lang.current
 
     func next(state: AppState) {
         guard let s = step else { return }
@@ -63,7 +66,10 @@ struct FirstRunView: View {
             HStack(spacing: 8) {
                 Text(tr("Language")).font(.system(size: 12)).foregroundStyle(.secondary)
                 // the words change in place; the restart is left out on the first run
-                LanguagePicker(offersSystem: false, relaunch: false) { welcomeLang = Lang.current }
+                LanguagePicker(offersSystem: false, relaunch: false) {
+                    welcomeLang = Lang.current
+                    run.language = Lang.current
+                }
                 .pickerStyle(.menu)
                 .labelsHidden()
                 .fixedSize()

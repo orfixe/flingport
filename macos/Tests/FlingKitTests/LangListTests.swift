@@ -106,9 +106,27 @@ import Testing
 
     @Test func theChosenLanguageGoesFirstForTheSystemsOwnWindows() {
         #expect(LangList.appleLanguages(stored: "de", system: ["ru-CA", "en-CA"]) == ["de", "ru-CA", "en-CA"])
-        #expect(LangList.appleLanguages(stored: "ru", system: ["ru-CA", "en-CA"]) == ["ru", "en-CA"])
-        #expect(LangList.appleLanguages(stored: "zh", system: ["zh-Hant-HK", "en-US"]) == ["zh-Hans", "en-US"])
         #expect(LangList.appleLanguages(stored: "pt", system: []) == ["pt-BR"])
+        #expect(LangList.appleLanguages(stored: "zh", system: ["en-US"]) == ["zh-Hans", "en-US"])
+    }
+
+    /// The Mac's own kind of the chosen language stays: Traditional Chinese is not turned into
+    /// Simplified in the windows macOS draws, nor Portugal's Portuguese into Brazil's.
+    @Test func theMacsOwnKindOfTheChosenLanguageIsKept() {
+        #expect(LangList.appleLanguages(stored: "ru", system: ["ru-CA", "en-CA"]) == ["ru-CA", "en-CA"])
+        #expect(LangList.appleLanguages(stored: "zh", system: ["zh-Hant-HK", "en-US"]) == ["zh-Hant-HK", "en-US"])
+        #expect(LangList.appleLanguages(stored: "zh", system: ["en-US", "zh-Hant-TW", "zh-Hans-CN"]) == ["zh-Hant-TW", "zh-Hans-CN", "en-US"])
+        #expect(LangList.appleLanguages(stored: "pt", system: ["de-DE", "pt-PT"]) == ["pt-PT", "de-DE"])
+    }
+
+    /// macOS has no words for these: asked for, it mixed English, the language's dates and the
+    /// Mac's own language in one window. Its windows stay in the Mac's language.
+    @Test(arguments: ["kk", "be", "uz", "az", "ka", "hy", "ky"])
+    func aLanguageMacOSDoesNotDrawLeavesItsWindowsToTheMac(code: String) {
+        #expect(LangList.all.contains(code))
+        #expect(LangList.appleLanguages(stored: code, system: ["ru-CA", "en-CA"]) == nil)
+        #expect(LangList.appleLanguages(stored: code, system: [code, "ru-RU"]) == nil)
+        #expect(LangList.resolve(stored: code, preferred: ["ru-CA"]) == code)   // FlingPort itself is in it
     }
 
     @Test func asTheSystemKeepsNoListOfItsOwn() {

@@ -78,13 +78,24 @@ public enum LangList {
         }
     }
 
+    /// Languages of ours that macOS has no words of its own for (AppKit ships no kk, be, uz, az,
+    /// ka, hy or ky). Asked for one of them, it drew its windows in English with the dates in
+    /// that language, three languages in one window on a Mac in Russian. So these are not asked
+    /// for (and are not in Info.plist's CFBundleLocalizations): macOS draws its own windows in
+    /// the Mac's language, whole.
+    public static let notDrawnByMacOS: Set<String> = ["kk", "be", "uz", "az", "ka", "hy", "ky"]
+
     /// The app's own `AppleLanguages` for a stored choice, so that the windows macOS draws itself
-    /// are in it: the chosen language first, then the Mac's own list without it. nil ("As the
-    /// system", or a choice that is no longer in the list): the app keeps no list of its own.
+    /// are in it: the chosen language first, then the Mac's own list without it. Where the Mac
+    /// has the chosen language in its list, its own tags stand for it as they are: Chinese on a
+    /// Mac in `zh-Hant-HK` keeps macOS's windows in Traditional, Portuguese on one in `pt-PT` in
+    /// Portugal's. nil ("As the system", a choice that is no longer in the list, or a language
+    /// macOS does not draw, `notDrawnByMacOS`): the app keeps no list of its own.
     /// `system` is the Mac's list, never the app's own earlier one: built from its own answer,
     /// the choice would stay for ever.
     public static func appleLanguages(stored: String?, system: [String], in codes: [String] = all) -> [String]? {
-        guard let code = saved(stored, in: codes) else { return nil }
-        return [systemTag(code)] + system.filter { fromTag($0, in: codes) != code }
+        guard let code = saved(stored, in: codes), !notDrawnByMacOS.contains(code) else { return nil }
+        let macsOwn = system.filter { fromTag($0, in: codes) == code }
+        return (macsOwn.isEmpty ? [systemTag(code)] : macsOwn) + system.filter { fromTag($0, in: codes) != code }
     }
 }

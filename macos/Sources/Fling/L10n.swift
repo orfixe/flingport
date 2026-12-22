@@ -224,18 +224,15 @@ extension Lang {
     static func isPartial(_ code: String) -> Bool { LangCoverage.isPartial(coverage[code] ?? 0) }
 
     /// A language's line in a picker: the flag, its own name and, for a partial one, a quiet
-    /// "partial" in the language the app is in now. Only the look: what is saved is the code.
+    /// "partial" in the language the app is in now. nil is "As the system": the globe and the name
+    /// of the language the Mac gives. Only the look: what is saved is the code.
     static func menuTitle(_ code: String?, size: CGFloat = NSFont.systemFontSize) -> NSAttributedString {
         let font = NSFont.menuFont(ofSize: size)
-        guard let code else {
-            // "As the system", Settings' first line, and quietly the language that gives now
-            let title = NSMutableAttributedString(string: "\(flag(nil))  \(tr("As the system"))", attributes: [.font: font])
-            title.append(NSAttributedString(string: "  \(tr("now: "))\(native(systemCode()))",
-                                            attributes: [.font: font, .foregroundColor: NSColor.secondaryLabelColor]))
-            return title
-        }
-        let title = NSMutableAttributedString(string: "\(flag(code))  \(native(code))", attributes: [.font: font])
-        if isPartial(code) {
+        // "As the system", Settings' first line: the globe and the name of the language that gives
+        // now, as on the PC. The words "As the system" are not shown: the name says more.
+        let shown = code ?? systemCode()
+        let title = NSMutableAttributedString(string: "\(flag(code))  \(native(shown))", attributes: [.font: font])
+        if isPartial(shown) {
             title.append(NSAttributedString(string: "  \(tr("partial"))",
                                             attributes: [.font: font, .foregroundColor: NSColor.secondaryLabelColor]))
         }
