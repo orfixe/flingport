@@ -913,9 +913,18 @@ def _adb_kill_server(folder: str) -> None:
 _SDK_REPO = "https://dl.google.com/android/repository/"
 
 
+def _linux_x86_64() -> bool:
+    import platform
+    return platform.machine().lower() in ("x86_64", "amd64")
+
+
 def _platform_tools_latest() -> Release:
     """Google's SDK repository lists each platform-tools zip with its size and SHA-1."""
     import xml.etree.ElementTree as ET
+    if P.IS_LINUX and not _linux_x86_64():
+        # Google builds the Linux zip for x86-64 only: on a Raspberry Pi or another ARM computer its adb
+        # does not start ("Exec format error"). The distribution has its own (apt install adb).
+        raise ToolError("Google не выпускает adb для этого процессора — установите его из пакетов (sudo apt install adb)")
     host = "windows" if P.IS_WIN else "macosx" if P.IS_MAC else "linux"
     root = ET.fromstring(_get_bytes(_SDK_REPO + "repository2-3.xml", 30))
 
@@ -1196,6 +1205,8 @@ EN_PHRASES = [
     ("в этой папке слишком много файлов — используйте копию на месте",
      "this folder has too many files — use the copy where it is"),
     ("Google не опубликовал platform-tools для этой системы", "Google hasn't published platform-tools for this system"),
+    ("Google не выпускает adb для этого процессора — установите его из пакетов (sudo apt install adb)",
+     "Google has no adb build for this processor — install it from your packages (sudo apt install adb)"),
     ("контрольные суммы scrcpy не совпадают — установка отменена",
      "scrcpy's checksums don't match — installation cancelled"),
     ("не вышло", "it didn't work"),
