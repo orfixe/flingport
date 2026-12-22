@@ -117,6 +117,10 @@ PHRASES = [
      "TV menus show; SmartTube usually mirrors without a black screen."),
     ("YouTube: показываю тот же ролик здесь (звук на ТВ). Связка YouTube даёт точный кадр.",
      "YouTube: showing the same video here (sound on the TV). Linking YouTube keeps the frame in sync."),
+    ("YouTube: ролик здесь со звуком. На ТВ можно приглушить. «Из ТВ» — звук только с телевизора.",
+     "YouTube: video here with sound. You can mute the TV. “From TV” — sound only from the television."),
+    ("YouTube: картинка здесь, звук на ТВ. «Из компьютера» — звук тоже здесь.",
+     "YouTube: picture here, sound on the TV. “From computer” — sound here too."),
     ("YouTube на ТВ защищён от записи. Свяжите YouTube по коду — покажем ролик здесь вместо чёрного экрана.",
      "YouTube on the TV can't be screen-captured. Link YouTube by code — we'll show the video here instead of a black screen."),
 ] + [(ru, en) for ru, en in PROBLEMS.values()]

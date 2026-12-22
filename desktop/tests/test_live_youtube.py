@@ -33,16 +33,23 @@ class LiveYoutubeHelpers(unittest.TestCase):
         s = FakeState(status={"content_id": "abcdefghijk"})
         self.assertEqual(YT.video_id_of(s), "abcdefghijk")
 
-    def test_embed_url_muted_autoplay(self):
-        u = YT.embed_url("dQw4w9WgXcQ", 65.2, True)
+    def test_embed_url_with_sound(self):
+        u = YT.embed_url("dQw4w9WgXcQ", 65.2, True, mute=False)
         self.assertIn("youtube-nocookie.com/embed/dQw4w9WgXcQ", u)
-        self.assertIn("mute=1", u)
+        self.assertIn("mute=0", u)
         self.assertIn("autoplay=1", u)
         self.assertIn("start=65", u)
+
+    def test_embed_url_muted(self):
+        u = YT.embed_url("dQw4w9WgXcQ", 0, True, mute=True)
+        self.assertIn("mute=1", u)
 
     def test_allow_nav(self):
         self.assertTrue(YT.allow_nav("https://www.youtube-nocookie.com/embed/x"))
         self.assertFalse(YT.allow_nav("https://evil.example/"))
+
+    def test_browser_args_allow_unmuted_autoplay(self):
+        self.assertIn("autoplay-policy=no-user-gesture-required", YT._BROWSER_ARGS)
 
 
 if __name__ == "__main__":

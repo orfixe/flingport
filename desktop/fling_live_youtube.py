@@ -3,8 +3,8 @@
 """LIVE companion for official YouTube on the TV.
 
 The TV's YouTube app paints DRM video that scrcpy cannot mirror (black plane). When we know
-the video id (YouTube Lounge link, or Cast/content_id), LIVE shows the same video in a muted
-WebView2 embed on the PC — picture here, sound on the TV, remote still drives the TV."""
+the video id (YouTube Lounge link, or Cast/content_id), LIVE shows the same video in a
+WebView2 embed on the PC. Sound can play here (WebView2 autoplay policy) or stay on the TV."""
 from __future__ import annotations
 
 import os
@@ -19,6 +19,12 @@ _YT_PKGS = frozenset({
     "com.google.android.youtube.tvkids",
     "com.google.android.apps.youtube.unplugged",
 })
+
+# Chromium flag: unmuted autoplay without a click (WebView2 / Edge docs + MS feedback #1598)
+_BROWSER_ARGS = (
+    "--disable-features=msSmartScreenProtection "
+    "--autoplay-policy=no-user-gesture-required"
+)
 
 _ENV = None
 _ENV_ERR = None
@@ -78,11 +84,12 @@ def playing_of(state) -> bool:
         return st.get("state") == "PLAYING"
     return True
 
-def embed_url(vid: str, start: float, playing: bool) -> str:
+
+def embed_url(vid: str, start: float, playing: bool, *, mute: bool = False) -> str:
+    """YouTube nocookie embed. mute=False needs WebView2 --autoplay-policy=no-user-gesture-required."""
     t = max(0, int(start))
-    # mute=1: TV keeps the audio; autoplay so the picture starts without a click
-    q = (f"autoplay={'1' if playing else '0'}&mute=1&controls=1&rel=0&modestbranding=1"
-         f"&playsinline=1&fs=0&start={t}")
+    q = (f"autoplay={'1' if playing else '0'}&mute={'1' if mute else '0'}&controls=1&rel=0"
+         f"&modestbranding=1&playsinline=1&fs=0&start={t}")
     return f"https://www.youtube-nocookie.com/embed/{vid}?{q}"
 
 
@@ -115,7 +122,9 @@ def with_env(done):
         import fling_webview2 as WV2
         if not (WV2.loader_path() and WV2.version()):
             raise RuntimeError("WebView2 runtime missing")
-        WV2.Environment(_data_folder(), "--disable-features=msSmartScreenProtection", "ru", _env_ready)
+        # Also set env var before Create: some runtimes only read it at process start
+        os.environ.setdefault("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", _BROWSER_ARGS)
+        WV2.Environment(_data_folder(), _BROWSER_ARGS, "ru", _env_ready)
     except Exception as e:
         _env_ready(None, e)
 
@@ -150,20 +159,20 @@ class LiveYtPane:
         self.wrap.hide()
         self.view = None
         self._vid = self._url = None
+        self._mute = False
         self._ready = False
-        self._pending = None          # (vid, start, playing) while env/view starts
+        self._pending = None
         self._err = None
 
     @property
     def active(self) -> bool:
         return bool(self._vid) and self.wrap.isVisible()
 
-    def set_video(self, vid: str, start: float, playing: bool):
-        url = embed_url(vid, start, playing)
-        same = vid == self._vid and self._ready and self.wrap.isVisible()
-        self._vid, self._pending = vid, (vid, start, playing)
+    def set_video(self, vid: str, start: float, playing: bool, *, mute: bool = False):
+        url = embed_url(vid, start, playing, mute=mute)
+        same = (vid == self._vid and mute == self._mute and self._ready and self.wrap.isVisible())
+        self._vid, self._mute, self._pending = vid, mute, (vid, start, playing, mute)
         if same and self._url and self._url.split("start=")[0] == url.split("start=")[0]:
-            # same clip: only seek by reload when start jumped a lot (Lounge drift)
             try:
                 old_t = int(self._url.split("start=")[-1].split("&")[0])
             except ValueError:
@@ -199,7 +208,8 @@ class LiveYtPane:
             return
         if self.view is not None:
             if self._pending:
-                self.set_video(*self._pending)
+                v, s, p, m = self._pending
+                self.set_video(v, s, p, mute=m)
             return
         try:
             import fling_webview2 as WV2
@@ -209,7 +219,6 @@ class LiveYtPane:
             self._err = e
             print("live youtube view:", e, flush=True)
 
-    # --- WebView2 host ---
     def view_ready(self, error):
         if error is not None:
             self._err = error
@@ -222,7 +231,7 @@ class LiveYtPane:
             self.view.show(True)
 
     def view_request(self, url, method):
-        return None                                 # passthrough to the network (YouTube CDN)
+        return None
 
     def view_navigates(self, url):
         return allow_nav(url)
