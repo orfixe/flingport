@@ -24,7 +24,8 @@
 .fw-secret { font-family: ui-monospace, Menlo, monospace; user-select: all; word-break: break-all; }
 .fw-dots { letter-spacing: 2px; color: var(--color-text-dimmed); }
 .fw-keys { display: flex; gap: 8px; }
-.fw-keys button { flex: 1; }
+/* each as wide as its words need, the rest shared: "Показать пароль" stays on one line beside "Скрыть" */
+.fw-keys button { flex: 1 1 auto; padding: 0 8px; white-space: nowrap; }
 .fw button.fw-link { align-self: center; height: auto; padding: 2px 4px; background: none; color: var(--color-accent); font-size: 12px; }
 .fw button.fw-link:hover { background: none; text-decoration: underline; }
 .fw-kept { display: flex; align-items: center; justify-content: space-between; gap: 8px; line-height: 1.3; }
