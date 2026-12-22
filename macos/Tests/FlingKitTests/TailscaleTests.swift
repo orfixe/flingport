@@ -137,6 +137,20 @@ import Testing
         #expect(TailnetPing.parse("ping \"100.88.7.6\" timed out") == nil)
     }
 
+    @Test func aPingUnderOneMillisecondIsNotZero() {
+        func shown(_ ms: Double) -> String { TailnetPing(ms: ms, direct: true, relay: "").wholeMs }
+        #expect(shown(0) == "<1")
+        #expect(shown(0.3) == "<1")
+        #expect(shown(0.5) == "<1")
+        #expect(shown(0.99) == "<1")                 // not rounded up to "1"
+        #expect(shown(1) == "1")
+        #expect(shown(1.4) == "1")
+        #expect(shown(3.5) == "4")
+        #expect(shown(38) == "38")
+        let parsed = TailnetPing.parse("pong from bravia (100.88.7.6) via 192.168.1.20:41641 in 0.4ms")
+        #expect(parsed?.wholeMs == "<1")
+    }
+
     @Test func test_addresses() {
         #expect(Tailnet.isTailnetIP("100.64.0.1"))
         #expect(Tailnet.isTailnetIP("100.127.255.254"))

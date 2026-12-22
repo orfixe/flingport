@@ -1,11 +1,11 @@
 -- SPDX-License-Identifier: MIT
 -- Copyright (c) 2026 orfixe and the Fling port contributors
--- "Flingport Installer.app": install, update or remove Flingport without Terminal.
+-- "FlingPort Installer.app": install, update or remove FlingPort without Terminal.
 -- All the work is done by install.sh / uninstall.sh in this app's Resources (the same
 -- macos/install.sh as the Terminal install): the release must match the signed
--- SHA256SUMS.txt, and the Flingport already there stays if anything fails.
--- Flingport itself is in Resources (Flingport.app.zip, of this installer's version): it is
--- installed from there, checked against its release's signed list. Only when the Flingport
+-- SHA256SUMS.txt, and the FlingPort already there stays if anything fails.
+-- FlingPort itself is in Resources (Flingport.app.zip, of this installer's version): it is
+-- installed from there, checked against its release's signed list. Only when the FlingPort
 -- already installed is as new or newer does "Update" download the latest release.
 -- Built by macos/build-installer.sh.
 
@@ -21,7 +21,7 @@ end T
 on run
 	set ru to (user locale of (system info)) starts with "ru"
 	set home to POSIX path of (path to home folder)
-	-- tests: a separate home folder, so the Flingport of this Mac is not touched
+	-- tests: a separate home folder, so the FlingPort of this Mac is not touched
 	set testHome to system attribute "FLING_PORT_HOME"
 	if testHome is not "" then set home to testHome & "/"
 	set logFile to home & "Library/Logs/Flingport Installer.log"
@@ -56,39 +56,39 @@ on run
 	if useBundled then set extraEnv to " FLING_PORT_BUNDLED=" & quoted form of bundled & " FLING_PORT_TAG=" & quoted form of ("v" & bundledVer)
 
 	if ver is "" and useBundled then
-		set r to display dialog T("Install Flingport " & bundledVer & " into " & shown & "?" & return & return & ¬
-			"Flingport is inside this installer. It checks it against the release's signed SHA256SUMS.txt (downloaded from github.com/orfixe/flingport, a small file) and starts Flingport.", ¬
-			"Установить Flingport " & bundledVer & " в " & shown & "?" & return & return & ¬
-			"Flingport уже внутри установщика. Он сверит его с подписанным SHA256SUMS.txt релиза (маленький файл с github.com/orfixe/flingport) и запустит Flingport.") ¬
-			with title "Flingport" buttons {T("Cancel", "Отмена"), T("Install", "Установить")} ¬
+		set r to display dialog T("Install FlingPort " & bundledVer & " into " & shown & "?" & return & return & ¬
+			"FlingPort is inside this installer. It checks it against the release's signed SHA256SUMS.txt (downloaded from github.com/orfixe/flingport, a small file) and starts FlingPort.", ¬
+			"Установить FlingPort " & bundledVer & " в " & shown & "?" & return & return & ¬
+			"FlingPort уже внутри установщика. Он сверит его с подписанным SHA256SUMS.txt релиза (маленький файл с github.com/orfixe/flingport) и запустит FlingPort.") ¬
+			with title "FlingPort" buttons {T("Cancel", "Отмена"), T("Install", "Установить")} ¬
 			default button 2 cancel button 1 with icon note
-		my runScript("install.sh", appPath, T("Installing Flingport", "Установка Flingport"))
+		my runScript("install.sh", appPath, T("Installing FlingPort", "Установка FlingPort"))
 	else if ver is "" then
-		set r to display dialog T("Install Flingport into " & shown & "?" & return & return & ¬
-			"Downloads the latest release from github.com/orfixe/flingport, checks it against the signed SHA256SUMS.txt and starts Flingport.", ¬
-			"Установить Flingport в " & shown & "?" & return & return & ¬
-			"Скачает последний релиз с github.com/orfixe/flingport, сверит с подписанным SHA256SUMS.txt и запустит Flingport.") ¬
-			with title "Flingport" buttons {T("Cancel", "Отмена"), T("Install", "Установить")} ¬
+		set r to display dialog T("Install FlingPort into " & shown & "?" & return & return & ¬
+			"Downloads the latest release from github.com/orfixe/flingport, checks it against the signed SHA256SUMS.txt and starts FlingPort.", ¬
+			"Установить FlingPort в " & shown & "?" & return & return & ¬
+			"Скачает последний релиз с github.com/orfixe/flingport, сверит с подписанным SHA256SUMS.txt и запустит FlingPort.") ¬
+			with title "FlingPort" buttons {T("Cancel", "Отмена"), T("Install", "Установить")} ¬
 			default button 2 cancel button 1 with icon note
-		my runScript("install.sh", appPath, T("Installing Flingport", "Установка Flingport"))
+		my runScript("install.sh", appPath, T("Installing FlingPort", "Установка FlingPort"))
 	else
 		if useBundled then
-			set upEn to "Update: installs Flingport " & bundledVer & " from this installer over it, settings stay."
-			set upRu to "Обновить: поставит Flingport " & bundledVer & " из этого установщика, настройки сохранятся."
+			set upEn to "Update: installs FlingPort " & bundledVer & " from this installer over it, settings stay."
+			set upRu to "Обновить: поставит FlingPort " & bundledVer & " из этого установщика, настройки сохранятся."
 		else
 			set upEn to "Update: installs the latest signed release over it, settings stay."
 			set upRu to "Обновить: поставит последний подписанный релиз, настройки сохранятся."
 		end if
-		set r to display dialog T("Flingport " & ver & " is installed: " & shown & "." & return & return & ¬
+		set r to display dialog T("FlingPort " & ver & " is installed: " & shown & "." & return & return & ¬
 			upEn & return & ¬
-			"Uninstall: removes Flingport and its data from this Mac.", ¬
-			"Flingport " & ver & " установлен: " & shown & "." & return & return & ¬
+			"Uninstall: removes FlingPort and its data from this Mac.", ¬
+			"FlingPort " & ver & " установлен: " & shown & "." & return & return & ¬
 			upRu & return & ¬
-			"Удалить: уберёт Flingport и его данные с этого Мака.") ¬
-			with title "Flingport" buttons {T("Uninstall…", "Удалить…"), T("Cancel", "Отмена"), T("Update", "Обновить")} ¬
+			"Удалить: уберёт FlingPort и его данные с этого Мака.") ¬
+			with title "FlingPort" buttons {T("Uninstall…", "Удалить…"), T("Cancel", "Отмена"), T("Update", "Обновить")} ¬
 			default button 3 cancel button 2 with icon note
 		if button returned of r is T("Update", "Обновить") then
-			my runScript("install.sh", appPath, T("Updating Flingport", "Обновление Flingport"))
+			my runScript("install.sh", appPath, T("Updating FlingPort", "Обновление FlingPort"))
 		else
 			my confirmUninstall(appPath, shown)
 		end if
@@ -96,17 +96,17 @@ on run
 end run
 
 on confirmUninstall(appPath, shown)
-	display dialog T("Remove Flingport?" & return & return & ¬
+	display dialog T("Remove FlingPort?" & return & return & ¬
 		"Removed: " & shown & ", ~/Library/Application Support/Fling Port and …/Fling (settings, TV keys), its logs and caches, its Keychain items (Kodi logins, Climate token)." & return & ¬
 		"Kept: ~/Pictures/Fling, ~/.android/adbkey, catt and uv." & return & ¬
 		"The TVs will ask to allow this Mac again after a new install.", ¬
-		"Удалить Flingport?" & return & return & ¬
+		"Удалить FlingPort?" & return & return & ¬
 		"Удаляется: " & shown & ", ~/Library/Application Support/Fling Port и …/Fling (настройки, ключи ТВ), логи и кэш, его записи в Связке ключей (логины Kodi, токен Climate)." & return & ¬
 		"Остаётся: ~/Pictures/Fling, ~/.android/adbkey, catt и uv." & return & ¬
 		"После новой установки телевизоры снова спросят разрешение для этого Мака.") ¬
-		with title "Flingport" buttons {T("Cancel", "Отмена"), T("Uninstall", "Удалить")} ¬
+		with title "FlingPort" buttons {T("Cancel", "Отмена"), T("Uninstall", "Удалить")} ¬
 		default button 1 cancel button 1 with icon caution
-	my runScript("uninstall.sh", appPath, T("Removing Flingport", "Удаление Flingport"))
+	my runScript("uninstall.sh", appPath, T("Removing FlingPort", "Удаление FlingPort"))
 end confirmUninstall
 
 -- Runs a script from Resources in the background, shows its "==>" steps, reports the end.
@@ -140,7 +140,7 @@ on runScript(scriptName, appPath, title)
 			set progress additional description to stepLine
 		end repeat
 	on error number -128
-		-- Stop: the script undoes its own half-done work (the old Flingport stays)
+		-- Stop: the script undoes its own half-done work (the old FlingPort stays)
 		do shell script "pkill -TERM -P " & pid & " ; kill -TERM " & pid & " 2>/dev/null; true"
 		repeat 50 times
 			delay 0.2
@@ -149,8 +149,8 @@ on runScript(scriptName, appPath, title)
 		do shell script "rm -f " & quoted form of rcFile
 		set progress description to ""
 		set progress total steps to 0
-		display dialog T("Stopped. The Flingport you had (if any) is unchanged.", "Остановлено. Прежний Flingport (если был) не изменён.") ¬
-			with title "Flingport" buttons {"OK"} default button 1 with icon caution
+		display dialog T("Stopped. The FlingPort you had (if any) is unchanged.", "Остановлено. Прежний FlingPort (если был) не изменён.") ¬
+			with title "FlingPort" buttons {"OK"} default button 1 with icon caution
 		return
 	end try
 	do shell script "rm -f " & quoted form of rcFile
@@ -159,15 +159,15 @@ on runScript(scriptName, appPath, title)
 	set tailText to do shell script "awk '/^== /{buf=\"\"; next} {buf=buf $0 \"\\n\"} END{printf \"%s\", buf}' " & quoted form of logFile & " | tail -12"
 	if rc is "0" then
 		if scriptName is "install.sh" then
-			display dialog T("Done: Flingport is in the menu bar.", "Готово: Flingport в строке меню.") ¬
-				with title "Flingport" buttons {"OK"} default button 1 giving up after 8 with icon note
+			display dialog T("Done: FlingPort is in the menu bar.", "Готово: FlingPort в строке меню.") ¬
+				with title "FlingPort" buttons {"OK"} default button 1 giving up after 8 with icon note
 		else
-			display dialog T("Flingport removed.", "Flingport удалён.") & return & return & tailText ¬
-				with title "Flingport" buttons {"OK"} default button 1 with icon note
+			display dialog T("FlingPort removed.", "FlingPort удалён.") & return & return & tailText ¬
+				with title "FlingPort" buttons {"OK"} default button 1 with icon note
 		end if
 	else
 		set r to display dialog T("It didn't work (code " & rc & ").", "Не получилось (код " & rc & ").") & return & return & tailText ¬
-			with title "Flingport" buttons {T("Show log", "Показать лог"), "OK"} default button 2 with icon stop
+			with title "FlingPort" buttons {T("Show log", "Показать лог"), "OK"} default button 2 with icon stop
 		if button returned of r is not "OK" then do shell script "open -R " & quoted form of logFile
 	end if
 end runScript
