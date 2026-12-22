@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+
 .MMM-FlingPortInfo .fpi-card {
   text-align: left;
   font-size: 13px;
@@ -9,16 +10,38 @@
 .MMM-FlingPortInfo [hidden] { display: none !important }
 
 .fpi-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
   border: 0;
-  margin: 0;
   width: 100%;
-  padding: 10px 12px;
+  margin: 0;
+  min-height: 40px;
+  padding: 8px 12px;
   border-radius: 8px;
   font: inherit;
   cursor: pointer;
   color: var(--color-text-bright);
   background: rgba(127, 127, 127, 0.22);
 }
+
+/* The key's picture: a drawing in the colour of its text */
+.fpi-btn::before {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+}
+
+.fpi-btn::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 11v6M12 7v.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18zM12 11v6M12 7v.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.fpi-btn:hover:not(:disabled) { background: rgba(127, 127, 127, 0.32) }
 
 .fpi-btn:focus-visible { outline: 2px solid var(--color-accent, #4a7dd6) }
 
@@ -31,3 +54,5 @@
   margin-top: 6px;
   color: var(--color-text-dimmed);
 }
+
+.fpi-note:empty { display: none }

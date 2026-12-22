@@ -19,3 +19,12 @@ test("switched TV blocks the send", () => {
 	assert.equal(M.switched(M.tvId(a), b), true);
 	assert.equal(M.switched(M.tvId({ tv: { name: null, online: true } }), { tv: { name: null, online: true } }), false);
 });
+
+test("away: which line the card shows", () => {
+	assert.equal(M.away({ tv: { name: "A", online: true } }), "");
+	assert.equal(M.away({ tv: { name: null, online: true } }), "");
+	assert.equal(M.away({ tv: { name: "A", online: false } }), "off");
+	assert.equal(M.away({ tv: { name: null, online: false } }), "none");
+	assert.equal(M.away({ tv: { name: "  ", online: false } }), "none");
+	assert.equal(M.away({}), "none");
+});

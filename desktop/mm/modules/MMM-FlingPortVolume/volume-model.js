@@ -54,7 +54,15 @@ function current (state) {
 	return (typeof v === "number" && Number.isFinite(v)) ? clamp(v) : null;
 }
 
-const api = { PRESET_KEYS, DEFAULTS, clamp, levels, tvId, canPress, switched, current };
+/** Why no level can go now: "" - the TV is there; "off" - the chosen TV does not answer; "none" - there is no TV
+ *  to name: none is chosen, or one known only by its address is silent. */
+function away (state) {
+	if (tvId(state) !== "") return "";
+	const tv = state && state.tv;
+	return tv && typeof tv === "object" && typeof tv.name === "string" && tv.name.trim() ? "off" : "none";
+}
+
+const api = { PRESET_KEYS, DEFAULTS, clamp, levels, tvId, canPress, switched, away, current };
 if (typeof module === "object" && module.exports) module.exports = api;
 else root.FlingPortVolume = api;
 })(globalThis);

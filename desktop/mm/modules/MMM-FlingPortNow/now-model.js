@@ -13,7 +13,8 @@ function view (state) {
 	const tv = state.tv;
 	if (!tv || typeof tv !== "object") return { kind: "no_tv" };
 	if (tv.online !== true) {
-		return { kind: "away", name: str(tv.name) };
+		// no name: no TV is chosen, or one known only by its address is silent - there is no TV to name
+		return str(tv.name) ? { kind: "away", name: str(tv.name) } : { kind: "no_tv" };
 	}
 	return {
 		kind: "ok",

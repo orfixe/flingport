@@ -210,7 +210,7 @@
    "offline": true,
    "title": {
     "en": "Play / Pause",
-    "ru": "Играть / пауза"
+    "ru": "Пауза / Играть"
    },
    "hosts": [],
    "height": 0,
@@ -239,6 +239,34 @@
    "title": {
     "en": "Info",
     "ru": "Инфо"
+   },
+   "hosts": [],
+   "height": 0,
+   "config": {
+    "en": {}
+   }
+  },
+  {
+   "module": "MMM-FlingPortSource",
+   "kind": "miniapp",
+   "offline": true,
+   "title": {
+    "en": "Input",
+    "ru": "Источник"
+   },
+   "hosts": [],
+   "height": 0,
+   "config": {
+    "en": {}
+   }
+  },
+  {
+   "module": "MMM-FlingPortSleep",
+   "kind": "miniapp",
+   "offline": true,
+   "title": {
+    "en": "Sleep timer",
+    "ru": "Таймер сна"
    },
    "hosts": [],
    "height": 0,

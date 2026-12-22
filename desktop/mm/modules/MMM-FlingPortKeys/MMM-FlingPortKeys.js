@@ -126,6 +126,6 @@ Module.register("MMM-FlingPortKeys", {
     }
     this.say.hidden = !this.again && !away;
     this.say.disabled = !this.again;
-    this.say.textContent = this.translate(this.again ? "AGAIN" : "AWAY");
+    this.say.textContent = this.translate(this.again ? "AGAIN" : String(s.tv && s.tv.name || "").trim() ? "AWAY" : "NO_TV");
   }
 });

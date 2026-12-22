@@ -11,8 +11,10 @@
   {"module": "MMM-FlingPortChannels", "kind": "miniapp", "offline": true, "title": {"en": "Channels", "ru": "Каналы"}, "hosts": [], "height": 0, "config": {"en": {}}},
   {"module": "MMM-FlingPortHome", "kind": "miniapp", "offline": true, "title": {"en": "TV Home", "ru": "Главный экран"}, "hosts": [], "height": 0, "config": {"en": {}}},
   {"module": "MMM-FlingPortBack", "kind": "miniapp", "offline": true, "title": {"en": "Back", "ru": "Назад"}, "hosts": [], "height": 0, "config": {"en": {}}},
-  {"module": "MMM-FlingPortPlay", "kind": "miniapp", "offline": true, "title": {"en": "Play / Pause", "ru": "Играть / пауза"}, "hosts": [], "height": 0, "config": {"en": {}}},
+  {"module": "MMM-FlingPortPlay", "kind": "miniapp", "offline": true, "title": {"en": "Play / Pause", "ru": "Пауза / Играть"}, "hosts": [], "height": 0, "config": {"en": {}}},
   {"module": "MMM-FlingPortVolStep", "kind": "miniapp", "offline": true, "title": {"en": "Volume ±", "ru": "Громкость ±"}, "hosts": [], "height": 0, "config": {"en": {}}},
-  {"module": "MMM-FlingPortInfo", "kind": "miniapp", "offline": true, "title": {"en": "Info", "ru": "Инфо"}, "hosts": [], "height": 0, "config": {"en": {}}}
+  {"module": "MMM-FlingPortInfo", "kind": "miniapp", "offline": true, "title": {"en": "Info", "ru": "Инфо"}, "hosts": [], "height": 0, "config": {"en": {}}},
+  {"module": "MMM-FlingPortSource", "kind": "miniapp", "offline": true, "title": {"en": "Input", "ru": "Источник"}, "hosts": [], "height": 0, "config": {"en": {}}},
+  {"module": "MMM-FlingPortSleep", "kind": "miniapp", "offline": true, "title": {"en": "Sleep timer", "ru": "Таймер сна"}, "hosts": [], "height": 0, "config": {"en": {}}}
  ]
 }

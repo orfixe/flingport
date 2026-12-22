@@ -29,11 +29,15 @@ public final class RemoteExtrasController: ObservableObject {
     /// Bumped when a favourites list is saved, so the grid redraws.
     @Published public private(set) var favoritesRevision = 0
     @Published public private(set) var sleepDeadline: Date?
+    /// The last sleep timer ran out and turned off the TV that is still the chosen one. False again with
+    /// a new timer, a cancelled one, "Turn on" from FlingPort and another TV.
+    @Published public private(set) var sleepFired = false
     @Published public private(set) var runningScene: String?
 
     /// The TV the sleep timer is for. Followed when the router gives it a new
     /// address; choosing another TV cancels the timer.
     private var sleepTV: DeviceInfo?
+    private var firedTV: DeviceInfo?
     private var sleepTask: Task<Void, Never>?
     private var sceneTask: Task<Void, Never>?
     private var deviceSink: AnyCancellable?
@@ -53,7 +57,11 @@ public final class RemoteExtrasController: ObservableObject {
         self.scenes = SceneStore.load(from: store)
         // a timer set for one TV must not turn off another one
         deviceSink = state.$selectedDevice.removeDuplicates().sink { [weak self] device in
-            guard let self, self.sleepDeadline != nil, let timerTV = self.sleepTV else { return }
+            guard let self else { return }
+            if let off = self.firedTV {
+                if self.state.isSameTV(device, as: off) { self.firedTV = device ?? off } else { self.clearFired() }
+            }
+            guard self.sleepDeadline != nil, let timerTV = self.sleepTV else { return }
             if self.state.isSameTV(device, as: timerTV) {
                 self.sleepTV = device
                 return
@@ -76,6 +84,7 @@ public final class RemoteExtrasController: ObservableObject {
     /// Unpaired: Cast wakes the TV.
     @discardableResult
     public func turnOn() async -> Bool {
+        clearFired()
         // A Roku's "ready" only says the last request was answered — it may be off since; its
         // "on" is a one-way key, safe to send to a TV that is on.
         if state.isNetTVSelected, let hub = state.netTV, hub.selected?.kind == .roku { hub.powerOn(); return true }
@@ -99,22 +108,28 @@ public final class RemoteExtrasController: ObservableObject {
     }
 
     @discardableResult
-    public func turnOff() async -> Bool {
+    public func turnOff() async -> Bool { await sendOff() != .failed }
+
+    /// What became of an "off": `sent` also where the TV's kind gives no answer to wait for; `notSent`:
+    /// nothing went and nothing is to be said (a Samsung that is off already, or that FlingPort isn't linked with).
+    private enum Off { case sent, notSent, failed }
+
+    private func sendOff() async -> Off {
         // LG / Roku / Philips / Panasonic: an "off" that never turns the TV back on
-        if state.isNetTVSelected, let hub = state.netTV { hub.powerOff(); return true }
+        if state.isNetTVSelected, let hub = state.netTV { hub.powerOff(); return .sent }
         // Samsung: its power key toggles — never turn on one that already sleeps
-        if state.isSamsungSelected, let hub = state.samsung { await hub.powerOff(); return true }
+        if state.isSamsungSelected, let hub = state.samsung { return await hub.powerOff() ? .sent : .notSent }
         guard state.tvPaired else {
-            if await state.adbKey?(TVKey.sleep) == true { return true }     // port: ADB obeys SLEEP
+            if await state.adbKey?(TVKey.sleep) == true { return .sent }     // port: ADB obeys SLEEP
             state.lastError = "Can't turn the TV off: the remote isn't paired with it."
-            return false
+            return .failed
         }
         switch await state.knownTVPower() {
         case false?: break
         case true?: await state.pressPowerKey()
         case nil: await oneWay(TVKey.sleep)
         }
-        return true
+        return .sent
     }
 
     // MARK: - favourite apps
@@ -211,22 +226,32 @@ public final class RemoteExtrasController: ObservableObject {
 
     /// nil cancels. Wall-clock deadline, checked every ≤30 s, so a Mac that slept through it
     /// still turns the TV off when it wakes.
-    public func setSleep(minutes: Int?) {
+    /// `quiet`: asked by a mini app, which says itself what went wrong. False: no timer was set.
+    @discardableResult
+    public func setSleep(minutes: Int?, quiet: Bool = false) -> Bool {
         sleepTask?.cancel()
         sleepTask = nil
+        clearFired()
         guard let minutes, minutes > 0 else {
             sleepDeadline = nil
             sleepTV = nil
-            return
+            return true
         }
         // A timer needs its TV now, or it would fire on whichever is chosen later.
         guard let tv = state.selectedDevice else {
             sleepDeadline = nil
             sleepTV = nil
-            state.lastError = TVConnectionText.noDevice
-            return
+            if !quiet { state.lastError = TVConnectionText.noDevice }
+            return false
         }
-        let deadline = Date().addingTimeInterval(TimeInterval(minutes) * 60)
+        run(for: TimeInterval(minutes) * 60, tv: tv)
+        return true
+    }
+
+    /// The timer itself; the tests give it a second.
+    func run(for seconds: TimeInterval, tv: DeviceInfo) {
+        sleepTask?.cancel()
+        let deadline = Date().addingTimeInterval(seconds)
         sleepDeadline = deadline
         sleepTV = tv
         sleepTask = Task { [weak self] in
@@ -241,8 +266,16 @@ public final class RemoteExtrasController: ObservableObject {
             self.sleepDeadline = nil
             self.sleepTV = nil
             self.sleepTask = nil
-            await self.turnOff()
+            // "the timer turned the TV off" only when the command went and no other TV or timer came meanwhile
+            guard await self.sendOff() == .sent, self.sleepDeadline == nil, self.state.isSameTV(self.state.selectedDevice, as: tv) else { return }
+            self.firedTV = self.state.selectedDevice ?? tv
+            self.sleepFired = true
         }
+    }
+
+    private func clearFired() {
+        firedTV = nil
+        if sleepFired { sleepFired = false }
     }
 
     // MARK: - scenes

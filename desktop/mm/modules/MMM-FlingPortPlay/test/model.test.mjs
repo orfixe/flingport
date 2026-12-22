@@ -15,3 +15,12 @@ test("playing is only explicit true", () => {
 	assert.equal(M.playing({ playing: false }), false);
 	assert.equal(M.playing({}), false);
 });
+
+test("away: which line the card shows", () => {
+	assert.equal(M.away({ tv: { name: "A", online: true } }), "");
+	assert.equal(M.away({ tv: { name: null, online: true } }), "");
+	assert.equal(M.away({ tv: { name: "A", online: false } }), "off");
+	assert.equal(M.away({ tv: { name: null, online: false } }), "none");
+	assert.equal(M.away({ tv: { name: "  ", online: false } }), "none");
+	assert.equal(M.away({}), "none");
+});

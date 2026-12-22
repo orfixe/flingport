@@ -52,59 +52,53 @@ Module.register("MMM-FlingPortNow", {
 		};
 		const d = this.dom = {};
 		d.tv = make("div", "tv");
-		d.app = make("div", "app");
 		d.title = make("div", "title");
-		d.row = make("div", "row");
+		d.app = make("span", "app");
 		d.play = make("span", "play");
 		d.vol = make("span", "vol");
-		d.row.append(d.play, d.vol);
+		d.row = make("div", "row", {}, d.app, d.play, d.vol);
 		d.note = make("div", "note");
 		d.note.setAttribute("role", "status");
-		d.root = make("div", "card", {}, d.tv, d.app, d.title, d.row, d.note);
+		d.root = make("div", "card", {}, d.tv, d.title, d.row, d.note);
 		d.root.setAttribute("aria-live", "polite");
 		this.draw();
-	},
-
-	line (el, label, value, emptyKey) {
-		const has = FlingPortNow.has(value);
-		el.hidden = false;
-		if (!has) {
-			el.textContent = this.translate(label) + ": " + this.translate(emptyKey);
-			return;
-		}
-		el.textContent = this.translate(label) + ": " + value;
 	},
 
 	draw () {
 		const d = this.dom;
 		if (!window.flingport) {
-			d.tv.hidden = d.app.hidden = d.title.hidden = d.row.hidden = true;
+			d.tv.hidden = d.title.hidden = d.row.hidden = true;
 			d.note.textContent = this.translate("ONLY");
 			return;
 		}
-		const v = FlingPortNow.view(this.raw);
+		const v = FlingPortNow.view(this.raw), has = FlingPortNow.has;
 		d.note.textContent = "";
 		if (v.kind === "no_data" || v.kind === "no_tv") {
-			d.tv.hidden = d.app.hidden = d.title.hidden = d.row.hidden = true;
-			d.note.textContent = this.translate(v.kind === "no_tv" ? "NO_TV" : "NO_DATA");
+			d.tv.hidden = d.title.hidden = d.row.hidden = true;
+			d.note.textContent = v.kind === "no_tv" ? this.translate("NO_TV") : "";      // no answer yet: nothing to say
 			return;
 		}
 		if (v.kind === "away") {
-			d.app.hidden = d.title.hidden = d.row.hidden = true;
+			d.title.hidden = d.row.hidden = true;
 			d.tv.hidden = false;
-			d.tv.textContent = FlingPortNow.has(v.name) ? v.name : this.translate("TV");
+			d.tv.textContent = v.name;
 			d.note.textContent = this.translate("AWAY");
 			return;
 		}
-		d.tv.hidden = d.app.hidden = d.title.hidden = d.row.hidden = false;
-		d.tv.textContent = FlingPortNow.has(v.name) ? v.name : this.translate("TV");
-		this.line(d.app, "APP", v.app, "NO_DATA");
-		this.line(d.title, "TITLE", v.title, "NO_DATA");
-		if (v.playing === true) d.play.textContent = this.translate("PLAYING");
-		else if (v.playing === false) d.play.textContent = this.translate("PAUSED");
-		else d.play.textContent = this.translate("PLAY_UNKNOWN");
-		d.vol.textContent = v.volume === null
-			? this.translate("VOL_UNKNOWN")
-			: this.translate("VOLUME", { value: String(v.volume) });
+		d.tv.hidden = !has(v.name);
+		d.tv.textContent = v.name;
+		// the big line: what plays; with no title, the app that is open; with neither, that nothing plays
+		const main = has(v.title) ? v.title : v.app;
+		d.title.hidden = false;
+		d.title.classList.toggle("fpn-none", !has(main));
+		d.title.textContent = has(main) ? main : this.translate("NOTHING");
+		d.app.hidden = !has(v.title) || !has(v.app);
+		d.app.textContent = v.app;
+		// a line the TV says nothing about is left out: "unknown" is no news
+		d.play.hidden = v.playing === null;
+		d.play.textContent = v.playing === null ? "" : this.translate(v.playing ? "PLAYING" : "PAUSED");
+		d.vol.hidden = v.volume === null;
+		d.vol.textContent = v.volume === null ? "" : this.translate("VOLUME", { value: String(v.volume) });
+		d.row.hidden = d.app.hidden && d.play.hidden && d.vol.hidden;
 	}
 });

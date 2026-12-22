@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: MIT */
+
 .MMM-FlingPortPlay .fpp-card {
   text-align: left;
   font-size: 13px;
@@ -9,10 +10,16 @@
 .MMM-FlingPortPlay [hidden] { display: none !important }
 
 .fpp-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  box-sizing: border-box;
   border: 0;
-  margin: 0;
   width: 100%;
-  padding: 10px 12px;
+  margin: 0;
+  min-height: 40px;
+  padding: 8px 12px;
   border-radius: 8px;
   font: inherit;
   cursor: pointer;
@@ -20,7 +27,28 @@
   background: rgba(127, 127, 127, 0.22);
 }
 
-.fpp-btn.fpp-on {
+/* The key's picture: a drawing in the colour of its text */
+.fpp-btn::before {
+  content: "";
+  flex: none;
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+}
+
+.fpp-btn::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 5l12 7-12 7z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 5l12 7-12 7z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.fpp-btn.fpp-on::before {
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 5v14M16 5v14'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 5v14M16 5v14'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+.fpp-btn:hover:not(:disabled) { background: rgba(127, 127, 127, 0.32) }
+
+.fpp-btn.fpp-on, .fpp-btn.fpp-on:hover:not(:disabled) {
   background: var(--color-accent, #4a7dd6);
   color: #fff;
 }
@@ -36,3 +64,5 @@
   margin-top: 6px;
   color: var(--color-text-dimmed);
 }
+
+.fpp-note:empty { display: none }

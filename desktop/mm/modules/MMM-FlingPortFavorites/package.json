@@ -1,6 +1,6 @@
 {
   "name": "mmm-flingportfavorites",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Tiles that open your videos and apps on the TV. Needs FlingPort.",
   "license": "MIT",
   "flingport": {"permissions": ["state", "launch"], "hosts": ["i.ytimg.com"]}

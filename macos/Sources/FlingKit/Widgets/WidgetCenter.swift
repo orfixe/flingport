@@ -135,6 +135,18 @@ public final class WidgetCenter: ObservableObject {
         return ok
     }
 
+    /// FlingPort's own module in a newer version than the one added before: its files are replaced; its
+    /// settings, place, approved hosts and permissions stay, and it gets no new permission. False: left as it was.
+    @discardableResult
+    public func upgrade(_ p: WidgetPackage) -> Bool {
+        let name = p.module.name
+        guard let old = widgets.first(where: { $0.id == name }), BundledWidget.isNewer(p.module.version, than: old.version) else { return false }
+        runners.removeValue(forKey: name)?.shutDown()
+        let ok = save(name, reload: false) { try library.install(p, hosts: old.hosts, upgrade: true) }
+        if !ok { changed(name, reload: false) }
+        return ok
+    }
+
     public func setEnabled(_ id: String, _ on: Bool) { save(id, reload: false) { try library.setEnabled(id, on) } }
     public func move(_ id: String, by step: Int) { save(id, reload: false) { try library.move(id, by: step) } }
     public func remove(_ id: String) { save(id, reload: false) { try library.remove(id) } }

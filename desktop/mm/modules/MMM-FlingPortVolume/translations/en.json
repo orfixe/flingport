@@ -5,12 +5,12 @@
   "NORMAL": "Normal",
   "LOUD": "Loud",
   "CURRENT": "Now {value}",
-  "CURRENT_UNKNOWN": "Volume unknown",
+  "CURRENT_UNKNOWN": "The TV doesn't tell its volume.",
   "SET_TO": "Set {name} to {value}",
-  "EDIT": "Levels…",
-  "AWAY": "The TV is off or away.",
-  "BUSY": "Wait…",
+  "EDIT": "Change levels",
+  "NO_TV": "Can't reach a TV. Select a TV in FlingPort or turn it on.",
+  "AWAY": "The TV isn't answering — it's off or on another network.",
   "SWITCHED": "Another TV is selected. Press again.",
-  "FAILED": "That didn't reach the TV.",
+  "FAILED": "That didn't reach the TV. Press again.",
   "EDIT_DONE": "Done"
 }

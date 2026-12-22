@@ -42,11 +42,13 @@ Module.register("MMM-FlingPortFavorites", {
       if (/^#[0-9a-f]{6}$/i.test(String(i.color || ""))) {
         b.style.background = i.color;
         b.classList.add("fpfav-own");
+        const c = parseInt(i.color.slice(1), 16);        // a pale tile: its name in dark letters
+        if ((c >> 16) * .299 + (c >> 8 & 255) * .587 + (c & 255) * .114 > 170) b.classList.add("fpfav-pale");
       }
       if (id) {
         const img = document.createElement("img");
         img.alt = "";
-        img.addEventListener("load", () => b.classList.add("fpfav-own"));
+        img.addEventListener("load", () => { b.classList.add("fpfav-own"); b.classList.remove("fpfav-pale"); });
         img.addEventListener("error", () => img.remove());
         img.src = "https://i.ytimg.com/vi/" + id + "/mqdefault.jpg";
         b.append(img);
@@ -90,7 +92,7 @@ Module.register("MMM-FlingPortFavorites", {
     this.box.style.setProperty("--fpf-tile", a(theme.dark === false ? .16 : .24));
     for (const b of this.tiles) b.disabled = this.busy || away;
     const text = !this.tiles.length ? this.translate("EMPTY") : this.note ? this.translate(this.note[0]) + " " + this.note[1]
-      : away ? this.translate("AWAY") : "";
+      : away ? this.translate(String(s.tv.name || "").trim() ? "AWAY" : "NO_TV") : "";
     this.say.textContent = text;
     this.say.hidden = !text;
   }

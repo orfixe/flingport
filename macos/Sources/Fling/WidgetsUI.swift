@@ -83,7 +83,9 @@ enum WidgetGlue {
             guard w.module == wifiModule, let mine = resources?.appendingPathComponent("modules/" + wifiModule) else { return false }
             return sameFiles(center.installedFiles(w.module), mine)
         }
+        center.register(SleepWidgetProvider(RemoteExtrasController.of(state)), for: "sleep")
         refreshOwnWiFi(center)
+        upgradeOwn(center)
         center.$widgets.dropFirst().receive(on: RunLoop.main)        // dropFirst: only a change made while running
             .sink { ws in PanelWidgetStore.shared.keepOnly(Set(ws.map(\.id))) }.store(in: &sinks)
         observe(NotificationCenter.default, Climate.didChange) { climate.changed() }
@@ -119,6 +121,17 @@ enum WidgetGlue {
               !sameFiles(center.installedFiles(wifiModule), mine),
               let p = try? WidgetPackage.read(folder: mine), p.module.name == wifiModule else { return }
         if center.install(p, hosts: old.hosts), !old.enabled { center.setEnabled(wifiModule, false) }
+    }
+
+    /// As on the PC: a mini app of FlingPort's own added before is brought to the version this FlingPort
+    /// comes with, at start (WidgetCenter.upgrade). Never one the person changed the name of or took elsewhere.
+    private static func upgradeOwn(_ center: WidgetCenter) {
+        for w in center.widgets where BundledWidget.isOwn(w.module) {
+            guard let mine = resources?.appendingPathComponent("modules/" + w.module),
+                  FileManager.default.fileExists(atPath: mine.path),
+                  let p = try? WidgetPackage.read(folder: mine), p.module.name == w.module else { continue }
+            center.upgrade(p)
+        }
     }
 
     private static func observe(_ center: NotificationCenter, _ name: Notification.Name, _ body: @escaping @MainActor () -> Void) {

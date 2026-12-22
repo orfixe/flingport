@@ -4,6 +4,7 @@
                 overflow: hidden; cursor: pointer; font: inherit; font-weight: 600; background: var(--fpf-tile);
                 color: var(--color-text-bright, currentColor) }
 .fpfav button.fpfav-own { color: #fff }
+.fpfav button.fpfav-pale { color: #1c1b1f }
 .fpfav button:focus { outline: none }
 .fpfav button:focus-visible { outline: 2px solid var(--fpf-accent) }
 .fpfav button:hover { filter: brightness(1.12) }
@@ -12,7 +13,8 @@
 .fpfav span { position: absolute; left: 0; right: 0; bottom: 0; padding: 5px 7px; text-align: left;
               overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .fpfav img + span { padding-top: 16px; background: linear-gradient(transparent, rgba(0, 0, 0, .75)) }
-.fpfav-say { padding-top: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--color-text, currentColor) }
+.fpfav-say { padding-top: 6px; overflow-wrap: anywhere; color: var(--color-text, currentColor) }
+.fpfav-grid:empty + .fpfav-say { padding-top: 0 }
 .fpfav-say[hidden] { display: none }
 .fpfav-move button { transition: transform .16s ease-out }
 .fpfav-move button:active:not(:disabled) { transform: scale(.96) }

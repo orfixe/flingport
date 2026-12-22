@@ -1,9 +1,11 @@
 {
   "DURATION": "Break length",
   "MINUTES": "{value} minutes",
+  "SHORT": "{value} min",
   "CUSTOM": "Custom",
   "START": "Start",
   "CONTINUE": "Continue",
+  "AGAIN": "Again",
   "PAUSE": "Pause",
   "RESET": "Reset",
   "FINISH": "Finish",

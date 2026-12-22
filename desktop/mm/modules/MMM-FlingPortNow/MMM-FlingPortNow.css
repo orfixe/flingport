@@ -16,25 +16,41 @@
   white-space: nowrap;
 }
 
-.fpn-app, .fpn-title {
-  color: var(--color-text-bright);
+/* What plays: two lines at most, the rest is cut */
+.fpn-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: anywhere;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--color-text-bright);
 }
 
-.fpn-title { font-size: 15px; font-weight: 500 }
+.fpn-title.fpn-none {
+  font-size: inherit;
+  font-weight: inherit;
+  color: var(--color-text);
+}
 
 .fpn-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px 14px;
+  gap: 2px 14px;
   margin-top: 4px;
   color: var(--color-text-dimmed);
   font-variant-numeric: tabular-nums;
 }
 
-.fpn-note {
-  margin-top: 6px;
-  color: var(--color-text-dimmed);
+.fpn-app {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-text);
 }
+
+.fpn-note { color: var(--color-text-dimmed) }
+.fpn-tv:not([hidden]) ~ .fpn-note { margin-top: 2px }
+.fpn-note:empty { display: none }

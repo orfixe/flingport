@@ -9,7 +9,9 @@ MINI = (
     "MMM-FlingPortMute",
     "MMM-FlingPortChannels", "MMM-FlingPortHome", "MMM-FlingPortBack",
     "MMM-FlingPortPlay", "MMM-FlingPortVolStep", "MMM-FlingPortInfo",
+    "MMM-FlingPortSource", "MMM-FlingPortSleep",
 )
+NOT_ON_MAC = ()                            # a card the Mac's bridge can't run yet: macos/build.sh removes it
 TITLES = {
     "MMM-FlingPortNow": ("Сейчас на ТВ", "Now on TV"),
     "MMM-FlingPortBreak": ("Перерыв", "Break"),
@@ -18,9 +20,11 @@ TITLES = {
     "MMM-FlingPortChannels": ("Каналы", "Channels"),
     "MMM-FlingPortHome": ("Главный экран", "TV Home"),
     "MMM-FlingPortBack": ("Назад", "Back"),
-    "MMM-FlingPortPlay": ("Играть / пауза", "Play / Pause"),
+    "MMM-FlingPortPlay": ("Пауза / Играть", "Play / Pause"),
     "MMM-FlingPortVolStep": ("Громкость ±", "Volume ±"),
     "MMM-FlingPortInfo": ("Инфо", "Info"),
+    "MMM-FlingPortSource": ("Источник", "Input"),
+    "MMM-FlingPortSleep": ("Таймер сна", "Sleep timer"),
 }
 
 
@@ -71,6 +75,9 @@ class MiniAppsCatalog(unittest.TestCase):
     def test_in_own_mac_json(self):
         mac = mac_own_modules()
         for name, (ru, en) in TITLES.items():
+            if name in NOT_ON_MAC:
+                self.assertNotIn(name, mac, name)
+                continue
             self.assertIn(name, mac, name)
             self.assertEqual(mac[name]["title"]["ru"], ru)
             self.assertEqual(mac[name]["title"]["en"], en)
@@ -124,6 +131,8 @@ class MiniAppsPackage(unittest.TestCase):
             "MMM-FlingPortPlay": ["state", "keys"],
             "MMM-FlingPortVolStep": ["state", "keys"],
             "MMM-FlingPortInfo": ["state", "keys"],
+            "MMM-FlingPortSource": ["state", "keys"],
+            "MMM-FlingPortSleep": ["state", "sleep"],
         }
         for name, perms in expect.items():
             path = os.path.join(modules_dir(), name)
@@ -141,6 +150,12 @@ class MiniAppsPackage(unittest.TestCase):
         """A key a card sends must be a name of the PC's table and of the Mac's (WidgetKeys): the same
         module files run in both. VOL_UP and CH_UP are the PC's only."""
         sent = {}
+        build = os.path.join(os.path.dirname(W.__file__), "..", "macos", "build.sh")
+        if os.path.isfile(build):                            # the Mac's build takes every folder but the ones it removes
+            with open(build, encoding="utf-8") as f:
+                script = f.read()
+            for name in NOT_ON_MAC:
+                self.assertIn('rm -rf "$APP/Contents/Resources/widgets/modules/%s"' % name, script)
         for name in MINI:
             with open(os.path.join(modules_dir(), name, name + ".js"), encoding="utf-8") as f:
                 src = f.read()
@@ -150,6 +165,7 @@ class MiniAppsPackage(unittest.TestCase):
                 sent[name] = sorted(keys)
         self.assertEqual(sent, {
             "MMM-FlingPortBack": ["BACK"], "MMM-FlingPortHome": ["HOME"], "MMM-FlingPortInfo": ["INFO"],
+            "MMM-FlingPortSource": ["INPUT"],
             "MMM-FlingPortMute": ["MUTE"], "MMM-FlingPortPlay": ["PLAY_PAUSE"],
             "MMM-FlingPortChannels": ["CHANNEL_DOWN", "CHANNEL_UP"],
             "MMM-FlingPortVolStep": ["VOLUME_DOWN", "VOLUME_UP"]})

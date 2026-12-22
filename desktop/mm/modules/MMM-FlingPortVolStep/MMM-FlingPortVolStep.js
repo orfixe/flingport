@@ -54,10 +54,8 @@ Module.register("MMM-FlingPortVolStep", {
 		const d = this.dom = {};
 		d.cur = make("div", "cur");
 		d.cur.setAttribute("aria-live", "polite");
-		d.down = make("button", "btn", { type: "button", textContent: "\u2212" });
-		d.up = make("button", "btn", { type: "button", textContent: "+" });
-		d.down.setAttribute("aria-label", this.translate("DOWN"));
-		d.up.setAttribute("aria-label", this.translate("UP"));
+		d.down = make("button", "btn fpvs-down", { type: "button", textContent: this.translate("DOWN") });
+		d.up = make("button", "btn fpvs-up", { type: "button", textContent: this.translate("UP") });
 		d.down.addEventListener("click", () => this.press("VOLUME_DOWN"));
 		d.up.addEventListener("click", () => this.press("VOLUME_UP"));
 		d.row = make("div", "row", { role: "group" }, d.down, d.up);
@@ -97,20 +95,24 @@ Module.register("MMM-FlingPortVolStep", {
 		const d = this.dom;
 		if (!window.flingport) {
 			d.row.hidden = true;
-			d.cur.textContent = "";
+			d.cur.hidden = true;
 			d.note.textContent = this.translate("ONLY");
 			return;
 		}
 		d.row.hidden = false;
+		// a TV that is away has no volume "now": the last one heard would be a guess
 		const v = FlingPortVolStep.level(this.raw);
+		d.cur.hidden = FlingPortVolStep.tvId(this.raw) === "";
+		d.cur.classList.toggle("fpvs-dim", v === null);
 		d.cur.textContent = v === null
 			? this.translate("UNKNOWN")
 			: this.translate("NOW", { value: String(v) });
 		const ok = FlingPortVolStep.canPress(this.raw, this.busy);
 		d.up.disabled = d.down.disabled = !ok;
+		const gone = [this.translate("AWAY"), this.translate("NO_TV")];
 		if (!ok && !this.busy) {
-			d.note.textContent = this.raw === null ? "" : this.translate("AWAY");
-		} else if (ok && d.note.textContent === this.translate("AWAY")) {
+			d.note.textContent = this.raw === null ? "" : gone[Number(FlingPortVolStep.away(this.raw) === "none")];
+		} else if (ok && gone.includes(d.note.textContent)) {
 			d.note.textContent = "";                // the TV is back
 		}
 	}

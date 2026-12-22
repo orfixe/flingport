@@ -61,6 +61,7 @@ async function keyCard(name, files, btn, want){
 await keyCard("Back",["back-model.js","MMM-FlingPortBack.js"],"btn","BACK");
 await keyCard("Home",["home-model.js","MMM-FlingPortHome.js"],"btn","HOME");
 await keyCard("Info",["info-model.js","MMM-FlingPortInfo.js"],"btn","INFO");
+await keyCard("Source",["source-model.js","MMM-FlingPortSource.js"],"btn","INPUT");
 await keyCard("Mute",["mute-model.js","MMM-FlingPortMute.js"],"btn","MUTE");
 await keyCard("Play",["play-model.js","MMM-FlingPortPlay.js"],"btn","PLAY_PAUSE");
 await keyCard("Channels",["channels-model.js","MMM-FlingPortChannels.js"],d=>d.up,"CHANNEL_UP");
@@ -74,3 +75,56 @@ await keyCard("VolStep",["volstep-model.js","MMM-FlingPortVolStep.js"],d=>d.up,"
   await wait(); await mod.dom.down.click(); await wait();
   ok(sent.length===1&&sent[0]==="VOLUME_DOWN","volstep: down sends VOLUME_DOWN ("+sent+")");
   ok(mod.dom.cur.textContent==="Сейчас 12","volstep: shows the real level ("+mod.dom.cur.textContent+")"); }
+// What a card says and shows when there is no TV to talk to, and what it leaves out
+{ let sent=[]; const st={tv:{name:null,online:false},playing:false,volume:30};
+  const {mod}=run("VolStep",["volstep-model.js","MMM-FlingPortVolStep.js"],{},s=>tvfp(st,sent)); await wait();
+  ok(mod.dom.cur.hidden,"volstep: no TV: no level is shown as the current one");
+  ok(/Выберите ТВ/.test(mod.dom.note.textContent),"volstep: no TV chosen: says what to do ("+mod.dom.note.textContent+")"); }
+{ const st={tv:{name:"A",online:false},playing:true,volume:25};
+  const {mod}=run("Volume",["volume-model.js","MMM-FlingPortVolume.js"],{},s=>({store:{get:async()=>null,set:async()=>{}},on(){},state:async()=>st,volume:async()=>{}}));
+  await wait(); const d=mod.dom;
+  ok(d.current.hidden&&d.btns.normal.disabled,"volume: a TV that is away shows no level as the current one");
+  ok(/не отвечает/.test(d.note.textContent),"volume: away says so ("+d.note.textContent+")"); }
+{ const st={tv:{name:"A",online:true},app:"YouTube",title:null,playing:false,volume:null};
+  const {mod}=run("Now",["now-model.js","MMM-FlingPortNow.js"],{},s=>({on(){},state:async()=>st})); await wait(); const d=mod.dom;
+  ok(d.title.textContent==="YouTube"&&d.row.hidden,"now: no title: the open app is the big line, no 'unknown' lines ("+d.title.textContent+")");
+  st.app=null; mod.raw=st; mod.draw();
+  ok(d.title.textContent==="Сейчас ничего не играет.","now: nothing on says so ("+d.title.textContent+")");
+  st.tv={name:null,online:false}; mod.draw();
+  ok(d.title.hidden&&/Выберите ТВ/.test(d.note.textContent),"now: no TV chosen: says what to do ("+d.note.textContent+")"); }
+{ const {mod}=run("Break",["break-model.js","MMM-FlingPortBreak.js"],{minutes:10},s=>({store:{get:async()=>null,set:async()=>{}}}));
+  const d=mod.dom; ok(d.reset.hidden&&d.finish.hidden&&!d.start.hidden,"break: before the start only Start is offered");
+  d.start.click(); ok(!d.reset.hidden&&!d.finish.hidden&&!d.pause.hidden&&d.start.hidden,"break: running: Pause, Reset, Finish");
+  d.finish.click(); ok(d.start.textContent==="Ещё раз"&&d.finish.hidden&&d.note.textContent==="Перерыв окончен.","break: over: says so, offers Again ("+d.start.textContent+")"); }
+// «Таймер сна»: the timer is FlingPort's (flingport.sleep); the card shows it and asks for changes
+function sleepfp(st,box){return s=>({on(ev,f){box["on"+ev]=f},state:async()=>st,store:{get:async()=>null,set:async(k,v)=>{s[k]=v}},
+  sleep:{get:async()=>box.now,set:async m=>{if(box.fail)throw Object.assign(new Error("failed"),{code:"failed"});box.calls.push(m);box.now={until:m?Date.now()+m*60000:null,fired:false};return box.now}}})}
+{ const st={tv:{name:"A",online:true},playing:true}, box={now:{until:null,fired:false},calls:[]};
+  const {mod,store}=run("Sleep",["sleep-model.js","MMM-FlingPortSleep.js"],{},sleepfp(st,box)); await wait(); const d=mod.dom;
+  ok(d.run.hidden&&!d.idle.hidden&&!d.presetBtns[30].disabled&&d.note.textContent==="","sleep: at rest it offers the lengths");
+  await d.presetBtns[30].click(); await wait();
+  ok(box.calls.join()==="30"&&!d.run.hidden&&d.idle.hidden&&/^(30:00|29:5\d)$/.test(d.face.textContent),"sleep: one press starts 30 minutes ("+d.face.textContent+")");
+  box.now={until:Date.now()+90*60000,fired:false}; box.onsleep(box.now);
+  ok(/^1:(30:00|29:5\d)$/.test(d.face.textContent)&&box.calls.length===1,"sleep: a timer set in the menu shows on the card ("+d.face.textContent+")");
+  st.tv={name:"A",online:false}; box.onstate(st); ok(!d.run.hidden&&!d.cancel.disabled&&d.note.textContent==="","sleep: a running timer stays and can be cancelled with the TV away");
+  await d.cancel.click(); await wait(); ok(box.calls.join()==="30,0"&&d.run.hidden&&!d.idle.hidden,"sleep: Cancel cancels");
+  ok(d.presetBtns[15].disabled&&d.custom.disabled&&/не отвечает/.test(d.note.textContent),"sleep: TV away: no timer can be set, and the card says why ("+d.note.textContent+")");
+  await d.presetBtns[15].click(); await wait(); ok(box.calls.length===2,"sleep: away sends nothing");
+  st.tv={name:"A",online:true}; box.onstate(st);
+  d.custom.click(); ok(!d.step.hidden&&d.stepVal.textContent==="45 мин","sleep: Custom opens its keys at 45");
+  d.stepBtns[3].click(); d.stepBtns[1].click(); ok(d.stepVal.textContent==="49 мин"&&store.minutes===49&&box.calls.length===2,"sleep: +5 −1 gives 49, kept, nothing started yet");
+  await d.go.click(); await wait(); ok(box.calls[2]===49&&!d.run.hidden,"sleep: Start starts 49 minutes");
+  st.tv={name:"A",online:false}; st.playing=false; box.onstate(st); box.now={until:null,fired:true}; box.onsleep(box.now);
+  ok(d.run.hidden&&d.note.textContent==="ТВ выключен по таймеру.","sleep: after the timer the card says the TV was turned off ("+d.note.textContent+")");
+  st.tv={name:"A",online:true}; st.playing=true; box.onstate(st); ok(d.note.textContent===""&&!d.presetBtns[15].disabled,"sleep: the TV plays again: the line is gone");
+  box.now={until:null,fired:false}; box.onsleep(box.now); box.fail=true; await d.presetBtns[15].click(); await wait();
+  ok(d.note.textContent==="Таймер не запустился. Нажмите ещё раз."&&d.run.hidden&&!d.presetBtns[15].disabled,"sleep: a start that failed says so and can be pressed again ("+d.note.textContent+")");
+  box.fail=false; await d.presetBtns[15].click(); await wait(); ok(!d.run.hidden&&d.note.textContent==="","sleep: and the next press works"); }
+{ const st={tv:{name:"A",online:true},playing:true};
+  const {mod}=run("Sleep",["sleep-model.js","MMM-FlingPortSleep.js"],{},s=>({on(){},state:async()=>st})); await wait(); const d=mod.dom;
+  ok(d.run.hidden&&d.idle.hidden&&d.note.textContent==="В этой версии FlingPort таймера сна нет.","sleep: a FlingPort without the timer: one line, no dead keys ("+d.note.textContent+")"); }
+{ const st={tv:{name:"A",online:true},playing:true}; let why="unknown method";
+  const {mod}=run("Sleep",["sleep-model.js","MMM-FlingPortSleep.js"],{},s=>({on(){},state:async()=>st,sleep:{get:async()=>{throw Object.assign(new Error(why),{code:why})},set:async()=>{}}})); await wait(); const d=mod.dom;
+  ok(d.idle.hidden&&d.note.textContent==="В этой версии FlingPort таймера сна нет.","sleep: sleep.get refused as unknown: the same one line");
+  why="denied"; mod.resume(); await wait();
+  ok(d.idle.hidden&&/в его настройках/.test(d.note.textContent),"sleep: the permission is off: says where to turn it on ("+d.note.textContent+")"); }
