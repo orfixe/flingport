@@ -6,6 +6,11 @@
   "author": "orfixe",
   "private": true,
   "main": "MMM-FlingPortClock.js",
-  "scripts": { "test": "node --test test/model.test.mjs" },
-  "flingport": { "permissions": [], "hosts": [] }
+  "scripts": {
+    "test": "node --test test/model.test.mjs"
+  },
+  "flingport": {
+    "permissions": [],
+    "hosts": []
+  }
 }

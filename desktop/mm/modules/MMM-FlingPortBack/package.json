@@ -1,1 +1,16 @@
-{"name":"mmm-flingportback","version":"1.0.0","description":"TV Back key. Needs FlingPort keys.","license":"MIT","author":"orfixe","private":true,"main":"MMM-FlingPortBack.js","scripts":{"test":"node --test test/model.test.mjs"},"flingport":{"permissions":["state","keys"],"hosts":[]}}
+{
+  "name": "mmm-flingportback",
+  "version": "1.0.0",
+  "description": "TV Back key. Needs FlingPort keys.",
+  "license": "MIT",
+  "author": "orfixe",
+  "private": true,
+  "main": "MMM-FlingPortBack.js",
+  "scripts": {
+    "test": "node --test test/model.test.mjs"
+  },
+  "flingport": {
+    "permissions": ["state", "keys"],
+    "hosts": []
+  }
+}

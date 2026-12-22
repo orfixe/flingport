@@ -1,1 +1,33 @@
-.MMM-FlingPortHome .fph-card{text-align:left;font-size:13px;color:var(--color-text)}.fph-btn{border:0;width:100%;padding:10px 12px;border-radius:8px;font:inherit;cursor:pointer;color:var(--color-text-bright);background:rgba(127,127,127,.22)}.fph-btn:disabled{opacity:.45;cursor:default}.fph-note{margin-top:6px;color:var(--color-text-dimmed)}
+/* SPDX-License-Identifier: MIT */
+.MMM-FlingPortHome .fph-card {
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--color-text);
+}
+
+.MMM-FlingPortHome [hidden] { display: none !important }
+
+.fph-btn {
+  border: 0;
+  margin: 0;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+  color: var(--color-text-bright);
+  background: rgba(127, 127, 127, 0.22);
+}
+
+.fph-btn:focus-visible { outline: 2px solid var(--color-accent, #4a7dd6) }
+
+.fph-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.fph-note {
+  margin-top: 6px;
+  color: var(--color-text-dimmed);
+}

@@ -1774,6 +1774,9 @@ def _identify_vidaa(ip: str, android_tv, hints: str = "") -> dict | None:
     said = "vidaa" in (hints or "") or "hisense" in (hints or "")
     if not _open(ip, _BR.VIDAA_PORT):
         return None
+    # a TUN takes every connection: an open port then proves nothing unless it talks back
+    if fakes_connects(ip) and not talks_back(ip, (_BR.VIDAA_PORT,)) and not said:
+        return None
     # port alone is enough: Google Hisense uses 6466 and is skipped above
     return {"ip": ip, "name": "Hisense VIDAA TV", "model": "Hisense VIDAA", "kind": "vidaa",
             "port": _BR.VIDAA_PORT, **({"hint": True} if said else {})}

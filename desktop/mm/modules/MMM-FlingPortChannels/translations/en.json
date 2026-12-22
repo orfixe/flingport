@@ -1,8 +1,10 @@
 {
   "ONLY": "This mini app works in FlingPort.",
+  "CHANNELS": "Channels",
   "UP": "Channel +",
   "DOWN": "Channel −",
   "AWAY": "The TV is off or away.",
   "BUSY": "Wait…",
+  "SWITCHED": "Another TV is selected. Press again.",
   "FAILED": "That didn't reach the TV."
 }

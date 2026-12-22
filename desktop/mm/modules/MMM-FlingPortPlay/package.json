@@ -1,1 +1,16 @@
-{"name":"mmm-flingportplay","version":"1.0.0","description":"Play/Pause on the TV. Needs FlingPort keys.","license":"MIT","author":"orfixe","private":true,"main":"MMM-FlingPortPlay.js","scripts":{"test":"node --test test/model.test.mjs"},"flingport":{"permissions":["state","keys"],"hosts":[]}}
+{
+  "name": "mmm-flingportplay",
+  "version": "1.0.0",
+  "description": "Play/Pause on the TV. Needs FlingPort keys.",
+  "license": "MIT",
+  "author": "orfixe",
+  "private": true,
+  "main": "MMM-FlingPortPlay.js",
+  "scripts": {
+    "test": "node --test test/model.test.mjs"
+  },
+  "flingport": {
+    "permissions": ["state", "keys"],
+    "hosts": []
+  }
+}
