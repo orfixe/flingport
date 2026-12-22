@@ -10976,7 +10976,8 @@ class Panel(QWidget):
         lm.fit()
         self.lang_btn.setMenu(lm)
         qs.addWidget(self.lang_btn)
-        self._quick_icons = (moon, globe)
+        globe.hide(); self.lang_btn.hide()             # the language is chosen on the first run and in Settings only
+        self._quick_icons = (moon,)
         self.b_quick = QWidget(); self.b_quick.setLayout(qs)     # may be hidden (layout), never moved
         v.addWidget(self.b_quick)
         self._body_at = [(w, v.indexOf(w)) for w in (self.widgets, self.house, self.b_quick)]

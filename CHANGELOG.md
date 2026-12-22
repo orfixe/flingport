@@ -53,6 +53,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Mini apps: a card whose content grew just as the panel closed stayed as high as before and cut it when the panel was opened again (the Wi-Fi card showed half of its QR code). A card now says its height again each time it is shown.
 
 ### Removed
+- Windows, Linux: the flag with the list of languages under the casting window. The language is chosen on the first run and in Settings → General.
 - macOS: the "Language" submenu in the menu-bar icon's right-click menu. The language is in Settings → General.
 
 ## [0.13.5] - 2026-12-22
