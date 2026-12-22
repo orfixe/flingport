@@ -15,7 +15,8 @@
 
 <p align="center">
   <b>TV remote and video casting from your computer, phone or browser.</b><br>
-  Windows, Linux, macOS and Android. Works with Chromecast, Google TV and Android TV, and with Samsung, LG, Roku, Philips and Panasonic TVs.<br>
+  Send a video from the browser to the TV, change the volume, type on your own keyboard. Free, no accounts, no analytics.<br>
+  Windows, Linux, macOS, Android. Works with Chromecast, Google TV, Android TV, Samsung, LG, Roku, Philips and Panasonic.<br>
   <sub>A port of <a href="https://github.com/tatianathevisionary/fling">Fling</a>, made with its authors' permission. Called <i>Fling</i> until version 0.8.8.</sub>
 </p>
 
@@ -48,8 +49,8 @@
 </p>
 
 > [!WARNING]
-> **FlingPort is in development.** Things change between releases. The roughest parts are LIVE, the
-> ADB console, scenes, queues and the Tools window. If something doesn't work, please open an
+> **FlingPort is in development.** Things change between releases. LIVE, the ADB console, scenes,
+> queues and the Tools window are the least finished. Something doesn't work? Open an
 > [issue](https://github.com/orfixe/flingport/issues).
 
 > [!NOTE]
@@ -62,13 +63,13 @@
 
 ## What it does
 
-- **Sends video to the TV:** a browser tab, a link, files and playlists. Sent with the
-  extension, a video continues from where you were.
-- **Replaces the remote:** power, arrows, volume, apps, typing and voice search.
-- **Shows what is playing on the TV:** title, artwork and time. This needs ADB or a link with YouTube on the TV.
-- **LIVE:** the TV's screen on your computer or phone, with mouse and keyboard control.
-- **Works away from home** over Tailscale. The TV needs nothing installed if a computer with FlingPort is on at home.
-- **Shows the connection to the TV** on the tray or menu bar icon: a green dot means the TV answers, a red one means it doesn't.
+- **Sends video to the TV:** a browser tab, a link, files, playlists. Sent with the extension, it
+  continues from where you were.
+- **Replaces the remote:** power, arrows, volume, apps, typing, voice search.
+- **Shows what is playing:** title, artwork and time. Needs ADB or YouTube linked on the TV.
+- **Shows the TV's screen** on your computer or phone, with mouse and keyboard (LIVE, needs ADB).
+- **Works away from home** over Tailscale. Nothing to install on the TV while a home computer runs FlingPort.
+- **Shows whether the TV answers:** a green or red dot on the tray or menu bar icon.
 
 ## Download
 
