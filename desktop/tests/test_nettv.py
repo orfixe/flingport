@@ -249,7 +249,8 @@ class Protocols(unittest.TestCase):
             sock = socket.socket(); sock.bind(("127.0.0.1", 0)); sock.listen(4)
             LAN[36669] = sock.getsockname()[1]
             try:
-                d = NT.identify("127.0.0.1")
+                with unittest.mock.patch.object(NT, "_vidaa_tls", lambda ip, timeout=0.8: True):
+                    d = NT.identify("127.0.0.1")
                 self.assertEqual(d["kind"], "vidaa")
             finally:
                 sock.close()
@@ -1771,7 +1772,8 @@ class BrandEmulators(_QtCase):
         srv.listen(4)
         self.addCleanup(srv.close)
         LAN[36669] = srv.getsockname()[1]
-        d = NT.identify("127.0.0.1")
+        with unittest.mock.patch.object(NT, "_vidaa_tls", lambda ip, timeout=0.8: True):
+            d = NT.identify("127.0.0.1")
         self.assertEqual(d["kind"], "vidaa")
         with unittest.mock.patch.object(NT, "_vidaa_certs_dialog", return_value=None):
             r = self.remotes["vidaa"]

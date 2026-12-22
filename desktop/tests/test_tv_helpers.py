@@ -26,11 +26,22 @@ class VersionCodes(unittest.TestCase):
 
     def test_agent(self):
         code = manifest_code("tvagent")
+        self.assertEqual(code, 8)
         self.assertEqual(AG.VERSION_CODE, code)
         java = read("android", "src", "app", "fling", "TvAgent.java")
         self.assertEqual(int(re.search(r"int VERSION_CODE = (\d+);", java)[1]), code)
         swift = read("macos", "Sources", "FlingKit", "TVAgent.swift")
         self.assertEqual(int(re.search(r"static let versionCode = (\d+)", swift)[1]), code)
+
+    def test_drm_packages_match_capture_java(self):
+        java = read("android", "tvagent", "Capture.java")
+        pkgs = set(re.findall(r'p\.equals\("([^"]+)"\)', java))
+        prefixes = set(re.findall(r'p\.startsWith\("([^"]+)"\)', java))
+        self.assertEqual(pkgs, set(AG._SECURE_PKGS))
+        self.assertEqual(prefixes, {"com.wbd."})
+        self.assertTrue(AG.capture_secure("com.wbd.hbomax"))
+        for pkg in pkgs:
+            self.assertTrue(AG.capture_secure(pkg), pkg)
 
 
 class FakeAdb:

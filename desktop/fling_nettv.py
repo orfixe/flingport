@@ -1768,13 +1768,32 @@ def _identify_bravia(ip: str, android_tv, hints: str = "") -> dict | None:
     return None
 
 
+def _vidaa_tls(ip: str, timeout: float = 0.8) -> bool:
+    """VIDAA speaks MQTT over TLS. A TUN that accepts every TCP port still fails the handshake."""
+    try:
+        raw = connect((ip, _BR.VIDAA_PORT), timeout)
+    except OSError:
+        return False
+    try:
+        with _insecure().wrap_socket(raw, server_hostname=ip):
+            return True
+    except Exception:
+        try:
+            raw.close()
+        except OSError:
+            pass
+        return False
+
+
 def _identify_vidaa(ip: str, android_tv, hints: str = "") -> dict | None:
     if android_tv():
         return None
     said = "vidaa" in (hints or "") or "hisense" in (hints or "")
     if not _open(ip, _BR.VIDAA_PORT):
         return None
-    # port alone is enough: Google Hisense uses 6466 and is skipped above
+    # Google Hisense uses 6466 and is skipped above. Port alone is not enough behind a TUN.
+    if not said and not _vidaa_tls(ip):
+        return None
     return {"ip": ip, "name": "Hisense VIDAA TV", "model": "Hisense VIDAA", "kind": "vidaa",
             "port": _BR.VIDAA_PORT, **({"hint": True} if said else {})}
 
