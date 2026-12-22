@@ -266,6 +266,8 @@
     " · not reachable": " · nicht erreichbar",
     "” is reachable": "” ist erreichbar",
     "” is not responding": "” reagiert nicht",
+    "“{name}” is reachable": "„{name}“ ist erreichbar",
+    "“{name}” is not responding": "„{name}“ reagiert nicht",
     "TV “{name}” is reachable": "TV „{name}“ ist erreichbar",
     "TV “{name}” is not responding": "TV „{name}“ reagiert nicht",
     "FlingPort — {name}": "FlingPort — {name}",
@@ -1883,7 +1885,16 @@
     "Sea": "Meer",
     "Sunset": "Abendrot",
     "Forest": "Wald",
-    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Design, Farbe und Symbol mit einem Klick. Jedes lässt sich danach einzeln ändern."
+    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Design, Farbe und Symbol mit einem Klick. Jedes lässt sich danach einzeln ändern.",
+    "Midnight": "Mitternacht",
+    "Black": "Schwarz",
+    "Fjord": "Fjord",
+    "Mocha": "Mokka",
+    "Frost": "Frost",
+    "Latte": "Latte",
+    "Sage": "Salbei",
+    "Pure black background for OLED screens": "Rein schwarzer Hintergrund für OLED-Displays",
+    "only your own devices reach the TV, and only the ports FlingPort uses": "nur eigene Geräte erreichen den TV, und nur über die Ports, die FlingPort nutzt"
   },
   "welcome": {
     "title": "Willkommen bei FlingPort",

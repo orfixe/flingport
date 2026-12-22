@@ -574,7 +574,7 @@ PHRASES = [
     ("Автоматически: {name}", "Automatic: {name}"), ("Автоматически", "Automatic"),
     ("Выбрать файл…", "Choose a file…"), ("Выключены", "Off"),
     ("Продолжать с места остановки", "Resume where I left off"),
-    ("Очередь: {n} — начинаю с «{name}»", "Queue: {n} — starting with “{name}”"),
+    ("В очереди {n}. Начинаю с «{name}»", "Queue: {n} — starting with “{name}”"),
     ("Слайд-шоу «{name}»: смена каждые {s} с", "Slideshow “{name}”: a new photo every {s} s"),
     ("Продолжаю с {t}: {name}", "Resuming at {t}: {name}"), ("Начинаю с {t}", "Starting at {t}"),
     ("Это последний файл в очереди", "That's the last item in the queue"),
@@ -588,9 +588,9 @@ PHRASES = [
     (UNC_ERROR,
      "Network shares (\\\\server\\…) aren't supported — copy the file to this computer first."),
     ("Файл не найден: {name}", "File not found: {name}"),
-    ("Chromecast не воспроизводит этот формат. Копирую {name} на ТВ, чтобы открыть в плеере ТВ",
+    ("Chromecast не умеет этот формат. Копирую {name} на ТВ и открою там",
      "Chromecast can't play this format — copying it to the TV to open in the TV's player: {name}"),
-    ("Открыл на ТВ: {name}", "Opened on the TV: {name}"),
+    ("Открыто на ТВ: {name}", "Opened on the TV: {name}"),
     ("{name} лежит на ТВ в папке Download, но открыть его не удалось. Откройте файл в плеере на ТВ (например, VLC).",
      "{name} is in the TV's Download folder, but it couldn't be opened. Open it in a player app on the TV (VLC, for example)."),
     ("ТВ не умеет менять скорость этого видео", "The TV doesn't support changing the speed of this video"),
@@ -767,7 +767,7 @@ class Media(QObject):
     def _routed(self, r: dict, slideshow: bool = False):
         s = self.state
         for f, why in r["skip"]:
-            F.notify_send(f"{F.tr('Не отправлю ')}{os.path.basename(f.rstrip(chr(92) + '/')) or f}: {F.tr(why)}")
+            F.notify_send(f"{F.tr('Не могу отправить ')}{os.path.basename(f.rstrip(chr(92) + '/')) or f}: {F.tr(why)}")
         if r["subs"] and not r["items"] and self.owns_playback and self._local_video():
             self.set_subtitles(r["subs"][0])           # subtitles dropped onto a playing film
             r["subs"] = []
@@ -810,7 +810,7 @@ class Media(QObject):
             if slideshow and origin:
                 F.notify_send(_t("Слайд-шоу «{name}»: смена каждые {s} с", name=origin["title"], s=self.slide_sec))
             else:
-                F.notify_send(_t("Очередь: {n} — начинаю с «{name}»", n=len(self.items), name=first))
+                F.notify_send(_t("В очереди {n}. Начинаю с «{name}»", n=len(self.items), name=first))
         self._start()
 
     def play_files_dialog(self, parent=None, folder=False, slideshow=False):
@@ -1064,7 +1064,7 @@ class Media(QObject):
     # --- files Chromecast can't play: copy and open in the TV's own player (ADB)
     def open_in_tv_player(self, path: str, why: str = ""):
         name = os.path.basename(path)
-        F.notify_send(_t("Chromecast не воспроизводит этот формат. Копирую {name} на ТВ, чтобы открыть в плеере ТВ", name=name))
+        F.notify_send(_t("Chromecast не умеет этот формат. Копирую {name} на ТВ и открою там", name=name))
         self.state.adb_push(path, why=why, then=lambda: self._open_on_tv(name))
 
     def _open_on_tv(self, name: str):
@@ -1089,7 +1089,7 @@ class Media(QObject):
         def done(ok, e):
             print("open on TV:", name, ok, e, flush=True)
             if ok:
-                F.notify_send(_t("Открыл на ТВ: {name}", name=name))
+                F.notify_send(_t("Открыто на ТВ: {name}", name=name))
             else:
                 self.state._set(last_error=_t("{name} лежит на ТВ в папке Download, но открыть его не удалось. "
                                               "Откройте файл в плеере на ТВ (например, VLC).", name=name))

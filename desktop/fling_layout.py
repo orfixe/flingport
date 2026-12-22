@@ -203,13 +203,15 @@ def bind(mod) -> None:
 
 
 def name(block: str) -> str:
-    ru, en = BLOCKS.get(block) or FIXED.get(block) or (block, block)
-    return en if F is not None and F.LANG != "ru" else ru
+    """A block's name in the interface's language (through the app's tr(): Russian is the key)."""
+    ru, _en = BLOCKS.get(block) or FIXED.get(block) or (block, block)
+    return F.tr(ru) if F is not None else ru
 
 
 def preset_name(pid: str) -> str:
-    ru, en = PRESET_NAMES[pid]
-    return en if F is not None and F.LANG != "ru" else ru
+    """A template's name in the interface's language, not just Russian or English."""
+    ru, _en = PRESET_NAMES[pid]
+    return F.tr(ru) if F is not None else ru
 
 
 def _icon(kind: str, size: int, color: QColor, _fit=True) -> QIcon:

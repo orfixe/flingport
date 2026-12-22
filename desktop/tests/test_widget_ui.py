@@ -195,6 +195,44 @@ class CardsTest(unittest.TestCase):
         for name in set(W.KEYS.values()):
             self.assertIn(name, A.R.K)
 
+    def test_a_link_that_is_up_is_online_before_the_dots_check(self):
+        import types
+        ip = "192.0.2.30"
+
+        def st(kind, ready, dot, off_lately=False):
+            sv = types.SimpleNamespace(ready=ready, off_lately=lambda a=None: off_lately)
+            s = types.SimpleNamespace(device={"kind": kind, "ip": ip, "name": "TV"}, sv=sv, online={ip: dot})
+            s.tv_status = lambda d: A.State.tv_status(s, d)
+            return s
+        for kind in ("samsung", "webos", "viera"):
+            for dot in (None, False):                        # not checked yet, or the last check found it off
+                self.assertIs(U.tv_online(st(kind, True, dot)), True, (kind, dot))
+                self.assertIs(U.tv_online(st(kind, False, dot)), False, (kind, dot))
+        self.assertIs(U.tv_online(st("samsung", False, True)), True)         # the dot alone, as before
+        # a Roku's "ready" is only its last answer; and a Samsung just turned off links from standby
+        self.assertIs(U.tv_online(st("roku", True, None)), False)
+        self.assertIs(U.tv_online(st("samsung", True, True, off_lately=True)), False)
+        s = st("samsung", True, None)
+        s.device = None
+        self.assertIs(U.tv_online(s), False)
+
+    def test_the_cards_hear_at_once_when_the_link_comes_up(self):
+        self.add("A", ["state"])
+        self.cards.show()
+        self.cards.push()
+        tv = {"kind": "samsung", "ip": "192.0.2.30", "name": "TV"}
+        js = self.cards.cards["A"].view.js
+        with (unittest.mock.patch.object(self.state, "device", tv),
+              unittest.mock.patch.object(type(self.state.sv), "ready", True)):
+            self.state.online.pop(tv["ip"], None)
+            self.cards.push()
+            self.assertIn('\\"online\\": true', js[-1])
+        seen = len(js)
+        self.state.changed.emit()                            # what the link's every change sends (Hub._on_remote)
+        self.cards._push.timeout.emit() if self.cards._push.isActive() else self.fail("no push was started")
+        self.assertGreater(len(js), seen)
+        self.assertIn('\\"online\\": false', js[-1])
+
     # ---- Settings
     def page(self):
         S.F = A
@@ -239,8 +277,7 @@ class CardsTest(unittest.TestCase):
         self.assertIn(("Мини-приложений пока нет.", "No mini apps yet."), U.PHRASES)
         self.assertNotIn(("Виджеты", "Widgets"), U.PHRASES)
         self.assertNotIn(("Виджетов пока нет.", "No widgets yet."), U.PHRASES)
-        self.assertEqual(self.lib.get("weather")["config"]["weatherProvider"], "openmeteo")     # catalog.json
-        self.assertEqual(self.lib.get("weather")["hosts"], ["api.open-meteo.com"])              # without it there is no weather
+        self.assertIsNone(self.lib.get("weather"))                                # not bundled since 0.13.6
         climate = self.lib.get("MMM-FlingPortClimate")
         self.assertIsNotNone(climate)
         self.assertEqual(set(climate["permissions"]), {"climate", "climate.set"})
@@ -270,10 +307,226 @@ class CardsTest(unittest.TestCase):
         with open(os.path.join(W.assets(), "modules", "own.json"), encoding="utf-8") as f:
             for m in json.load(f)["modules"]:
                 self.assertIn(m["module"], offered)
-        self.assertIn("weather", offered)
+        self.assertNotIn("weather", offered)
         shown = [w.text() for i in range(page.more.count())
                  for w in page.more.itemAt(i).widget().findChildren(QLabel)]
         self.assertEqual(shown, [U.title_of(n) for n in offered])
+
+    def test_weather_added_before_0_13_6_stays(self):
+        """Weather came with FlingPort up to 0.13.5. The card somebody added then lives in their
+        library (its own copy of the files) and goes on as before; it is only not offered any more."""
+        root = tempfile.mkdtemp(prefix="fling-test-")
+        files = {"weather.js": b'Module.register("weather", {defaults: {type: "current"}});',
+                 "current.njk": b"{{ current.temperature }}", "providers/openmeteo.js": b"/* provider */"}
+        folder = os.path.join(root, "files", W.key_of("weather"))
+        for rel, data in files.items():
+            os.makedirs(os.path.dirname(os.path.join(folder, rel)), exist_ok=True)
+            with open(os.path.join(folder, rel), "wb") as f:
+                f.write(data)
+        config = {"weatherProvider": "openmeteo", "type": "current", "lat": 48.86, "lon": 2.35}
+        W.write_json(os.path.join(root, "widgets.json"), {"v": 1, "widgets": [
+            {"v": 1, "module": "weather", "config": config, "height": 0, "hosts": ["api.open-meteo.com"],
+             "permissions": [], "enabled": True}]})
+        self.assertNotIn("weather", [os.path.basename(p) for p in W.bundled()])
+        lib = W.Library(root)                                # a start of 0.13.6 on that library
+        r = lib.get("weather")
+        self.assertEqual((r["config"], r["hosts"], r["enabled"]), (config, ["api.open-meteo.com"], True))
+        cards = U.Cards(self.state, None, lib, FakeEngine(lib))
+        self.addCleanup(lambda: (U.ALL.remove(cards), cards.close_all(), cards.deleteLater()))
+        cards.show()
+        c = cards.cards["weather"]
+        self.assertTrue(c.view.started)                      # the page loads, nothing to repair
+        self.assertIsNone(c.problem)
+        self.assertEqual(c.title.text(), "Погода" if A.LANG == "ru" else A.tr("Weather"))
+        for lang, name in (("ru", "Погода"), ("en", "Weather")):
+            with unittest.mock.patch.object(A, "LANG", lang):
+                self.assertEqual(U.title_of("weather"), name)
+        home = W.origin("weather")                           # its page gets its own files, and may reach its service
+        for rel, data in files.items():
+            status, _, _, body = W.respond(r, lib.folder("weather"), f"{home}/modules/weather/{rel}", "GET")
+            self.assertEqual((status, body), (200, data), rel)
+        self.assertEqual(W.respond(r, lib.folder("weather"), home + "/index.html", "GET")[0], 200)
+        self.assertIsNone(W.respond(r, lib.folder("weather"), "https://api.open-meteo.com/v1/forecast?latitude=48.86", "GET"))
+        self.assertNotIn("weather", [os.path.basename(p) for p in U.offered(lib)])
+        lib.update("weather", config={**config, "type": "forecast"})     # and its settings can still be changed
+        self.assertEqual(W.Library(root).get("weather")["config"]["type"], "forecast")
+
+    def test_a_fresh_profile_has_no_mini_app_until_one_is_added(self):
+        """Nothing is switched on by itself: the included ones (Wi-Fi for guests too) wait in the list."""
+        self.assertEqual(self.lib.records, [])
+        self.cards.show()
+        page = self.page()
+        APP.processEvents()
+        self.assertEqual((self.lib.records, self.cards.cards), ([], {}))
+        self.assertFalse(os.path.exists(os.path.join(self.lib.root, "widgets.json")))
+        self.assertEqual(W.Library(self.lib.root).records, [])               # nor at the next start
+        self.assertIn("MMM-WiFiPassword", [os.path.basename(p) for p in U.offered(self.lib)])
+        self.assertEqual(page.mine.count(), 1)                               # just "No mini apps yet."
+
+    # --- Wi-Fi for guests: no QR code for a network that is not there
+    def wifi(self, config=None):
+        path = next(p for p in W.bundled() if os.path.basename(p) == U.WIFI)
+        start = W.bundled_start(path, "ru")
+        if config is not None:
+            start = {**start, "config": config}
+        return self.lib.install(W.Package(W.read_package(path)), [], [], start)
+
+    def test_wifi_demo_values_are_not_a_network(self):
+        demo = W.bundled_start(next(p for p in W.bundled() if os.path.basename(p) == U.WIFI), "en")["config"]
+        self.assertEqual((demo["network"], demo["password"]), U.WIFI_DEMO)
+        for unset in (demo, {}, {"network": "REQUIRED", "password": "REQUIRED"}, {"network": "  "}, {"network": 5},
+                      {**demo, "header": "Guests", "qrSize": 90}):
+            self.assertTrue(U.wifi_unset(unset), unset)
+            self.assertEqual(U.wifi_values(unset), ("", "", False))
+        for mine in ({"network": "Demo-WiFi", "password": "another one"}, {"network": "Home", "password": "demo-password"},
+                     {"network": "Cafe"}):
+            self.assertFalse(U.wifi_unset(mine), mine)
+        self.assertIsNone(U.setup_invite({"module": "A", "config": {}}))
+        self.assertIsNone(U.setup_invite({"module": "weather", "config": {"lat": 52.52, "lon": 13.41}}))
+        self.assertIsNotNone(U.setup_invite({"module": "mmm-wifipassword", "config": {}}))      # any spelling of the name
+        text, button = U.setup_invite({"module": U.WIFI, "config": demo})
+        known = {ru for ru, _ in U.PHRASES}
+        self.assertIn(text, known)
+        self.assertIn(button, known)
+
+    def test_wifi_card_asks_first_and_shows_the_page_after(self):
+        self.wifi()                                          # added as it comes: the demo network
+        self.cards.show()
+        c = self.cards.cards[U.WIFI]
+        self.assertIsNone(c.view)                            # no page, so no QR code of "Demo-WiFi"
+        self.assertEqual(c.problem, "setup")
+        self.assertTrue(c.say.isVisibleTo(c))
+        self.assertEqual(c.say_text.text(), A.tr("Укажите сеть и пароль — гости подключатся по QR-коду."))
+        asked = []
+        with unittest.mock.patch.object(self.cards, "open_setup", asked.append):
+            c.say_btn.click()
+        self.assertEqual(asked, [U.WIFI])
+        c.restart()                                          # "Reload" does not get past it
+        self.assertIsNone(c.view)
+        self.lib.update(U.WIFI, config=U.wifi_config(c.record["config"], "Guests", "sunflower42", False))
+        c = self.cards.cards[U.WIFI]
+        self.assertTrue(c.view.started)
+        self.assertIsNone(c.problem)
+        self.assertFalse(c.say.isVisibleTo(c))
+
+    def test_wifi_card_of_somebody_who_set_it_up_is_left_alone(self):
+        mine = {"network": "Guests", "password": "sunflower42", "header": "Wi-Fi", "showAuthType": False}
+        self.wifi(mine)
+        self.cards.show()
+        self.assertTrue(self.cards.cards[U.WIFI].view.started)
+        self.assertEqual(self.lib.get(U.WIFI)["config"], mine)
+
+    def test_wifi_config_from_the_form(self):
+        old = {"network": "Demo-WiFi", "password": "demo-password", "header": "Wi-Fi для гостей", "showAuthType": False, "qrSize": 90}
+        c = U.wifi_config(old, "Guests", "sunflower42", False)
+        self.assertEqual(c, {**old, "network": "Guests", "password": "sunflower42", "authType": "WPA"})
+        self.assertEqual(U.wifi_values(c), ("Guests", "sunflower42", False))
+        c = U.wifi_config(old, "Cafe", "typed but unused", True)                 # an open network
+        self.assertEqual((c["network"], c["password"], c["authType"], c["showPassword"]), ("Cafe", "", "NONE", False))
+        self.assertEqual(U.wifi_values(c), ("Cafe", "", True))
+        self.assertNotIn("showPassword", U.wifi_config(c, "Cafe", "now-with-a-key", False))
+        # the QR code's own marks get a backslash, and the card does not print what it would print wrong
+        c = U.wifi_config(old, 'Tom & "Jerry"', r"a;b,c:d\e", False)
+        self.assertEqual((c["network"], c["password"]), (r'Tom & \"Jerry\"', r"a\;b\,c\:d\\e"))
+        self.assertEqual((c["showNetwork"], c["showPassword"]), (False, False))
+        self.assertEqual(U.wifi_values(c), ('Tom & "Jerry"', r"a;b,c:d\e", False))
+        back = U.wifi_config(c, "Guests", "sunflower42", False)                  # plain again: shown again
+        self.assertNotIn("showNetwork", back)
+        self.assertNotIn("showPassword", back)
+        hidden = U.wifi_config({**old, "network": "Guests", "password": "sunflower42", "showPassword": False},
+                               "Guests", "sunflower43", False)
+        self.assertIs(hidden["showPassword"], False)                             # the person's own choice stays
+        self.assertEqual(U.wifi_config({**old, "authType": "WEP"}, "Old", "abcde", False)["authType"], "WEP")
+
+    def test_wifi_form(self):
+        self.wifi()
+        got = []
+        d = U.WifiDialog(self.lib, self.lib.get(U.WIFI), None, ssid=lambda: got.append(1) or "Guests-5G")
+        self.addCleanup(d.deleteLater)
+        self.assertEqual(d.values(), ("", "", False))                            # the demo values are not offered
+        self.assertFalse(d.ok.isEnabled())
+        for _ in range(200):                                                     # the name comes from another thread
+            APP.processEvents()
+            if d.network.text():
+                break
+            __import__("time").sleep(0.01)
+        self.assertEqual(d.network.text(), "Guests-5G")
+        self.assertEqual(d.password.echoMode(), U.QLineEdit.EchoMode.Password)
+        d.eye.click()
+        self.assertEqual(d.password.echoMode(), U.QLineEdit.EchoMode.Normal)
+        d.password.setText("short")
+        self.assertFalse(d.ok.isEnabled())
+        self.assertTrue(d.error.isVisibleTo(d))
+        d.accept()                                                               # nothing is saved while it is wrong
+        self.assertTrue(U.wifi_unset(self.lib.get(U.WIFI)["config"]))
+        for text, fits in (("1234567", False), ("12345678", True), ("пар", False), ("пароль", True),    # bytes: 6 and 12
+                           ("a" * 63, True), ("0123456789abcdef" * 4, True)):                           # and the key itself, 64 hex
+            d.password.setText(text)
+            self.assertIs(d.ok.isEnabled(), fits, text)
+            self.assertIs(d.error.isVisibleTo(d), not fits, text)
+        d.password.setText("short")
+        d.open_.setChecked(True)
+        self.assertTrue(d.ok.isEnabled())
+        self.assertFalse(d.password.isEnabled())
+        d.open_.setChecked(False)
+        d.password.setText("sunflower42")
+        self.assertFalse(d.error.isVisibleTo(d))
+        d.accept()
+        c = self.lib.get(U.WIFI)["config"]
+        self.assertEqual((c["network"], c["password"], c["authType"]), ("Guests-5G", "sunflower42", "WPA"))
+        self.assertEqual(c["header"], "Wi-Fi для гостей")                        # the rest of the settings stays
+        with open(os.path.join(self.lib.root, "widgets.json"), encoding="utf-8") as f:
+            self.assertIn("sunflower42", f.read())                               # plain text, as the form says
+        again = U.WifiDialog(self.lib, self.lib.get(U.WIFI), None, ssid=lambda: self.fail("asked for the name again"))
+        self.addCleanup(again.deleteLater)
+        self.assertEqual(again.values(), ("Guests-5G", "sunflower42", False))
+
+    def test_wifi_settings_open_the_form_and_the_rest_on_request(self):
+        page = self.page()
+        self.wifi()
+        seen = []
+        with (unittest.mock.patch.object(U.WifiDialog, "exec", lambda d: seen.append("form") or QDialog.DialogCode.Accepted),
+              unittest.mock.patch.object(U.SetupDialog, "exec", lambda d: seen.append("json"))):
+            page.setup(U.WIFI)
+        self.assertEqual(seen, ["form"])
+        seen.clear()
+        with (unittest.mock.patch.object(U.WifiDialog, "exec", lambda d: seen.append("form") or U.WifiDialog.MORE),
+              unittest.mock.patch.object(U.SetupDialog, "exec", lambda d: seen.append("json"))):
+            page.setup(U.WIFI)
+            self.add()
+            page.setup("A")                                  # any other module: its settings as before
+        self.assertEqual(seen, ["form", "json", "json"])
+
+    def test_the_network_name_is_read_and_no_password(self):
+        ru = ("\n    Имя                   : Беспроводная сеть\n    Состояние             : подключено\n"
+              "    SSID                   : Guests 5G\n    BSSID                  : 00:00:5e:00:53:01\n"
+              "    Проверка подлинности   : WPA2-Personal\n")
+        self.assertEqual(U.ssid_from_netsh(ru), "Guests 5G")
+        self.assertEqual(U.ssid_from_netsh("    State : disconnected\n    BSSID : 00:00:5e:00:53:01\n"), "")
+        self.assertEqual(U.ssid_from_netsh("    SSID : ?????\n"), "")           # a name the console could not print
+        self.assertEqual(U.ssid_from_netsh(""), "")
+        asked = []
+
+        def run(cmd, **kw):
+            asked.append(cmd)
+            return subprocess.CompletedProcess(cmd, 0, ru.encode("cp866") if cmd[0] == "netsh" else b"Guests 5G\n", b"")
+        with (unittest.mock.patch.object(U.P, "run", run), unittest.mock.patch.object(U.shutil, "which", lambda n: n)):
+            self.assertEqual(U.current_ssid(), "Guests 5G")
+        # a name that is not Latin: netsh writes UTF-8 into a pipe on a newer Windows 11 (seen on
+        # build 26300 with the console page 866), the console's page on an older one
+        home = ru.replace("Guests 5G", "Дом 5G")
+        self.assertEqual(U.ssid_from_netsh(U.console_text(home.encode("utf-8"), "cp866")), "Дом 5G")
+        self.assertEqual(U.ssid_from_netsh(U.console_text(home.encode("cp866"), "cp866")), "Дом 5G")
+        self.assertEqual(U.ssid_from_netsh(U.console_text("    SSID : Café\r\n".encode("cp850"), "cp850")), "Café")
+        self.assertEqual(U.ssid_from_netsh(U.console_text(b"There is no wireless interface on the system.\r\n")), "")
+        with unittest.mock.patch.object(U.P, "run", lambda cmd, **kw: subprocess.CompletedProcess(cmd, 0, home.encode("utf-8"), b"")), \
+                unittest.mock.patch.object(U.P, "IS_WIN", True):
+            self.assertEqual(U.current_ssid(), "Дом 5G")
+        self.assertEqual(len(asked), 1)
+        self.assertNotIn("key=clear", " ".join(asked[0]))                        # never the saved passwords
+        self.assertNotIn("profile", " ".join(asked[0]))
+        with unittest.mock.patch.object(U.P, "run", side_effect=OSError("no netsh")):
+            self.assertEqual(U.current_ssid(), "")
 
     def test_nothing_is_written_without_a_yes(self):
         page = self.page()

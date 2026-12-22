@@ -32,6 +32,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Windows, Linux, Android: eight ready-made presets (Original, System, Night, Paper, Sea, Sunset, Forest, Graphite) set the theme, the accent colour and the app's icon in one tap; each of the three can still be changed on its own. On Windows and Linux they are the first thing in Settings → Appearance.
 
 ### Changed
+- Windows, Linux: the notice about the TV's connection says the device's name alone — "“Living room” is not responding", not "TV “Living room” is not responding" — and is now translated in all 29 language packs (it was in English outside Russian).
 - Android: choosing another icon or a preset no longer closes the app. The launcher's icon changes once the app is off the screen, and the launch splash shows the chosen icon.
 - Android: Settings are grouped into fewer cards; the widgets' names in the app follow the app's language.
 - Windows, Linux: about forty messages and labels were reworded in Russian and English to say plainly what happened and what to do (casting errors no longer name the internal tool first; "keys" of the panel are "buttons"). The new words are translated in all 29 other languages.
@@ -45,8 +46,24 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - macOS: a language that is translated only in part has a quiet "partial" beside its name in the language lists (Settings, the first run), in the language FlingPort is in. It is decided by the share of translated texts (under 95 %), not by a list: English and Russian are whole.
 - macOS: "Mirror screen (AirPlay)…" for a Samsung TV is a line of the panel's "More" menu and of the mini view's menu, not a row under the remote: it opens macOS's own Displays settings, and a notification says where the TV is found there.
 - macOS: a mini app of FlingPort's own that was added before is brought to the version the new FlingPort comes with when it starts: its settings, its place, the sites and the permissions it was given stay, and it gets no new permission by itself.
+- Windows, Linux: the first-run window's language list starts with "Match system", as Settings → General does; it is the chosen row until you pick a language, and picking it puts the window into the system's language at once.
+- Windows, Linux: the tray menu says "Settings" and "How to use" without "…", as the panel's menu does (an ellipsis only where a line goes on to ask for something); the panel menus' "›" stands at the row's right edge, where the tray menu's arrows are.
+- Windows, Linux: Settings → Appearance: "AMOLED" is a plain switch row with a line that says what it does ("Pure black background for OLED screens"), and the eight presets stand in four equal columns.
+- Windows, Linux: the volume's "20%" is in the interface's own font, not the bold code font.
 
 ### Fixed
+- Windows, Linux: with the graphite accent (the "Graphite" preset, a grey of your own, a grey system accent) a switch that is on, the main button, the chosen tab and a link looked like their neighbours. A colourless accent now works by lightness: near-white on a dark theme and near-black on a light one, with a dark knob on the light switch and links underlined.
+- Windows, Linux: with a red or pink accent (the "Sunset" preset) the power key looked like every other key; it is now the one solid key, white on deep red.
+- Windows, Linux: the preview in Settings → Appearance shows the keys in the colours the panel really gets (it showed a saturated OK key where the panel's is pale), and no longer cuts its words on both sides in longer languages ("nbedienu" for "Fernbedienung").
+- Windows, Linux: names of themes (Midnight, Fjord, Frost…) and of panel templates (Classic, Compact…) are in the interface's language in every language pack, not in English.
+- Windows, Linux: a question's button with a long name is whole (Kazakh: the autostart question's button was cut on both sides).
+- Windows, Linux: the compact view no longer cuts the TV's name beside empty gaps ("Living r… ▾"), and "No TV selected" is whole in German and Kazakh too (with no TV chosen there is no LIVE key in that row).
+- Windows, Linux: the LIVE window's header no longer starts with a stray "·" before the TV's name.
+- Windows, Linux: opening the text field could leave a scroll bar's strip painted over the panel's right edge.
+- Windows, Linux: Georgian: the hint in the TV address field is whole.
+- Windows, Linux: the access-rules example in Settings → Remote access has its comment in the interface's language.
+- Windows, Linux: the panel's "⋯" menu and the scene window no longer mix scripts in Kazakh and the other language packs ("Sceneрийлер" for "Сценарийлер"): a translated line was translated a second time. A scene's or a TV's own name is shown as typed there, and a scene's notification too. The "›" of a line that leads further stands at the right edge of the menu, as in the tray menu.
+- Windows, Linux: the mini app "Wi-Fi for guests" no longer shows a QR code for a made-up network "Demo-WiFi". Until you enter your own network, the card asks for it, and "Set up…" opens a small form: the network's name, its password (with show / hide) or "The network has no password". The name of the network the computer is on is filled in; no saved password is read. A card added earlier with the demo values asks too; one you have set up stays as it is. The JSON settings are behind "More settings…".
 - Windows, Linux: the first run shows the language of the system as selected and saves "As the system" unless another language is picked (it used to save the detected language itself, so a later change of the system's language was not followed). The list of languages there scrolls instead of opening as tall as the screen.
 - Windows, Linux: Settings → General scrolls the list of languages to the chosen one; a saved language that no longer exists is shown as "As the system" instead of the system's language being marked as chosen.
 - Windows, Linux, in languages other than English and Russian: "Type text", "Link to TV", "Select TV" in the compact view, "Menu ▾" and buttons with a key in brackets stayed English; Ukrainian words were spoilt when a text was translated twice ("Вибрати TV").
@@ -67,6 +84,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Mini apps: a card whose content grew just as the panel closed stayed as high as before and cut it when the panel was opened again (the Wi-Fi card showed half of its QR code). A card now says its height again each time it is shown.
 
 ### Removed
+- Windows, Linux, macOS: "Weather" no longer comes with FlingPort: the included mini apps are the ones that work with your devices. A Weather card added earlier stays and keeps working.
 - Windows, Linux: the flag with the list of languages under the casting window. The language is chosen on the first run and in Settings → General.
 - macOS: the "Language" submenu in the menu-bar icon's right-click menu. The language is in Settings → General.
 

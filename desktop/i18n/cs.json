@@ -673,6 +673,8 @@
     "1. On the TV: Settings → Remotes & Accessories → Pair accessory.\n2. Choose “FlingPort Remote”.\n3. If KDE asks to confirm pairing — accept.": "1. Na TV: Nastavení → Ovladače & příslušenství → Spárovat příslušenství.\n2. Vyberte „FlingPort Remote“.\n3. Pokud KDE žádá potvrzení párování — přijměte.",
     "” is reachable": "“ je dostupná",
     "” is not responding": "“ neodpovídá",
+    "“{name}” is reachable": "„{name}“ je dostupná",
+    "“{name}” is not responding": "„{name}“ neodpovídá",
     "FlingPort started at login.": "FlingPort se spustil při přihlášení.",
     "To turn it back on: Settings → “Start at login”.": "Znovu zapnout: Nastavení → „Spustit při přihlášení“.",
     "Connection…": "Připojení…",
@@ -1842,7 +1844,16 @@
     "Sea": "Moře",
     "Sunset": "Soumrak",
     "Forest": "Les",
-    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Motiv, barva a ikona jedním kliknutím. Každé pak můžete změnit zvlášť."
+    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Motiv, barva a ikona jedním kliknutím. Každé pak můžete změnit zvlášť.",
+    "Midnight": "Půlnoc",
+    "Black": "Černý",
+    "Fjord": "Fjord",
+    "Mocha": "Moka",
+    "Frost": "Jinovatka",
+    "Latte": "Latte",
+    "Sage": "Šalvěj",
+    "Pure black background for OLED screens": "Čistě černé pozadí pro OLED displeje",
+    "only your own devices reach the TV, and only the ports FlingPort uses": "k TV se dostanou jen vaše zařízení a jen přes porty, které FlingPort používá"
   },
   "welcome": {
     "title": "Vítejte ve FlingPort",

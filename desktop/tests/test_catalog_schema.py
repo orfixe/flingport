@@ -97,8 +97,8 @@ class CatalogSchema(unittest.TestCase):
         mods = W.load_catalog(path)
         self.assertGreaterEqual(len(mods), 1)
         by = {m["module"]: m for m in mods}
-        self.assertIn("weather", by)
-        self.assertEqual(by["weather"].get("kind"), "module")
+        self.assertEqual(by["MMM-WiFiPassword"].get("kind"), "module")
+        self.assertNotIn("weather", by)                      # not offered since 0.13.6: only what works with devices
 
     def test_bundled_start_surfaces_kind_offline_for_miniapp(self):
         path = os.path.join(W.assets(), "modules", "MMM-FlingPortNow")

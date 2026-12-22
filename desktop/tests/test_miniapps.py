@@ -102,7 +102,7 @@ class MiniAppsCatalog(unittest.TestCase):
         self.assertEqual(len(names), len(set(names)))
         for name in own_modules():                           # all of own.json, mini app or not
             self.assertIn(name, names)
-        self.assertIn("weather", names)
+        self.assertNotIn("weather", names)                   # no longer comes with FlingPort (0.13.6)
         mini = [n for n in names if U.catalog_kind(os.path.join(modules_dir(), n)) == "miniapp"]
         self.assertEqual(names[:len(mini)], mini)            # every mini app before the other modules
         self.assertTrue(set(MINI) <= set(mini))

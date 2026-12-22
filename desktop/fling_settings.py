@@ -81,6 +81,10 @@ PHRASES = [
     ("Графитовый", "Graphite"), ("Свой цвет", "Custom colour"),
     ("Нажмите на радугу или введите код цвета.", "Click the rainbow or type a colour code."),
     ("Только в тёмной теме.", "Dark themes only."),
+    ("Чисто чёрный фон для OLED-экранов", "Pure black background for OLED screens"),
+    # the themes' names (fling_themes.PRESETS; Graphite, Paper and Forest are above, Light is the app's)
+    ("Полночь", "Midnight"), ("Чёрная", "Black"), ("Фьорд", "Fjord"), ("Мокко", "Mocha"),
+    ("Иней", "Frost"), ("Латте", "Latte"), ("Шалфей", "Sage"),
     ("Предпросмотр", "Preview"),
     ("Наведите на тему для предпросмотра", "Hover a theme to preview"),
     ("Применить", "Apply"), ("Отменить", "Cancel"),
@@ -534,7 +538,7 @@ def link_button(text, url_or_fn, icon_name="link"):
     b.setIcon(icon(icon_name, 13, F.T.accent)); b.setIconSize(QSize(13, 13))
     b.setFixedHeight(26)
     b.setStyleSheet(f"QPushButton{{border:none;border-radius:6px;padding:0 8px;text-align:left;"
-                    f"background:transparent;color:{_css(F.T.accent)}}}"
+                    f"background:transparent;color:{_css(F.T.accent)};{F.T.link_css}}}"
                     f"QPushButton:hover{{background:{_css(F.T.acc_a(0.14))}}}")
     if isinstance(url_or_fn, str):
         b.setToolTip(url_or_fn)
@@ -574,7 +578,8 @@ class Toggle(QAbstractButton):
             p.setOpacity(1.0)
         x = r.left() + 2 + (r.width() - 4 - d) * k
         p.setBrush(QColor(0, 0, 0, 40)); p.drawEllipse(QRectF(x, r.top() + 2.6, d, d))
-        p.setBrush(QColor("white")); p.drawEllipse(QRectF(x, r.top() + 2, d, d))
+        # white, but on a near-white track (a colourless accent on a dark theme) the knob is dark
+        p.setBrush(F.Theme.mix(QColor("white"), T.on_accent, k)); p.drawEllipse(QRectF(x, r.top() + 2, d, d))
         if self.hasFocus():
             p.setPen(QPen(T.acc_a(0.5), 1.5)); p.setBrush(Qt.BrushStyle.NoBrush)
             p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
@@ -601,12 +606,13 @@ def agent_line(state, ip: str) -> str:
     return name + ": " + ", ".join(F.tr(short.get(c, c)) + (f" ({d})" if d else "") for c, d in probs)
 
 
-def toggle_row(title, desc, on, changed):
-    """A titled switch with a quiet description under it."""
+def toggle_row(title, desc, on, changed, weight=QFont.Weight.DemiBold):
+    """A titled switch with a quiet description under it. `weight`: the title's (a row that stands
+    among section headings, not in a card of its own, is plain: bold it would outweigh them)."""
     w = QWidget()
     h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(12)
     v = QVBoxLayout(); v.setSpacing(2); v.setContentsMargins(0, 0, 0, 0)
-    t = F.label(title, 12.5, weight=QFont.Weight.DemiBold)
+    t = F.label(title, 12.5, weight=weight)
     v.addWidget(t)
     w.desc = None
     if desc:
@@ -655,9 +661,23 @@ class PreviewPanel(QWidget):
         p.drawRoundedRect(panel, 10, 10)
         L, R = panel.left() + 12, panel.right() - 12
 
-        def text(x, y, w, h, s, px, col, weight=QFont.Weight.Normal, align=Qt.AlignmentFlag.AlignLeft):
-            p.setPen(col); p.setFont(F.font(px, weight))
-            p.drawText(QRectF(x, y, w, h), int(align | Qt.AlignmentFlag.AlignVCenter), tr(s))
+        # the same colour roles as the panel's keys take (fling_themes.tonal): what is shown here is
+        # what "Apply" gives, whatever the accent (a pale pink key stays pale, graphite stays grey)
+        tn = {k: QColor(v) for k, v in TH.tonal(acc.name(), bg.name(), dark).items()}
+        mono = TH.is_mono(acc)
+
+        def width(s, px, weight=QFont.Weight.Normal):
+            return QFontMetricsF(F.font(px, weight)).horizontalAdvance(tr(s))
+
+        def text(x, y, w, h, s, px, col, weight=QFont.Weight.Normal, align=Qt.AlignmentFlag.AlignLeft,
+                 underline=False):
+            f = F.font(px, weight)
+            f.setUnderline(underline)
+            t, fm = tr(s), QFontMetricsF(f)
+            if fm.horizontalAdvance(t) > w:               # a longer language: cut at the end with "…", never both sides
+                t = fm.elidedText(t, Qt.TextElideMode.ElideRight, w)
+            p.setPen(col); p.setFont(f)
+            p.drawText(QRectF(x, y, w, h), int(align | Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextSingleLine), t)
 
         def glyph(name, x, y, size, col, weight=1.7):
             pm = F.glyph(name, size, col, weight).pixmap(QSize(int(size), int(size)))
@@ -665,78 +685,98 @@ class PreviewPanel(QWidget):
 
         y = panel.top() + 9
         # header: "Remote | ● LIVE", the panel's segmented control, the second window, "Menu"
-        tone = _a(acc, 0.30)
-        p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(fg, 0.07))
-        p.drawRoundedRect(QRectF(L, y, 89, 22), F.SEG_R, F.SEG_R)
-        p.setBrush(tone); p.drawRoundedRect(QRectF(L + 2, y + 2, 44, 18), F.SEG_PILL_R, F.SEG_PILL_R)
-        text(L + 2, y + 2, 44, 18, "Пульт", 9.5, fg, QFont.Weight.DemiBold, Qt.AlignmentFlag.AlignHCenter)
+        key, on_key = tn["tonal"], tn["on_tonal"]                     # every key
+        pill, on_pill = tn["primary_container"], tn["on_primary_container"]   # the chosen item, OK
+        mw = min(70.0, width(tr("Меню") + " ▾", 9) + 2)              # "Menu" takes its own width…
+        side_x = R - mw - 8 - 26
+        live_w = width("LIVE", 9.5) + 16
+        pw = min(max(44.0, width("Пульт", 9.5, QFont.Weight.DemiBold) + 14), side_x - 8 - L - 4 - live_w)
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(tn["surface2"])      # …and "Remote" what is left of the row
+        p.drawRoundedRect(QRectF(L, y, pw + live_w + 4, 22), F.SEG_R, F.SEG_R)
+        p.setBrush(pill); p.drawRoundedRect(QRectF(L + 2, y + 2, pw, 18), F.SEG_PILL_R, F.SEG_PILL_R)
+        text(L + 5, y + 2, pw - 6, 18, "Пульт", 9.5, on_pill, QFont.Weight.DemiBold, Qt.AlignmentFlag.AlignHCenter)
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#ff453a"))
-        p.drawEllipse(QPointF(L + 53, y + 11), 2.5, 2.5)
-        text(L + 59, y + 2, 28, 18, "LIVE", 9.5, _a(fg, 0.7), QFont.Weight.Normal)
-        p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(acc, 0.20))       # the second window's button, hidden state
-        p.drawRoundedRect(QRectF(R - 80, y + 2, 26, 18), 9, 9)
-        glyph("windows2", R - 73, y + 5, 12, acc)
-        text(R - 46, y + 2, 46, 18, tr("Меню") + " ▾", 9, _a(fg, 0.8), align=Qt.AlignmentFlag.AlignRight)
+        p.drawEllipse(QPointF(L + pw + 9, y + 11), 2.5, 2.5)
+        text(L + pw + 15, y + 2, live_w - 12, 18, "LIVE", 9.5, _a(fg, 0.7), QFont.Weight.Normal)
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(acc, 0.13))       # the second window's button, hidden state
+        p.drawRoundedRect(QRectF(side_x, y + 2, 26, 18), 9, 9)
+        glyph("windows2", side_x + 7, y + 5, 12, acc if dark else F.Theme.mix(acc, fg, 0.25))
+        text(R - mw, y + 2, mw, 18, tr("Меню") + " ▾", 9, _a(fg, 0.8), align=Qt.AlignmentFlag.AlignRight)
         y += 30
         # the remote: what is on the TV with "⋯" and the power key, the modes, the ring, volume, keyboard
         text(L, y, 120, 12, "На телевизоре", 9, _a(fg, 0.6))
         text(L, y + 13, 120, 16, "YouTube", 11.5, fg, QFont.Weight.DemiBold)
-        red = QColor("#ff453a")
-        p.setPen(Qt.PenStyle.NoPen); p.setBrush(tone)
-        p.drawEllipse(QRectF(R - 108, y + 3, 24, 24))
-        glyph("more", R - 102, y + 9, 12, fg)
-        p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(red, 0.16))
-        p.drawRoundedRect(QRectF(R - 72, y + 3, 72, 24), 12, 12)
-        glyph("power", R - 67, y + 9, 12, red)
-        text(R - 50, y + 3, 46, 24, "Питание", 9, red, QFont.Weight.DemiBold, Qt.AlignmentFlag.AlignHCenter)
+        red = QColor(F.PowerKey.RED)
+        solid = TH.is_reddish(acc)                       # as PowerKey: among reddish keys the power key is solid
+        kw_ = min(max(60.0, width("Питание", 9, QFont.Weight.DemiBold) + 32), 96.0)
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(key)
+        p.drawEllipse(QRectF(R - kw_ - 36, y + 3, 24, 24))
+        glyph("more", R - kw_ - 30, y + 9, 12, on_key)
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor(F.PowerKey.DEEP) if solid else _a(red, 0.16))
+        p.drawRoundedRect(QRectF(R - kw_, y + 3, kw_, 24), 12, 12)
+        ink = QColor("white") if solid else red
+        glyph("power", R - kw_ + 8, y + 9, 12, ink)
+        text(R - kw_ + 23, y + 3, kw_ - 30, 24, "Питание", 9, ink, QFont.Weight.DemiBold, Qt.AlignmentFlag.AlignHCenter)
         y += 40
-        # the modes: Arrows chosen
-        p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(fg, 0.07))
+        # the modes: Arrows chosen; a longer word takes a wider tab, as in the panel
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(tn["surface2"])
         p.drawRoundedRect(QRectF(L, y, R - L, 22), F.SEG_R, F.SEG_R)
-        tw = (R - L - 4) / 4
-        p.setBrush(tone); p.drawRoundedRect(QRectF(L + 2, y + 2, tw, 18), F.SEG_PILL_R, F.SEG_PILL_R)
-        for i, name in enumerate(("Стрелки", "Мышь", "Цифры", "Медиа")):
-            text(L + 2 + i * tw, y + 2, tw, 18, name, 8.5, fg if i == 0 else _a(fg, 0.6),
+        modes = ("Стрелки", "Мышь", "Цифры", "Медиа")
+        need = [width(m, 8.5, QFont.Weight.DemiBold if i == 0 else QFont.Weight.Normal) for i, m in enumerate(modes)]
+        room = R - L - 4
+        spare = (room - sum(need)) / len(modes)
+        tabs = [n + spare for n in need] if spare >= 6 else [room * (n + 6) / (sum(need) + 6 * len(modes)) for n in need]
+        x = L + 2
+        for i, (name, tw) in enumerate(zip(modes, tabs)):
+            if i == 0:
+                p.setPen(Qt.PenStyle.NoPen); p.setBrush(pill)
+                p.drawRoundedRect(QRectF(x, y + 2, tw, 18), F.SEG_PILL_R, F.SEG_PILL_R)
+            text(x + 2, y + 2, tw - 4, 18, name, 8.5, on_pill if i == 0 else _a(fg, 0.7),
                  QFont.Weight.DemiBold if i == 0 else QFont.Weight.Normal, Qt.AlignmentFlag.AlignHCenter)
+            x += tw
         y += 32
         # the ring with OK
         cx = (L + R) / 2
         d = 118
         ring = QRectF(cx - d / 2, y, d, d)
-        p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(fg, 0.06)); p.drawEllipse(ring)
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(tn["surface1"]); p.drawEllipse(ring)
         rc = ring.center()
         for name, ox, oy in (("up", 0, -1), ("down", 0, 1), ("left", -1, 0), ("right", 1, 0)):
             q = QPointF(rc.x() + ox * 40, rc.y() + oy * 40)          # chevrons on the ring, as in the panel
-            glyph(name, q.x() - 7, q.y() - 7, 14, _a(fg, 0.85), 2.0)
-        p.setBrush(_a(acc, 0.55)); p.drawEllipse(rc, 18, 18)
-        text(rc.x() - 18, rc.y() - 18, 36, 36, "OK", 9.5, fg, QFont.Weight.DemiBold, Qt.AlignmentFlag.AlignHCenter)
+            glyph(name, q.x() - 7, q.y() - 7, 14, _a(fg, 0.66), 2.0)
+        p.setBrush(pill); p.drawEllipse(rc, 18, 18)
+        text(rc.x() - 18, rc.y() - 18, 36, 36, "OK", 9.5, on_pill, QFont.Weight.DemiBold, Qt.AlignmentFlag.AlignHCenter)
         y += d + 10
-        # Back · Home
-        for name, word, x in (("back", "Назад", cx - 84), ("home", "Домой", cx + 4)):
-            p.setPen(Qt.PenStyle.NoPen); p.setBrush(tone); p.drawRoundedRect(QRectF(x, y, 80, 24), 12, 12)
-            glyph(name, x + 14, y + 6, 12, fg)
-            text(x + 30, y, 46, 24, word, 9.5, fg, QFont.Weight.DemiBold)
+        # Back · Home: both as wide as the longer word needs
+        bw = min(max(80.0, max(width(w_, 9.5, QFont.Weight.DemiBold) for w_ in ("Назад", "Домой")) + 40), (R - L - 8) / 2)
+        for name, word, x in (("back", "Назад", cx - 4 - bw), ("home", "Домой", cx + 4)):
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(key); p.drawRoundedRect(QRectF(x, y, bw, 24), 12, 12)
+            ww = min(width(word, 9.5, QFont.Weight.DemiBold), bw - 34)
+            x0 = x + (bw - ww - 17) / 2
+            glyph(name, x0, y + 6, 12, on_key)
+            text(x0 + 17, y, ww + 1, 24, word, 9.5, on_key, QFont.Weight.DemiBold)
         y += 36
         # volume
         glyph("spk_wave", L, y, 14, _a(fg, 0.6), 1.3)
         bar = QRectF(L + 24, y + 5, R - L - 62, 4)
-        p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(fg, 0.15)); p.drawRoundedRect(bar, 2, 2)
-        p.setBrush(acc); p.drawRoundedRect(QRectF(bar.left(), bar.top(), bar.width() * .2, 4), 2, 2)
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(key); p.drawRoundedRect(bar, 2, 2)
+        p.setBrush(tn["primary"]); p.drawRoundedRect(QRectF(bar.left(), bar.top(), bar.width() * .2, 4), 2, 2)
         p.drawEllipse(QPointF(bar.left() + bar.width() * .2, bar.center().y()), 4.5, 4.5)
         text(R - 34, y, 34, 14, "20%", 9, _a(fg, 0.75), QFont.Weight.DemiBold, Qt.AlignmentFlag.AlignRight)
         y += 26
         # keyboard
-        p.setPen(Qt.PenStyle.NoPen); p.setBrush(tone); p.drawRoundedRect(QRectF(L, y, R - L, 24), 6, 6)
-        kw = QFontMetricsF(F.font(10)).horizontalAdvance(tr("Ввести текст"))
-        glyph("keyboard", cx - kw / 2 - 12, y + 6, 12, fg)
-        text(cx - kw / 2 + 6, y, kw + 8, 24, "Ввести текст", 10, fg)
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(key); p.drawRoundedRect(QRectF(L, y, R - L, 24), 6, 6)
+        kw = min(width("Ввести текст", 10), R - L - 40)
+        glyph("keyboard", cx - kw / 2 - 12, y + 6, 12, on_key)
+        text(cx - kw / 2 + 6, y, kw + 2, 24, "Ввести текст", 10, on_key)
         y += 36
         p.fillRect(QRectF(L, y, R - L, 1), _a(fg, 0.13)); y += 8
         # footer: status dot · TV name · switcher
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#30d158") if dark else QColor("#28c840"))
         p.drawEllipse(QPointF(L + 3, y + 9), 3, 3)
-        text(L + 12, y, 130, 18, "Гостиная" if F.LANG == "ru" else "Living room", 11, fg)
-        text(R - 90, y, 90, 18, "Выбрать ТВ" if F.LANG == "ru" else "Select TV", 10.5, acc, align=Qt.AlignmentFlag.AlignRight)
+        sw = min(width("Выбрать ТВ", 10.5) + 2, 120.0)
+        text(L + 12, y, R - sw - 8 - L - 12, 18, "Гостиная" if F.LANG == "ru" else "Living room", 11, fg)
+        text(R - sw, y, sw, 18, "Выбрать ТВ", 10.5, acc, align=Qt.AlignmentFlag.AlignRight, underline=mono)
         p.end()
 
 
@@ -764,7 +804,7 @@ class ThemeCard(QWidget):
             self.update()
 
     def title(self):
-        return F.tr("Как в системе") if self.pid == "auto" else TH.name(self.pid, F.LANG)
+        return F.tr("Как в системе") if self.pid == "auto" else TH.name(self.pid, tr=F.tr)
 
     def enterEvent(self, e):
         self.hovered.emit(self.pid); self.update()
@@ -1096,6 +1136,8 @@ class SettingsWindow(QWidget):
             lay.insertWidget(1, note("Порядок блоков, размер кнопок и шаблон панели."))
         return page
 
+    AMOLED_HINT = "Чисто чёрный фон для OLED-экранов"
+
     def _page_appearance(self):
         T = F.T
         w, v = self._page()
@@ -1132,7 +1174,9 @@ class SettingsWindow(QWidget):
             b.setFont(F.font(11))
             b.setIconSize(QSize(20, 20))
             b.setFixedHeight(32)
-            b.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            # the columns share the width equally whatever the words are (the grid's stretch below);
+            # a button's own width only counts where the row is too narrow for four equal ones
+            b.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
             b.setAccessibleName(F.tr("Наборы") + " · " + F.tr(title))
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setStyleSheet(f"QToolButton{{border:1px solid {_css(T.fg_a(0.10))};border-radius:9px;"
@@ -1142,7 +1186,8 @@ class SettingsWindow(QWidget):
             b.clicked.connect(lambda _, k=key: self._pick_set(k))
             self.set_keys[key] = b
             sets.addWidget(b, n // 4, n % 4)
-        sets_box = QWidget(); sets_box.setLayout(sets); sets_box.setMaximumWidth(392)
+            sets.setColumnStretch(n % 4, 1)
+        sets_box = QWidget(); sets_box.setLayout(sets); sets_box.setMaximumWidth(420)
         left.addWidget(sets_box)
         left.addWidget(note("Тема, цвет и значок сразу. Потом каждое можно поменять отдельно."))
 
@@ -1173,8 +1218,8 @@ class SettingsWindow(QWidget):
             grid.setColumnStretch(3, 1)
             left.addLayout(grid)
             if ids is TH.DARK_IDS:
-                self.amoled_row = toggle_row("AMOLED", "Только в тёмной теме.", self.pend["amoled"],
-                                             self._pick_amoled)
+                self.amoled_row = toggle_row("AMOLED", self.AMOLED_HINT, self.pend["amoled"],
+                                             self._pick_amoled, weight=QFont.Weight.Normal)
                 self.amoled_row.setContentsMargins(2, 4, 0, 0)
                 left.addWidget(self.amoled_row)
 
@@ -1344,7 +1389,7 @@ class SettingsWindow(QWidget):
         b._chev = chev
         m = QMenu(b)
         for pid in ids:
-            a = m.addAction(TH.name(pid, F.LANG), lambda pid=pid: self._pick_variant(key, pid))
+            a = m.addAction(TH.name(pid, tr=F.tr), lambda pid=pid: self._pick_variant(key, pid))
             a.hovered.connect(lambda pid=pid: self._hover_theme(pid))
         m.aboutToHide.connect(lambda: self._hover_theme(""))
         b.setMenu(m)
@@ -1472,10 +1517,10 @@ class SettingsWindow(QWidget):
         r = self._resolve(look)
         self.preview.set_palette(r)
         shown = self.hover_theme or self.pend["theme"]
-        name = TH.name(r["id"], F.LANG)
+        name = TH.name(r["id"], tr=F.tr)
         if shown == "auto":
             name = F.tr("Как в системе") + " · " + name
-        self.preview_title.setText(F.tr("Предпросмотр") + " · " + name)
+        F.set_verbatim(self.preview_title, F.tr("Предпросмотр") + " · " + name)     # translated already
 
     def _refresh_look(self):
         accent = self._resolve({**self.pend, "accent": "auto"})["accent"]
@@ -1485,6 +1530,8 @@ class SettingsWindow(QWidget):
             _, theme, acc, *_ = TH.ICON_SETS[key]
             sb = self.set_keys[key]
             sb.setIcon(b.icon())
+            if not sb.minimumWidth():                  # its word and icon never cut: the least it can be
+                sb.setMinimumWidth(sb.sizeHint().width())
             sb.setChecked(key == self.pend["icon_set"] and theme == self.pend["theme"] and acc == self.pend["accent"]
                           and (key == "night") == bool(self.pend["amoled"]))
         for pid, c in self.cards.items():
@@ -1499,13 +1546,14 @@ class SettingsWindow(QWidget):
             self.field.set_color(self.custom)
         light_only = self.pend["theme"] in TH.LIGHT_IDS
         self.amoled_row.setEnabled(not light_only)
-        self.amoled_row.desc.setVisible(light_only)       # the name says it; a line only for why it is off
+        # what the switch does; on a light theme, why it is off
+        self.amoled_row.desc.setText("Только в тёмной теме." if light_only else self.AMOLED_HINT)
         if self.amoled_row.toggle.isChecked() != self.pend["amoled"]:
             self.amoled_row.toggle.blockSignals(True)
             self.amoled_row.toggle.setChecked(self.pend["amoled"])
             self.amoled_row.toggle.blockSignals(False)
-        self.pick_dark.setText(TH.name(self.pend["theme_dark"], F.LANG))
-        self.pick_light.setText(TH.name(self.pend["theme_light"], F.LANG))
+        self.pick_dark.setText(TH.name(self.pend["theme_dark"], tr=F.tr))
+        self.pick_light.setText(TH.name(self.pend["theme_light"], tr=F.tr))
         self._sync_bar()
         self._refresh_preview()
 
@@ -1648,7 +1696,7 @@ class SettingsWindow(QWidget):
         v.addWidget(box)
 
         row = QGridLayout(); row.setSpacing(8)
-        row.addWidget(button("Как пользоваться…", lambda: F.open_help(self.holder or self)), 0, 0)
+        row.addWidget(button("Как пользоваться", lambda: F.open_help(self.holder or self)), 0, 0)
         row.addWidget(button("Журнал FlingPort", lambda: F.P.open_path(F.P.LOG)), 0, 1)
         row.addWidget(button("Отчёт для разработчика…", lambda: F.make_report(self.state)), 1, 0)
         row.addWidget(button("Папка настроек", lambda: F.P.open_path(os.path.dirname(F.CONF))), 1, 1)
@@ -2001,7 +2049,8 @@ class SettingsWindow(QWidget):
         box, lay = card()
         lay.addWidget(F.label("Авторы", 12.5, weight=QFont.Weight.DemiBold))
         lay.addWidget(F.label("© 2026 orfixe и участники порта Fling", 12, T.fg_a(0.85)))
-        a = lambda url, text: f'<a href="{url}" style="color:{_css(T.accent)};text-decoration:none">{text}</a>'
+        deco = "underline" if T.mono else "none"         # no colour to tell a link by: a line under it
+        a = lambda url, text: f'<a href="{url}" style="color:{_css(T.accent)};text-decoration:{deco}">{text}</a>'
         orig = F.label(F.tr("Оригинальный Fling для macOS создали {a} и {b}").format(
                            a=a("https://github.com/damionrashford", "Damion Rashford"),
                            b=a("https://github.com/tatianathevisionary", "Tatiana"))

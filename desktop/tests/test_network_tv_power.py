@@ -127,10 +127,10 @@ class PowerOff(unittest.TestCase):
 
 class RemoteMenu(unittest.TestCase):
     """fling_remote.Remote.tv_off / tv_on: what the sleep timer, a scene and the "⋯" menu call."""
-    def rx(self, device, ready=True, off=True):
+    def rx(self, device, ready=True, off=True, off_lately=False):
         calls, errors = [], []
         sv = types.SimpleNamespace(ready=ready, power_off=lambda: calls.append("off") or off,
-                                   power_on=lambda: calls.append("on"))
+                                   power_on=lambda: calls.append("on"), off_lately=lambda: off_lately)
         s = types.SimpleNamespace(device=device, ip=device["ip"], sv=sv, tv_paired=False, adb_ok=lambda: False,
                                   online={}, _set=lambda **kw: errors.append(kw.get("last_error")))
         return types.SimpleNamespace(s=s, wake_box=lambda: self.fail("a box's Wake-on-LAN for a network TV")), calls, errors
@@ -159,6 +159,12 @@ class RemoteMenu(unittest.TestCase):
             rx, calls, _ = self.rx({"kind": kind, "ip": "192.0.2.32"}, ready=True)
             self.assertTrue(R.Remote.tv_on(rx))
             self.assertEqual(calls, ["on"], kind)
+
+    def test_on_acts_on_a_samsung_flingport_has_just_turned_off(self):
+        # it still takes the link from its standby: "ready" is not "on" then
+        rx, calls, _ = self.rx(dict(SAMSUNG), ready=True, off_lately=True)
+        self.assertTrue(R.Remote.tv_on(rx))
+        self.assertEqual(calls, ["on"])
 
 
 class SamsungKeys(unittest.TestCase):
@@ -226,6 +232,231 @@ class SamsungKeys(unittest.TestCase):
             SV.Hub.power_on(h2)
             later.pop(0)()
             self.assertEqual(calls2, [("connect", SAMSUNG["ip"])])
+
+
+class SamsungSoftStandby(unittest.TestCase):
+    """A Samsung that tells no PowerState (UE50NU7002) answers and takes the link for a minute or
+    two after it was turned off. After FlingPort's own "off" it counts as off for OFF_WINDOW_S:
+    no second (toggling) power key, "turn on" acts, and the dot and the mini apps say off."""
+    QUIET = {"device": {"name": "TV", "modelName": "UE50NU7002", "wifiMac": "AA:BB:CC:DD:EE:01"}}
+    TELLS = {"device": {"name": "TV", "modelName": "QE55Q60", "PowerState": "on"}}
+
+    def setUp(self):
+        self.answer = self.QUIET                         # what the TV's :8001 says; None: nothing
+        self.clock = 1000.0
+        self.later = []                                  # [(ms, fn)]
+        self.changed = []
+
+        def http(method, url, **kw):
+            if self.answer is None:
+                raise OSError("no answer")
+            return json.dumps(self.answer)
+        for p in (unittest.mock.patch.object(SV.NT, "http", http),
+                  unittest.mock.patch.object(SV.time, "monotonic", lambda: self.clock),
+                  unittest.mock.patch.object(SV, "QTimer", types.SimpleNamespace(      # _later and power_on's own
+                      singleShot=lambda ms, fn: self.later.append((ms, fn)))),
+                  unittest.mock.patch.object(SV, "wake", lambda *a: self.woken.append(a) or True),
+                  unittest.mock.patch.dict(SV.SAYS_POWER, clear=True)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.woken = []
+
+    def hub(self, state="ready"):
+        h, keys, said, calls = hub(dict(SAMSUNG), state=state)
+        h.state = types.SimpleNamespace(changed=types.SimpleNamespace(emit=lambda: self.changed.append(1)),
+                                        device=h.device)
+        h._off_sent, h._off_again, h._on_when_ready, h._quiet = {}, set(), None, True
+        h.power_off = lambda: SV.Hub.power_off(h)
+        h.power_on = lambda: SV.Hub.power_on(h)
+        return h, keys, calls
+
+    def run_later(self):
+        todo, self.later[:] = list(self.later), []
+        for _ms, fn in todo:
+            fn()
+
+    def test_the_description_says_whether_the_tv_tells_its_power(self):
+        self.assertEqual(SV.device_info(SAMSUNG["ip"])["power"], "on")       # as before: no word is "on"
+        self.assertIs(SV.SAYS_POWER[SAMSUNG["ip"]], False)
+        self.answer = self.TELLS
+        SV.device_info(SAMSUNG["ip"])
+        self.assertIs(SV.SAYS_POWER[SAMSUNG["ip"]], True)
+
+    def test_a_second_off_sends_no_second_key(self):
+        h, keys, _ = self.hub()
+        self.assertTrue(SV.Hub.power_off(h))
+        self.assertEqual(keys, ["KEY_POWER"])
+        self.assertTrue(SV.Hub.off_lately(h))
+        self.assertEqual(len(self.changed), 1)           # the dot is told
+        for at in (10, 60, 95, 119):                     # the TV answers "on" from its standby all this time
+            self.clock = 1000.0 + at
+            self.assertTrue(SV.Hub.power_off(h), at)     # the sleep timer, a scene: not "this TV can't"
+            self.assertEqual(keys, ["KEY_POWER"], at)
+
+    def test_after_the_window_an_off_is_an_off_again(self):
+        h, keys, _ = self.hub()
+        SV.Hub.power_off(h)
+        self.clock += SV.OFF_WINDOW_S + 1
+        self.assertFalse(SV.Hub.off_lately(h))
+        self.later.clear()
+        SV.Hub.power_off(h)                              # it answers after two minutes: somebody turned it on
+        self.assertEqual(keys, ["KEY_POWER", "KEY_POWER"])
+
+    def test_an_off_asked_in_the_window_is_sent_when_it_ends_if_the_tv_is_on_then(self):
+        # the TV was turned on by its own remote meanwhile, and the sleep timer ran out
+        h, keys, _ = self.hub()
+        SV.Hub.power_off(h)
+        self.clock += 30
+        SV.Hub.power_off(h)
+        self.assertEqual(keys, ["KEY_POWER"])
+        self.assertEqual([ms for ms, _ in self.later], [SV.OFF_WINDOW_S * 1000 + 500])
+        self.clock = 1000.0 + SV.OFF_WINDOW_S + 0.5
+        self.run_later()
+        self.assertEqual(keys, ["KEY_POWER", "KEY_POWER"])
+        self.assertTrue(SV.Hub.off_lately(h))            # and that one is remembered in its turn
+
+    def test_the_window_ends_with_nothing_sent_when_no_off_was_asked_or_the_tv_is_silent(self):
+        h, keys, _ = self.hub()
+        SV.Hub.power_off(h)
+        self.clock = 1000.0 + SV.OFF_WINDOW_S + 0.5
+        self.run_later()
+        self.assertEqual((keys, len(self.changed)), (["KEY_POWER"], 2))      # the dot is told once more
+        h, keys, _ = self.hub()
+        self.clock = 2000.0
+        SV.Hub.power_off(h)
+        SV.Hub.power_off(h)
+        self.answer = None                               # really off by then
+        self.clock = 2000.0 + SV.OFF_WINDOW_S + 0.5
+        self.run_later()
+        self.assertEqual(keys, ["KEY_POWER"])
+        self.assertFalse(SV.Hub.off_lately(h))
+
+    def test_on_with_the_link_up_sends_the_key_once(self):
+        h, keys, _ = self.hub()
+        SV.Hub.power_off(h)
+        self.clock += 40
+        SV.Hub.power_on(h)
+        self.assertEqual((keys, self.woken), (["KEY_POWER"] * 2, []))
+        self.assertFalse(SV.Hub.off_lately(h))           # on again: the dot follows the network
+        self.run_later()                                 # the window's end changes nothing now
+        self.assertEqual(keys, ["KEY_POWER"] * 2)
+        SV.Hub.power_off(h)                              # and "off" works at once
+        self.assertEqual(keys, ["KEY_POWER"] * 3)
+
+    def test_on_cancels_an_off_that_waited_for_the_window_to_end(self):
+        h, keys, _ = self.hub()
+        SV.Hub.power_off(h)
+        SV.Hub.power_off(h)
+        SV.Hub.power_on(h)
+        self.clock = 1000.0 + SV.OFF_WINDOW_S + 0.5
+        self.run_later()
+        self.assertEqual(keys, ["KEY_POWER"] * 2)        # off, on — and no late off
+
+    def test_on_with_the_link_down_connects_first_and_sends_no_wake_packet(self):
+        h, keys, calls = self.hub()
+        SV.Hub.power_off(h)
+        self.clock += 20
+        h.samsung.state = "error"
+        SV.Hub.power_on(h)
+        self.assertEqual((keys, calls, self.woken), (["KEY_POWER"], [("connect", SAMSUNG["ip"])], []))
+        h.samsung.state = "ready"
+        SV.Hub._on_remote(h, "ready")
+        SV.Hub._on_remote(h, "ready")
+        self.assertEqual(keys, ["KEY_POWER"] * 2)        # once
+        self.assertFalse(SV.Hub.off_lately(h))
+
+    def test_on_while_its_ports_are_dead_waits_for_them(self):
+        h, keys, calls = self.hub()
+        SV.Hub.power_off(h)
+        self.clock += 5
+        h.samsung.state, self.answer = "error", None     # some 5 s after "off" nothing answers
+        self.later.clear()
+        SV.Hub.power_on(h)
+        self.assertEqual((calls, self.woken, [ms for ms, _ in self.later]), ([], [], [1500]))
+        self.answer = self.QUIET                         # then it is back, in standby
+        self.run_later()
+        self.assertEqual((calls, self.woken), ([("connect", SAMSUNG["ip"])], []))
+        h.samsung.state = "ready"
+        SV.Hub._on_remote(h, "ready")
+        self.assertEqual(keys, ["KEY_POWER"] * 2)
+
+    def test_on_for_a_tv_that_stays_silent_falls_back_to_the_wake_packet(self):
+        h, keys, calls = self.hub()
+        SV.Hub.power_off(h)
+        self.clock += 100
+        h.samsung.state, self.answer = "error", None     # off for good already
+        self.later.clear()
+        SV.Hub.power_on(h)
+        for _ in range(3):
+            self.assertEqual(self.woken, [])
+            self.run_later()
+        self.assertEqual(self.woken, [(SAMSUNG["mac"], SAMSUNG["ip"])])
+        self.assertFalse(SV.Hub.off_lately(h))
+        self.assertEqual(keys, ["KEY_POWER"])
+        self.answer = self.QUIET                         # woken: the usual way connects, and sends no key
+        self.run_later()
+        h.samsung.state = "ready"
+        SV.Hub._on_remote(h, "ready")
+        self.assertEqual((keys, calls), (["KEY_POWER"], [("connect", SAMSUNG["ip"])]))
+
+    def test_a_late_link_sends_no_key(self):
+        h, keys, _ = self.hub()
+        SV.Hub.power_off(h)
+        h.samsung.state = "error"
+        SV.Hub.power_on(h)
+        self.clock += 21                                 # the link took longer than 20 s
+        h.samsung.state = "ready"
+        SV.Hub._on_remote(h, "ready")
+        self.assertEqual(keys, ["KEY_POWER"])
+
+    def test_the_power_button_in_the_window_turns_it_on_and_ends_the_window(self):
+        h, keys, _ = self.hub()
+        SV.Hub.power_off(h)
+        SV.Hub.key(h, 26)
+        self.assertEqual(keys, ["KEY_POWER"] * 2)
+        self.assertFalse(SV.Hub.off_lately(h))
+        h, keys, calls = self.hub()
+        SV.Hub.power_off(h)
+        h.samsung.state = "error"
+        SV.Hub.key(h, 26)                                # the link is down: the same way as "turn on"
+        self.assertEqual((calls, self.woken), ([("connect", SAMSUNG["ip"])], []))
+
+    def test_a_tv_that_tells_its_power_is_treated_as_before(self):
+        self.answer = self.TELLS
+        h, keys, _ = self.hub()
+        SV.Hub.power_off(h)
+        self.assertEqual((keys, self.later, self.changed), (["KEY_POWER"], [], []))
+        self.assertFalse(SV.Hub.off_lately(h))
+        self.answer = {"device": dict(self.TELLS["device"], PowerState="standby")}
+        SV.Hub.power_off(h)
+        self.assertEqual(keys, ["KEY_POWER"])            # it says standby: left asleep
+        self.answer = self.TELLS
+        SV.Hub.power_off(h)
+        self.assertEqual(keys, ["KEY_POWER"] * 2)        # it says on: off at once, no window
+        h.samsung.state = "error"
+        SV.Hub.power_on(h)                               # the usual wake over the network
+        self.assertEqual(self.woken, [(SAMSUNG["mac"], SAMSUNG["ip"])])
+
+    def test_a_key_that_wasnt_sent_starts_no_window(self):
+        h, keys, _ = self.hub()
+        h.samsung.key = lambda name: False               # the socket dropped under it
+        SV.Hub.power_off(h)
+        self.assertFalse(SV.Hub.off_lately(h))
+
+    def test_the_window_is_this_tvs_only(self):
+        h, _, _ = self.hub()
+        SV.Hub.power_off(h)
+        self.assertFalse(SV.Hub.off_lately(h, "192.0.2.99"))
+        h.device = dict(SAMSUNG, ip="192.0.2.99")
+        self.assertFalse(SV.Hub.off_lately(h))
+
+    def test_the_dot_and_the_mini_apps_say_off(self):
+        import fling_app as F
+        sv = types.SimpleNamespace(off_lately=lambda ip=None: ip == SAMSUNG["ip"])
+        s = types.SimpleNamespace(online={SAMSUNG["ip"]: True, "192.0.2.99": True}, sv=sv)
+        self.assertIs(F.State.tv_status(s, dict(SAMSUNG)), False)
+        self.assertIs(F.State.tv_status(s, {"ip": "192.0.2.99"}), True)
+        self.assertIsNone(F.State.tv_status(s, None))
 
 
 class SamsungLinkBack(unittest.TestCase):

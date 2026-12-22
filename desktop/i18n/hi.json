@@ -265,6 +265,8 @@
     " · not reachable": " · पहुँच योग्य नहीं",
     "” is reachable": "» पहुँच योग्य है",
     "” is not responding": "» जवाब नहीं दे रहा",
+    "“{name}” is reachable": "«{name}» पहुँच योग्य है",
+    "“{name}” is not responding": "«{name}» जवाब नहीं दे रहा",
     "TV “{name}” is reachable": "टीवी «{name}» पहुँच योग्य है",
     "TV “{name}” is not responding": "टीवी «{name}» जवाब नहीं दे रहा",
     "FlingPort — {name}": "FlingPort — {name}",
@@ -1888,7 +1890,16 @@
     "Sea": "समुद्र",
     "Sunset": "सूर्यास्त",
     "Forest": "जंगल",
-    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "थीम, रंग और आइकन एक क्लिक में। बाद में हर एक को अलग से बदला जा सकता है।"
+    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "थीम, रंग और आइकन एक क्लिक में। बाद में हर एक को अलग से बदला जा सकता है।",
+    "Midnight": "मध्यरात्रि",
+    "Black": "काला",
+    "Fjord": "फ़्योर्ड",
+    "Mocha": "मोका",
+    "Frost": "पाला",
+    "Latte": "लाटे",
+    "Sage": "सेज",
+    "Pure black background for OLED screens": "OLED स्क्रीन के लिए पूरी तरह काला बैकग्राउंड",
+    "only your own devices reach the TV, and only the ports FlingPort uses": "केवल आपके अपने डिवाइस टीवी तक पहुँचते हैं, और केवल उन पोर्ट से जो FlingPort इस्तेमाल करता है"
   },
   "welcome": {
     "title": "FlingPort में आपका स्वागत है",

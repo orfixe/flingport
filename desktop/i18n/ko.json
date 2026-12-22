@@ -220,6 +220,8 @@
     " · not reachable": " · 연결 불가",
     "” is reachable": "” 연결됨",
     "” is not responding": "” 응답 없음",
+    "“{name}” is reachable": "“{name}” 연결됨",
+    "“{name}” is not responding": "“{name}” 응답 없음",
     "Stop casting": "전송 중지",
     "Casting…": "전송 중…",
     "Already casting…": "이미 전송 중…",
@@ -1888,7 +1890,16 @@
     "Sea": "바다",
     "Sunset": "노을",
     "Forest": "숲",
-    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "테마, 색상, 아이콘을 한 번에. 나중에 각각 따로 바꿀 수 있습니다."
+    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "테마, 색상, 아이콘을 한 번에. 나중에 각각 따로 바꿀 수 있습니다.",
+    "Midnight": "미드나이트",
+    "Black": "블랙",
+    "Fjord": "피오르",
+    "Mocha": "모카",
+    "Frost": "프로스트",
+    "Latte": "라테",
+    "Sage": "세이지",
+    "Pure black background for OLED screens": "OLED 화면용 완전한 검은색 배경",
+    "only your own devices reach the TV, and only the ports FlingPort uses": "내 기기만, FlingPort가 쓰는 포트로만 TV에 연결됩니다"
   },
   "welcome": {
     "title": "FlingPort에 오신 것을 환영합니다",

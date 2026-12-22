@@ -529,6 +529,8 @@
     "Not checked": "Sin comprobar",
     "” is reachable": "” es accesible",
     "” is not responding": "” no responde",
+    "“{name}” is reachable": "“{name}” es accesible",
+    "“{name}” is not responding": "“{name}” no responde",
     "FlingPort started at login.": "FlingPort se abrió al iniciar sesión.",
     "Keep": "Conservar",
     "Take screenshot": "Hacer captura",
@@ -1839,7 +1841,16 @@
     "Sea": "Mar",
     "Sunset": "Atardecer",
     "Forest": "Bosque",
-    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Tema, color e icono con un clic. Después puedes cambiar cada uno por separado."
+    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Tema, color e icono con un clic. Después puedes cambiar cada uno por separado.",
+    "Midnight": "Medianoche",
+    "Black": "Negro",
+    "Fjord": "Fiordo",
+    "Mocha": "Moca",
+    "Frost": "Escarcha",
+    "Latte": "Latte",
+    "Sage": "Salvia",
+    "Pure black background for OLED screens": "Fondo negro puro para pantallas OLED",
+    "only your own devices reach the TV, and only the ports FlingPort uses": "solo tus propios dispositivos llegan al TV, y solo por los puertos que usa FlingPort"
   },
   "welcome": {
     "title": "Bienvenido a FlingPort",

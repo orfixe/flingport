@@ -1444,6 +1444,8 @@
     "JSON error.": "Kesalahan JSON.",
     "Settings folder": "Folder pengaturan",
     "” is not responding": "” tidak merespons",
+    "“{name}” is reachable": "“{name}” terjangkau",
+    "“{name}” is not responding": "“{name}” tidak merespons",
     "Add TV: ": "Tambah TV: ",
     "Not checked yet.": "Belum diperiksa.",
     "6-digit code": "Kode 6 digit",
@@ -1903,7 +1905,16 @@
     "Sea": "Laut",
     "Sunset": "Senja",
     "Forest": "Hutan",
-    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Tema, warna, dan ikon sekali klik. Setelah itu masing-masing bisa diubah sendiri."
+    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Tema, warna, dan ikon sekali klik. Setelah itu masing-masing bisa diubah sendiri.",
+    "Midnight": "Tengah Malam",
+    "Black": "Hitam",
+    "Fjord": "Fjord",
+    "Mocha": "Moka",
+    "Frost": "Embun Beku",
+    "Latte": "Latte",
+    "Sage": "Sage",
+    "Pure black background for OLED screens": "Latar hitam pekat untuk layar OLED",
+    "only your own devices reach the TV, and only the ports FlingPort uses": "hanya perangkat Anda sendiri yang menjangkau TV, dan hanya melalui port yang dipakai FlingPort"
   },
   "welcome": {
     "title": "Selamat datang di FlingPort",

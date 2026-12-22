@@ -526,6 +526,8 @@
     " · not reachable": " · недоступний",
     "” is reachable": "» на зв'язку",
     "” is not responding": "» не відповідає",
+    "“{name}” is reachable": "«{name}» на зв'язку",
+    "“{name}” is not responding": "«{name}» не відповідає",
     "Keep": "Залишити",
     "Select": "Вибрати",
     "TV…": "ТВ…",
@@ -1837,7 +1839,16 @@
     "Sea": "Море",
     "Sunset": "Захід сонця",
     "Forest": "Ліс",
-    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Тема, колір і значок одразу. Потім кожне можна змінити окремо."
+    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Тема, колір і значок одразу. Потім кожне можна змінити окремо.",
+    "Midnight": "Опівніч",
+    "Black": "Чорна",
+    "Fjord": "Фіорд",
+    "Mocha": "Мокко",
+    "Frost": "Іній",
+    "Latte": "Лате",
+    "Sage": "Шавлія",
+    "Pure black background for OLED screens": "Чисто чорний фон для OLED-екранів",
+    "only your own devices reach the TV, and only the ports FlingPort uses": "до ТВ дістаються лише ваші пристрої й лише через порти, потрібні FlingPort"
   },
   "welcome": {
     "title": "Ласкаво просимо до FlingPort",

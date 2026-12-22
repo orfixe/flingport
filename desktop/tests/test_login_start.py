@@ -156,8 +156,9 @@ class LinkStep(unittest.TestCase):
         old = F.LANG
         F.LANG = "en"
         try:
-            self.assertEqual(F.tr("ТВ «orfx.tv» не отвечает"), "TV “orfx.tv” is not responding")
-            self.assertEqual(F.tr("ТВ «orfx.tv» на связи"), "TV “orfx.tv” is reachable")
+            self.assertEqual(F.tr("«orfx.tv» не отвечает"), "“orfx.tv” is not responding")
+            self.assertEqual(F.tr("«{name}» не отвечает"), "“{name}” is not responding")
+            self.assertEqual(F.tr("«orfx.tv» на связи"), "“orfx.tv” is reachable")
         finally:
             F.LANG = old
 

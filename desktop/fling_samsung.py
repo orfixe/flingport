@@ -64,6 +64,12 @@ HELD_S = 4.0          # a key / text pressed while the remote's link was down go
 BROWSER_APP = "org.tizen.browser"
 
 NO_KEY = "На этом ТВ нет такой кнопки"
+# A Samsung that doesn't say whether it is on (no PowerState in its description: UE50NU7002) goes
+# on answering for a while after it was turned off, and takes the remote's link: seen from 10 to
+# 95 s after the key, nothing by 136 s. To FlingPort it looked on. For this long after FlingPort's
+# own "off" such a TV counts as off (Hub.off_lately).
+OFF_WINDOW_S = 120
+SAYS_POWER: dict[str, bool] = {}    # address → its description tells PowerState (device_info)
 NO_ANSWER = "ТВ не отвечает — он выключен или в другой сети."
 VPN_IN_THE_WAY = "VPN не пускает в домашнюю сеть. Разрешите в нём доступ к локальной сети."     # fling_devices' text
 PHRASES = [
@@ -177,6 +183,7 @@ def device_info(ip: str, timeout: float = 2.5) -> dict | None:
     if not dev:
         return None
     name = html.unescape(dev.get("name") or d.get("name") or "Samsung TV")
+    SAYS_POWER[ip] = bool(dev.get("PowerState"))
     return {
         "ip": ip,
         "name": name,
@@ -909,6 +916,10 @@ class _Bridge(QObject):
         threading.Thread(target=lambda: self.done.emit(cb, _safe(work)), daemon=True).start()
 
 
+def _later(ms: int, fn):
+    QTimer.singleShot(int(ms), fn)
+
+
 def _safe(work):
     try:
         return work()
@@ -1008,6 +1019,9 @@ class Hub(QObject):
         self._pause_next = True          # play / pause is two keys on a Samsung: the next press pauses
         self._off_busy = False           # power_off is asking the TV whether it is on
         self._off_when_ready = None      # (ip, until): turn it off as soon as its link is back (Samsung, LG)
+        self._off_sent: dict[str, float] = {}   # address → when FlingPort turned off a Samsung that tells no PowerState
+        self._off_again: set = set()     # addresses asked to go off once more inside that window
+        self._on_when_ready = None       # (ip, until): the power key once the link to such a TV in standby is up
         self._held: list[tuple] = []     # (ip, "key" | "text" | "launch" | "cast", value, when): pressed while the link was down
         self._asked: set = set()         # addresses of TVs that put "Allow?" up and weren't answered yet
 
@@ -1078,6 +1092,8 @@ class Hub(QObject):
             self.apps, self._apps_of = [], (d or {}).get("ip")
         self._pause_next = True
         self._off_when_ready = None
+        self._on_when_ready = None
+        getattr(self, "_off_again", set()).clear()      # an "off" that waited was the last TV's
         self._held = []
         self.samsung._tls_retry = False  # the last TV's one retry doesn't cost this TV its own
         self.server.stop()               # the file shared with the previous TV stops being served
@@ -1169,6 +1185,11 @@ class Hub(QObject):
             # the sleep timer found the link down and the TV on. Asked again now: a TV that went
             # to standby meanwhile still takes the link, and the key would turn it on
             self.power_off()
+        on, self._on_when_ready = (getattr(self, "_on_when_ready", None), None) if st == "ready" \
+            else (None, getattr(self, "_on_when_ready", None))
+        if on and on[0] == self.device.get("ip") and time.monotonic() < on[1] and Hub.off_lately(self, on[0]):
+            Hub._off_over(self, on[0])                  # "turn on" found it in standby with the link down
+            self.samsung.key("KEY_POWER")
         if st in ("denied", "error"):
             self._held = []                             # never sent: the line below says why
         if st == "ready":
@@ -1243,6 +1264,8 @@ class Hub(QObject):
         if code == WAKEUP or (code == 26 and self.samsung.state in ("off", "error")):
             self.power_on()
             return
+        if int(code) == 26 and Hub.off_lately(self, d["ip"]):
+            Hub._off_over(self, d["ip"])                # the power button on a TV FlingPort has just turned off: on
         if int(code) == 85:                       # one play / pause button here, two keys on the TV
             name = "KEY_PAUSE" if self._pause_next else "KEY_PLAY"
         else:
@@ -1385,6 +1408,8 @@ class Hub(QObject):
                     self._say("ТВ не включился по сети. Включите его пультом и разрешите включение по сети в настройках ТВ.")
             QTimer.singleShot(2500, again)
             return
+        if Hub.off_lately(self, d["ip"]):
+            return Hub._on_from_standby(self, d)
         if not d.get("mac"):
             self._say("FlingPort ещё не знает, как включить этот ТВ. Включите его пультом один раз.")
             return
@@ -1414,6 +1439,72 @@ class Hub(QObject):
             self.bridge.run(lambda: device_info(d["ip"], 1.5), done)
         QTimer.singleShot(1500, poll)
 
+    def off_lately(self, ip: str | None = None) -> bool:
+        """FlingPort itself turned this TV off less than OFF_WINDOW_S ago, and it is a Samsung that
+        tells no PowerState: it may answer and take the link all the same, and it is off."""
+        ip = ip or (self.device or {}).get("ip")
+        at = (getattr(self, "_off_sent", None) or {}).get(ip)
+        return at is not None and 0 <= time.monotonic() - at < OFF_WINDOW_S
+
+    def _off_over(self, ip: str):
+        """This TV is not "just turned off" any more: FlingPort turns it on, or the time is up."""
+        self._off_sent.pop(ip, None)
+        self._off_again.discard(ip)
+        self.state.changed.emit()
+
+    def _off_marked(self, ip: str):
+        """The power key went to a TV that was on and tells no PowerState: off from now, for
+        OFF_WINDOW_S. After that an answer means "on" again, and an "off" asked meanwhile (the
+        sleep timer, when somebody turned the TV on by its own remote) is sent then."""
+        at = self._off_sent[ip] = time.monotonic()
+
+        def over():
+            if self._off_sent.get(ip) != at:
+                return                                  # turned on by FlingPort, or off once more, since
+            again = ip in self._off_again
+            Hub._off_over(self, ip)
+            if again and (self.device or {}).get("ip") == ip:
+                self.power_off()
+        _later(OFF_WINDOW_S * 1000 + 500, over)
+        self.state.changed.emit()
+
+    def _on_from_standby(self, d):
+        """"Turn on" for a TV FlingPort turned off a moment ago (off_lately). While it still
+        answers it is in standby with its network up: there the power key turns it on, and a
+        wake packet does nothing. With the link up the key goes at once; with the link down the
+        TV is asked first, without a wake packet, so that an answer can only mean that standby —
+        then the link, then the key. No answer for 6 s (its ports are dead for some 5 s right
+        after "off"): it is off for good, and the usual wake over the network takes over."""
+        ip = d["ip"]
+        self._off_when_ready = None
+        self._say(_t("Включаю {name}…", name=d["name"]))
+        if self.samsung.state == "ready":
+            Hub._off_over(self, ip)
+            self.samsung.key("KEY_POWER")
+            return
+        self._on_when_ready = (ip, time.monotonic() + 20)
+        tries = {"n": 0}
+
+        def poll():
+            tries["n"] += 1
+            if (self.device or {}).get("ip") != ip or not Hub.off_lately(self, ip):
+                return
+
+            def done(info):
+                if (self.device or {}).get("ip") != ip or not Hub.off_lately(self, ip):
+                    return
+                if isinstance(info, dict):
+                    if self.samsung.state in ("off", "error"):
+                        self.samsung.connect_to(d)      # _on_remote("ready") sends the key
+                elif tries["n"] < 4:
+                    _later(1500, poll)
+                else:
+                    self._on_when_ready = None
+                    Hub._off_over(self, ip)
+                    self.power_on()
+            self.bridge.run(lambda: device_info(ip, 1.5), done)
+        poll()
+
     def power_off(self) -> bool:
         """Turn the TV off — the sleep timer, a scene's step, the "⋯" menu. Never turns on a TV
         that already sleeps: the discrete key where the TV has one, and a Samsung (its power key
@@ -1437,6 +1528,12 @@ class Hub(QObject):
         if r is not None:
             r.key(223)                                # Roku: "off"; LG and Philips are asked first whether they are on
             return True
+        if Hub.off_lately(self, d["ip"]):
+            # FlingPort has just turned it off, and it can't say that it is: a second key would
+            # turn it on. Asked again when the time is up — an answer then is a TV that is on
+            self._off_again.add(d["ip"])
+            self._on_when_ready = None
+            return True
         if self._off_busy:
             return True                               # one question at a time: two keys would toggle it back
         self._off_busy = True
@@ -1448,7 +1545,8 @@ class Hub(QObject):
             if not isinstance(info, dict) or info.get("power") != "on" or (self.device or {}).get("ip") != d["ip"]:
                 return
             if self.samsung.state == "ready":
-                self.samsung.key("KEY_POWER")
+                if self.samsung.key("KEY_POWER") and SAYS_POWER.get(d["ip"]) is False:
+                    Hub._off_marked(self, d["ip"])
             else:                                     # it is on, the link dropped: off once it is back
                 self._off_when_ready = (d["ip"], time.monotonic() + 20)
                 if self.samsung.state in ("off", "error"):

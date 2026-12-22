@@ -276,6 +276,8 @@
     " · not reachable": " · қолжетімсіз",
     "” is reachable": "» қолжетімді",
     "” is not responding": "» жауап бермей тұр",
+    "“{name}” is reachable": "«{name}» қолжетімді",
+    "“{name}” is not responding": "«{name}» жауап бермей тұр",
     "TV “{name}” is reachable": "«{name}» теледидары қолжетімді",
     "TV “{name}” is not responding": "«{name}» теледидары жауап бермей тұр",
     "FlingPort — {name}": "FlingPort — {name}",
@@ -1894,7 +1896,16 @@
     "Sea": "Теңіз",
     "Sunset": "Күн батуы",
     "Forest": "Орман",
-    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Тақырып, түс және белгіше — бір басқанда. Кейін әрқайсысын бөлек өзгертуге болады."
+    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Тақырып, түс және белгіше — бір басқанда. Кейін әрқайсысын бөлек өзгертуге болады.",
+    "Midnight": "Түн ортасы",
+    "Black": "Қара",
+    "Fjord": "Фьорд",
+    "Mocha": "Мокко",
+    "Frost": "Қырау",
+    "Latte": "Латте",
+    "Sage": "Шалфей",
+    "Pure black background for OLED screens": "OLED экрандарға арналған таза қара фон",
+    "only your own devices reach the TV, and only the ports FlingPort uses": "ТД-ға тек өз құрылғыларыңыз және тек FlingPort қолданатын порттар арқылы жетеді"
   },
   "welcome": {
     "title": "FlingPort қолданбасына қош келдіңіз",

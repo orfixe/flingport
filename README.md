@@ -257,7 +257,7 @@ too: ZeroTier, NetBird, WireGuard. See [docs/tailscale.md](docs/tailscale.md).
   beside it. The *Casting* button at the top of the panel hides that window.
 - Mini apps beside the remote (on the computer and the Mac, *Settings → Mini apps*). Twelve are cards with one
   or two large keys: Now on TV, Break, Sleep timer (Windows and Linux), Volume, Mute, Channels, TV Home, Back,
-  Input, Play / Pause, Volume ± and Info. There are also quick keys, climate, “What's on”, favourites, weather, Wi-Fi for guests (on the Mac)
+  Input, Play / Pause, Volume ± and Info. There are also quick keys, climate, “What's on”, favourites, Wi-Fi for guests (on the Mac)
   and [MagicMirror²](widgets/README.md) modules.
 - On the Mac: remotes for the desktop and Notification Center — three widgets, small to large.
 - On Android: remotes for the home screen — nine widgets with a few large keys and a dot for whether the TV answers.
@@ -453,7 +453,7 @@ the internet in these cases:
 - **Updates:** on Windows, Linux and Android the app checks GitHub for a new version about once a day. On
   Windows it also installs the update by default. On the computer both can be turned off in *Settings → About*.
 - **Tools and Catalog:** adb, scrcpy and TV apps are downloaded when you install them.
-- **Mini apps:** weather and some others contact their own services. The list is in
+- **Mini apps:** “What's on” and modules you add yourself contact their own services. The list is in
   [widgets/README.md](widgets/README.md).
 
 The extension passes the tab's address only to the FlingPort app on the same computer, and never from

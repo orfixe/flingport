@@ -390,7 +390,7 @@ def widget_drag(app, panel, out, step):
     import fling_widgets as W
     import fling_widgetui as U
     en = A.LANG == "en"
-    demo = {"weather": (("☀  18°", "Clear · wind 3 m/s") if en else ("☀  18°", "Ясно · ветер 3 м/с")),
+    demo = {"MMM-FlingPortNow": (("YouTube", "Playing · Living room") if en else ("YouTube", "Играет · Гостиная")),
             "MMM-WiFiPassword": (("Guest-Net", "password: sunflower42") if en else ("Guest-Net", "пароль: sunflower42")),
             "MMM-FlingportClimate": (("21.5°  →  22°", "Living room · heating") if en else ("21.5°  →  22°", "Гостиная · обогрев"))}
 
@@ -474,14 +474,14 @@ def widget_drag(app, panel, out, step):
 
     def s1():
         shot("before")
-        c = cards.cards["weather"]
+        c = cards.cards["MMM-FlingPortNow"]
         st["s"] = WD.Session(cards, c, at(c.grip, 12, 12))
         QTimer.singleShot(400, s2)
 
     def s2():
         s = st["s"]
         g = st["s"].ghost
-        hand = at(cards.cards["weather"].grip, 12, 12) + QPoint(-60, 30)
+        hand = at(cards.cards["MMM-FlingPortNow"].grip, 12, 12) + QPoint(-60, 30)
         s.move(hand)
         QTimer.singleShot(300, lambda: (shot("lifted", s, hand), s3()))
 
@@ -494,7 +494,7 @@ def widget_drag(app, panel, out, step):
 
     def s4():
         shot("dropped")
-        c = cards.cards["weather"]
+        c = cards.cards["MMM-FlingPortNow"]
         st["s"] = s = WD.Session(cards, c, at(c.grip, 12, 12))
         QTimer.singleShot(300, lambda: s5(s))
 

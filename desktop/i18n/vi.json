@@ -1444,6 +1444,8 @@
     "JSON error.": "Lỗi JSON.",
     "Settings folder": "Thư mục cài đặt",
     "” is not responding": "” không phản hồi",
+    "“{name}” is reachable": "“{name}” tới được",
+    "“{name}” is not responding": "“{name}” không phản hồi",
     "Add TV: ": "Thêm TV: ",
     "Not checked yet.": "Chưa kiểm tra.",
     "6-digit code": "Mã 6 chữ số",
@@ -1903,7 +1905,16 @@
     "Sea": "Biển",
     "Sunset": "Hoàng hôn",
     "Forest": "Rừng",
-    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Giao diện, màu và biểu tượng chỉ với một cú nhấp. Sau đó có thể đổi riêng từng thứ."
+    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Giao diện, màu và biểu tượng chỉ với một cú nhấp. Sau đó có thể đổi riêng từng thứ.",
+    "Midnight": "Nửa đêm",
+    "Black": "Đen",
+    "Fjord": "Fjord",
+    "Mocha": "Mocha",
+    "Frost": "Sương giá",
+    "Latte": "Latte",
+    "Sage": "Xô thơm",
+    "Pure black background for OLED screens": "Nền đen tuyệt đối cho màn hình OLED",
+    "only your own devices reach the TV, and only the ports FlingPort uses": "chỉ thiết bị của bạn mới truy cập được TV, và chỉ qua các cổng FlingPort dùng"
   },
   "welcome": {
     "title": "Chào mừng đến FlingPort",

@@ -79,9 +79,37 @@ def is_custom(acc) -> bool:
     return isinstance(acc, str) and len(acc) == 7 and acc[0] == "#" and QColor(acc).isValid()
 
 
-def name(pid: str, lang: str = "ru") -> str:
+def name(pid: str, lang: str = "ru", tr=None) -> str:
+    """A theme's name. `tr`: the app's translator (fling_app.tr) — then the name comes in the
+    current language, whichever it is; without it `lang` picks Russian or English."""
     p = PRESETS.get(pid)
-    return (p[0] if lang == "ru" else p[1]) if p else pid
+    if not p:
+        return pid
+    if tr is not None:
+        return tr(p[0])
+    return p[0] if lang == "ru" else p[1]
+
+
+# An accent with (almost) no colour of its own - the graphite one, a grey picked by hand, a grey
+# system accent. As a mid grey it says nothing: a switch that is on looks like one that is off,
+# the main button like its neighbour, a link like the line beside it. So such an accent works by
+# lightness alone: near-white on a dark theme, near-black on a light one.
+MONO_CHROMA = 0.03
+
+
+def is_mono(color) -> bool:
+    """True for an accent without a hue to tell it by (OKLCH chroma under MONO_CHROMA)."""
+    c = color.name() if isinstance(color, QColor) else color
+    return oklch(c)[1] < MONO_CHROMA
+
+
+def is_reddish(color) -> bool:
+    """True for a red or pink accent: next to it the red of a danger control (the power key)
+    is just one more key of the same colour and has to be told apart some other way."""
+    c = color.name() if isinstance(color, QColor) else color
+    _, ch, h = oklch(c)
+    deg = math.degrees(h) % 360
+    return ch >= 0.09 and (deg >= 345 or deg <= 40)
 
 
 def readable(c: QColor, dark: bool) -> QColor:
@@ -122,6 +150,9 @@ def resolve(conf: dict, system_dark: bool, system_accent: QColor | None) -> dict
         accent = QColor(ACCENTS[acc][0 if dark else 1])
     else:                                        # "theme", or "auto" with no system colour
         accent = QColor(own)
+    if is_mono(accent):                          # colourless: told by lightness (see MONO_CHROMA)
+        _, c, h = oklch(accent.name())
+        accent = QColor(at_tone(h, c, 96 if dark else 16))
     return {"id": pid, "dark": dark, "bg": QColor(bg), "fg": QColor(fg), "accent": accent}
 
 
@@ -258,14 +289,17 @@ def tonal(accent: str, bg: str, dark: bool) -> dict[str, str]:
     P = lambda t: at_tone(h, pc, t)
     S = lambda t: at_tone(h, sc, t)
     N = lambda t: at_tone(bh, nc, t)
+    mono = c < MONO_CHROMA             # no hue to tell "on" by: the tones stand further apart
     if dark:
         kt = max(30.0, bt + 13)
-        r = dict(primary=P(80), on_primary=P(20), primary_container=P(30), on_primary_container=P(90),
+        pr = (P(96), P(12), P(46), P(100)) if mono else (P(80), P(20), P(30), P(90))
+        r = dict(primary=pr[0], on_primary=pr[1], primary_container=pr[2], on_primary_container=pr[3],
                  tonal=S(kt), on_tonal=S(92), tonal_hover=S(kt + 7),
                  surface1=N(max(bt + 5, 7)), surface2=N(max(bt + 9, 11)), outline=N(max(bt + 24, 30)))
     else:
         kt = min(89.0, bt - 8)
-        r = dict(primary=P(40), on_primary=P(100), primary_container=P(87), on_primary_container=P(10),
+        pr = (P(16), P(100), P(min(74.0, bt - 20)), P(6)) if mono else (P(40), P(100), P(87), P(10))
+        r = dict(primary=pr[0], on_primary=pr[1], primary_container=pr[2], on_primary_container=pr[3],
                  tonal=S(kt), on_tonal=S(12), tonal_hover=S(kt - 6),
                  surface1=N(bt - 4), surface2=N(bt - 7), outline=N(bt - 28))
     _TONAL[key] = r

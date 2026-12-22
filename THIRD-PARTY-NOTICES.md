@@ -135,7 +135,6 @@ The example modules in `widgets/examples/` are unmodified; each folder has its l
 
 | Module | Commit | License |
 |---|---|---|
-| [weather](https://github.com/MagicMirrorOrg/MagicMirror) | b0c5924 | MIT |
 | [MMM-WiFiPassword](https://github.com/TeraTech/MMM-WiFiPassword), with [QRCode.js](https://github.com/davidshimjs/qrcodejs) | 8a5b71d | MIT |
 | MMM-FlingportWiFi (this project's own; macOS, `macos/widgets/modules/`) | — | BSL-1.0 |
 

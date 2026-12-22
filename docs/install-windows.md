@@ -172,7 +172,7 @@ Log: `%LOCALAPPDATA%\Fling\logs\app.log` — attach the last lines when you repo
 
 The remote and your files stay on your network. FlingPort goes to the internet for YouTube (titles,
 artwork), for the sites of links you send, and for mini apps you add that have a service of their own
-(the weather). Once a day it asks GitHub for a new version and, on Windows, downloads and installs it;
+(“What's on” asks Wikipedia). Once a day it asks GitHub for a new version and, on Windows, downloads and installs it;
 both are switches in Settings. Only when you ask, it downloads adb / scrcpy and the Catalog's apps from
 their official publishers. Over Tailscale it only reads the Tailscale status and never changes its settings.
 The extension sends the tab address only to FlingPort on the same computer.

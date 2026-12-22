@@ -264,6 +264,8 @@
     " · not reachable": " · няма сувязі",
     "” is reachable": "» на сувязі",
     "” is not responding": "» не адказвае",
+    "“{name}” is reachable": "«{name}» на сувязі",
+    "“{name}” is not responding": "«{name}» не адказвае",
     "TV “{name}” is reachable": "ТБ «{name}» на сувязі",
     "TV “{name}” is not responding": "ТБ «{name}» не адказвае",
     "FlingPort — {name}": "FlingPort — {name}",
@@ -1894,7 +1896,16 @@
     "Sea": "Мора",
     "Sunset": "Захад сонца",
     "Forest": "Лес",
-    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Тэма, колер і значок адразу. Потым кожнае можна змяніць асобна."
+    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Тэма, колер і значок адразу. Потым кожнае можна змяніць асобна.",
+    "Midnight": "Поўнач",
+    "Black": "Чорная",
+    "Fjord": "Фіёрд",
+    "Mocha": "Мока",
+    "Frost": "Іней",
+    "Latte": "Латэ",
+    "Sage": "Шалфей",
+    "Pure black background for OLED screens": "Чыста чорны фон для OLED-экранаў",
+    "only your own devices reach the TV, and only the ports FlingPort uses": "да ТБ дастаюць толькі вашы прылады і толькі па партах, якія патрэбныя FlingPort"
   },
   "welcome": {
     "title": "Вітаем у FlingPort",

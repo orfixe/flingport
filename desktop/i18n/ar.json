@@ -264,6 +264,8 @@
     " · not reachable": " · غير قابل للوصول",
     "” is reachable": "» قابل للوصول",
     "” is not responding": "» لا يستجيب",
+    "“{name}” is reachable": "«{name}» قابل للوصول",
+    "“{name}” is not responding": "«{name}» لا يستجيب",
     "TV “{name}” is reachable": "التلفاز «{name}» قابل للوصول",
     "TV “{name}” is not responding": "التلفاز «{name}» لا يستجيب",
     "FlingPort — {name}": "FlingPort — {name}",
@@ -1888,7 +1890,16 @@
     "Sea": "بحر",
     "Sunset": "غروب",
     "Forest": "غابة",
-    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "سمة ولون وأيقونة بنقرة واحدة. يمكن تغيير كلٍّ منها لاحقًا على حدة."
+    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "سمة ولون وأيقونة بنقرة واحدة. يمكن تغيير كلٍّ منها لاحقًا على حدة.",
+    "Midnight": "منتصف الليل",
+    "Black": "أسود",
+    "Fjord": "فيورد",
+    "Mocha": "موكا",
+    "Frost": "صقيع",
+    "Latte": "لاتيه",
+    "Sage": "مريمية",
+    "Pure black background for OLED screens": "خلفية سوداء تمامًا لشاشات OLED",
+    "only your own devices reach the TV, and only the ports FlingPort uses": "أجهزتك فقط تصل إلى التلفاز، وعبر المنافذ التي يستخدمها FlingPort فقط"
   },
   "welcome": {
     "title": "مرحبًا بك في FlingPort",

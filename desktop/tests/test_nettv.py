@@ -104,7 +104,14 @@ class Protocols(unittest.TestCase):
         for _ in range(5):
             for remote in NT.make_remotes({}, lambda: None).values():
                 remote.close()
-        self.assertEqual(set(threading.enumerate()), before)
+        # close() tells each worker to end and waits 10 ms at most (it runs on the UI thread, and
+        # a request in flight may take longer): a worker that had no turn yet in those 10 ms —
+        # other threads of this process hold the interpreter — ends a moment later. What must
+        # hold is that every one of them does end, and none is left when the remotes are gone.
+        until = time.monotonic() + 10
+        while (left := set(threading.enumerate()) - before) and time.monotonic() < until:
+            time.sleep(0.005)
+        self.assertEqual({t.name for t in left}, set())
 
     def test_roku(self):
         i = NT.roku_info(ROKU_INFO)

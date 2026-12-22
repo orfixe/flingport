@@ -24,7 +24,6 @@ All are in `examples/`, unmodified, with their licence and a `SOURCE.md` (reposi
 
 | Module | Shows | Licence | Sends over the network |
 |---|---|---|---|
-| `weather` (MagicMirror² 2.33.0) | the weather now, or a forecast with `"type": "forecast"` | MIT | see below |
 | [MMM-WiFiPassword](https://github.com/TeraTech/MMM-WiFiPassword) | a QR code for guests to join the Wi-Fi. The labels "Network" and "Password" are English only | MIT | nothing |
 
 **What's on** (`MMM-FlingportAbout`, FlingPort's own) sends the title of what plays on the TV to `en.wikipedia.org` or
@@ -35,15 +34,6 @@ a YouTube video shows its picture from `i.ytimg.com`:
 
     {"items": [{"name": "YouTube", "url": "https://www.youtube.com/", "color": "#c4302b"},
                {"name": "Big Buck Bunny", "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}]}
-
-**weather** sends the latitude and longitude from its settings to `api.open-meteo.com` every 10 minutes, and that server also sees
-your IP address. It does not find out where you are and does not take a city name: type the coordinates, rounded if you like.
-
-    {"weatherProvider": "openmeteo", "type": "current", "lat": 52.52, "lon": 13.41, "appendLocationNameToHeader": false}
-
-It also asks `api.bigdatacloud.net` for the name of the place, with the same coordinates. Leave that site off: the weather works
-without it. [Open-Meteo](https://open-meteo.com/) needs no key, is free for non-commercial use, and its data is CC BY 4.0. It is
-the version from MagicMirror² 2.33.0 because the newer one needs a server part; the other weather services are left out.
 
 **MMM-WiFiPassword** keeps the password as plain text in its settings and shows it on the card (`"showPassword": false` hides the
 text, the QR code still holds it). A name or password with `\ ; , : "` in it may give a QR code that does not work.

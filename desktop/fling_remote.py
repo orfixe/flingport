@@ -25,7 +25,7 @@ import time
 
 from PyQt6.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, QSize, Qt, QTimer
 from PyQt6.QtGui import QAction, QColor, QCursor, QFont, QFontMetrics, QGuiApplication, QIcon, QPainter, QPainterPath, QPalette, QPen, QPixmap
-from PyQt6.QtWidgets import (QApplication, QCheckBox, QGridLayout, QHBoxLayout, QInputDialog, QLabel,
+from PyQt6.QtWidgets import (QAbstractButton, QApplication, QCheckBox, QGridLayout, QHBoxLayout, QInputDialog, QLabel,
                              QListWidget, QMenu, QPushButton, QSizePolicy, QStackedWidget, QStyle,
                              QStyleOptionButton, QToolButton, QVBoxLayout, QWidget)
 
@@ -137,7 +137,7 @@ EN = [
     ("Выключится через ", "Turns off in "), ("Выкл. через ", "Off in "),
     ("Через минуту ТВ выключится по таймеру сна.", "The sleep timer turns the TV off in a minute."),
     ("Таймер сна: ТВ выключится через ", "Sleep timer: the TV turns off in "),
-    ("Таймер сна: выключаю ТВ.", "Sleep timer: turning the TV off."),
+    ("Выключаю ТВ по таймеру сна.", "Sleep timer: turning the TV off."),
     ("Таймер сна отменён: выбран другой ТВ.", "Sleep timer cancelled: another TV was selected."),
     ("Таймер сна отменён.", "Sleep timer cancelled."),
     ("Отменить", "Cancel"),
@@ -216,6 +216,25 @@ def bind(mod) -> None:
 
 def tr(s: str) -> str:
     return F.tr(s)
+
+
+# Qt's own setters, taken before install_translation wraps them. A line that is translated already,
+# or holds someone's own words (a scene's or an app's name), must not be translated again: in
+# Kazakh "Сценарийлер" came out as "Sceneрийлер", the Russian «Сцена» inside it turned English.
+_ACTION_TEXT, _BUTTON_TEXT = QAction.setText, QAbstractButton.setText
+
+
+def act(m: QMenu, text: str, fn=None, arrow: bool = False) -> QAction:
+    """A menu line that says `text` as it is. `arrow`: the line leads further, "›" at the right
+    edge (after a tab Qt draws it in the shortcuts' column, as a submenu's arrow stands)."""
+    a = m.addAction("") if fn is None else m.addAction("", fn)
+    _ACTION_TEXT(a, text + ("\t›" if arrow else ""))
+    return a
+
+
+def tell(text: str) -> None:
+    """A notification whose text is ready: translated piece by piece, the names in it as they are."""
+    F.P.notify(text)
 
 
 
@@ -627,8 +646,9 @@ class Remote(QObject):
                 return False
             # a Samsung's and an LG's link is a lasting one: "ready" is "on". A Roku's and a
             # Philips's only says the last request was answered — it may be off since.
+            # And a Samsung that FlingPort has just turned off takes the link from its standby.
             lasting = (s.device or {}).get("kind") in ("samsung", "webos", "viera")
-            if not (s.sv.ready and lasting):
+            if not (s.sv.ready and lasting) or s.sv.off_lately():
                 s.sv.power_on()
             return True
         if s.ip and s.online.get(s.ip) is False and not s.adb_ok():
@@ -737,7 +757,7 @@ class Remote(QObject):
             self.s.changed.emit()                 # the "turns off in N min" line
             return
         ip, self.sleep_at, self.sleep_ip = self.sleep_ip, None, None
-        F.notify_send("Таймер сна: выключаю ТВ.")
+        F.notify_send("Выключаю ТВ по таймеру сна.")
         if self.tv_off():
             self.sleep_done = ip
         self.s.changed.emit()
@@ -760,7 +780,7 @@ class Remote(QObject):
             self.restart_hotkeys()
         if self._run is not None and self.s.ip != self._run_ip:
             self._run = None
-            F.notify_send(tr("Сцена «") + self._run_name + tr("» остановлена: выбран другой ТВ."))
+            tell(tr("Сцена «") + self._run_name + tr("» остановлена: выбран другой ТВ."))
         if self.sleep_at and self.sleep_ip and self.s.ip != self.sleep_ip:
             self.set_sleep(None, quiet=True)
             F.notify_send("Таймер сна отменён: выбран другой ТВ.")
@@ -782,7 +802,7 @@ class Remote(QObject):
         for sc in self.scenes():
             if sc["name"].casefold() == name.casefold():
                 return self.run_scene(sc)
-        F.notify_send(tr("Сцена «") + name + tr("» не найдена."))
+        tell(tr("Сцена «") + name + tr("» не найдена."))
 
     def run_scene(self, sc: dict):
         """Every step goes to the TV the scene started on: "wait 10 min, turn off" must not turn
@@ -794,7 +814,7 @@ class Remote(QObject):
             if tv is None:
                 s._set(last_error=tr("ТВ «") + str(want) + tr("» не найден, сцена не запущена. Нажмите «Выбрать ТВ»."))
                 if not s.panel_visible():
-                    F.notify_send(s.last_error)
+                    tell(s.last_error)
                 return
         if tv is None:
             s._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
@@ -803,7 +823,7 @@ class Remote(QObject):
         self._run_ip, self._run_name = tv["ip"], sc["name"]
         steps = list(sc.get("steps") or [])
         if not s.panel_visible():
-            F.notify_send(tr("Сцена «") + sc["name"] + tr("» запущена."))
+            tell(tr("Сцена «") + sc["name"] + tr("» запущена."))
 
         def alive():
             return self._run is token and s.ip == self._run_ip
@@ -1200,13 +1220,13 @@ def fill_more_menu(m: QMenu, state, panel, page="main", go=None):
     m.setToolTipsVisible(True)
 
     def head(text):                                  # a quiet line that isn't a command
-        m.addAction(tr(text)).setEnabled(False)
+        act(m, tr(text)).setEnabled(False)
 
-    def door(text, page, now=""):                    # the state now, then the arrow
-        stay(m.addAction(tr(text) + (": " + now if now else "") + "  ›", lambda: go(page)))
+    def door(text, page, now=""):                    # the state now; the arrow at the right edge
+        stay(act(m, tr(text) + (": " + now if now else ""), lambda: go(page), arrow=True))
 
     if page not in ("main", "keys"):                 # "keys" is a list of the panel's "Меню": its own way back
-        stay(m.addAction("‹  " + tr("Назад"), lambda: go("scenes" if page == "scene_edit" else "main")))
+        stay(act(m, "‹  " + tr("Назад"), lambda: go("scenes" if page == "scene_edit" else "main")))
         m.addSeparator()
     if page == "main":
         # only what the panel doesn't show already: Power turns the TV on and off by itself, and a
@@ -1218,19 +1238,19 @@ def fill_more_menu(m: QMenu, state, panel, page="main", go=None):
         scenes = rx.scenes()
         if scenes:
             for sc in scenes:
-                m.addAction(sc["name"], lambda sc=sc: rx.run_scene(sc))
+                act(m, sc["name"], lambda sc=sc: rx.run_scene(sc))
             m.addSeparator()
             door("Изменить", "scene_edit")
         else:
             head("Несколько действий одной кнопкой")
-        m.addAction(tr("Новая сцена…"), lambda: open_scene_editor(state, panel, None))
+        act(m, tr("Новая сцена…"), lambda: open_scene_editor(state, panel, None))
         m.addSeparator()
         head("Готовые сцены")
         for t in scene_templates(state):
-            m.addAction(t["name"], lambda t=t: open_scene_editor(state, panel, None, t))
+            act(m, t["name"], lambda t=t: open_scene_editor(state, panel, None, t))
     elif page == "scene_edit":
         for i, sc in enumerate(rx.scenes()):
-            m.addAction(sc["name"], lambda i=i: open_scene_editor(state, panel, i))
+            act(m, sc["name"], lambda i=i: open_scene_editor(state, panel, i))
     elif page == "sleep":
         head("Выключить ТВ через")
         for mins in SLEEP_CHOICES:
@@ -1238,7 +1258,7 @@ def fill_more_menu(m: QMenu, state, panel, page="main", go=None):
     elif page == "dim":
         head("Темнее картинка, не подсветка")
         for pct in DIM_CHOICES:
-            a = m.addAction(tr("Выкл.") if pct == 0 else f"{pct} %", lambda p=pct: rx.set_dim(p))
+            a = act(m, tr("Выкл.") if pct == 0 else f"{pct} %", lambda p=pct: rx.set_dim(p))
             a.setCheckable(True)
             a.setChecked(rx.dim_level == pct)
     elif page == "keys":
@@ -1255,7 +1275,7 @@ def _hotkey_items(m: QMenu, state, after=lambda: None):
                  "«Пауза / Играть», «Следующий», «Предыдущий» и «Стоп» — для ТВ, а не для плееров на компьютере."),
                 ("tv_volume_keys", "Клавиши громкости управляют ТВ",
                  "Пока ТВ на связи, клавиши громкости меняют звук ТВ, а не компьютера.")):
-            a = stay(m.addAction(tr(title), lambda k=key: (_toggle_conf(state, k), after())))
+            a = stay(act(m, tr(title), lambda k=key: (_toggle_conf(state, k), after())))
             a.setCheckable(True); a.setChecked(bool(state.conf.get(key)))
             a.setToolTip(tr(tip))
 
@@ -1831,8 +1851,8 @@ class AppGrid(QWidget):
             m.addSeparator()
 
         if s.tv_app and s.tv_app not in have and s.tv_app not in _HIDDEN:
-            a = m.addAction(tr("Открытое сейчас: ") + (TI.label(s.tv_app) or label_for(s.tv_app)),
-                            lambda p=s.tv_app: self._add({"name": label_for(p), "pkg": p}))
+            a = act(m, tr("Открытое сейчас: ") + (TI.label(s.tv_app) or label_for(s.tv_app)),
+                    lambda p=s.tv_app: self._add({"name": label_for(p), "pkg": p}))
             a.setEnabled(not full)
             m.addSeparator()
         links = {p: l for _, l, p in F.TV_APPS}
@@ -1902,8 +1922,8 @@ class AppGrid(QWidget):
         usual = [c for c in usual_set(s) if c["pkg"] not in have]
         if usual and not full:
             m.addSeparator()
-            m.addAction(tr("Добавить стандартный набор") + " (" + ", ".join(c["name"] for c in usual[:2]) + "…)",
-                        lambda: set_fav_apps(s, (apps + usual)[:MAX_APPS]))
+            act(m, tr("Добавить стандартный набор") + " (" + ", ".join(c["name"] for c in usual[:2]) + "…)",
+                lambda: set_fav_apps(s, (apps + usual)[:MAX_APPS]))
         if not self.edit and apps:
             m.addSeparator()
             m.addAction(tr("Изменить плитки"), lambda: self.set_edit(True))
@@ -2350,9 +2370,9 @@ class SceneEditor(QWidget):
         self.setAutoFillBackground(True)
         v = QVBoxLayout(self); v.setContentsMargins(18, 16, 18, 16); v.setSpacing(10)
         v.addWidget(F.label("Сцена", 17, weight=QFont.Weight.Bold))
-        hint = F.label("Сцена выполняет шаги по порядку. Запуск: «⋯» на панели или команда ",
-                       11.5, T.fg_a(0.6), wrap=True)
-        hint.setText(hint.text() + "fling scene \"…\".")
+        hint = F.label("", 11.5, T.fg_a(0.6), wrap=True)     # translated once, then the command as it is typed
+        F.set_verbatim(hint, tr(F.typo_ru("Сцена выполняет шаги по порядку. Запуск: «⋯» на панели или команда "))
+                       + "fling scene \"…\".")
         v.addWidget(hint)
         v.addWidget(F.label("Название", 11, T.fg_a(0.6), QFont.Weight.DemiBold))
         self.name = F.field("Вечер кино")
@@ -2361,7 +2381,7 @@ class SceneEditor(QWidget):
         v.addWidget(self.name)
         self.tv = QCheckBox()
         cur = (state.device or {}).get("name")
-        self.tv.setText(tr("Сначала переключиться на ТВ: ") + (sc.get("tv") or cur or "—"))
+        _BUTTON_TEXT(self.tv, tr("Сначала переключиться на ТВ: ") + (sc.get("tv") or cur or "—"))   # the TV's name as it is
         self.tv.setChecked(bool(sc.get("tv")))
         self.tv.setEnabled(bool(sc.get("tv") or cur))
         self.tv.setFont(F.font(11.5))

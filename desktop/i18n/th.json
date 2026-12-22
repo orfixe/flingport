@@ -1443,6 +1443,8 @@
     "Settings folder": "โฟลเดอร์การตั้งค่า",
     "Disconnect ADB": "ตัด ADB",
     "” is not responding": "” ไม่ตอบสนอง",
+    "“{name}” is reachable": "“{name}” เข้าถึงได้",
+    "“{name}” is not responding": "“{name}” ไม่ตอบสนอง",
     "Add TV: ": "เพิ่มทีวี: ",
     "Not checked yet.": "ยังไม่ได้ตรวจ",
     "6-digit code": "รหัส 6 หลัก",
@@ -1903,7 +1905,16 @@
     "Sea": "ทะเล",
     "Sunset": "อาทิตย์ตก",
     "Forest": "ป่า",
-    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "ธีม สี และไอคอนในคลิกเดียว จากนั้นเปลี่ยนแต่ละอย่างแยกกันได้"
+    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "ธีม สี และไอคอนในคลิกเดียว จากนั้นเปลี่ยนแต่ละอย่างแยกกันได้",
+    "Midnight": "เที่ยงคืน",
+    "Black": "ดำ",
+    "Fjord": "ฟยอร์ด",
+    "Mocha": "มอคค่า",
+    "Frost": "น้ำค้างแข็ง",
+    "Latte": "ลาเต้",
+    "Sage": "เซจ",
+    "Pure black background for OLED screens": "พื้นหลังดำสนิทสำหรับจอ OLED",
+    "only your own devices reach the TV, and only the ports FlingPort uses": "เฉพาะอุปกรณ์ของคุณเท่านั้นที่เข้าถึงทีวีได้ และเฉพาะพอร์ตที่ FlingPort ใช้"
   },
   "welcome": {
     "title": "ยินดีต้อนรับสู่ FlingPort",

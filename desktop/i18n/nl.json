@@ -673,6 +673,8 @@
     "1. On the TV: Settings → Remotes & Accessories → Pair accessory.\n2. Choose “FlingPort Remote”.\n3. If KDE asks to confirm pairing — accept.": "1. Op de tv: Instellingen → Afstandsbedieningen & accessoires → Accessoire koppelen.\n2. Kies “FlingPort Remote”.\n3. Als KDE vraagt de koppeling te bevestigen — accepteren.",
     "” is reachable": "” is bereikbaar",
     "” is not responding": "” reageert niet",
+    "“{name}” is reachable": "“{name}” is bereikbaar",
+    "“{name}” is not responding": "“{name}” reageert niet",
     "FlingPort started at login.": "FlingPort is gestart bij aanmelden.",
     "To turn it back on: Settings → “Start at login”.": "Weer inschakelen: Instellingen → “Starten bij aanmelden”.",
     "Connection…": "Verbinding…",
@@ -1842,7 +1844,16 @@
     "Sea": "Zee",
     "Sunset": "Avondrood",
     "Forest": "Bos",
-    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Thema, kleur en pictogram in één klik. Daarna kun je elk apart aanpassen."
+    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Thema, kleur en pictogram in één klik. Daarna kun je elk apart aanpassen.",
+    "Midnight": "Middernacht",
+    "Black": "Zwart",
+    "Fjord": "Fjord",
+    "Mocha": "Mokka",
+    "Frost": "Rijp",
+    "Latte": "Latte",
+    "Sage": "Salie",
+    "Pure black background for OLED screens": "Puur zwarte achtergrond voor OLED-schermen",
+    "only your own devices reach the TV, and only the ports FlingPort uses": "alleen je eigen apparaten bereiken de tv, en alleen via de poorten die FlingPort gebruikt"
   },
   "welcome": {
     "title": "Welkom bij FlingPort",

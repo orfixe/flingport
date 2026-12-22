@@ -329,6 +329,8 @@
     "Wireless debugging:": "Kablosuz hata ayıklama:",
     "uncommitted changes": "kaydedilmemiş değişiklikler",
     "” is not responding": "” yanıt vermiyor",
+    "“{name}” is reachable": "“{name}” erişilebilir",
+    "“{name}” is not responding": "“{name}” yanıt vermiyor",
     " Click to change it.": " Değiştirmek için tıklayın.",
     "All windows and text": "Tüm pencereler ve metin",
     "Casting browser tabs": "Tarayıcı sekmelerini yayınla",
@@ -1841,7 +1843,16 @@
     "Sea": "Deniz",
     "Sunset": "Gün batımı",
     "Forest": "Orman",
-    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Tema, renk ve simge tek tıkla. Sonra her birini ayrı ayrı değiştirebilirsiniz."
+    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Tema, renk ve simge tek tıkla. Sonra her birini ayrı ayrı değiştirebilirsiniz.",
+    "Midnight": "Gece Yarısı",
+    "Black": "Siyah",
+    "Fjord": "Fiyort",
+    "Mocha": "Moka",
+    "Frost": "Kırağı",
+    "Latte": "Latte",
+    "Sage": "Adaçayı",
+    "Pure black background for OLED screens": "OLED ekranlar için tam siyah arka plan",
+    "only your own devices reach the TV, and only the ports FlingPort uses": "TV'ye yalnızca kendi cihazlarınız ve yalnızca FlingPort'un kullandığı bağlantı noktalarından ulaşır"
   },
   "welcome": {
     "title": "FlingPort'a hoş geldiniz",

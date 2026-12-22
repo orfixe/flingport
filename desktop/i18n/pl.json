@@ -530,6 +530,8 @@
     "Over ADB only Latin letters and digits can be typed. Pair the remote to type any text.": "Przez ADB można wpisać tylko łacińskie litery i cyfry. Sparuj pilota, by pisać dowolny tekst.",
     "Over Bluetooth only Latin letters and digits can be typed.": "Przez Bluetooth można wpisać tylko łacińskie litery i cyfry.",
     "” is not responding": "” nie odpowiada",
+    "“{name}” is reachable": "“{name}” w zasięgu",
+    "“{name}” is not responding": "“{name}” nie odpowiada",
     "FlingPort started at login.": "FlingPort uruchomił się przy logowaniu.",
     "To turn it back on: Settings → “Start at login”.": "Aby włączyć ponownie: Ustawienia → „Uruchamiaj przy logowaniu”.",
     "FlingPort — Connect TV": "FlingPort — Podłącz TV",
@@ -1894,7 +1896,16 @@
     "Sea": "Morze",
     "Sunset": "Zachód",
     "Forest": "Las",
-    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Motyw, kolor i ikona jednym kliknięciem. Potem każde można zmienić osobno."
+    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Motyw, kolor i ikona jednym kliknięciem. Potem każde można zmienić osobno.",
+    "Midnight": "Północ",
+    "Black": "Czarny",
+    "Fjord": "Fiord",
+    "Mocha": "Mokka",
+    "Frost": "Szron",
+    "Latte": "Latte",
+    "Sage": "Szałwia",
+    "Pure black background for OLED screens": "Czysto czarne tło dla ekranów OLED",
+    "only your own devices reach the TV, and only the ports FlingPort uses": "do TV docierają tylko twoje urządzenia i tylko przez porty, których używa FlingPort"
   },
   "welcome": {
     "title": "Witamy w FlingPort",

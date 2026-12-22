@@ -2470,10 +2470,10 @@ class State(QObject):
             return
         try:
             if os.path.getsize(path) > SEND_MAX:
-                self._set(last_error=f"Не отправлю {name}: файл больше 4 ГБ")
+                self._set(last_error=f"Не могу отправить {name}: файл больше 4 ГБ")
                 return
         except OSError as ex:
-            self._set(last_error=f"Не отправлю {name}: {ex}")
+            self._set(last_error=f"Не могу отправить {name}: {ex}")
             return
 
         def run():
@@ -2499,7 +2499,7 @@ class State(QObject):
                 self._say_for(ip, r["error"], toast=True)
             else:
                 self._say_for(ip, None)
-                notify_send(f"Файл на ТВ: Download/{name}")
+                notify_send(f"Файл скопирован на ТВ: Download/{name}")
                 if then:
                     then()
 
@@ -3118,7 +3118,11 @@ class State(QObject):
     _PROBE_PORTS = {"samsung": (8001, 8002, 9197), **SV.NT.PORTS, None: (8009, 8008, 6466, 5555)}
 
     def tv_status(self, d) -> bool | None:
-        """True: answers now · False: doesn't · None: not checked yet / can't tell."""
+        """True: answers now · False: doesn't · None: not checked yet / can't tell.
+        A Samsung FlingPort has just turned off answers from its standby for a minute or two
+        more (SV.Hub.off_lately): that is off."""
+        if d and self.sv.off_lately(d["ip"]):
+            return False
         return self.online.get(d["ip"]) if d else None
 
     # what kind of TV: the list is grouped by it (Android TV first: it can do the most)
@@ -3332,7 +3336,7 @@ class State(QObject):
                 self._relink_at = time.monotonic()
                 self.atv.connect(d["ip"])      # the same for an Android TV: quiet, only a paired one
             if d and said.get(d["ip"]) is not None and self.conf.get("notify_tv", True):
-                notify_send(f"ТВ «{d['name']}» на связи" if said[d["ip"]] else f"ТВ «{d['name']}» не отвечает")
+                notify_send(tr("«{name}» на связи" if said[d["ip"]] else "«{name}» не отвечает").replace("{name}", d["name"]))
             if d and link_unsure(*self._links.get(d["ip"], (None, 0))):
                 QTimer.singleShot(RECHECK_MS, lambda: self.check_online(force=True))
         self.bg(work, done)
@@ -4171,11 +4175,11 @@ EN_PHRASES = [  # longest first is applied automatically
     ("APK — установка; видео, музыка, фото, папки и плейлисты — на экран; остальное — в папку Download",
      "APKs install; videos, music, photos, folders and playlists play on the screen; "
      "everything else goes to the Download folder"),
-    ("Не отправлю ", "Not sending "), ("это не файл", "not a file"), ("файл больше 4 ГБ", "the file is over 4 GB"),
+    ("Не могу отправить ", "Not sending "), ("это не файл", "not a file"), ("файл больше 4 ГБ", "the file is over 4 GB"),
     ("Нечего отправить", "Nothing to send"), ("Отправляю на ТВ: ", "Sending to the TV: "),
     ("Не получилось показать ", "Couldn't play "), (" — копирую файл на ТВ", " — copying the file to the TV"),
     ("Отправка файла", "Sending a file"), ("Файл не скопировался на ТВ: ", "The file wasn't copied to the TV: "),
-    ("Файл на ТВ: Download/", "File on the TV: Download/"), ("Копирую на ТВ: ", "Copying to the TV: "),
+    ("Файл скопирован на ТВ: Download/", "File on the TV: Download/"), ("Копирую на ТВ: ", "Copying to the TV: "),
     # TV screen (scrcpy), ADB console
     ("В отдельном окне", "In a separate window"),
     ("ADB-консоль…", "ADB console…"), ("Журнал FlingPort", "FlingPort log"),
@@ -4391,6 +4395,7 @@ EN_PHRASES = [  # longest first is applied automatically
 ]
 EN_PHRASES += [   # tray icon state, the start-at-login question
     (" · нет связи", " · not reachable"), ("ТВ на связи", "TV reachable"), ("Не отвечает", "Not responding"), ("Не проверено", "Not checked"),
+    ("«{name}» на связи", "“{name}” is reachable"), ("«{name}» не отвечает", "“{name}” is not responding"),
     ("» на связи", "” is reachable"), ("» не отвечает", "” is not responding"),
     ("FlingPort запустился при входе в систему.", "FlingPort started at login."),
     ("Включить снова: Настройки → «Запускать при входе».",
@@ -4906,7 +4911,9 @@ EN_PHRASES += SV.PHRASES
 EN_PHRASES += [p for p in fling_welcome.PHRASES if p[0] not in {ru for ru, _ in EN_PHRASES}]
 EN_PHRASES.sort(key=lambda kv: -len(kv[0]))
 EN_REGEX = [(re.compile(r"(\d+) с\b"), r"\1s"),
-            (re.compile(r"Приставка: (\d+) из (\d+) — звук тише"), r"The box: \1 of \2, so it is quieter")]
+            (re.compile(r"Приставка: (\d+) из (\d+) — звук тише"), r"The box: \1 of \2, so it is quieter"),
+            # the connection notice is the device's name alone; "» на связи" is a phrase and is English by now
+            (re.compile(r"^«(.+)” (is reachable|is not responding)$"), r"“\1” \2")]
 R.bind(sys.modules[__name__])     # fling_remote reuses the helpers below and adds its phrases
 LY.bind(sys.modules[__name__])    # the panel layout the person picks (fling_layout)
 PIN.bind(sys.modules[__name__])
@@ -5144,6 +5151,13 @@ class Theme:
             setattr(self, k + "_dot", QColor(d if self.dark else l))
             setattr(self, k, QColor(fling_themes.legible(d if self.dark else l, self.surface1.name())))
         self.red_fill = self.red_dot if self.dark else self.red      # under white letters: the darker of the two
+        # a colourless accent (graphite) is near-white on a dark theme: a mark on it is dark, not white,
+        # and a link has no colour to be told by, so it is underlined
+        self.mono = fling_themes.is_mono(self.accent)
+        self.on_accent = QColor(self.on_primary) if self.mono and self.dark else QColor("white")
+        self.link_css = "text-decoration:underline;" if self.mono else ""
+        # a red or pink accent paints every key reddish: the power key then has to be the solid one
+        self.reddish = fling_themes.is_reddish(self.accent)
         lk = LY.look(conf)
         self.key_style, self.key_shape = lk["keys_style"], lk["keys_shape"]
 
@@ -5605,10 +5619,16 @@ def app_css() -> str:
         + field_css(6, sel="QInputDialog QLineEdit", pad="3px 8px")
         + field_css(6, sel="QInputDialog QSpinBox", pad="3px 8px")
         + "QInputDialog QSpinBox::up-button,QInputDialog QSpinBox::down-button{width:0;border:none}"
-        + tonal_css(6, "padding:5px 14px;min-width:58px;", sel="QMessageBox QPushButton")
-        + tonal_css(6, "padding:5px 14px;min-width:58px;", sel="QInputDialog QPushButton")
-        + tonal_css(6, "padding:5px 14px;min-width:58px;", sel="QMessageBox QPushButton:default", accent=True)
-        + tonal_css(6, "padding:5px 14px;min-width:58px;", sel="QInputDialog QPushButton:default", accent=True))
+        # No min-width here: Qt takes a style sheet's min-width for the button's least size, and the
+        # box then squeezed a long name to it, cut on both sides ("Жүйеге кіргенде іске қосуды өшіру").
+        # The wider padding keeps a short "OK" from being a stub; a long name gets its whole width.
+        + tonal_css(6, BOX_BTN_PAD, sel="QMessageBox QPushButton")
+        + tonal_css(6, BOX_BTN_PAD, sel="QInputDialog QPushButton")
+        + tonal_css(6, BOX_BTN_PAD, sel="QMessageBox QPushButton:default", accent=True)
+        + tonal_css(6, BOX_BTN_PAD, sel="QInputDialog QPushButton:default", accent=True))
+
+
+BOX_BTN_PAD = "padding:5px 20px;"
 
 T: Theme = None  # set in main
 
@@ -5623,6 +5643,16 @@ def font(px, weight=QFont.Weight.Normal, mono=False):
     if mono:
         f.setStyleHint(QFont.StyleHint.Monospace)
     return f
+
+def tabular(f: QFont) -> QFont:
+    """`f` with digits of one width (OpenType "tnum"), so a number that changes doesn't shift;
+    as it is where Qt can't ask for that (before 6.7) or the font has no such digits."""
+    try:
+        f.setFeature(QFont.Tag("tnum"), 1)
+    except Exception:
+        pass
+    return f
+
 
 _SHORT_WORD = re.compile(r"(?<![\w-])([А-Яа-яЁё]{1,2}) (?=\S)")
 
@@ -6231,7 +6261,9 @@ class CornerBar(QWidget):
 
     def fill_menu(self, m, page="main", go=None):
         """The program's own things, one list at a time: "Клавиатура компьютера ›" opens its
-        switches in the same place, under "‹ Назад"."""
+        switches in the same place, under "‹ Назад". The "›" stands after a tab: Qt draws it at the
+        row's right edge, where the tray menu's own arrows are. "…" only on a line that goes on to
+        ask for something (Connection…), not on one that just opens a window (Settings)."""
         p = self.panel
         go = go or (lambda page: None)
         if page == "theme":
@@ -6247,7 +6279,7 @@ class CornerBar(QWidget):
         if MINI.on(p.state):
             p.mini.fill_menu(m)
         m.addAction(tr("Настройки"), lambda: open_settings(p))
-        R.stay(m.addAction(tr("Тема") + "  ›", lambda: go("theme")))
+        R.stay(m.addAction(tr("Тема") + "\t›", lambda: go("theme")))
         m.addAction(tr("Подключение…"), p.open_setup)
         m.addAction(tr("Каталог приложений для ТВ"), lambda: fling_tools.open_window(tab="catalog"))
         m.addAction(tr("Полный вид" if p.state.conf.get("compact") else "Компактный вид"), p.toggle_compact)
@@ -6257,7 +6289,7 @@ class CornerBar(QWidget):
         if p.state.adb_ok():
             m.addAction(tr("Клавиши Android TV"), p._adb_pad_toggle)
         if R.hotkeys_supported():
-            R.stay(m.addAction(tr("Клавиатура компьютера") + "  ›", lambda: go("keys")))
+            R.stay(m.addAction(tr("Клавиатура компьютера") + "\t›", lambda: go("keys")))
 
         m.addSeparator()
         m.addAction(tr("Выйти из FlingPort"), QApplication.quit)
@@ -7430,8 +7462,10 @@ class KeyButton(QPushButton):
 
 
 class PowerKey(KeyButton):
-    """The power key: red on a faint red disc, apart from its neighbours."""
+    """The power key: red on a faint red disc, apart from its neighbours. With a red or pink
+    accent every key around is reddish too, so there it is the one solid key: white on deep red."""
     RED = QColor(0xE5, 0x48, 0x4D)
+    DEEP = QColor(0xB4, 0x23, 0x18)
 
     def __init__(self, size=32, on=None):
         super().__init__("power", size=size, on=on)
@@ -7441,6 +7475,10 @@ class PowerKey(KeyButton):
             return self.RED, QColor("white"), None
         st, h = T.key_style, self._tint.hov               # hover eased, like its neighbours
         red = lambda a: QColor(self.RED.red(), self.RED.green(), self.RED.blue(), round(255 * a))
+        if T.reddish:
+            if st == "filled":                            # the keys are solid red themselves: an outlined one
+                return _lerp(T.bg, red(0.16), h), self.DEEP if not T.dark else self.RED, self.RED
+            return Theme.mix(self.DEEP, QColor("white"), 0.10 * h), QColor("white"), None
         if st == "filled":
             return Theme.mix(self.RED, Theme.mix(self.RED, QColor("white"), 0.12), h), QColor("white"), None
         if st == "soft":
@@ -7547,7 +7585,7 @@ def ring_sector(shape: str, angle: float, half: float, ok_half: float, gap: floa
 
 class PowerWide(WideKey):
     """The power key with its name, in the power key's red."""
-    RED = PowerKey.RED
+    RED, DEEP = PowerKey.RED, PowerKey.DEEP
     colors = PowerKey.colors
 
 
@@ -8087,7 +8125,9 @@ class VolumeRow(QWidget):
         self._ramp = QTimer(self); self._ramp.setInterval(RAMP_MS)
         self._ramp.timeout.connect(self._ramp_step)
         self.num = label("50%", 11, T.fg_a(0.75), QFont.Weight.DemiBold)
-        self.num.setFont(font(11, QFont.Weight.DemiBold, mono=True))
+        # the interface's own font, like the words around it (it was the code font, bold, alone in
+        # the panel); digits of one width where the font has them, and the label's width is fixed
+        self.num.setFont(tabular(font(11, QFont.Weight.DemiBold)))
         self.num.setFixedWidth(self.num.fontMetrics().horizontalAdvance("100%") + 2)   # no dead space after the slider
         self.num.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
         lay.addWidget(self.ic); lay.addWidget(self.slider, 1); lay.addWidget(self.num)
@@ -9574,13 +9614,13 @@ class LiveWindow(QWidget):
     def _sync_now(self):
         s = self.state
         dev = s.device["name"] if s.device else ""
-        self.h_name.setText("· " + dev if dev else "")
+        self.h_name.setText(dev)                 # right after the switch: nothing before it to part it from
         st = s.status if s.panel == "casting" else {}
         tvm = getattr(s, "tvm", {}) or {}
         title = st.get("title") or tvm.get("title") or ""
         sub = st.get("subtitle") or tvm.get("artist") or app_name(tvm.get("package")) or ""
         now = " — ".join(x for x in (title, sub) if x)
-        self.h_now.setText(("· " + now) if now else "")
+        self.h_now.setText((("· " if dev else "") + now) if now else "")     # a dot only between the two
         self.h_now.setToolTip(now)
         known = tv_volume_known(s) is not None
         self.r_vol.setVisible(known)
@@ -10773,7 +10813,7 @@ class Panel(QWidget):
         ext.setFixedHeight(24)
         ext.setCursor(Qt.CursorShape.PointingHandCursor)
         ext.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        ext.setStyleSheet(f"QToolButton{{border:none;padding:0 6px;color:{Theme.css(T.accent)};background:transparent}}")
+        ext.setStyleSheet(f"QToolButton{{border:none;padding:0 6px;color:{Theme.css(T.accent)};{T.link_css}background:transparent}}")
         Wash(ext, T.acc_a(0.12), 6)
         ext.clicked.connect(lambda: install_extension(self, state))
         eh.addWidget(ext)
@@ -10935,7 +10975,7 @@ class Panel(QWidget):
         self.vol_even.setText("Выровнять")
         self.vol_even.setFont(font(10.5))
         self.vol_even.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.vol_even.setStyleSheet(f"QToolButton{{border:none;padding:0 6px;color:{Theme.css(T.accent)};"
+        self.vol_even.setStyleSheet(f"QToolButton{{border:none;padding:0 6px;color:{Theme.css(T.accent)};{T.link_css}"
                                     "background:transparent}")
         Wash(self.vol_even, T.acc_a(0.12), 6)
         self.vol_even.setToolTip("Приставка на максимум, телевизор тише — громкость в комнате не изменится")
@@ -11033,7 +11073,7 @@ class Panel(QWidget):
         self.switch.setFont(font(12))
         self.switch.setFixedHeight(24)
         self.switch.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.switch.setStyleSheet(f"QToolButton{{border:none;padding:0 3px;color:{Theme.css(T.accent)};"
+        self.switch.setStyleSheet(f"QToolButton{{border:none;padding:0 3px;color:{Theme.css(T.accent)};{T.link_css}"
                                   "background:transparent}QToolButton::menu-indicator{image:none}")
         Wash(self.switch, T.acc_a(0.12), 6)
         # the TV chooser (fling_devices), a popover above this button; it searches at once
@@ -12099,6 +12139,12 @@ class Panel(QWidget):
         self.kb_help_type.setVisible(not compact)       # the text field is in the full view
         self.dev_name.set_tail(" ▾" if compact else "")
         self._foot_l.setContentsMargins(EDGE_TEXT, 5, 6, 6 if compact else 9)
+        # the small footer holds the TV's name and three tools in 282 px: the gaps give way to the
+        # name ("Living r… ▾" beside empty gaps), and with no TV chosen there is nothing for LIVE
+        # to show, so "No TV selected" gets its place and is whole in the longer languages too
+        self._foot_l.setSpacing(4 if compact else 7)
+        self.mini.tools.layout().setSpacing(0 if compact else 2)
+        self.mini.tools.live.setVisible(bool(self.state.device))
         self.vol_keys.layout().setContentsMargins(EDGE_KEY, 8, EDGE_KEY, 0 if compact else 4)
         for row in (self.r_vol, self.r_vol_box):
             row.layout().setContentsMargins(14, 8, 14, 0 if compact else 4)
@@ -12484,6 +12530,12 @@ class Panel(QWidget):
         self.body.setFixedHeight(bh)
         h = min(bh, cap)
         sb = self.scroll.verticalScrollBar().sizeHint().width() if bh > cap else 0
+        # The bar only on a screen the panel is taller than. Left "as needed", it turned up for a
+        # row that had just opened (the text field): the body grows first, the area a moment later,
+        # and the bar shown in between stayed painted over the panel's right edge.
+        want = Qt.ScrollBarPolicy.ScrollBarAsNeeded if sb else Qt.ScrollBarPolicy.ScrollBarAlwaysOff
+        if self.scroll.verticalScrollBarPolicy() != want:
+            self.scroll.setVerticalScrollBarPolicy(want)
         self.scroll.setFixedSize(self.body_w + sb, h)
         return QSize(self.body_w + sb + 2, h + 2)
 
@@ -13322,7 +13374,7 @@ class StepIcon(QWidget):
             else:
                 p.drawEllipse(ring)
                 p.setPen(QPen(T.bg, 2)); p.setBrush(col); p.drawEllipse(dot)
-                MO.paint_dots(p, dot.center(), 3.6, 1.3, QColor("white"), self._spin.lit())
+                MO.paint_dots(p, dot.center(), 3.6, 1.3, T.on_accent, self._spin.lit())
         elif st in ("ok", "need", "fail"):
             if st == "ok" and k < 1.0:                    # done: a green flash spreads from the disc
                 ring = QColor(col); ring.setAlphaF(0.45 * (1.0 - k))
@@ -13462,7 +13514,7 @@ def _primary_css() -> str:
 def _link_css(first=False) -> str:
     """`first`: nothing before it in the row, so its word starts where the lines above do."""
     pad = "0 4px 0 0" if first else "0 4px"
-    return (f"QPushButton{{border:none;background:transparent;padding:{pad};color:{Theme.css(T.accent)}}}"
+    return (f"QPushButton{{border:none;background:transparent;padding:{pad};color:{Theme.css(T.accent)};{T.link_css}}}"
             f"QPushButton:hover{{text-decoration:underline}}")
 
 
@@ -14441,7 +14493,9 @@ class HelpShot(QWidget):
         placed = []
         for n, r in self._marks:
             rr = QRectF(self._left + (r.x() - c.x()) * k, (r.y() - c.y()) * k, r.width() * k, r.height() * k)
-            rr = rr.adjusted(1, 1, -1, -1).intersected(box.adjusted(1, 1, -1, -1))
+            # a little air at the sides, so that the frame stands round the part and not on its
+            # first thing (the footer's status dot was cut by it); never outside the picture
+            rr = rr.adjusted(-3, 1, 3, -1).intersected(box.adjusted(1, 1, -1, -1))
             y = min(max(rr.center().y(), HELP_BADGE / 2 + 1), self.height() - HELP_BADGE / 2 - 1)
             placed.append((n, rr, y, self._at_right(r)))
         for n, rr, y, right in placed:
@@ -14454,7 +14508,10 @@ class HelpShot(QWidget):
             blocked = any(o is not rr and oright == right and abs(oy - y) < HELP_BADGE + 2
                           and (orr.left() >= rr.right() if right else orr.right() <= rr.left())
                           for _, orr, oy, oright in ((m[0], m[1], m[2], m[3]) for m in placed) for o in (orr,))
-            if blocked:
+            # …and so does a part that stands away from the picture's edge: something else of the
+            # window is between them, and the line ran through it ("Menu" beside the second window's key)
+            far = (box.right() - rr.right() if right else rr.left() - box.left()) > HELP_BADGE
+            if blocked or far:
                 q = QPointF(rr.left() if right else rr.right(), max(rr.top(), HELP_BADGE / 2 + 1))
                 help_badge(p, q, n)
                 continue
@@ -14970,8 +15027,8 @@ class Tray(QObject):
         if not P.IS_WIN and SV.is_sv(s.device):
             m.addAction("Повтор экрана", s.sv.mirror)
         m.addAction("Инструменты…", lambda: fling_tools.open_window(tab="tools"))
-        m.addAction("Настройки…", lambda: open_settings(self.panel))
-        m.addAction("Как пользоваться…", lambda: open_help(self.panel))
+        m.addAction("Настройки", lambda: open_settings(self.panel))          # no "…": as in the panel's menu
+        m.addAction("Как пользоваться", lambda: open_help(self.panel))
         m.addAction("Отчёт для разработчика…", lambda: make_report(self.state))
         m.addSeparator()
         m.addAction("Выйти из FlingPort", QApplication.quit)

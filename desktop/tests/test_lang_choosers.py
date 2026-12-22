@@ -117,20 +117,42 @@ class FirstRun(unittest.TestCase):
     def test_the_list_is_the_languages_and_nothing_else(self):
         w = self._open(None, "kk")
         c = w.langs
-        self.assertEqual([c.itemData(i) for i in range(c.count())], [code for code, _, _ in L.ordered("kk")])
-        self.assertEqual([c.itemText(i) for i in range(c.count())], [n for _, n, _ in L.ordered("kk")])        # no "As the system" here
+        # "As the system" first, then this computer's language, English, Russian, the rest: as in Settings
+        self.assertEqual([c.itemData(i) for i in range(c.count())], ["auto"] + [code for code, _, _ in L.ordered("kk")])
+        self.assertEqual([c.itemText(i) for i in range(c.count())][1:], [n for _, n, _ in L.ordered("kk")])
+        self.assertEqual([c.itemData(i) for i in range(4)], ["auto", "kk", "en", "ru"])
+        self.assertEqual(len({c.itemData(i) for i in range(c.count())}), c.count())      # no language twice
+        self.assertEqual(c.itemText(0), PK.translate_en("kk", "Match system"))           # in the window's language
         self.assertLess(c.maxVisibleItems(), c.count())                          # it scrolls, not a screen-high list
 
     def test_the_detected_language_is_selected_and_shown(self):
         for code in ("kk", "ru", "de", "hy"):
             w = self._open(None, code)
-            self.assertEqual(w.langs.currentData(), code)
-            self.assertEqual(w.lang, code)
-        self.assertEqual(self._open("auto", "ka").langs.currentData(), "ka")
-        self.assertEqual(self._open("gone", "ka").langs.currentData(), "ka")      # a code we no longer have
+            self.assertEqual(w.langs.currentData(), "auto")                       # nothing chosen: "as the system" is on
+            self.assertEqual(w.lang, code)                                        # …and the window speaks the system's
+            self.assertEqual(w.title.text(), w._s("title"))
+        self.assertEqual(self._open("auto", "ka").langs.currentData(), "auto")
+        self.assertEqual(self._open("gone", "ka").langs.currentData(), "auto")    # a code we no longer have
         w = self._open(None, "en")                                                # the system's is not ours
-        self.assertEqual(w.langs.currentText(), "English")
+        self.assertEqual(w.langs.currentText(), "Match system")
         self.assertEqual(w.title.text(), W.UI["title"][1])
+        self.assertEqual(self._open(None, "ru").langs.currentText(), "Как в системе")
+
+    def test_as_the_system_applies_at_once(self):
+        w = self._open("de", "kk")
+        by = {w.langs.itemData(i): i for i in range(w.langs.count())}
+        self.assertEqual(w.langs.currentData(), "de")
+        with system("kk"):
+            w.langs.setCurrentIndex(by["auto"])                                   # as a click in the list does
+        self.assertEqual((w.lang, w.pref), ("kk", "auto"))
+        self.assertEqual(w.langs.currentData(), "auto")                           # the row stays where it was put
+        self.assertEqual(w.title.text(), PK.WELCOME["kk"]["title"])
+        self.assertEqual(w.langs.itemText(0), PK.translate_en("kk", "Match system"))
+        w._finish(skipped=False)
+        self.assertEqual(W.after_welcome({}, w.result, "0.13.6")["lang"], "auto")
+        w = self._open(None, "kk")                                                # the system's own, picked by hand
+        w.langs.setCurrentIndex(by["kk"])
+        self.assertEqual((w.lang, w.pref, w.langs.currentData()), ("kk", "kk", "kk"))
 
     def test_nothing_changed_stays_as_the_system(self):
         for saved in (None, "auto", "gone", 7):

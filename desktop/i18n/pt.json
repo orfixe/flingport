@@ -374,6 +374,8 @@
     "YouTube on the TV isn't answering": "O YouTube na TV não está respondendo",
     "YouTube · Living room": "YouTube · Sala",
     "” is not responding": "” não está respondendo",
+    "“{name}” is reachable": "“{name}” está acessível",
+    "“{name}” is not responding": "“{name}” não está respondendo",
     "” is reachable": "” está acessível",
     "⏳  Contacting the TV…": "⏳  Contactando a TV…",
     " Mic": " Microfone",
@@ -1842,7 +1844,16 @@
     "Sea": "Mar",
     "Sunset": "Pôr do sol",
     "Forest": "Floresta",
-    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Tema, cor e ícone em um clique. Depois, cada um pode ser alterado separadamente."
+    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Tema, cor e ícone em um clique. Depois, cada um pode ser alterado separadamente.",
+    "Midnight": "Meia-noite",
+    "Black": "Preto",
+    "Fjord": "Fiorde",
+    "Mocha": "Moca",
+    "Frost": "Geada",
+    "Latte": "Latte",
+    "Sage": "Sálvia",
+    "Pure black background for OLED screens": "Fundo preto puro para telas OLED",
+    "only your own devices reach the TV, and only the ports FlingPort uses": "só os seus dispositivos chegam à TV, e só pelas portas que o FlingPort usa"
   },
   "welcome": {
     "title": "Bem-vindo ao FlingPort",

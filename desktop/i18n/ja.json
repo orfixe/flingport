@@ -445,6 +445,8 @@
     " · not reachable": " · 到達不可",
     "” is reachable": "」に到達可能",
     "” is not responding": "」が応答していません",
+    "“{name}” is reachable": "「{name}」に到達可能",
+    "“{name}” is not responding": "「{name}」が応答していません",
     "FlingPort started at login.": "FlingPortがログイン時に起動しました。",
     "You have the latest version.": "最新バージョンです。",
     "Version available: ": "利用可能なバージョン：",
@@ -1889,7 +1891,16 @@
     "Sea": "海",
     "Sunset": "夕焼け",
     "Forest": "森",
-    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "テーマ、色、アイコンをワンクリックで。あとからそれぞれ個別に変更できます。"
+    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "テーマ、色、アイコンをワンクリックで。あとからそれぞれ個別に変更できます。",
+    "Midnight": "ミッドナイト",
+    "Black": "ブラック",
+    "Fjord": "フィヨルド",
+    "Mocha": "モカ",
+    "Frost": "フロスト",
+    "Latte": "ラテ",
+    "Sage": "セージ",
+    "Pure black background for OLED screens": "OLED 画面向けの完全な黒背景",
+    "only your own devices reach the TV, and only the ports FlingPort uses": "自分のデバイスだけが、FlingPort の使うポートでのみテレビに届きます"
   },
   "welcome": {
     "title": "FlingPortへようこそ",

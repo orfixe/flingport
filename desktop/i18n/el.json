@@ -265,6 +265,8 @@
     " · not reachable": " · μη προσβάσιμη",
     "” is reachable": "» είναι προσβάσιμη",
     "” is not responding": "» δεν ανταποκρίνεται",
+    "“{name}” is reachable": "«{name}» είναι προσβάσιμη",
+    "“{name}” is not responding": "«{name}» δεν ανταποκρίνεται",
     "TV “{name}” is reachable": "Η TV «{name}» είναι προσβάσιμη",
     "TV “{name}” is not responding": "Η TV «{name}» δεν ανταποκρίνεται",
     "FlingPort — {name}": "FlingPort — {name}",
@@ -1889,7 +1891,16 @@
     "Sea": "Θάλασσα",
     "Sunset": "Δύση",
     "Forest": "Δάσος",
-    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Θέμα, χρώμα και εικονίδιο με ένα κλικ. Μετά αλλάζετε το καθένα ξεχωριστά."
+    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "Θέμα, χρώμα και εικονίδιο με ένα κλικ. Μετά αλλάζετε το καθένα ξεχωριστά.",
+    "Midnight": "Μεσάνυχτα",
+    "Black": "Μαύρο",
+    "Fjord": "Φιόρδ",
+    "Mocha": "Μόκα",
+    "Frost": "Πάχνη",
+    "Latte": "Λάτε",
+    "Sage": "Φασκόμηλο",
+    "Pure black background for OLED screens": "Καθαρό μαύρο φόντο για οθόνες OLED",
+    "only your own devices reach the TV, and only the ports FlingPort uses": "μόνο οι δικές σας συσκευές φτάνουν στην TV, και μόνο από τις θύρες που χρησιμοποιεί το FlingPort"
   },
   "welcome": {
     "title": "Καλώς ήρθατε στο FlingPort",

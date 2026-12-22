@@ -82,6 +82,8 @@ PHRASES = [
      "In Tailscale's access rules (ACL), allow the TV ports 5555, 6466 and 6467 to your own devices only. "
      "FlingPort opens nothing to the internet, and the gateway only inside your tailnet."),
     ("Скопировать пример ACL", "Copy an example ACL"),
+    ("до ТВ достают только ваши устройства и только по портам, которые нужны FlingPort",
+     "only your own devices reach the TV, and only the ports FlingPort uses"),
     ("Скопировано", "Copied"),
     ("Понятно", "Got it"),
     ("Безопасность", "Security"),
@@ -435,7 +437,7 @@ def acl_example(login: str = "") -> str:
     return ("{\n"
             '  "tagOwners": {"tag:tv": ["' + who + '"]},\n'
             '  "acls": [\n'
-            "    // only your own devices reach the TV, and only the ports FlingPort uses\n"
+            "    // " + _tr("до ТВ достают только ваши устройства и только по портам, которые нужны FlingPort") + "\n"
             '    {"action": "accept", "src": ["' + who + '"],\n'
             '     "dst": ["tag:tv:5555,6466,6467,8008,8009"]}\n'
             "  ]\n"

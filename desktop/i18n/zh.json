@@ -350,6 +350,8 @@
     "Not checked": "未检查",
     "” is reachable": "” 可达",
     "” is not responding": "” 无响应",
+    "“{name}” is reachable": "“{name}” 可达",
+    "“{name}” is not responding": "“{name}” 无响应",
     "FlingPort started at login.": "FlingPort 已在登录时启动。",
     "To turn it back on: Settings → “Start at login”.": "重新开启：设置 → “开机启动”。",
     "Turn off start at login": "关闭开机启动",
@@ -1887,7 +1889,16 @@
     "Sea": "海洋",
     "Sunset": "日落",
     "Forest": "森林",
-    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "一键设置主题、颜色和图标。之后可分别更改。"
+    "A theme, a colour and an icon in one click. Each can be changed on its own afterwards.": "一键设置主题、颜色和图标。之后可分别更改。",
+    "Midnight": "午夜",
+    "Black": "纯黑",
+    "Fjord": "峡湾",
+    "Mocha": "摩卡",
+    "Frost": "霜白",
+    "Latte": "拿铁",
+    "Sage": "鼠尾草",
+    "Pure black background for OLED screens": "适合 OLED 屏幕的纯黑背景",
+    "only your own devices reach the TV, and only the ports FlingPort uses": "只有你自己的设备能访问电视，且仅限 FlingPort 使用的端口"
   },
   "welcome": {
     "title": "欢迎使用 FlingPort",

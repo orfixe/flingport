@@ -161,7 +161,7 @@ class Pickers(unittest.TestCase):
             w = W.Welcome("en")
             c = w.langs
             by = {c.itemData(i): i for i in range(c.count())}
-            self.assertEqual(list(by), [code for code, _, _ in L.ordered()])
+            self.assertEqual(list(by), ["auto"] + [code for code, _, _ in L.ordered()])
             self.assertEqual(c.itemText(by["de"]), "Deutsch")
             self.assertEqual(c.itemData(by["de"], W.MARK_ROLE), "partial")
             self.assertFalse(c.itemData(by["en"], W.MARK_ROLE))

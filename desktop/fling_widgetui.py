@@ -14,14 +14,15 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
 from concurrent.futures import ThreadPoolExecutor
 
-from PyQt6.QtCore import QObject, Qt, QTimer, QUrl
+from PyQt6.QtCore import QObject, Qt, QTimer, QUrl, pyqtSignal
 from PyQt6.QtGui import QDesktopServices, QFont
-from PyQt6.QtWidgets import (QCheckBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QMenu, QMessageBox,
+from PyQt6.QtWidgets import (QCheckBox, QDialog, QFileDialog, QFrame, QHBoxLayout, QLineEdit, QMenu, QMessageBox,
                              QPlainTextEdit, QSpinBox, QVBoxLayout, QWidget)
 
 import fling_platform as P
@@ -130,6 +131,14 @@ PHRASES = [
     ("Настройки мини-приложения больше 64 КБ.", "The mini app's settings are over 64 KB."),
     ("Ошибка в JSON: строка ", "JSON error: line "), (", символ ", ", column "), ("Ошибка в JSON.", "JSON error."),
     ("Настройки мини-приложения должны быть объектом: { … }.", "The mini app's settings must be an object: { … }."),
+    ("Укажите сеть и пароль — гости подключатся по QR-коду.", "Enter the network and password, and guests join by QR code."),
+    ("Гости наводят камеру телефона на QR-код и подключаются к Wi-Fi.",
+     "Guests point their phone's camera at the QR code and join the Wi-Fi."),
+    ("Название сети", "Network name"), ("Сеть без пароля", "The network has no password"),
+    ("В пароле Wi-Fi не меньше 8 символов.", "A Wi-Fi password has at least 8 characters."),
+    ("Пароль хранится на этом компьютере в настройках мини-приложения и виден на карточке.",
+     "The password is kept on this computer, in the mini app's settings, and shows on the card."),
+    ("Другие настройки…", "More settings…"),
 ]
 
 
@@ -182,6 +191,105 @@ def offered(library) -> list[str]:
     (under any spelling of its name), each once; mini apps first, then the rest."""
     left = [p for p in W.bundled() if library.get(os.path.basename(p)) is None]
     return sorted(left, key=lambda p: catalog_kind(p) != "miniapp")
+
+
+# ---------------------------------------------------------------- Wi-Fi for guests: what its form reads and writes
+# MMM-WiFiPassword (third-party, unchanged) puts `network` and `password` as they are into the QR
+# code and onto the card. It comes with a demo network; until the person names their own, the card
+# asks for it instead of showing a QR code for a network that is not there.
+
+WIFI = "MMM-WiFiPassword"
+WIFI_DEMO = ("Demo-WiFi", "demo-password")             # catalog.json
+WIFI_UNSET = ("", "REQUIRED")                          # nothing typed, or what the module itself starts with
+_QR_SPECIAL = re.compile(r'([\\;,:"])')                # these carry a backslash inside a Wi-Fi QR code
+
+
+def is_wifi(name: str) -> bool:
+    return W.key_of(name) == W.key_of(WIFI)
+
+
+def wifi_unset(config: dict) -> bool:
+    """No network of the person's own yet: nothing, the module's placeholder, or the untouched demo."""
+    n, p = config.get("network"), config.get("password")
+    return not isinstance(n, str) or n.strip() in WIFI_UNSET or (n, p) == WIFI_DEMO
+
+
+def setup_invite(record: dict) -> tuple[str, str] | None:
+    """(what to say, the button) for a card that can show nothing true before it is set up."""
+    if is_wifi(record["module"]) and wifi_unset(record["config"]):
+        return "Укажите сеть и пароль — гости подключатся по QR-коду.", "Настроить…"
+    return None
+
+
+def _qr(s: str) -> str:
+    return _QR_SPECIAL.sub(r"\\\1", s)
+
+
+def _unqr(s: str) -> str:
+    return re.sub(r'\\([\\;,:"])', r"\1", s)
+
+
+def _showable(s: str) -> bool:
+    """The card can print it as typed: nothing escaped for the QR code, nothing HTML would eat."""
+    return _qr(s) == s and not any(c in s for c in "<>&")
+
+
+def wifi_values(config: dict) -> tuple[str, str, bool]:
+    """(network, password, no password) for the form, as the person typed them."""
+    if wifi_unset(config):
+        return "", "", False
+    p = config.get("password")
+    p = _unqr(p) if isinstance(p, str) and p != "REQUIRED" else ""
+    return _unqr(config["network"]), p, str(config.get("authType", "")).upper() == "NONE" or not p
+
+
+def wifi_config(old: dict, network: str, password: str, no_password: bool) -> dict:
+    """`old` with the form's answers. Every other setting stays. A name or password the card can't
+    print as typed is left off the card; the QR code holds it either way."""
+    password = "" if no_password else password
+    c = dict(old)
+    was = {"network": old.get("network"), "password": old.get("password")}
+    c["network"], c["password"] = _qr(network), _qr(password)
+    c["authType"] = "NONE" if no_password else old["authType"] if old.get("authType") in ("WPA", "WEP") else "WPA"
+    for key, text, flag in (("network", network, "showNetwork"), ("password", password, "showPassword")):
+        if not text or not _showable(text):
+            c[flag] = False
+        elif not (isinstance(was[key], str) and was[key] and _showable(_unqr(was[key]))):
+            c.pop(flag, None)                           # it was off only because the old text could not be shown
+    return c
+
+
+def ssid_from_netsh(text: str) -> str:
+    """The connected network's name in what `netsh wlan show interfaces` prints ("" when there is none)."""
+    m = re.search(r"^[ \t]*SSID[ \t]*:[ \t]?(.*)$", text or "", re.M)
+    name = m.group(1).strip() if m else ""
+    return "" if "\ufffd" in name or "?" in name or len(name.encode("utf-8")) > 32 else name
+
+
+def console_text(out: bytes, oem: str = "oem") -> str:
+    """What a Windows console program printed into a pipe. netsh of a newer Windows 11 writes UTF-8
+    there, an older one the console's own code page: read as that page, a UTF-8 name in Cyrillic
+    came out as "╨Ф╨╛╨╝" and was offered as the network's name. Text of the old page with
+    anything but Latin in it is not valid UTF-8, so UTF-8 is tried first."""
+    try:
+        return out.decode("utf-8")
+    except UnicodeDecodeError:
+        return out.decode(oem, "replace")
+
+
+def current_ssid() -> str:
+    """The name of the Wi-Fi this computer is on, to save typing; "" when it can't be told. Only the
+    name: no saved password is read, here or anywhere, and nothing needs administrator rights."""
+    try:
+        if P.IS_WIN:
+            out = P.run(["netsh", "wlan", "show", "interfaces"], capture_output=True, timeout=3).stdout
+            return ssid_from_netsh(console_text(out))
+        if shutil.which("iwgetid"):
+            out = P.run(["iwgetid", "-r"], capture_output=True, timeout=3).stdout
+            return ssid_from_netsh("SSID: " + out.decode("utf-8", "replace").strip())
+    except (OSError, subprocess.SubprocessError, LookupError):
+        pass
+    return ""
 
 
 # The bridge of mm-runtime: __flingportCall(method, json) -> Promise<json>. A module may overwrite or
@@ -569,11 +677,12 @@ class AppLink:
         known = s.has_media and not s.cast_stuck
         vol = F.tv_volume_known(s)
         return {"tv": {"name": F.TA.clean_name(s.device["name"]) if s.device else None,
-                       "online": s.tv_status(s.device) is True},
+                       "online": tv_online(s)},
                 "app": F.app_name(s.tv_app) or st.get("app"), "title": st.get("title") if known else None,
                 "playing": bool(s.is_playing),
                 "volume": 100 * vol["level"] / vol["max"] if vol
-                else s.volume if s.device and not F.volume_asked(s) else None,
+                # a TV driven directly tells no level: s.volume is then the 50 FlingPort starts with, not the TV's
+                else s.volume if s.device and not F.volume_asked(s) and not F.SV.is_sv(s.device) else None,
                 **self.look()}
 
     def key(self, name):
@@ -634,6 +743,20 @@ def card_bg() -> str:
     return "#1d1c20" if F.T.dark else F.T.surface1.name()
 
 
+def tv_online(s) -> bool:
+    """`state.tv.online` for the mini apps. The dot's own check comes every 25 s with the panel
+    closed; a Samsung's, an LG's or a Panasonic's link that is up says "on" before it (the link
+    is a lasting one, and each change of it is a `changed`, so the cards hear at once). Not for
+    a Samsung FlingPort has just turned off: it takes the link from its standby."""
+    d = s.device
+    if not d:
+        return False
+    if s.tv_status(d) is True:
+        return True
+    return bool(F.SV.is_sv(d) and d.get("kind") in ("samsung", "webos", "viera") and s.sv.ready
+                and not s.sv.off_lately(d["ip"]))
+
+
 def s_ready(s) -> bool:
     return bool(s.device and s.remote_ready)
 
@@ -686,6 +809,11 @@ class Card(QFrame):
         if wrong:
             self.problem = "engine"
             self._say(*wrong)
+            return
+        ask = setup_invite(self.record)
+        if ask:                                       # nothing true to show yet: ask, in the card's place
+            self.problem = "setup"
+            self._say(*ask, lambda: self.cards.open_setup(self.record["module"]))
             return
         self.problem = None
         self.say.hide()
@@ -1195,6 +1323,7 @@ class _Dialog(QDialog):
         self.ok = S.button(button, self.accept, primary=True)
         self.ok.setDefault(True)
         F.add_confirm(row, self.ok, S.button("Отмена", self.reject))
+        self.row = row
         v.addLayout(row)
 
     def ticks(self, items, names=None) -> dict:
@@ -1309,6 +1438,97 @@ class SetupDialog(_Dialog):
         self.library.update(self.record["module"], config=c, height=h if h >= W.MIN_H else 0,
                             permissions=[p for p, b in self.perms.items() if b.isChecked()],
                             hosts=[h for h, b in self.hosts.items() if b.isChecked()])
+        super().accept()
+
+
+class WifiDialog(_Dialog):
+    """Wi-Fi for guests: the network's name and password, typed here. FlingPort reads no saved
+    password from the system; only the name of the network this computer is on is offered."""
+    MORE = 2                                          # done(): the person asked for the full settings
+    _ssid = pyqtSignal(str)
+
+    def __init__(self, library: W.Library, record: dict, parent=None, ssid=current_ssid):
+        super().__init__(parent, title_of(record["module"]), "Сохранить")
+        import fling_settings as S
+        self.library, self.record = library, record
+        network, password, open_ = wifi_values(record["config"])
+        self.body.addWidget(S.note("Гости наводят камеру телефона на QR-код и подключаются к Wi-Fi.", 11.5))
+        self.body.addSpacing(4)
+        self.network = self._field("Название сети", network, 32)
+        self.body.addSpacing(4)
+        self.password = self._field("Пароль", password, 64, add=False)
+        self.password.setEchoMode(QLineEdit.EchoMode.Password)
+        self.eye = F.IconBtn(F.LY._icon("eye", F.ICON_PX, F.T.fg_a(0.75)), "Показать", self._peek, focus=True)
+        row = QHBoxLayout(); row.setSpacing(6)
+        row.addWidget(self.password, 1); row.addWidget(self.eye)
+        self.body.addLayout(row)
+        self.error = F.label("В пароле Wi-Fi не меньше 8 символов.", 11.5, F.T.red, wrap=True)
+        self.error.hide()
+        self.body.addWidget(self.error)
+        self.body.addSpacing(2)
+        self.open_ = _check("Сеть без пароля", open_)
+        self.body.addWidget(self.open_)
+        self.body.addSpacing(4)
+        self.body.addWidget(S.note("Пароль хранится на этом компьютере в настройках мини-приложения и виден на карточке."))
+        self.body.addStretch(1)
+        self.row.insertWidget(0, S.button("Другие настройки…", lambda: self.done(self.MORE)))
+        for w in (self.network, self.password):
+            w.textChanged.connect(self._valid)
+        self.open_.toggled.connect(self._valid)
+        self._valid()
+        (self.password if network else self.network).setFocus()
+        self._ssid.connect(self._offer)
+        if not network and ssid is not None:          # off this thread: netsh may take its time
+            _WORKERS.submit(lambda: self._tell(ssid()))
+
+    def _field(self, title, text, most, add=True) -> QLineEdit:
+        lab = F.label(title, 12, F.T.fg, QFont.Weight.DemiBold)
+        e = QLineEdit(); e.setFont(F.font(12)); e.setFixedHeight(30); e.setMaxLength(most)
+        e.setStyleSheet(F.field_css() + f"QLineEdit:disabled{{color:{F.Theme.css(F.T.fg_a(0.35))}}}")
+        e.setAccessibleName(F.tr(title))
+        e.setText(text)
+        lab.setBuddy(e)
+        self.body.addWidget(lab)
+        if add:
+            self.body.addWidget(e)
+        return e
+
+    def _tell(self, name):
+        try:
+            self._ssid.emit(name or "")
+        except RuntimeError:                          # the window closed before the answer came
+            pass
+
+    def _offer(self, name):
+        if name and not self.network.text():
+            self.network.setText(name)
+            self.network.selectAll()                  # one key replaces it if it is not the guests' network
+
+    def _peek(self):
+        hidden = self.password.echoMode() == QLineEdit.EchoMode.Password
+        self.password.setEchoMode(QLineEdit.EchoMode.Normal if hidden else QLineEdit.EchoMode.Password)
+        self.eye.set_icon(F.LY._icon("eye_off" if hidden else "eye", F.ICON_PX, F.T.fg_a(0.75)))
+        self.eye.setToolTip(F.tr("Скрыть" if hidden else "Показать"))
+
+    def values(self) -> tuple[str, str, bool]:
+        return self.network.text().strip(), self.password.text(), self.open_.isChecked()
+
+    def _valid(self) -> bool:
+        network, password, open_ = self.values()
+        self.password.setEnabled(not open_)
+        self.eye.setEnabled(not open_)
+        wep = self.record["config"].get("authType") == "WEP"
+        # a WPA passphrase is 8 to 63 bytes, not letters: «пароль» is twelve
+        short = not open_ and len(password.encode("utf-8", "replace")) < (1 if wep else 8)
+        self.error.setVisible(short and bool(password))
+        ok = bool(network) and not short
+        self.ok.setEnabled(ok)
+        return ok
+
+    def accept(self):
+        if not self._valid():
+            return
+        self.library.update(self.record["module"], config=wifi_config(self.record["config"], *self.values()))
         super().accept()
 
 
@@ -1431,6 +1651,9 @@ class WidgetsPage(QWidget):
             QTimer.singleShot(0, self._pick_zip)
 
     def setup(self, name: str):
+        r = self.library.get(name)
+        if r and is_wifi(name) and WifiDialog(self.library, r, self.window()).exec() != WifiDialog.MORE:
+            return
         r = self.library.get(name)
         if r:
             SetupDialog(self.library, r, self.window()).exec()

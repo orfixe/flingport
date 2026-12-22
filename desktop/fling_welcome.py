@@ -178,7 +178,7 @@ class Art(QWidget):
         p.drawLine(QPointF(tx + tw / 2, ty + th), QPointF(tx + tw / 2, ty + th + 10))
         p.drawLine(QPointF(tx + tw / 2 - 20, ty + th + 10), QPointF(tx + tw / 2 + 20, ty + th + 10))
         tv = QRectF(tx + 7, ty + 7, tw - 14, th - 14)
-        white = QColor("white")
+        white = QColor(F.T.on_accent)               # the play mark on the accent: dark on a near-white one
         white.setAlphaF(self.enter)
         k = (self.t % 2.6) / 2.6
         start, end = lap.center(), tv.center()
@@ -326,8 +326,17 @@ class Welcome(QWidget):
         v.addLayout(nav)
         self._fill()
 
+    def _auto_word(self) -> str:
+        """"As the system" in the language the window speaks now."""
+        ru = fling_langs.choices(include_auto=True)[0][1]
+        if self.lang == "ru":
+            return ru
+        en = dict(F.EN_PHRASES).get(ru, "Match system")
+        return en if self.lang == "en" else (fling_i18n_packs.translate_en(self.lang, en) or en)
+
     def _lang_combo(self) -> QComboBox:
-        """All fling_langs.LANGS by native name, with flags when F.flag_icon exists."""
+        """"As the system" first, then all fling_langs.LANGS by native name — the same list in the
+        same order as Settings → General (fling_langs.choices); flags when F.flag_icon exists."""
         T = F.T
         css = _css
         c = QComboBox()
@@ -346,16 +355,20 @@ class Welcome(QWidget):
             f"selection-background-color:{css(T.acc_a(0.3))};selection-color:{css(T.fg)};"
             f"outline:none;padding:2px}}")
         flag = getattr(F, "flag_icon", None)
-        for code, native, _ in fling_langs.ordered():
+        for code, native in fling_langs.choices(include_auto=True):
+            if code == "auto":
+                native = self._auto_word()
             if flag is not None:
                 c.addItem(flag(code, fling_flags.ICON_W, fling_flags.ICON_H), native, code)
             else:
                 c.addItem(native, code)
+        c.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)   # "as the system" is long in some languages
         c.setIconSize(QSize(fling_flags.ICON_W, fling_flags.ICON_H))
         c.view().setItemDelegate(_LangRows(c))     # the view's: the box would delete its own
         c.view().setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         self._mark_langs(c)
-        idx = next((i for i in range(c.count()) if c.itemData(i) == self.lang), 0)
+        # nothing chosen by hand yet: "as the system" is the row that is on, as it will be saved
+        idx = next((i for i in range(c.count()) if c.itemData(i) == self._row()), 0)
         c.blockSignals(True)
         c.setCurrentIndex(idx)
         c.blockSignals(False)
@@ -376,11 +389,16 @@ class Welcome(QWidget):
                        + (_LangRows.GAP + fm_mark.horizontalAdvance(mark) if mark else 0) + _LangRows.PAD)
         c.view().setMinimumWidth(max(wide + 16, c.minimumWidth()))
 
+    def _row(self) -> str:
+        """The list's row that is on: "auto" until a language is chosen by hand."""
+        return "auto" if self.pref == "auto" else self.lang
+
     def _on_lang_combo(self, i: int):
         code = self.langs.itemData(i)
         if isinstance(code, str) and code:
             self.pref = code if fling_langs.known(code) else "auto"      # chosen by hand: this very language
-            self._pick_lang(code)
+            # "as the system": the window speaks the system's language at once, like any other row
+            self._pick_lang(fling_langs.system_code() if self.pref == "auto" else code)
 
     def _s(self, key) -> str:
         if self.lang == "ru":
@@ -397,6 +415,8 @@ class Welcome(QWidget):
         self.title.setText(self._s("title"))
         self.body.setText(self._s("body"))
         self.lang_label.setText(self._s("lang"))
+        if self.langs.itemData(0) == "auto":
+            self.langs.setItemText(0, self._auto_word())
         self.skip.setText(self._s("skip"))
         self.start.setText(self._s("start"))
 
@@ -407,7 +427,7 @@ class Welcome(QWidget):
             code = fling_langs.resolve(code)
         self.lang = code
         if hasattr(self, "langs"):
-            idx = next((i for i in range(self.langs.count()) if self.langs.itemData(i) == code), -1)
+            idx = next((i for i in range(self.langs.count()) if self.langs.itemData(i) == self._row()), -1)
             if idx >= 0 and self.langs.currentIndex() != idx:
                 self.langs.blockSignals(True)
                 self.langs.setCurrentIndex(idx)
