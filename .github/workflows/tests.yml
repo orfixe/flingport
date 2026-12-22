@@ -69,6 +69,8 @@ jobs:
           setup; setup
           if grep -q "can install them later" out.txt; then echo "adb or scrcpy is missing"; exit 1; fi
           test -x "$HOME/.local/bin/fling"
+          test -f "$HOME/.local/share/fling/extension/chrome/manifest.json"   # "Install the extension…" has its folder
+          ls "$HOME/.local/share/fling/extension"/fling-firefox-*.zip
           cd "$HOME/.local/share/fling"
           QT_QPA_PLATFORM=offscreen venv/bin/python -c 'import catt, lz4.block, fling_app; print(fling_app.VERSION)'
 

@@ -24,6 +24,14 @@ cp -r "$REPO/desktop/mm"      "$P/desktop/"                 # the widgets' page 
 cp "$REPO/android/assets/tv-icons.dex" "$P/desktop/"        # names and icons of the TV's apps (the tiles)
 cp "$REPO/android/assets/tv-agent.apk" "$P/desktop/"        # Fling Agent (app.fling.tv) for the TV
 cp "$REPO/android/res/raw/tv_adb_howto.webp" "$P/desktop/"  # the TV's menus, shown when no TV was found
+# the browser extension, as in the Windows setup and the Mac app: the Chrome-family folder for
+# "Load unpacked" and this version's Firefox zip ("Install the extension…" opens the folder)
+"$PY" "$REPO/extension/build.py" chrome firefox >/dev/null
+mkdir -p "$P/extension"
+cp -r "$REPO/extension/dist/chrome" "$P/extension/"
+cp "$REPO/extension/dist/fling-firefox-$VER.zip" "$P/extension/"
+find "$P/extension" -type d -exec chmod 755 {} +
+find "$P/extension" -type f -exec chmod 644 {} +
 cp "$REPO"/linux/{install.sh,fling,fling-tui,bt_remote.py,requirements.txt} "$P/linux/"
 cp "$REPO/docs/screenshots/logo.png" "$P/linux/fling.png"
 cp "$REPO"/{LICENSE,NOTICE,CREDITS.md,THIRD-PARTY-NOTICES.md} "$P/"

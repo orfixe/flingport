@@ -110,7 +110,7 @@ Spotify…)? Откройте **«Подключение…» → «Найти �
 Файлы расширения:
 - после установщика — `%LOCALAPPDATA%\Programs\Fling\extension`;
 - при установке из исходников — `%LOCALAPPDATA%\Fling\extension`;
-- или отдельные архивы `flingport-chrome-…zip` / `flingport-firefox-…zip` на странице Releases.
+- в папке лежат `chrome` (для Chrome, Edge и остальных) и zip для Firefox.
 
 ### Chrome, Edge, Яндекс Браузер, Brave, Opera, Vivaldi
 
@@ -132,7 +132,7 @@ Spotify…)? Откройте **«Подключение…» → «Найти �
 (до перезапуска браузера):
 
 1. Откройте `about:debugging#/runtime/this-firefox`.
-2. **«Загрузить временное дополнение…»** → выберите `flingport-firefox-…zip`
+2. **«Загрузить временное дополнение…»** → выберите `fling-firefox-…zip` в этой папке `extension`
    (или, после установки из исходников, файл `manifest.json` в папке `extension\firefox`).
 
 Постоянно — в Firefox Developer Edition / Nightly: в `about:config` поставьте
