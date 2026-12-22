@@ -110,7 +110,7 @@ HELP = {
    "• ТВ не находится — компьютер и ТВ в одной сети? Иначе «Выбрать ТВ» → «+».\n"
    "• Пульт не слушается — «Связать» ещё раз; код на экране ТВ.\n"
    "• Нет LIVE, снимков, «что играет» — не включена отладка (шаг 3) или ТВ её не разрешил.\n"
-   "• YouTube в LIVE: официальное приложение даёт чёрный экран (DRM). Свяжите YouTube по коду — FlingPort покажет тот же ролик в окне. По умолчанию звук на ТВ; «Из компьютера» — звук тоже здесь. Netflix и др. по-прежнему только пульт.\n"
+   "• YouTube, Netflix и др. в LIVE: видео чёрное (DRM) — так задумано; меню видно, пульт работает. Тот же ролик YouTube в окне LIVE показывает только FlingPort для Windows.\n"
    "• «Отчёт для разработчика…» в меню значка собирает всё нужное в один файл.\n"
    "• Журнал: `~/.cache/fling/app.log`."
   ]
@@ -212,7 +212,7 @@ HELP = {
    "• TV not found — are the computer and the TV on the same network? Otherwise “Select TV” → “+”.\n"
    "• The remote doesn't respond — “Pair” again; the code is on the TV's screen.\n"
    "• No LIVE, screenshots or “now playing” — debugging is off (step 3) or the TV didn't allow it.\n"
-   "• YouTube in LIVE: the official app goes black (DRM). Link YouTube by code — FlingPort shows the same video in the window. Sound stays on the TV by default; “This computer” plays it here too. Netflix etc. stay remote-only.\n"
+   "• YouTube, Netflix etc. in LIVE: the video is black (DRM), as intended; menus show and the remote works. Only FlingPort for Windows shows the same YouTube video in the LIVE window.\n"
    "• “Report for the developer…” in the icon menu puts everything needed in one file.\n"
    "• Log: `~/.cache/fling/app.log`."
   ]
