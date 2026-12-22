@@ -12,19 +12,16 @@ import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** The text side of three more TV systems' network remotes, with no Android in it — so
+/** The text side of TV systems' network remotes, with no Android in it — so
  *  android/test/NetTvCheck.java checks it on a plain JVM (there are no such TVs to try it on).
  *
  *  Roku (TCL, Hisense, Sharp, Philips… "Roku TV", and Roku boxes): the External Control
  *  Protocol, plain HTTP on port 8060.
- *    POST /keypress/Home · POST /keypress/Lit_%D0%B6 (a character) · GET /query/apps ·
- *    POST /launch/12 · GET /query/device-info · GET /query/icon/12
  *  Philips TVs without Android TV: JointSpace, JSON over HTTP on port 1925.
- *    GET /system → {"api_version":{"Major":5}, "name":…, "model":…}; then under /5/:
- *    POST input/key {"key":"VolumeUp"} · GET / POST audio/volume {"muted":false,"current":18,"min":0,"max":60}
  *  Panasonic Viera: UPnP SOAP on port 55000.
- *    POST /nrc/control_0  X_SendKey <X_KeyEvent>NRC_VOLUP-ONOFF</X_KeyEvent>
- *    POST /dmr/control_0  RenderingControl GetVolume / SetVolume, AVTransport SetAVTransportURI / Play */
+ *  Vizio SmartCast: HTTPS REST on :7345 (legacy :9000); PIN → AUTH token.
+ *  Sony Bravia: JSON-RPC + IRCC on :80 (PSK); skipped when Android TV :6466 answers.
+ *  Hisense VIDAA (non-Google): MQTT topics/payloads for :36669; user-supplied certs only. */
 final class NetTvProto {
     private NetTvProto() {}
 
@@ -334,4 +331,234 @@ final class NetTvProto {
         if (model.isEmpty()) model = xml(xml, "modelName");
         return new String[]{name.isEmpty() ? "Panasonic Viera" : name, model};
     }
+
+    // ------------------------------------------------------------ Vizio SmartCast
+
+    static final int[] VIZIO_PORTS = {7345, 9000};
+    static final String VIZIO_DEVICE = "flingport", VIZIO_NAME = "FlingPort";
+
+    /** Android key → {codeset, code}; null when unknown. */
+    static int[] vizioKey(int code) {
+        switch (code) {
+            case 19: return new int[]{3, 8};
+            case 20: return new int[]{3, 0};
+            case 21: return new int[]{3, 1};
+            case 22: return new int[]{3, 7};
+            case 23: case 66: return new int[]{3, 2};
+            case 4: return new int[]{4, 0};
+            case 3: return new int[]{4, 15};
+            case 82: case 176: return new int[]{4, 8};
+            case 165: return new int[]{4, 6};
+            case 24: return new int[]{5, 1};
+            case 25: return new int[]{5, 0};
+            case 164: return new int[]{5, 4};
+            case 126: case 85: return new int[]{2, 3};
+            case 127: return new int[]{2, 2};
+            case 89: return new int[]{2, 1};
+            case 90: return new int[]{2, 0};
+            case 166: return new int[]{8, 1};
+            case 167: return new int[]{8, 0};
+            case 178: return new int[]{7, 1};
+            case 111: return new int[]{9, 0};
+            case 26: return new int[]{11, 2};
+            case 223: return new int[]{11, 0};
+            case 224: return new int[]{11, 1};
+            default: return null;
+        }
+    }
+
+    static String vizioUrl(String ip, int port, String path) { return "https://" + ip + ":" + port + path; }
+    static String vizioPairStartBody() {
+        return "{\"DEVICE_ID\":\"" + VIZIO_DEVICE + "\",\"DEVICE_NAME\":\"" + VIZIO_NAME + "\"}";
+    }
+    static String vizioPairFinishBody(String pin, int challenge, Object pairToken) {
+        return "{\"DEVICE_ID\":\"" + VIZIO_DEVICE + "\",\"DEVICE_NAME\":\"" + VIZIO_NAME
+                + "\",\"CHALLENGE_TYPE\":" + challenge + ",\"RESPONSE_VALUE\":\"" + esc(pin).replace("\"", "")
+                + "\",\"PAIRING_REQ_TOKEN\":" + pairToken + "}";
+    }
+    static String vizioKeyBody(int codeset, int code) {
+        return "{\"KEYLIST\":[{\"CODESET\":" + codeset + ",\"CODE\":" + code + ",\"ACTION\":\"KEYPRESS\"}]}";
+    }
+
+    private static Object vizioItem(Map<String, Object> m, String... names) {
+        Object items = m.get("ITEMS");
+        if (items instanceof List) {
+            for (Object x : (List<?>) items) {
+                Map<String, Object> it = WebOsProto.Json.obj(x);
+                String cname = WebOsProto.Json.str(it, "CNAME");
+                if (cname.isEmpty()) cname = WebOsProto.Json.str(it, "NAME");
+                for (String n : names) if (cname.equalsIgnoreCase(n)) return it.get("VALUE");
+            }
+        }
+        for (String n : names) if (m.containsKey(n)) return m.get(n);
+        return null;
+    }
+
+    /** {name, model} from deviceinfo JSON; null when it isn't Vizio. */
+    static String[] vizioInfo(String json) {
+        Object o = WebOsProto.Json.parse(json);
+        if (!(o instanceof Map)) return null;
+        Map<String, Object> m = WebOsProto.Json.obj(o);
+        if (!m.containsKey("ITEMS") && !m.containsKey("model_name") && !m.containsKey("NAME") && m.get("STATUS") == null)
+            return null;
+        Object name = vizioItem(m, "name", "friendly_name", "device_name");
+        Object model = vizioItem(m, "model_name", "model", "ModelName");
+        String n = name == null ? "" : String.valueOf(name).trim();
+        String mod = model == null ? "" : String.valueOf(model).trim();
+        return new String[]{n.isEmpty() ? "Vizio TV" : n, mod};
+    }
+
+    static Object[] vizioPairStartParse(String json) {
+        Object o = WebOsProto.Json.parse(json);
+        if (!(o instanceof Map)) return null;
+        Map<String, Object> m = WebOsProto.Json.obj(o);
+        Object chall = vizioItem(m, "challenge_type", "CHALLENGE_TYPE");
+        Object tok = vizioItem(m, "pairing_req_token", "PAIRING_REQ_TOKEN");
+        if (chall == null || tok == null) {
+            chall = m.get("CHALLENGE_TYPE"); tok = m.get("PAIRING_REQ_TOKEN");
+        }
+        if (chall == null || tok == null) return null;
+        return new Object[]{chall, tok};
+    }
+
+    static String vizioPairToken(String json) {
+        Object o = WebOsProto.Json.parse(json);
+        if (!(o instanceof Map)) return null;
+        Map<String, Object> m = WebOsProto.Json.obj(o);
+        Object tok = vizioItem(m, "auth_token", "AUTH_TOKEN");
+        if (tok == null) tok = m.get("AUTH_TOKEN");
+        return tok == null ? null : String.valueOf(tok).trim();
+    }
+
+    // ------------------------------------------------------------ Sony Bravia
+
+    static final int BRAVIA_PORT = 80;
+    static final String BRAVIA_IRCC = "urn:schemas-sony-com:service:IRCC:1";
+
+    static String braviaKey(int code) {
+        switch (code) {
+            case 19: return "AAAAAQAAAAEAAAB0Aw==";
+            case 20: return "AAAAAQAAAAEAAAB1Aw==";
+            case 21: return "AAAAAQAAAAEAAAA0Aw==";
+            case 22: return "AAAAAQAAAAEAAAAzAw==";
+            case 23: case 66: return "AAAAAQAAAAEAAABlAw==";
+            case 4: return "AAAAAQAAAAEAAAAjAw==";
+            case 3: return "AAAAAQAAAAEAAABgAw==";
+            case 24: return "AAAAAQAAAAEAAAAwAw==";
+            case 25: return "AAAAAQAAAAEAAAAxAw==";
+            case 164: return "AAAAAQAAAAEAAAAUAw==";
+            case 26: return "AAAAAQAAAAEAAAAVAw==";
+            case 223: return "AAAAAQAAAAEAAAAvAw==";
+            case 224: return "AAAAAQAAAAEAAAAuAw==";
+            case 126: case 85: return "AAAAAQAAAAEAAAAaAw==";
+            case 127: return "AAAAAQAAAAEAAAAZAw==";
+            case 86: return "AAAAAQAAAAEAAAAYAw==";
+            case 89: return "AAAAAQAAAAEAAAAbAw==";
+            case 90: return "AAAAAQAAAAEAAAAcAw==";
+            case 165: return "AAAAAQAAAAEAAAA6Aw==";
+            case 166: return "AAAAAQAAAAEAAAAQAw==";
+            case 167: return "AAAAAQAAAAEAAAARAw==";
+            case 178: return "AAAAAQAAAAEAAAAlAw==";
+            case 82: case 176: return "AAAAAgAAAJcAAAA2Aw==";
+            default: return null;
+        }
+    }
+
+    static String braviaRpc(String method) {
+        return "{\"method\":\"" + method + "\",\"params\":[],\"id\":1,\"version\":\"1.0\"}";
+    }
+
+    static String[] braviaIrccBody(String code) {
+        String body = "<?xml version=\"1.0\"?><s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" "
+                + "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>"
+                + "<u:X_SendIRCC xmlns:u=\"" + BRAVIA_IRCC + "\"><IRCCCode>" + code + "</IRCCCode></u:X_SendIRCC>"
+                + "</s:Body></s:Envelope>";
+        return new String[]{"\"" + BRAVIA_IRCC + "#X_SendIRCC\"", body};
+    }
+
+    /** {name, model, mac} from getSystemInformation; null when not Bravia. */
+    static String[] braviaSystemInfo(String json) {
+        Object o = WebOsProto.Json.parse(json);
+        if (!(o instanceof Map)) return null;
+        Map<String, Object> m = WebOsProto.Json.obj(o);
+        if (m.containsKey("error")) return null;
+        Object res = m.get("result");
+        Map<String, Object> info = null;
+        if (res instanceof List && !((List<?>) res).isEmpty())
+            info = WebOsProto.Json.obj(((List<?>) res).get(0));
+        else if (res instanceof Map) info = WebOsProto.Json.obj(res);
+        if (info == null || info.isEmpty()) return null;
+        if (info.containsKey("status") && !info.containsKey("model") && !info.containsKey("name"))
+            return new String[]{"Sony Bravia", "Sony", ""};
+        String name = WebOsProto.Json.str(info, "name");
+        if (name.isEmpty()) name = WebOsProto.Json.str(info, "product");
+        String model = WebOsProto.Json.str(info, "model");
+        String mac = WebOsProto.Json.str(info, "macAddr");
+        if (mac.isEmpty()) mac = WebOsProto.Json.str(info, "mac");
+        return new String[]{name.isEmpty() ? "Sony Bravia" : name, model, mac.toLowerCase(Locale.ROOT)};
+    }
+
+    static Boolean braviaPowerStatus(String json) {
+        Object o = WebOsProto.Json.parse(json);
+        if (!(o instanceof Map)) return null;
+        Object res = WebOsProto.Json.obj(o).get("result");
+        if (!(res instanceof List) || ((List<?>) res).isEmpty()) return null;
+        String st = WebOsProto.Json.str(WebOsProto.Json.obj(((List<?>) res).get(0)), "status").toLowerCase(Locale.ROOT);
+        if ("active".equals(st)) return true;
+        if ("standby".equals(st)) return false;
+        return null;
+    }
+
+    // ------------------------------------------------------------ Hisense VIDAA
+
+    static final int VIDAA_PORT = 36669;
+
+    static String vidaaKey(int code) {
+        switch (code) {
+            case 19: return "KEY_UP";
+            case 20: return "KEY_DOWN";
+            case 21: return "KEY_LEFT";
+            case 22: return "KEY_RIGHT";
+            case 23: case 66: return "KEY_OK";
+            case 4: return "KEY_RETURNS";
+            case 3: return "KEY_HOME";
+            case 82: case 176: return "KEY_MENU";
+            case 24: return "KEY_VOLUMEUP";
+            case 25: return "KEY_VOLUMEDOWN";
+            case 164: return "KEY_MUTE";
+            case 26: case 223: case 224: return "KEY_POWER";
+            case 126: case 85: return "KEY_PLAY";
+            case 127: return "KEY_PAUSE";
+            case 86: return "KEY_STOP";
+            case 89: return "KEY_BACKWARD";
+            case 90: return "KEY_FORWARD";
+            case 166: return "KEY_CHANNELUP";
+            case 167: return "KEY_CHANNELDOWN";
+            case 178: return "KEY_INPUT";
+            case 165: return "KEY_INFO";
+            default:
+                String d = digit(code);
+                return d == null ? null : "KEY_" + d;
+        }
+    }
+
+    static String vidaaClientId(String mac) {
+        String m = mac == null ? "" : mac.replaceAll("[^0-9A-Fa-f]", "");
+        if (m.length() < 12) m = (m + "000000000000").substring(0, 12);
+        return m.toUpperCase(Locale.ROOT) + "$his$fling_vidaa";
+    }
+
+    static String vidaaTvTopic(String clientId, String service, String action) {
+        return "/remoteapp/tv/" + service + "/" + clientId + "/actions/" + action;
+    }
+
+    static String vidaaMobileTopic(String clientId, String service, String data) {
+        return "/remoteapp/mobile/" + clientId + "/" + service + "/data/" + data;
+    }
+
+    static String vidaaConnectBody() {
+        return "{\"app_version\":2,\"connect_result\":0,\"device_type\":\"Mobile App\"}";
+    }
+    static String vidaaAuthBody(String pin) { return "{\"authNum\":\"" + esc(pin).replace("\"", "") + "\"}"; }
+    static String vidaaKeyBody(String key) { return "{\"keyCode\":\"" + key + "\"}"; }
 }

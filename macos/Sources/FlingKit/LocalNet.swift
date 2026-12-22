@@ -59,12 +59,64 @@ public enum LocalNet {
         return (list ?? cards()).first { $0.holds(n) }
     }
 
-    /// Connection settings for a TV at `host`: at home never into a tunnel.
+    /// Connection settings for a TV at `host`: at home never into a tunnel, and with a VPN up
+    /// through the Mac's own card on the TV's network (`bindingCard`).
     static func tcp(for host: String, tls: NWProtocolTLS.Options? = nil, bound: Bool = true) -> NWParameters {
         let p = tls.map { NWParameters(tls: $0) } ?? .tcp
+        guard bound else { return p }
+        let list = cards()
         // only for the Mac's real cards: a shared connection's bridge is "other" itself
-        if bound, let c = card(for: host), c.name.hasPrefix("en") { p.prohibitedInterfaceTypes = [.other] }
+        if let c = card(for: host, among: list), c.name.hasPrefix("en") { p.prohibitedInterfaceTypes = [.other] }
+        if let c = bindingCard(for: host, cards: list), let i = interface(named: c.name) { p.requiredInterface = i }
         return p
+    }
+
+    /// The Mac's own card a connection to `host` is to be kept on, nil when it goes the system's
+    /// usual way: an address that is on no network of this Mac's real cards (Tailscale, ZeroTier,
+    /// NetBird, a subnet router, the internet, loopback), and any address while no tunnel is up -
+    /// without a VPN nothing is changed.
+    static func bindingCard(for host: String, cards list: [Card]? = nil, tunnels: [String]? = nil) -> Card? {
+        guard let n = number(host), n >> 24 != 127,
+              let c = (list ?? cards()).first(where: { $0.holds(n) }), c.name.hasPrefix("en") else { return nil }
+        return (tunnels ?? TVReachability.tunnelIPv4()).isEmpty ? nil : c
+    }
+
+    /// `bindingCard` as Network.framework knows it; nil also when the system no longer lists the card.
+    static func bindingInterface(for host: String) -> NWInterface? {
+        bindingCard(for: host).flatMap { interface(named: $0.name) }
+    }
+
+    /// The system's interface of that name (Network.framework gives them out only through a path).
+    static func interface(named name: String) -> NWInterface? {
+        Interfaces.shared.all().first { $0.name == name }
+    }
+
+    /// The interfaces of the current path, kept up to date; the first asking waits for them briefly.
+    private final class Interfaces: @unchecked Sendable {
+        static let shared = Interfaces()
+        private let lock = NSLock()
+        private var list: [NWInterface] = []
+        private let first = DispatchSemaphore(value: 0)
+        private var got = false
+        private let monitor = NWPathMonitor()
+
+        private init() {
+            monitor.pathUpdateHandler = { [weak self] path in
+                guard let self else { return }
+                let was = self.lock.withLock { () -> Bool in
+                    defer { self.got = true }
+                    self.list = path.availableInterfaces
+                    return self.got
+                }
+                if !was { self.first.signal() }
+            }
+            monitor.start(queue: DispatchQueue(label: "flingport.interfaces"))
+        }
+
+        func all() -> [NWInterface] {
+            if !lock.withLock({ got }), first.wait(timeout: .now() + 0.5) == .success { first.signal() }
+            return lock.withLock { list }
+        }
     }
 
     /// Runs `body`; at `timeout` the connection it works with is cancelled and the answer is `late`.
@@ -174,6 +226,43 @@ public enum TVHTTP {
         return (data, http)
     }
 
+    /// HTTPS to a TV that shows its own (self-signed) certificate, such as Vizio SmartCast. The
+    /// certificate is taken without a check only from `host` itself and only while `host` is on
+    /// the network of one of this Mac's own cards; anywhere else the usual check applies and such a
+    /// TV is refused. A home address the VPN has taken is asked through the Mac's own card first.
+    static func data(for req: URLRequest, timeout: TimeInterval, trusting host: String) async throws -> (Data, HTTPURLResponse) {
+        guard req.url?.scheme == "https", req.url?.host == host, LocalNet.card(for: host) != nil else {
+            return try await data(for: req, timeout: timeout)
+        }
+        if TVReachability.tunnelled(host) {
+            do { return try await direct(req, host: host, timeout: timeout, ownCertificate: true) } catch is NotConnected {}
+        }
+        let session = URLSession(configuration: configuration(timeout), delegate: TrustTV(host: host), delegateQueue: nil)
+        defer { session.finishTasksAndInvalidate() }
+        let (data, resp) = try await session.data(for: req)
+        guard let http = resp as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        return (data, http)
+    }
+
+    /// Takes the TV's own certificate for its own address only; no redirects.
+    private final class TrustTV: NSObject, URLSessionTaskDelegate {
+        let host: String
+        init(host: String) { self.host = host }
+        func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
+                        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+            if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
+               challenge.protectionSpace.host == host, let trust = challenge.protectionSpace.serverTrust {
+                completionHandler(.useCredential, URLCredential(trust: trust))
+            } else {
+                completionHandler(.performDefaultHandling, nil)
+            }
+        }
+        func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse,
+                        newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) {
+            completionHandler(nil)
+        }
+    }
+
     private struct NotConnected: Error {}
 
     private final class NoRedirect: NSObject, URLSessionTaskDelegate {
@@ -184,9 +273,17 @@ public enum TVHTTP {
     }
 
     /// One HTTP/1.1 exchange over a connection kept on the Mac's own card.
-    static func direct(_ req: URLRequest, host: String, timeout: TimeInterval) async throws -> (Data, HTTPURLResponse) {
-        guard let url = req.url, let port = NWEndpoint.Port(rawValue: UInt16(exactly: url.port ?? 80) ?? 80) else { throw URLError(.badURL) }
-        let c = NWConnection(host: NWEndpoint.Host(host), port: port, using: LocalNet.tcp(for: host))
+    /// `ownCertificate`: TLS with the TV's self-signed certificate taken as it is (see `data(for:timeout:trusting:)`).
+    static func direct(_ req: URLRequest, host: String, timeout: TimeInterval, ownCertificate: Bool = false) async throws -> (Data, HTTPURLResponse) {
+        let usual: Int = ownCertificate ? 443 : 80
+        guard let url = req.url, let port = NWEndpoint.Port(rawValue: UInt16(exactly: url.port ?? usual) ?? UInt16(usual)) else { throw URLError(.badURL) }
+        var tls: NWProtocolTLS.Options?
+        if ownCertificate {
+            let o = NWProtocolTLS.Options()
+            sec_protocol_options_set_verify_block(o.securityProtocolOptions, { _, _, done in done(true) }, DispatchQueue.global())
+            tls = o
+        }
+        let c = NWConnection(host: NWEndpoint.Host(host), port: port, using: LocalNet.tcp(for: host, tls: tls))
         let raw: Data = try await withTaskCancellationHandler {
             try await withCheckedThrowingContinuation { cont in Exchange(c, request(req, url: url, host: host), cont).start(timeout) }
         } onCancel: { c.cancel() }
@@ -200,7 +297,7 @@ public enum TVHTTP {
         var path = url.path(percentEncoded: true)
         if path.isEmpty { path = "/" }
         if let q = url.query(percentEncoded: true) { path += "?" + q }
-        var head = "\(req.httpMethod ?? "GET") \(path) HTTP/1.1\r\nHost: \(host):\(url.port ?? 80)\r\nConnection: close\r\nAccept: */*\r\n"
+        var head = "\(req.httpMethod ?? "GET") \(path) HTTP/1.1\r\nHost: \(host):\(url.port ?? (url.scheme == "https" ? 443 : 80))\r\nConnection: close\r\nAccept: */*\r\n"
         for (k, v) in req.allHTTPHeaderFields ?? [:] where k.lowercased() != "content-length" { head += "\(k): \(v)\r\n" }
         if req.httpBody != nil || req.httpMethod != "GET" { head += "Content-Length: \(req.httpBody?.count ?? 0)\r\n" }
         return Data((head + "\r\n").utf8) + (req.httpBody ?? Data())

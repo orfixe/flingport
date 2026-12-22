@@ -29,7 +29,42 @@ PKG = "app.fling.tv"
 APK = "tv-agent.apk"
 URI = "content://app.fling.tv.state/health"
 SERVICE = PKG + "/.AgentService"
-VERSION_CODE = 7                    # android/tvagent/AndroidManifest.xml versionCode
+VERSION_CODE = 8                    # android/tvagent/AndroidManifest.xml versionCode
+
+# Packages whose video plane blanks LIVE / screencap (Widevine / secure buffers). SmartTube omitted.
+_SECURE_PKGS = frozenset({
+    "com.google.android.youtube.tv",
+    "com.google.android.youtube.tvunplugged",
+    "com.google.android.youtube.tvmusic",
+    "com.google.android.youtube.tvkids",
+    "com.google.android.apps.youtube.unplugged",
+    "com.netflix.ninja",
+    "com.amazon.amazonvideo.livingroom",
+    "com.disney.disneyplus",
+    "com.hbo.hbonow",
+    "ru.kinopoisk.tv",
+    "ru.more.play",
+    "com.megogo",
+    "tv.okko.androidtv",
+    "com.ivi.client",
+    "ru.tv1",
+    "com.plexapp.android",
+    "com.spotify.tv.android",
+})
+
+
+def capture_secure(pkg: str | None, capture: str | None = None) -> bool:
+    """True when LIVE will show a black video plane for this app (DRM), not a fault."""
+    if capture == "secure":
+        return True
+    if capture == "open":
+        return False
+    p = (pkg or "").strip().lower()
+    if not p:
+        return False
+    if p in _SECURE_PKGS or p.startswith("com.wbd."):
+        return True
+    return False
 _ROW = re.compile(r"Row: \d+ key=(.*?), value=(.*)$")
 
 # code → (Russian text, English text); {d} is the agent's detail ("120 MB", "-81 dBm", "88 °C")
@@ -70,10 +105,24 @@ PHRASES = [
     ("пинг", "ping"),
     ("Пинг до ТВ", "Ping to the TV"),
     ("Как идёт видео", "How the video goes"),
+    ("Пинг — медиана из последних ответов сети (раз в 2 с), не задержка картинки.",
+     "Ping is the median of recent network replies (every 2 s), not the picture delay."),
     ("Отклик замерил Fling Agent: курсор в углу ТВ и время, когда он появился здесь.",
      "Fling Agent measured the response time: a cursor in the TV's corner and the time it took to show here."),
     ("Это только пинг. ТВ добавляет ещё 50–150 мс, точнее покажет Fling Agent. Быстрее всего — 960 px · 60 к/с.",
      "Ping only. The TV adds another 50–150 ms; Fling Agent measures it exactly. 960 px · 60 fps is the quickest."),
+    ("Видео защищено (DRM): картинка в LIVE чёрная — так задумано. Пульт и «что играет» работают. "
+     "Меню ТВ видны; SmartTube обычно зеркалится без чёрного экрана.",
+     "Video is protected (DRM): LIVE shows black by design. The remote and now-playing still work. "
+     "TV menus show; SmartTube usually mirrors without a black screen."),
+    ("YouTube: показываю тот же ролик здесь (звук на ТВ). Связка YouTube даёт точный кадр.",
+     "YouTube: showing the same video here (sound on the TV). Linking YouTube keeps the frame in sync."),
+    ("YouTube: ролик здесь со звуком. На ТВ можно приглушить. «Из ТВ» — звук только с телевизора.",
+     "YouTube: video here with sound. You can mute the TV. “From TV” — sound only from the television."),
+    ("YouTube: картинка здесь, звук на ТВ. «Из компьютера» — звук тоже здесь.",
+     "YouTube: picture here, sound on the TV. “From computer” — sound here too."),
+    ("YouTube на ТВ защищён от записи. Свяжите YouTube по коду — покажем ролик здесь вместо чёрного экрана.",
+     "YouTube on the TV can't be screen-captured. Link YouTube by code — we'll show the video here instead of a black screen."),
 ] + [(ru, en) for ru, en in PROBLEMS.values()]
 FIXABLE = ("net_standby_off", "vendor_suspend", "wifi_sleeps")   # the agent (or FlingPort over ADB) fixes these
 

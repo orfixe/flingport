@@ -98,7 +98,7 @@ PHRASES = [
 
 def _restart_sessions(F, state, adb: bool = False) -> None:
     """The keys changed: every session starts again with the ones there are now."""
-    state.atv.close(timeout=1.5)
+    state.atv.disconnect_session(timeout=1.5)
     state.atv._auth_fail.clear()
     state.tv_volume = None
     state.tv_pairing = "idle"                         # the panel offers "Pair" again

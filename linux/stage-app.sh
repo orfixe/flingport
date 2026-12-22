@@ -23,6 +23,13 @@ PY=; for c in python3 python py; do "$c" -c "" >/dev/null 2>&1 && { PY=$c; break
 [ -n "$PY" ] || { echo "stage-app.sh: no Python found" >&2; exit 1; }
 
 cp "$REPO"/desktop/*.py "$DIR/app/"
+if [[ -f "$REPO/desktop/fling_i18n_packs.py" ]]; then
+    mkdir -p "$DIR/app/i18n"
+    for f in "$REPO"/desktop/i18n/*.json; do
+        [[ "$(basename "$f")" == _* ]] && continue
+        install -m 644 "$f" "$DIR/app/i18n/"
+    done
+fi
 "$PY" "$REPO/tools/strip_comments.py" "$DIR"/app/*.py >/dev/null   # as in the .run: code without the notes
 cp "$REPO/linux/bt_remote.py" "$DIR/app/"
 rm -rf "$DIR/app/mm"

@@ -1,0 +1,33 @@
+/* SPDX-License-Identifier: MIT */
+.MMM-FlingPortInfo .fpi-card {
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--color-text);
+}
+
+.MMM-FlingPortInfo [hidden] { display: none !important }
+
+.fpi-btn {
+  border: 0;
+  margin: 0;
+  width: 100%;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+  color: var(--color-text-bright);
+  background: rgba(127, 127, 127, 0.22);
+}
+
+.fpi-btn:focus-visible { outline: 2px solid var(--color-accent, #4a7dd6) }
+
+.fpi-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.fpi-note {
+  margin-top: 6px;
+  color: var(--color-text-dimmed);
+}

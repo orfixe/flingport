@@ -544,8 +544,11 @@ class KeepAlive(QObject):
         if self.online is False:
             return t + " · " + _tr("нет связи")
         if self.result and self.result.get("ms") is not None:
-            unit = "ms" if getattr(F, "LANG", "ru") == "en" else "мс"
-            return f"{t} · {self.result['ms']:.0f} {unit}"
+            unit = "мс" if getattr(F, "LANG", "ru") == "ru" else "ms"
+            ms = float(self.result["ms"])
+            # Same rule as LIVE: sub-ms ICMP must not print as "0 ms"
+            shown = f"<1 {unit}" if 0 <= ms < 1 else f"{ms:.0f} {unit}"
+            return f"{t} · {shown}"
         return t
 
     def footer_tip(self) -> str:

@@ -49,6 +49,7 @@
         android:theme="@style/FlingTheme"
         android:networkSecurityConfig="@xml/network_security_config"
         android:allowBackup="false"
+        android:supportsRtl="false"
         android:dataExtractionRules="@xml/data_extraction_rules">
 
         <activity

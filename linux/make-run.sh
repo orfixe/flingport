@@ -17,6 +17,14 @@ STAGE="$(mktemp -d)"; trap 'rm -rf "$STAGE"' EXIT
 P="$STAGE/fling-$VER"
 mkdir -p "$P/desktop" "$P/linux"
 cp "$REPO"/desktop/*.py "$P/desktop/"
+if [[ -f "$REPO/desktop/fling_i18n_packs.py" ]]; then
+    mkdir -p "$P/desktop/i18n"
+    for f in "$REPO"/desktop/i18n/*.json; do
+        [[ "$(basename "$f")" == _* ]] && continue
+        install -m 644 "$f" "$P/desktop/i18n/"
+    done
+    sed -i 's/\r$//' "$P"/desktop/i18n/*.json
+fi
 PY=; for c in python3 python py; do "$c" -c "" >/dev/null 2>&1 && { PY=$c; break; }; done   # Windows: python3 is a Store stub
 [ -n "$PY" ] || { echo "make-run.sh: no Python found" >&2; exit 1; }
 "$PY" "$REPO/tools/strip_comments.py" "$P"/desktop/*.py     # people get the code without the notes

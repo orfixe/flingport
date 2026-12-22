@@ -285,10 +285,10 @@ def message(F, state, body: dict) -> str:
     if a not in TITLE:
         return ""
     ru, en = TITLE[a]
-    text = en if F.LANG == "en" else ru
+    text = en if F.LANG != "ru" else ru
     if a in ("volume", "volume_step", "vol_up", "vol_down"):
         v = level(state)[0]
-        word = "Volume" if F.LANG == "en" else "Громкость"
+        word = "Volume" if F.LANG != "ru" else "Громкость"
         return f"{word} {v}" if v is not None else word
     if a == "scene":
         return f"{text}: {str(body.get('name') or '').strip()}"

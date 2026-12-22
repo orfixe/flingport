@@ -203,7 +203,7 @@ class Mini(QWidget):
             h.addWidget(b, 1)
             return b
         self.pick = word("tv", "Выбрать ТВ", lambda: panel._picker_toggle(), True)
-        self.pick.setText(" Select TV" if F.LANG == "en" else " Выбрать ТВ")
+        self.pick.setText(" Select TV" if F.LANG != "ru" else " Выбрать ТВ")
         self.ext = word("apps", "Установить", lambda: F.install_extension(panel, panel.state), True)
         self.ext.setToolTip("Установить расширение…")
         self.send = word("play_on_tv", "Вкладку на ТВ", panel.state.cast_tab, True)

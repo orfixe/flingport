@@ -55,6 +55,9 @@ public extension NetTVKind {
         case .kodi: return [.dpad, .text, .volumeLevel, .volumeKeys, .transport, .seek, .cast, .nowPlaying]
         case .dlna: return [.volumeLevel, .volumeKeys, .transport, .seek, .cast, .nowPlaying]
         case .firetv: return [.dpad, .text, .apps, .volumeKeys, .transport, .seek, .cast, .power]
+        case .vizio: return [.dpad, .volumeKeys, .transport, .seek, .power]
+        case .bravia: return [.dpad, .volumeKeys, .transport, .seek, .power]
+        case .vidaa: return [.dpad, .volumeKeys, .transport, .seek, .power]
         }
     }
 

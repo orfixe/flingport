@@ -64,6 +64,25 @@ enum ShotHarness {
             save(PanelView(state: state, probesPermissions: false).fixedSize(), only, folder)
             exit(0)
         }
+        // FLING_SHOT_WINDOWS=1: the windows besides the panel, each as its own picture, for looking them
+        // over in both themes and every language. Not "TV keys" and not "Remote access": those show
+        // what this Mac really keeps (its TVs' names, its Tailscale account), and these are demo pictures.
+        if ProcessInfo.processInfo.environment["FLING_SHOT_WINDOWS"] != nil {
+            for page in SettingsView.Page.allCases where page != .keys {
+                save(SettingsView.content(page).formStyle(.grouped).frame(width: 560, height: 640),
+                     "settings-\(page.rawValue)-\(suffix)", folder)
+            }
+            save(TVPicker(state: state).frame(width: 300).fixedSize(horizontal: false, vertical: true), "devices-\(suffix)", folder)
+            save(TVHowTo().frame(width: 300).fixedSize(horizontal: false, vertical: true), "devices-howto-\(suffix)", folder)
+            save(OnboardingView(missing: [.safari], onRecheck: {}).fixedSize(), "browser-access-\(suffix)", folder)
+            save(KeyboardHelp(scheme: .arrows, moment: 1).frame(width: 290).padding(8), "help-keys-\(suffix)", folder)
+            for step in ["welcome", "tv", "pair", "tour0", "tour1", "tour2"] {
+                FirstRunCenter.shared.step = step == "welcome" ? .welcome : step == "tv" ? .chooseTV : step == "pair" ? .pair
+                    : .tour(Int(step.dropFirst(4)) ?? 0)
+                save(PanelView(state: state, probesPermissions: false).fixedSize(), "first-\(step)-\(suffix)", folder)
+            }
+            exit(0)
+        }
         // FLING_SHOT_KEYS=1: only the film behind "?" (KeyboardHelp), 20 pictures a second
         if ProcessInfo.processInfo.environment["FLING_SHOT_KEYS"] != nil {
             for i in 0..<Int(KeyboardDemo.length * 20) {

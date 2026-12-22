@@ -29,7 +29,7 @@ import fling_nettv as NT  # noqa: E402
 # own port on 127.0.0.1 is led to the stand-in that plays it. A TV port with no stand-in refuses
 # at once: other programs here may hold 6466 or 3000, and other copies of these tests run at the
 # same time (Windows lets a second server bind a port that is taken, and then either answers).
-TV_PORTS = (1925, 1926, 3000, 3001, 6466, 8060, 55000)
+TV_PORTS = (80, 1925, 1926, 3000, 3001, 6466, 7345, 9000, 8060, 55000, 36669)
 LAN: dict = {}                                         # TV port → the stand-in's port
 _connect = socket.create_connection
 
@@ -43,12 +43,22 @@ def _to_stand_in(address, *a, **k):
     return _connect(address, *a, **k)
 
 
+_HIDDEN = NT.UNFINISHED                                 # the kinds this build does not offer yet
+
+
 def setUpModule():
     socket.create_connection = _to_stand_in
+    NT.UNFINISHED = frozenset()                         # their code is still tested here
 
 
 def tearDownModule():
     socket.create_connection = _connect
+    NT.UNFINISHED = _HIDDEN
+
+
+class Unfinished(unittest.TestCase):
+    def test_this_build_hides_the_three_new_brands(self):
+        self.assertEqual(_HIDDEN, frozenset({"vizio", "bravia", "vidaa"}))
 
 
 def _fresh():
@@ -89,6 +99,13 @@ ROKU_APPS = ('<apps><app id="12" type="appl" version="4">Netflix</app><app id="8
 
 
 class Protocols(unittest.TestCase):
+    def test_close_releases_threads(self):
+        before = set(threading.enumerate())
+        for _ in range(5):
+            for remote in NT.make_remotes({}, lambda: None).values():
+                remote.close()
+        self.assertEqual(set(threading.enumerate()), before)
+
     def test_roku(self):
         i = NT.roku_info(ROKU_INFO)
         self.assertEqual((i["name"], i["model"], i["mac"]), ("Living & Room", "Roku TCL 55S425", "11:22:33:44:55:66"))
@@ -173,6 +190,152 @@ class Protocols(unittest.TestCase):
         self.assertEqual(NT.status_text("roku", "ready"), "Roku")
         self.assertEqual(NT.status_text("webos", "waiting"), "Подтвердите на экране ТВ")
         self.assertEqual(NT.status_text("philips", "error"), "Philips · ТВ не отвечает")
+        self.assertTrue(NT.is_net({"kind": "vizio"}))
+        self.assertTrue(NT.is_net({"kind": "bravia"}))
+        self.assertTrue(NT.is_net({"kind": "vidaa"}))
+        self.assertEqual(NT.status_text("vizio", "ready"), "Vizio · SmartCast")
+        self.assertEqual(NT.status_text("bravia", "ready"), "Sony · Bravia")
+        self.assertEqual(NT.status_text("vidaa", "ready"), "Hisense · VIDAA")
+
+    def test_vizio_helpers(self):
+        info = NT.vizio_info(json.dumps({
+            "ITEMS": [{"CNAME": "name", "VALUE": "Living"}, {"CNAME": "model_name", "VALUE": "V655"}],
+            "STATUS": {"RESULT": "SUCCESS"}}))
+        self.assertEqual((info["name"], info["model"]), ("Living", "Vizio V655"))
+        self.assertIsNone(NT.vizio_info("<html>"))
+        st = NT.vizio_pair_start_parse(json.dumps({
+            "ITEMS": [{"CNAME": "challenge_type", "VALUE": 1},
+                      {"CNAME": "pairing_req_token", "VALUE": 99}]}))
+        self.assertEqual(st, {"challenge_type": 1, "pairing_req_token": 99})
+        self.assertEqual(NT.vizio_pair_token(json.dumps({
+            "ITEMS": [{"CNAME": "auth_token", "VALUE": "tok123"}]})), "tok123")
+        body = json.loads(NT.vizio_key_body(3, 8))
+        self.assertEqual(body["KEYLIST"][0], {"CODESET": 3, "CODE": 8, "ACTION": "KEYPRESS"})
+        self.assertEqual(NT.VIZIO_KEYS[19], (3, 8))
+        self.assertTrue(NT.has_key("vizio", 24))
+
+    def test_bravia_helpers(self):
+        info = NT.bravia_system_info(json.dumps({
+            "result": [{"name": "Living", "model": "XR-65X90J", "macAddr": "AA:BB:CC:DD:EE:FF"}], "id": 1}))
+        self.assertEqual((info["name"], info["model"], info["mac"]),
+                         ("Living", "Sony XR-65X90J", "aa:bb:cc:dd:ee:ff"))
+        self.assertTrue(NT.bravia_power_status('{"result":[{"status":"active"}],"id":1}'))
+        self.assertFalse(NT.bravia_power_status('{"result":[{"status":"standby"}],"id":1}'))
+        action, body = NT.bravia_ircc_body(NT.BRAVIA_IRCC_CODES[19])
+        self.assertIn("X_SendIRCC", action)
+        self.assertIn(NT.BRAVIA_IRCC_CODES[19], body)
+        self.assertEqual(NT.bravia_psk_of({"bravia_psk": {"192.0.2.1": "abcd"}}, "192.0.2.1"), "abcd")
+        self.assertTrue(NT.has_key("bravia", 26))
+
+    def test_vidaa_helpers(self):
+        cid = NT.vidaa_client_id("aa:bb:cc:dd:ee:ff")
+        self.assertTrue(cid.startswith("AABBCCDDEEFF$"))
+        self.assertEqual(NT.vidaa_tv_topic(cid, "remote_service", "sendkey"),
+                         f"/remoteapp/tv/remote_service/{cid}/actions/sendkey")
+        self.assertIn("authNum", NT.vidaa_auth_body("1234"))
+        self.assertEqual(json.loads(NT.vidaa_key_body("KEY_UP"))["keyCode"], "KEY_UP")
+        tok = NT.vidaa_token_parse('{"accesstoken":"a","refreshtoken":"r"}')
+        self.assertEqual(tok["access"], "a")
+        self.assertEqual(NT.vidaa_certs_of({}), (None, None))
+        self.assertEqual(NT.VIDAA_KEYS[19], "KEY_UP")
+        self.assertTrue(NT.has_key("vidaa", 24))
+
+    def test_identify_brands_without_qt(self):
+        """identify() for the three kinds against HTTP/TCP stand-ins (no remotes / Qt)."""
+        _fresh()
+        # Vizio over plain HTTP via patched URL
+        old = NT.vizio_url
+        NT.vizio_url = lambda ip, port, path: f"http://{ip}:{port}{path}"
+        try:
+            srv, h = _emulate(7345, _Vizio, need_auth=False)
+            try:
+                d = NT.identify("127.0.0.1")
+                self.assertEqual(d["kind"], "vizio")
+                self.assertEqual(d["name"], "Den")
+            finally:
+                srv.shutdown()
+            _fresh()
+            srv, _ = _emulate(80, _Bravia)
+            try:
+                d = NT.identify("127.0.0.1")
+                self.assertEqual(d["kind"], "bravia")
+                self.assertEqual(d["name"], "Bedroom")
+            finally:
+                srv.shutdown()
+            _fresh()
+            sock = socket.socket(); sock.bind(("127.0.0.1", 0)); sock.listen(4)
+            LAN[36669] = sock.getsockname()[1]
+            try:
+                with unittest.mock.patch.object(NT, "_vidaa_tls", lambda ip, timeout=0.8: True):
+                    d = NT.identify("127.0.0.1")
+                self.assertEqual(d["kind"], "vidaa")
+            finally:
+                sock.close()
+                _fresh()
+        finally:
+            NT.vizio_url = old
+
+    def test_vidaa_port_must_speak_tls(self):
+        """An open port alone (a TUN accepts every one) is not a VIDAA TV; a TLS alert is an answer."""
+        import threading
+
+        def server(reply):
+            srv = socket.socket(); srv.bind(("127.0.0.1", 0)); srv.listen(4)
+            srv.settimeout(5)
+
+            def run():
+                try:
+                    while True:
+                        c, _ = srv.accept()
+                        with c:
+                            c.settimeout(2)
+                            try:
+                                if reply is not None:
+                                    c.recv(4096)                      # the ClientHello
+                                    c.sendall(reply)
+                                else:
+                                    c.recv(4096); c.recv(4096)        # silent until the client gives up
+                            except OSError:
+                                pass
+                except OSError:
+                    pass
+            threading.Thread(target=run, daemon=True).start()
+            return srv
+
+        alert = bytes([0x15, 0x03, 0x03, 0x00, 0x02, 0x02, 0x28])      # TLS 1.2 fatal handshake_failure
+        for reply, tls in ((alert, True), (b"", False), (None, False), (b"HTTP/1.1 400 Bad Request\r\n\r\n", False)):
+            srv = server(reply)
+            LAN[36669] = srv.getsockname()[1]
+            try:
+                self.assertIs(NT._vidaa_tls("127.0.0.1", 0.5), tls, reply)
+                d = NT._identify_vidaa("127.0.0.1", lambda: False)
+                self.assertEqual(bool(d), tls, reply)
+                if not tls:                                           # the TV's own announcement is enough
+                    self.assertEqual(NT._identify_vidaa("127.0.0.1", lambda: False, "hisense")["kind"], "vidaa")
+            finally:
+                srv.close()
+                _fresh()
+        LAN[36669] = 1                                                # nothing listens
+        try:
+            self.assertFalse(NT._vidaa_tls("127.0.0.1", 0.3))
+        finally:
+            _fresh()
+
+    def test_brand_discovery_helpers(self):
+        """Synthetic hints + ARP brand-port scan (injectable neighbors/open_port); no real mDNS."""
+        h = NT.brand_hint_text("vizio", "Living")
+        self.assertIn("vizio", h.lower())
+        self.assertIn("st: fling:brand", h.lower())
+        self.assertTrue(any("sony-com" in s for s in NT.SSDP_ST))
+        opened = {("192.0.2.50", 7345)}
+        got = list(NT.brand_port_answers(
+            skip=set(), neighbors=["192.0.2.50", "192.0.2.51"],
+            open_port=lambda ip, port: (ip, port) in opened))
+        self.assertEqual(len(got), 1)
+        self.assertEqual(got[0][1], "192.0.2.50")
+        self.assertIn("vizio", got[0][0].lower())
+        self.assertEqual(list(NT.brand_port_answers(
+            skip={"192.0.2.50"}, neighbors=["192.0.2.50"], open_port=lambda *a: True)), [])
 
 
 class _Tv(BaseHTTPRequestHandler):
@@ -1486,6 +1649,239 @@ class WokeBehindTun(unittest.TestCase):
                 unittest.mock.patch.object(fling_app.State, "TALK_S", 0.2), \
                 unittest.mock.patch.dict(fling_app.State._PROBE_PORTS, {"kodi": ()}):
             self.assertEqual(fling_app.State._probe_once(d, {}), (False, ()))
+
+
+# ---------------------------------------------------------------- Vizio / Bravia / VIDAA emulators
+
+VIZIO_DEVICEINFO = json.dumps({
+    "ITEMS": [{"CNAME": "name", "VALUE": "Den"}, {"CNAME": "model_name", "VALUE": "M55Q"}],
+    "STATUS": {"RESULT": "SUCCESS"},
+})
+
+
+class _Vizio(BaseHTTPRequestHandler):
+    """SmartCast REST stand-in (plain HTTP; tests patch vizio_url to http)."""
+    token, seen, pair_token, challenge = "auth-ok", [], 42, 1
+    need_auth = True
+
+    def log_message(self, *a):
+        pass
+
+    def _out(self, code, text="", ctype="application/json"):
+        data = text.encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _auth_ok(self):
+        if not type(self).need_auth:
+            return True
+        return self.headers.get("AUTH") == type(self).token
+
+    def do_GET(self):
+        type(self).seen.append(("GET", self.path, self.headers.get("AUTH")))
+        if self.path == "/state/device/deviceinfo":
+            if type(self).need_auth and not self._auth_ok():
+                return self._out(401)
+            return self._out(200, VIZIO_DEVICEINFO)
+        self._out(404)
+
+    def do_PUT(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode()
+        type(self).seen.append(("PUT", self.path, body, self.headers.get("AUTH")))
+        if self.path == "/pairing/start":
+            return self._out(200, json.dumps({
+                "ITEMS": [{"CNAME": "challenge_type", "VALUE": type(self).challenge},
+                          {"CNAME": "pairing_req_token", "VALUE": type(self).pair_token}]}))
+        if self.path == "/pairing/pair":
+            m = json.loads(body)
+            if str(m.get("RESPONSE_VALUE")) == "1234" and m.get("PAIRING_REQ_TOKEN") == type(self).pair_token:
+                return self._out(200, json.dumps({"ITEMS": [{"CNAME": "auth_token", "VALUE": type(self).token}]}))
+            return self._out(403)
+        if self.path == "/key_command/":
+            if not self._auth_ok():
+                return self._out(401)
+            try:
+                kl = json.loads(body).get("KEYLIST") or []
+            except ValueError:
+                return self._out(400)
+            return self._out(200 if kl and "CODESET" in kl[0] else 400)
+        self._out(404)
+
+
+class _Bravia(BaseHTTPRequestHandler):
+    psk, seen, power = "secret", [], "active"
+
+    def log_message(self, *a):
+        pass
+
+    def _out(self, code, text="", ctype="application/json"):
+        data = text.encode()
+        self.send_response(code)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_POST(self):
+        body = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode()
+        auth = self.headers.get("X-Auth-PSK")
+        type(self).seen.append(("POST", self.path, body, auth, self.headers.get("SOAPACTION")))
+        if self.path == "/sony/system":
+            try:
+                m = json.loads(body)
+            except ValueError:
+                return self._out(400)
+            method = m.get("method")
+            if method == "getPowerStatus":
+                return self._out(200, json.dumps({"result": [{"status": type(self).power}], "id": 1}))
+            if method == "getSystemInformation":
+                return self._out(200, json.dumps({
+                    "result": [{"name": "Bedroom", "model": "KD-55X", "macAddr": "02:00:00:00:02:0a"}], "id": 1}))
+            if method == "setPowerStatus":
+                if auth != type(self).psk:
+                    return self._out(403)
+                type(self).power = "active" if (m.get("params") or [{}])[0].get("status") else "standby"
+                return self._out(200, json.dumps({"result": [], "id": 1}))
+            return self._out(404)
+        if self.path.lower() == "/sony/ircc":
+            if auth != type(self).psk:
+                return self._out(403)
+            if "<IRCCCode>" not in body:
+                return self._out(400)
+            return self._out(200, "")
+        self._out(404)
+
+
+@unittest.skipUnless(HAVE_QT, "PyQt6 with QtWebSockets is not installed")
+class BrandEmulators(_QtCase):
+    """Vizio / Bravia / VIDAA remotes against protocol stand-ins (no real TV)."""
+
+    def emulate(self, port, handler, **state):
+        srv, h = _emulate(port, handler, **state)
+        self.servers.append(srv)
+        return h
+
+    def setUp(self):
+        super().setUp()
+        self._vizio_url = NT.vizio_url
+        NT.vizio_url = lambda ip, port, path: f"http://{ip}:{port}{path}"
+
+    def tearDown(self):
+        NT.vizio_url = self._vizio_url
+        super().tearDown()
+
+    def test_vizio_pair_and_keys(self):
+        h = self.emulate(7345, _Vizio, need_auth=True, token="auth-ok")
+        conf = self.conf if hasattr(self, "conf") else {}
+        # identify without token → 401 still names it Vizio
+        d = NT.identify("127.0.0.1")
+        self.assertEqual(d["kind"], "vizio")
+        self.assertEqual(d["port"], 7345)
+        # pair via remote with injected PIN dialog
+        with unittest.mock.patch.object(NT, "_vizio_pin_dialog", return_value="1234"):
+            r = self.remotes["vizio"]
+            r.connect_to({"ip": "127.0.0.1", "kind": "vizio", "port": 7345, "name": "Den"})
+            self.assertTrue(self.pump(lambda: r.state == "ready", 8), self.states)
+        self.assertEqual(self.conf.get("vizio_tokens", {}).get("127.0.0.1"), "auth-ok")
+        for code in (19, 20, 21, 22, 23, 24, 25, 164, 26, 223):
+            r.key(code)
+        self.assertTrue(self.pump(lambda: sum(1 for m, p, *_ in h.seen if m == "PUT" and p == "/key_command/") >= 10, 8), h.seen)
+        b = NT.volume_backend("vizio")
+        self.assertTrue(b.key({"ip": "127.0.0.1", "port": 7345}, self.conf, 24))
+
+    def test_vizio_android_not_taken(self):
+        self.emulate(7345, _Vizio, need_auth=False)
+        atv = _Closer()
+        self.addCleanup(atv.close)
+        LAN[6466] = atv.port
+        self.assertIsNone(NT.identify("127.0.0.1"))
+
+    def test_bravia_keys(self):
+        h = self.emulate(80, _Bravia, psk="secret")
+        self.conf["bravia_psk"] = {"127.0.0.1": "secret"}
+        d = NT.identify("127.0.0.1")
+        self.assertEqual((d["kind"], d["name"], d.get("mac")), ("bravia", "Bedroom", "02:00:00:00:02:0a"))
+        r = self.remotes["bravia"]
+        r.connect_to(d)
+        self.assertTrue(self.pump(lambda: r.state == "ready"), self.states)
+        for code in (19, 20, 21, 22, 23, 24, 25, 164, 26, 223, 3, 4):
+            r.key(code)
+        self.assertTrue(self.pump(lambda: sum(1 for m, p, *_ in h.seen if str(p).lower() == "/sony/ircc") >= 12, 8), h.seen)
+        self.assertEqual(self.said, [])
+        b = NT.volume_backend("bravia")
+        self.assertTrue(b.key({"ip": "127.0.0.1"}, self.conf, 24))
+
+    def test_bravia_needs_psk(self):
+        self.emulate(80, _Bravia, psk="secret")
+        with unittest.mock.patch.object(NT, "_bravia_psk_dialog", return_value=None):
+            r = self.remotes["bravia"]
+            r.connect_to({"ip": "127.0.0.1", "kind": "bravia", "name": "TV"})
+            self.assertTrue(self.pump(lambda: r.state == "denied", 5), self.states)
+
+    def test_bravia_android_not_taken(self):
+        self.emulate(80, _Bravia)
+        atv = _Closer()
+        self.addCleanup(atv.close)
+        LAN[6466] = atv.port
+        self.assertIsNone(NT.identify("127.0.0.1"))
+
+    def test_vidaa_identify_and_refuse_without_certs(self):
+        # bare TCP listener so identify sees :36669 open
+        srv = socket.socket()
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(4)
+        self.addCleanup(srv.close)
+        LAN[36669] = srv.getsockname()[1]
+        with unittest.mock.patch.object(NT, "_vidaa_tls", lambda ip, timeout=0.8: True):
+            d = NT.identify("127.0.0.1")
+        self.assertEqual(d["kind"], "vidaa")
+        with unittest.mock.patch.object(NT, "_vidaa_certs_dialog", return_value=None):
+            r = self.remotes["vidaa"]
+            r.connect_to(d)
+            self.assertTrue(self.pump(lambda: r.state == "denied", 5), self.states)
+            self.assertTrue(any("VIDAA" in s or "сертификат" in s for s in self.said), self.said)
+
+    def test_vidaa_keys_with_fake_mqtt(self):
+        published = []
+
+        class FakeMqtt:
+            def publish(self, topic, payload=""):
+                published.append((topic, payload))
+
+            def close(self):
+                pass
+
+            def subscribe(self, topic):
+                pass
+
+            @classmethod
+            def connect_tls(cls, *a, **k):
+                return cls()
+
+        srv = socket.socket()
+        srv.bind(("127.0.0.1", 0))
+        srv.listen(4)
+        self.addCleanup(srv.close)
+        LAN[36669] = srv.getsockname()[1]
+        # pretend certs exist
+        import tempfile
+        c = tempfile.NamedTemporaryFile(delete=False)
+        k = tempfile.NamedTemporaryFile(delete=False)
+        c.write(b"x"); k.write(b"y"); c.close(); k.close()
+        self.addCleanup(lambda: os.unlink(c.name))
+        self.addCleanup(lambda: os.unlink(k.name))
+        self.conf["vidaa_cert"], self.conf["vidaa_key"] = c.name, k.name
+        with unittest.mock.patch.object(NT, "MqttClient", FakeMqtt):
+            r = self.remotes["vidaa"]
+            r.connect_to({"ip": "127.0.0.1", "kind": "vidaa", "port": 36669, "name": "Hisense"})
+            self.assertTrue(self.pump(lambda: r.state == "ready", 5), self.states)
+            r.key(19)
+            r.key(24)
+            self.assertTrue(self.pump(lambda: len(published) >= 3, 5), published)
+            self.assertTrue(any("sendkey" in t for t, _ in published))
 
 
 if __name__ == "__main__":

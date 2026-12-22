@@ -189,15 +189,24 @@ def device_info(ip: str, timeout: float = 2.5) -> dict | None:
 
 
 def search(emit, stop, dlna: dict) -> tuple[list[dict], str]:
-    """Every TV with a network remote of its own (Samsung, LG, Roku, Philips, Panasonic, Kodi, DLNA):
-    each goes to `emit([tv])` as soon as it said what it is. `dlna`: gets the renderers' addresses
-    {ip: location}. → (all of them, "" or why there may be none: "offline" | "vpn")."""
+    """Every TV with a network remote of its own (Samsung, LG, Roku, Philips, Panasonic, Vizio,
+    Bravia, VIDAA, Kodi, DLNA): each goes to `emit([tv])` as soon as it said what it is.
+    SSDP first; then mDNS (Vizio SmartCast) and ARP neighbours on brand ports (:7345 / :36669).
+    `dlna`: gets the renderers' addresses {ip: location}.
+    → (all of them, "" or why there may be none: "offline" | "vpn")."""
     def answers():
+        seen = set()
         for text, ip in NT.ssdp_search(dict.fromkeys(_SSDP_ST + NT.SSDP_ST), stop=stop):
+            seen.add(ip)
             loc = re.search(r"(?im)^location:\s*(\S+)", text)
             if loc and re.search(r"(?im)^st:.*MediaRenderer", text):
                 dlna[ip] = loc.group(1)
             yield text, ip
+        # Vizio / VIDAA often skip SSDP: mDNS + ARP brand-port fingerprint
+        if not stop.is_set():
+            for text, ip in NT.brand_extra_answers_live(skip=seen, stop=stop):
+                seen.add(ip)
+                yield text, ip
     seen, out = FF.net_search(emit, stop, answers(), look, NT.fakes_connects, NT.says_webos)
     if out or stop.is_set():
         return out, ""

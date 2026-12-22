@@ -75,6 +75,14 @@ public enum SamsungDLNA {
 
     // MARK: - requests
 
+    /// With the usual session: TVHTTP's way, through the Mac's own card when a VPN has taken the
+    /// TV's address (LocalNet.swift). A session given by a caller is used as it is.
+    private static func fetch(_ req: URLRequest, _ session: URLSession) async throws -> (Data, URLResponse) {
+        guard session === TVHTTP.session else { return try await session.data(for: req) }
+        let (data, resp) = try await TVHTTP.data(for: req, timeout: req.timeoutInterval)
+        return (data, resp)
+    }
+
     /// The control URL: from the SSDP location when there is one, else Samsung's usual `:9197/dmr`.
     public static func findControl(ip: String, location: String?, port: Int = SamsungProtocol.dlnaPort,
                                    session: URLSession = TVHTTP.session) async -> URL? {
@@ -82,7 +90,7 @@ public enum SamsungDLNA {
         for loc in candidates {
             var req = URLRequest(url: loc, timeoutInterval: 3)
             req.httpMethod = "GET"
-            guard let (data, resp) = try? await session.data(for: req),
+            guard let (data, resp) = try? await fetch(req, session),
                   (resp as? HTTPURLResponse)?.statusCode == 200,
                   let control = controlURL(description: data, base: loc) else { continue }
             return control
@@ -98,7 +106,7 @@ public enum SamsungDLNA {
         req.setValue("text/xml; charset=\"utf-8\"", forHTTPHeaderField: "Content-Type")
         req.setValue("\"\(avTransport)#\(action)\"", forHTTPHeaderField: "SOAPAction")
         req.httpBody = Data(envelope(action: action, args: args).utf8)
-        let (data, resp) = try await session.data(for: req)
+        let (data, resp) = try await fetch(req, session)
         let body = String(decoding: data, as: UTF8.self)
         let status = (resp as? HTTPURLResponse)?.statusCode ?? 0
         guard status == 200 else { throw Failure.soap(status: status, body: body) }

@@ -1,0 +1,46 @@
+/* SPDX-License-Identifier: MIT */
+.MMM-FlingPortVolStep .fpvs-card {
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--color-text);
+}
+
+.MMM-FlingPortVolStep [hidden] { display: none !important }
+
+.fpvs-cur {
+  font-size: 22px;
+  font-weight: 300;
+  color: var(--color-text-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.fpvs-row {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.fpvs-btn {
+  border: 0;
+  flex: 1;
+  margin: 0;
+  padding: 10px;
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+  color: var(--color-text-bright);
+  background: rgba(127, 127, 127, 0.22);
+}
+
+.fpvs-btn:focus-visible { outline: 2px solid var(--color-accent, #4a7dd6) }
+
+.fpvs-btn:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.fpvs-note {
+  margin-top: 6px;
+  color: var(--color-text-dimmed);
+}

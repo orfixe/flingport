@@ -1,0 +1,16 @@
+{
+  "name": "mmm-flingportinfo",
+  "version": "1.0.0",
+  "description": "TV Info key. Needs FlingPort keys.",
+  "license": "MIT",
+  "author": "orfixe",
+  "private": true,
+  "main": "MMM-FlingPortInfo.js",
+  "scripts": {
+    "test": "node --test test/model.test.mjs"
+  },
+  "flingport": {
+    "permissions": ["state", "keys"],
+    "hosts": []
+  }
+}

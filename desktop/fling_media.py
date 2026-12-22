@@ -540,7 +540,7 @@ def _t(ru: str, **kw) -> str:
 
 def speed_label(r: float) -> str:
     s = f"{r:g}×"
-    return s if (F and F.LANG == "en") else s.replace(".", ",")
+    return s if (F and F.LANG != "ru") else s.replace(".", ",")
 
 
 PHRASES = [

@@ -13,7 +13,7 @@ public enum NetTVNet {
 
     /// One request; the answer's bytes. Throws Refused for a non-2xx answer.
     public static func http(_ method: String, _ url: String, body: String? = nil, type: String? = nil,
-                            headers: [String: String] = [:], timeout: TimeInterval = 4) async throws -> Data {
+                            headers: [String: String] = [:], timeout: TimeInterval = 4, trustHost: String? = nil) async throws -> Data {
         guard let u = URL(string: url) else { throw URLError(.badURL) }
         var req = URLRequest(url: u, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
         req.httpMethod = method
@@ -22,14 +22,54 @@ public enum NetTVNet {
             req.httpBody = Data((body ?? "").utf8)
             if let type { req.setValue(type, forHTTPHeaderField: "Content-Type") }
         }
-        let (data, resp) = try await TVHTTP.data(for: req, timeout: timeout)
+        let (data, resp): (Data, HTTPURLResponse)
+        if let host = trustHost {
+            // port: the TV's own certificate, at home only, by the Mac's own card past a VPN (LocalNet.swift)
+            (data, resp) = try await TVHTTP.data(for: req, timeout: timeout, trusting: host)
+        } else {
+            (data, resp) = try await TVHTTP.data(for: req, timeout: timeout)
+        }
         guard (200..<300).contains(resp.statusCode) else { throw Refused(status: resp.statusCode) }
         return data
     }
 
+    /// SmartCast: HTTPS first (the TV's own certificate), then plain HTTP for tests.
+    public static func vizioText(_ method: String, ip: String, port: Int, path: String,
+                                 body: String? = nil, type: String? = nil, headers: [String: String] = [:],
+                                 timeout: TimeInterval = 4) async throws -> String {
+        var last: Error?
+        for https in [true, false] {
+            do {
+                return try await text(method, NetTVProto.vizioURL(ip, port: port, path: path, https: https),
+                                      body: body, type: type, headers: headers, timeout: timeout,
+                                      trustHost: https ? ip : nil)
+            } catch {
+                last = error
+            }
+        }
+        throw last ?? URLError(.cannotConnectToHost)
+    }
+
+    public static func vizioHTTP(_ method: String, ip: String, port: Int, path: String,
+                                 body: String? = nil, type: String? = nil, headers: [String: String] = [:],
+                                 timeout: TimeInterval = 4) async throws -> Data {
+        var last: Error?
+        for https in [true, false] {
+            do {
+                return try await http(method, NetTVProto.vizioURL(ip, port: port, path: path, https: https),
+                                      body: body, type: type, headers: headers, timeout: timeout,
+                                      trustHost: https ? ip : nil)
+            } catch {
+                last = error
+            }
+        }
+        throw last ?? URLError(.cannotConnectToHost)
+    }
+
     public static func text(_ method: String, _ url: String, body: String? = nil, type: String? = nil,
-                            headers: [String: String] = [:], timeout: TimeInterval = 4) async throws -> String {
-        String(decoding: try await http(method, url, body: body, type: type, headers: headers, timeout: timeout), as: UTF8.self)
+                            headers: [String: String] = [:], timeout: TimeInterval = 4, trustHost: String? = nil) async throws -> String {
+        String(decoding: try await http(method, url, body: body, type: type, headers: headers, timeout: timeout, trustHost: trustHost),
+               as: UTF8.self)
     }
 
     /// Something answers on one of these TCP ports.
