@@ -89,6 +89,13 @@ ROKU_APPS = ('<apps><app id="12" type="appl" version="4">Netflix</app><app id="8
 
 
 class Protocols(unittest.TestCase):
+    def test_close_releases_threads(self):
+        before = set(threading.enumerate())
+        for _ in range(5):
+            for remote in NT.make_remotes({}, lambda: None).values():
+                remote.close()
+        self.assertEqual(set(threading.enumerate()), before)
+
     def test_roku(self):
         i = NT.roku_info(ROKU_INFO)
         self.assertEqual((i["name"], i["model"], i["mac"]), ("Living & Room", "Roku TCL 55S425", "11:22:33:44:55:66"))

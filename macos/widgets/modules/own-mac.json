@@ -7,8 +7,6 @@
   {"module": "MMM-FlingPortBreak", "kind": "miniapp", "offline": true, "title": {"en": "Break", "ru": "Перерыв"}, "hosts": [], "height": 0, "config": {"en": {"minutes": 10}}},
   {"module": "MMM-FlingPortVolume", "kind": "miniapp", "offline": true, "title": {"en": "Volume", "ru": "Громкость"}, "hosts": [], "height": 0,
    "config": {"en": {"quiet": 10, "normal": 25, "loud": 50}}},
-  {"module": "MMM-FlingPortClock", "kind": "miniapp", "offline": true, "title": {"en": "Clock", "ru": "Часы"}, "hosts": [], "height": 0, "config": {"en": {"seconds": true}}},
-  {"module": "MMM-FlingPortStopwatch", "kind": "miniapp", "offline": true, "title": {"en": "Stopwatch", "ru": "Секундомер"}, "hosts": [], "height": 0, "config": {"en": {}}},
   {"module": "MMM-FlingPortMute", "kind": "miniapp", "offline": true, "title": {"en": "Mute", "ru": "Без звука"}, "hosts": [], "height": 0, "config": {"en": {}}},
   {"module": "MMM-FlingPortChannels", "kind": "miniapp", "offline": true, "title": {"en": "Channels", "ru": "Каналы"}, "hosts": [], "height": 0, "config": {"en": {}}},
   {"module": "MMM-FlingPortHome", "kind": "miniapp", "offline": true, "title": {"en": "TV Home", "ru": "Главный экран"}, "hosts": [], "height": 0, "config": {"en": {}}},

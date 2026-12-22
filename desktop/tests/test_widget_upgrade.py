@@ -26,9 +26,9 @@ import fling_widgetui as U  # noqa: E402
 OLD = {"MMM-FlingportKeys": ("Быстрые кнопки", "Quick keys"), "MMM-FlingportClimate": ("Климат", "Climate"),
        "MMM-FlingportAbout": ("Что это за фильм", "What's on"),
        "MMM-FlingportFavorites": ("Избранное для ТВ", "Favourites for the TV")}
-MINI = ["MMM-FlingPortBack", "MMM-FlingPortBreak", "MMM-FlingPortChannels", "MMM-FlingPortClock",
+MINI = ["MMM-FlingPortBack", "MMM-FlingPortBreak", "MMM-FlingPortChannels",
         "MMM-FlingPortHome", "MMM-FlingPortInfo", "MMM-FlingPortMute", "MMM-FlingPortNow", "MMM-FlingPortPlay",
-        "MMM-FlingPortStopwatch", "MMM-FlingPortVolStep", "MMM-FlingPortVolume"]   # as the list has them
+        "MMM-FlingPortVolStep", "MMM-FlingPortVolume"]   # as the list has them
 
 
 class NoEngine(U.Engine):
