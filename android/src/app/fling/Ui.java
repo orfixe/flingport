@@ -281,7 +281,7 @@ final class Ui {
     TextView label(String s) {
         TextView t = text(s, 11, mute, true);
         t.setLetterSpacing(0.08f);
-        t.setAllCaps(true);
+        t.setAllCaps(!"ka".equals(L.code()));   // Georgian capitals (Mtavruli) are missing from many phones' fonts: boxes instead of letters
         return t;
     }
 

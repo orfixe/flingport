@@ -20,6 +20,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Windows, Linux: seven more interface languages — Azərbaycanca, Беларуская, Кыргызча, Қазақша, Oʻzbekcha, Հայերեն, ქართული. "As the system" picks them from the system's language. The translations are machine-made and were checked for placeholders and sense by sample only; a wrong word is worth an issue.
 - Windows, Linux: the 22 other languages are translated nearly in full, the guide ("How to use") included; before, a part of the buttons and all of the guide stayed English in half of them.
 - Android: the app's own texts are translated in all 22 other languages, not just a hundred of them. The translations are machine-made and were checked for placeholders and sense by sample only; a wrong word is worth an issue.
+- Android: seven more interface languages — Azərbaycanca, Беларуская, Кыргызча, Қазақша, Oʻzbekcha, Հայերեն, ქართული. In Georgian the small captions are not turned into capitals: many phones have no letters for them.
+- Android: the app's icon moves when the app opens, in each of the icon colours.
 - macOS: seven more interface languages in the list: Azərbaycanca, Oʻzbekcha, Беларуская, Кыргызча, Қазақша, Հայերեն, ქართული.
 - macOS: Settings → About: the icon, the version and build, "Check for updates" (it asks GitHub for the latest release and says "You have the latest version" or names the newer one with a link to its page; nothing is downloaded or installed from there, and without a network it is one calm line), the authors of the original Fling, the licence and the links: source code, report a problem, releases, what's new.
 
