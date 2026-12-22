@@ -1,0 +1,106 @@
+// SPDX-License-Identifier: MIT
+// Copyright (c) 2026 orfixe and the Fling port contributors
+// Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
+import Foundation
+import Testing
+@testable import FlingKit
+
+/// Port: the list of interface languages and "As the system".
+@Suite struct LangListTests {
+    @Test func theListIsInTheOrderOfTheLanguagesOwnNames() {
+        let names = LangList.all.map(LangList.native)
+        #expect(names == ["Azərbaycanca", "Bahasa Indonesia", "Čeština", "Deutsch", "English", "Español", "Français",
+                          "Italiano", "Magyar", "Nederlands", "Oʻzbekcha", "Polski", "Português", "Română", "Svenska",
+                          "Tiếng Việt", "Türkçe", "Ελληνικά", "Беларуская", "Кыргызча", "Қазақша", "Русский",
+                          "Українська", "Հայերեն", "ქართული", "العربية", "हिन्दी", "ไทย", "中文", "日本語", "한국어"])
+    }
+
+    @Test func everyLanguageHasItsOwnNameAndIsThereOnce() {
+        #expect(LangList.all.count == 31)
+        #expect(Set(LangList.all).count == LangList.all.count)
+        #expect(Set(LangList.natives.keys) == Set(LangList.all))
+    }
+
+    @Test func asTheSystemIsTheFirstChoiceAndTheLanguagesFollowInOrder() {
+        #expect(LangList.choices.first == .some(nil))
+        #expect(LangList.choices.dropFirst().map { $0 } == LangList.all.map { Optional($0) })
+    }
+
+    @Test func theLanguageDecidesNotTheRegion() {
+        // a Mac in Russian with Canada as its region, one in English with Russia as its region
+        #expect(LangList.system(preferred: ["ru-CA"]) == "ru")
+        #expect(LangList.system(preferred: ["en-RU", "ru-RU"]) == "en")
+        #expect(LangList.system(preferred: ["de-CH"]) == "de")
+        #expect(LangList.system(preferred: ["pt_PT"]) == "pt")
+    }
+
+    @Test(arguments: ["zh-Hans", "zh-Hant", "zh-HK", "zh-Hans-CN", "zh-Hant-TW", "zh_TW", "ZH-hant-hk"])
+    func everyChineseIsChinese(tag: String) {
+        #expect(LangList.fromTag(tag) == "zh")
+    }
+
+    @Test func scriptsAndOldCodesAreRead() {
+        #expect(LangList.fromTag("uz-Latn-UZ") == "uz")
+        #expect(LangList.fromTag("kk-Cyrl-KZ") == "kk")
+        #expect(LangList.fromTag("az-Latn-AZ") == "az")
+        #expect(LangList.fromTag("in-ID") == "id")     // the old code for Indonesian
+        #expect(LangList.fromTag(" ka-GE ") == "ka")
+    }
+
+    @Test func onlyTheWholeCodeCounts() {
+        #expect(LangList.fromTag("kok-IN") == nil)     // Konkani is not Korean
+        #expect(LangList.fromTag("hye") == nil)
+        #expect(LangList.fromTag("") == nil)
+        #expect(LangList.fromTag(nil) == nil)
+        #expect(LangList.fromTag("-") == nil)
+    }
+
+    @Test func aLanguageWeLackGivesWayToTheNextPreferredOne() {
+        #expect(LangList.system(preferred: ["fi-FI", "de-DE", "ru-RU"]) == "de")
+        #expect(LangList.system(preferred: ["fi-FI", "et-EE", "kk-KZ"]) == "kk")
+    }
+
+    @Test func withNoneOfThePreferredLanguagesItIsEnglishNotRussian() {
+        #expect(LangList.system(preferred: ["fi-FI", "et-EE"]) == "en")
+        #expect(LangList.system(preferred: []) == "en")
+    }
+
+    @Test func aSavedChoiceWinsOverTheSystem() {
+        #expect(LangList.resolve(stored: "ka", preferred: ["ru-RU"]) == "ka")
+        #expect(LangList.resolve(stored: nil, preferred: ["ru-RU"]) == "ru")
+    }
+
+    @Test(arguments: ["xx", "", "RU", "ru-RU", "system", "auto", "zh-Hans"])
+    func aSavedCodeThatIsNotInTheListIsNoChoice(stored: String) {
+        #expect(LangList.saved(stored) == nil)
+        #expect(LangList.resolve(stored: stored, preferred: ["de-DE"]) == "de")
+        #expect(LangList.appleLanguages(stored: stored, system: ["de-DE"]) == nil)
+    }
+
+    @Test func aLanguageTakenOutOfTheListFallsBackToTheSystem() {
+        let fewer = ["en", "ru"]
+        #expect(LangList.saved("de", in: fewer) == nil)
+        #expect(LangList.resolve(stored: "de", preferred: ["de-DE", "ru-RU"], in: fewer) == "ru")
+    }
+
+    @Test func theChosenLanguageGoesFirstForTheSystemsOwnWindows() {
+        #expect(LangList.appleLanguages(stored: "de", system: ["ru-CA", "en-CA"]) == ["de", "ru-CA", "en-CA"])
+        #expect(LangList.appleLanguages(stored: "ru", system: ["ru-CA", "en-CA"]) == ["ru", "en-CA"])
+        #expect(LangList.appleLanguages(stored: "zh", system: ["zh-Hant-HK", "en-US"]) == ["zh-Hans", "en-US"])
+        #expect(LangList.appleLanguages(stored: "pt", system: []) == ["pt-BR"])
+    }
+
+    @Test func asTheSystemKeepsNoListOfItsOwn() {
+        #expect(LangList.appleLanguages(stored: nil, system: ["ru-CA"]) == nil)
+    }
+
+    /// The trap: the app once wrote [de, ru-CA] as its own list for German. Back on "As the
+    /// system" the answer has to come from the Mac's list, not from that one.
+    @Test func asTheSystemDoesNotGetStuckOnAnEarlierChoice() {
+        let macs = ["ru-CA", "en-CA"]
+        let appsOwnEarlier = LangList.appleLanguages(stored: "de", system: macs)!
+        #expect(LangList.system(preferred: appsOwnEarlier) == "de")          // why it must not be read
+        #expect(LangList.resolve(stored: nil, preferred: macs) == "ru")
+        #expect(LangList.appleLanguages(stored: nil, system: macs) == nil)
+    }
+}

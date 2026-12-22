@@ -18,23 +18,12 @@ import FlingKit
 enum Lang {
     private static let key = "lang"   // known code; absent = follow the system
 
-    /// Codes matching desktop `fling_langs.LANGS` (order for pickers).
-    static let all: [String] = ["id", "cs", "de", "en", "es", "fr", "it", "hu", "nl", "pl", "pt", "ro", "sv", "vi", "tr", "el", "ru", "uk", "ar", "hi", "th", "zh", "ja", "ko"]
+    /// The codes, in the pickers' order: FlingKit's LangList (the same as desktop `fling_langs.LANGS`).
+    static let all: [String] = LangList.all
 
-    /// The languages the Mac app has words in: English, Russian and those with a pack in
-    /// ExtraL10n. A language chosen in a picker that then shows the whole app in English
-    /// (Arabic, Japanese… had no pack) looked broken, so only these are offered and followed.
-    static let codes: [String] = all.filter { $0 == "en" || $0 == "ru" || ExtraL10n.has($0) }
-
-    /// Native names shown in pickers (never translated), same as `fling_langs.NATIVE`.
-    private static let natives: [String: String] = [
-        "en": "English", "ru": "Русский", "uk": "Українська", "pl": "Polski",
-        "de": "Deutsch", "fr": "Français", "es": "Español", "pt": "Português",
-        "it": "Italiano", "nl": "Nederlands", "cs": "Čeština", "tr": "Türkçe",
-        "sv": "Svenska", "ro": "Română", "hu": "Magyar", "el": "Ελληνικά",
-        "ar": "العربية", "hi": "हिन्दी", "zh": "中文", "ja": "日本語",
-        "ko": "한국어", "vi": "Tiếng Việt", "id": "Bahasa Indonesia", "th": "ไทย",
-    ]
+    /// The languages offered and followed: all of them. One with few words of its own is marked
+    /// "partial" in the pickers (`isPartial`), and the rest of the app shows in English.
+    static let codes: [String] = all
 
     /// Resolved language for this process (updated by `set`).
     private(set) static var current: String = resolve()
@@ -68,46 +57,50 @@ enum Lang {
         case "vi": return "🇻🇳"
         case "id": return "🇮🇩"
         case "th": return "🇹🇭"
+        case "kk": return "🇰🇿"
+        case "be": return "🇧🇾"
+        case "uz": return "🇺🇿"
+        case "az": return "🇦🇿"
+        case "ka": return "🇬🇪"
+        case "hy": return "🇦🇲"
+        case "ky": return "🇰🇬"
         default: return "🌐"
         }
     }
     static var isRussian: Bool { current == "ru" }
 
-    /// What the user chose: a known code, or nil = follow the system.
-    static var saved: String? {
-        UserDefaults.standard.string(forKey: key).flatMap { codes.contains($0) ? $0 : nil }
-    }
+    /// What the user chose: a known code, or nil = follow the system (also for a stored code
+    /// that is not in the list any more).
+    static var saved: String? { LangList.saved(UserDefaults.standard.string(forKey: key), in: codes) }
 
-    static func known(_ code: String?) -> Bool {
-        guard let code else { return false }
-        return codes.contains(code)
-    }
+    static func known(_ code: String?) -> Bool { LangList.saved(code, in: codes) != nil }
 
-    static func native(_ code: String) -> String { natives[code] ?? code }
+    static func native(_ code: String) -> String { LangList.native(code) }
 
     /// Map a BCP-47 / locale tag (e.g. `de-DE`, `pt_BR`, `zh-Hans`) to a codes entry.
-    static func fromTag(_ tag: String?) -> String? {
-        guard var s = tag?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty else { return nil }
-        s = s.replacingOccurrences(of: "-", with: "_").lowercased()
-        let primary = s.split(separator: "_", maxSplits: 1, omittingEmptySubsequences: true)
-            .first.map(String.init) ?? s
-        // only the whole code: by its first two letters Konkani (kok) would be Korean
-        return codes.contains(primary) ? primary : nil
+    static func fromTag(_ tag: String?) -> String? { LangList.fromTag(tag, in: codes) }
+
+    /// The Mac's own preferred languages (System Settings → Language & Region), in its order.
+    /// Not `Locale.preferredLanguages`: that one answers with the app's own `AppleLanguages`
+    /// first, which `alignSystemWindows` writes for a chosen language, and "As the system" would
+    /// then stay on the language chosen before. `-AppleLanguages "(de, ru)"` on the command
+    /// line still counts, as for every Mac app.
+    static func systemLanguages() -> [String] {
+        let d = UserDefaults.standard
+        if let asked = d.volatileDomain(forName: UserDefaults.argumentDomain)["AppleLanguages"] as? [String], !asked.isEmpty {
+            return asked
+        }
+        if let macs = d.persistentDomain(forName: UserDefaults.globalDomain)?["AppleLanguages"] as? [String], !macs.isEmpty {
+            return macs
+        }
+        return Locale.preferredLanguages
     }
 
-    /// Best match from `Locale.preferredLanguages`; English when nothing matches.
-    static func systemCode() -> String {
-        for pref in Locale.preferredLanguages {
-            if let hit = fromTag(pref) { return hit }
-        }
-        return "en"
-    }
+    /// "As the system": the first of the Mac's languages that FlingPort has; English with none.
+    static func systemCode() -> String { LangList.system(preferred: systemLanguages(), in: codes) }
 
     /// Saved pref (nil / unknown) → concrete code used for `tr()` and `current`.
-    static func resolve() -> String {
-        if let saved { return saved }
-        return systemCode()
-    }
+    static func resolve() -> String { saved ?? systemCode() }
 
     /// Port (Settings → Language): known code, nil = follow the system.
     /// Relaunches by default; pass `relaunch: false` for first-run live refresh.
@@ -211,15 +204,6 @@ extension Lang {
         return out
     }()
 
-    /// The language tag macOS knows the code by, where they differ.
-    static func systemTag(_ code: String) -> String {
-        switch code {
-        case "zh": return "zh-Hans"
-        case "pt": return "pt-BR"
-        default: return code
-        }
-    }
-
     /// What macOS draws itself (the buttons of file windows and alerts: Open, Cancel, OK) follows
     /// the app's own `AppleLanguages`, not our "lang": with Russian chosen on an English Mac they
     /// stayed English. So the chosen language is put first there, before AppKit reads it (the first
@@ -228,15 +212,12 @@ extension Lang {
     static func alignSystemWindows() {
         let d = UserDefaults.standard
         let domain = Bundle.main.bundleIdentifier ?? ProcessInfo.processInfo.processName
-        guard let saved else {
-            if d.persistentDomain(forName: domain)?["AppleLanguages"] != nil { d.removeObject(forKey: "AppleLanguages") }
-            return
-        }
-        // the Mac's own list comes after it, read from the global settings (ours would hide it)
-        let system = d.persistentDomain(forName: UserDefaults.globalDomain)?["AppleLanguages"] as? [String] ?? []
-        let tag = systemTag(saved)
-        let wanted = [tag] + system.filter { fromTag($0) != saved }
-        if d.persistentDomain(forName: domain)?["AppleLanguages"] as? [String] != wanted { d.set(wanted, forKey: "AppleLanguages") }
+        let now = d.persistentDomain(forName: domain)?["AppleLanguages"] as? [String]
+        // the Mac's own list, read from the global settings (the app's own would hide it)
+        let macs = d.persistentDomain(forName: UserDefaults.globalDomain)?["AppleLanguages"] as? [String] ?? []
+        let wanted = LangList.appleLanguages(stored: saved, system: macs, in: codes)
+        guard wanted != now else { return }
+        if let wanted { d.set(wanted, forKey: "AppleLanguages") } else { d.removeObject(forKey: "AppleLanguages") }
     }
 
     /// Only part of the app is in this language: the rest shows in English.
@@ -244,8 +225,11 @@ extension Lang {
 
     /// A language's line in a picker: the flag, its own name and, for a partial one, a quiet
     /// "partial" in the language the app is in now. Only the look: what is saved is the code.
-    static func menuTitle(_ code: String, size: CGFloat = NSFont.systemFontSize) -> NSAttributedString {
+    static func menuTitle(_ code: String?, size: CGFloat = NSFont.systemFontSize) -> NSAttributedString {
         let font = NSFont.menuFont(ofSize: size)
+        guard let code else {   // "As the system", the first line of every picker
+            return NSAttributedString(string: "\(flag(nil))  \(tr("As the system"))", attributes: [.font: font])
+        }
         let title = NSMutableAttributedString(string: "\(flag(code))  \(native(code))", attributes: [.font: font])
         if isPartial(code) {
             title.append(NSAttributedString(string: "  \(tr("partial"))",

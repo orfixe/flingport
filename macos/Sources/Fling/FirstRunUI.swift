@@ -62,18 +62,8 @@ struct FirstRunView: View {
                 .fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 8) {
                 Text(tr("Language")).font(.system(size: 12)).foregroundStyle(.secondary)
-                Picker("", selection: Binding(
-                    get: { Lang.current },
-                    set: { code in
-                        guard code != Lang.current else { return }
-                        // Persist without relaunch so welcome strings refresh in place.
-                        Lang.set(code, relaunch: false)
-                        welcomeLang = code
-                    })) {
-                    ForEach(Lang.codes, id: \.self) { code in
-                        Text(AttributedString(Lang.menuTitle(code))).tag(code)
-                    }
-                }
+                // the words change in place; the restart is left out on the first run
+                LanguagePicker(relaunch: false) { welcomeLang = Lang.current }
                 .pickerStyle(.menu)
                 .labelsHidden()
                 .fixedSize()

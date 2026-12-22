@@ -3,32 +3,35 @@
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import AppKit
 import SwiftUI
+import FlingKit
 
-/// Port: the panel's language row — "Language" with a menu of all supported languages
-/// (native names). Picking another one relaunches FlingPort in it (as Settings → Language).
-struct LanguageRow: View {
+/// Port: the one language picker, for Settings and the first run: "As the system" and every
+/// language from `LangList.choices`, in that order, the chosen one marked. The right-click menu
+/// (LanguageMenu below) is built from the same list and titles.
+struct LanguagePicker: View {
+    /// The picker's label (Settings); empty where a caption stands beside it.
+    var label = ""
+    /// False on the first run's welcome: the words change in place, without a restart.
+    var relaunch = true
+    /// Called after a choice with `relaunch` off.
+    var changed: () -> Void = {}
+
+    private static let system = "system"   // the tag of "As the system": the choice itself is nil
+    @State private var choice = Lang.saved ?? LanguagePicker.system
+
     var body: some View {
-        HStack(spacing: 8) {
-            Text(tr("Language"))
-                .font(.system(size: 12.5))
-            Spacer(minLength: 8)
-            Picker("", selection: Binding(get: { Lang.current },
-                                          set: { if $0 != Lang.current { Lang.set($0) } })) {
-                ForEach(Lang.codes, id: \.self) { code in
-                    Text(AttributedString(Lang.menuTitle(code))).tag(code)
-                }
+        Picker(label, selection: Binding(get: { choice }, set: { pick($0) })) {
+            ForEach(LangList.choices, id: \.self) { code in
+                Text(AttributedString(Lang.menuTitle(code))).tag(code ?? Self.system)
             }
-            .pickerStyle(.menu)
-            .labelsHidden()
-            .fixedSize()
-            .controlSize(.small)
-            .help(tr("Restarts FlingPort"))
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 2)
-        .padding(.horizontal, 6)
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(tr("Language"))
+    }
+
+    private func pick(_ tag: String) {
+        guard tag != choice else { return }
+        choice = tag
+        Lang.set(tag == Self.system ? nil : tag, relaunch: relaunch)
+        changed()
     }
 }
 
@@ -40,10 +43,7 @@ enum LanguageMenu {
         let item = NSMenuItem(title: tr("Language"), action: nil, keyEquivalent: "")
         let sub = NSMenu()
         let saved = Lang.saved
-        let system = NSAttributedString(string: "\(Lang.flag(nil))  \(tr("As the system"))",
-                                        attributes: [.font: NSFont.menuFont(ofSize: 0)])
-        var entries: [(String?, NSAttributedString)] = [(nil, system)]
-        entries += Lang.codes.map { ($0, Lang.menuTitle($0, size: 0)) }
+        let entries = LangList.choices.map { ($0, Lang.menuTitle($0, size: 0)) }
         for (code, title) in entries {
             let entry = NSMenuItem(title: title.string, action: #selector(Target.pick(_:)), keyEquivalent: "")
             entry.attributedTitle = title

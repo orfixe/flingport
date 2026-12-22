@@ -12,9 +12,12 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [0.13.6] - 2026-12-22
 ### Added
+- macOS: seven more interface languages in the list: Azərbaycanca, Oʻzbekcha, Беларуская, Кыргызча, Қазақша, Հայերեն, ქართული.
 - macOS: Settings → About: the icon, the version and build, "Check for updates" (it asks GitHub for the latest release and says "You have the latest version" or names the newer one with a link to its page; nothing is downloaded or installed from there, and without a network it is one calm line), the authors of the original Fling, the licence and the links: source code, report a problem, releases, what's new.
 
 ### Fixed
+- macOS, language "As the system": FlingPort takes the first of the Mac's preferred languages that it has, in the Mac's order, and English when it has none of them. It reads the Mac's own list: after a language had been chosen in FlingPort and then "As the system" again, it could stay in the chosen one. A saved language that is no longer in the list counts as "As the system".
+- macOS: the language list is the same everywhere it is offered (Settings, the first run, the right-click menu): "As the system" first, then every language in one order, the chosen one marked. The first run's list had no "As the system", and languages without a translation of their own were left out of all three.
 - macOS: the windows macOS draws itself (choosing and saving a file, the system's own buttons in a question) are in the language chosen in FlingPort, not in the Mac's: with English or German chosen on a Russian Mac they said "Отменить" and "Сохранить". "Cancel" in FlingPort's own questions is translated in the 22 partial languages too.
 
 ### Changed
