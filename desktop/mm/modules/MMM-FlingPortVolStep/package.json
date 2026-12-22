@@ -1,0 +1,1 @@
+{"name":"mmm-flingportvolstep","version":"1.0.0","description":"Volume up/down steps. Needs FlingPort keys.","license":"MIT","author":"orfixe","private":true,"main":"MMM-FlingPortVolStep.js","scripts":{"test":"node --test test/model.test.mjs"},"flingport":{"permissions":["state","keys"],"hosts":[]}}

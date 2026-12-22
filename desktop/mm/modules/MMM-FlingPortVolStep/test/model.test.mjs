@@ -1,0 +1,1 @@
+import test from "node:test";import assert from "node:assert/strict";import {createRequire} from "node:module";const M=createRequire(import.meta.url)("../volstep-model.js");test("level",()=>{assert.equal(M.level({volume:12.6}),13);assert.equal(M.level({}),null)});

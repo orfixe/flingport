@@ -25,6 +25,9 @@ public final class NetTvCheck {
         roku();
         philips();
         viera();
+        vizio();
+        bravia();
+        vidaa();
         System.out.println(failures == 0 ? "NetTvCheck: all " + checks + " checks passed" : "NetTvCheck: " + failures + " of " + checks + " FAILED");
         if (failures != 0) System.exit(1);
     }
@@ -180,5 +183,39 @@ public final class NetTvCheck {
         eq("viera name", i[0], "Viera ST60");
         eq("viera model", i[1], "TX-P50ST60E");
         eq("not a viera", NetTvProto.vieraInfo("<root><device><manufacturer>Other</manufacturer></device></root>"), null);
+    }
+
+    private static void vizio() {
+        int[] up = NetTvProto.vizioKey(19);
+        check("vizio up", up != null && up[0] == 3 && up[1] == 8);
+        eq("vizio unknown", NetTvProto.vizioKey(9999), null);
+        check("vizio key body", NetTvProto.vizioKeyBody(3, 8).contains("\"CODESET\":3") && NetTvProto.vizioKeyBody(3, 8).contains("\"CODE\":8"));
+        String[] i = NetTvProto.vizioInfo("{\"ITEMS\":[{\"CNAME\":\"name\",\"VALUE\":\"Den\"},{\"CNAME\":\"model_name\",\"VALUE\":\"M55\"}],\"STATUS\":{}}");
+        eq("vizio name", i[0], "Den");
+        eq("vizio model", i[1], "M55");
+        Object[] st = NetTvProto.vizioPairStartParse("{\"ITEMS\":[{\"CNAME\":\"challenge_type\",\"VALUE\":1},{\"CNAME\":\"pairing_req_token\",\"VALUE\":9}]}");
+        check("vizio pair start", st != null && Integer.parseInt(String.valueOf(st[0])) == 1);
+        eq("vizio token", NetTvProto.vizioPairToken("{\"ITEMS\":[{\"CNAME\":\"auth_token\",\"VALUE\":\"tok\"}]}"), "tok");
+    }
+
+    private static void bravia() {
+        eq("bravia up", NetTvProto.braviaKey(19), "AAAAAQAAAAEAAAB0Aw==");
+        eq("bravia home", NetTvProto.braviaKey(3), "AAAAAQAAAAEAAABgAw==");
+        String[] ir = NetTvProto.braviaIrccBody(NetTvProto.braviaKey(19));
+        check("bravia ircc", ir[0].contains("X_SendIRCC") && ir[1].contains("AAAAAQAAAAEAAAB0Aw=="));
+        String[] i = NetTvProto.braviaSystemInfo("{\"result\":[{\"name\":\"Bed\",\"model\":\"KD-55\",\"macAddr\":\"AA:BB:CC:DD:EE:FF\"}],\"id\":1}");
+        eq("bravia name", i[0], "Bed");
+        eq("bravia model", i[1], "KD-55");
+        eq("bravia power on", NetTvProto.braviaPowerStatus("{\"result\":[{\"status\":\"active\"}],\"id\":1}"), Boolean.TRUE);
+    }
+
+    private static void vidaa() {
+        eq("vidaa up", NetTvProto.vidaaKey(19), "KEY_UP");
+        eq("vidaa mute", NetTvProto.vidaaKey(164), "KEY_MUTE");
+        String cid = NetTvProto.vidaaClientId("aa:bb:cc:dd:ee:ff");
+        check("vidaa client id", cid.startsWith("AABBCCDDEEFF$"));
+        eq("vidaa topic", NetTvProto.vidaaTvTopic(cid, "remote_service", "sendkey"),
+                "/remoteapp/tv/remote_service/" + cid + "/actions/sendkey");
+        check("vidaa key body", NetTvProto.vidaaKeyBody("KEY_UP").contains("KEY_UP"));
     }
 }

@@ -1,0 +1,11 @@
+{
+  "name": "mmm-flingportchannels",
+  "version": "1.0.0",
+  "description": "Channel up / down for the selected TV. Needs FlingPort keys.",
+  "license": "MIT",
+  "author": "orfixe",
+  "private": true,
+  "main": "MMM-FlingPortChannels.js",
+  "scripts": { "test": "node --test test/model.test.mjs" },
+  "flingport": { "permissions": ["state", "keys"], "hosts": [] }
+}

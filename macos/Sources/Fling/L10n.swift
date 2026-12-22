@@ -3,36 +3,124 @@
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import AppKit
 
-/// Port: Russian / English, the same way as the Windows / Linux build.
+/// Port: UI language, matching desktop `fling_langs.py`.
 ///
 /// The author's code stays English. At build time `localize.py` routes every
 /// user-visible string (Text, Button, Menu, TextField, .help, menu items)
 /// through `tr()`, which swaps it for the Russian phrase when the app runs in
-/// Russian. Strings with nothing in the table pass through unchanged.
+/// Russian. Other codes fall back to English (optional thin `ExtraL10n` packs).
+/// Strings with nothing in the table pass through unchanged.
 ///
-/// Language: follows macOS by default; the "Language" row in the panel and the
-/// right-click menu switches it and relaunches FlingPort (stored in UserDefaults).
+/// Language: follows macOS by default (`Locale.preferredLanguages` first match);
+/// the "Language" row, Settings, and the right-click menu store a choice in
+/// UserDefaults `"lang"` and relaunch (absent key = follow the system).
 enum Lang {
-    private static let key = "lang"   // "ru" | "en"; absent = follow the system
+    private static let key = "lang"   // known code; absent = follow the system
 
-    static let current: String = {
-        if let saved = UserDefaults.standard.string(forKey: key), ["ru", "en"].contains(saved) {
-            return saved
+    /// Codes matching desktop `fling_langs.LANGS` (order for pickers).
+    static let codes: [String] = [
+        "en", "ru", "uk", "pl", "de", "fr", "es", "pt", "it", "nl", "cs", "tr",
+        "sv", "ro", "hu", "el", "ar", "hi", "zh", "ja", "ko", "vi", "id", "th",
+    ]
+
+    /// Native names shown in pickers (never translated), same as `fling_langs.NATIVE`.
+    private static let natives: [String: String] = [
+        "en": "English", "ru": "Русский", "uk": "Українська", "pl": "Polski",
+        "de": "Deutsch", "fr": "Français", "es": "Español", "pt": "Português",
+        "it": "Italiano", "nl": "Nederlands", "cs": "Čeština", "tr": "Türkçe",
+        "sv": "Svenska", "ro": "Română", "hu": "Magyar", "el": "Ελληνικά",
+        "ar": "العربية", "hi": "हिन्दी", "zh": "中文", "ja": "日本語",
+        "ko": "한국어", "vi": "Tiếng Việt", "id": "Bahasa Indonesia", "th": "ไทย",
+    ]
+
+    /// Resolved language for this process (updated by `set`).
+    private(set) static var current: String = resolve()
+
+
+    /// Same emoji flag for every code (globe for system/auto).
+    static func flag(_ code: String?) -> String {
+        switch code {
+        case nil, "auto": return "🌐"
+        case "en": return "🇬🇧"
+        case "ru": return "🇷🇺"
+        case "uk": return "🇺🇦"
+        case "pl": return "🇵🇱"
+        case "de": return "🇩🇪"
+        case "fr": return "🇫🇷"
+        case "es": return "🇪🇸"
+        case "pt": return "🇧🇷"
+        case "it": return "🇮🇹"
+        case "nl": return "🇳🇱"
+        case "cs": return "🇨🇿"
+        case "tr": return "🇹🇷"
+        case "sv": return "🇸🇪"
+        case "ro": return "🇷🇴"
+        case "hu": return "🇭🇺"
+        case "el": return "🇬🇷"
+        case "ar": return "🇸🇦"
+        case "hi": return "🇮🇳"
+        case "zh": return "🇨🇳"
+        case "ja": return "🇯🇵"
+        case "ko": return "🇰🇷"
+        case "vi": return "🇻🇳"
+        case "id": return "🇮🇩"
+        case "th": return "🇹🇭"
+        default: return "🌐"
         }
-        return (Locale.preferredLanguages.first ?? "en").lowercased().hasPrefix("ru") ? "ru" : "en"
-    }()
-
+    }
     static var isRussian: Bool { current == "ru" }
 
-    /// What the user chose: "ru" / "en", nil = follow the system.
+    /// What the user chose: a known code, or nil = follow the system.
     static var saved: String? {
-        UserDefaults.standard.string(forKey: key).flatMap { ["ru", "en"].contains($0) ? $0 : nil }
+        UserDefaults.standard.string(forKey: key).flatMap { codes.contains($0) ? $0 : nil }
     }
 
-    /// Port (Settings → Language): "ru" / "en", nil = follow the system; relaunches.
-    static func set(_ code: String?) {
-        if let code { UserDefaults.standard.set(code, forKey: key) } else { UserDefaults.standard.removeObject(forKey: key) }
+    static func known(_ code: String?) -> Bool {
+        guard let code else { return false }
+        return codes.contains(code)
+    }
+
+    static func native(_ code: String) -> String { natives[code] ?? code }
+
+    /// Map a BCP-47 / locale tag (e.g. `de-DE`, `pt_BR`, `zh-Hans`) to a codes entry.
+    static func fromTag(_ tag: String?) -> String? {
+        guard var s = tag?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty else { return nil }
+        s = s.replacingOccurrences(of: "-", with: "_").lowercased()
+        let primary = s.split(separator: "_", maxSplits: 1, omittingEmptySubsequences: true)
+            .first.map(String.init) ?? s
+        if codes.contains(primary) { return primary }
+        if primary.count > 2 {
+            let two = String(primary.prefix(2))
+            if codes.contains(two) { return two }
+        }
+        return nil
+    }
+
+    /// Best match from `Locale.preferredLanguages`; English when nothing matches.
+    static func systemCode() -> String {
+        for pref in Locale.preferredLanguages {
+            if let hit = fromTag(pref) { return hit }
+        }
+        return "en"
+    }
+
+    /// Saved pref (nil / unknown) → concrete code used for `tr()` and `current`.
+    static func resolve() -> String {
+        if let saved { return saved }
+        return systemCode()
+    }
+
+    /// Port (Settings → Language): known code, nil = follow the system.
+    /// Relaunches by default; pass `relaunch: false` for first-run live refresh.
+    static func set(_ code: String?, relaunch: Bool = true) {
+        if let code, known(code) {
+            UserDefaults.standard.set(code, forKey: key)
+        } else {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
         UserDefaults.standard.synchronize()
+        current = resolve()
+        guard relaunch else { return }
         // relaunch once this instance has quit
         let p = Process()
         p.executableURL = URL(fileURLWithPath: "/bin/sh")
@@ -46,56 +134,62 @@ enum Lang {
 /// a page titled "Pause" must stay "Pause".
 func tr<S: StringProtocol>(_ s: S) -> String {
     let text = PlainWords.english[String(s)] ?? String(s)   // port: L10nConnection.swift
-    guard Lang.isRussian, !text.isEmpty else { return text }
-    // port: one line per extra table (L10n+*.swift files of each feature)
-    let exactTables: [[String: String]] = [
-        RU.exact,
-        TailscaleRU.exact,
-        FirstRunRU.exact,
-        RemoteRU.exact,
-        LiveL10n.ru,
-        PlainWords.russian,
-        SamsungRU.exact,
-        NetTVRU.exact,
-        MediaTVRU.exact,
-        TVHelperRU.exact,
-        TVTweaksRU.exact,
-        ClimateRU.exact,
-        LayoutRU.exact,
-        MotionRU.exact,
-        PickerRU.exact,
-        MiniRU.exact,
-        KeysRU.exact,
-        WidgetsRU.exact,
-        RUCasting.exact,
-        GuardL10n.ru,
-        GuardL10n.ru,
-        ShortcutsRU.exact,     // port: ShortcutsL10n.swift
-    ]
-    let patternTables: [[(NSRegularExpression, String)]] = [
-        RU.patterns,
-        TailscaleRU.patterns,
-        RemoteRU.patterns,
-        SamsungRU.patterns,
-        NetTVRU.patterns,
-        MediaTVRU.patterns,
-        TVHelperRU.patterns,
-    ]
-    for table in exactTables { if let ru = table[text] { return ru } }
-    // port: feature tables that translate with their own logic
-    let translators: [(String) -> String?] = [
-        ADBRU.translate,
-        ToolsRU.lookup,
-    ]
-    for t in translators { if let ru = t(text) { return ru } }
-    for (rx, template) in patternTables.joined() {
-        let range = NSRange(text.startIndex..., in: text)
-        if rx.firstMatch(in: text, range: range) != nil {
-            let replaced = rx.stringByReplacingMatches(in: text, range: range, withTemplate: template)
-            // Only the onboarding text joins browser names into a list; other
-            // patterns capture names (TVs, apps, scenes) that must stay as they are.
-            return rx.pattern.hasPrefix(RU.onboarding) ? RU.fixList(replaced) : replaced
+    if Lang.isRussian, !text.isEmpty {
+        // port: one line per extra table (L10n+*.swift files of each feature)
+        let exactTables: [[String: String]] = [
+            RU.exact,
+            TailscaleRU.exact,
+            FirstRunRU.exact,
+            RemoteRU.exact,
+            LiveL10n.ru,
+            PlainWords.russian,
+            SamsungRU.exact,
+            NetTVRU.exact,
+            MediaTVRU.exact,
+            TVHelperRU.exact,
+            TVTweaksRU.exact,
+            ClimateRU.exact,
+            LayoutRU.exact,
+            MotionRU.exact,
+            PickerRU.exact,
+            MiniRU.exact,
+            KeysRU.exact,
+            WidgetsRU.exact,
+            RUCasting.exact,
+            GuardL10n.ru,
+            GuardL10n.ru,
+            ShortcutsRU.exact,     // port: ShortcutsL10n.swift
+        ]
+        let patternTables: [[(NSRegularExpression, String)]] = [
+            RU.patterns,
+            TailscaleRU.patterns,
+            RemoteRU.patterns,
+            SamsungRU.patterns,
+            NetTVRU.patterns,
+            MediaTVRU.patterns,
+            TVHelperRU.patterns,
+        ]
+        for table in exactTables { if let ru = table[text] { return ru } }
+        // port: feature tables that translate with their own logic
+        let translators: [(String) -> String?] = [
+            ADBRU.translate,
+            ToolsRU.lookup,
+        ]
+        for t in translators { if let ru = t(text) { return ru } }
+        for (rx, template) in patternTables.joined() {
+            let range = NSRange(text.startIndex..., in: text)
+            if rx.firstMatch(in: text, range: range) != nil {
+                let replaced = rx.stringByReplacingMatches(in: text, range: range, withTemplate: template)
+                // Only the onboarding text joins browser names into a list; other
+                // patterns capture names (TVs, apps, scenes) that must stay as they are.
+                return rx.pattern.hasPrefix(RU.onboarding) ? RU.fixList(replaced) : replaced
+            }
         }
+        return text
+    }
+    // Thin packs for a few non-ru codes; everything else stays English.
+    if Lang.current != "en", !text.isEmpty, let hit = ExtraL10n.lookup(text, lang: Lang.current) {
+        return hit
     }
     return text
 }

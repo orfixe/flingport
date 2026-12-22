@@ -4,8 +4,8 @@
 import AppKit
 import SwiftUI
 
-/// Port: the panel's language row — "Language" with English | Русский beside it, the language
-/// in use selected. Picking the other one relaunches FlingPort in it (as Settings → Language).
+/// Port: the panel's language row — "Language" with a menu of all supported languages
+/// (native names). Picking another one relaunches FlingPort in it (as Settings → Language).
 struct LanguageRow: View {
     var body: some View {
         HStack(spacing: 8) {
@@ -14,10 +14,11 @@ struct LanguageRow: View {
             Spacer(minLength: 8)
             Picker("", selection: Binding(get: { Lang.current },
                                           set: { if $0 != Lang.current { Lang.set($0) } })) {
-                Text("English").tag("en")
-                Text("Русский").tag("ru")
+                ForEach(Lang.codes, id: \.self) { code in
+                    Text("\(Lang.flag(code))  \(Lang.native(code))").tag(code)
+                }
             }
-            .pickerStyle(.segmented)
+            .pickerStyle(.menu)
             .labelsHidden()
             .fixedSize()
             .controlSize(.small)
@@ -31,15 +32,17 @@ struct LanguageRow: View {
     }
 }
 
-/// Port: the right-click menu's "Language" submenu: As the system / English / Русский, ✓ on
-/// the chosen one.
+/// Port: the right-click menu's "Language" submenu: As the system + every supported
+/// language (native names), ✓ on the chosen one.
 enum LanguageMenu {
     @MainActor
     static func item() -> NSMenuItem {
         let item = NSMenuItem(title: tr("Language"), action: nil, keyEquivalent: "")
         let sub = NSMenu()
         let saved = Lang.saved
-        for (code, title) in [(nil as String?, tr("As the system")), ("en", "English"), ("ru", "Русский")] {
+        var entries: [(String?, String)] = [(nil, "\(Lang.flag(nil))  \(tr("As the system"))")]
+        entries += Lang.codes.map { ($0, "\(Lang.flag($0))  \(Lang.native($0))") }
+        for (code, title) in entries {
             let entry = NSMenuItem(title: title, action: #selector(Target.pick(_:)), keyEquivalent: "")
             entry.target = Target.shared
             entry.representedObject = code
