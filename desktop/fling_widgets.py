@@ -66,6 +66,29 @@ def key_of(name: str) -> str:
     return "m-" + name.lower()
 
 
+# FlingPort's own modules were "MMM-Flingport…" up to 0.13.4: the name then → (the name now,
+# what folder_digest gives for the folder those versions installed)
+OWN_RENAMED = {
+    "MMM-FlingportKeys": ("MMM-FlingPortKeys", "a13670c86b51efd05c3572a67186638dce9a18b67a17fa68ec636fc91b7036f6"),
+    "MMM-FlingportClimate": ("MMM-FlingPortClimate", "14a6e56e8a6953303599271e5a248d2fdaa5c0bb700f2838884a55dbfdebaec1"),
+    "MMM-FlingportAbout": ("MMM-FlingPortAbout", "82bbeb26500f10bbe79a87ba4554d111bc30918ce097f8536a2ef829a492f344"),
+    "MMM-FlingportFavorites": ("MMM-FlingPortFavorites",
+                               "45466cc7a88db9b67c7f997d9cd358eba235a8b39e4b17c6e4bf211c6972abe5"),
+}
+
+
+def name_now(name: str) -> str:
+    """The name FlingPort's own module has today, for the one it had up to 0.13.4 (that exact
+    spelling only); any other name as it is."""
+    return OWN_RENAMED[name][0] if name in OWN_RENAMED else name
+
+
+def folder_digest(files: dict[str, bytes]) -> str:
+    """One hash of a module's files, names and contents (line ends aside)."""
+    rows = sorted(p + "\0" + hashlib.sha256(d.replace(b"\r\n", b"\n")).hexdigest() for p, d in files.items())
+    return hashlib.sha256("\n".join(rows).encode("utf-8", "surrogatepass")).hexdigest()
+
+
 def origin(name: str) -> str:
     """A site of its own per widget (a name that never resolves), so cookies, storage and the
     renderer process are never shared."""
@@ -462,13 +485,53 @@ class Library:
             except OSError:
                 pass
             return []
-        out, seen = [], set()
+        out, seen, renamed = [], set(), False
         for r in map(clean_record, rows if isinstance(rows, list) else []):
+            if r and self._renamed_own(r):
+                renamed = True
             if r and key_of(r["module"]) not in seen and os.path.isfile(
                     os.path.join(self.folder(r["module"]), r["module"] + ".js")):
                 seen.add(key_of(r["module"]))
                 out.append(r)
+        if renamed:
+            try:                                             # not written: the next start does it again
+                write_json(self._file, {"v": 1, "widgets": out})
+            except OSError as e:
+                print("widgets.json:", repr(e), flush=True)
         return out
+
+    def _renamed_own(self, r: dict) -> bool:
+        """FlingPort's own module under the name it had up to 0.13.4: FlingPort does not offer that
+        name any more, so nothing would ever update it. If its files are still exactly the ones
+        FlingPort put there, they are replaced by today's and the record takes today's name. Its
+        config, height, place, storage (the key is the same) and on/off stay; it keeps the sites and
+        the access the user approved and gets nothing new. A copy somebody changed, and any other
+        module, is left as it is. True if `r` was changed."""
+        name, digest = OWN_RENAMED.get(r["module"], (None, None))
+        src = next((p for p in bundled() if os.path.basename(p) == name), None) if name else None
+        if src is None:
+            return False
+        try:
+            folder = self.folder(name)                       # the old name's too: one key
+            if not os.path.isdir(folder) and os.path.isdir(folder + ".old"):
+                os.replace(folder + ".old", folder)          # stopped between the two moves of _put
+            have = os.listdir(folder)                        # exact names: Windows finds either spelling
+            if name + ".js" in have:                         # the files were replaced, the record was not saved
+                pkg = Package(_read_folder(folder))
+            elif r["module"] + ".js" in have and folder_digest(_read_folder(folder)) == digest:
+                pkg = Package(read_package(src))
+                if pkg.name == name:
+                    self._put(pkg)
+            else:
+                return False
+            if pkg.name != name:
+                return False
+        except (OSError, WidgetError) as e:
+            print("widgets:", r["module"], repr(e), flush=True)
+            return False
+        r["module"] = name
+        r["permissions"] = [p for p in r["permissions"] if p in pkg.permissions]
+        return True
 
     def save(self) -> None:
         try:
@@ -512,6 +575,19 @@ class Library:
         config and height of a module that is new here (bundled_start)."""
         old = self.get(pkg.name)
         first = old or start or {}
+        self._put(pkg)
+        r = clean_record({"module": pkg.name, "config": first.get("config", {}),
+                          "height": first.get("height", 0), "enabled": True,
+                          "permissions": [p for p in pkg.permissions if p in permissions], "hosts": list(hosts)})
+        if old:
+            self.records[self.records.index(old)] = r
+        else:
+            self.records.append(r)
+        self.save()
+        return r
+
+    def _put(self, pkg: Package) -> None:
+        """The package's files in place of the module's folder: all of them, or the folder as it was."""
         final = self.folder(pkg.name)
         new, aside = final + ".new", final + ".old"
         for d in (new, aside):
@@ -531,15 +607,6 @@ class Library:
             shutil.rmtree(new, ignore_errors=True)
             raise WidgetError("Не удалось записать файлы виджета: " + (e.strerror or str(e))) from e
         shutil.rmtree(aside, ignore_errors=True)
-        r = clean_record({"module": pkg.name, "config": first.get("config", {}),
-                          "height": first.get("height", 0), "enabled": True,
-                          "permissions": [p for p in pkg.permissions if p in permissions], "hosts": list(hosts)})
-        if old:
-            self.records[self.records.index(old)] = r
-        else:
-            self.records.append(r)
-        self.save()
-        return r
 
     def update(self, name: str, **kw) -> None:
         r = self.get(name)

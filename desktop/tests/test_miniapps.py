@@ -75,27 +75,26 @@ class MiniAppsCatalog(unittest.TestCase):
             self.assertEqual(start.get("kind"), "miniapp", name)
             self.assertIs(start.get("offline"), True, name)
 
-    def test_komplekte_list_prefers_miniapp_kind(self):
-        """«В комплекте» offers miniapp; kind:module stays out; missing kind still offered."""
+    def test_komplekte_list_offers_everything_miniapps_first(self):
+        """«В комплекте» offers every bundled module that is not installed, once; `kind` only orders."""
+        lib = W.Library(tempfile.mkdtemp(prefix="fling-mini-"))
+        names = [os.path.basename(p) for p in U.offered(lib)]
+        self.assertEqual(sorted(names), sorted(os.path.basename(p) for p in W.bundled()))
+        self.assertEqual(len(names), len(set(names)))
+        for name in own_modules():                           # all of own.json, mini app or not
+            self.assertIn(name, names)
+        self.assertIn("weather", names)
+        self.assertEqual(set(names[:len(MINI)]), set(MINI))
         for name in MINI:
-            path = os.path.join(modules_dir(), name)
-            self.assertTrue(U.offer_in_miniapps_list(path), name)
-            kind = U.catalog_kind(path)
-            if kind is not None:
-                self.assertEqual(kind, "miniapp", name)
-        for name in ("MMM-FlingPortKeys", "MMM-FlingPortClimate", "MMM-FlingPortAbout",
-                     "MMM-FlingPortFavorites", "weather"):
-            path = os.path.join(modules_dir(), name)
-            if not os.path.isdir(path):
-                continue
-            kind = U.catalog_kind(path)
-            if kind == "module":
-                self.assertFalse(U.offer_in_miniapps_list(path), name)
-            elif kind is None:
-                self.assertTrue(U.offer_in_miniapps_list(path), name)
-        # pre-v2 / unknown entry: missing kind still offered (no auto-install)
-        self.assertTrue(U.offer_in_miniapps_list(os.path.join(modules_dir(), "not-in-catalog")))
+            self.assertEqual(U.catalog_kind(os.path.join(modules_dir(), name)), "miniapp", name)
+        for name in ("MMM-FlingPortKeys", "MMM-FlingPortClimate", "MMM-FlingPortAbout", "MMM-FlingPortFavorites"):
+            self.assertEqual(U.catalog_kind(os.path.join(modules_dir(), name)), "module", name)
         self.assertIsNone(U.catalog_kind(os.path.join(modules_dir(), "not-in-catalog")))
+        path = os.path.join(modules_dir(), "MMM-FlingPortKeys")
+        pkg = W.Package(W.read_package(path))
+        lib.install(pkg, [], [], W.bundled_start(path, "en"))
+        left = [os.path.basename(p) for p in U.offered(lib)]
+        self.assertEqual(left, [n for n in names if n != "MMM-FlingPortKeys"])
 
 
 class MiniAppsPackage(unittest.TestCase):

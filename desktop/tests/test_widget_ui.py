@@ -15,7 +15,7 @@ for _k in ("APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_C
     os.environ[_k] = _HOME                                   # never the user's fling.json / TVs
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
-from PyQt6.QtWidgets import QApplication, QDialog, QWidget  # noqa: E402
+from PyQt6.QtWidgets import QApplication, QDialog, QLabel, QWidget  # noqa: E402
 
 APP = QApplication.instance() or QApplication([])
 import fling_app as A  # noqa: E402
@@ -247,11 +247,11 @@ class CardsTest(unittest.TestCase):
         self.assertEqual(self.lib.get("MMM-WiFiPassword")["hosts"], [])
         self.assertFalse(page.more_box.isVisibleTo(page))
 
-    def test_komplekte_lists_miniapps_not_modules(self):
-        """Empty library: «В комплекте» shows miniapp kind (or missing), not kind:module."""
+    def test_komplekte_lists_everything_not_installed(self):
+        """Empty library: «В комплекте» shows every bundled module, mini apps first."""
         page = self.page()
-        offered = [os.path.basename(p) for p in W.bundled() if U.offer_in_miniapps_list(p)]
-        self.assertTrue(offered)
+        offered = [os.path.basename(p) for p in U.offered(self.lib)]
+        self.assertEqual(len(offered), len(W.bundled()))
         for mini in ("MMM-FlingPortNow", "MMM-FlingPortBreak", "MMM-FlingPortVolume"):
             self.assertIn(mini, offered)
             self.assertEqual(U.NAMES[mini], (
@@ -262,10 +262,14 @@ class CardsTest(unittest.TestCase):
         self.assertEqual(page.more.count(), len(offered))
         self.assertTrue(page.more_box.isVisibleTo(page))
         self.assertEqual(self.lib.records, [])  # listed ≠ installed
-        for name in ("MMM-FlingPortKeys", "MMM-FlingPortClimate", "weather"):
-            path = os.path.join(W.assets(), "modules", name)
-            if U.catalog_kind(path) == "module":
-                self.assertNotIn(name, offered)
+        self.assertEqual(set(offered[:3]), {"MMM-FlingPortNow", "MMM-FlingPortBreak", "MMM-FlingPortVolume"})
+        with open(os.path.join(W.assets(), "modules", "own.json"), encoding="utf-8") as f:
+            for m in json.load(f)["modules"]:
+                self.assertIn(m["module"], offered)
+        self.assertIn("weather", offered)
+        shown = [w.text() for i in range(page.more.count())
+                 for w in page.more.itemAt(i).widget().findChildren(QLabel)]
+        self.assertEqual(shown, [U.title_of(n) for n in offered])
 
     def test_nothing_is_written_without_a_yes(self):
         page = self.page()
