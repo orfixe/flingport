@@ -14,8 +14,8 @@ InstallModes:
 UpgradeBehavior: install
 ProductCode: '{6F1C2B9E-6A3D-4C1F-9E57-3B1F7C0D2A61}_is1'
 AppsAndFeaturesEntries:
-  - DisplayName: Flingport
-    Publisher: Flingport for Windows (port by orfixe)
+  - DisplayName: FlingPort
+    Publisher: FlingPort for Windows (port by orfixe)
     ProductCode: '{6F1C2B9E-6A3D-4C1F-9E57-3B1F7C0D2A61}_is1'
 Commands:
   - fling
