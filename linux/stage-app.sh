@@ -6,6 +6,7 @@
 # linux/make-appimage.sh and the AUR PKGBUILD. The same set as the .run (make-run.sh):
 #   DIR/app/       desktop/*.py (comments stripped), bt_remote.py, mm/, tv-icons.dex, tv-agent.apk,
 #                  tv_adb_howto.webp (from android/res/raw)
+#                  extension/ (the browser extension: chrome/ for "Load unpacked", the Firefox zip)
 #   DIR/bin/       fling, fling-tui (the launchers; a package points them at its app and Python)
 #   DIR/share/     icons (64, 128 px), flingport.desktop + flingport-cast-tab.desktop, the AppStream metainfo
 #   DIR/doc/       LICENSE, NOTICE, CREDITS.md, THIRD-PARTY-NOTICES.md
@@ -28,6 +29,12 @@ rm -rf "$DIR/app/mm"
 cp -r "$REPO/desktop/mm" "$DIR/app/mm"
 cp "$REPO/android/assets/tv-icons.dex" "$REPO/android/assets/tv-agent.apk" \
    "$REPO/android/res/raw/tv_adb_howto.webp" "$DIR/app/"
+# the browser extension, as in the .run: the folder for "Load unpacked" and the Firefox zip
+"$PY" "$REPO/extension/build.py" chrome firefox >/dev/null
+rm -rf "$DIR/app/extension"
+mkdir -p "$DIR/app/extension"
+cp -r "$REPO/extension/dist/chrome" "$DIR/app/extension/"
+cp "$REPO"/extension/dist/fling-firefox-*.zip "$DIR/app/extension/"
 cp "$REPO/linux/fling" "$REPO/linux/fling-tui" "$DIR/bin/"
 cp "$REPO/docs/screenshots/logo.png" "$DIR/share/flingport-64.png"
 cp "$REPO/extension/src/icons/fling-128.png" "$DIR/share/flingport-128.png"
