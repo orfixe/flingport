@@ -228,8 +228,19 @@ function measure () {
 	const height = Math.ceil(inner + pad);
 	measuring = false;
 	if (fixedHeight || height === lastHeight) return;
+	const was = lastHeight;
 	lastHeight = height;
-	call("resize", { height }).catch(() => {});
+	// a height the app never heard of is not remembered: the next look sends it again
+	call("resize", { height }).catch(() => { if (lastHeight === height) lastHeight = was; });
+}
+
+// The panel was closed and is shown again. The app takes no calls from a hidden card (and the Mac
+// suspends its page), so a height that changed as the panel closed never reached it: the card
+// stayed as high as before and cut its content (the Wi-Fi card's QR code). Say the height again.
+function measureAgain () {
+	if (document.hidden) return;
+	lastHeight = -1;
+	measure();
 }
 
 // ---- start -----------------------------------------------------------------------------------
@@ -287,6 +298,8 @@ async function start () {
 		}, 250);
 	}).observe(container, { childList: true, characterData: true, subtree: true });
 	addEventListener("resize", measure);
+	document.addEventListener("visibilitychange", measureAgain);
+	addEventListener("pageshow", measureAgain);
 	try {
 		await Translator.loadCoreTranslations(lang);
 		await loadFile(data.path + data.file);
@@ -325,7 +338,11 @@ function watchVisibility (module) {
 			Log.error(e);
 		}
 	};
-	on("visible", (v) => set(Boolean(v && typeof v === "object" ? v.visible : v)));
+	on("visible", (v) => {
+		const shown = Boolean(v && typeof v === "object" ? v.visible : v);
+		set(shown);
+		if (shown) measureAgain();   // the app takes no calls from a hidden card: say the height again
+	});
 	document.addEventListener("visibilitychange", () => set(!document.hidden));
 }
 
