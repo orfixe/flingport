@@ -18,10 +18,15 @@ enum Lang {
     private static let key = "lang"   // known code; absent = follow the system
 
     /// Codes matching desktop `fling_langs.LANGS` (order for pickers).
-    static let codes: [String] = [
+    static let all: [String] = [
         "en", "ru", "uk", "pl", "de", "fr", "es", "pt", "it", "nl", "cs", "tr",
         "sv", "ro", "hu", "el", "ar", "hi", "zh", "ja", "ko", "vi", "id", "th",
     ]
+
+    /// The languages the Mac app has words in: English, Russian and those with a pack in
+    /// ExtraL10n. A language chosen in a picker that then shows the whole app in English
+    /// (Arabic, Japanese… had no pack) looked broken, so only these are offered and followed.
+    static let codes: [String] = all.filter { $0 == "en" || $0 == "ru" || ExtraL10n.has($0) }
 
     /// Native names shown in pickers (never translated), same as `fling_langs.NATIVE`.
     private static let natives: [String: String] = [
