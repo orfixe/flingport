@@ -25,6 +25,7 @@ struct PanelHeader: View {
             }
             .buttonStyle(.plain)
             .help(tr(screen.running == .screen ? "Close the screen" : "Screen in its own window"))
+            .accessibilityLabel(tr(screen.running == .screen ? "Close the screen" : "Screen in its own window"))
             icon(screen.running == .mouseOnly ? "cursorarrow.motionlines.click" : "cursorarrow.motionlines",
                  screen.running == .mouseOnly ? "Close the mouse" : "Mouse only, no picture") {
                 Live.toggle(.mouseOnly, state)
@@ -46,6 +47,7 @@ struct PanelHeader: View {
             }
             .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
             .help(tr("More"))
+            .accessibilityLabel(tr("More"))
             // port: the second window beside the remote (tabs, what plays, widgets), shown or hidden (kept).
             // A tonal pill with its name, so it doesn't pass for one of the icons: what it hides is there.
             SideWindowPill(column: column, playing: state.panel == .casting || adb.nowPlaying.isLive)
@@ -60,6 +62,7 @@ struct PanelHeader: View {
     private func icon(_ name: String, _ help: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) { Image(systemName: name).font(.system(size: 13)) }
             .buttonStyle(.borderless).help(tr(help))
+            .accessibilityLabel(tr(help))            // VoiceOver read the symbol's own name ("gearshape")
     }
 }
 

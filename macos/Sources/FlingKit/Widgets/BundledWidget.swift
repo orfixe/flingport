@@ -59,6 +59,15 @@ public struct BundledWidget: Equatable, Sendable {
 }
 
 public extension BundledWidget {
+    /// Modules that came with FlingPort once and no longer do: a card added then keeps the name people
+    /// know it by ("Погода", not "Weather" made up from the folder's name) and the hosts it never needed
+    /// stay unasked. Not offered again: "Included with FlingPort" lists the folders that are there.
+    /// `language`: "ru" or "en". Weather came with 0.13.5 and left in 0.13.6.
+    static func retired(language: String) -> [String: BundledWidget] {
+        ["weather": BundledWidget(title: language == "ru" ? "Погода" : "Weather", config: "{}", height: 0,
+                                  hosts: ["api.open-meteo.com"], notNeeded: ["api.bigdatacloud.net"], kind: .module)]
+    }
+
     /// FlingPort's own modules were named MMM-Flingport… up to 0.13.4, and a card added then keeps
     /// that name: the catalog knows it by the new one. (MMM-FlingportWiFi, the Mac's own, kept its name.)
     static func catalogName(_ module: String) -> String {

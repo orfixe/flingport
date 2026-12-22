@@ -148,8 +148,9 @@ public enum SamsungProtocol {
         let raw = (dev["name"] as? String) ?? (obj["name"] as? String) ?? "Samsung TV"
         let model = (dev["modelName"] as? String) ?? (dev["model"] as? String) ?? ""
         let mac = ((dev["wifiMac"] as? String) ?? "").lowercased()
-        let power = ((dev["PowerState"] as? String) ?? "on").lowercased()
-        return SamsungTV(ip: ip, name: unescape(raw), model: model, mac: mac, isOn: power == "on")
+        let said = dev["PowerState"] as? String
+        return SamsungTV(ip: ip, name: unescape(raw), model: model, mac: mac, isOn: (said ?? "on").lowercased() == "on",
+                         saysPower: said != nil)
     }
 
     static func unescape(_ s: String) -> String {
@@ -260,8 +261,12 @@ public struct SamsungTV: Equatable, Hashable, Codable, Sendable {
     public var model: String
     public var mac: String
     public var isOn: Bool
-    public init(ip: String, name: String, model: String, mac: String, isOn: Bool = true) {
+    /// The TV's description has a "PowerState": `isOn` is its word. False: it has none (UE50NU7002 and its
+    /// like), and `isOn` only says that it answers. nil in a record kept by an older FlingPort.
+    public var saysPower: Bool?
+    public init(ip: String, name: String, model: String, mac: String, isOn: Bool = true, saysPower: Bool? = nil) {
         self.ip = ip; self.name = name; self.model = model; self.mac = mac; self.isOn = isOn
+        self.saysPower = saysPower
     }
     /// The token is kept per TV: by MAC when the TV tells it (the IP can change), else by IP.
     public var tokenKey: String { mac.isEmpty ? ip : mac }

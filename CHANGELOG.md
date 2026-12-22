@@ -49,6 +49,11 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Fixed
 - Windows, Linux: the first run shows the language of the system as selected and saves "As the system" unless another language is picked (it used to save the detected language itself, so a later change of the system's language was not followed). The list of languages there scrolls instead of opening as tall as the screen.
+- macOS: a Samsung TV that does not report its power state (UE50NU7002 and its like) answers on the network for a minute or more after it was turned off. For two minutes after FlingPort itself turned it off it now counts as off: a second "Turn off", the sleep timer or a scene no longer sends the power key again, which turned the TV back on, and "Turn on" in that time turns it on.
+- macOS: the three small controls of a mini app's card (drag, fold, menu) have a line of their own above the card. They lay over its top right corner and covered the end of a first line: in "Now on TV", in "What is this film", on the third tile of "Favourites".
+- macOS: VoiceOver reads the buttons of the panel's header and of a card by what they do ("Settings…", "Mini view", "Fold"), not by the names of their symbols.
+- macOS: Settings → Appearance: a theme with a colour of its own tints the sidebar of Settings too, and the white "Paper" icon in the row of icons has an edge, so it no longer looks smaller than its neighbours.
+- macOS: a "Weather" card added in 0.13.5 keeps its name now that Weather no longer comes with FlingPort.
 - Windows, Linux: Settings → General scrolls the list of languages to the chosen one; a saved language that no longer exists is shown as "As the system" instead of the system's language being marked as chosen.
 - Windows, Linux, in languages other than English and Russian: "Type text", "Link to TV", "Select TV" in the compact view, "Menu ▾" and buttons with a key in brackets stayed English; Ukrainian words were spoilt when a text was translated twice ("Вибрати TV").
 - Windows, LIVE: with the LIVE window behind another window, or minimised, the mouse no longer goes on moving the cursor on the TV from the place where the picture had been.
