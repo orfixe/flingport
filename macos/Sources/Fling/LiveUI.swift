@@ -88,6 +88,13 @@ enum Live {
 
     private static func report(_ error: LiveError) {
         guard let state else { return }
+        // port: adb and scrcpy go the system's way; behind a VPN that has the home network the
+        // line says so in place of "turn debugging on"
+        switch error {
+        case .notConnected, .closed:
+            if let ip = state.selectedDevice?.ip, state.vpnHides(ip) { state.lastError = TVFindText.vpnBlocks; return }
+        default: break
+        }
         state.lastError = message(error)
     }
 

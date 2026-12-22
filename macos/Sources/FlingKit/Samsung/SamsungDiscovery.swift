@@ -63,11 +63,23 @@ public enum SamsungDiscovery {
         if let ip, ip.split(separator: ".").count == 4 {
             targets.append(ip.split(separator: ".").prefix(3).joined(separator: ".") + ".255")
         }
-        let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
-        guard fd >= 0 else { return false }
-        defer { close(fd) }
-        var on: Int32 = 1
-        setsockopt(fd, SOL_SOCKET, SO_BROADCAST, &on, socklen_t(MemoryLayout<Int32>.size))
+        // the system's own choice of network, and each of the Mac's own cards by itself: a VPN that
+        // takes all traffic would carry the broadcast into its tunnel, where no TV hears it
+        var fds: [Int32] = []
+        defer { fds.forEach { close($0) } }
+        for card in [nil] + LocalNet.cards().filter({ $0.name.hasPrefix("en") }).map(Optional.init) {
+            let fd = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP)
+            guard fd >= 0 else { continue }
+            var on: Int32 = 1
+            setsockopt(fd, SOL_SOCKET, SO_BROADCAST, &on, socklen_t(MemoryLayout<Int32>.size))
+            if let card {
+                var index = Int32(bitPattern: card.index)
+                // a card that can't be named (gone meanwhile): this socket is left out, the first one still sends
+                guard setsockopt(fd, IPPROTO_IP, IP_BOUND_IF, &index, socklen_t(MemoryLayout<Int32>.size)) == 0 else { close(fd); continue }
+            }
+            fds.append(fd)
+        }
+        guard !fds.isEmpty else { return false }
         let bytes = [UInt8](packet)
         for _ in 0..<3 {
             for t in targets {
@@ -76,9 +88,11 @@ public enum SamsungDiscovery {
                     dest.sin_family = sa_family_t(AF_INET)
                     dest.sin_port = port.bigEndian
                     inet_pton(AF_INET, t, &dest.sin_addr)
-                    withUnsafePointer(to: &dest) { p in
-                        p.withMemoryRebound(to: sockaddr.self, capacity: 1) {
-                            _ = sendto(fd, bytes, bytes.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+                    for fd in fds {
+                        withUnsafePointer(to: &dest) { p in
+                            p.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                                _ = sendto(fd, bytes, bytes.count, 0, $0, socklen_t(MemoryLayout<sockaddr_in>.size))
+                            }
                         }
                     }
                 }
