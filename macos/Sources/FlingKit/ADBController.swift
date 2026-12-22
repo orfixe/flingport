@@ -150,7 +150,21 @@ public final class ADBController: ObservableObject {
             return (c.reach(ip: ip, typed: typedPort, announce: ann), ann)
         }.value
         guard ip == self.ip else { return }
+        // port: adb goes the system's way. The TV's ADB port answers on the Mac's own card and a VPN
+        // has the way to it: the VPN is why, not debugging that is off
+        if reach == .offline || reach == .closed, ann.pairing == nil, await vpnHides(ip, typedPort) {
+            guard ip == self.ip else { return }
+            link = .failed(TVFindText.vpnBlocks)
+            fail(TVFindText.vpnBlocks)
+            return
+        }
         after(reach, announce: ann, ip: ip)
+    }
+
+    /// The TV's ADB port says ADB's hello through the Mac's own card while a VPN has the way there.
+    var vpnHides: @Sendable (String, Int?) async -> Bool = { ip, port in
+        guard TVReachability.tunnelled(ip) else { return false }
+        return await TVReachability.talksBack(host: ip, port: UInt16(exactly: port ?? 5555) ?? 5555, timeout: 2)
     }
 
     private func after(_ reach: ADBReach, announce: ADBAnnounce, ip: String) {

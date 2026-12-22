@@ -71,6 +71,15 @@ public extension BundledWidget {
         catalog[module] ?? catalog[catalogName(module)]
     }
 
+    /// Settings → Mini apps, "Included with FlingPort": every bundled module that isn't on the panel
+    /// yet (a card added before 0.13.5 counts under its old name), the mini apps first, then the
+    /// rest (MagicMirror² modules and those the catalog gives no kind), each in the order given.
+    static func offered(_ bundled: [String], installed: [String], catalog: [String: BundledWidget]) -> [String] {
+        let have = Set(installed + installed.map(catalogName))
+        let left = bundled.filter { !have.contains($0) }
+        return left.filter { catalog[$0]?.kind == .miniapp } + left.filter { catalog[$0]?.kind != .miniapp }
+    }
+
     /// A name for a module the catalog doesn't know: "MMM-FlingPortKeys" → "FlingPort Keys",
     /// "MMM-FlingportKeys" → "FlingPort Keys", "weather" → "Weather".
     static func plainTitle(_ module: String) -> String {

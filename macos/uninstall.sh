@@ -47,6 +47,8 @@ fi
 if [ -z "${FLING_PORT_HOME:-}" ]; then
   while security delete-internet-password -l "Flingport · Kodi" >/dev/null 2>&1; do echo "removed: Keychain \"Flingport · Kodi\""; done
   while security delete-generic-password -s "Flingport · Climate" >/dev/null 2>&1; do echo "removed: Keychain \"Flingport · Climate\""; done
+  while security delete-generic-password -s "Flingport · TV keys" >/dev/null 2>&1; do echo "removed: Keychain \"Flingport · TV keys\""; done
+  while security delete-generic-password -s "Flingport · Wi-Fi for guests" >/dev/null 2>&1; do echo "removed: Keychain \"Flingport · Wi-Fi for guests\""; done
   defaults delete "$ID" >/dev/null 2>&1 || true
 fi
 

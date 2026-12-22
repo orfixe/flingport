@@ -24,31 +24,13 @@ public enum NetTVNet {
         }
         let (data, resp): (Data, HTTPURLResponse)
         if let host = trustHost {
-            let cfg = TVHTTP.configuration(timeout)
-            let session = URLSession(configuration: cfg, delegate: TrustTV(host: host), delegateQueue: nil)
-            defer { session.finishTasksAndInvalidate() }
-            let pair = try await session.data(for: req)
-            guard let http = pair.1 as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-            (data, resp) = (pair.0, http)
+            // port: the TV's own certificate, at home only, by the Mac's own card past a VPN (LocalNet.swift)
+            (data, resp) = try await TVHTTP.data(for: req, timeout: timeout, trusting: host)
         } else {
             (data, resp) = try await TVHTTP.data(for: req, timeout: timeout)
         }
         guard (200..<300).contains(resp.statusCode) else { throw Refused(status: resp.statusCode) }
         return data
-    }
-
-    private final class TrustTV: NSObject, URLSessionTaskDelegate {
-        let host: String
-        init(host: String) { self.host = host }
-        func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
-                        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
-            if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
-               challenge.protectionSpace.host == host, let trust = challenge.protectionSpace.serverTrust {
-                completionHandler(.useCredential, URLCredential(trust: trust))
-            } else {
-                completionHandler(.performDefaultHandling, nil)
-            }
-        }
     }
 
     /// SmartCast: HTTPS first (the TV's own certificate), then plain HTTP for tests.
