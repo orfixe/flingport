@@ -40,15 +40,75 @@ enum ShotLive {
                     }
                     shootMenu("live-language-list", popup.menu) { popup.performClick(nil) }
                 }
+                // About once more, asking GitHub for real as the button does, with the line it ends on
+                if page == .about {
+                    w.close()
+                    ShotHarness.checksUpdatesAtOnce = true
+                    let asked = SettingsWindow.make(page: .about)
+                    asked.appearance = NSApp.appearance
+                    asked.makeKeyAndOrderFront(nil)
+                    settle(7)
+                    capture(CGWindowID(asked.windowNumber), "live-about-checked")
+                    asked.close()
+                    ShotHarness.checksUpdatesAtOnce = false
+                }
                 w.close()
             }
         }
+        if wanted("dialogs") { dialogs() }
         if wanted("menu"), let menu = LanguageMenu.item().submenu {
             shootMenu("live-language-menu", menu) {
                 menu.popUp(positioning: nil, at: NSPoint(x: 200, y: (NSScreen.main?.visibleFrame.maxY ?? 800) - 40), in: nil)
             }
         }
         exit(0)
+    }
+
+    /// What macOS draws itself: an alert with the system's own button, one with ours, the file
+    /// windows. Their buttons have to be in the app's language and their background in its theme.
+    private static func dialogs() {
+        let plain = NSAlert()
+        plain.alertStyle = .warning
+        plain.messageText = tr("FlingPort stopped a program")
+        plain.informativeText = String(format: tr("%@ kept more than 30%% of the processor busy for 90 seconds."), "catt")
+        shootAlert(plain, "live-alert-system-button")
+
+        let ours = NSAlert()
+        ours.messageText = tr("These TVs already have other keys here:")
+        ours.informativeText = "Mi TV Stick 4K"
+        ours.addButton(withTitle: tr("Keep mine"))
+        ours.addButton(withTitle: tr("Replace"))
+        ours.addButton(withTitle: tr("Cancel"))
+        shootAlert(ours, "live-alert-own-buttons")
+
+        // an empty folder: nothing of this Mac's files gets into the picture
+        let empty = URL(fileURLWithPath: folder).appendingPathComponent("empty")
+        try? FileManager.default.createDirectory(at: empty, withIntermediateDirectories: true)
+        let open = NSOpenPanel()
+        open.directoryURL = empty
+        shoot(open, "live-open-panel")
+        open.close()
+        let save = NSSavePanel()
+        save.directoryURL = empty
+        save.nameFieldStringValue = "FlingPort.\(KeyFile.fileExtension)"
+        shoot(save, "live-save-panel")
+        save.close()
+    }
+
+    /// The alert as the app shows it (runModal), photographed and dismissed.
+    private static func shootAlert(_ alert: NSAlert, _ name: String) {
+        let known = Set(windowNumbers())
+        let timer = Timer(timeInterval: 1.5, repeats: false) { _ in
+            MainActor.assumeIsolated {
+                // macOS may draw the alert in a window of its own, not in alert.window: every new one
+                let new = windowNumbers().filter { !known.contains($0) }
+                for (i, id) in new.enumerated() { capture(id, i == 0 ? name : "\(name)-\(i)") }
+                NSApp.abortModal()
+            }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        alert.runModal()
+        alert.window.orderOut(nil)
     }
 
     /// The window on screen, as <name>-<suffix>.png.

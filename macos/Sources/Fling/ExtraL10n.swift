@@ -19,6 +19,7 @@ enum ExtraL10n {
     /// Small chrome set: language row, Settings, first-run welcome.
     private static let tables: [String: [String: String]] = [
         "uk": [
+            "Cancel": "Скасувати",   // as macOS words it in its own windows
             "partial": "частково",
             "Language": "Мова",
             "As the system": "Як у системі",
@@ -30,6 +31,7 @@ enum ExtraL10n {
             "Skip": "Пропустити"
         ],
         "pl": [
+            "Cancel": "Anuluj",   // as macOS words it in its own windows
             "partial": "częściowo",
             "Language": "Język",
             "As the system": "Jak w systemie",
@@ -41,6 +43,7 @@ enum ExtraL10n {
             "Skip": "Pomiń"
         ],
         "de": [
+            "Cancel": "Abbrechen",   // as macOS words it in its own windows
             "partial": "teilweise",
             "Language": "Sprache",
             "As the system": "Wie im System",
@@ -52,6 +55,7 @@ enum ExtraL10n {
             "Skip": "Überspringen"
         ],
         "fr": [
+            "Cancel": "Annuler",   // as macOS words it in its own windows
             "partial": "partiel",
             "Language": "Langue",
             "As the system": "Comme le système",
@@ -63,6 +67,7 @@ enum ExtraL10n {
             "Skip": "Passer"
         ],
         "es": [
+            "Cancel": "Cancelar",   // as macOS words it in its own windows
             "partial": "parcial",
             "Language": "Idioma",
             "As the system": "Como el sistema",
@@ -74,6 +79,7 @@ enum ExtraL10n {
             "Skip": "Omitir"
         ],
         "pt": [
+            "Cancel": "Cancelar",   // as macOS words it in its own windows
             "partial": "parcial",
             "Language": "Idioma",
             "As the system": "Como no sistema",
@@ -85,6 +91,7 @@ enum ExtraL10n {
             "Skip": "Pular"
         ],
         "it": [
+            "Cancel": "Annulla",   // as macOS words it in its own windows
             "partial": "parziale",
             "Language": "Lingua",
             "As the system": "Come il sistema",
@@ -96,6 +103,7 @@ enum ExtraL10n {
             "Skip": "Salta"
         ],
         "nl": [
+            "Cancel": "Annuleer",   // as macOS words it in its own windows
             "partial": "gedeeltelijk",
             "Language": "Taal",
             "As the system": "Zoals het systeem",
@@ -107,6 +115,7 @@ enum ExtraL10n {
             "Skip": "Overslaan"
         ],
         "cs": [
+            "Cancel": "Zrušit",   // as macOS words it in its own windows
             "partial": "částečně",
             "Language": "Jazyk",
             "As the system": "Jako systém",
@@ -118,6 +127,7 @@ enum ExtraL10n {
             "Skip": "Přeskočit"
         ],
         "tr": [
+            "Cancel": "Vazgeç",   // as macOS words it in its own windows
             "partial": "kısmi",
             "Language": "Dil",
             "As the system": "Sistem gibi",
@@ -129,6 +139,7 @@ enum ExtraL10n {
             "Skip": "Atla"
         ],
         "sv": [
+            "Cancel": "Avbryt",   // as macOS words it in its own windows
             "partial": "delvis",
             "Language": "Språk",
             "As the system": "Som systemet",
@@ -140,6 +151,7 @@ enum ExtraL10n {
             "Skip": "Hoppa över"
         ],
         "ro": [
+            "Cancel": "Anulați",   // as macOS words it in its own windows
             "partial": "parțial",
             "Language": "Limbă",
             "As the system": "Ca sistemul",
@@ -151,6 +163,7 @@ enum ExtraL10n {
             "Skip": "Omite"
         ],
         "hu": [
+            "Cancel": "Mégsem",   // as macOS words it in its own windows
             "partial": "részleges",
             "Language": "Nyelv",
             "As the system": "Rendszer szerint",
@@ -162,6 +175,7 @@ enum ExtraL10n {
             "Skip": "Kihagyás"
         ],
         "el": [
+            "Cancel": "Ακύρωση",   // as macOS words it in its own windows
             "partial": "μερικώς",
             "Language": "Γλώσσα",
             "As the system": "Όπως το σύστημα",
@@ -173,6 +187,7 @@ enum ExtraL10n {
             "Skip": "Παράλειψη"
         ],
         "ar": [
+            "Cancel": "إلغاء",   // as macOS words it in its own windows
             "partial": "جزئي",
             "Language": "اللغة",
             "As the system": "كما في النظام",
@@ -184,6 +199,7 @@ enum ExtraL10n {
             "Skip": "تخطِّ"
         ],
         "hi": [
+            "Cancel": "रद्द करें",   // as macOS words it in its own windows
             "partial": "आंशिक",
             "Language": "भाषा",
             "As the system": "सिस्टम के अनुसार",
@@ -195,6 +211,7 @@ enum ExtraL10n {
             "Skip": "छोड़ें"
         ],
         "zh": [
+            "Cancel": "取消",   // as macOS words it in its own windows
             "partial": "部分",
             "Language": "语言",
             "As the system": "跟随系统",
@@ -206,6 +223,7 @@ enum ExtraL10n {
             "Skip": "跳过"
         ],
         "ja": [
+            "Cancel": "キャンセル",   // as macOS words it in its own windows
             "partial": "一部",
             "Language": "言語",
             "As the system": "システムと同じ",
@@ -217,6 +235,7 @@ enum ExtraL10n {
             "Skip": "スキップ"
         ],
         "ko": [
+            "Cancel": "취소",   // as macOS words it in its own windows
             "partial": "일부",
             "Language": "언어",
             "As the system": "시스템과 동일",
@@ -228,6 +247,7 @@ enum ExtraL10n {
             "Skip": "건너뛰기"
         ],
         "vi": [
+            "Cancel": "Hủy",   // as macOS words it in its own windows
             "partial": "một phần",
             "Language": "Ngôn ngữ",
             "As the system": "Theo hệ thống",
@@ -239,6 +259,7 @@ enum ExtraL10n {
             "Skip": "Bỏ qua"
         ],
         "id": [
+            "Cancel": "Batalkan",   // as macOS words it in its own windows
             "partial": "sebagian",
             "Language": "Bahasa",
             "As the system": "Ikuti sistem",
@@ -250,6 +271,7 @@ enum ExtraL10n {
             "Skip": "Lewati"
         ],
         "th": [
+            "Cancel": "ยกเลิก",   // as macOS words it in its own windows
             "partial": "บางส่วน",
             "Language": "ภาษา",
             "As the system": "ตามระบบ",

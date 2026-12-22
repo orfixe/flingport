@@ -11,6 +11,12 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ## [Unreleased]
 
 ## [0.13.6] - 2026-12-22
+### Added
+- macOS: Settings → About: the icon, the version and build, "Check for updates" (it asks GitHub for the latest release and says "You have the latest version" or names the newer one with a link to its page; nothing is downloaded or installed from there, and without a network it is one calm line), the authors of the original Fling, the licence and the links: source code, report a problem, releases, what's new.
+
+### Fixed
+- macOS: the windows macOS draws itself (choosing and saving a file, the system's own buttons in a question) are in the language chosen in FlingPort, not in the Mac's: with English or German chosen on a Russian Mac they said "Отменить" and "Сохранить". "Cancel" in FlingPort's own questions is translated in the 22 partial languages too.
+
 ### Changed
 - The list of interface languages is in alphabetical order of the languages' own names, Latin script first, then the other scripts, on Windows, Linux, Android and macOS. "As the system" stays first.
 - macOS: a language that is translated only in part has a quiet "partial" beside its name in the language lists (Settings, the panel, the first run, the right-click menu), in the language FlingPort is in. It is decided by the share of translated texts (under 95 %), not by a list: English and Russian are whole.
