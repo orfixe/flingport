@@ -68,7 +68,7 @@ enum ShotHarness {
         }
         // FLING_SHOT_LIVE=1 (or a list of its parts): the real windows, on screen (ShotLive.swift)
         if ProcessInfo.processInfo.environment["FLING_SHOT_LIVE"] != nil {
-            ShotLive.run(into: folder, suffix: suffix)
+            ShotLive.run(into: folder, suffix: suffix, state: state)
         }
         // FLING_SHOT_WINDOWS=1: the windows besides the panel, each as its own picture, for looking them
         // over in both themes and every language. Not "TV keys" and not "Remote access": those show

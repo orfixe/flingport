@@ -14,7 +14,7 @@ enum ShotLive {
     private static var folder = ""
     private static var suffix = ""
 
-    static func run(into folder: String, suffix: String) {
+    static func run(into folder: String, suffix: String, state: AppState) {
         self.folder = folder
         self.suffix = suffix
         NSApp.setActivationPolicy(.accessory)
@@ -32,12 +32,7 @@ enum ShotLive {
                 shoot(w, "live-settings-\(page.rawValue)")
                 // General: the language list, open
                 if page == .general, let popup = find(NSPopUpButton.self, in: w.contentView) {
-                    // the list opens with the chosen language over the button: lower the window, so
-                    // that the languages above it have room and the list isn't cut
-                    if let screen = NSScreen.main?.visibleFrame {
-                        w.setFrameOrigin(NSPoint(x: w.frame.minX, y: screen.minY - w.frame.height * 0.45))
-                        settle(0.3)
-                    }
+                    makeRoom(w, for: popup)
                     shootMenu("live-language-list", popup.menu) { popup.performClick(nil) }
                 }
                 // About once more, asking GitHub for real as the button does, with the line it ends on
@@ -56,6 +51,25 @@ enum ShotLive {
             }
         }
         if wanted("dialogs") { dialogs() }
+        // the first run's welcome in the panel, its language list open
+        if wanted("firstrun") {
+            FirstRunCenter.shared.step = .welcome
+            let host = NSHostingController(rootView: PanelView(state: state, probesPermissions: false).fixedSize())
+            let w = NSWindow(contentViewController: host)
+            w.styleMask = [.titled]
+            w.title = "FlingPort"
+            if let screen = NSScreen.main?.visibleFrame { w.setFrameOrigin(NSPoint(x: screen.midX - 200, y: screen.minY + 20)) }
+            shoot(w, "live-firstrun")
+            if let popup = find(NSPopUpButton.self, in: w.contentView) {
+                makeRoom(w, for: popup)
+                shootMenu("live-firstrun-language-list", popup.menu) { popup.performClick(nil) }
+            } else {
+                print("live-firstrun-language-list: no popup found")
+            }
+            w.close()
+            FirstRunCenter.shared.step = nil
+        }
+        print("language: saved \(Lang.saved ?? "nil (as the system)"), the Mac's \(Lang.systemLanguages()), runs in \(Lang.current)")
         if wanted("menu"), let menu = LanguageMenu.item().submenu {
             shootMenu("live-language-menu", menu) {
                 menu.popUp(positioning: nil, at: NSPoint(x: 200, y: (NSScreen.main?.visibleFrame.maxY ?? 800) - 40), in: nil)
@@ -109,6 +123,21 @@ enum ShotLive {
         RunLoop.main.add(timer, forMode: .common)
         alert.runModal()
         alert.window.orderOut(nil)
+    }
+
+    /// A list opens with the chosen line over its button. Puts the window where the lines above
+    /// the chosen one and those below it both have room, so that the picture has the whole list
+    /// (when the screen is high enough for it: a list longer than the screen scrolls, as in the app).
+    private static func makeRoom(_ w: NSWindow, for popup: NSPopUpButton) {
+        guard let screen = NSScreen.main?.visibleFrame else { return }
+        let row: CGFloat = 24
+        let above = CGFloat(popup.indexOfSelectedItem + 1) * row + 20
+        let below = CGFloat(popup.numberOfItems - popup.indexOfSelectedItem) * row + 20
+        let inWindow = w.frame.height - popup.convert(popup.bounds, to: nil).midY   // the button, from the window's top
+        // the button's distance from the top of the screen: enough for the lines above, not more than leaves room below
+        let wanted = max(above, min(screen.height - below, max(above, inWindow)))
+        w.setFrameTopLeftPoint(NSPoint(x: w.frame.minX, y: screen.maxY - (wanted - inWindow)))
+        settle(0.3)
     }
 
     /// The window on screen, as <name>-<suffix>.png.
