@@ -83,7 +83,7 @@ class WithAdb(Base):
                 (A, "_port_answers", lambda ip, p, tries=1: self.port(p)),
                 (A, "live_conf", lambda: self.conf),
                 (A.AG, "link_for", lambda *a, **k: None), (A.SV.NT, "tunnelled", lambda ip: False),
-                (A.SV.NT, "arp_nudge", lambda ip: False)):
+                (A.SV.NT, "arp_nudge", lambda ip: False), (A.SV.NT, "kept_away", lambda ip, ports: False)):
             p = mock.patch.object(target, name, value)
             p.start()
             self.addCleanup(p.stop)
@@ -167,6 +167,19 @@ class Link(WithAdb):
             with mock.patch.object(A.SV.NT, "tunnelled", lambda ip: True), \
                     mock.patch.object(A.SV.NT, "talks_back", lambda ip, ports: says):
                 self.assertIs("VPN" in A._adb_ready_error(IP, "Экран"), want)
+
+    def test_adbd_that_answers_by_the_card_but_not_to_adb_is_the_vpn(self):
+        """adb can't be sent by the home card: the TV talks there, adb got nothing through the tunnel."""
+        self.adb.tv[f"{IP}:5555"] = "mute"
+        for by_card, want in ((True, True), (False, False)):
+            asked = []
+            with mock.patch.object(A.SV.NT, "tunnelled", lambda ip: True), \
+                    mock.patch.object(A.SV.NT, "talks_back", lambda ip, ports: True), \
+                    mock.patch.object(A.SV.NT, "kept_away", lambda ip, ports: asked.append((ip, list(ports))) or by_card):
+                self.assertIs("VPN" in A._adb_ready_error(IP, "Экран"), want)
+            self.assertEqual(asked, [(IP, [5555])])
+        with mock.patch.object(A.SV.NT, "kept_away", side_effect=AssertionError("asked without a VPN")):
+            self.assertNotIn("VPN", A._adb_ready_error(IP, "Экран"))
 
     def test_a_silent_tv_that_had_adb_is_off_not_locked(self):
         self.open, self.closed = set(), None
