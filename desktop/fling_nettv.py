@@ -2299,6 +2299,25 @@ def make_remotes(conf: dict, save) -> dict:
         def play(self, url: str, title: str, mime: str):
             raise RuntimeError("Этот ТВ не принимает файлы")
 
+        _worker = None
+
+        def _start_worker(self):
+            if self._worker is None:
+                self._q = queue.Queue()
+                self._worker = threading.Thread(target=self._loop, args=(self._q,),
+                                                daemon=True, name=f"fling-{self.kind}")
+                self._worker.start()
+
+        def _stop_worker(self):
+            worker, self._worker = self._worker, None
+            if worker is not None:
+                self._q.put(None)
+                worker.join(0.01)  # an in-flight request may finish after reconnect
+
+        def _report(self, gen, result):
+            if gen == self._gen:
+                self._result.emit(gen, result)
+
     class HttpRemote(Remote):
         """Roku, Philips, Panasonic: no lasting connection — "ready" means the TV answered the
         last request. One worker thread sends the requests in order."""
@@ -2306,14 +2325,13 @@ def make_remotes(conf: dict, save) -> dict:
 
         def __init__(self):
             super().__init__()
-            self._q: queue.Queue = queue.Queue()
             self._gen = 0
             self._result.connect(self._on_result)
-            threading.Thread(target=self._loop, daemon=True, name=f"fling-{self.kind}").start()
+            self._start_worker()
 
-        def _loop(self):
-            while True:
-                gen, fn, ok, at, *more = self._q.get()
+        def _loop(self, jobs):
+            while (job := jobs.get()) is not None:
+                gen, fn, ok, at, *more = job
                 again = bool(more and more[0])
                 if gen != self._gen:
                     continue                            # another TV was chosen meanwhile
@@ -2325,26 +2343,26 @@ def make_remotes(conf: dict, save) -> dict:
                     except Refused:
                         raise
                     except Exception as e:
-                        if not again:
+                        if not again or gen != self._gen:
                             raise
                         print(f"{self.kind}: no answer, once more: {e!r}", flush=True)
                         fn()
                     if ok:
-                        self._result.emit(gen, "ready")
+                        self._report(gen, "ready")
                 except Refused as e:
                     print(f"{self.kind}: refused: {e}", flush=True)
                     if at is None:                      # the hello itself: it would say "connecting" for ever
                         if e.code not in (401, 403):    # still starting up, say: tried again by itself
-                            self._result.emit(gen, "error")
+                            self._report(gen, "error")
                             continue
-                        self._result.emit(gen, "denied")
-                    self._result.emit(gen, ("say", self._why(e)))
+                        self._report(gen, "denied")
+                    self._report(gen, ("say", self._why(e)))
                 except Exception as e:
                     print(f"{self.kind}: no answer: {e!r}", flush=True)
                     tv = self.tv
                     # one request without an answer is not "the TV is off": ask it who it is
                     if at is None or tv is None or gen != self._gen or not self._alive(tv):
-                        self._result.emit(gen, "error")
+                        self._report(gen, "error")
 
         def _why(self, e) -> str:
             """What the person reads when the TV said no. On the worker thread."""
@@ -2371,6 +2389,7 @@ def make_remotes(conf: dict, save) -> dict:
             to repeat (opening an app), so sent once more when the TV didn't answer."""
             if self.tv is None:
                 return False
+            self._start_worker()
             self._q.put((self._gen, fn, ok, None if keep else time.monotonic(), again or keep))
             return True
 
@@ -2383,6 +2402,7 @@ def make_remotes(conf: dict, save) -> dict:
 
         def close(self):
             self._gen += 1
+            self._stop_worker()
             self.tv = None
             self._set("off")
 
@@ -2751,10 +2771,11 @@ def _more_remotes(Remote, HttpRemote, conf: dict, save) -> list:
             if not tv:
                 return False
             if code in (VOLUME_UP, VOLUME_DOWN, VOLUME_MUTE):
+                gen = self._gen
                 def vol():
                     r = self._r or self._find(tv)
                     if not r.get("rc"):
-                        self._result.emit(self._gen, ("say", "Этот ТВ не меняет громкость по сети"))
+                        self._report(gen, ("say", "Этот ТВ не меняет громкость по сети"))
                     elif not _DlnaVolume().key(dict(tv, rc=r["rc"]), conf, code):
                         raise Refused("RenderingControl")
                 return self._do(vol)
@@ -2814,7 +2835,7 @@ def _more_remotes(Remote, HttpRemote, conf: dict, save) -> list:
             if got == "auth":
                 self._login.emit(gen, tv)
             elif got == "pong":
-                self._result.emit(gen, "ready")
+                self._report(gen, "ready")
             else:
                 raise OSError("no Kodi")
 
@@ -3029,9 +3050,8 @@ def _more_remotes(Remote, HttpRemote, conf: dict, save) -> list:
             self._gen = 0
             self._mqtt = None
             self._cid = ""
-            self._q: queue.Queue = queue.Queue()
             self._result.connect(self._on_result)
-            threading.Thread(target=self._loop, daemon=True, name="fling-vidaa").start()
+            self._start_worker()
 
         def _on_result(self, gen, res):
             if gen != self._gen:
@@ -3041,30 +3061,32 @@ def _more_remotes(Remote, HttpRemote, conf: dict, save) -> list:
             else:
                 self._set(res)
 
-        def _loop(self):
-            while True:
-                gen, fn, ok = self._q.get()
+        def _loop(self, jobs):
+            while (job := jobs.get()) is not None:
+                gen, fn, ok = job
                 if gen != self._gen:
                     continue
                 try:
                     fn()
                     if ok:
-                        self._result.emit(gen, "ready")
+                        self._report(gen, "ready")
                 except Refused as e:
-                    self._result.emit(gen, "denied" if e.code in (401, 403) else "error")
-                    self._result.emit(gen, ("say", str(e) or "ТВ отклонил команду"))
+                    self._report(gen, "denied" if e.code in (401, 403) else "error")
+                    self._report(gen, ("say", str(e) or "ТВ отклонил команду"))
                 except Exception as e:
                     print(f"vidaa: {e!r}", flush=True)
-                    self._result.emit(gen, "error")
+                    self._report(gen, "error")
 
         def _do(self, fn, ok=True) -> bool:
             if self.tv is None:
                 return False
+            self._start_worker()
             self._q.put((self._gen, fn, ok))
             return True
 
         def close(self):
             self._gen += 1
+            self._stop_worker()
             self.tv = None
             m, self._mqtt = self._mqtt, None
             if m is not None:
@@ -3093,6 +3115,9 @@ def _more_remotes(Remote, HttpRemote, conf: dict, save) -> list:
             def run():
                 m = MqttClient.connect_tls(tv["ip"], int(tv.get("port") or _BR.VIDAA_PORT),
                                            cert, key, self._cid)
+                if gen != self._gen:
+                    m.close()
+                    return
                 self._mqtt = m
                 for t in (vidaa_mobile_topic(self._cid, "ui_service", "authentication"),
                           vidaa_mobile_topic(self._cid, "ui_service", "tokenissuance"),
