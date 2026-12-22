@@ -431,6 +431,7 @@ def cast_asks_direct() -> None:
     import urllib.error
     import urllib.request
     from pychromecast import dial
+    cast_by_card()
     host = getattr(dial, "_url_host_header", None)
     if getattr(dial, "_urlopen", None) is None or host is None or getattr(dial, "_fling_direct", False):
         return
@@ -446,6 +447,35 @@ def cast_asks_direct() -> None:
                 raise
             return ask("")
     dial._urlopen, dial._fling_direct = direct, True
+
+
+class _CastSockets:
+    """The `socket` module as pychromecast's connection sees it: all its own, but a connection is
+    made by NT.connect (the home card first when a VPN has the route, then the ordinary way)."""
+
+    def __init__(self, real):
+        self._real = real
+
+    def __getattr__(self, name):
+        return getattr(self._real, name)
+
+    def create_connection(self, address, timeout=None, *a, **kw):
+        if a or kw:                                        # asked for more than NT.connect knows: as before
+            return self._real.create_connection(address, timeout, *a, **kw)
+        return SV.NT.connect(address, timeout)
+
+
+def cast_by_card() -> None:
+    """pychromecast opens its connection to the TV (port 8009) itself and takes no socket: under a
+    VPN that has the route it went into the tunnel. NT.connect instead (a private name: if a
+    later version has no `socket` there, it connects as before)."""
+    try:
+        import socket
+        from pychromecast import socket_client
+        if getattr(socket_client, "socket", None) is socket:
+            socket_client.socket = _CastSockets(socket)
+    except Exception:                                      # it connects as before
+        pass
 
 
 def cast_scan(known: frozenset = frozenset(), limit: float = 5.0, emit=None, stop=None) -> list[dict]:
@@ -972,8 +1002,9 @@ class ATV(QObject):
 
     def _make(self, host, atv):
         from androidtvremote2 import AndroidTVRemote
+        # the library connects with the loop it is given: by the home card when a VPN has the route
         return KV.use_atv(AndroidTVRemote, P.CLIENT_NAME, host, atv, os.path.join(DATA, "keys", "remote"),
-                          loop=self.loop, enable_voice=True)
+                          loop=SV.NT.CardLoop(self.loop), enable_voice=True)
 
     async def _who(self, host):
         """Ask the network which TV is at this address now: its key is chosen by that (fling_keys)."""
@@ -9911,7 +9942,8 @@ def install_file_drop(widget, state):
 
 def extension_dir() -> str | None:
     """The unpacked Chrome/Edge extension that came with this Fling: next to Fling.exe in the
-    setup build, in %LOCALAPPDATA%\\Fling for install.ps1, or the repo's build output."""
+    setup build, in %LOCALAPPDATA%\\Fling for install.ps1, next to the code on Linux (install.sh, the
+    packages), or the repo's build output."""
     here = os.path.dirname(os.path.abspath(sys.executable if P.FROZEN else __file__))
     for d in (os.path.join(here, "extension", "chrome"),
               os.path.join(os.environ.get("LOCALAPPDATA", ""), "Fling", "extension", "chrome"),
@@ -12662,7 +12694,9 @@ def adb_state(ip: str, force: bool = False, port: int | None = None) -> str:
         last = "offline"
         _ADB_WHY[ip] = "silent"
     # a VPN's tunnel takes every connection itself: an open port is no TV there, only its answer is
-    if (mute or silent) and SV.NT.tunnelled(ip) and not SV.NT.talks_back(ip, (5555, 6466, 8008, 8009)):
+    # adb is its own program and can't be sent by the home card: adbd answering there, and not to adb, is the VPN too
+    if (mute or silent) and SV.NT.tunnelled(ip) and (not SV.NT.talks_back(ip, (5555, 6466, 8008, 8009))
+                                                     or SV.NT.kept_away(ip, ports[:3])):
         last, _ADB_WHY[ip] = "offline", "vpn"
     _adb_remember(ip, last)
     return last
@@ -14907,6 +14941,10 @@ def catt_main(args):
                     pass
             if getattr(sys, name) is None:
                 setattr(sys, name, open(os.devnull, "w"))
+    try:
+        cast_asks_direct()                                 # as in the panel: not by the proxy, by the home card
+    except Exception:                                      # nothing is printed here: FlingPort reads catt's output
+        pass
     from catt.cli import main as cm
     try:
         return cm()

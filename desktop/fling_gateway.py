@@ -147,6 +147,20 @@ def _pump(src: socket.socket, dst: socket.socket, counter: list, conn: list | No
             pass
 
 
+def _to_tv(address, timeout: float) -> socket.socket:
+    """The gateway's own connection to the TV at home. When another VPN on this computer has the
+    route there, by the home network card first (fling_nettv.connect); otherwise, and whenever
+    that can't be asked, exactly the ordinary connection."""
+    try:
+        import fling_nettv as NT                           # it imports this module: not at the top
+        return NT.connect(address, timeout)
+    except OSError:
+        raise
+    except Exception as e:
+        print("gateway: the home card:", type(e).__name__, e, flush=True)
+    return socket.create_connection(address, timeout=timeout)
+
+
 class Forward:
     """One listening port on the tailnet address → one port on one TV."""
 
@@ -224,7 +238,7 @@ class Forward:
         self.last_peer, self.last_at = peer, time.time()
         t0 = time.monotonic()
         try:
-            t = socket.create_connection((self.tv_ip, self.tv_port), timeout=CONNECT_TIMEOUT)
+            t = _to_tv((self.tv_ip, self.tv_port), CONNECT_TIMEOUT)
         except OSError as e:
             self.fail = str(e.strerror or e)
             c.close()

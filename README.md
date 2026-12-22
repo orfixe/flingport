@@ -14,8 +14,9 @@
 <h1 align="center">FlingPort</h1>
 
 <p align="center">
-  <b>TV remote and video casting from your computer, phone or browser.</b><br>
-  Send a video from the browser to the TV, change the volume, type on your own keyboard. Free, no accounts, no analytics.<br>
+  <b>FlingPort turns your computer and phone into a remote for your TV.</b><br>
+  Pause and change the volume without reaching for the remote, type on a real keyboard, send a video from the browser or a file from your disk to the TV.<br>
+  Free, no sign-up, no data collected: everything goes over your home network, straight to the TV.<br>
   Windows, Linux, macOS, Android. Works with Chromecast, Google TV, Android TV, Samsung, LG, Roku, Philips and Panasonic.<br>
   <sub>A port of <a href="https://github.com/tatianathevisionary/fling">Fling</a>, made with its authors' permission. Called <i>Fling</i> until version 0.8.8.</sub>
 </p>
@@ -83,7 +84,7 @@ Each release has a signed list of checksums, `SHA256SUMS.txt`:
 | <img src="docs/screenshots/os/linux.svg" width="14" alt=""> **Linux** (KDE Plasma) | `Flingport-Setup-<version>-linux.run` | Run `bash Flingport-Setup-*-linux.run`. [Details](#linux) |
 | <img src="docs/screenshots/os/apple.svg" width="14" alt=""> **macOS 14+** | `Flingport-<version>-mac.zip` | Open the installer and allow it once in the macOS settings. [Details](#macos) |
 | <img src="docs/screenshots/os/android.svg" width="14" alt=""> **Android 8+** | [`Flingport.apk`](https://github.com/orfixe/flingport/releases/latest/download/Flingport.apk) | Open it on the phone and allow installing from that source |
-| 🧩 **Browser extension** | `flingport-chrome-<version>.zip`, `flingport-firefox-<version>.zip` | Install the app first, then [the extension](#browser-extension) |
+| 🧩 **Browser extension** | comes with the app, nothing to download | Install the app first, then [the extension](#browser-extension) from its `extension` folder |
 
 The computer or phone must be on the same network as the TV. To control the TV away from home, see the
 [Tailscale](docs/tailscale.md) guide.
@@ -358,8 +359,8 @@ shortcut work with any of these browsers. The extension talks only to FlingPort 
 
 | Browser | Install |
 |---|---|
-| Chrome, Edge, Brave, Opera, Vivaldi, Yandex | `chrome://extensions` → Developer mode → **Load unpacked** → the `extension\chrome` folder of the installed app, or `flingport-chrome-….zip` from Releases, unzipped |
-| Firefox | `about:debugging` → **Load Temporary Add-on** → `flingport-firefox-….zip` (a permanent install needs Developer Edition until it's on AMO) |
+| Chrome, Edge, Brave, Opera, Vivaldi, Yandex | `chrome://extensions` → Developer mode → **Load unpacked** → the `extension\chrome` folder of the installed app (Windows: `%LOCALAPPDATA%\Programs\Fling\extension\chrome`; Linux: `~/.local/share/fling/extension/chrome`; macOS: *Settings → Casting → Show extension folder*) |
+| Firefox | `about:debugging` → **Load Temporary Add-on** → the Firefox zip in the same `extension` folder (macOS: `manifest.json` in its `firefox` folder). A permanent install needs Developer Edition until it's on AMO |
 | Safari (Mac) | `extension/safari/build-safari.sh` on a Mac with Xcode; needs FlingPort (the macOS build or `desktop/fling_app.py`) running on that Mac (not tested yet) |
 
 Details: [Windows guide → Part 2](docs/install-windows.md#part-2-the-browser-extension).
