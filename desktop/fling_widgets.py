@@ -543,9 +543,13 @@ class Library:
 
     def update(self, name: str, **kw) -> None:
         r = self.get(name)
-        if r:
-            self.records[self.records.index(r)] = clean_record({**r, **kw, "module": r["module"]})
-            self.save()
+        if not r:
+            return
+        new = clean_record({**r, **kw, "module": r["module"]})
+        if new is None or new == r:
+            return                                   # no-op: fill() must not re-enter via save→listeners
+        self.records[self.records.index(r)] = new
+        self.save()
 
     def move(self, name: str, step: int) -> None:
         r = self.get(name)
@@ -589,17 +593,51 @@ def bundled() -> list[str]:
         return []
 
 
+def read_catalog(doc) -> list[dict]:
+    """own.json / catalog.json object → module entries. Accepts `v` missing, 1, or 2;
+    unknown fields are ignored. [] when the document can't be used."""
+    if not isinstance(doc, dict):
+        return []
+    v = 1 if "v" not in doc else doc["v"]
+    if type(v) is not int or v not in (1, 2):
+        return []
+    modules = doc.get("modules")
+    if not isinstance(modules, list):
+        return []
+    return [m for m in modules if isinstance(m, dict) and good_name(m.get("module"))]
+
+
+def load_catalog(path: str) -> list[dict]:
+    """Read a catalog file (UTF-8); [] if missing, bad JSON, or an unsupported `v`."""
+    try:
+        with open(path, encoding="utf-8") as f:
+            return read_catalog(json.load(f))
+    except (OSError, ValueError):
+        return []
+
+
 def bundled_start(path: str, lang: str) -> dict:
     """The settings a bundled module starts with (modules/catalog.json; FlingPort's own: own.json), the hosts it needs and those it
-    names but works without; {} for any other folder."""
+    names but works without; {} for any other folder. Catalog v1 and v2; optional `kind` / `offline` are for the UI only
+    (install still takes permissions and hosts from Package + the person's yes)."""
     if path not in bundled():
         return {}
     try:
         own = os.path.basename(path).startswith("MMM-FlingPort")
-        with open(os.path.join(assets(), "modules", "own.json" if own else "catalog.json"), encoding="utf-8") as f:
-            m = next(m for m in json.load(f)["modules"] if m["module"] == os.path.basename(path))
-        return {"config": m["config"].get(lang) or m["config"].get("en") or {}, "height": m.get("height", 0),
-                "hosts": m.get("hosts", []), "skip": m.get("hostsNotNeeded", [])}
+        catalog = os.path.join(assets(), "modules", "own.json" if own else "catalog.json")
+        m = next(x for x in load_catalog(catalog) if x["module"] == os.path.basename(path))
+        cfg = m.get("config") if isinstance(m.get("config"), dict) else {}
+        picked = cfg.get(lang) if isinstance(cfg.get(lang), dict) else None
+        if picked is None:
+            picked = cfg.get("en") if isinstance(cfg.get("en"), dict) else {}
+        out = {"config": picked, "height": m["height"] if type(m.get("height")) is int else 0,
+               "hosts": list(m["hosts"]) if isinstance(m.get("hosts"), list) else [],
+               "skip": list(m["hostsNotNeeded"]) if isinstance(m.get("hostsNotNeeded"), list) else []}
+        if m.get("kind") in ("miniapp", "module"):
+            out["kind"] = m["kind"]
+        if type(m.get("offline")) is bool:
+            out["offline"] = m["offline"]
+        return out
     except (OSError, ValueError, KeyError, StopIteration):
         return {}
 

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: BSL-1.0 */
 /* Colours are MagicMirror²'s own variables, which Flingport fills for its dark and light theme. */
-.MMM-FlingportClimate .fpc-card {
+.MMM-FlingPortClimate .fpc-card {
   position: relative;
   text-align: left;
   font-size: 14px;
@@ -8,7 +8,7 @@
   color: var(--color-text);
 }
 
-.MMM-FlingportClimate [hidden] { display: none !important }
+.MMM-FlingPortClimate [hidden] { display: none !important }
 
 .fpc-top {
   display: flex;

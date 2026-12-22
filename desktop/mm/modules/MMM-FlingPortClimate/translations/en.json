@@ -4,7 +4,7 @@
   "NOT_SET_UP": "Show the room temperature here",
   "SET_UP": "Set up",
   "RETRY": "Try again",
-  "NO_ACCESS": "FlingPort didn't give this widget the temperature. Check its permissions in Settings → Widgets.",
+  "NO_ACCESS": "FlingPort didn't give this widget the temperature. Check its permissions in Settings → Mini apps.",
   "THERMOSTAT": "Thermostat",
   "SENSOR": "Sensor",
   "MODE": "Mode",

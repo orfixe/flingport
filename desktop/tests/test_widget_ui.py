@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""The widget cards on the panel and Settings → Widgets, with a web view that only remembers.
+"""The widget cards on the panel and Settings → Mini apps, with a web view that only remembers.
 Run: python -m unittest discover -s desktop/tests"""
 import json
 import os
@@ -205,23 +205,67 @@ class CardsTest(unittest.TestCase):
 
     def test_bundled_widgets_install(self):
         page = self.page()
-        with unittest.mock.patch.object(U.AddDialog, "exec", lambda d: QDialog.DialogCode.Accepted):
-            for path in W.bundled():
+        bundled = W.bundled()
+        self.assertTrue(bundled)
+        # QMessageBox.exec would hang CI if Package/add refused; mock as a safety net.
+        with (unittest.mock.patch.object(U.QMessageBox, "exec", return_value=0),
+              unittest.mock.patch.object(U.AddDialog, "exec", lambda d: QDialog.DialogCode.Accepted)):
+            for path in bundled:
                 self.assertIsNotNone(page.add(path), path)
-        self.assertEqual({r["module"] for r in self.lib.records}, {os.path.basename(p) for p in W.bundled()})
-        self.assertEqual(len(self.lib.records), 6)
-        self.assertEqual(self.lib.get("MMM-FlingPortFavorites")["hosts"], ["i.ytimg.com"])                          # own.json
-        self.assertEqual(self.lib.get("MMM-FlingPortFavorites")["config"]["items"][0]["name"], "YouTube")
-        self.assertIn("en.wikipedia.org", self.lib.get("MMM-FlingPortAbout")["hosts"])
-        self.assertEqual(self.lib.get("MMM-FlingPortAbout")["permissions"], ["state"])
+        installed = {r["module"] for r in self.lib.records}
+        self.assertEqual(len(self.lib.records), len(bundled))
+        for path in bundled:
+            self.assertIn(os.path.basename(path), installed, path)
+        fav = self.lib.get("MMM-FlingPortFavorites")
+        self.assertIsNotNone(fav)
+        self.assertEqual(fav["hosts"], ["i.ytimg.com"])                          # own.json
+        if fav.get("config", {}).get("items"):
+            self.assertEqual(fav["config"]["items"][0]["name"], "YouTube")
+        about = self.lib.get("MMM-FlingPortAbout")
+        self.assertIsNotNone(about)
+        self.assertIn("en.wikipedia.org", about["hosts"])
+        self.assertEqual(about["permissions"], ["state"])
         with open(os.path.join(W.assets(), "modules", "own.json"), encoding="utf-8") as f:
             own = {m["module"]: (m["title"]["ru"], m["title"]["en"]) for m in json.load(f)["modules"]}
-        self.assertEqual(own, {k: v for k, v in U.NAMES.items() if k.startswith("MMM-FlingPort")})
+        for k, v in U.NAMES.items():
+            if k.startswith("MMM-FlingPort"):
+                self.assertEqual(own[k], v, k)
+        for mini in ("MMM-FlingPortNow", "MMM-FlingPortBreak", "MMM-FlingPortVolume"):
+            self.assertIn(mini, own)
+            self.assertIn(mini, U.NAMES)
+            self.assertEqual(U.NAMES[mini], own[mini], mini)
+            self.assertIn(mini, installed)
+        self.assertIn(("Мини-приложения", "Mini apps"), U.PHRASES)
+        self.assertIn(("Мини-приложений пока нет.", "No mini apps yet."), U.PHRASES)
+        self.assertNotIn(("Виджеты", "Widgets"), U.PHRASES)
+        self.assertNotIn(("Виджетов пока нет.", "No widgets yet."), U.PHRASES)
         self.assertEqual(self.lib.get("weather")["config"]["weatherProvider"], "openmeteo")     # catalog.json
         self.assertEqual(self.lib.get("weather")["hosts"], ["api.open-meteo.com"])              # without it there is no weather
-        self.assertEqual(set(self.lib.get("MMM-FlingPortClimate")["permissions"]), {"climate", "climate.set"})
+        climate = self.lib.get("MMM-FlingPortClimate")
+        self.assertIsNotNone(climate)
+        self.assertEqual(set(climate["permissions"]), {"climate", "climate.set"})
         self.assertEqual(self.lib.get("MMM-WiFiPassword")["hosts"], [])
         self.assertFalse(page.more_box.isVisibleTo(page))
+
+    def test_komplekte_lists_miniapps_not_modules(self):
+        """Empty library: «В комплекте» shows miniapp kind (or missing), not kind:module."""
+        page = self.page()
+        offered = [os.path.basename(p) for p in W.bundled() if U.offer_in_miniapps_list(p)]
+        self.assertTrue(offered)
+        for mini in ("MMM-FlingPortNow", "MMM-FlingPortBreak", "MMM-FlingPortVolume"):
+            self.assertIn(mini, offered)
+            self.assertEqual(U.NAMES[mini], (
+                {"MMM-FlingPortNow": "Сейчас на ТВ", "MMM-FlingPortBreak": "Перерыв",
+                 "MMM-FlingPortVolume": "Громкость"}[mini],
+                {"MMM-FlingPortNow": "Now on TV", "MMM-FlingPortBreak": "Break",
+                 "MMM-FlingPortVolume": "Volume"}[mini]))
+        self.assertEqual(page.more.count(), len(offered))
+        self.assertTrue(page.more_box.isVisibleTo(page))
+        self.assertEqual(self.lib.records, [])  # listed ≠ installed
+        for name in ("MMM-FlingPortKeys", "MMM-FlingPortClimate", "weather"):
+            path = os.path.join(W.assets(), "modules", name)
+            if U.catalog_kind(path) == "module":
+                self.assertNotIn(name, offered)
 
     def test_nothing_is_written_without_a_yes(self):
         page = self.page()

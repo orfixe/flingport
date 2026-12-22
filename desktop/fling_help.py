@@ -93,7 +93,7 @@ HELP = {
   ],
   [
    "Настройки и команды",
-   "• «Меню» → «Настройки»: «Оформление», «Вид панели», «Виджеты», «Основные», «Пульт», «Ключи», «Трансляция», «Удалённый доступ», «О программе».\n"
+   "• «Меню» → «Настройки»: «Оформление», «Вид панели», «Мини-приложения», «Основные», «Пульт», «Ключи», «Трансляция», «Удалённый доступ», «О программе».\n"
    "• «Инструменты…» в меню значка: adb и scrcpy, а во вкладке «Каталог» — VLC, Kodi, Tailscale и "
    "другие приложения для ТВ из официальных источников.\n"
    "• Команды:\n"
@@ -195,7 +195,7 @@ HELP = {
   ],
   [
    "Settings and commands",
-   "• “Menu” → “Settings”: “Appearance”, “Panel layout”, “Widgets”, “General”, “Remote”, “Keys”, “Casting”, “Remote access”, “About”.\n"
+   "• “Menu” → “Settings”: “Appearance”, “Panel layout”, “Mini apps”, “General”, “Remote”, “Keys”, “Casting”, “Remote access”, “About”.\n"
    "• “Tools…” in the icon menu: adb and scrcpy, and on the “Catalog” tab VLC, Kodi, Tailscale and other "
    "TV apps from official sources.\n"
    "• Commands:\n"

@@ -8,7 +8,7 @@ import UniformTypeIdentifiers
 import FlingKit
 
 /// Port: widgets — MagicMirror² modules as cards on the panel (FlingKit/Widgets). This file is
-/// their SwiftUI side: the cards, Settings → Widgets and what connects them to the app.
+/// their SwiftUI side: the cards, Settings → Mini apps and what connects them to the app.
 @MainActor
 enum WidgetGlue {
     private static var sinks = Set<AnyCancellable>()
@@ -41,6 +41,12 @@ enum WidgetGlue {
 
     static let notNeeded = bundled.mapValues(\.notNeeded)
     static let wifiModule = "MMM-FlingPortWiFi"
+
+    /// Settings → Mini apps «Included»: prefer catalog `kind: miniapp`; missing kind (v1) still offered.
+    static func offerInMiniApps(_ module: String) -> Bool {
+        guard let kind = bundled[module]?.kind else { return true }
+        return kind == .miniapp
+    }
 
     /// The same files with the same bytes (the installed copy of a bundled module, untouched).
     static func sameFiles(_ a: URL, _ b: URL) -> Bool {
@@ -122,7 +128,7 @@ enum WidgetGlue {
     }
 
     private static func updateVisible() {
-        // widgets put into the panel show with its "Widgets" block hidden too: their pages must run
+        // widgets put into the panel show with its "Mini apps" block hidden too: their pages must run
         // then (a card with a page that never starts span forever)
         let inPanel = !PanelWidgetStore.shared.places.entries.isEmpty
         let shown = PortServices.shared.isPanelShown() && (PanelLayoutStore.shared.layout.shows("widgets") || inPanel)
@@ -154,7 +160,7 @@ private struct CardsHeight: PreferenceKey {
     static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) { value = max(value, nextValue()) }
 }
 
-/// The enabled widgets, in the order of Settings → Widgets. Nothing at all without one.
+/// The enabled widgets, in the order of Settings → Mini apps. Nothing at all without one.
 struct WidgetCards: View {
     @ObservedObject private var center = WidgetCenter.shared
     @ObservedObject private var column = WidgetColumn.shared
@@ -379,7 +385,7 @@ struct WidgetCard: View {
     }
 }
 
-// MARK: - Settings → Widgets
+// MARK: - Settings → Mini apps
 
 /// A module read from its file, waiting for the person's yes.
 private struct PendingWidget: Identifiable {
@@ -395,7 +401,7 @@ struct WidgetSettings: View {
     @State private var removing: InstalledWidget?
     @State private var readError: WidgetError?
 
-    /// Port: the same page as the PC's Settings → Widgets (fling_widgetui.WidgetsPage): what it is,
+    /// Port: the same page as the PC's Settings → Mini apps (fling_widgetui.WidgetsPage): what it is,
     /// the widgets on the panel, the ways to add one, and the ones included with FlingPort.
     var body: some View {
         Form {
@@ -407,7 +413,7 @@ struct WidgetSettings: View {
             }
             Section(tr("On the panel")) {
                 if center.widgets.isEmpty {
-                    Text(tr("No widgets yet.")).foregroundStyle(.secondary)
+                    Text(tr("No mini apps yet.")).foregroundStyle(.secondary)
                 }
                 ForEach(center.widgets) { w in row(w) }
                 if let e = center.error { problem(e) }
@@ -426,10 +432,13 @@ struct WidgetSettings: View {
                         .buttonStyle(.link)
                     Spacer()
                 }
-                note("Widgets can't see your files, your home network or your TVs' logins, and connect only to the addresses you allow.")
+                note("Mini apps can't see your files, your home network or your TVs' logins, and connect only to the addresses you allow.")
             }
             let bundled = WidgetGlue.bundled
-            let offered = WidgetGlue.samples.filter { url in !center.widgets.contains { $0.id == url.lastPathComponent } }
+            let offered = WidgetGlue.samples.filter { url in
+                let name = url.lastPathComponent
+                return !center.widgets.contains { $0.id == name } && WidgetGlue.offerInMiniApps(name)
+            }
             if !offered.isEmpty {
                 Section(tr("Included with FlingPort")) {
                     ForEach(offered, id: \.self) { url in
@@ -445,7 +454,7 @@ struct WidgetSettings: View {
         .formStyle(.grouped)
         .sheet(item: $pending) { p in WidgetApproval(package: p.package, start: p.start) { pending = nil } }
         .sheet(item: $editing) { w in WidgetEditor(widget: w) { editing = nil } }
-        .confirmationDialog(String(format: tr("Remove the widget “%@” and its data?"), removing.map(title) ?? ""),
+        .confirmationDialog(String(format: tr("Remove the mini app “%@” and its data?"), removing.map(title) ?? ""),
                             isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } })) {
             Button(tr("Delete"), role: .destructive) {
                 if let w = removing { center.remove(w.id) }

@@ -1,0 +1,61 @@
+/* SPDX-License-Identifier: MIT */
+.MMM-FlingPortVolume .fpv-card {
+  text-align: left;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--color-text);
+}
+
+.MMM-FlingPortVolume [hidden] { display: none !important }
+
+.fpv-current {
+  font-size: 22px;
+  font-weight: 300;
+  color: var(--color-text-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.fpv-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+}
+
+.fpv-preset, .fpv-edit {
+  border: 0;
+  margin: 0;
+  padding: 8px 10px;
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+  color: var(--color-text-bright);
+  background: rgba(127, 127, 127, 0.22);
+}
+
+.fpv-preset:focus-visible, .fpv-edit:focus-visible {
+  outline: 2px solid var(--color-accent, #4a7dd6);
+}
+
+.fpv-preset.fpv-on {
+  background: var(--color-accent, #4a7dd6);
+  color: #fff;
+}
+
+.fpv-preset:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.fpv-edit {
+  margin-top: 6px;
+  background: transparent;
+  color: var(--color-text-dimmed);
+  padding: 4px 2px;
+}
+
+.fpv-note {
+  margin-top: 6px;
+  color: var(--color-text-dimmed);
+}

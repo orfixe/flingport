@@ -1,0 +1,16 @@
+{
+  "ONLY": "This mini app works in FlingPort.",
+  "PRESETS": "Volume presets",
+  "QUIET": "Quiet",
+  "NORMAL": "Normal",
+  "LOUD": "Loud",
+  "CURRENT": "Now {value}",
+  "CURRENT_UNKNOWN": "Volume unknown",
+  "SET_TO": "Set {name} to {value}",
+  "EDIT": "Edit levels",
+  "EDIT_ASK": "{name} (0–100):",
+  "AWAY": "The TV is off or away.",
+  "BUSY": "Wait…",
+  "SWITCHED": "Another TV is selected. Open the preset again.",
+  "FAILED": "That didn't reach the TV."
+}

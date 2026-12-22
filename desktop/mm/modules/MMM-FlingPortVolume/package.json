@@ -1,0 +1,16 @@
+{
+  "name": "mmm-flingportvolume",
+  "version": "1.0.0",
+  "description": "Volume presets Quiet / Normal / Loud for the selected TV. Needs FlingPort.",
+  "license": "MIT",
+  "author": "orfixe",
+  "private": true,
+  "main": "MMM-FlingPortVolume.js",
+  "scripts": {
+    "test": "node --test test/model.test.mjs"
+  },
+  "flingport": {
+    "permissions": ["state", "volume"],
+    "hosts": []
+  }
+}
