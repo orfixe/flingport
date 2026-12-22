@@ -37,6 +37,7 @@ struct PanelHeader: View {
                 Divider()
                 Button(tr("Connection…")) { ConnectWindowController.shared.show(state: state) }
                 Button(tr("Tools…")) { ToolsWindowController.shared.show(state: state) }
+                SamsungMirror.menuItem(state)           // port: macOS's own tool, off the panel
                 Button(tr("Take the tour again")) { FirstRunCenter.shared.replay() }
                 Divider()
                 Button(tr("Quit FlingPort")) { NSApp.terminate(nil) }

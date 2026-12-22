@@ -111,7 +111,7 @@ public enum LookIcon: String, CaseIterable, Sendable {
 
     public var title: String {
         switch self {
-        case .fling: return "Signature"
+        case .fling: return "Original"
         case .system: return "System"
         case .night: return "Night"
         case .paper: return "Paper"

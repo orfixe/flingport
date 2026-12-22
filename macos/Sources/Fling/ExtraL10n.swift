@@ -7,14 +7,16 @@
 /// Lookup is the whole English phrase, as `tr()` in L10n.swift.
 enum ExtraL10n {
     static func lookup(_ text: String, lang: String) -> String? {
-        tables[lang]?[text]
+        tables[lang]?[text] ?? LookL10n.tables[lang]?[text]      // port: LookL10n.swift
     }
 
     /// There is a pack for this language.
     static func has(_ lang: String) -> Bool { tables[lang] != nil }
 
     /// The English phrases this language has words for (Lang.coverage).
-    static func phrases(_ lang: String) -> Set<String> { Set((tables[lang] ?? [:]).keys) }
+    static func phrases(_ lang: String) -> Set<String> {
+        Set((tables[lang] ?? [:]).keys).union((LookL10n.tables[lang] ?? [:]).keys)
+    }
 
     private static let tables: [String: [String: String]] = [
         "uk": uk,

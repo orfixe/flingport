@@ -53,6 +53,7 @@ final class Look: ObservableObject {
 
     /// Development (the pictures): a look shown without being stored.
     func preview(_ c: LookChoice) {
+        start()
         choice = c
         apply()
     }
@@ -242,7 +243,7 @@ struct LookSettings: View {
                     }
                 }
                 .padding(.vertical, 4)
-                Text(tr("A set picks the theme, the accent and the icon at once. You can then change each of them below."))
+                Text(tr("A theme, a colour and an icon in one click. Each can be changed on its own afterwards."))
                     .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             Section {
@@ -256,7 +257,7 @@ struct LookSettings: View {
                         }
                     }
                 }
-                LabeledContent(tr("Icon")) {
+                LabeledContent(tr("App icon")) {
                     HStack(spacing: 6) {
                         ForEach(LookIcon.allCases, id: \.self) { i in
                             IconDot(icon: i, chosen: look.choice.icon == i) { change { $0.icon = i } }
@@ -368,23 +369,6 @@ private struct IconDot: View {
         .help(tr(icon.title)).accessibilityLabel(tr(icon.title))
         .accessibilityAddTraits(chosen ? .isSelected : [])
     }
-}
-
-enum LookRU {
-    static let exact: [String: String] = [
-        "Appearance": "Оформление",
-        "A set picks the theme, the accent and the icon at once. You can then change each of them below.":
-            "Набор сразу выбирает тему, цвет акцента и значок. Потом каждое можно поменять ниже.",
-        "Theme": "Тема",
-        "Accent": "Цвет акцента",
-        "Icon": "Значок",
-        "Menu bar icon in the icon's colours": "Цветной значок в строке меню",
-        "Signature": "Авторская", "System": "Системная", "Night": "Ночь", "Paper": "Бумага", "Sea": "Море",
-        "Sunset": "Закат", "Forest": "Лес", "Graphite": "Графит",
-        "Light": "Светлая", "Dark": "Тёмная", "Midnight": "Полночь", "Frost": "Иней", "Latte": "Латте",
-        "Blue": "Синий", "Teal": "Бирюзовый", "Green": "Зелёный", "Pink": "Розовый", "Purple": "Фиолетовый",
-        "Amber": "Янтарный", "Grey": "Серый",
-    ]
 }
 
 /// The look's store under a second name, for where `Look` already means something else (MenuBarLogo.Look).
