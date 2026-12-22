@@ -6,7 +6,7 @@ import fling_widgets as W
 
 MINI = (
     "MMM-FlingPortNow", "MMM-FlingPortBreak", "MMM-FlingPortVolume",
-    "MMM-FlingPortClock", "MMM-FlingPortStopwatch", "MMM-FlingPortMute",
+    "MMM-FlingPortMute",
     "MMM-FlingPortChannels", "MMM-FlingPortHome", "MMM-FlingPortBack",
     "MMM-FlingPortPlay", "MMM-FlingPortVolStep", "MMM-FlingPortInfo",
 )
@@ -14,8 +14,6 @@ TITLES = {
     "MMM-FlingPortNow": ("Сейчас на ТВ", "Now on TV"),
     "MMM-FlingPortBreak": ("Перерыв", "Break"),
     "MMM-FlingPortVolume": ("Громкость", "Volume"),
-    "MMM-FlingPortClock": ("Часы", "Clock"),
-    "MMM-FlingPortStopwatch": ("Секундомер", "Stopwatch"),
     "MMM-FlingPortMute": ("Без звука", "Mute"),
     "MMM-FlingPortChannels": ("Каналы", "Channels"),
     "MMM-FlingPortHome": ("Главный экран", "TV Home"),
@@ -119,8 +117,6 @@ class MiniAppsPackage(unittest.TestCase):
             "MMM-FlingPortNow": ["state"],
             "MMM-FlingPortBreak": [],
             "MMM-FlingPortVolume": ["state", "volume"],
-            "MMM-FlingPortClock": [],
-            "MMM-FlingPortStopwatch": [],
             "MMM-FlingPortMute": ["state", "keys"],
             "MMM-FlingPortChannels": ["state", "keys"],
             "MMM-FlingPortHome": ["state", "keys"],
