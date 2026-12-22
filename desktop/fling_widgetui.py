@@ -131,7 +131,7 @@ def bind(mod) -> None:
 
 
 def title_of(name: str) -> str:
-    ru, en = NAMES.get(name, (name, name))
+    ru, en = NAMES.get(name) or NAMES.get(W.name_now(name), (name, name))    # one added before 0.13.5
     return en if F.LANG == "en" else ru
 
 
@@ -145,10 +145,11 @@ def catalog_kind(path: str) -> str | None:
     return kind if kind in ("miniapp", "module") else None
 
 
-def offer_in_miniapps_list(path: str) -> bool:
-    """Settings → Mini apps «В комплекте»: show miniapp; tolerate missing kind (pre-v2)."""
-    kind = catalog_kind(path)
-    return kind is None or kind == "miniapp"
+def offered(library) -> list[str]:
+    """Settings → Mini apps «В комплекте»: the folder of every bundled module that is not installed
+    (under any spelling of its name), each once; mini apps first, then the rest."""
+    left = [p for p in W.bundled() if library.get(os.path.basename(p)) is None]
+    return sorted(left, key=lambda p: catalog_kind(p) != "miniapp")
 
 
 # The bridge of mm-runtime: __flingportCall(method, json) -> Promise<json>. A module may overwrite or
@@ -873,7 +874,27 @@ class Cards(QWidget):
             self._recheck()
 
     # --- the records → cards
+    def _follow_names(self):
+        """A module installed again in other letter case (FlingPort's own were renamed after 0.13.4)
+        is the same widget: its place in the panel and its fold go to the name it has now."""
+        now = {W.key_of(r["module"]): r["module"] for r in self.library.records}
+
+        def fix(n):
+            return now.get(W.key_of(n), n) if isinstance(n, str) else n
+        conf = getattr(self.state, "conf", None)
+        was = conf.get("widgets_min") if isinstance(conf, dict) else None
+        folds = list(dict.fromkeys(fix(n) for n in was)) if isinstance(was, list) else was
+        places = [{"id": fix(e["id"]), "slot": e["slot"]} for e in self.places.entries]
+        if folds == was and places == self.places.entries:
+            return
+        self.places = WP.Places(places)
+        if isinstance(conf, dict):
+            if folds != was:
+                conf["widgets_min"] = folds
+            self._store()
+
     def sync(self):
+        self._follow_names()
         on = {r["module"]: r for r in self.library.records if r["enabled"]}
         for name in [n for n in self.cards if n not in on or on[n] is not self.cards[n].record]:
             c = self.cards.pop(name)                  # gone, off, or changed: changed ones start afresh
@@ -1292,8 +1313,7 @@ class WidgetsPage(QWidget):
             self.mine.addWidget(w)
         if not n:
             self.mine.addWidget(S.note("Мини-приложений пока нет."))
-        left = [p for p in W.bundled()
-                if lib.get(os.path.basename(p)) is None and offer_in_miniapps_list(p)]
+        left = offered(lib)
         for path in left:
             w = QWidget(); h = QHBoxLayout(w); h.setContentsMargins(0, 0, 0, 0)
             lab = F.label("", 12.5)
