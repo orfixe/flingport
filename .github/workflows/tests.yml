@@ -51,6 +51,10 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: The browser extension's own tests
         run: node --test extension/tests/urls.test.js
+      - name: The mini apps' own tests
+        run: |
+          node --test desktop/mm/modules/*/test/*.test.mjs
+          node desktop/tests/miniapps_ui.mjs
       - name: Install and update from the .run, in a new home folder
         run: |
           bash linux/make-run.sh "$PWD/dist"

@@ -26,6 +26,7 @@ Module.register("MMM-FlingPortBreak", {
 	start () {
 		this.timer = FlingPortBreak.idle(this.config.minutes);
 		this.clock = null;
+		this.customOpen = false;
 		this.build();
 		this.watch(true);
 		if (window.flingport && flingport.store) {
@@ -96,6 +97,19 @@ Module.register("MMM-FlingPortBreak", {
 		d.custom.setAttribute("aria-label", this.translate("CUSTOM"));
 		d.custom.addEventListener("click", () => this.custom());
 		d.presets.append(d.custom);
+		// the custom length: keys on the card (the page has no prompt windows, and typing may belong to the TV)
+		d.step = make("div", "step", { role: "group" });
+		d.step.setAttribute("aria-label", this.translate("CUSTOM"));
+		d.stepVal = make("span", "stepval");
+		const stepBtn = (delta) => {
+			const text = (delta > 0 ? "+" : "\u2212") + Math.abs(delta);
+			const b = make("button", "chip", { type: "button", textContent: text });
+			b.setAttribute("aria-label", this.translate("MINUTES", { value: text }));
+			b.addEventListener("click", () => this.nudge(delta));
+			return b;
+		};
+		d.stepBtns = [stepBtn(-5), stepBtn(-1), stepBtn(1), stepBtn(5)];
+		d.step.append(d.stepBtns[0], d.stepBtns[1], d.stepVal, d.stepBtns[2], d.stepBtns[3]);
 		d.actions = make("div", "actions");
 		d.start = make("button", "act", { type: "button" });
 		d.pause = make("button", "act", { type: "button" });
@@ -107,11 +121,12 @@ Module.register("MMM-FlingPortBreak", {
 		d.finish.addEventListener("click", () => this.go("finish"));
 		d.actions.append(d.start, d.pause, d.reset, d.finish);
 		d.note = make("div", "note");
-		d.root = make("div", "card", {}, d.face, d.presets, d.actions, d.note);
+		d.root = make("div", "card", {}, d.face, d.presets, d.step, d.actions, d.note);
 		this.draw();
 	},
 
-	pick (minutes) {
+	pick (minutes, keepOpen) {
+		if (!keepOpen) this.customOpen = false;
 		this.timer = FlingPortBreak.setMinutes(this.timer, minutes);
 		this.persist();
 		this.draw();
@@ -119,10 +134,14 @@ Module.register("MMM-FlingPortBreak", {
 
 	custom () {
 		if (this.timer.phase === "running" || this.timer.phase === "paused") return;
+		this.customOpen = !this.customOpen;
+		this.draw();
+	},
+
+	nudge (delta) {
+		if (this.timer.phase === "running" || this.timer.phase === "paused") return;
 		const cur = Math.round(this.timer.durationMs / 60000);
-		const raw = window.prompt(this.translate("CUSTOM_ASK"), String(cur));
-		if (raw === null) return;
-		this.pick(FlingPortBreak.clampMinutes(raw));
+		this.pick(FlingPortBreak.clampMinutes(cur + delta), true);
 	},
 
 	go (act) {
@@ -148,9 +167,12 @@ Module.register("MMM-FlingPortBreak", {
 			d.presetBtns[m].disabled = t.phase === "running" || t.phase === "paused";
 		}
 		d.custom.disabled = t.phase === "running" || t.phase === "paused";
-		d.custom.setAttribute("aria-pressed", String(!FlingPortBreak.PRESETS.includes(mins)));
-
+		d.custom.setAttribute("aria-pressed", String(this.customOpen || !FlingPortBreak.PRESETS.includes(mins)));
 		const running = t.phase === "running", paused = t.phase === "paused", done = t.phase === "done";
+		d.step.hidden = !this.customOpen || running || paused;
+		d.stepVal.textContent = this.translate("MINUTES", { value: String(mins) });
+		d.stepBtns[0].disabled = d.stepBtns[1].disabled = mins <= FlingPortBreak.MIN_CUSTOM;
+		d.stepBtns[2].disabled = d.stepBtns[3].disabled = mins >= FlingPortBreak.MAX_CUSTOM;
 		d.start.hidden = running;
 		d.pause.hidden = !running;
 		d.start.textContent = this.translate(paused ? "CONTINUE" : "START");

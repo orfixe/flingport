@@ -14,7 +14,9 @@ test("canPress only when online and not busy", () => {
 	assert.equal(M.canPress({ tv: { name: "A", online: true } }, false), true);
 	assert.equal(M.canPress({ tv: { name: "A", online: true } }, true), false);
 	assert.equal(M.canPress({ tv: { name: "A", online: false } }, false), false);
-	assert.equal(M.canPress({ tv: { name: "", online: true } }, false), false);
+	assert.equal(M.canPress({ tv: { name: "", online: true } }, false), true);      // added by its address: no name
+	assert.equal(M.canPress({ tv: { name: null, online: true } }, false), true);
+	assert.equal(M.switched(M.tvId({ tv: { name: null, online: true } }), { tv: { name: null, online: true } }), false);
 	assert.equal(M.canPress({}, false), false);
 });
 

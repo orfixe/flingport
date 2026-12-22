@@ -55,6 +55,35 @@
   padding: 4px 2px;
 }
 
+.fpv-line {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.fpv-name { flex: 1 }
+
+.fpv-val {
+  min-width: 28px;
+  text-align: center;
+  color: var(--color-text-bright);
+  font-variant-numeric: tabular-nums;
+}
+
+.fpv-step {
+  border: 0;
+  margin: 0;
+  padding: 4px 8px;
+  border-radius: 8px;
+  font: inherit;
+  cursor: pointer;
+  color: var(--color-text-bright);
+  background: rgba(127, 127, 127, 0.22);
+}
+
+.fpv-step:focus-visible { outline: 2px solid var(--color-accent, #4a7dd6) }
+
 .fpv-note {
   margin-top: 6px;
   color: var(--color-text-dimmed);

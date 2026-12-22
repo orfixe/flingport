@@ -29,6 +29,7 @@ Module.register("MMM-FlingPortVolume", {
 		this.raw = null;
 		this.busy = false;
 		this.pressTv = "";
+		this.editing = false;
 		this.levels = FlingPortVolume.levels(this.config);
 		this.build();
 		if (!window.flingport) {
@@ -80,9 +81,27 @@ Module.register("MMM-FlingPortVolume", {
 		d.edit = make("button", "edit", { type: "button", textContent: this.translate("EDIT") });
 		d.edit.setAttribute("aria-label", this.translate("EDIT"));
 		d.edit.addEventListener("click", () => this.edit());
+		// the levels are set with keys on the card (the page has no prompt windows, and typing may belong to the TV)
+		d.editor = make("div", "editor");
+		d.vals = {};
+		for (const key of FlingPortVolume.PRESET_KEYS) {
+			const name = this.translate(key.toUpperCase());
+			const line = make("div", "line", { role: "group" });
+			line.setAttribute("aria-label", name);
+			const step = (delta) => {
+				const text = (delta > 0 ? "+" : "\u2212") + Math.abs(delta);
+				const b = make("button", "step", { type: "button", textContent: text });
+				b.setAttribute("aria-label", name + " " + text);
+				b.addEventListener("click", () => this.nudge(key, delta));
+				return b;
+			};
+			d.vals[key] = make("span", "val");
+			line.append(make("span", "name", { textContent: name }), step(-5), step(-1), d.vals[key], step(1), step(5));
+			d.editor.append(line);
+		}
 		d.note = make("div", "note");
 		d.note.setAttribute("role", "status");
-		d.root = make("div", "card", {}, d.current, d.row, d.edit, d.note);
+		d.root = make("div", "card", {}, d.current, d.row, d.edit, d.editor, d.note);
 		this.draw();
 	},
 
@@ -112,16 +131,14 @@ Module.register("MMM-FlingPortVolume", {
 	},
 
 	edit () {
-		const next = { ...this.levels };
-		for (const key of FlingPortVolume.PRESET_KEYS) {
-			const label = this.translate(key.toUpperCase());
-			const raw = window.prompt(this.translate("EDIT_ASK", { name: label }), String(this.levels[key]));
-			if (raw === null) return;
-			const v = FlingPortVolume.clamp(raw);
-			if (v === null) return;
-			next[key] = v;
-		}
-		this.levels = next;
+		this.editing = !this.editing;
+		this.draw();
+	},
+
+	nudge (key, delta) {
+		const v = FlingPortVolume.clamp(this.levels[key] + delta);
+		if (v === null || v === this.levels[key]) return;
+		this.levels = { ...this.levels, [key]: v };
 		if (window.flingport && flingport.store) {
 			flingport.store.set("levels", this.levels).catch(() => {});
 		}
@@ -131,12 +148,17 @@ Module.register("MMM-FlingPortVolume", {
 	draw () {
 		const d = this.dom;
 		if (!window.flingport) {
-			d.row.hidden = d.edit.hidden = true;
+			d.row.hidden = d.edit.hidden = d.editor.hidden = true;
 			d.current.textContent = "";
 			d.note.textContent = this.translate("ONLY");
 			return;
 		}
 		d.row.hidden = d.edit.hidden = false;
+		d.editor.hidden = !this.editing;
+		d.edit.textContent = this.translate(this.editing ? "EDIT_DONE" : "EDIT");
+		d.edit.setAttribute("aria-label", d.edit.textContent);
+		d.edit.setAttribute("aria-expanded", String(this.editing));
+		for (const key of FlingPortVolume.PRESET_KEYS) d.vals[key].textContent = String(this.levels[key]);
 		const cur = FlingPortVolume.current(this.raw);
 		d.current.textContent = cur === null
 			? this.translate("CURRENT_UNKNOWN")

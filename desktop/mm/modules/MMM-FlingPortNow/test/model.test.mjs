@@ -49,7 +49,9 @@ test("online with gaps: empty, not invented", () => {
 });
 
 test("paused is explicit false", () => {
-	const v = M.view({ tv: { name: "A", online: true }, playing: false, volume: 0 });
+	const v = M.view({ tv: { name: "A", online: true }, title: "Film", playing: false, volume: 0 });
 	assert.equal(v.playing, false);
 	assert.equal(v.volume, 0);
+	// the API's "playing" is always true or false: with nothing on, "paused" would be made up
+	assert.equal(M.view({ tv: { name: "A", online: true }, playing: false }).playing, null);
 });
