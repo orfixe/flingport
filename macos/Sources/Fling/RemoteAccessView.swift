@@ -309,7 +309,7 @@ struct TailnetBadge: View {
 
     private var label: String {
         if monitor.link.online == false { return tr("via Tailscale · no connection") }
-        if let ms = monitor.link.ping?.ms { return tr("via Tailscale · \(Int(ms.rounded())) ms") }
+        if let ping = monitor.link.ping { return tr("via Tailscale · \(ping.wholeMs) ms") }
         return tr("via Tailscale")
     }
 

@@ -5,7 +5,7 @@
   "license": "BSL-1.0",
   "author": "orfixe",
   "private": true,
-  "main": "MMM-FlingPortWiFi.js",
+  "main": "MMM-FlingportWiFi.js",
   "flingport": {
     "permissions": ["wifi"],
     "hosts": []
