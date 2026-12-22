@@ -47,10 +47,9 @@ enum WidgetGlue {
     static let notNeeded = bundled.mapValues(\.notNeeded)
     static let wifiModule = "MMM-FlingportWiFi"
 
-    /// Settings → Mini apps «Included»: prefer catalog `kind: miniapp`; missing kind (v1) still offered.
-    static func offerInMiniApps(_ module: String) -> Bool {
-        guard let kind = bundled[module]?.kind else { return true }
-        return kind == .miniapp
+    /// Settings → Mini apps «Included»: every bundled module is offered; the mini apps come first.
+    static func isMiniApp(_ module: String) -> Bool {
+        bundled[module]?.kind == .miniapp
     }
 
     /// The same files with the same bytes (the installed copy of a bundled module, untouched).
@@ -433,12 +432,13 @@ struct WidgetSettings: View {
                 note("Mini apps can't see your files, your home network or your TVs' logins, and connect only to the addresses you allow.")
             }
             let bundled = WidgetGlue.bundled
-            let offered = WidgetGlue.samples.filter { url in
+            let left = WidgetGlue.samples.filter { url in
                 let name = url.lastPathComponent
                 // a card added before 0.13.5 has the module's old name: not offered a second time
                 return !center.widgets.contains { $0.id == name || BundledWidget.catalogName($0.id) == name }
-                    && WidgetGlue.offerInMiniApps(name)
             }
+            let offered = left.filter { WidgetGlue.isMiniApp($0.lastPathComponent) }
+                + left.filter { !WidgetGlue.isMiniApp($0.lastPathComponent) }
             if !offered.isEmpty {
                 Section(tr("Included with FlingPort")) {
                     ForEach(offered, id: \.self) { url in
