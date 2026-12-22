@@ -14,8 +14,9 @@
 <h1 align="center">FlingPort</h1>
 
 <p align="center">
-  <b>TV remote and video casting from your computer, phone or browser.</b><br>
-  Send a video from the browser to the TV, change the volume, type on your own keyboard. Free, no accounts, no analytics.<br>
+  <b>FlingPort turns your computer and phone into a remote for your TV.</b><br>
+  Pause and change the volume without reaching for the remote, type on a real keyboard, send a video from the browser or a file from your disk to the TV.<br>
+  Free, no sign-up, no data collected: everything goes over your home network, straight to the TV.<br>
   Windows, Linux, macOS, Android. Works with Chromecast, Google TV, Android TV, Samsung, LG, Roku, Philips and Panasonic.<br>
   <sub>A port of <a href="https://github.com/tatianathevisionary/fling">Fling</a>, made with its authors' permission. Called <i>Fling</i> until version 0.8.8.</sub>
 </p>
