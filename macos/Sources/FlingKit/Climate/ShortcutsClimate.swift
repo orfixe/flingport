@@ -28,7 +28,18 @@ public final class ShortcutsClimate: ClimateProvider, @unchecked Sendable {
         self.runner = runner
     }
 
-    public static var systemUnit: String { Locale.current.measurementSystem == .us ? "F" : "C" }
+    /// The Mac's own temperature unit (System Settings → General → Language & Region → Temperature), which
+    /// a person can set apart from the region's measures; without it, the region's.
+    public static var systemUnit: String { unit(chosen: UserDefaults.standard.string(forKey: "AppleTemperatureUnit"),
+                                                usMeasures: Locale.current.measurementSystem == .us) }
+
+    static func unit(chosen: String?, usMeasures: Bool) -> String {
+        switch chosen?.lowercased() {
+        case "celsius": return "C"
+        case "fahrenheit": return "F"
+        default: return usMeasures ? "F" : "C"
+        }
+    }
 
     /// A name is one argument of `shortcuts run`; one that begins with "-" would be taken as an option.
     static func cleanName(_ typed: String) throws -> String {
@@ -111,8 +122,13 @@ public final class ShortcutsClimate: ClimateProvider, @unchecked Sendable {
 
     /// The numbers in a text, each with the unit written after it.
     static func numbers(_ text: String) -> [Reading] {
+        // a minus sign, the narrow spaces before a unit, the one-character "℃" and "℉", and a Cyrillic "С"
+        // typed for the Latin one after a degree sign
         let plain = text.replacingOccurrences(of: "\u{2212}", with: "-")
             .replacingOccurrences(of: "\u{00A0}", with: " ").replacingOccurrences(of: "\u{202F}", with: " ")
+            .replacingOccurrences(of: "\u{2009}", with: " ")
+            .replacingOccurrences(of: "\u{2103}", with: "°C").replacingOccurrences(of: "\u{2109}", with: "°F")
+            .replacingOccurrences(of: "°\u{0421}", with: "°C").replacingOccurrences(of: "° \u{0421}", with: "°C")
         let pattern = "(-?[0-9]+(?:[.,][0-9]+)?)\\s*(?:°?\\s*([CF])(?![A-Za-z])|(%))?"
         guard let rx = try? NSRegularExpression(pattern: pattern) else { return [] }
         let ns = plain as NSString

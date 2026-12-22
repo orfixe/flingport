@@ -146,6 +146,14 @@ public enum ClimateProto {
         return loopback || unique || link
     }
 
+    /// This Mac itself: "localhost", 127.x.x.x, ::1.
+    public static func isThisMac(_ host: String) -> Bool {
+        let h = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: "[]"))
+        if h == "localhost" { return true }
+        guard let b = ipBytes(h) else { return false }
+        return b.count == 4 ? b[0] == 127 : b.dropLast().allSatisfy { $0 == 0 } && b[15] == 1
+    }
+
     /// A host that can only be meant for the home network. What it resolves to is checked again
     /// when connecting.
     public static func isHomeName(_ host: String) -> Bool {
