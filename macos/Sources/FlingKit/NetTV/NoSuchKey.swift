@@ -22,6 +22,9 @@ extension NetTVKind {
         case .kodi: return KodiProto.playPause(code) != nil || KodiProto.key(code) != nil
         case .dlna: return [24, 25, 164, 89, 90].contains(code) || DLNAProto.action(code) != nil
         case .firetv: return FireTVProto.keyCommand(code) != nil
+        case .vizio: return NetTVProto.vizioKey(code) != nil
+        case .bravia: return NetTVProto.braviaKey(code) != nil
+        case .vidaa: return NetTVProto.vidaaKey(code) != nil
         }
     }
 }
@@ -58,7 +61,7 @@ public extension AppState {
     /// Text typed here reaches the chosen TV (a Philips and a Panasonic take none over the network).
     var takesText: Bool {
         guard let tv = selectedNetTV else { return true }
-        return tv.kind != .philips && tv.kind != .viera
+        return tv.kind != .philips && tv.kind != .viera && tv.kind != .vizio && tv.kind != .bravia && tv.kind != .vidaa
     }
 
     /// The Mac's microphone can go to the TV's voice search: the Android TV remote only.

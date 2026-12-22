@@ -174,10 +174,11 @@ connect everything*. The steps are in [Connecting the TV](#connecting-the-tv).
 - Screen mirroring over Miracast, including Wi‑Fi Direct without a shared network.
   See [docs/smart-view.md](docs/smart-view.md).
 
-### LG, Roku, Philips, Panasonic
+### LG, Roku, Philips, Panasonic, Vizio, Bravia, VIDAA
 - LG webOS, Roku TVs and boxes, Philips without Android TV (JointSpace) and Panasonic Viera: keys,
   typing, apps, sending files and power.
-- **Not yet tried on real TVs of these makes.** If you have one, tell us in
+- Vizio SmartCast (HTTPS :7345), Sony Bravia REST/IRCC (Pre-Shared Key; if Android TV Remote already answers on :6466, that path wins), Hisense VIDAA MQTT :36669 (**user-supplied** client certs only — FlingPort does not ship app certificates).
+- **Code is present; not yet tried on live sets of these brands.** If you have one, tell us in
   [Issues](https://github.com/orfixe/flingport/issues) what works and what doesn't.
 
 ### Android TV box on a TV
@@ -237,7 +238,7 @@ too: ZeroTier, NetBird, WireGuard. See [docs/tailscale.md](docs/tailscale.md).
 | **This computer as a gateway** to the TV over Tailscale (no Tailscale on the TV) | ✓ | ✓ | ✓ | uses it | — |
 | **Quick keys** in the tray icon's menu (power, pause, mute) | ✓ | ✓ | ✓ | — | — |
 | **Arrange the panel**: presets, block order, tiles per row, key size | ✓ | ✓ | ✓ | ✓ | — |
-| **LG webOS, Roku, Philips, Panasonic** over their network remotes ⁶ | ✓ | ✓ | ✓ | ✓ | — |
+| **LG webOS, Roku, Philips, Panasonic, Vizio, Bravia, VIDAA** over their network remotes ⁶ | ✓ | ✓ | ✓ | ✓ | — |
 | **Smart View**: Samsung TVs (remote, apps, DLNA) and Miracast mirroring, incl. Wi‑Fi Direct | ✓ ⁵ | ✓ mirroring via GNOME Network Displays ⁵ | ✓ Samsung; mirroring is the system's AirPlay | ✓ Samsung; mirroring via the system Cast screen ⁵ | — |
 | Android TV box on a TV: the TV's and the box's volume | ✓ | ✓ | ✓ | ✓ | — |
 | **Optimise TV**: switch off the maker's ad / telemetry apps | ✓ | ✓ | ✓ | ✓ | — |
@@ -260,7 +261,7 @@ too: ZeroTier, NetBird, WireGuard. See [docs/tailscale.md](docs/tailscale.md).
 ³ several shared files play one after another. ⁴ since 0.4.1, not yet tested on many devices.
 ⁵ since 0.5.0; see [docs/smart-view.md](docs/smart-view.md). Mirroring over Wi‑Fi Direct was tested on a
 Samsung hotel TV; the Samsung network remote and DLNA were tested against a protocol simulator, not a real TV yet.
-⁶ since 0.7.9; not yet tried on real sets. ⁷ not yet tried on a phone with an IR emitter.
+⁶ since 0.7.9 (Vizio / Bravia / VIDAA — code present; not tried on live sets). ⁷ not yet tried on a phone with an IR emitter.
 ⁸ since 0.13.2 the remote is in the FlingPort panel only, so the extension never takes the keyboard or the mouse wheel.</sub>
 
 </details>
@@ -274,7 +275,7 @@ Samsung hotel TV; the Samsung network remote and DLNA were tested against a prot
 | **macOS** | 14 or newer | a MacBook with a Mi Box; not yet with Samsung, LG or Roku |
 | **Android** | 8.0+ | Android 17 |
 | **Browsers** | Chrome, Edge, Brave, Opera, Vivaldi, Yandex; Firefox 128+; Safari 17+ | Edge, Chrome (Firefox and Safari not yet) |
-| **TVs** | Chromecast, Google TV, Android TV; Samsung (Smart View); LG webOS, Roku, Philips, Panasonic Viera; Miracast screens | a Google TV box in a Samsung TV |
+| **TVs** | Chromecast, Google TV, Android TV; Samsung (Smart View); LG webOS, Roku, Philips, Panasonic Viera, Vizio, Bravia, VIDAA; Miracast screens | a Google TV box in a Samsung TV |
 
 ## Install
 

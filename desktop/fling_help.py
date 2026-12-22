@@ -110,7 +110,7 @@ HELP = {
    "• ТВ не находится — компьютер и ТВ в одной сети? Иначе «Выбрать ТВ» → «+».\n"
    "• Пульт не слушается — «Связать» ещё раз; код на экране ТВ.\n"
    "• Нет LIVE, снимков, «что играет» — не включена отладка (шаг 3) или ТВ её не разрешил.\n"
-   "• Чёрный снимок или чёрное видео в LIVE — защита от записи, не поломка.\n"
+   "• YouTube в LIVE: официальное приложение даёт чёрный экран (DRM). Свяжите YouTube по коду — FlingPort покажет тот же ролик в окне (звук на ТВ). Netflix и др. по-прежнему только пульт.\n"
    "• «Отчёт для разработчика…» в меню значка собирает всё нужное в один файл.\n"
    "• Журнал: `~/.cache/fling/app.log`."
   ]
@@ -212,7 +212,7 @@ HELP = {
    "• TV not found — are the computer and the TV on the same network? Otherwise “Select TV” → “+”.\n"
    "• The remote doesn't respond — “Pair” again; the code is on the TV's screen.\n"
    "• No LIVE, screenshots or “now playing” — debugging is off (step 3) or the TV didn't allow it.\n"
-   "• A black screenshot or black video in LIVE — copy protection, not a fault.\n"
+   "• YouTube in LIVE: the official app goes black (DRM). Link YouTube by code — FlingPort shows the same video in the window (sound on the TV). Netflix etc. stay remote-only.\n"
    "• “Report for the developer…” in the icon menu puts everything needed in one file.\n"
    "• Log: `~/.cache/fling/app.log`."
   ]
@@ -262,7 +262,7 @@ WINDOWS = {
    "• «Отправить эту вкладку» серая — нет расширения или в его окошке не горит зелёная точка.\n"
    "• Микрофон молчит — Параметры → Конфиденциальность и защита → Микрофон → разрешите классическим "
    "приложениям.\n"
-   "• Чёрный снимок или чёрное видео в LIVE — защита от записи, не поломка.\n"
+   "• YouTube в LIVE: официальное приложение даёт чёрный экран (DRM). Свяжите YouTube по коду — FlingPort покажет тот же ролик в окне (звук на ТВ). Netflix и др. по-прежнему только пульт.\n"
    "• «Отчёт для разработчика…» в меню значка собирает всё нужное в один файл.\n"
    "• Журнал: `%LOCALAPPDATA%\\Fling\\logs\\app.log`.",
  },
@@ -305,7 +305,7 @@ WINDOWS = {
    "• No LIVE, screenshots or “now playing” — debugging is off (step 3) or the TV didn't allow it.\n"
    "• “Cast this tab” greyed out — no extension, or its popup doesn't show a green dot.\n"
    "• Mic silent — Settings → Privacy & security → Microphone → allow desktop apps.\n"
-   "• A black screenshot or black video in LIVE — copy protection, not a fault.\n"
+   "• YouTube in LIVE: the official app goes black (DRM). Link YouTube by code — FlingPort shows the same video in the window (sound on the TV). Netflix etc. stay remote-only.\n"
    "• “Report for the developer…” in the icon menu puts everything needed in one file.\n"
    "• Log: `%LOCALAPPDATA%\\Fling\\logs\\app.log`.",
  },

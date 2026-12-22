@@ -1,0 +1,300 @@
+FlingPort — Settings
+Appearance
+General
+Remote
+Mini apps
+Casting
+About
+Climate
+Theme
+Dark
+Light
+Match system
+Accent colour
+Preview
+Apply
+Cancel
+Scale
+Language
+Icon in the tray
+Compact view
+Take the tour again
+How to use
+No TV selected
+ADB connected
+Control from the keyboard
+Cast the tab
+Notify when the video changes
+Browser extension
+Install the extension…
+What's new
+Check for updates
+Skip
+Choose your TV
+Pair the remote
+Casting and widgets
+Select TV
+Later
+Next
+Done
+Skip the tour
+Mute
+Power
+Quit FlingPort
+Voice search
+Home
+Start at login
+The remote is connected
+Settings
+Type text
+Pair
+Stop casting
+Menu
+Screen and sound
+Video quality
+Window size
+Full screen
+Cast copied link
+Cast this tab
+Pause
+Play
+Back
+Volume
+Connection…
+Connect
+Keyboard is the remote
+FlingPort settings
+Settings…
+About FlingPort
+2. Remote
+ADB check
+ADB commands
+ADB connected · the video is live
+ADB connected — click to check again
+ADB console
+ADB console…
+ADB disconnected
+ADB error — click to retry
+ADB inactive
+ADB inactive — click to connect
+Bluetooth remote (backup)
+Cast volume
+Casting browser tabs
+Casting…
+Close LIVE
+Connect as Bluetooth remote
+Connect as Bluetooth remote…
+Connecting to the TV over ADB…
+Disconnect ADB
+FlingPort — ADB console
+Install ADB
+Keyboard
+Keyboard captured, Esc to exit
+Keyboard is free
+Keyboard is the remote · Esc closes
+Keyboard — type on the TV
+Keyboard: stays on the PC
+Keyboard: typing
+Link YouTube to see what's playing
+Pair again
+Paired. Connecting…
+Quality
+Remote keys only
+Remote: arrows, OK, volume
+Screen
+Screen mirroring (Miracast)
+Screen off
+Screen size
+Settings folder
+Theme colour
+Volume +  (+ / ])
+Volume down
+Volume of the TV behind the box
+Volume up
+Volume −  (− / [)
+Welcome to FlingPort
+YouTube on the TV (code)
+YouTube on the TV isn't answering
+YouTube · Living room
+(put the sleep settings back)
+1. TV on the network
+12 digits on the TV
+6-digit code from the TV screen
+_settings
+All connected
+Android TV and Google TV
+Android TV keys
+Asking the TV for its volume…
+Asking the TV…
+BLUETOOTH REMOTE
+castable
+Checking the link to the TV…
+Choose another TV
+Code on the TV, 6 characters
+Connect TV
+Connect “%s”
+Connected
+Connecting the remote…
+Connecting to the TV screen…
+Connecting…
+connection port (often not 5555)
+Contacting the TV…
+Couldn't reach the TV
+Credits
+Cursor on the TV screen
+Disable on “{tv}”: {n}?
+Don't capture the keyboard
+Drop — I'll send it to the TV
+Enter login and password…
+Enter the code from the TV screen
+Exit full screen
+File on the TV: Download/
+Find a TV
+Find the TV on the local network
+FlingPort extension for Chrome
+FlingPort — Connect TV
+FlingPort — optimise TV
+FlingPort — TV screen
+From the theme
+Hover a theme to preview
+How to make your own widget
+License
+Live logs: errors only
+Network to the TV
+Notifications off
+Notifications on
+Notify about the connection
+Now on TV
+Off — the box's volume
+On the TV
+on the TV
+Only the remote's keys
+Only with the panel closed
+Open settings on the TV
+Opened TV settings
+Opened “Developer options” on the TV
+Optimise TV
+pairing port
+Reboot the TV?
+Reconnect
+remote not paired
+remote paired
+Resume on TV at
+Search for TVs again
+Set up climate…
+Sound, size and quality are here
+The remote and what's playing
+The remote is the main window
+The system's accent
+The TV
+the TV didn't answer
+the TV doesn't answer on the network
+The TV isn't responding
+The whole keyboard
+This TV doesn't send its sound
+To the remote
+Turn off start at login
+Turn the TV on or off
+TV
+TV app catalog
+TV is off
+TV is rebooting…
+TV lost or back
+TV reachable
+TV remote (network)
+TV screen: scrcpy didn't start —
+TV sound: click to mute / unmute
+TV volume
+TV woken
+TV…
+Type on TV
+Unknown TV
+Waiting for “Allow” on the TV…
+⏳  Contacting the TV…
+1. On the Extensions page that opened, turn on “Developer mode” (top right).
+3. ADB: what's playing, screenshots, commands
+ADB isn't connected. Open “Connection…” → step 3, then press “Check”.
+ADB port must be digits (or paste “IP:port” from the TV screen).
+ADB was not found on this computer. Download Android platform-tools
+ADB: what's playing, title and artwork
+Android 11+: “Wireless debugging” → “Pair device with pairing code”. FlingPort asks for the code.
+APK install: ADB isn't connected. “Connection…” → step 3.
+APK install: ADB isn't installed. “Connection…” → “Install ADB”.
+Cast this tab instead of the current video
+Casting doesn't work without it. Install it once.
+Click “Menu”: theme, language, layout, the guide.
+Find or select a TV above first — ADB needs an IP.
+Fire TV: “My Fire TV” → “About” → press the name 7 times, then “Developer options” → “ADB debugging”.
+FlingPort %s is available — Settings → About.
+From the TV: Wireless debugging → “IP address & port”. Click the Android to request ADB.
+HDMI-CEC didn't turn on on the box: it needs ADB (“Connection…”).
+Hide tab casting. To bring it back: Settings → General
+In Kodi: Settings → Services → Control → “Allow remote control via HTTP”.
+Installing an APK needs ADB: “Connection…” → step 3.
+Keyboard is the remote · Esc closes · F1 help
+Keyboard: arrows/WASD · Enter=OK · Backspace=Back · Home · +/− volume · Space pause · scroll
+Keyboard: on the computer — click to send it to the TV
+Keyboard: to the TV — click to keep it on the computer
+Lagging? Lower the quality. Black YouTube or Netflix video is copy protection.
+Link YouTube on the TV — see what's playing
+Linked: the exact YouTube video and time are visible.
+LIVE diagnostics is only in FlingPort for Windows.
+LIVE — the TV screen live, control it with the mouse
+Miracast only mirrors the screen. No remote or ADB needed.
+No answer from ADB. Check the IP/port or the pairing below (Wireless debugging → “IP address & port”).
+On the Roku: Settings → System → Advanced system settings → Control by mobile apps → Network access: Default.
+On the TV: Menu → Network → TV Remote App Settings → TV Remote: On.
+On the TV: Settings → General → External Device Manager → Device Connection Manager.
+On the TV: Settings → General → External Device Manager → Device Connection Manager: allow Fling.
+On the TV: YouTube → Settings → “Link with TV code”.
+Optional (ADB already shows what's playing). On the TV: YouTube → Settings → “Link with TV code”.
+Or add the TV by IP. The address is on the TV: Settings → Network.
+Or drag the chrome folder from Explorer onto the Extensions page.
+Over ADB only Latin letters and digits can be typed. Pair the remote to type any text.
+Over Bluetooth only Latin letters and digits can be typed.
+Pair FlingPort with the TV once to get apps, arrows and typing.
+Paired. Connecting on the connection port…
+Pairs the remote and turns on ADB. The steps below say what to press on the TV.
+Press “Pair” and enter the code from the TV screen.
+Remote keys only, the rest stay with the PC
+Screenshot: ADB isn't connected. “Connection…” → step 3.
+Screenshot: ADB isn't installed. “Connection…” → “Install ADB”.
+Screenshot: confirm “Allow debugging” on the TV.
+Screenshots need ADB: “Connection…” → step 3.
+Settings → System → About → press “Build” 7 times.
+Settings → System → Developer options → turn on “USB debugging” (or “Network debugging”).
+Still nothing — add the TV by IP: Settings → Network on the TV.
+That's this computer's address. The TV shows its own: Settings → Network.
+The app didn't open. Connect ADB: “Connection…” → step 3.
+The Bluetooth remote service isn't running.
+The code didn't work. On the TV: “Wireless debugging” → “Pair device with pairing code”, then enter the new one.
+The pairing window closed — click “Connect as Bluetooth remote” again.
+The remote isn't paired. Click “Pair” and enter the code from the TV screen.
+The title and artwork of what's playing, LIVE and app installs.
+The TV doesn't let ADB in yet.
+The TV doesn't pause over Chromecast. Click “Pair” and pause goes through the remote.
+The TV doesn't say what's playing. Link YouTube below to see the artwork, title and time.
+The TV has forgotten this computer. Click “Pair” and enter the code from the TV screen.
+The TV is showing a pairing code — type the 6 digits and press “Pair”.
+The TV's sound goes to this computer; the TV itself may go quiet while LIVE is open. Switching restarts the video.
+The update to %s wasn't installed, the version you had is running. Try again: Settings → About.
+The YouTube code is the 12 digits on the TV screen.
+The “Cast this tab” button in the panel
+They are in Kodi: Settings → Services → Control.
+This command may delete data, restart the TV or cut the ADB link.
+This TV has no ADB and doesn't need it.
+To turn it back on: Settings → “Start at login”.
+Visible to the TV for 3 minutes. On the TV: Settings → Remotes & Accessories → Pair → “FlingPort Remote”.
+works over ADB: “Connection…” → step 3.
+⏳ “FlingPort Remote” is visible to the TV — waiting for it (3 min).
+1. On the TV: Settings → Remotes & Accessories → Pair accessory.\n2. Choose “FlingPort Remote”.\n3. If KDE asks to confirm pairing — accept.
+Type the IP and port from the TV (Wireless debugging → “IP address & port”) and press “Connect”. If the TV shows a pairing code, fill in “Pairing” → “Pair”.
+Screenshot
+ADB is off on the TV. On the TV: Settings → System → About → tap “Android TV OS build” 7 times → Settings → System → Developer options → turn on “USB debugging” and “Wireless debugging”. If the TV shows a pairing code, enter the port and code below.
+ADB on the TV doesn't answer on this port. On the TV: “Developer options” → turn on “USB debugging” and “Wireless debugging”. Enter the pairing port and code from the TV screen and press “Pair”. Enter the port from “IP address & port” (often not 5555) in “Connection port” and press “Check”.
+Turn on debugging on the TV — FlingPort notices by itself:\n1. Settings → About → press “Build” 7 times.\n2. Settings → Developer options → “Network debugging” (or “USB debugging”).\nOn Android 11+: “Wireless debugging” → “Pair with pairing code” — the TV shows a code, type it here.
+Type the ADB port from the TV (Wireless debugging → “IP address & port”) and press “Connect”. If the TV shows a pairing code, fill in “Pairing” and press “Pair”.
+(the TV screen isn't changing — that's fine)
+): the panel sees what the TV is playing.
+A click taps the TV at that point. Right button — “Back”, wheel — scroll.
+A Samsung ignores volume over HDMI-CEC.

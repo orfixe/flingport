@@ -38,6 +38,8 @@ struct FirstRunView: View {
     @ObservedObject var state: AppState
     let step: FirstRunStep
     @ObservedObject private var run = FirstRunCenter.shared
+    /// Bumps when welcome picks a language without relaunch so `tr()` strings refresh.
+    @State private var welcomeLang = Lang.current
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -58,9 +60,29 @@ struct FirstRunView: View {
             Text(tr("Videos and tabs on the TV, its remote on your Mac."))
                 .font(.system(size: 12)).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Text(tr("Language")).font(.system(size: 12)).foregroundStyle(.secondary)
+                Picker("", selection: Binding(
+                    get: { Lang.current },
+                    set: { code in
+                        guard code != Lang.current else { return }
+                        // Persist without relaunch so welcome strings refresh in place.
+                        Lang.set(code, relaunch: false)
+                        welcomeLang = code
+                    })) {
+                    ForEach(Lang.codes, id: \.self) { code in
+                        Text("\(Lang.flag(code))  \(Lang.native(code))").tag(code)
+                    }
+                }
+                .pickerStyle(.menu)
+                .labelsHidden()
+                .fixedSize()
+                .controlSize(.small)
+            }
             buttons(primary: "Get started")
         }
         .padding(16)
+        .id(welcomeLang)   // rebuild after a live language pick
     }
 
     private var chooseTV: some View {
