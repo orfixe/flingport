@@ -8947,7 +8947,9 @@ class LiveWindow(QWidget):
         return tr("YouTube на ТВ защищён от записи. Свяжите YouTube по коду — покажем ролик здесь вместо чёрного экрана.")
 
     def _yt_ok_note(self) -> str:
-        return tr("YouTube: показываю тот же ролик здесь (звук на ТВ). Связка YouTube даёт точный кадр.")
+        if self.state.conf.get("live_audio"):
+            return tr("YouTube: ролик здесь со звуком. На ТВ можно приглушить. «Из ТВ» — звук только с телевизора.")
+        return tr("YouTube: картинка здесь, звук на ТВ. «Из компьютера» — звук тоже здесь.")
 
     def _fg_package(self) -> str:
         tvm = getattr(self.state, "tvm", None) or {}
@@ -8982,10 +8984,19 @@ class LiveWindow(QWidget):
                 self._scrcpy_visible(True)
             return
         pane = self._yt_pane_get()
-        pane.set_video(vid, YT.elapsed_of(self.state), YT.playing_of(self.state))
+        # Prefer PC sound for YouTube (scrcpy can't capture TV DRM audio either). First open → «Из компьютера».
+        if force and not self.state.conf.get("live_audio") and not getattr(self, "_yt_audio_picked", False):
+            self.state.conf["live_audio"] = True
+            save_conf(self.state.conf)
+            if hasattr(self, "audio_seg"):
+                self.audio_seg.select(1)
+        self._yt_audio_picked = True
+        mute = not bool(self.state.conf.get("live_audio"))
+        pane.set_video(vid, YT.elapsed_of(self.state), YT.playing_of(self.state), mute=mute)
         self._scrcpy_visible(False)
         self.msg.hide()
-        if force or self.status_text in ("", self._drm_note(), self._yt_link_note()):
+        if force or self.status_text in ("", self._drm_note(), self._yt_link_note(),
+                                         self._yt_ok_note()):
             self._status(self._yt_ok_note())
 
     def _check_protected(self, dark: bool | None = None):
@@ -9114,6 +9125,11 @@ class LiveWindow(QWidget):
             return
         self.state.conf["live_audio"] = bool(on)
         save_conf(self.state.conf)
+        self._yt_audio_picked = True              # user chose; don't auto-flip on next YouTube open
+        # YouTube companion: swap mute on the embed without restarting scrcpy
+        if self.isVisible() and self._yt_pane and self._yt_pane.active:
+            self._yt_companion(force=True)
+            return
         if self.isVisible():
             self.restart()
 
