@@ -7,7 +7,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** Which addresses are reached over the phone's own Wi‑Fi or cable, past a VPN (Lan does it).
- *  Plain Java: test/TvFinderCheck.java checks it. */
+ *  Plain Java: test/TvFinderCheck.java and test/LanCheck.java check it. */
 final class LanRule {
     private LanRule() {}
 
@@ -56,6 +56,33 @@ final class LanRule {
 
     /** 198.18.0.0/15: a proxy's made-up address, never a device at home. */
     static boolean madeUp(byte[] ip) { return ip.length == 4 && (ip[0] & 0xFF) == 198 && (ip[1] & 0xFE) == 18; }
+
+    /** The four numbers of an address written as a.b.c.d, or null: a name, IPv6, anything else. Nothing is
+     *  looked up, so this is safe anywhere. */
+    static byte[] v4(String host) {
+        if (host == null) return null;
+        String[] p = host.split("\\.", -1);
+        if (p.length != 4) return null;
+        byte[] out = new byte[4];
+        for (int i = 0; i < 4; i++) {
+            String s = p[i];
+            if (s.isEmpty() || s.length() > 3) return null;
+            int v = 0;
+            for (int k = 0; k < s.length(); k++) {
+                char ch = s.charAt(k);
+                if (ch < '0' || ch > '9') return null;
+                v = v * 10 + (ch - '0');
+            }
+            if (v > 255) return null;
+            out[i] = (byte) v;
+        }
+        return out;
+    }
+
+    /** Why Android refused to put a socket on the Wi‑Fi. EPERM (1 on Linux): a VPN is on that forbids
+     *  apps to go past it, or "block connections without VPN" is set. Anything else: the network has
+     *  just gone. The ordinary route is tried either way; only the first is worth telling the person. */
+    static boolean vpnRefuses(int errno) { return errno == 1; }
 
     /** The prefix length of the home range this address is in (10/8, 172.16/12, 192.168/16); 0: none. */
     private static int homeBits(byte[] ip) {

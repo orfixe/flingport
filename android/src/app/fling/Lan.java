@@ -13,7 +13,6 @@ import android.net.NetworkRequest;
 import android.net.RouteInfo;
 import android.os.Build;
 import android.system.ErrnoException;
-import android.system.OsConstants;
 
 import java.io.IOException;
 import java.net.DatagramPacket;
@@ -160,7 +159,7 @@ final class Lan {
             blocked = false;
             return true;
         } catch (IOException e) {
-            if (e.getCause() instanceof ErrnoException && ((ErrnoException) e.getCause()).errno == OsConstants.EPERM) {
+            if (e.getCause() instanceof ErrnoException && LanRule.vpnRefuses(((ErrnoException) e.getCause()).errno)) {
                 if (!blocked) Diag.log("lan", "the VPN lets nothing past it");
                 blocked = true;
             }
@@ -234,5 +233,12 @@ final class Lan {
     static HttpURLConnection open(URL u) throws IOException {
         Network n = way(u.getHost());
         return (HttpURLConnection) (n == null ? u.openConnection(Proxy.NO_PROXY) : n.openConnection(u, Proxy.NO_PROXY));
+    }
+
+    /** A request to an address the TV named (a cover, a picture): a server in the phone's own network
+     *  is asked like a TV, past the VPN; everything else exactly as before. No name is looked up. */
+    static HttpURLConnection fetch(URL u) throws IOException {
+        byte[] ip = LanRule.v4(u.getHost());
+        return ip != null && of(ip) != null ? open(u) : (HttpURLConnection) u.openConnection();
     }
 }

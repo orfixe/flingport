@@ -3677,7 +3677,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (cached != null) return;
         bg(() -> {
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                HttpURLConnection c = Lan.fetch(new URL(url));          // a cover may live on a server at home
                 c.setConnectTimeout(6000);
                 c.setReadTimeout(8000);
                 try (InputStream in = c.getInputStream()) {

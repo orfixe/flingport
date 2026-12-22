@@ -573,7 +573,7 @@ public class CastService extends Service implements Cast.Listener {
         bg.execute(() -> {
             Bitmap b = null;
             try {
-                HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
+                HttpURLConnection c = Lan.fetch(new URL(url));          // a cover may live on a server at home
                 c.setConnectTimeout(5000);
                 c.setReadTimeout(8000);
                 try (InputStream in = c.getInputStream()) {
