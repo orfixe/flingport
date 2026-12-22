@@ -274,7 +274,7 @@ class ApiTest(unittest.TestCase):
     def test_state_has_no_addresses_and_no_extra_fields(self):
         s, _ = self.call(self.api("state"), "state")
         self.assertNotRegex(json.dumps(s), r"192\.0\.2|00:53|secret")
-        self.assertEqual(set(s), {"tv", "app", "title", "playing", "volume", "lang", "theme", "motion"})
+        self.assertEqual(set(s), {"tv", "app", "title", "playing", "volume", "muted", "lang", "theme", "motion"})
         self.assertEqual((s["tv"], s["volume"]), ({"name": "Demo TV", "online": True}, 42))
 
     def test_bad_arguments(self):

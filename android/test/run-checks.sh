@@ -29,6 +29,7 @@ run() {
 S=src/app/fling
 {
     run AdbWhoCheck    $S/AdbWho.java test/AdbWhoCheck.java
+    run LangPacksCheck $S/LangPacks.java test/LangPacksCheck.java
     run LauncherCheck  test/LauncherCheck.java
     run WidgetStateCheck $S/WidgetState.java test/WidgetStateCheck.java
     run LiveSelectionCheck $S/LiveSelection.java test/LiveSelectionCheck.java
@@ -68,4 +69,4 @@ S=src/app/fling
 } | tee "$out/result.txt"
 
 awk '/^CHECKS/ { n++; total += $3; if ($4 != "0") bad++ }
-     END { printf "android checks: %d programs, %d checks, %d with failures\n", n, total, bad; exit (n == 33 && bad == 0) ? 0 : 1 }' "$out/result.txt"
+     END { printf "android checks: %d programs, %d checks, %d with failures\n", n, total, bad; exit (n == 34 && bad == 0) ? 0 : 1 }' "$out/result.txt"
