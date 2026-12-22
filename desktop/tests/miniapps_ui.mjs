@@ -61,20 +61,24 @@ async function keyCard(name, files, btn, want){
   ok(/недоступен|выключен/i.test(d.note.textContent), name+": away says so ("+d.note.textContent+")");
   const n=sent.length; await b.click(); await wait();
   ok(sent.length===n, name+": away sends nothing");
+  st.tv={name:"A",online:true}; api.push();
+  ok(!b.disabled&&d.note.textContent==="", name+": the TV is back: the key works, the away text is gone ("+d.note.textContent+")");
+  await b.click(); await wait();
+  ok(sent.length===n+1&&sent[n]===want, name+": and a press sends "+want+" again");
 }
 await keyCard("Back",["back-model.js","MMM-FlingPortBack.js"],"btn","BACK");
 await keyCard("Home",["home-model.js","MMM-FlingPortHome.js"],"btn","HOME");
 await keyCard("Info",["info-model.js","MMM-FlingPortInfo.js"],"btn","INFO");
 await keyCard("Mute",["mute-model.js","MMM-FlingPortMute.js"],"btn","MUTE");
 await keyCard("Play",["play-model.js","MMM-FlingPortPlay.js"],"btn","PLAY_PAUSE");
-await keyCard("Channels",["channels-model.js","MMM-FlingPortChannels.js"],d=>d.up,"CH_UP");
-await keyCard("VolStep",["volstep-model.js","MMM-FlingPortVolStep.js"],d=>d.up,"VOL_UP");
+await keyCard("Channels",["channels-model.js","MMM-FlingPortChannels.js"],d=>d.up,"CHANNEL_UP");
+await keyCard("VolStep",["volstep-model.js","MMM-FlingPortVolStep.js"],d=>d.up,"VOLUME_UP");
 { let sent=[]; const st={tv:{name:"A",online:true},playing:false,volume:12};
   let api; const {mod}=run("Channels",["channels-model.js","MMM-FlingPortChannels.js"],{},s=>{api=tvfp(st,sent);return api});
   await wait(); await mod.dom.down.click(); await wait();
-  ok(sent.length===1&&sent[0]==="CH_DOWN","channels: down sends CH_DOWN ("+sent+")"); }
+  ok(sent.length===1&&sent[0]==="CHANNEL_DOWN","channels: down sends CHANNEL_DOWN ("+sent+")"); }
 { let sent=[]; const st={tv:{name:"A",online:true},playing:false,volume:12};
   const {mod}=run("VolStep",["volstep-model.js","MMM-FlingPortVolStep.js"],{},s=>tvfp(st,sent));
   await wait(); await mod.dom.down.click(); await wait();
-  ok(sent.length===1&&sent[0]==="VOL_DOWN","volstep: down sends VOL_DOWN ("+sent+")");
+  ok(sent.length===1&&sent[0]==="VOLUME_DOWN","volstep: down sends VOLUME_DOWN ("+sent+")");
   ok(mod.dom.cur.textContent==="Сейчас 12","volstep: shows the real level ("+mod.dom.cur.textContent+")"); }

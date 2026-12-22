@@ -95,9 +95,9 @@ Module.register("MMM-FlingPortMute", {
 		const ok = FlingPortMute.canPress(this.raw, this.busy);
 		d.btn.disabled = !ok;
 		if (!ok && !this.busy) {
-			d.note.textContent = this.translate(FlingPortMute.tvId(this.raw) ? "BUSY" : "AWAY");
-		} else if (!this.busy && d.note.textContent === this.translate("BUSY")) {
-			d.note.textContent = "";
+			d.note.textContent = this.raw === null ? "" : this.translate("AWAY");
+		} else if (ok && d.note.textContent === this.translate("AWAY")) {
+			d.note.textContent = "";                // the TV is back
 		}
 	}
 });

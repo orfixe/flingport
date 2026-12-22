@@ -58,8 +58,8 @@ Module.register("MMM-FlingPortVolStep", {
 		d.up = make("button", "btn", { type: "button", textContent: "+" });
 		d.down.setAttribute("aria-label", this.translate("DOWN"));
 		d.up.setAttribute("aria-label", this.translate("UP"));
-		d.down.addEventListener("click", () => this.press("VOL_DOWN"));
-		d.up.addEventListener("click", () => this.press("VOL_UP"));
+		d.down.addEventListener("click", () => this.press("VOLUME_DOWN"));
+		d.up.addEventListener("click", () => this.press("VOLUME_UP"));
 		d.row = make("div", "row", { role: "group" }, d.down, d.up);
 		d.row.setAttribute("aria-label", this.translate("VOLUME"));
 		d.note = make("div", "note");
@@ -109,9 +109,9 @@ Module.register("MMM-FlingPortVolStep", {
 		const ok = FlingPortVolStep.canPress(this.raw, this.busy);
 		d.up.disabled = d.down.disabled = !ok;
 		if (!ok && !this.busy) {
-			d.note.textContent = this.translate(FlingPortVolStep.tvId(this.raw) ? "BUSY" : "AWAY");
-		} else if (!this.busy && d.note.textContent === this.translate("BUSY")) {
-			d.note.textContent = "";
+			d.note.textContent = this.raw === null ? "" : this.translate("AWAY");
+		} else if (ok && d.note.textContent === this.translate("AWAY")) {
+			d.note.textContent = "";                // the TV is back
 		}
 	}
 });

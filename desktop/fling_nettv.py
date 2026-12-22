@@ -649,7 +649,7 @@ def identify(ip: str, hints: str = "", location: str = "", faked=None, more=None
         return _identify_bravia(ip, android_tv, hints)
 
     def vidaa():
-        return _identify_vidaa(ip, android_tv, hints)
+        return _identify_vidaa(ip, android_tv, hints, faked)
 
     # each kind is asked on its own: one that fails (a port open for something else, an answer
     # that isn't what was expected, a time-out) doesn't end the check for the others
@@ -1768,14 +1768,14 @@ def _identify_bravia(ip: str, android_tv, hints: str = "") -> dict | None:
     return None
 
 
-def _identify_vidaa(ip: str, android_tv, hints: str = "") -> dict | None:
+def _identify_vidaa(ip: str, android_tv, hints: str = "", faked=None) -> dict | None:
     if android_tv():
         return None
     said = "vidaa" in (hints or "") or "hisense" in (hints or "")
     if not _open(ip, _BR.VIDAA_PORT):
         return None
     # a TUN takes every connection: an open port then proves nothing unless it talks back
-    if fakes_connects(ip) and not talks_back(ip, (_BR.VIDAA_PORT,)) and not said:
+    if not said and (faked or (lambda: fakes_connects(ip)))() and not talks_back(ip, (_BR.VIDAA_PORT,)):
         return None
     # port alone is enough: Google Hisense uses 6466 and is skipped above
     return {"ip": ip, "name": "Hisense VIDAA TV", "model": "Hisense VIDAA", "kind": "vidaa",

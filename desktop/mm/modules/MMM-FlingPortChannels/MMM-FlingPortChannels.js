@@ -54,8 +54,8 @@ Module.register("MMM-FlingPortChannels", {
 		const d = this.dom = {};
 		d.down = make("button", "btn", { type: "button", textContent: this.translate("DOWN") });
 		d.up = make("button", "btn", { type: "button", textContent: this.translate("UP") });
-		d.down.addEventListener("click", () => this.press("CH_DOWN"));
-		d.up.addEventListener("click", () => this.press("CH_UP"));
+		d.down.addEventListener("click", () => this.press("CHANNEL_DOWN"));
+		d.up.addEventListener("click", () => this.press("CHANNEL_UP"));
 		d.row = make("div", "row", { role: "group" }, d.down, d.up);
 		d.row.setAttribute("aria-label", this.translate("CHANNELS"));
 		d.note = make("div", "note");
@@ -98,9 +98,9 @@ Module.register("MMM-FlingPortChannels", {
 		const ok = FlingPortChannels.canPress(this.raw, this.busy);
 		d.up.disabled = d.down.disabled = !ok;
 		if (!ok && !this.busy) {
-			d.note.textContent = this.translate(FlingPortChannels.tvId(this.raw) ? "BUSY" : "AWAY");
-		} else if (!this.busy && d.note.textContent === this.translate("BUSY")) {
-			d.note.textContent = "";
+			d.note.textContent = this.raw === null ? "" : this.translate("AWAY");
+		} else if (ok && d.note.textContent === this.translate("AWAY")) {
+			d.note.textContent = "";                // the TV is back
 		}
 	}
 });

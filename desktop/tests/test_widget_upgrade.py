@@ -26,8 +26,9 @@ import fling_widgetui as U  # noqa: E402
 OLD = {"MMM-FlingportKeys": ("Быстрые кнопки", "Quick keys"), "MMM-FlingportClimate": ("Климат", "Climate"),
        "MMM-FlingportAbout": ("Что это за фильм", "What's on"),
        "MMM-FlingportFavorites": ("Избранное для ТВ", "Favourites for the TV")}
-MINI = [os.path.basename(p) for p in W.bundled()
-        if U.catalog_kind(p) == "miniapp"]                                      # as the list has them
+MINI = ["MMM-FlingPortBack", "MMM-FlingPortBreak", "MMM-FlingPortChannels", "MMM-FlingPortClock",
+        "MMM-FlingPortHome", "MMM-FlingPortInfo", "MMM-FlingPortMute", "MMM-FlingPortNow", "MMM-FlingPortPlay",
+        "MMM-FlingPortStopwatch", "MMM-FlingPortVolStep", "MMM-FlingPortVolume"]   # as the list has them
 
 
 class NoEngine(U.Engine):
