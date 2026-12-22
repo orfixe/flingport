@@ -6,6 +6,11 @@
   "author": "orfixe",
   "private": true,
   "main": "MMM-FlingPortChannels.js",
-  "scripts": { "test": "node --test test/model.test.mjs" },
-  "flingport": { "permissions": ["state", "keys"], "hosts": [] }
+  "scripts": {
+    "test": "node --test test/model.test.mjs"
+  },
+  "flingport": {
+    "permissions": ["state", "keys"],
+    "hosts": []
+  }
 }

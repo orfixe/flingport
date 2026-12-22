@@ -1,14 +1,28 @@
-"""FlingPort mini-apps (Now / Break / Volume): catalog, package shape, permissions, no auto-panel."""
+"""FlingPort mini-apps: catalog, package shape, permissions, no auto-panel."""
 import json, os, tempfile, unittest
 
 import fling_widgetui as U
 import fling_widgets as W
 
-MINI = ("MMM-FlingPortNow", "MMM-FlingPortBreak", "MMM-FlingPortVolume")
+MINI = (
+    "MMM-FlingPortNow", "MMM-FlingPortBreak", "MMM-FlingPortVolume",
+    "MMM-FlingPortClock", "MMM-FlingPortStopwatch", "MMM-FlingPortMute",
+    "MMM-FlingPortChannels", "MMM-FlingPortHome", "MMM-FlingPortBack",
+    "MMM-FlingPortPlay", "MMM-FlingPortVolStep", "MMM-FlingPortInfo",
+)
 TITLES = {
     "MMM-FlingPortNow": ("Сейчас на ТВ", "Now on TV"),
     "MMM-FlingPortBreak": ("Перерыв", "Break"),
     "MMM-FlingPortVolume": ("Громкость", "Volume"),
+    "MMM-FlingPortClock": ("Часы", "Clock"),
+    "MMM-FlingPortStopwatch": ("Секундомер", "Stopwatch"),
+    "MMM-FlingPortMute": ("Без звука", "Mute"),
+    "MMM-FlingPortChannels": ("Каналы", "Channels"),
+    "MMM-FlingPortHome": ("Главный экран", "TV Home"),
+    "MMM-FlingPortBack": ("Назад", "Back"),
+    "MMM-FlingPortPlay": ("Играть / пауза", "Play / Pause"),
+    "MMM-FlingPortVolStep": ("Громкость ±", "Volume ±"),
+    "MMM-FlingPortInfo": ("Инфо", "Info"),
 }
 
 
@@ -103,6 +117,15 @@ class MiniAppsPackage(unittest.TestCase):
             "MMM-FlingPortNow": ["state"],
             "MMM-FlingPortBreak": [],
             "MMM-FlingPortVolume": ["state", "volume"],
+            "MMM-FlingPortClock": [],
+            "MMM-FlingPortStopwatch": [],
+            "MMM-FlingPortMute": ["state", "keys"],
+            "MMM-FlingPortChannels": ["state", "keys"],
+            "MMM-FlingPortHome": ["state", "keys"],
+            "MMM-FlingPortBack": ["state", "keys"],
+            "MMM-FlingPortPlay": ["state", "keys"],
+            "MMM-FlingPortVolStep": ["state", "keys"],
+            "MMM-FlingPortInfo": ["state", "keys"],
         }
         for name, perms in expect.items():
             path = os.path.join(modules_dir(), name)
