@@ -64,6 +64,7 @@ import fling_tailscale as TS           # remote access over Tailscale: tailnet T
 TS.F = sys.modules[__name__]
 import fling_typing as KB            # typing on the TV: what changed in the field, what the TV says of it
 import fling_tvagent as AG            # Fling Agent (app.fling.tv) on the TV: state and problems
+import fling_live_youtube as YT       # LIVE: YouTube companion when TV DRM blanks the picture
 import fling_cec as CEC              # the box and the TV as one over HDMI-CEC (profile, put back over ADB)
 import fling_keepawake as KA           # the box stays reachable asleep; Wake-on-LAN
 import fling_gateway as GW           # this PC as a gateway to the TVs over Tailscale (no Tailscale on the TV)
@@ -8480,6 +8481,7 @@ class LiveWindow(QWidget):
         self._blank = 0                           # health checks since then without a single frame
         self._dark = 0                            # near-black LIVE samples (DRM video plane)
         self._protected = False                   # DRM app / black plane: say so, don't treat as dead encoder
+        self._yt_pane = None                      # YouTube embed over the black plane (fling_live_youtube)
         self._drag = None
         self._full = False
         self.translucent = P.translucent_ok(state.conf)
@@ -8908,7 +8910,8 @@ class LiveWindow(QWidget):
             rtt = P.ping_ms(ip) if ip else None
             dark = None
             hwnd = self.container
-            if hwnd and P.IS_WIN and not getattr(self, "_measuring", False):
+            if (hwnd and P.IS_WIN and not getattr(self, "_measuring", False)
+                    and not (self._yt_pane and self._yt_pane.active)):
                 got = P.window_pixels(hwnd)
                 if got:
                     w, h, buf = got
@@ -8940,9 +8943,50 @@ class LiveWindow(QWidget):
         return tr("Видео защищено (DRM): картинка в LIVE чёрная — так задумано. Пульт и «что играет» работают. "
                   "Меню ТВ видны; SmartTube обычно зеркалится без чёрного экрана.")
 
+    def _yt_link_note(self) -> str:
+        return tr("YouTube на ТВ защищён от записи. Свяжите YouTube по коду — покажем ролик здесь вместо чёрного экрана.")
+
+    def _yt_ok_note(self) -> str:
+        return tr("YouTube: показываю тот же ролик здесь (звук на ТВ). Связка YouTube даёт точный кадр.")
+
     def _fg_package(self) -> str:
         tvm = getattr(self.state, "tvm", None) or {}
         return (tvm.get("package") or "").strip()
+
+    def _scrcpy_visible(self, on: bool):
+        hwnd = self.container
+        if not (hwnd and P.IS_WIN):
+            return
+        import ctypes
+        ctypes.windll.user32.ShowWindow(ctypes.c_void_p(hwnd), 5 if on else 0)   # SW_SHOW / SW_HIDE
+
+    def _yt_pane_get(self):
+        if self._yt_pane is None:
+            self._yt_pane = YT.LiveYtPane(self.host)
+        return self._yt_pane
+
+    def _yt_companion(self, force: bool = False):
+        """When official YouTube blanks LIVE: play the same video id in a muted embed (sound on TV)."""
+        pkg = self._fg_package()
+        yt = YT.is_youtube_pkg(pkg) or bool(getattr(self.state, "yt_live", False))
+        if not (self._protected and yt and P.IS_WIN):
+            if self._yt_pane and self._yt_pane.active:
+                self._yt_pane.clear()
+                self._scrcpy_visible(True)
+            return
+        vid = YT.video_id_of(self.state)
+        if not vid:
+            self._status(self._yt_link_note())
+            if self._yt_pane and self._yt_pane.active:
+                self._yt_pane.clear()
+                self._scrcpy_visible(True)
+            return
+        pane = self._yt_pane_get()
+        pane.set_video(vid, YT.elapsed_of(self.state), YT.playing_of(self.state))
+        self._scrcpy_visible(False)
+        self.msg.hide()
+        if force or self.status_text in ("", self._drm_note(), self._yt_link_note()):
+            self._status(self._yt_ok_note())
 
     def _check_protected(self, dark: bool | None = None):
         """DRM apps blank the video plane in LIVE — package list and/or a dark centre sample."""
@@ -8955,14 +8999,22 @@ class LiveWindow(QWidget):
             self._dark = max(0, self._dark - 1)
         playing = (getattr(self.state, "tvm", None) or {}).get("state") in ("PLAYING", "BUFFERING", "PAUSED")
         want = (by_pkg and (playing or self._dark >= 1)
-                or (self._dark >= 2 and (playing or bool(pkg))))
+                or (self._dark >= 2 and (playing or bool(pkg)))
+                or (YT.is_youtube_pkg(pkg) and bool(YT.video_id_of(self.state))))
         if want and not self._protected:
             self._protected = True
-            self._status(note)
             self._sync_now()
+            self._yt_companion(force=True)
+            if not (self._yt_pane and self._yt_pane.active):
+                self._status(self._yt_link_note() if YT.is_youtube_pkg(pkg) else note)
+        elif want and self._protected:
+            self._yt_companion()
         elif not want and self._protected:
             self._protected = False
-            if self.status_text == note:
+            if self._yt_pane:
+                self._yt_pane.clear()
+            self._scrcpy_visible(True)
+            if self.status_text in (note, self._yt_link_note(), self._yt_ok_note()):
                 self._status("")
 
     def _check_blank(self, frames: bool):
@@ -9167,6 +9219,8 @@ class LiveWindow(QWidget):
             self.r_vol.sync()
         if self.isVisible():                      # paired meanwhile, another TV: whose the letters are
             self._sync_keys()
+            if self._protected:
+                self._yt_companion()
 
     def show_from(self, panel):
         """Grow out of the panel: the panel's picture turns into this window's."""
@@ -9363,7 +9417,11 @@ class LiveWindow(QWidget):
         return x, y, x + w, y + h
 
     def _place(self):
-        """Keep scrcpy's window exactly over the video area."""
+        """Keep scrcpy's window exactly over the video area (hidden while YouTube companion plays)."""
+        if self._yt_pane and self._yt_pane.active:
+            self._yt_pane._fit()
+            self._scrcpy_visible(False)
+            return
         if not self.container:
             return
         import ctypes
@@ -9391,6 +9449,8 @@ class LiveWindow(QWidget):
             return
         if QApplication.activePopupWidget() is not None:    # a menu is open (quality, mouse…): taking the
             return                                         # focus away would close it at once
+        if self._yt_pane and self._yt_pane.active:
+            return                                # YouTube companion has the picture; keep keys on LIVE
         if self.container and self.isVisible() and self.isActiveWindow():
             P.force_foreground(self.container)
 
@@ -9488,6 +9548,9 @@ class LiveWindow(QWidget):
         self._auto_saver = False                  # next time auto starts from the top again
         self._opening = False
         self.side.setCurrentIndex(0)
+        if self._yt_pane:
+            self._yt_pane.close()
+            self._yt_pane = None
         self._drop_container()
         self.state.screen.stop()
         self._full = False

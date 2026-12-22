@@ -115,6 +115,10 @@ PHRASES = [
      "Меню ТВ видны; SmartTube обычно зеркалится без чёрного экрана.",
      "Video is protected (DRM): LIVE shows black by design. The remote and now-playing still work. "
      "TV menus show; SmartTube usually mirrors without a black screen."),
+    ("YouTube: показываю тот же ролик здесь (звук на ТВ). Связка YouTube даёт точный кадр.",
+     "YouTube: showing the same video here (sound on the TV). Linking YouTube keeps the frame in sync."),
+    ("YouTube на ТВ защищён от записи. Свяжите YouTube по коду — покажем ролик здесь вместо чёрного экрана.",
+     "YouTube on the TV can't be screen-captured. Link YouTube by code — we'll show the video here instead of a black screen."),
 ] + [(ru, en) for ru, en in PROBLEMS.values()]
 FIXABLE = ("net_standby_off", "vendor_suspend", "wifi_sleeps")   # the agent (or FlingPort over ADB) fixes these
 
