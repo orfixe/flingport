@@ -9788,7 +9788,8 @@ def install_file_drop(widget, state):
 
 def extension_dir() -> str | None:
     """The unpacked Chrome/Edge extension that came with this Fling: next to Fling.exe in the
-    setup build, in %LOCALAPPDATA%\\Fling for install.ps1, or the repo's build output."""
+    setup build, in %LOCALAPPDATA%\\Fling for install.ps1, next to the code on Linux (install.sh, the
+    packages), or the repo's build output."""
     here = os.path.dirname(os.path.abspath(sys.executable if P.FROZEN else __file__))
     for d in (os.path.join(here, "extension", "chrome"),
               os.path.join(os.environ.get("LOCALAPPDATA", ""), "Fling", "extension", "chrome"),

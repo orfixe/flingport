@@ -84,7 +84,7 @@
 | <img src="docs/screenshots/os/linux.svg" width="14" alt=""> **Linux** (KDE Plasma) | `Flingport-Setup-<версия>-linux.run` | Выполните `bash Flingport-Setup-*-linux.run`. [Подробнее](#linux) |
 | <img src="docs/screenshots/os/apple.svg" width="14" alt=""> **macOS 14+** | `Flingport-<версия>-mac.zip` | Откройте установщик и один раз разрешите его в настройках macOS. [Подробнее](#macos) |
 | <img src="docs/screenshots/os/android.svg" width="14" alt=""> **Android 8+** | [`Flingport.apk`](https://github.com/orfixe/flingport/releases/latest/download/Flingport.apk) | Откройте на телефоне и разрешите установку из этого источника |
-| 🧩 **Расширение для браузера** | `flingport-chrome-<версия>.zip`, `flingport-firefox-<версия>.zip` | Сначала поставьте приложение, затем [расширение](#расширение-для-браузера) |
+| 🧩 **Расширение для браузера** | идёт вместе с приложением, скачивать не нужно | Сначала поставьте приложение, затем [расширение](#расширение-для-браузера) |
 
 Компьютер или телефон должен быть в одной сети с телевизором. Как управлять ТВ не из дома —
 в гайде по [Tailscale](docs/tailscale.ru.md).
@@ -349,8 +349,8 @@ adb install -r Flingport.apk
 
 | Браузер | Установка |
 |---|---|
-| Chrome, Edge, Яндекс, Brave, Opera, Vivaldi | страница расширений → «Режим разработчика» → **«Загрузить распакованное»** → папка `extension\chrome` установленного приложения или распакованный `flingport-chrome-….zip` из Releases |
-| Firefox | `about:debugging` → **«Загрузить временное дополнение»** → `flingport-firefox-….zip` (постоянная установка — в Developer Edition, пока расширения нет на AMO) |
+| Chrome, Edge, Яндекс, Brave, Opera, Vivaldi | страница расширений → «Режим разработчика» → **«Загрузить распакованное»** → папка `extension\chrome` установленного приложения (Windows: `%LOCALAPPDATA%\Programs\Fling\extension\chrome`; Linux: `~/.local/share/fling/extension/chrome`; macOS: «Настройки → Трансляция → Показать папку расширения») |
+| Firefox | `about:debugging` → **«Загрузить временное дополнение»** → zip для Firefox в той же папке `extension` (в macOS — `manifest.json` в её папке `firefox`). Постоянная установка — в Developer Edition, пока расширения нет на AMO |
 | Safari (Mac) | `extension/safari/build-safari.sh` на Mac с Xcode; нужен FlingPort (сборка для macOS или `desktop/fling_app.py`) на этом же Mac (пока не проверялось) |
 
 Подробно — в [гайде, часть 2](docs/install-windows.ru.md#часть-2-расширение-для-браузера).
