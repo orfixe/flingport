@@ -46,6 +46,9 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
+; Qt 6 and the bundled Python need Windows 10 1809 (build 17763) or newer. Without this line the
+; setup installed on Windows 7 / 8.1 as well, and Fling.exe then stopped with a missing-DLL box
+MinVersion=10.0.17763
 ; a running FlingPort is closed for the update and started again afterwards
 CloseApplications=force
 RestartApplications=no
@@ -54,6 +57,13 @@ ChangesEnvironment=yes
 [Languages]
 Name: "ru"; MessagesFile: "compiler:Languages\Russian.isl"
 Name: "en"; MessagesFile: "compiler:Default.isl"
+
+[Messages]
+; said in plain words: 32-bit Windows, Windows 10 on ARM (no x64 emulation), a Windows that is too old
+ru.OnlyOnTheseArchitectures=FlingPort работает в 64-разрядной Windows 10 (1809 и новее) и Windows 11. На ARM-компьютерах нужна Windows 11.%n%nЭтот компьютер не подходит (нужна архитектура: %1).
+en.OnlyOnTheseArchitectures=FlingPort runs on 64-bit Windows 10 (1809 or newer) and Windows 11. ARM computers need Windows 11.%n%nThis computer doesn't fit (architecture needed: %1).
+ru.WinVersionTooLowError=FlingPort нужна Windows 10 версии 1809 или новее (у вас более старая: требуется %1 %2).
+en.WinVersionTooLowError=FlingPort needs Windows 10 version 1809 or newer (this one is older: %1 %2 is required).
 
 [CustomMessages]
 ru.DesktopIcon=Значок на рабочем столе

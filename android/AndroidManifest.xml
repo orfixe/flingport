@@ -23,6 +23,11 @@
     <!-- the IR remote (IrRemote): phones with an infrared emitter; others never see it -->
     <uses-permission android:name="android.permission.TRANSMIT_IR" />
     <uses-feature android:name="android.hardware.consumerir" android:required="false" />
+    <!-- RECORD_AUDIO and the Wi-Fi permissions make Google Play take a microphone and Wi-Fi for required and hide
+         the app from devices without one (a tablet or Chromebook on a cable, a device with no microphone).
+         The remote works without both: voice search and the speaker are extras, the network may be Ethernet. -->
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.wifi" android:required="false" />
     <!-- sleep timer: turns the TV off on time (SleepTimer) -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
