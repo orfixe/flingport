@@ -110,7 +110,7 @@ try {
   # macOS: built by CI (macos-fling.yml, artifact Fling-macOS-private), shipped as Fling.app.zip
   # only (macos/install.sh, taken from main, unpacks it). Take the newest successful CI build
   # of a commit in this release whose macos/ is unchanged up to HEAD — so new Mac features ship;
-  # else (or with -MacFrom <tag>) the previous release's zip, as before.
+  # else it stops; -MacFrom <tag> takes an earlier release's zip on purpose.
   $macDone = $false
   if ($MacDir) {
     # built on the Mac itself: its two files, of one build (the installer holds the app zip, and
@@ -131,8 +131,9 @@ try {
     foreach ($r in $runs) {
       git -C $Repo merge-base --is-ancestor $r.headSha HEAD 2>$null
       if ($LASTEXITCODE -ne 0) { continue }                         # not in this release
-      git -C $Repo diff --quiet $r.headSha HEAD -- macos
-      if ($LASTEXITCODE -ne 0) { break }                            # macos/ changed since: too old
+      # what macos/build.sh puts into the app: sources, extension, TV agent, widgets
+      git -C $Repo diff --quiet $r.headSha HEAD -- macos extension android/assets android/res/raw widgets desktop/mm tools
+      if ($LASTEXITCODE -ne 0) { break }                            # changed since: too old
       $tmp = Join-Path $env:TEMP "fling-mac-$($r.databaseId)"
       Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
       gh run download $r.databaseId --repo orfixe/flingport -n Fling-macOS-private -D $tmp
@@ -150,10 +151,8 @@ try {
     }
   }
   if (-not $macDone) {
-    if (-not $MacFrom) {
-      $MacFrom = (gh release view --repo orfixe/flingport --json tagName -q .tagName)
-      Write-Host "    macOS: no CI build matches this release's macos/ - the Mac app of $MacFrom" -ForegroundColor Yellow
-    }
+    # never an older Mac app by itself: that has to be asked for with -MacFrom <tag>
+    if (-not $MacFrom) { throw "no CI build matches this release's Mac app: run macos-fling.yml on HEAD (or pass -MacFrom <tag>)" }
     # GitHub's file storage drops connections in bursts on some networks: try a few times
     for ($try = 1; ; $try++) {
       gh release download $MacFrom --repo orfixe/flingport --dir $Rel `
