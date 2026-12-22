@@ -3,8 +3,9 @@
   Builds and signs a FlingPort release on the maintainer's machine. Asks for the release key
   password once, then:
     1. windows\build.ps1 -Official   (guard built as official, fling.manifest signed)
-    2. collects the release files in dist\release: the setup, the Linux .run, the Android APK, the
-       browser extension zips and the macOS files of the previous release
+    2. collects the release files in dist\release: the setup, the Linux .run, the Android APK and
+       the macOS files (the browser extension is inside each desktop app, its zips stay in dist\
+       for the stores)
     3. writes SHA256SUMS.txt for all of them and signs it (SHA256SUMS.txt.minisig)
     4. checks both signatures with fling-guard
   Nothing is uploaded: publishing stays a separate, deliberate step (gh release create).
@@ -105,8 +106,9 @@ try {
   New-Item -ItemType Directory -Force -Path $Rel | Out-Null
   Copy-Item (Join-Path $Repo "dist\Fling-Setup-$Ver.exe") $Rel
   Copy-Item (Join-Path $Repo 'android\Fling.apk') $Rel
-  # the browser extensions people install: Chrome-family and Firefox (Safari needs an Xcode build on a Mac)
-  foreach ($b in 'chrome', 'firefox') { Copy-Item (Join-Path $Repo "dist\fling-$b-$Ver.zip") $Rel }
+  # The browser extension is not a release file since 0.13.5: the setup, the .run and the Mac app
+  # each carry it (extension\chrome for "Load unpacked" and the Firefox build), and no updater,
+  # package manager or guard ever asked for the zips. They stay in dist\ for the stores (docs/packages.md).
   # macOS: built by CI (macos-fling.yml, artifact Fling-macOS-private), shipped as Fling.app.zip
   # only (macos/install.sh, taken from main, unpacks it). Take the newest successful CI build
   # of a commit in this release whose macos/ is unchanged up to HEAD — so new Mac features ship;
@@ -184,9 +186,6 @@ try {
   Move-Item (Join-Path $Rel 'Fling.apk') (Join-Path $Rel 'Flingport.apk')
   if (Test-Path (Join-Path $Rel 'Fling.app.zip')) {          # a release since 0.13.0 has it under the new name already
     Move-Item (Join-Path $Rel 'Fling.app.zip') (Join-Path $Rel 'Flingport.app.zip') -Force
-  }
-  foreach ($b in 'chrome', 'firefox') {
-    Move-Item (Join-Path $Rel "fling-$b-$Ver.zip") (Join-Path $Rel "flingport-$b-$Ver.zip")
   }
 
   Write-Host '==> SHA256SUMS.txt' -ForegroundColor Cyan
