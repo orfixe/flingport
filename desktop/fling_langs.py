@@ -72,6 +72,9 @@ _ALIASES = {
     "th": "th", "tha": "th",
 }
 
+# the English name of each language, lower case → code
+_WORDS = {e.lower(): c for c, _, e in LANGS}
+
 
 def known(code: str | None) -> bool:
     return bool(code) and code in CODES
@@ -92,9 +95,10 @@ def from_tag(tag: str | None) -> str | None:
     primary = s.split("_", 1)[0]
     if primary in _ALIASES:
         return _ALIASES[primary]
-    if len(primary) > 3 and primary[:2] in _ALIASES:
-        return _ALIASES[primary[:2]]
-    return None
+    # Windows names a locale in words ("German_Germany", "Chinese (Simplified)_China"). Only the
+    # whole word counts: by its first letters Estonian would be Spanish and Armenian Arabic.
+    word = primary.split(" ", 1)[0].split("(", 1)[0]
+    return _WORDS.get(word)
 
 
 def system_code() -> str:

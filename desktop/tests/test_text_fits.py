@@ -280,11 +280,24 @@ class TextFits(unittest.TestCase):
     def test_english_at_150_percent(self):
         self.run_case("en", "1.5")
 
-    def test_german_narrow(self):
-        self.run_case("de", "1", keys="s")
+    def test_every_language_pack_on_the_narrow_panel(self):
+        """Each machine-translated pack (desktop/i18n) on the panel with the small keys, the
+        narrowest one. A few at a time: every case is its own process."""
+        from concurrent.futures import ThreadPoolExecutor
+        packs = sorted(n[:-5] for n in os.listdir(os.path.join(DESKTOP, "i18n")) if n.endswith(".json"))
+        self.assertEqual(len(packs), 22)
 
-    def test_dutch_narrow(self):
-        self.run_case("nl", "1", keys="s")
+        def one(lang):
+            try:
+                self.run_case(lang, "1", keys="s")
+            except AssertionError as e:
+                return str(e)
+            except subprocess.TimeoutExpired:
+                return f"{lang}: no answer in 300 s"
+            return None
+        with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 2)) as pool:
+            bad = [b for b in pool.map(one, packs) if b]
+        self.assertEqual(bad, [], "\n\n".join(bad))
 
 
 if __name__ == "__main__":
