@@ -89,7 +89,11 @@ $dirty = [bool](git -C $Repo status --porcelain --untracked-files=no 2>$null)
 # official = a release build: it refuses to run without its guard (fling_platform.start_guard)
 @{ commit = "$commit"; date = (Get-Date -Format 'yyyy-MM-dd'); dirty = $dirty; kind = 'installer'; official = [bool]$Official } |
   ConvertTo-Json -Compress | ForEach-Object { [IO.File]::WriteAllText($BuildInfo, $_) }
-Exec $Py -m PyInstaller --noconfirm --clean --windowed --name Fling `
+$languageData = @()
+if (Test-Path (Join-Path $D 'fling_i18n_packs.py')) {
+  $languageData = @('--add-data', "$(Join-Path $D 'i18n\*.json');i18n")
+}
+Exec $Py -m PyInstaller --noconfirm --clean --windowed --name Fling @languageData `
   --icon $Ico --version-file $VerInfo `
   --distpath (Join-Path $Work 'out') --workpath (Join-Path $Work 'tmp') --specpath $Work `
   --paths $D `
