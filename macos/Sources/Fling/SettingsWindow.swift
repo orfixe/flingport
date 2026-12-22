@@ -57,6 +57,19 @@ struct SettingsView: View {
 
     @State private var page: Page? = .general
 
+    /// One section's page (also drawn by itself for the pictures: ShotHarness).
+    @ViewBuilder static func content(_ page: Page) -> some View {
+        switch page {
+        case .general: GeneralSettings()
+        case .casting: CastingSettings()
+        case .queue: QueueSettings()
+        case .layout: PanelLayoutSettings()        // port
+        case .keys: KeysSettings()                 // port: KeysSettings.swift
+        case .widgets: WidgetSettings()            // port
+        case .shortcuts: ShortcutsSettings()       // port: ShortcutsSettings.swift
+        }
+    }
+
     var body: some View {
         NavigationSplitView {
             List(Page.allCases, selection: $page) { p in
@@ -64,17 +77,7 @@ struct SettingsView: View {
             }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
         } detail: {
-            Group {
-                switch page ?? .general {
-                case .general: GeneralSettings()
-                case .casting: CastingSettings()
-                case .queue: QueueSettings()
-                case .layout: PanelLayoutSettings()        // port
-                case .keys: KeysSettings()                 // port: KeysSettings.swift
-                case .widgets: WidgetSettings()            // port
-                case .shortcuts: ShortcutsSettings()       // port: ShortcutsSettings.swift
-                }
-            }
+            Self.content(page ?? .general)
             .navigationTitle(tr((page ?? .general).title))
             .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
         }
