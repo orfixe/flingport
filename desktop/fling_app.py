@@ -102,7 +102,7 @@ SOCKET = P.instance("fling-panel")
 SEEK = 30
 GLOBAL_SHORTCUT = P.GLOBAL_SHORTCUT
 SHORTCUT_LABEL = P.SHORTCUT_LABEL
-VERSION = "0.13.5"
+VERSION = "0.13.6"
 P.UA = P.user_agent(VERSION)              # every request FlingPort makes introduces itself this way
 
 # ---------------------------------------------------------------- config

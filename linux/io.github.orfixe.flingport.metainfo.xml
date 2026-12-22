@@ -26,6 +26,9 @@
     </screenshot>
   </screenshots>
   <releases>
+    <release version="0.13.6" date="2026-12-22">
+      <url type="details">https://github.com/orfixe/flingport/releases/tag/v0.13.6</url>
+    </release>
     <release version="0.13.5" date="2026-12-22">
       <url type="details">https://github.com/orfixe/flingport/releases/tag/v0.13.5</url>
     </release>
