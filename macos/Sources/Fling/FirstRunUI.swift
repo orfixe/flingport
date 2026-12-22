@@ -71,7 +71,7 @@ struct FirstRunView: View {
                         welcomeLang = code
                     })) {
                     ForEach(Lang.codes, id: \.self) { code in
-                        Text("\(Lang.flag(code))  \(Lang.native(code))").tag(code)
+                        Text(AttributedString(Lang.menuTitle(code))).tag(code)
                     }
                 }
                 .pickerStyle(.menu)

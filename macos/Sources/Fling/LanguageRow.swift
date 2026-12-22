@@ -15,7 +15,7 @@ struct LanguageRow: View {
             Picker("", selection: Binding(get: { Lang.current },
                                           set: { if $0 != Lang.current { Lang.set($0) } })) {
                 ForEach(Lang.codes, id: \.self) { code in
-                    Text("\(Lang.flag(code))  \(Lang.native(code))").tag(code)
+                    Text(AttributedString(Lang.menuTitle(code))).tag(code)
                 }
             }
             .pickerStyle(.menu)
@@ -40,10 +40,13 @@ enum LanguageMenu {
         let item = NSMenuItem(title: tr("Language"), action: nil, keyEquivalent: "")
         let sub = NSMenu()
         let saved = Lang.saved
-        var entries: [(String?, String)] = [(nil, "\(Lang.flag(nil))  \(tr("As the system"))")]
-        entries += Lang.codes.map { ($0, "\(Lang.flag($0))  \(Lang.native($0))") }
+        let system = NSAttributedString(string: "\(Lang.flag(nil))  \(tr("As the system"))",
+                                        attributes: [.font: NSFont.menuFont(ofSize: 0)])
+        var entries: [(String?, NSAttributedString)] = [(nil, system)]
+        entries += Lang.codes.map { ($0, Lang.menuTitle($0, size: 0)) }
         for (code, title) in entries {
-            let entry = NSMenuItem(title: title, action: #selector(Target.pick(_:)), keyEquivalent: "")
+            let entry = NSMenuItem(title: title.string, action: #selector(Target.pick(_:)), keyEquivalent: "")
+            entry.attributedTitle = title
             entry.target = Target.shared
             entry.representedObject = code
             entry.state = saved == code ? .on : .off

@@ -13,6 +13,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ## [0.13.6] - 2026-12-22
 ### Changed
 - The list of interface languages is in alphabetical order of the languages' own names, Latin script first, then the other scripts, on Windows, Linux, Android and macOS. "As the system" stays first.
+- macOS: a language that is translated only in part has a quiet "partial" beside its name in the language lists (Settings, the panel, the first run, the right-click menu), in the language FlingPort is in. It is decided by the share of translated texts (under 95 %), not by a list: English and Russian are whole.
 
 ## [0.13.5] - 2026-12-22
 

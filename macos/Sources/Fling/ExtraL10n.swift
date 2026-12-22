@@ -13,9 +13,13 @@ enum ExtraL10n {
     /// There is a pack for this language.
     static func has(_ lang: String) -> Bool { tables[lang] != nil }
 
+    /// The English phrases this language has words for (Lang.coverage).
+    static func phrases(_ lang: String) -> Set<String> { Set((tables[lang] ?? [:]).keys) }
+
     /// Small chrome set: language row, Settings, first-run welcome.
     private static let tables: [String: [String: String]] = [
         "uk": [
+            "partial": "частково",
             "Language": "Мова",
             "As the system": "Як у системі",
             "Restarts FlingPort": "Перезапускає FlingPort",
@@ -26,6 +30,7 @@ enum ExtraL10n {
             "Skip": "Пропустити"
         ],
         "pl": [
+            "partial": "częściowo",
             "Language": "Język",
             "As the system": "Jak w systemie",
             "Restarts FlingPort": "Uruchamia ponownie FlingPort",
@@ -36,6 +41,7 @@ enum ExtraL10n {
             "Skip": "Pomiń"
         ],
         "de": [
+            "partial": "teilweise",
             "Language": "Sprache",
             "As the system": "Wie im System",
             "Restarts FlingPort": "Startet FlingPort neu",
@@ -46,6 +52,7 @@ enum ExtraL10n {
             "Skip": "Überspringen"
         ],
         "fr": [
+            "partial": "partiel",
             "Language": "Langue",
             "As the system": "Comme le système",
             "Restarts FlingPort": "Redémarre FlingPort",
@@ -56,6 +63,7 @@ enum ExtraL10n {
             "Skip": "Passer"
         ],
         "es": [
+            "partial": "parcial",
             "Language": "Idioma",
             "As the system": "Como el sistema",
             "Restarts FlingPort": "Reinicia FlingPort",
@@ -66,6 +74,7 @@ enum ExtraL10n {
             "Skip": "Omitir"
         ],
         "pt": [
+            "partial": "parcial",
             "Language": "Idioma",
             "As the system": "Como no sistema",
             "Restarts FlingPort": "Reinicia o FlingPort",
@@ -76,6 +85,7 @@ enum ExtraL10n {
             "Skip": "Pular"
         ],
         "it": [
+            "partial": "parziale",
             "Language": "Lingua",
             "As the system": "Come il sistema",
             "Restarts FlingPort": "Riavvia FlingPort",
@@ -86,6 +96,7 @@ enum ExtraL10n {
             "Skip": "Salta"
         ],
         "nl": [
+            "partial": "gedeeltelijk",
             "Language": "Taal",
             "As the system": "Zoals het systeem",
             "Restarts FlingPort": "Herstart FlingPort",
@@ -96,6 +107,7 @@ enum ExtraL10n {
             "Skip": "Overslaan"
         ],
         "cs": [
+            "partial": "částečně",
             "Language": "Jazyk",
             "As the system": "Jako systém",
             "Restarts FlingPort": "Restartuje FlingPort",
@@ -106,6 +118,7 @@ enum ExtraL10n {
             "Skip": "Přeskočit"
         ],
         "tr": [
+            "partial": "kısmi",
             "Language": "Dil",
             "As the system": "Sistem gibi",
             "Restarts FlingPort": "FlingPort'u yeniden başlatır",
@@ -116,6 +129,7 @@ enum ExtraL10n {
             "Skip": "Atla"
         ],
         "sv": [
+            "partial": "delvis",
             "Language": "Språk",
             "As the system": "Som systemet",
             "Restarts FlingPort": "Startar om FlingPort",
@@ -126,6 +140,7 @@ enum ExtraL10n {
             "Skip": "Hoppa över"
         ],
         "ro": [
+            "partial": "parțial",
             "Language": "Limbă",
             "As the system": "Ca sistemul",
             "Restarts FlingPort": "Repornește FlingPort",
@@ -136,6 +151,7 @@ enum ExtraL10n {
             "Skip": "Omite"
         ],
         "hu": [
+            "partial": "részleges",
             "Language": "Nyelv",
             "As the system": "Rendszer szerint",
             "Restarts FlingPort": "Újraindítja a FlingPortot",
@@ -146,6 +162,7 @@ enum ExtraL10n {
             "Skip": "Kihagyás"
         ],
         "el": [
+            "partial": "μερικώς",
             "Language": "Γλώσσα",
             "As the system": "Όπως το σύστημα",
             "Restarts FlingPort": "Επανεκκινεί το FlingPort",
@@ -156,6 +173,7 @@ enum ExtraL10n {
             "Skip": "Παράλειψη"
         ],
         "ar": [
+            "partial": "جزئي",
             "Language": "اللغة",
             "As the system": "كما في النظام",
             "Restarts FlingPort": "يعيد تشغيل FlingPort",
@@ -166,6 +184,7 @@ enum ExtraL10n {
             "Skip": "تخطِّ"
         ],
         "hi": [
+            "partial": "आंशिक",
             "Language": "भाषा",
             "As the system": "सिस्टम के अनुसार",
             "Restarts FlingPort": "FlingPort रीस्टार्ट करता है",
@@ -176,6 +195,7 @@ enum ExtraL10n {
             "Skip": "छोड़ें"
         ],
         "zh": [
+            "partial": "部分",
             "Language": "语言",
             "As the system": "跟随系统",
             "Restarts FlingPort": "重新启动 FlingPort",
@@ -186,6 +206,7 @@ enum ExtraL10n {
             "Skip": "跳过"
         ],
         "ja": [
+            "partial": "一部",
             "Language": "言語",
             "As the system": "システムと同じ",
             "Restarts FlingPort": "FlingPortを再起動します",
@@ -196,6 +217,7 @@ enum ExtraL10n {
             "Skip": "スキップ"
         ],
         "ko": [
+            "partial": "일부",
             "Language": "언어",
             "As the system": "시스템과 동일",
             "Restarts FlingPort": "FlingPort를 다시 시작함",
@@ -206,6 +228,7 @@ enum ExtraL10n {
             "Skip": "건너뛰기"
         ],
         "vi": [
+            "partial": "một phần",
             "Language": "Ngôn ngữ",
             "As the system": "Theo hệ thống",
             "Restarts FlingPort": "Khởi động lại FlingPort",
@@ -216,6 +239,7 @@ enum ExtraL10n {
             "Skip": "Bỏ qua"
         ],
         "id": [
+            "partial": "sebagian",
             "Language": "Bahasa",
             "As the system": "Ikuti sistem",
             "Restarts FlingPort": "Menyalakan ulang FlingPort",
@@ -226,6 +250,7 @@ enum ExtraL10n {
             "Skip": "Lewati"
         ],
         "th": [
+            "partial": "บางส่วน",
             "Language": "ภาษา",
             "As the system": "ตามระบบ",
             "Restarts FlingPort": "รีสตาร์ท FlingPort",

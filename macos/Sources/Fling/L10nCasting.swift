@@ -49,6 +49,7 @@ enum RUCasting {
         "Casting": "Трансляция",
         "Files & queue": "Файлы и очередь",
         "Language": "Язык",
+        "partial": "частично",   // a language with a thin pack, in the pickers (Lang.menuTitle)
         "As the system": "Как в системе",
         "Restarts FlingPort": "Нужен перезапуск",
         "Casting browser tabs": "Отправка вкладок браузера",

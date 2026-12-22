@@ -36,7 +36,7 @@ enum ADBRU {
         (" works over ADB — connect ADB first.", " работает через ADB — сначала подключите ADB."),
     ]
 
-    private static let exact: [String: String] = [
+    static let exact: [String: String] = [
         "ADB": "ADB",
         "Connect": "Подключить",
         "Try again": "Повторить",
