@@ -45,8 +45,8 @@ if [ -f "$DER" ] && [ -z "${FLING_PORT_HOME:-}" ]; then
   security delete-identity -Z "$SHA1" >/dev/null 2>&1 && echo "removed: Keychain identity \"Fling Android TV Remote\""
 fi
 if [ -z "${FLING_PORT_HOME:-}" ]; then
-  while security delete-internet-password -l "FlingPort · Kodi" >/dev/null 2>&1; do echo "removed: Keychain \"FlingPort · Kodi\""; done
-  while security delete-generic-password -s "FlingPort · Climate" >/dev/null 2>&1; do echo "removed: Keychain \"FlingPort · Climate\""; done
+  while security delete-internet-password -l "Flingport · Kodi" >/dev/null 2>&1; do echo "removed: Keychain \"Flingport · Kodi\""; done
+  while security delete-generic-password -s "Flingport · Climate" >/dev/null 2>&1; do echo "removed: Keychain \"Flingport · Climate\""; done
   defaults delete "$ID" >/dev/null 2>&1 || true
 fi
 

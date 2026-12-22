@@ -8,13 +8,13 @@
  * A password read once is kept by FlingPort in the Mac's Keychain, so macOS asks only the first time
  * ("Forget the password" removes it); this page's own store holds names only.
  */
-Module.register("MMM-FlingPortWiFi", {
+Module.register("MMM-FlingportWiFi", {
 	defaults: {
 		qrSize: 180,               // px
 		showPassword: false        // the password's text under the code at once (else behind a button)
 	},
 
-	getStyles () { return [this.file("MMM-FlingPortWiFi.css")]; },
+	getStyles () { return [this.file("MMM-FlingportWiFi.css")]; },
 
 	getTranslations () { return { en: "translations/en.json", ru: "translations/ru.json" }; },
 

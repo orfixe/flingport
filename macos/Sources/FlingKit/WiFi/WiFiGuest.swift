@@ -153,9 +153,9 @@ public protocol WiFiGuestKeep: Sendable {
     func names() -> [String]
 }
 
-/// The login Keychain ("FlingPort · Wi-Fi for guests" in Keychain Access), as KeychainKodiLogins.
+/// The login Keychain ("Flingport · Wi-Fi for guests" in Keychain Access), as KeychainKodiLogins.
 public struct KeychainWiFiGuestKeep: WiFiGuestKeep {
-    static let service = "FlingPort · Wi-Fi for guests"
+    static let service = "Flingport · Wi-Fi for guests"
     public init() {}
 
     private func query(_ ssid: String?) -> [String: Any] {

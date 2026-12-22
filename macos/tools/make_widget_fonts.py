@@ -5,10 +5,10 @@
 animation, and each picture of its timeline is a whole view: a long name moved by them made 21 MB, which macOS
 refuses. But the system itself moves a timer's text on every second, so the motion is in the fonts:
 
-FlingPortDot.ttf    even digits are a dot, odd ones empty: the last digit of a timer blinks.
+FlingportDot.ttf    even digits are a dot, odd ones empty: the last digit of a timer blinks.
 FlingportSlide.ttf  a timer in it is an empty space, 0 to 1 em wide by its seconds: 0-10 none, 10-40 growing,
                     40-50 whole, 50-60 none. A name in front of it, held at the right, glides to the left.
-FlingPortBar.ttf    a timer in it is a solid bar, 1/1000 em long for every second: the time of what plays.
+FlingportBar.ttf    a timer in it is a solid bar, 1/1000 em long for every second: the time of what plays.
 
     python3 macos/tools/make_widget_fonts.py macos/DesktopWidget"""
 import math, struct, sys
@@ -171,11 +171,11 @@ def bar_rules():
 
 folder = sys.argv[1]
 dots = [b""] + [circle() if c in "02468" else b"" for c in CHARS]
-with open(f"{folder}/FlingPortDot.ttf", "wb") as f:
-    f.write(font("FlingPort Dot", dots, [UPM] + [UPM if c != ":" else 0 for c in CHARS], 800, 200))
+with open(f"{folder}/FlingportDot.ttf", "wb") as f:
+    f.write(font("Flingport Dot", dots, [UPM] + [UPM if c != ":" else 0 for c in CHARS], 800, 200))
 spaces = [0] * 12 + [0, 333, 667, 1000] + [round(d * 1000 / 30) for d in range(10)]
 with open(f"{folder}/FlingportSlide.ttf", "wb") as f:       # hardly any height: 1 em can be hundreds of points
-    f.write(font("FlingPort Slide", [b""] * len(spaces), spaces, 1, 0, {b"GSUB": slide_rules()}))
+    f.write(font("Flingport Slide", [b""] * len(spaces), spaces, 1, 0, {b"GSUB": slide_rules()}))
 bars = [0] * 12 + [n * v for v in BAR for n in range(10)]
-with open(f"{folder}/FlingPortBar.ttf", "wb") as f:
-    f.write(font("FlingPort Bar", [block(w) for w in bars], bars, 1, 0, {b"GSUB": bar_rules()}))
+with open(f"{folder}/FlingportBar.ttf", "wb") as f:
+    f.write(font("Flingport Bar", [block(w) for w in bars], bars, 1, 0, {b"GSUB": bar_rules()}))

@@ -30,17 +30,22 @@ enum WidgetGlue {
 
     /// Titles, first settings and hosts of the modules in `samples`.
     static var bundled: [String: BundledWidget] {
+        let ru = Lang.isRussian
+        if let read, read.ru == ru { return read.all }
         var out: [String: BundledWidget] = [:]
         for name in ["catalog.json", "own.json", "own-mac.json"] {
             let file = resources?.appendingPathComponent("modules/" + name)
             let data = file.flatMap { try? Data(contentsOf: $0) }
-            out.merge(BundledWidget.read(catalog: data, language: Lang.isRussian ? "ru" : "en")) { a, _ in a }
+            out.merge(BundledWidget.read(catalog: data, language: ru ? "ru" : "en")) { a, _ in a }
         }
+        read = (ru, out)
         return out
     }
+    /// The catalogs as read last, for one language: card titles ask at every redraw.
+    private static var read: (ru: Bool, all: [String: BundledWidget])?
 
     static let notNeeded = bundled.mapValues(\.notNeeded)
-    static let wifiModule = "MMM-FlingPortWiFi"
+    static let wifiModule = "MMM-FlingportWiFi"
 
     /// Settings → Mini apps «Included»: prefer catalog `kind: miniapp`; missing kind (v1) still offered.
     static func offerInMiniApps(_ module: String) -> Bool {
@@ -264,16 +269,9 @@ final class WidgetColumn: ObservableObject {
     func isCollapsed(_ id: String) -> Bool { collapsed.contains(id) }
     func toggle(_ id: String) { if !collapsed.insert(id).inserted { collapsed.remove(id) } }
 
-    /// "MMM-FlingPortKeys" → "FlingPort Keys", "weather" → "Weather".
+    /// The name on a folded card: the catalog's, as in Settings → Mini apps; else made from the module's.
     static func title(_ module: String) -> String {
-        var m = module.hasPrefix("MMM-") ? String(module.dropFirst(4)) : module
-        m = m.replacingOccurrences(of: "-", with: " ").replacingOccurrences(of: "_", with: " ")
-        var out = ""
-        for (i, ch) in m.enumerated() {
-            if i > 0, ch.isUppercase, let prev = out.last, prev.isLowercase { out.append(" ") }
-            out.append(ch)
-        }
-        return out.prefix(1).uppercased() + out.dropFirst()
+        BundledWidget.find(module, in: WidgetGlue.bundled)?.title ?? BundledWidget.plainTitle(module)
     }
 }
 
@@ -285,7 +283,7 @@ struct WidgetCard: View {
     var inPanel = false
     @State private var hovering = false
     /// Addresses to approve, without those a bundled module does well without.
-    private var asks: [String] { runner.blocked.filter { !(WidgetGlue.notNeeded[widget.module] ?? []).contains($0) } }
+    private var asks: [String] { runner.blocked.filter { !(BundledWidget.find(widget.module, in: WidgetGlue.bundled)?.notNeeded ?? []).contains($0) } }
 
     var body: some View {
         VStack(spacing: 0) {
@@ -437,7 +435,9 @@ struct WidgetSettings: View {
             let bundled = WidgetGlue.bundled
             let offered = WidgetGlue.samples.filter { url in
                 let name = url.lastPathComponent
-                return !center.widgets.contains { $0.id == name } && WidgetGlue.offerInMiniApps(name)
+                // a card added before 0.13.5 has the module's old name: not offered a second time
+                return !center.widgets.contains { $0.id == name || BundledWidget.catalogName($0.id) == name }
+                    && WidgetGlue.offerInMiniApps(name)
             }
             if !offered.isEmpty {
                 Section(tr("Included with FlingPort")) {
@@ -472,7 +472,7 @@ struct WidgetSettings: View {
 
     /// The name people know it by (the bundled ones have theirs), as on the PC (title_of).
     private func title(_ w: InstalledWidget) -> String {
-        WidgetGlue.bundled[w.module]?.title ?? (w.version.isEmpty ? w.module : w.module + " " + w.version)
+        BundledWidget.find(w.module, in: WidgetGlue.bundled)?.title ?? (w.version.isEmpty ? w.module : w.module + " " + w.version)
     }
 
     private func row(_ w: InstalledWidget) -> some View {

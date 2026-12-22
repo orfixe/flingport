@@ -1,7 +1,7 @@
 {
  "v": 2,
  "modules": [
-  {"module": "MMM-FlingPortWiFi", "kind": "module", "title": {"en": "Wi-Fi for guests", "ru": "Wi-Fi для гостей"}, "hosts": [], "height": 0,
+  {"module": "MMM-FlingportWiFi", "kind": "module", "title": {"en": "Wi-Fi for guests", "ru": "Wi-Fi для гостей"}, "hosts": [], "height": 0,
    "config": {"en": {"qrSize": 180, "showPassword": false}}},
   {"module": "MMM-FlingPortNow", "kind": "miniapp", "offline": true, "title": {"en": "Now on TV", "ru": "Сейчас на ТВ"}, "hosts": [], "height": 0, "config": {"en": {}}},
   {"module": "MMM-FlingPortBreak", "kind": "miniapp", "offline": true, "title": {"en": "Break", "ru": "Перерыв"}, "hosts": [], "height": 0, "config": {"en": {"minutes": 10}}},

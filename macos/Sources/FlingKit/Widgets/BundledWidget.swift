@@ -57,3 +57,33 @@ public struct BundledWidget: Equatable, Sendable {
         return out
     }
 }
+
+public extension BundledWidget {
+    /// FlingPort's own modules were named MMM-Flingport… up to 0.13.4, and a card added then keeps
+    /// that name: the catalog knows it by the new one. (MMM-FlingportWiFi, the Mac's own, kept its name.)
+    static func catalogName(_ module: String) -> String {
+        let old = "MMM-Flingport"
+        return module.hasPrefix(old) ? "MMM-FlingPort" + module.dropFirst(old.count) : module
+    }
+
+    /// The catalog's entry for an installed module, under the name it has now or the one it had.
+    static func find(_ module: String, in catalog: [String: BundledWidget]) -> BundledWidget? {
+        catalog[module] ?? catalog[catalogName(module)]
+    }
+
+    /// A name for a module the catalog doesn't know: "MMM-FlingPortKeys" → "FlingPort Keys",
+    /// "MMM-FlingportKeys" → "FlingPort Keys", "weather" → "Weather".
+    static func plainTitle(_ module: String) -> String {
+        var m = module.hasPrefix("MMM-") ? String(module.dropFirst(4)) : module
+        m = m.replacingOccurrences(of: "-", with: " ").replacingOccurrences(of: "_", with: " ")
+        var out = ""
+        for (i, ch) in m.enumerated() {
+            if i > 0, ch.isUppercase, let prev = out.last, prev.isLowercase { out.append(" ") }
+            out.append(ch)
+        }
+        for spelled in ["Fling Port", "Flingport"] where out.hasPrefix(spelled) {
+            out = "FlingPort" + out.dropFirst(spelled.count)
+        }
+        return out.prefix(1).uppercased() + out.dropFirst()
+    }
+}

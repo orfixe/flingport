@@ -267,6 +267,10 @@ public struct TailnetPing: Equatable, Sendable {
         self.ms = ms; self.direct = direct; self.relay = relay
     }
 
+    /// The time as the footer shows it, in whole milliseconds: "38", and "<1" for anything under one
+    /// (a TV on the same network answers in a fraction of a millisecond, and "0 ms" reads as broken).
+    public var wholeMs: String { ms < 1 ? "<1" : String(Int(ms.rounded())) }
+
     /// `tailscale ping -c 1` output: "pong from tv (100.x) via DERP(fra) in 45ms" or
     /// "… via 192.168.1.20:41641 in 3ms".
     public static func parse(_ output: String) -> TailnetPing? {
