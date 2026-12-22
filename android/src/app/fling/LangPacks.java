@@ -24,30 +24,30 @@ final class LangPacks {
 
     static {
         Map<String, String> nativeNames = new LinkedHashMap<>();
+        nativeNames.put("id", "Bahasa Indonesia");
+        nativeNames.put("cs", "Čeština");
+        nativeNames.put("de", "Deutsch");
         nativeNames.put("en", "English");
+        nativeNames.put("es", "Español");
+        nativeNames.put("fr", "Français");
+        nativeNames.put("it", "Italiano");
+        nativeNames.put("hu", "Magyar");
+        nativeNames.put("nl", "Nederlands");
+        nativeNames.put("pl", "Polski");
+        nativeNames.put("pt", "Português");
+        nativeNames.put("ro", "Română");
+        nativeNames.put("sv", "Svenska");
+        nativeNames.put("vi", "Tiếng Việt");
+        nativeNames.put("tr", "Türkçe");
+        nativeNames.put("el", "Ελληνικά");
         nativeNames.put("ru", "Русский");
         nativeNames.put("uk", "Українська");
-        nativeNames.put("pl", "Polski");
-        nativeNames.put("de", "Deutsch");
-        nativeNames.put("fr", "Français");
-        nativeNames.put("es", "Español");
-        nativeNames.put("pt", "Português");
-        nativeNames.put("it", "Italiano");
-        nativeNames.put("nl", "Nederlands");
-        nativeNames.put("cs", "Čeština");
-        nativeNames.put("tr", "Türkçe");
-        nativeNames.put("sv", "Svenska");
-        nativeNames.put("ro", "Română");
-        nativeNames.put("hu", "Magyar");
-        nativeNames.put("el", "Ελληνικά");
         nativeNames.put("ar", "العربية");
         nativeNames.put("hi", "हिन्दी");
+        nativeNames.put("th", "ไทย");
         nativeNames.put("zh", "中文");
         nativeNames.put("ja", "日本語");
         nativeNames.put("ko", "한국어");
-        nativeNames.put("vi", "Tiếng Việt");
-        nativeNames.put("id", "Bahasa Indonesia");
-        nativeNames.put("th", "ไทย");
         NATIVE = Collections.unmodifiableMap(nativeNames);
         CODES = nativeNames.keySet().toArray(new String[0]);
 

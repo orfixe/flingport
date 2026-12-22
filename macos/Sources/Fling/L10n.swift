@@ -18,10 +18,7 @@ enum Lang {
     private static let key = "lang"   // known code; absent = follow the system
 
     /// Codes matching desktop `fling_langs.LANGS` (order for pickers).
-    static let all: [String] = [
-        "en", "ru", "uk", "pl", "de", "fr", "es", "pt", "it", "nl", "cs", "tr",
-        "sv", "ro", "hu", "el", "ar", "hi", "zh", "ja", "ko", "vi", "id", "th",
-    ]
+    static let all: [String] = ["id", "cs", "de", "en", "es", "fr", "it", "hu", "nl", "pl", "pt", "ro", "sv", "vi", "tr", "el", "ru", "uk", "ar", "hi", "th", "zh", "ja", "ko"]
 
     /// The languages the Mac app has words in: English, Russian and those with a pack in
     /// ExtraL10n. A language chosen in a picker that then shows the whole app in English
