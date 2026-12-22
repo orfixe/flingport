@@ -18,15 +18,16 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 EXT="$HERE/.."
 python3 "$EXT/build.py" safari
 OUT="$EXT/dist/safari-xcode"
+APP_NAME="FlingPort"
 rm -rf "$OUT"
 xcrun safari-web-extension-converter "$EXT/dist/safari" \
-  --project-location "$OUT" --app-name "FlingPort" \
+  --project-location "$OUT" --app-name "$APP_NAME" \
   --bundle-identifier "io.github.orfixe.fling" \
   --macos-only --swift --no-open --no-prompt --force
-cd "$OUT/FlingPort"
-xcodebuild -scheme "FlingPort" -configuration Release \
+cd "$OUT/$APP_NAME"
+xcodebuild -scheme "$APP_NAME" -configuration Release \
   CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO \
   -derivedDataPath "$EXT/dist/safari-build" build | tail -3
 mkdir -p "$EXT/dist/safari-app"
-cp -R "$EXT/dist/safari-build/Build/Products/Release/Flingport.app" "$EXT/dist/safari-app/"
-echo "==> $EXT/dist/safari-app/Flingport.app"
+cp -R "$EXT/dist/safari-build/Build/Products/Release/$APP_NAME.app" "$EXT/dist/safari-app/"
+echo "==> $EXT/dist/safari-app/$APP_NAME.app"
