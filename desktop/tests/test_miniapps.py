@@ -98,7 +98,9 @@ class MiniAppsCatalog(unittest.TestCase):
         for name in own_modules():                           # all of own.json, mini app or not
             self.assertIn(name, names)
         self.assertIn("weather", names)
-        self.assertEqual(set(names[:len(MINI)]), set(MINI))
+        mini = [n for n in names if U.catalog_kind(os.path.join(modules_dir(), n)) == "miniapp"]
+        self.assertEqual(names[:len(mini)], mini)            # every mini app before the other modules
+        self.assertTrue(set(MINI) <= set(mini))
         for name in MINI:
             self.assertEqual(U.catalog_kind(os.path.join(modules_dir(), name)), "miniapp", name)
         for name in ("MMM-FlingPortKeys", "MMM-FlingPortClimate", "MMM-FlingPortAbout", "MMM-FlingPortFavorites"):

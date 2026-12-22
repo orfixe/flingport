@@ -19,7 +19,7 @@ KEYS = ("s", "m", "l")
 CASES = [(lang, scale) for lang in ("ru", "en") for scale in ("1", "1.5")]
 
 
-def child(lang: str, out: str, home: str) -> None:
+def child(lang: str, out: str, home: str, keys_only: str | None = None) -> None:
     # set here, not by the parent: the interpreter itself may live under the real LOCALAPPDATA
     for k in ("APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
         os.environ[k] = home                         # never the user's fling.json / TVs
@@ -105,7 +105,7 @@ def child(lang: str, out: str, home: str) -> None:
                         bad.append(f"{where}: label {w.text()!r} needs {need}, has {w.contentsRect().width()}")
 
     tv = {"name": "Mi TV Stick 4K", "ip": "192.0.2.20"}
-    for keys in KEYS:
+    for keys in ((keys_only,) if keys_only else KEYS):
         for paired in (True, False):
             where = f"{lang} keys={keys} {'paired' if paired else 'unpaired'}"
             st = F.State()
@@ -238,7 +238,7 @@ def child(lang: str, out: str, home: str) -> None:
 
 @unittest.skipIf(sys.platform == "darwin", "desktop/ is the Windows and Linux app (macOS has its own); the widths are measured with their fonts")
 class TextFits(unittest.TestCase):
-    def run_case(self, lang, scale):
+    def run_case(self, lang, scale, keys=None):
         with tempfile.TemporaryDirectory(prefix="fling-fit-") as tmp:
             os.makedirs(os.path.join(tmp, "Fling"))
             conf = {"welcome_done": "9.9.9", "theme": "dark", "lang": lang, "check_updates": False, "upd_check": False}
@@ -256,7 +256,10 @@ class TextFits(unittest.TestCase):
                        QT_ENABLE_HIGHDPI_SCALING="0", QT_SCALE_FACTOR=scale, PYTHONIOENCODING="utf-8")
             if sys.platform == "win32":
                 env.setdefault("QT_QPA_FONTDIR", os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts"))
-            r = subprocess.run([sys.executable, os.path.abspath(__file__), "--child", lang, out, tmp], env=env,
+            cmd = [sys.executable, os.path.abspath(__file__), "--child", lang, out, tmp]
+            if keys:
+                cmd.append(keys)
+            r = subprocess.run(cmd, env=env,
                                cwd=tmp, capture_output=True, text=True, encoding="utf-8", errors="replace",
                                timeout=300)
             if not os.path.exists(out):
@@ -277,9 +280,28 @@ class TextFits(unittest.TestCase):
     def test_english_at_150_percent(self):
         self.run_case("en", "1.5")
 
+    def test_every_language_pack_on_the_narrow_panel(self):
+        """Each machine-translated pack (desktop/i18n) on the panel with the small keys, the
+        narrowest one. A few at a time: every case is its own process."""
+        from concurrent.futures import ThreadPoolExecutor
+        packs = sorted(n[:-5] for n in os.listdir(os.path.join(DESKTOP, "i18n")) if n.endswith(".json"))
+        self.assertEqual(len(packs), 22)
+
+        def one(lang):
+            try:
+                self.run_case(lang, "1", keys="s")
+            except AssertionError as e:
+                return str(e)
+            except subprocess.TimeoutExpired:
+                return f"{lang}: no answer in 300 s"
+            return None
+        with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 2)) as pool:
+            bad = [b for b in pool.map(one, packs) if b]
+        self.assertEqual(bad, [], "\n\n".join(bad))
+
 
 if __name__ == "__main__":
     if len(sys.argv) > 1 and sys.argv[1] == "--child":
-        child(sys.argv[2], sys.argv[3], sys.argv[4])
+        child(sys.argv[2], sys.argv[3], sys.argv[4], sys.argv[5] if len(sys.argv) > 5 else None)
     else:
         unittest.main()

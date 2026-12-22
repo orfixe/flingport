@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-DIR = Path(__file__).resolve().parent
+DIR = Path(__file__).resolve().parents[1] / "desktop" / "i18n"
 fr = json.loads((DIR / "fr.json").read_text(encoding="utf-8"))
 KEYS = list(fr["by_en"].keys())
 

@@ -9,7 +9,6 @@
     "Add": "Dodaj",
     "At ": "Pod adresem ",
     "How": "Jak",
-    "Mic": "Mikrofon",
     "Off": "Wył.",
     "Red": "Czerwony",
     "Run": "Uruchom",
@@ -148,7 +147,6 @@
     "ADB port:": "Port ADB:",
     "Checking…": "Sprawdzam…",
     "Clipboard": "Schowek",
-    "Close app": "Zamknij aplikację",
     "Connected": "Połączono",
     "Developer": "Deweloper",
     "Full view": "Widok pełny",
@@ -160,7 +158,6 @@
     "ON THE TV": "NA TV",
     "On the TV": "Na telewizorze",
     "Select TV": "Wybierz TV",
-    "Selected:": "Wybrane:",
     "Settings…": "Ustawienia…",
     "Slideshow": "Pokaz slajdów",
     "TV is off": "TV jest wyłączony",
@@ -175,7 +172,6 @@
     "Cancelled.": "Anulowano.",
     "Close LIVE": "Zamknij LIVE",
     "Connect TV": "Podłącz TV",
-    "Connected:": "Połączono:",
     "Free space": "Wolne miejsce",
     "How to use": "Jak korzystać",
     "Just watch": "Tylko oglądaj",
@@ -360,7 +356,9 @@
     "Notify when the video changes": "Powiadamiaj o zmianie wideo",
     "The remote is the main window": "Pilot — w głównym oknie",
     "Enter the code from the TV screen": "Wpisz kod z ekranu telewizora",
-    "Videos and tabs on the TV, the TV's remote on your computer.": "Wideo i karty na telewizorze, pilot TV na komputerze."
+    "Videos and tabs on the TV, the TV's remote on your computer.": "Wideo i karty na telewizorze, pilot TV na komputerze.",
+    "Selected: ": "Wybrane: ",
+    "Connected: ": "Połączono: "
   },
   "welcome": {
     "title": "Witamy w FlingPort",

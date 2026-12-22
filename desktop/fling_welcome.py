@@ -661,7 +661,7 @@ class Coach(QWidget):
         tour = [k for k in self.plan if k in TOUR]
         if key in TOUR:
             n, m = tour.index(key) + 1, len(tour)
-            self.count.setText(f"Step {n} of {m}" if F.LANG == "en" else f"Шаг {n} из {m}")
+            self.count.setText(f"Шаг {n} из {m}" if F.LANG == "ru" else f"Step {n} of {m}")
         else:
             self.count.setText(HEADS[key])
         self.title.setText(F.typo_ru(title))
