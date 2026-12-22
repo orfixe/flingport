@@ -137,6 +137,7 @@ Each call needs a permission, listed in `package.json` and approved by the user 
 | `launch` | open a link on the TV | `flingport.launch("https://…")` |
 | `climate` | see the room temperature from Home Assistant | `flingport.climate.get()`, `flingport.on("climate", fn)`, `flingport.climate.setup()` |
 | `climate.set` | change the thermostat | `flingport.climate.set(id, {target: 21})` |
+| `sleep` | turn the TV off on a timer: FlingPort's own sleep timer, the one in the panel's menu (Windows and Linux) | `flingport.sleep.get()`, `flingport.sleep.set(30)` (minutes, 0 cancels), `flingport.on("sleep", fn)` |
 
 Ask only for what the mini app uses: people read the list before they say yes. Without the permission the call's Promise fails.
 

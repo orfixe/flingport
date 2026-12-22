@@ -346,7 +346,7 @@ class Welcome(QWidget):
             f"selection-background-color:{css(T.acc_a(0.3))};selection-color:{css(T.fg)};"
             f"outline:none;padding:2px}}")
         flag = getattr(F, "flag_icon", None)
-        for code, native, _ in fling_langs.LANGS:
+        for code, native, _ in fling_langs.ordered():
             if flag is not None:
                 c.addItem(flag(code, fling_flags.ICON_W, fling_flags.ICON_H), native, code)
             else:

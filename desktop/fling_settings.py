@@ -19,7 +19,7 @@ from PyQt6.QtCore import Qt, QRectF, QPointF, QSize, QUrl, QTimer, pyqtSignal
 from PyQt6.QtGui import (QColor, QConicalGradient, QDesktopServices, QFont, QFontMetricsF, QGuiApplication,
                          QIcon, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap)
 from PyQt6.QtWidgets import (QAbstractButton, QApplication, QButtonGroup, QFrame, QGridLayout,
-                             QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QScrollArea,
+                             QHBoxLayout, QLabel, QLineEdit, QMenu, QPushButton, QScrollArea, QSizePolicy,
                              QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import fling_iconfit as FIT
@@ -69,6 +69,11 @@ PHRASES = [
     ("Меняется вместе с системой", "Follows the system"),
     ("Днём:", "Day:"), ("Ночью:", "Night:"),
     ("Цвет акцента", "Accent colour"),
+    ("Наборы", "Presets"), ("Значок приложения", "App icon"),
+    ("Авторская", "Original"), ("Системная", "System"),
+    ("Тема, цвет и значок сразу. Потом каждое можно поменять отдельно.",
+     "A theme, a colour and an icon in one click. Each can be changed on its own afterwards."), ("Ночь", "Night"), ("Бумага", "Paper"),
+    ("Лес", "Forest"), ("Море", "Sea"), ("Закат", "Sunset"), ("Графит", "Graphite"),
     ("Цвет акцента системы", "The system's accent"), ("Цвет темы", "Theme colour"),
     ("Из темы", "From the theme"),
     ("Синий", "Blue"), ("Фиолетовый", "Purple"), ("Розовый", "Pink"), ("Красный", "Red"),
@@ -88,7 +93,7 @@ PHRASES = [
     # General
     ("Язык", "Language"),
     ("Нужен перезапуск", "Restarts FlingPort"),
-    ("Интерфейс панели, меню и окон. Имена ТВ и видео не переводятся.",
+    ("Панель, меню и окна. Названия ТВ и видео не переводятся.",
      "The panel, menus and windows. Names of TVs and videos are not translated."),
     ("Нужен перезапуск. «Как в системе» сейчас: ", "Restarts FlingPort. “Match system” is now: "),
     ("Значок в трее", "Icon in the tray"),
@@ -102,7 +107,7 @@ PHRASES = [
     ("Кнопка «Отправить эту вкладку» в панели", "The “Cast this tab” button in the panel"),
     ("Сборка ", "Build "), ("из исходников", "from source"), ("есть несохранённые изменения", "uncommitted changes"),
     ("Пройти знакомство снова", "Take the tour again"),
-    ("Маленькая панель: что играет, главные кнопки, громкость.", "A small panel: what's playing, the main keys, the volume."),
+    ("Маленькая панель: что играет, главные кнопки, громкость.", "A small panel: what's playing, the main buttons, the volume."),
     ("Как пользоваться", "How to use"), ("Журнал FlingPort", "FlingPort log"), ("Папка настроек", "Settings folder"),
     # Remote
     ("ТВ не выбран", "No TV selected"),
@@ -143,7 +148,7 @@ PHRASES = [
     ("Установить расширение…", "Install the extension…"),
     # Layout (page note injected in _page_layout; UI lives in fling_layout)
     ("Порядок блоков, размер кнопок и шаблон панели.",
-     "Block order, key size and the panel preset."),
+     "Block order, button size and the panel template."),
     # About
     ("Версия ", "Version "),
     ("Видео и вкладки — на ТВ, пульт — на компьютере.", "Videos and tabs on the TV, its remote on your computer."),
@@ -960,6 +965,24 @@ class ColorField(QWidget):
 
 # ---------------------------------------------------------------- the window
 
+class SettingsScroll(QScrollArea):
+    """Stack wide rows when the translated controls no longer fit side by side."""
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        page = self.widget()
+        if page is None:
+            return
+        margins = page.layout().contentsMargins()
+        available = self.viewport().width() - margins.left() - margins.right()
+        for row, inset in getattr(page, "adaptive_rows", ()):
+            items = [row.itemAt(i) for i in range(row.count())]
+            needed = sum(item.minimumSize().width() for item in items)
+            needed += row.spacing() * (len(items) - 1) + inset
+            direction = QHBoxLayout.Direction
+            row.setDirection(direction.TopToBottom if needed > available else direction.LeftToRight)
+
+
 class SettingsWindow(QWidget):
     def __init__(self, state, holder=None):
         super().__init__(None, Qt.WindowType.Window)
@@ -969,7 +992,7 @@ class SettingsWindow(QWidget):
         self.setWindowIcon(F.tray_icon())
         pal = self.palette(); pal.setColor(self.backgroundRole(), T.bg); self.setPalette(pal)
         self.setAutoFillBackground(True)
-        F.fit_window(self, 860, 640, 720, 460)      # smaller screens / bigger scaling: it shrinks, pages scroll
+        F.fit_window(self, 940, 680, 720, 460)      # smaller screens / bigger scaling: it shrinks, pages scroll
 
         root = QHBoxLayout(self); root.setContentsMargins(0, 0, 0, 0); root.setSpacing(0)
         # sidebar
@@ -1023,9 +1046,9 @@ class SettingsWindow(QWidget):
 
     @staticmethod
     def _scroll(w):
-        area = QScrollArea(); area.setWidgetResizable(True)
+        area = SettingsScroll(); area.setWidgetResizable(True)
         area.setFrameShape(QFrame.Shape.NoFrame)
-        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         w.setObjectName("page")
         area.setStyleSheet("QScrollArea{background:transparent;border:none}"
                            "QWidget#qt_scrollarea_viewport{background:transparent}"
@@ -1082,6 +1105,8 @@ class SettingsWindow(QWidget):
                                                   ("theme_light", "light"), ("accent", "auto"),
                                                   ("amoled", False))}
         self.saved["amoled"] = bool(self.saved["amoled"])
+        key = c.get("icon_set")
+        self.saved["icon_set"] = key if isinstance(key, str) and key in TH.ICON_SETS else "fling"
         self.saved["ui_scale"] = P.ui_scale(c)
         self.custom = c["accent"] if TH.is_custom(c.get("accent")) else \
             (c.get("accent_custom") if TH.is_custom(c.get("accent_custom")) else None)
@@ -1094,6 +1119,32 @@ class SettingsWindow(QWidget):
         body = QHBoxLayout(); body.setSpacing(22); body.setContentsMargins(0, 0, 0, 0)
         left = QVBoxLayout(); left.setSpacing(8); left.setContentsMargins(0, 0, 0, 0)
         self.cards = {}
+
+        # the ready sets first: one click gives a theme, an accent and an icon that go together
+        left.addWidget(section("Наборы"))
+        sets = QGridLayout(); sets.setSpacing(4); sets.setContentsMargins(0, 0, 0, 0)
+        self.set_keys = {}
+        for n, (key, (title, *_)) in enumerate(TH.ICON_SETS.items()):
+            b = QToolButton()
+            b.setCheckable(True)
+            b.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
+            b.setText(" " + F.tr(title))
+            b.setFont(F.font(11))
+            b.setIconSize(QSize(20, 20))
+            b.setFixedHeight(32)
+            b.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            b.setAccessibleName(F.tr("Наборы") + " · " + F.tr(title))
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setStyleSheet(f"QToolButton{{border:1px solid {_css(T.fg_a(0.10))};border-radius:9px;"
+                            f"padding:0 4px;color:{_css(T.fg)};background:{_css(T.fg_a(0.04))}}}"
+                            f"QToolButton:hover{{background:{_css(T.fg_a(0.09))}}}"
+                            f"QToolButton:checked{{border-color:{_css(T.accent)};background:{_css(T.acc_a(0.14))}}}")
+            b.clicked.connect(lambda _, k=key: self._pick_set(k))
+            self.set_keys[key] = b
+            sets.addWidget(b, n // 4, n % 4)
+        sets_box = QWidget(); sets_box.setLayout(sets); sets_box.setMaximumWidth(392)
+        left.addWidget(sets_box)
+        left.addWidget(note("Тема, цвет и значок сразу. Потом каждое можно поменять отдельно."))
 
         # as the system: the card, and which theme to use by day / by night
         left.addWidget(section("Тема"))
@@ -1127,6 +1178,26 @@ class SettingsWindow(QWidget):
                 self.amoled_row.setContentsMargins(2, 4, 0, 0)
                 left.addWidget(self.amoled_row)
 
+        icons = QHBoxLayout()
+        icons.setSpacing(3)
+        self.icon_keys = {}
+        for key, (title, *_) in TH.ICON_SETS.items():
+            b = QToolButton()
+            b.setCheckable(True)
+            b.setFixedSize(32, 32)
+            b.setIconSize(QSize(22, 22))
+            b.setToolTip(F.tr(title))
+            b.setAccessibleName(F.tr("Значок приложения") + " · " + F.tr(title))
+            b.setCursor(Qt.CursorShape.PointingHandCursor)
+            b.setStyleSheet("QToolButton{border:1px solid transparent;border-radius:8px;}"
+                            f"QToolButton:hover{{background:{_css(T.fg_a(0.08))}}}"
+                            f"QToolButton:checked{{border-color:{_css(T.accent)};background:{_css(T.acc_a(0.14))}}}")
+            b.clicked.connect(lambda _, k=key: self._pick_icon(k))
+            self.icon_keys[key] = b
+            icons.addWidget(b)
+        icons.addStretch(1)
+        left.addWidget(section("Значок приложения"))
+        left.addLayout(icons)
         left.addWidget(section("Цвет акцента"))
         ar = QHBoxLayout(); ar.setSpacing(0); ar.setContentsMargins(0, 0, 0, 0)
         self.dots = {}
@@ -1181,6 +1252,8 @@ class SettingsWindow(QWidget):
         right = QVBoxLayout(); right.setSpacing(6); right.setContentsMargins(0, 0, 0, 0)
         self.preview_title = F.label("", 11, T.fg_a(0.55), QFont.Weight.DemiBold)
         self.preview_title.setContentsMargins(8, 6, 0, 0)
+        self.preview_title.setWordWrap(True)
+        self.preview_title.setFixedWidth(PreviewPanel.W)
         right.addWidget(self.preview_title)
         self.preview = PreviewPanel()
         right.addWidget(self.preview, 0, Qt.AlignmentFlag.AlignHCenter)
@@ -1190,6 +1263,7 @@ class SettingsWindow(QWidget):
         right.addWidget(hint)
         right.addStretch(1)
         body.addLayout(right, 0)
+        w.adaptive_rows = [(body, 0)]
         v.addLayout(body, 1)
 
         self.look_bar = QFrame(); self.look_bar.setObjectName("lookbar")
@@ -1320,6 +1394,16 @@ class SettingsWindow(QWidget):
                     TH.resolve(self._look("auto"), False, self.sys_accent)]
         return [self._resolve(self._look(pid))]
 
+    def _pick_icon(self, key):
+        self.pend["icon_set"] = key
+        self._refresh_look()
+
+    def _pick_set(self, key):
+        _, theme, accent, *_ = TH.ICON_SETS[key]
+        self.pend.update(icon_set=key, theme=theme, accent=accent, amoled=key == "night")
+        self.custom_box.hide()
+        self._refresh_look()
+
     def _pick_theme(self, pid):
         self.pend["theme"] = pid
         self._refresh_look()
@@ -1394,6 +1478,15 @@ class SettingsWindow(QWidget):
         self.preview_title.setText(F.tr("Предпросмотр") + " · " + name)
 
     def _refresh_look(self):
+        accent = self._resolve({**self.pend, "accent": "auto"})["accent"]
+        for key, b in self.icon_keys.items():
+            b.setIcon(QIcon(F.logo_pixmap(22, dpr=_dpr(), icon_set=key, accent=accent)))
+            b.setChecked(key == self.pend["icon_set"])
+            _, theme, acc, *_ = TH.ICON_SETS[key]
+            sb = self.set_keys[key]
+            sb.setIcon(b.icon())
+            sb.setChecked(key == self.pend["icon_set"] and theme == self.pend["theme"] and acc == self.pend["accent"]
+                          and (key == "night") == bool(self.pend["amoled"]))
         for pid, c in self.cards.items():
             c.set_selected(pid == self.pend["theme"])
             c.update()
@@ -1448,7 +1541,7 @@ class SettingsWindow(QWidget):
         v.addWidget(heading("Основные"))
         box, lay = card()
         lay.addWidget(F.label("Язык", 12.5, weight=QFont.Weight.DemiBold))
-        lay.addWidget(note("Интерфейс панели, меню и окон. Имена ТВ и видео не переводятся."))
+        lay.addWidget(note("Панель, меню и окна. Названия ТВ и видео не переводятся."))
         # saved pref (auto vs explicit code), not the resolved F.LANG
         cur = self.state.conf.get("lang") or "auto"
         if cur != "auto" and not fling_langs.known(cur):     # a tag ("de-DE") or a code we no longer have
@@ -1471,8 +1564,8 @@ class SettingsWindow(QWidget):
             b = QPushButton()
             self.lang_keys[code] = b
             # The flag, the name and the pale "partial" are labels on the key, centred together: a
-            # key's own text has one colour. The globe follows the system and shows the language it gives
-            title = fling_langs.native(fling_langs.system_code()) if code == "auto" else title
+            # key's own text has one colour. The resolved language is already shown below.
+            title = F.tr(title) if code == "auto" else title
             mark = F.lang_mark(code)
             on = code == cur
             row = QHBoxLayout(b)
@@ -1796,9 +1889,12 @@ class SettingsWindow(QWidget):
 
                 key.listening_now.connect(hk.stop)
                 key.cancelled.connect(cancelled)
-            row.addWidget(key, 0, Qt.AlignmentFlag.AlignVCenter)
-            row.addWidget(button("По умолчанию", lambda: picked(P.GlobalHotkey.DEFAULT)), 0,
-                          Qt.AlignmentFlag.AlignVCenter)
+            controls = QHBoxLayout()
+            controls.setSpacing(8)
+            controls.addWidget(key)
+            controls.addWidget(button("По умолчанию", lambda: picked(P.GlobalHotkey.DEFAULT)))
+            row.addLayout(controls)
+            w.adaptive_rows = [(row, 28)]  # card padding
         elif F.SHORTCUT_LABEL:
             key = F.label(F.SHORTCUT_LABEL, 12, T.fg, QFont.Weight.DemiBold)
             key.setStyleSheet(f"color:{_css(T.fg)};background:{_css(T.fg_a(0.08))};"

@@ -17,9 +17,13 @@ import android.content.pm.PackageManager;
  *  has it chosen would be left without an icon. */
 final class AppIcon {
     static final class Look {
-        final String id, entry;
+        final String id, entry, theme, accent;
+        final boolean black;
         final int icon, animation, splash, still;
-        Look(String id, String entry, int icon, int animation, int splash, int still) {
+        Look(String id, String theme, String accent, String entry, int icon, int animation, int splash, int still) {
+            this.theme = theme;
+            this.accent = accent;
+            this.black = "night".equals(id);
             this.id = id;
             this.entry = "app.fling." + entry;
             this.icon = icon;
@@ -27,24 +31,28 @@ final class AppIcon {
             this.splash = splash;
             this.still = still;
         }
+
+        boolean matches(Context c) {
+            return theme.equals(Ui.theme(c)) && accent.equals(Ui.accentId(c)) && black == Ui.amoled(c);
+        }
     }
 
     static final Look[] ALL = {
-            new Look("fling", "MainActivity", R.mipmap.ic_launcher,
+            new Look("fling", "system", "blue", "MainActivity", R.mipmap.ic_launcher,
                     R.drawable.ic_fling_splash, R.style.FlingSplashFling, R.style.FlingSplashFlingStill),
-            new Look("you", "IconYou", R.mipmap.ic_launcher_you,
+            new Look("you", "system", "you", "IconYou", R.mipmap.ic_launcher_you,
                     R.drawable.ic_fling_splash_you, R.style.FlingSplashYou, R.style.FlingSplashYouStill),
-            new Look("night", "IconNight", R.mipmap.ic_launcher_night,
+            new Look("night", "dark", "purple", "IconNight", R.mipmap.ic_launcher_night,
                     R.drawable.ic_fling_splash_night, R.style.FlingSplashNight, R.style.FlingSplashNightStill),
-            new Look("paper", "IconPaper", R.mipmap.ic_launcher_paper,
+            new Look("paper", "light", "blue", "IconPaper", R.mipmap.ic_launcher_paper,
                     R.drawable.ic_fling_splash_paper, R.style.FlingSplashPaper, R.style.FlingSplashPaperStill),
-            new Look("sea", "IconSea", R.mipmap.ic_launcher_sea,
+            new Look("sea", "system", "teal", "IconSea", R.mipmap.ic_launcher_sea,
                     R.drawable.ic_fling_splash_sea, R.style.FlingSplashSea, R.style.FlingSplashSeaStill),
-            new Look("sunset", "IconSunset", R.mipmap.ic_launcher_sunset,
+            new Look("sunset", "light", "pink", "IconSunset", R.mipmap.ic_launcher_sunset,
                     R.drawable.ic_fling_splash_sunset, R.style.FlingSplashSunset, R.style.FlingSplashSunsetStill),
-            new Look("forest", "IconForest", R.mipmap.ic_launcher_forest,
+            new Look("forest", "dark", "green", "IconForest", R.mipmap.ic_launcher_forest,
                     R.drawable.ic_fling_splash_forest, R.style.FlingSplashForest, R.style.FlingSplashForestStill),
-            new Look("graphite", "IconGraphite", R.mipmap.ic_launcher_graphite,
+            new Look("graphite", "system", "graphite", "IconGraphite", R.mipmap.ic_launcher_graphite,
                     R.drawable.ic_fling_splash_graphite, R.style.FlingSplashGraphite, R.style.FlingSplashGraphiteStill)};
 
     static String name(String id) {
@@ -61,13 +69,56 @@ final class AppIcon {
     }
 
     static Look now(Context c) {
+        String want = c.getSharedPreferences("fling", Context.MODE_PRIVATE).getString("icon_want", null);
+        if (want != null) for (Look l : ALL) if (l.id.equals(want)) return l;
+        return shown(c);
+    }
+
+    /** The entry the launcher has now. */
+    private static Look shown(Context c) {
         for (Look l : ALL)
             if (c.getPackageManager().getComponentEnabledSetting(of(c, l)) == PackageManager.COMPONENT_ENABLED_STATE_ENABLED) return l;
         return ALL[0];
     }
 
-    /** The new entry first: never a moment without one. */
+    /** Chosen now, switched in the launcher once the app is off the screen: Android closes an app
+     *  whose launcher entry is turned off, and the settings must not vanish under the finger. */
     static void set(Context c, Look to) {
+        c.getSharedPreferences("fling", Context.MODE_PRIVATE).edit().putString("icon_want", to.id).apply();
+    }
+
+    private static int onScreen;
+    private static boolean watching;
+
+    /** Once per process: count the app's screens, and switch the icon when the last one is gone. */
+    static void watch(final android.app.Application app) {
+        if (watching) return;
+        watching = true;
+        final android.os.Handler main = new android.os.Handler(android.os.Looper.getMainLooper());
+        final Runnable gone = () -> { if (onScreen == 0) apply(app); };
+        app.registerActivityLifecycleCallbacks(new android.app.Application.ActivityLifecycleCallbacks() {
+            public void onActivityStarted(Activity a) { onScreen++; main.removeCallbacks(gone); }
+            public void onActivityStopped(Activity a) {
+                if (onScreen > 0) onScreen--;
+                if (onScreen == 0 && !a.isChangingConfigurations()) main.postDelayed(gone, 700);   // not between two screens
+            }
+            public void onActivityCreated(Activity a, android.os.Bundle b) {}
+            public void onActivityResumed(Activity a) {}
+            public void onActivityPaused(Activity a) {}
+            public void onActivitySaveInstanceState(Activity a, android.os.Bundle b) {}
+            public void onActivityDestroyed(Activity a) {}
+        });
+    }
+
+    /** The new entry first: never a moment without one. */
+    static void apply(Context c) {
+        android.content.SharedPreferences prefs = c.getSharedPreferences("fling", Context.MODE_PRIVATE);
+        String want = prefs.getString("icon_want", null);
+        if (want == null) return;
+        Look to = null;
+        for (Look l : ALL) if (l.id.equals(want)) to = l;
+        prefs.edit().remove("icon_want").commit();
+        if (to == null || to == shown(c)) return;
         PackageManager pm = c.getPackageManager();
         pm.setComponentEnabledSetting(of(c, to), PackageManager.COMPONENT_ENABLED_STATE_ENABLED, PackageManager.DONT_KILL_APP);
         for (Look l : ALL) if (l != to)
@@ -78,13 +129,13 @@ final class AppIcon {
     static void syncSplash(Activity activity) {
         if (Build.VERSION.SDK_INT < 31) return;
         Look look = now(activity);
-        boolean still = "off".equals(Motion.mode(activity));
+        boolean still = !Motion.on(activity);
         String key = look.id + (still ? ":still" : ":motion");
         android.content.SharedPreferences prefs = activity.getSharedPreferences("fling", Context.MODE_PRIVATE);
-        if (key.equals(prefs.getString("splash_v1", null))) return;
+        if (key.equals(prefs.getString("splash_v2", null))) return;
         try {
             activity.getSplashScreen().setSplashScreenTheme(still ? look.still : look.splash);
-            prefs.edit().putString("splash_v1", key).apply();
+            prefs.edit().putString("splash_v2", key).apply();
         } catch (RuntimeException unavailable) {
             android.util.Log.w("FlingPort", "Cannot persist splash theme", unavailable);
         }

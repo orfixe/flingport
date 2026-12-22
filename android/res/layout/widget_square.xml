@@ -40,13 +40,15 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:gravity="center_vertical"
+        android:id="@android:id/content"
         android:background="@drawable/widget_card"
         android:layout_marginTop="8dp"
         android:orientation="horizontal">
         <ImageButton
             android:id="@+id/w_voldown"
             android:contentDescription="@string/widget_voldown"
-            android:layout_width="48dp"
+            android:layout_width="0dp"
+            android:layout_weight="1"
             android:layout_height="match_parent"
             android:background="@drawable/widget_touch"
             android:src="@drawable/ic_w_voldown"
@@ -55,7 +57,7 @@
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_weight="1"
+            android:layout_weight="1.25"
             android:gravity="center"
             android:orientation="vertical">
             <TextView
@@ -83,7 +85,8 @@
         <ImageButton
             android:id="@+id/w_volup"
             android:contentDescription="@string/widget_volup"
-            android:layout_width="48dp"
+            android:layout_width="0dp"
+            android:layout_weight="1"
             android:layout_height="match_parent"
             android:background="@drawable/widget_touch"
             android:src="@drawable/ic_w_volup"

@@ -36,7 +36,8 @@ MAX_STORE, MAX_CONFIG, MAX_CALL = 64 << 10, 64 << 10, 128 << 10
 MIN_H, MAX_H = 40, 400
 MAX_HOSTS = 32
 NAME_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
-PERMISSIONS = ("state", "keys", "volume", "launch", "climate", "climate.set")
+PERMISSIONS = ("state", "keys", "volume", "launch", "climate", "climate.set", "sleep")
+MAX_SLEEP = 600                    # minutes, as the "Sleep timer" action
 
 
 class WidgetError(Exception):
@@ -489,6 +490,8 @@ class Library:
         for r in map(clean_record, rows if isinstance(rows, list) else []):
             if r and self._renamed_own(r):
                 renamed = True
+            if r and self._newer_own(r):
+                renamed = True
             if r and key_of(r["module"]) not in seen and os.path.isfile(
                     os.path.join(self.folder(r["module"]), r["module"] + ".js")):
                 seen.add(key_of(r["module"]))
@@ -568,6 +571,38 @@ class Library:
         except (OSError, WidgetError):
             files = {}
         return [h for h in find_hosts(files, r["config"]) if h not in r["hosts"]]
+
+    def _newer_own(self, r: dict) -> bool:
+        """FlingPort's own module that was added by an earlier FlingPort: its files are a copy, so a
+        better card in a new FlingPort would never reach whoever already has it. When the one that
+        comes with FlingPort has a higher version, its files replace the copy. Config, height, place,
+        storage and on/off stay; it keeps the sites and the access the user approved and gets nothing
+        new. Other modules are never touched. True if `r` was changed."""
+        name = r["module"]
+        if not name.startswith("MMM-FlingPort"):
+            return False
+        src = next((p for p in bundled() if os.path.basename(p) == name), None)
+        if src is None:
+            return False
+
+        def ver(v: str) -> tuple:
+            return tuple(int(x) if x.isdigit() else 0 for x in (v or "0").split(".")[:4])
+        try:
+            folder = self.folder(name)
+            if not os.path.isfile(os.path.join(folder, name + ".js")):
+                return False
+            new = Package(read_package(src))
+            if new.name != name or ver(new.version) <= ver(Package(_read_folder(folder)).version):
+                return False
+            self._put(new)
+        except (OSError, WidgetError) as e:
+            print("widgets:", name, repr(e), flush=True)
+            return False
+        kept = [p for p in r["permissions"] if p in new.permissions]
+        changed = kept != r["permissions"]
+        r["permissions"] = kept
+        print(f"widgets: {name} updated to {new.version}", flush=True)
+        return changed
 
     def install(self, pkg: Package, permissions: list, hosts: list, start: dict | None = None) -> dict:
         """The user has seen `permissions` and `hosts` and said yes. A module that is already here
@@ -925,7 +960,8 @@ def climate_data(record: dict) -> dict:
 class Api:
     """The calls of one widget's page. `app` does them (fling_widgetui.AppLink; a fake in tests):
          state() -> dict · look() -> {lang, theme, motion} · key(name) · volume(n) · launch(url)
-         resize(height) · blocked(host) · later(fn, done)  fn() on a worker, done(value, error) here"""
+         resize(height) · blocked(host) · later(fn, done)  fn() on a worker, done(value, error) here
+         sleep() -> {until: epoch ms or None, fired} · set_sleep(minutes)  0 cancels; FlingPort's one sleep timer"""
 
     def __init__(self, record: dict, store: Store, app, clock=time.monotonic):
         self.record, self.store, self.app = record, store, app
@@ -1001,6 +1037,19 @@ class Api:
         self.writes.take()
         self.store.set(a.get("key"), a.get("value"))
 
+    def _sleep_get(self, a):
+        self._need("sleep")
+        return sleep_data(self.app.sleep())
+
+    def _sleep_set(self, a):
+        self._need("sleep")
+        m = a.get("minutes")
+        if type(m) not in (int, float) or not math.isfinite(m) or m != int(m) or not 0 <= m <= MAX_SLEEP:
+            raise ApiError("bad")
+        self.writes.take()
+        self.app.set_sleep(int(m))
+        return sleep_data(self.app.sleep())
+
     def _resize(self, a):
         h = a.get("height")
         if type(h) not in (int, float) or not math.isfinite(h):
@@ -1014,7 +1063,8 @@ class Api:
             self.app.blocked(h)
 
     _METHODS = {"boot": _boot, "state": _state, "key": _key, "volume": _volume, "launch": _launch,
-                "store.get": _get, "store.set": _set, "resize": _resize, "blocked": _blocked}
+                "store.get": _get, "store.set": _set, "resize": _resize, "blocked": _blocked,
+                "sleep.get": _sleep_get, "sleep.set": _sleep_set}
 
     def _climate(self, method, a, reply):
         self._need(CLIMATE[method])
@@ -1050,6 +1100,23 @@ class Api:
             reply(value if error is None else None, None if error is None else
                   code if isinstance(code, str) and re.fullmatch(r"[a-z_]{1,32}", code) else "failed")
         self.app.later(work, done)
+
+
+def sleep_data(s) -> dict:
+    """The sleep timer as the API gives it: when the TV turns off (epoch ms) or None, and whether the
+    last timer has turned it off."""
+    s = s if isinstance(s, dict) else {}
+    until = s.get("until")
+    until = round(until) if type(until) in (int, float) and math.isfinite(until) else None
+    return {"until": until, "fired": until is None and s.get("fired") is True}
+
+
+def sleep_moved(was: dict | None, now: dict) -> bool:
+    """Is `now` news for a page that was told `was`? The deadline is counted from two clocks, so it
+    may differ by a moment from call to call: under two seconds is the same timer."""
+    if was is None or was["fired"] != now["fired"] or (was["until"] is None) != (now["until"] is None):
+        return True
+    return now["until"] is not None and abs(now["until"] - was["until"]) > 2000
 
 
 def public_state(s: dict) -> dict:

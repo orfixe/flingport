@@ -359,6 +359,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         L.init(this);
         Ui.applyAccent(this);
         super.onCreate(b);
+        AppIcon.watch(getApplication());
         AppIcon.syncSplash(this);
         // a phone held sideways only gets a narrow column: the remote stays upright (tablets turn)
         if (getResources().getConfiguration().smallestScreenWidthDp < 600)
@@ -2827,6 +2828,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             for (Discovery.Device d : found)
                 if (m.id.equals(d.id) && !m.host.equals(d.host)) {
                     Diag.log("scan", "added TV moved: " + m.host + " → " + d.host);
+                    RemoteWidget.moved(this, m.host, d.host);              // a widget set up for it follows
                     manual.set(k, new Discovery.Device(m.name, d.host, m.model, m.id));
                     moved = true;
                     break;
@@ -3113,6 +3115,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (prefs.getBoolean("vol_fixed_" + from, false)) e.putBoolean("vol_fixed_" + to, true).remove("vol_fixed_" + from);
         e.apply();
         followTried.remove(from);
+        RemoteWidget.moved(this, from, to);                         // a widget set up for it follows
     }
 
     private boolean isManual(Discovery.Device d) { return "manual".equals(d.model) || IrRemote.MODEL.equals(d.model); }

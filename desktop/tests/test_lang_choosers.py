@@ -45,11 +45,19 @@ def system(code):
 
 
 class TheList(unittest.TestCase):
+    def test_own_language_english_russian_on_top(self):
+        rest = [c for c, _, _ in L.LANGS]
+        for system, top in (("kk", ["kk", "en", "ru"]), ("en", ["en", "ru"]), ("ru", ["ru", "en"]), ("xx", ["en", "ru"])):
+            got = [c for c, _, _ in L.ordered(system)]
+            self.assertEqual(got[:len(top)], top)
+            self.assertEqual(got[len(top):], [c for c in rest if c not in top])
+            self.assertEqual(sorted(got), sorted(rest))
+
     def test_thirty_one_in_the_agreed_order(self):
         self.assertEqual([n for _, n, _ in L.LANGS], NAMES)
         self.assertEqual(len(L.CODES), 31)
         self.assertEqual(L.choices(include_auto=True)[0][0], "auto")
-        self.assertEqual([c for c, _ in L.choices(include_auto=True)][1:], [c for c, _, _ in L.LANGS])
+        self.assertEqual([c for c, _ in L.choices(include_auto=True)][1:], [c for c, _, _ in L.ordered()])
 
     def test_every_one_has_a_pack_and_a_flag(self):
         import fling_flags as FF
@@ -109,8 +117,8 @@ class FirstRun(unittest.TestCase):
     def test_the_list_is_the_languages_and_nothing_else(self):
         w = self._open(None, "kk")
         c = w.langs
-        self.assertEqual([c.itemData(i) for i in range(c.count())], [code for code, _, _ in L.LANGS])
-        self.assertEqual([c.itemText(i) for i in range(c.count())], NAMES)        # no "As the system" here
+        self.assertEqual([c.itemData(i) for i in range(c.count())], [code for code, _, _ in L.ordered("kk")])
+        self.assertEqual([c.itemText(i) for i in range(c.count())], [n for _, n, _ in L.ordered("kk")])        # no "As the system" here
         self.assertLess(c.maxVisibleItems(), c.count())                          # it scrolls, not a screen-high list
 
     def test_the_detected_language_is_selected_and_shown(self):
@@ -179,8 +187,8 @@ class Settings(unittest.TestCase):
 
     def test_as_the_system_first_then_the_list(self):
         w, page = self._page("de")
-        self.assertEqual(list(w.lang_keys), ["auto"] + [c for c, _, _ in L.LANGS])
-        self.assertEqual([k.lang_name for k in w.lang_keys.values()][1:], NAMES)
+        self.assertEqual(list(w.lang_keys), ["auto"] + [c for c, _, _ in L.ordered("kk")])
+        self.assertEqual([k.lang_name for k in w.lang_keys.values()][1:], [n for _, n, _ in L.ordered("kk")])
         self.assertEqual([c for c, k in w.lang_keys.items() if k.lang_on], ["de"])
         area = next(a for a in page.findChildren(QScrollArea) if w.lang_keys["de"] in a.widget().findChildren(type(w.lang_keys["de"])))
         self.assertLessEqual(area.height(), 260)                                  # a list that scrolls, not 16 rows tall

@@ -89,6 +89,27 @@ class TrayIcon(unittest.TestCase):
         self.assertTrue(r > 200 and g < 120)
 
 
+    def test_small_tray_states_are_distinct(self):
+        for size in (16, 20, 24, 32):
+            icons = [self.F.logo_pixmap(size, link=link, tray=True).toImage()
+                     for link in (None, False, True)]
+            self.assertNotEqual(icons[0], icons[1])
+            self.assertNotEqual(icons[1], icons[2])
+            self.assertNotEqual(icons[0], icons[2])
+
+
+    def test_icon_sets_have_distinct_art_and_offline_stays_recognisable(self):
+        F = self.F
+        images = []
+        for key in F.fling_themes.ICON_SETS:
+            image = F.logo_pixmap(32, icon_set=key).toImage()
+            self.assertNotIn(image, images)
+            images.append(image)
+            self.assertEqual(F.logo_pixmap(16, link=False, tray=True, icon_set=key).toImage(),
+                             F.logo_pixmap(16, link=False, tray=True, icon_set="fling").toImage())
+        self.assertEqual(len(images), 8)
+
+
 class Wave(TrayIcon):
     def test_frames_differ_and_still_logo_is_unchanged(self):
         F = self.F

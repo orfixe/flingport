@@ -32,7 +32,15 @@ function level (state) {
 	return Math.max(0, Math.min(100, Math.round(v)));
 }
 
-const api = { tvId, canPress, switched, level };
+/** Why no key can go now: "" - the TV is there; "off" - the chosen TV does not answer; "none" - there is no TV
+ *  to name: none is chosen, or one known only by its address is silent. */
+function away (state) {
+	if (tvId(state) !== "") return "";
+	const tv = state && state.tv;
+	return tv && typeof tv === "object" && typeof tv.name === "string" && tv.name.trim() ? "off" : "none";
+}
+
+const api = { tvId, canPress, switched, away, level };
 if (typeof module === "object" && module.exports) module.exports = api;
 else root.FlingPortVolStep = api;
 })(globalThis);

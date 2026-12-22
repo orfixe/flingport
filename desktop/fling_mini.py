@@ -262,17 +262,16 @@ class Mini(QWidget):
         reason = F.classify(url)[1]
         kind = F.classify(url)[0]
         tv = bool(s.device)
-        if not tv:
-            self.note.setText("Ищу устройства…" if s.scanning else "ТВ не выбран")
-        elif no_ext:
+        # With no TV the footer already reports the search, right below the chooser.
+        if tv and no_ext:
             self.note.setText("Нужно расширение FlingPort в браузере", ("Нужно расширение браузера", "Нужно расширение"))
         else:
             self.page.setText((s.tab or {}).get("title") or url or "")
         self.page.setVisible(tv and bool(s.tab))
-        self.note.setVisible(not tv or no_ext)
+        self.note.setVisible(tv and no_ext)
         self.sub.setVisible(tv and bool(s.tab))
         self.hide_tabs.setVisible(tv)
-        self.tab.setVisible(not tv or tabs and (bool(s.tab) or no_ext))
+        self.tab.setVisible(tv and tabs and (bool(s.tab) or no_ext))
         host = F.host_of(url)
         F.set_verbatim(self.site, self.site.fontMetrics().elidedText(host, Qt.TextElideMode.ElideRight, SITE_W) + " · ")
         F.set_tip_verbatim(self.site, host)

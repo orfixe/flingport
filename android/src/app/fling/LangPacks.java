@@ -144,6 +144,16 @@ final class LangPacks {
             default: return "🌐";
         }
     }
+    /** The list as every chooser shows it: the phone's language, English and Russian on top, the
+     *  rest below in CODES' own order (by the language's own name, Latin script first). */
+    static String[] ordered(String system) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (String c : new String[]{system, "en", "ru"})
+            if (c != null && supported(c) && !"auto".equals(c) && !out.contains(c)) out.add(c);
+        for (String c : CODES) if (!out.contains(c)) out.add(c);
+        return out.toArray(new String[0]);
+    }
+
     static boolean supported(String code) {
         return code != null && NATIVE.containsKey(code);
     }

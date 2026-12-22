@@ -39,6 +39,12 @@ Inject before the page's scripts run (the runtime waits up to 5 s for it):
 | `climate.get` | `{}` | `{configured, sources}`, section D |
 | `climate.set` | `{id, target}` or `{id, low, high}` or `{id, mode}` | the new source |
 | `climate.setup` | `{}` | |
+| `sleep.get` | `{}` | `{until, fired}`: `until` is when the TV turns off, in ms since 1970, or `null` with no timer; `fired` is `true` after the last timer turned the TV off, until a new timer is set or cancelled |
+| `sleep.set` | `{minutes: 1..600}`, `{minutes: 0}` cancels | as `sleep.get`, after the change |
+
+`sleep.*` is the app's own sleep timer, the one its menu sets: native code keeps it (a page is unloaded soon after the panel
+closes) and there is one for the app, so the menu and every mini app show the same time. Both methods need the `sleep`
+permission. A platform without the timer rejects them as any unknown method.
 
 `boot` and `resize` need no permission. An unknown method rejects. Modules can call the bridge directly, so every check is native.
 
@@ -50,6 +56,7 @@ Native code calls `window.__flingportEvent(name, json)`, with `json` a JSON stri
 | `visible` | `{visible: true/false}` | every mini app, when the panel opens or closes; calls the module's `resume()` / `suspend()` |
 | `state` | as `state` | only with the `state` permission |
 | `climate` | as `climate.get` | only with the `climate` permission |
+| `sleep` | as `sleep.get` | only with the `sleep` permission, when the timer is set, changed, cancelled or has fired, whoever did it |
 
 A change of language, config or approved hosts: reload the page.
 

@@ -30,6 +30,29 @@ public final class LauncherCheck {
         }
         assert names.containsAll(Set.of(".MainActivity", ".IconYou", ".IconNight", ".IconPaper",
                 ".IconSea", ".IconSunset", ".IconForest", ".IconGraphite")) : names;
-        System.out.println("CHECKS LauncherCheck " + (aliases.getLength() + 2) + " 0");
+        var styles = factory.newDocumentBuilder().parse(new File("res/values/fling_splashes.xml"));
+        int extra = 0;
+        for (String id : new String[]{"Fling", "You", "Night", "Paper", "Sea", "Sunset", "Forest", "Graphite"}) {
+            String suffix = id.equals("Fling") ? "" : "_" + id.toLowerCase(java.util.Locale.ROOT);
+            for (boolean still : new boolean[]{false, true}) {
+                String name = "FlingSplash" + id + (still ? "Still" : "");
+                String expected = (still ? "@mipmap/ic_launcher" : "@drawable/ic_fling_splash") + suffix;
+                var all = styles.getElementsByTagName("style");
+                boolean found = false;
+                for (int i = 0; i < all.getLength(); i++) {
+                    var style = (Element) all.item(i);
+                    if (!name.equals(style.getAttribute("name"))) continue;
+                    var items = style.getElementsByTagName("item");
+                    for (int j = 0; j < items.getLength(); j++) {
+                        var item = (Element) items.item(j);
+                        if ("android:windowSplashScreenAnimatedIcon".equals(item.getAttribute("name")))
+                            found = expected.equals(item.getTextContent().trim());
+                    }
+                }
+                assert found : name;
+                extra++;
+            }
+        }
+        System.out.println("CHECKS LauncherCheck " + (aliases.getLength() + 2 + extra) + " 0");
     }
 }

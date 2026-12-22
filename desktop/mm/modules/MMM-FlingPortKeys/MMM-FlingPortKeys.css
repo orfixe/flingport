@@ -13,7 +13,9 @@
               stroke-linecap: round; stroke-linejoin: round }
 .fpkeys span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
 .fpkeys .fpkeys-say { display: block; width: 100%; padding: 6px 6px 2px; background: transparent; text-align: left;
-                      color: var(--color-text, currentColor); overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+                      color: var(--color-text, currentColor); overflow-wrap: anywhere; text-decoration: underline;
+                      text-underline-offset: 3px }
+.fpkeys .fpkeys-say:disabled { cursor: default; text-decoration: none }
 .fpkeys .fpkeys-say[hidden] { display: none }
 .fpkeys-move .fpkeys-row button { transition: background-color .16s ease-out, transform .16s ease-out }
 .fpkeys-move .fpkeys-row button:active:not(:disabled) { transform: scale(.95) }

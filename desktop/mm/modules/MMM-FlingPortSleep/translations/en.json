@@ -1,0 +1,17 @@
+{
+  "ONLY": "This mini app works in FlingPort.",
+  "NONE": "This version of FlingPort has no sleep timer.",
+  "DENIED": "The sleep timer is off for this mini app. Turn on “Turn the TV off on a timer” in its settings.",
+  "LABEL": "Turn the TV off in",
+  "SHORT": "{value} min",
+  "MINUTES": "{value} minutes",
+  "CUSTOM": "Custom",
+  "GO": "Start",
+  "RUNNING": "The TV turns off in",
+  "CANCEL": "Cancel",
+  "FIRED": "The timer turned the TV off.",
+  "NO_TV": "Can't reach a TV. Select a TV in FlingPort or turn it on.",
+  "AWAY": "The TV isn't answering — it's off or on another network.",
+  "FAILED_SET": "The timer didn't start. Press again.",
+  "FAILED_CANCEL": "The timer wasn't cancelled. Press again."
+}

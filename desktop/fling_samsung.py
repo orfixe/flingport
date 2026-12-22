@@ -145,7 +145,7 @@ PHRASES = [
      "Over Wi‑Fi Direct only screen mirroring works — press “Mirror screen”."),
     ("На Samsung можно отправить видео, музыку или фото.", "You can send videos, music or photos to a Samsung."),
     ("Экран ТВ: {w}×{h}, без растяжения.", "The TV's screen: {w}×{h}, not stretched."),
-    ("Играть / пауза", "Play / pause"), ("Без звука", "Mute"), ("Тише", "Volume down"),
+    ("Играть / пауза", "Play / Pause"), ("Без звука", "Mute"), ("Тише", "Volume down"),
     ("Громче", "Volume up"), ("Канал назад", "Channel down"), ("Канал вперёд", "Channel up"),
     ("Гр −", "Vol −"), ("Гр +", "Vol +"), ("Назад", "Back"), ("Домой", "Home"), ("Меню", "Menu"),
     ("Клавиши пульта: стрелки, Enter, Backspace — назад, Home, +/− — громкость.",
@@ -1459,7 +1459,8 @@ class Hub(QObject):
     def cast_url(self, url: str, title: str | None = None):
         d = self.device
         if not d or is_miracast(d):
-            self._say("По Wi‑Fi Direct доступен только повтор экрана — нажмите «Повтор экрана».")
+            self._say("Miracast · Win+K" if P.IS_WIN else
+                      "По Wi‑Fi Direct доступен только повтор экрана — нажмите «Повтор экрана».")
             return
         r = self._net()
         if r is not None:
@@ -1484,7 +1485,8 @@ class Hub(QObject):
     def send_files(self, paths):
         d = self.device
         if not d or is_miracast(d):
-            self._say("По Wi‑Fi Direct доступен только повтор экрана — нажмите «Повтор экрана».")
+            self._say("Miracast · Win+K" if P.IS_WIN else
+                      "По Wi‑Fi Direct доступен только повтор экрана — нажмите «Повтор экрана».")
             return
         files = [p for p in paths if os.path.isfile(p) and p.lower().endswith(_MEDIA_EXT)]
         r = self._net()

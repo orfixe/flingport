@@ -1455,7 +1455,7 @@ def _make_window_class():
                 if not new.error:
                     self.det = new
                     self._render()
-                self._say("Готово." if not failed else "Выполнено не всё — подробности ниже.",
+                self._say("Готово." if not failed else "Получилось не всё — подробности ниже.",
                           _F.T.orange if failed else None)
                 self._sync_buttons()
             self.state.bg(work, done)

@@ -200,7 +200,7 @@ class DragTest(M.Base):
         c.to_panel("A")
         m = c.cards["A"].menu()
         back = next(a for a in m.actions()
-                    if a.text() in ("Вернуть во второе окно", "Back to the side window"))
+                    if a.text() in ("Вернуть во второе окно", "Back to the second window"))
         back.trigger()
         self.assertEqual(self.where("A"), "side")
         c.step("A", 1)                                           # ↓ in the second window

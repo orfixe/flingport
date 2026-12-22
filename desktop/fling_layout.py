@@ -39,7 +39,7 @@ BLOCKS = {
 }
 # shown or hidden, never moved (they live in the footer)
 FIXED = {
-    "quick": ("Тема и язык", "Theme and language"),
+    "quick": ("Настройки", "Settings"),
 }
 MOVABLE = tuple(BLOCKS)
 HIDABLE = frozenset(BLOCKS) | frozenset(FIXED)
@@ -64,9 +64,9 @@ PRESETS = {
               "hidden": ["apps", "keyboard"], "tiles": 0, "keys": "l", "pad": "media"},
 }
 PRESET_NAMES = {"classic": ("Классический", "Classic"), "compact": ("Компактный", "Compact"),
-                "big": ("Крупные кнопки", "Big keys"), "dpad": ("Крестик", "D-pad"),
+                "big": ("Крупные кнопки", "Big buttons"), "dpad": ("Крестовина", "D-pad"),
                 "media": ("Медиа", "Media")}
-PAD_NAMES = ("Вкладки", "Крестик", "Медиа")
+PAD_NAMES = ("Вкладки", "Крестовина", "Медиа")
 DEFAULT = "classic"
 
 
@@ -182,9 +182,10 @@ def store_look(conf: dict, lk: dict) -> None:
 
 PHRASES = [(ru, en) for ru, en in (*BLOCKS.values(), *FIXED.values(), *PRESET_NAMES.values(),
                                     *STYLES.values(), *SHAPES.values())] + [
+    ("Тема и язык", "Theme and language"),
     ("Кнопки", "Buttons"), ("Форма", "Shape"),
-    ("Вид панели", "Panel layout"), ("Шаблон", "Preset"), ("Блоки", "Blocks"),
-    ("Плиток в ряд", "Tiles per row"), ("Размер кнопок", "Key size"), ("Авто", "Auto"),
+    ("Вид панели", "Panel layout"), ("Шаблон", "Template"), ("Блоки", "Blocks"),
+    ("Плиток в ряд", "Tiles per row"), ("Размер кнопок", "Button size"), ("Авто", "Auto"),
     ("Пульт", "Remote"), ("Вкладки", "Tabs"),
     ("Порядок плиток — правый щелчок по плитке в панели.", "Tile order: right-click a tile in the panel."),
     ("Шаг назад", "Undo"), ("Вернуть как было", "Revert"), ("По умолчанию", "Default"),
@@ -480,6 +481,7 @@ class LayoutPage(QWidget):
         right.addStretch(1)
         if panel is not None:
             body.addLayout(right, 0)
+            self.adaptive_rows = [(body, 0)]
         root.addLayout(body, 1)
         self._paint()
 
@@ -521,6 +523,8 @@ class LayoutPage(QWidget):
         eye = self._tool(lambda: self._set(toggle(self.lay, block)))
         h.addWidget(eye)
         lab = F.label(name(block), 12.5, T.fg)
+        if block == "quick":
+            lab.setToolTip(F.tr("Тема и язык"))
         h.addWidget(lab, 1)
         up = down = None
         if block in BLOCKS:

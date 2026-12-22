@@ -6,8 +6,7 @@
         <item name="android:windowBackground">@color/page</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <!-- Android 12+: the launch splash animates the icon (bubbles rise, the dot lights up) -->
-        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fling_splash</item>
+        <!-- Let the launcher alias supply its own icon until the chosen splash is persisted. -->
         <item name="android:windowSplashScreenAnimationDuration">1200</item>
         <item name="android:windowSplashScreenBackground">@color/page</item>
     </style>

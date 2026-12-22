@@ -137,6 +137,7 @@ start () {
 | `launch` | открывать ссылку на ТВ | `flingport.launch("https://…")` |
 | `climate` | видеть температуру в комнате из Home Assistant | `flingport.climate.get()`, `flingport.on("climate", fn)`, `flingport.climate.setup()` |
 | `climate.set` | менять температуру на термостате | `flingport.climate.set(id, {target: 21})` |
+| `sleep` | выключать ТВ по таймеру: это таймер сна самого FlingPort, тот же, что в меню панели (Windows и Linux) | `flingport.sleep.get()`, `flingport.sleep.set(30)` (минуты, 0 отменяет), `flingport.on("sleep", fn)` |
 
 Просите только то, чем мини-приложение пользуется: люди читают этот список, прежде чем согласиться. Без права Promise вызова отклоняется.
 

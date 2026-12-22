@@ -11,4 +11,6 @@
     android:initialLayout="@layout/widget_pad"
     android:previewLayout="@layout/widget_pad"
     android:description="@string/widget_pad_about"
+    android:configure="app.fling.WidgetConfigActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
     android:widgetCategory="home_screen" />

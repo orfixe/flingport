@@ -59,7 +59,7 @@ SLIDE_CHOICES = (3, 5, 7, 10, 15, 30, 60)
 SPEEDS = (0.5, 0.75, 1.0, 1.25, 1.5, 2.0)
 TMP = os.path.join(tempfile.gettempdir(), "fling-cast")
 PLAYING = ("PLAYING", "BUFFERING", "PAUSED")
-UNC_ERROR = "Сетевые папки (\\\\сервер\\…) не поддерживаются — скопируйте файл на этот компьютер."
+UNC_ERROR = "Из сетевых папок (\\\\сервер\\…) отправить нельзя — скопируйте файл на этот компьютер."
 
 
 def ext_of(p: str) -> str:
@@ -437,7 +437,7 @@ def route(paths) -> dict:
             out["items"].append({"src": raw, "title": None, "web": True})
             continue
         if is_unc(raw):
-            out["skip"].append((raw, "сетевые папки не поддерживаются"))
+            out["skip"].append((raw, "из сетевых папок отправить нельзя"))
             continue
         f = os.path.abspath(raw)
         if os.path.isdir(f):
@@ -581,10 +581,10 @@ PHRASES = [
     ("Очередь закончилась", "The queue has finished"),
     ("Пропускаю {name}: {why}", "Skipping {name}: {why}"),
     ("Не получилось воспроизвести {name}: {why}", "Couldn't play {name}: {why}"),
-    ("ТВ не может воспроизвести этот формат или кодек", "The TV can't play this format or codec"),
+    ("ТВ не воспроизводит такой формат", "The TV can't play this format"),
     ("в папке нет видео, музыки или фото", "the folder has no videos, music or photos"),
     ("плейлист пуст или его файлы не найдены", "the playlist is empty or its files weren't found"),
-    ("сетевые папки не поддерживаются", "network shares aren't supported"),
+    ("из сетевых папок отправить нельзя", "network shares aren't supported"),
     (UNC_ERROR,
      "Network shares (\\\\server\\…) aren't supported — copy the file to this computer first."),
     ("Файл не найден: {name}", "File not found: {name}"),
@@ -593,7 +593,7 @@ PHRASES = [
     ("Открыл на ТВ: {name}", "Opened on the TV: {name}"),
     ("{name} лежит на ТВ в папке Download, но открыть его не удалось. Откройте файл в плеере на ТВ (например, VLC).",
      "{name} is in the TV's Download folder, but it couldn't be opened. Open it in a player app on the TV (VLC, for example)."),
-    ("ТВ не поддерживает смену скорости для этого видео", "The TV doesn't support changing the speed of this video"),
+    ("ТВ не умеет менять скорость этого видео", "The TV doesn't support changing the speed of this video"),
     ("Не удалось изменить скорость: {why}", "Couldn't change the speed: {why}"),
     ("Не удалось прочитать субтитры: {why}", "Couldn't read the subtitles: {why}"),
     ("Не удалось открыть изображение: {name}", "Couldn't open the image: {name}"),
@@ -1054,7 +1054,7 @@ class Media(QObject):
         def done(ok, e):
             if e or not ok:
                 print("speed:", r, e, flush=True)
-                self.state._set(last_error=_t("ТВ не поддерживает смену скорости для этого видео") if not e
+                self.state._set(last_error=_t("ТВ не умеет менять скорость этого видео") if not e
                                 else _t("Не удалось изменить скорость: {why}", why=e))
                 return
             self.speed = r
@@ -1434,7 +1434,7 @@ class Media(QObject):
             return
         with self.proc_lock:
             self.proc = None
-        why = _t("ТВ не может воспроизвести этот формат или кодек") if "failed to load media" in err.lower() \
+        why = _t("ТВ не воспроизводит такой формат") if "failed to load media" in err.lower() \
             or "codec" in err.lower() else F.tr(err)
         name = self.item_name(it)
         print("media failed:", name, err, flush=True)

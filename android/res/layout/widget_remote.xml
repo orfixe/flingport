@@ -61,7 +61,7 @@
         <ImageButton
             android:id="@+id/w_play"
             android:contentDescription="@string/widget_pause"
-            android:layout_width="64dp"
+            android:layout_width="54dp"
             android:layout_height="match_parent"
             android:layout_marginEnd="8dp"
             android:background="@drawable/widget_key"
@@ -71,7 +71,7 @@
         <ImageButton
             android:id="@+id/w_power"
             android:contentDescription="@string/widget_power"
-            android:layout_width="64dp"
+            android:layout_width="54dp"
             android:layout_height="match_parent"
             android:background="@drawable/widget_power"
             android:src="@drawable/ic_w_power"
@@ -83,13 +83,14 @@
         android:layout_height="0dp"
         android:layout_weight="1"
         android:gravity="center_vertical"
+        android:id="@android:id/content"
         android:background="@drawable/widget_card"
         android:layout_marginTop="8dp"
         android:orientation="horizontal">
         <ImageButton
             android:id="@+id/w_voldown"
             android:contentDescription="@string/widget_voldown"
-            android:layout_width="68dp"
+            android:layout_width="52dp"
             android:layout_height="match_parent"
             android:background="@drawable/widget_touch"
             android:src="@drawable/ic_w_voldown"
@@ -143,7 +144,7 @@
         <ImageButton
             android:id="@+id/w_volup"
             android:contentDescription="@string/widget_volup"
-            android:layout_width="68dp"
+            android:layout_width="52dp"
             android:layout_height="match_parent"
             android:background="@drawable/widget_touch"
             android:src="@drawable/ic_w_volup"

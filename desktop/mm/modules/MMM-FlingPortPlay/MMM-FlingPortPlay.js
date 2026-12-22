@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 /* global Module, FlingPortPlay */
 /*
- * «Играть / пауза» / Play / Pause — one remote key. Sends only on press; no auto-repeat.
+ * «Пауза / Играть» / Play / Pause — one remote key. Sends only on press; no auto-repeat.
  */
 Module.register("MMM-FlingPortPlay", {
 	defaults: {},
@@ -98,9 +98,10 @@ Module.register("MMM-FlingPortPlay", {
 		d.btn.classList.toggle("fpp-on", on);
 		const ok = FlingPortPlay.canPress(this.raw, this.busy);
 		d.btn.disabled = !ok;
+		const gone = [this.translate("AWAY"), this.translate("NO_TV")];
 		if (!ok && !this.busy) {
-			d.note.textContent = this.raw === null ? "" : this.translate("AWAY");
-		} else if (ok && d.note.textContent === this.translate("AWAY")) {
+			d.note.textContent = this.raw === null ? "" : gone[Number(FlingPortPlay.away(this.raw) === "none")];
+		} else if (ok && gone.includes(d.note.textContent)) {
 			d.note.textContent = "";                // the TV is back
 		}
 	}

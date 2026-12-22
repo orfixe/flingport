@@ -184,6 +184,17 @@
             android:label="@string/settings_label"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden" />
 
+        <!-- one placed widget's own setup: the launcher opens it (long press → edit; older ones when
+             the widget is placed), and so does Settings → Widgets. Exported for the launcher. -->
+        <activity
+            android:name=".WidgetConfigActivity"
+            android:exported="true"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_CONFIGURE" />
+            </intent-filter>
+        </activity>
+
         <!-- Settings → TV keys: the list, forget one, to a file and back (through the system file picker) -->
         <activity
             android:name=".KeysActivity"

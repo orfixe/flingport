@@ -255,9 +255,9 @@ too: ZeroTier, NetBird, WireGuard. See [docs/tailscale.md](docs/tailscale.md).
 ### Windows and appearance
 - On the computer the main panel holds the remote; casting, files and mini apps are in a second window
   beside it. The *Casting* button at the top of the panel hides that window.
-- Mini apps beside the remote (on the computer and the Mac, *Settings → Mini apps*). Ten are cards with one
-  or two large keys: Now on TV, Break, Volume, Mute, Channels, TV Home, Back, Play / Pause, Volume ± and
-  Info. There are also quick keys, climate, “What's on”, favourites, weather, Wi-Fi for guests (on the Mac)
+- Mini apps beside the remote (on the computer and the Mac, *Settings → Mini apps*). Twelve are cards with one
+  or two large keys: Now on TV, Break, Sleep timer (Windows and Linux), Volume, Mute, Channels, TV Home, Back,
+  Input, Play / Pause, Volume ± and Info. There are also quick keys, climate, “What's on”, favourites, weather, Wi-Fi for guests (on the Mac)
   and [MagicMirror²](widgets/README.md) modules.
 - On the Mac: remotes for the desktop and Notification Center — three widgets, small to large.
 - On Android: remotes for the home screen — nine widgets with a few large keys and a dot for whether the TV answers.

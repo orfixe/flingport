@@ -16,3 +16,12 @@ test("level never invents", () => {
 	assert.equal(M.level({}), null);
 	assert.equal(M.level({ volume: "loud" }), null);
 });
+
+test("away: which line the card shows", () => {
+	assert.equal(M.away({ tv: { name: "A", online: true } }), "");
+	assert.equal(M.away({ tv: { name: null, online: true } }), "");
+	assert.equal(M.away({ tv: { name: "A", online: false } }), "off");
+	assert.equal(M.away({ tv: { name: null, online: false } }), "none");
+	assert.equal(M.away({ tv: { name: "  ", online: false } }), "none");
+	assert.equal(M.away({}), "none");
+});

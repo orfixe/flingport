@@ -87,7 +87,7 @@ Module.register("MMM-FlingPortBreak", {
 		d.presets.setAttribute("aria-label", this.translate("DURATION"));
 		d.presetBtns = {};
 		for (const m of FlingPortBreak.PRESETS) {
-			const b = make("button", "chip", { type: "button", textContent: String(m) });
+			const b = make("button", "chip", { type: "button", textContent: this.translate("SHORT", { value: String(m) }) });
 			b.setAttribute("aria-label", this.translate("MINUTES", { value: String(m) }));
 			b.addEventListener("click", () => this.pick(m));
 			d.presets.append(b);
@@ -111,7 +111,7 @@ Module.register("MMM-FlingPortBreak", {
 		d.stepBtns = [stepBtn(-5), stepBtn(-1), stepBtn(1), stepBtn(5)];
 		d.step.append(d.stepBtns[0], d.stepBtns[1], d.stepVal, d.stepBtns[2], d.stepBtns[3]);
 		d.actions = make("div", "actions");
-		d.start = make("button", "act", { type: "button" });
+		d.start = make("button", "act fpb-go", { type: "button" });
 		d.pause = make("button", "act", { type: "button" });
 		d.reset = make("button", "act", { type: "button", textContent: this.translate("RESET") });
 		d.finish = make("button", "act", { type: "button", textContent: this.translate("FINISH") });
@@ -175,10 +175,12 @@ Module.register("MMM-FlingPortBreak", {
 		d.stepBtns[2].disabled = d.stepBtns[3].disabled = mins >= FlingPortBreak.MAX_CUSTOM;
 		d.start.hidden = running;
 		d.pause.hidden = !running;
-		d.start.textContent = this.translate(paused ? "CONTINUE" : "START");
+		d.start.textContent = this.translate(paused ? "CONTINUE" : done ? "AGAIN" : "START");
 		d.pause.textContent = this.translate("PAUSE");
-		d.reset.disabled = t.phase === "idle" && ms === t.durationMs;
-		d.finish.disabled = t.phase === "idle" || done;
+		// only the keys that do something now
+		d.reset.hidden = t.phase === "idle" && ms === t.durationMs;
+		d.finish.hidden = t.phase === "idle" || done;
 		d.note.textContent = done ? this.translate("DONE") : "";
+		d.root.classList.toggle("fpb-over", done);
 	}
 });

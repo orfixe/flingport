@@ -33,7 +33,7 @@ FRESH_S = 4.0           # the Cast level read from the TV is trusted this long a
 
 # id, group, Russian, English. The id is the body's "action".
 SIMPLE = [
-    ("play_pause", "media", "Пауза / продолжить", "Play / pause"),
+    ("play_pause", "media", "Пауза / Играть", "Play / Pause"),
     ("stop", "media", "Стоп", "Stop"),
     ("next", "media", "Следующее", "Next"),
     ("prev", "media", "Предыдущее", "Previous"),

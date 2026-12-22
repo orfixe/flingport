@@ -34,3 +34,11 @@ test("current never invents", () => {
 	assert.equal(M.current({}), null);
 	assert.equal(M.current({ volume: "loud" }), null);
 });
+
+test("away: which line the card shows", () => {
+	assert.equal(M.away({ tv: { name: "A", online: true } }), "");
+	assert.equal(M.away({ tv: { name: null, online: true } }), "");
+	assert.equal(M.away({ tv: { name: "A", online: false } }), "off");
+	assert.equal(M.away({ tv: { name: null, online: false } }), "none");
+	assert.equal(M.away({}), "none");
+});

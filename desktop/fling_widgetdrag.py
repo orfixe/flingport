@@ -23,9 +23,9 @@ MAX_H = 16777215
 
 PHRASES = [
     ("Отпустите мини-приложение здесь", "Drop the mini app here"),
-    ("Вернуть во второе окно", "Back to the side window"),
+    ("Вернуть во второе окно", "Back to the second window"),
     ("Перенести в панель", "Move to the panel"),
-    ("Перетащите в панель или обратно во второе окно", "Drag to the panel or back to the side window"),
+    ("Перетащите в панель или обратно во второе окно", "Drag to the panel or back to the second window"),
 ]
 
 ACTIVE: "Session | None" = None

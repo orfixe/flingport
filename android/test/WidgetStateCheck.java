@@ -18,6 +18,11 @@ public final class WidgetStateCheck {
     }
 
     public static void main(String[] a) {
+        check("unsized widgets keep their shape", WidgetState.strip(true, 0) && !WidgetState.strip(false, 0));
+        check("short remote", WidgetState.strip(false, 123) && !WidgetState.strip(false, 124));
+        check("stretched strip", WidgetState.strip(true, 139) && !WidgetState.strip(true, 140));
+        check("square needs a known width", !WidgetState.narrow(0) && WidgetState.narrow(180) && !WidgetState.narrow(236));
+        check("strip reserves room for text", !WidgetState.stripPlay(293) && WidgetState.stripPlay(294));
         final long t = 1_000_000_000L, min = 60_000L;
         check("seen a minute ago: online", WidgetState.dot("tv", "tv", true, t, t + min) == WidgetState.ONLINE);
         check("no answer a minute ago: offline", WidgetState.dot("tv", "tv", false, t, t + min) == WidgetState.OFFLINE);

@@ -124,7 +124,7 @@ and a `package.json` that says what it needs. The user approves it when adding t
 
 | In `flingport` | Meaning |
 |---|---|
-| `permissions` | `state`, `keys`, `volume`, `launch`, `climate` (read), `climate.set` (change) |
+| `permissions` | `state`, `keys`, `volume`, `launch`, `climate` (read), `climate.set` (change), `sleep` (the sleep timer) |
 | `hosts` | sites it connects to, over https only. No home network addresses |
 
 The name in `Module.register` is the module's name and the name of its main file: letters, digits, `.`, `_`, `-`, up to 64.
@@ -157,6 +157,9 @@ It exists only in FlingPort, so check `if (window.flingport)`. Every call but `o
 | `flingport.climate.set(id, {target})`, or `{low, high}`, or `{mode}` | `climate.set` | the new source |
 | `flingport.climate.setup()` | `climate` | opens FlingPort's climate settings |
 | `flingport.on("climate", fn)` | `climate` | `fn` gets the same as `climate.get()` |
+| `flingport.sleep.get()` | `sleep` | `{until, fired}`: when the TV turns off (ms since 1970) or `null`; `fired` after the timer turned it off. FlingPort's own timer, the one in the panel's menu. Windows and Linux |
+| `flingport.sleep.set(30)` | `sleep` | minutes, 1 to 600; 0 cancels. Gives the same as `sleep.get()` |
+| `flingport.on("sleep", fn)` | `sleep` | `fn` gets the same as `sleep.get()` when the timer changes, from the menu too |
 
 Take colours from `--color-text`, `--color-text-dimmed`, `--color-text-bright`, `--color-background` and `--color-accent`, so that
 the card fits the dark and the light theme. It is 300 to 400 px wide. With `motion` false, do not animate.

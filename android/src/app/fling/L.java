@@ -834,6 +834,7 @@ final class L {
         // Settings → the main screen's layout (the desktop app's "Вид панели")
         e("Вид панели", "Panel layout");
         e("Шаблон", "Preset");
+        e("Наборы", "Presets");
         e("Блоки", "Blocks");
         e("Стиль кнопок", "Key style");
         e("Форма кнопок", "Key shape");
@@ -1040,6 +1041,8 @@ final class L {
         e("Значок на рабочем столе может переехать в конец: перетащите его обратно.",
                 "The icon may move to the end of the home screen: drag it back.");
         e("Авторская", "Original");
+        e("Системная", "System");
+        e("Значок сменится, когда вы выйдете из приложения.", "The icon changes once you leave the app.");
         e("Ночь", "Night");
         e("Бумага", "Paper");
         e("Море", "Sea");
@@ -1059,5 +1062,27 @@ final class L {
         e("Заменить", "Replace");
         e("Сбросить вид панели?", "Reset the panel layout?");
         e("Ваш порядок блоков, скрытые блоки и размер кнопок не сохранятся.", "Your block order, hidden blocks and key size will be lost.");
+        // a home-screen widget's own setup (WidgetConfigActivity)
+        e("Настроить виджет", "Set up the widget");
+        e("Виджеты", "Widgets");
+        e("Как в приложении", "As in the app");
+        e("Главная кнопка", "Main button");
+        e("Кнопка питания", "Power button");
+        e("Назад и Домой", "Back and Home");
+        e("Любимые приложения", "Favourite apps");
+        e("До четырёх. Ничего не выбрано — как в приложении.", "Up to four. None chosen: the same as in the app.");
+        e("Показывать", "Show");
+        e("Название ТВ", "TV name");
+        e("Связь", "Connection");
+        e("Что открыто", "What is open");
+        e("Оформление", "Look");
+        e("Цвет", "Colour");
+        e("Прозрачность фона", "Background transparency");
+        e("Компактный вид", "Compact view");
+        e("Без подписей, текст мельче.", "No labels, smaller text.");
+        e("Этого ТВ больше нет в приложении", "This TV is no longer in the app");
+        e("Тему и цвет виджета можно менять с Android 12.", "The widget's theme and colour can be changed from Android 12.");
+        e("Виджетов на экране пока нет.", "No widgets on the home screen yet.");
+        e("Чтобы добавить, подержите палец на пустом месте главного экрана и выберите «Виджеты» → FlingPort.", "To add one, touch and hold an empty spot on the home screen, then choose Widgets → FlingPort.");
     }
 }

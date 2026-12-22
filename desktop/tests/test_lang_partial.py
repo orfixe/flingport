@@ -104,7 +104,7 @@ class Coverage(unittest.TestCase):
         self.assertEqual(W._mark_word("en"), "partial")
 
     def test_names_and_order_untouched(self):
-        self.assertEqual([n for _, n in L.choices()], [n for _, n, _ in L.LANGS])
+        self.assertEqual([n for _, n in L.choices()], [n for _, n, _ in L.ordered()])
         for _, n in L.choices(include_auto=True):
             self.assertNotIn("част", n)
             self.assertNotIn("partial", n)
@@ -145,7 +145,7 @@ class Pickers(unittest.TestCase):
         with mock.patch.object(F, "login_enabled", lambda: False):
             page = S.SettingsWindow._page_general(w)
         keys = w.lang_keys
-        self.assertEqual(list(keys), ["auto"] + [c for c, _, _ in L.LANGS])       # the order as it was
+        self.assertEqual(list(keys), ["auto"] + [c for c, _, _ in L.ordered()])
         self.assertEqual(keys["de"].lang_mark, "частично")
         self.assertEqual(keys["en"].lang_mark, "")
         self.assertEqual(keys["ru"].lang_mark, "")
@@ -161,7 +161,7 @@ class Pickers(unittest.TestCase):
             w = W.Welcome("en")
             c = w.langs
             by = {c.itemData(i): i for i in range(c.count())}
-            self.assertEqual(list(by), [code for code, _, _ in L.LANGS])
+            self.assertEqual(list(by), [code for code, _, _ in L.ordered()])
             self.assertEqual(c.itemText(by["de"]), "Deutsch")
             self.assertEqual(c.itemData(by["de"], W.MARK_ROLE), "partial")
             self.assertFalse(c.itemData(by["en"], W.MARK_ROLE))

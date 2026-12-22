@@ -110,6 +110,11 @@ const climate = {
 	set: (id, change) => call("climate.set", { id, ...change }),
 	setup: () => call("climate.setup")
 };
+// FlingPort's own sleep timer, the one in the panel's menu: minutes 0 cancels it
+const sleep = {
+	get: () => call("sleep.get"),
+	set: (minutes) => call("sleep.set", { minutes })
+};
 globalThis.flingport = Object.freeze({
 	state: () => call("state"),
 	on,
@@ -120,7 +125,8 @@ globalThis.flingport = Object.freeze({
 		get: (key) => call("store.get", { key }),
 		set: (key, value) => call("store.set", { key, value })
 	}),
-	climate: Object.freeze(climate)
+	climate: Object.freeze(climate),
+	sleep: Object.freeze(sleep)
 });
 // node_helper.js never runs here: a message to it ends in the log, once per kind
 const told = new Set();

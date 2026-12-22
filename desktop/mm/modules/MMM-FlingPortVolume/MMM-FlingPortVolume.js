@@ -149,7 +149,7 @@ Module.register("MMM-FlingPortVolume", {
 		const d = this.dom;
 		if (!window.flingport) {
 			d.row.hidden = d.edit.hidden = d.editor.hidden = true;
-			d.current.textContent = "";
+			d.current.hidden = true;
 			d.note.textContent = this.translate("ONLY");
 			return;
 		}
@@ -159,7 +159,11 @@ Module.register("MMM-FlingPortVolume", {
 		d.edit.setAttribute("aria-label", d.edit.textContent);
 		d.edit.setAttribute("aria-expanded", String(this.editing));
 		for (const key of FlingPortVolume.PRESET_KEYS) d.vals[key].textContent = String(this.levels[key]);
-		const cur = FlingPortVolume.current(this.raw);
+		// a TV that is away has no volume "now": the last one heard would be a guess
+		const there = FlingPortVolume.tvId(this.raw) !== "";
+		const cur = there ? FlingPortVolume.current(this.raw) : null;
+		d.current.hidden = !there;
+		d.current.classList.toggle("fpv-dim", cur === null);
 		d.current.textContent = cur === null
 			? this.translate("CURRENT_UNKNOWN")
 			: this.translate("CURRENT", { value: String(cur) });
@@ -174,10 +178,10 @@ Module.register("MMM-FlingPortVolume", {
 			b.disabled = !ok;
 			b.classList.toggle("fpv-on", cur !== null && cur === level);
 		}
+		const gone = [this.translate("AWAY"), this.translate("NO_TV")];
 		if (!ok && !this.busy) {
-			const id = FlingPortVolume.tvId(this.raw);
-			d.note.textContent = this.translate(id ? "BUSY" : "AWAY");
-		} else if (!this.busy && [this.translate("BUSY"), this.translate("AWAY")].includes(d.note.textContent)) {
+			d.note.textContent = this.raw === null ? "" : gone[Number(FlingPortVolume.away(this.raw) === "none")];
+		} else if (!this.busy && gone.includes(d.note.textContent)) {
 			d.note.textContent = "";                      // the TV is back: the line about it goes
 		}
 	}

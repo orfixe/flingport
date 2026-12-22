@@ -12,6 +12,7 @@
         android:layout_height="match_parent"
         android:layout_weight="1"
         android:gravity="center_vertical"
+        android:id="@android:id/content"
         android:background="@drawable/widget_card"
         android:orientation="horizontal">
         <TextView

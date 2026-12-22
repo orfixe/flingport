@@ -58,6 +58,20 @@ public final class LangPacksCheck {
             check("alphabetical: " + LangPacks.nativeName(LangPacks.CODES[i - 1]) + " < " + LangPacks.nativeName(LangPacks.CODES[i]),
                     byName.compare(LangPacks.nativeName(LangPacks.CODES[i - 1]), LangPacks.nativeName(LangPacks.CODES[i])) < 0);
         check("no auto in the list", !java.util.Arrays.asList(LangPacks.CODES).contains("auto"));
+        // what a chooser shows: the phone's language, English, Russian, then the list above
+        check("a Kazakh phone", String.join(" ", LangPacks.ordered("kk")).startsWith("kk en ru az id cs de es fr "));
+        check("an English phone", String.join(" ", LangPacks.ordered("en")).startsWith("en ru az id cs de es fr "));
+        check("a Russian phone", String.join(" ", LangPacks.ordered("ru")).startsWith("ru en az id cs de es fr "));
+        check("an unknown language", String.join(" ", LangPacks.ordered("xx")).startsWith("en ru az "));
+        for (String system : LangPacks.CODES) {
+            java.util.List<String> expected = new java.util.ArrayList<>(java.util.Arrays.asList(LangPacks.CODES));
+            for (String first : new String[]{"ru", "en", system}) {
+                expected.remove(first);
+                expected.add(0, first);
+            }
+            check("complete chooser order for " + system, expected.equals(java.util.Arrays.asList(LangPacks.ordered(system))));
+        }
+        check("nothing lost or doubled", LangPacks.ordered("kk").length == 31 && new java.util.HashSet<>(java.util.Arrays.asList(LangPacks.ordered("kk"))).size() == 31);
         for (String c : new String[]{"kk", "be", "uz", "az", "ka", "hy", "ky"}) {
             check(c + " is supported", LangPacks.supported(c) && c.equals(LangPacks.mapLanguage(c)));
             check(c + " has its own flag", !"🌐".equals(LangPacks.flag(c)));

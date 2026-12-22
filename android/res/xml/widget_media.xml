@@ -11,4 +11,6 @@
     android:initialLayout="@layout/widget_media"
     android:previewLayout="@layout/widget_media"
     android:description="@string/widget_media_about"
+    android:configure="app.fling.WidgetConfigActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
     android:widgetCategory="home_screen" />

@@ -5,6 +5,15 @@ package app.fling;
 /** What the home-screen remote's dot says: the last time the TV was looked for, and how old that is.
  *  No Android here: checked on the JVM (test/WidgetStateCheck.java). */
 final class WidgetState {
+    // Tall remotes need two rows. A narrow, tall slot fits the four-key square better.
+    static boolean strip(boolean wasStrip, int height) {
+        return height <= 0 ? wasStrip : height < (wasStrip ? 140 : 124);
+    }
+
+    static boolean narrow(int width) { return width > 0 && width < 236; }
+
+    static boolean stripPlay(int width) { return width <= 0 || width >= 294; }
+
     private WidgetState() {}
 
     static final int UNKNOWN = 0, ONLINE = 1, OFFLINE = 2;

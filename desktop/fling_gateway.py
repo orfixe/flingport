@@ -759,7 +759,7 @@ PHRASES += [
     ("Tailscale установлен на этом компьютере", "Tailscale is installed on this computer"),
     ("Tailscale не установлен. Установите его и войдите.",
      "Tailscale isn't installed. Install it and sign in."),
-    ("Вход в Tailscale выполнен", "Signed in to Tailscale"),
+    ("Вы вошли в Tailscale", "Signed in to Tailscale"),
     ("Откройте Tailscale и войдите. На телефоне нужен тот же аккаунт.",
      "Open Tailscale and sign in. The phone needs the same account."),
     ("Открыть Tailscale", "Open Tailscale"),
@@ -1111,7 +1111,7 @@ def mode_section(win, v):
     lay.addWidget(net_box)
     st_inst = _Step(lay, "Tailscale установлен на этом компьютере",
                     S.button("Скачать Tailscale", lambda: QDesktopServices.openUrl(QUrl(TS.DOWNLOAD)), primary=True))
-    st_login = _Step(lay, "Вход в Tailscale выполнен", S.button("Открыть Tailscale", _open_tailscale_app, primary=True))
+    st_login = _Step(lay, "Вы вошли в Tailscale", S.button("Открыть Tailscale", _open_tailscale_app, primary=True))
     st_other = _Step(lay, "Компьютер в сети Tailscale",           # ZeroTier, NetBird: the card is there
                      S.button("Скачать", lambda: QDesktopServices.openUrl(QUrl(NETWORKS[chosen_net()][2])), primary=True))
     st_tvs = _Step(lay, "ТВ для шлюза выбраны")

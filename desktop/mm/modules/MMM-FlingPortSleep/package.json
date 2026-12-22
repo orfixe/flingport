@@ -1,0 +1,16 @@
+{
+  "name": "mmm-flingportsleep",
+  "version": "1.0.0",
+  "description": "Sleep timer: the TV turns off in N minutes. FlingPort's own timer, the one in the panel's menu.",
+  "license": "MIT",
+  "author": "orfixe",
+  "private": true,
+  "main": "MMM-FlingPortSleep.js",
+  "scripts": {
+    "test": "node --test test/model.test.mjs"
+  },
+  "flingport": {
+    "permissions": ["state", "sleep"],
+    "hosts": []
+  }
+}

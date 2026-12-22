@@ -1,6 +1,6 @@
 {
   "name": "mmm-flingportclimate",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Room temperature and the thermostat's target on a FlingPort card",
   "license": "BSL-1.0",
   "author": "orfixe",

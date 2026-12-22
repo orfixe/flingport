@@ -1,5 +1,5 @@
 {
-  "NEEDS_FLINGPORT": "This module needs FlingPort: it gets the temperature from the FlingPort app.",
+  "NEEDS_FLINGPORT": "This mini app needs FlingPort: it gets the temperature from the FlingPort app.",
   "LOADING": "Reading the temperature…",
   "NOT_SET_UP": "Show the room temperature here",
   "SET_UP": "Set up",

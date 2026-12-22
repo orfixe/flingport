@@ -112,17 +112,17 @@ PHRASES = [
     ("Это только пинг. ТВ добавляет ещё 50–150 мс, точнее покажет Fling Agent. Быстрее всего — 960 px · 60 к/с.",
      "Ping only. The TV adds another 50–150 ms; Fling Agent measures it exactly. 960 px · 60 fps is the quickest."),
     ("Видео защищено (DRM): картинка в LIVE чёрная — так задумано. Пульт и «что играет» работают. "
-     "Меню ТВ видны; SmartTube обычно зеркалится без чёрного экрана.",
+     "Меню ТВ видны; SmartTube обычно показывается без чёрного экрана.",
      "Video is protected (DRM): LIVE shows black by design. The remote and now-playing still work. "
      "TV menus show; SmartTube usually mirrors without a black screen."),
     ("YouTube: показываю тот же ролик здесь (звук на ТВ). Связка YouTube даёт точный кадр.",
      "YouTube: showing the same video here (sound on the TV). Linking YouTube keeps the frame in sync."),
     ("YouTube: ролик здесь со звуком. На ТВ можно приглушить. «Из ТВ» — звук только с телевизора.",
-     "YouTube: video here with sound. You can mute the TV. “From TV” — sound only from the television."),
+     "YouTube: video here with sound. You can mute the TV. “The TV” — sound only from the television."),
     ("YouTube: картинка здесь, звук на ТВ. «Из компьютера» — звук тоже здесь.",
-     "YouTube: picture here, sound on the TV. “From computer” — sound here too."),
-    ("YouTube на ТВ защищён от записи. Свяжите YouTube по коду — покажем ролик здесь вместо чёрного экрана.",
-     "YouTube on the TV can't be screen-captured. Link YouTube by code — we'll show the video here instead of a black screen."),
+     "YouTube: picture here, sound on the TV. “This computer” — sound here too."),
+    ("YouTube на ТВ защищён от записи. Свяжите YouTube по коду — ролик появится здесь вместо чёрного экрана.",
+     "YouTube on the TV can't be screen-captured. Link YouTube by code — the video shows here instead of a black screen."),
 ] + [(ru, en) for ru, en in PROBLEMS.values()]
 FIXABLE = ("net_standby_off", "vendor_suspend", "wifi_sleeps")   # the agent (or FlingPort over ADB) fixes these
 

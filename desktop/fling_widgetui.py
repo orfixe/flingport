@@ -16,6 +16,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 from concurrent.futures import ThreadPoolExecutor
 
 from PyQt6.QtCore import QObject, Qt, QTimer, QUrl
@@ -41,8 +42,9 @@ NAMES = {"MMM-FlingPortKeys": ("Быстрые кнопки", "Quick keys"),
          "MMM-WiFiPassword": ("Wi-Fi для гостей", "Wi-Fi for guests"), "MMM-MCHF-Luna": ("Луна сейчас", "The Moon now"),
          "MMM-FlingPortMute": ("Без звука", "Mute"), "MMM-FlingPortChannels": ("Каналы", "Channels"),
          "MMM-FlingPortHome": ("Главный экран", "TV Home"), "MMM-FlingPortBack": ("Назад", "Back"),
-         "MMM-FlingPortPlay": ("Играть / пауза", "Play / Pause"),
-         "MMM-FlingPortVolStep": ("Громкость ±", "Volume ±"), "MMM-FlingPortInfo": ("Инфо", "Info")}
+         "MMM-FlingPortPlay": ("Пауза / Играть", "Play / Pause"),
+         "MMM-FlingPortVolStep": ("Громкость ±", "Volume ±"), "MMM-FlingPortInfo": ("Инфо", "Info"),
+         "MMM-FlingPortSource": ("Источник", "Input"), "MMM-FlingPortSleep": ("Таймер сна", "Sleep timer")}
 PERMISSION_TEXT = {
     "state": "Видеть, что играет на ТВ, его название и громкость",
     "keys": "Нажимать кнопки пульта",
@@ -50,6 +52,7 @@ PERMISSION_TEXT = {
     "launch": "Открывать ссылки на ТВ",
     "climate": "Видеть температуру в комнате",
     "climate.set": "Менять температуру на термостате",
+    "sleep": "Выключать ТВ по таймеру",
 }
 MODULES_URL = "https://modules.magicmirror.builders/"
 GUIDE_URL = "https://github.com/orfixe/flingport/blob/main/docs/widgets-guide{}.md"
@@ -64,8 +67,9 @@ PHRASES = [
     (PERMISSION_TEXT["keys"], "Press remote keys"), (PERMISSION_TEXT["volume"], "Change the volume"),
     (PERMISSION_TEXT["launch"], "Open links on the TV"), (PERMISSION_TEXT["climate"], "See the room temperature"),
     (PERMISSION_TEXT["climate.set"], "Change the temperature on the thermostat"),
+    (PERMISSION_TEXT["sleep"], "Turn the TV off on a timer"),
     ("Модули MagicMirror² (zip или папка) во втором окне. FlingPort с проектом не связан.",
-     "MagicMirror² modules (zip or folder) in the side window. Not affiliated with the project."),
+     "MagicMirror² modules (zip or folder) in the second window. Not affiliated with the project."),
     ("Мини-приложений пока нет.", "No mini apps yet."),
     ("Встроенные мини-приложения и модули MagicMirror² (zip или папка) — во втором окне панели.",
      "Built-in mini apps and MagicMirror² modules (zip or folder) — in the panel's second window."),
@@ -88,7 +92,7 @@ PHRASES = [
     ("Настройки мини-приложения (JSON)", "Mini app settings (JSON)"),
     ("Вставить настройки модуля", "Insert the module's defaults"),
     ("Высота карточки", "Card height"), ("по содержимому", "fits the content"),
-    ("Настроить…", "Set up…"), ("Выключить мини-приложение", "Turn the mini app off"), ("Свернуть мини-приложение", "Fold the mini app"), ("Развернуть мини-приложение", "Unfold the mini app"), ("Загрузить мини-приложение заново", "Reload the mini app"),
+    ("Настроить…", "Set up…"), ("Выключить мини-приложение", "Turn the mini app off"), ("Свернуть мини-приложение", "Collapse the mini app"), ("Развернуть мини-приложение", "Expand the mini app"), ("Загрузить мини-приложение заново", "Reload the mini app"),
     ("Хочет подключиться к {h}: разрешить", "Wants to connect to {h}: Allow"),
     ("Удалить мини-приложение «{n}» вместе с его данными?", "Remove the mini app “{n}” and its data?"),
     ("Мини-приложение загружается…", "The mini app is loading…"), ("Запустить снова", "Start again"),
@@ -592,6 +596,18 @@ class AppLink:
         else:
             raise W.ApiError("unavailable")
 
+    def sleep(self) -> dict:
+        """The panel's sleep timer (fling_remote.Remote): the menu, its row and the cards show one."""
+        rx = F.R.controller(self.s)
+        left = rx.sleep_left
+        return {"until": None if left is None else (time.time() + left) * 1000,
+                "fired": left is None and rx.sleep_done is not None and rx.sleep_done == self.s.ip}
+
+    def set_sleep(self, minutes: int):
+        if minutes and not self.s.ip:
+            raise W.ApiError("unavailable")
+        F.R.controller(self.s).set_sleep(minutes or None, quiet=True)    # the card says it itself
+
     def resize(self, h):
         self.card.set_height(h)
 
@@ -676,7 +692,7 @@ class Card(QFrame):
         lib = self.cards.library
         self.api = W.Api(self.record, W.Store(lib.store_file(self.record["module"])), AppLink(self.cards.state, self))
         self._pings, self._there = 0, False
-        self._look = self._state = self._climate = None
+        self._look = self._state = self._climate = self._sleep = None
         self.view = self.cards.engine.make_view(Page(self, self.record, lib.folder(self.record["module"])))
         self.view.setFixedHeight(self.record["height"] or 80)
         self.box.addWidget(self.view)
@@ -764,6 +780,11 @@ class Card(QFrame):
             if st != self._state:
                 self._state = st
                 self.tell("state", st)
+        if "sleep" in self.record["permissions"]:
+            sl = W.sleep_data(self.api.app.sleep())
+            if W.sleep_moved(self._sleep, sl):
+                self._sleep = sl
+                self.tell("sleep", sl)
 
     def push_climate(self):
         if self.view is not None and "climate" in self.record["permissions"]:
@@ -1308,10 +1329,15 @@ class WidgetsPage(QWidget):
         row = QHBoxLayout(); row.setSpacing(8)
         row.addWidget(S.button("Добавить zip…", self._pick_zip, primary=True))
         row.addWidget(S.button("Добавить папку…", self._pick_folder))
-        row.addWidget(S.link_button("Найти модули…", MODULES_URL))
-        row.addWidget(S.link_button("Как сделать своё мини-приложение", GUIDE_URL.format(".ru" if F.LANG == "ru" else "")))
         row.addStretch(1)
         v.addLayout(row)
+        links = QHBoxLayout()
+        links.setSpacing(4)
+        links.addWidget(S.link_button("Найти модули…", MODULES_URL))
+        links.addWidget(S.link_button("Как сделать своё мини-приложение", GUIDE_URL.format(".ru" if F.LANG == "ru" else "")))
+        links.addStretch(1)
+        v.addLayout(links)
+        self.adaptive_rows = [(row, 0), (links, 0)]
         self.more_title = S.section("В комплекте с FlingPort")
         v.addWidget(self.more_title)
         self.more_box, self.more = S.card(); v.addWidget(self.more_box)

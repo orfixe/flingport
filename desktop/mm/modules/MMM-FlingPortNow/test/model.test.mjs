@@ -12,6 +12,9 @@ test("no state → no data", () => {
 test("missing tv → no TV", () => {
 	assert.equal(M.view({}).kind, "no_tv");
 	assert.equal(M.view({ tv: null }).kind, "no_tv");
+	// the API's answer when no TV is chosen: no name, not online
+	assert.equal(M.view({ tv: { name: null, online: false }, volume: 30 }).kind, "no_tv");
+	assert.equal(M.view({ tv: { name: " ", online: false } }).kind, "no_tv");
 });
 
 test("offline TV: no invented app/title/volume", () => {

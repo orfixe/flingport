@@ -1,9 +1,11 @@
 {
   "DURATION": "Длительность перерыва",
   "MINUTES": "{value} мин",
+  "SHORT": "{value} мин",
   "CUSTOM": "Свой",
   "START": "Старт",
   "CONTINUE": "Продолжить",
+  "AGAIN": "Ещё раз",
   "PAUSE": "Пауза",
   "RESET": "Сброс",
   "FINISH": "Завершить",

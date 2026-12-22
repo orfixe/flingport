@@ -53,6 +53,28 @@ ACCENT_NAMES = {   # Russian (the translation key) for the tooltips
 }
 
 
+# name, panel preset, accent, gradient endpoints, foreground
+ICON_SETS = {
+    "fling": ("Авторская", "auto", "blue", "#3E8BFF", "#5B4DFF", "#FFFFFF"),
+    "system": ("Системная", "auto", "auto", None, None, None),
+    "night": ("Ночь", "midnight", "purple", "#292D46", "#10111D", "#FFFFFF"),
+    "paper": ("Бумага", "paper", "blue", "#FFFFFF", "#E6EBFF", "#3655CF"),
+    "sea": ("Море", "frost", "teal", "#0DB6AC", "#09698D", "#FFFFFF"),
+    "sunset": ("Закат", "latte", "pink", "#FF8A4C", "#D43A78", "#FFFFFF"),
+    "forest": ("Лес", "forest", "green", "#5DAA5A", "#1F6B4A", "#FFFFFF"),
+    "graphite": ("Графит", "dark", "graphite", "#70747B", "#373B42", "#FFFFFF"),
+}
+
+
+def icon_colors(key, accent):
+    if key == "system":
+        ink = QColor(accent)
+        if ink.lightness() > 142:
+            ink.setHsl(ink.hslHue(), ink.hslSaturation(), 115)
+        return ink.lighter(115).name(), ink.darker(125).name(), "#FFFFFF"
+    return ICON_SETS.get(key, ICON_SETS["fling"])[3:]
+
+
 def is_custom(acc) -> bool:
     return isinstance(acc, str) and len(acc) == 7 and acc[0] == "#" and QColor(acc).isValid()
 

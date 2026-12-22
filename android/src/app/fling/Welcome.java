@@ -62,7 +62,7 @@ final class Welcome {
         list.setPadding(0, 0, 0, ui.dp(8));
 
         final View[] chosen = new View[1];
-        for (String code : LangPacks.CODES) {
+        for (String code : LangPacks.ordered(L.resolve("auto"))) {
             boolean on = code.equals(current);
             LinearLayout b = ui.col();
             b.setGravity(Gravity.CENTER);

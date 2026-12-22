@@ -151,7 +151,7 @@ EN = [
      "Ctrl+Alt+Shift with arrows, Enter, Backspace, Home — the remote; Page Up / Page Down — volume; Space — "
      "pause; End — mute."),
     ("Медиаклавиши управляют ТВ", "Media keys control the TV"),
-    ("«Играть/Пауза», «Следующий», «Предыдущий» и «Стоп» — для ТВ, а не для плееров на компьютере.",
+    ("«Пауза / Играть», «Следующий», «Предыдущий» и «Стоп» — для ТВ, а не для плееров на компьютере.",
      "Play/Pause, Next, Previous and Stop go to the TV, not to players on the computer."),
     ("Клавиши громкости управляют ТВ", "Volume keys control the TV"),
     ("Пока ТВ на связи, клавиши громкости меняют звук ТВ, а не компьютера.",
@@ -185,10 +185,10 @@ EN = [
     ("ТВ ещё не прислал свои приложения", "The TV hasn't sent its apps yet"),
     # scenes for work: what is on the computer goes to the TV, what is on the TV comes back
     ("Готовые сцены", "Ready-made scenes"),
-    ("Отправить вкладку браузера", "Send the browser tab"), ("Отправить ссылку из буфера", "Send the link from the clipboard"),
+    ("Отправить вкладку браузера", "Cast the browser tab"),
     ("Снимок экрана", "Screenshot"), ("Проверка приложения", "App check"),
     ("Открыть LIVE", "Open LIVE"), ("Конец работы", "End of work"),
-    ("Отправить вкладку браузера", "Send the browser tab"), ("Отправить скопированную ссылку", "Cast the copied link"),
+    ("Отправить вкладку браузера", "Cast the browser tab"), ("Отправить скопированную ссылку", "Cast copied link"),
     ("Отправить ссылку…", "Cast a link…"), ("Напечатать текст…", "Type text…"),
     ("Сделать снимок экрана", "Take a screenshot"), ("Открыть LIVE", "Open LIVE"),
     ("Ссылка (http:// или https://):", "Link (http:// or https://):"), ("Текст:", "Text:"),
@@ -464,6 +464,7 @@ class Remote(QObject):
         self.s = state
         self.sleep_at = None             # monotonic deadline
         self.sleep_ip = None
+        self.sleep_done = None           # the TV this timer has turned off; until the next timer or "Turn on"
         self._sleep_t = QTimer(self, singleShot=True)
         self._sleep_t.timeout.connect(self._sleep_tick)
         self._warned = False
@@ -620,6 +621,7 @@ class Remote(QObject):
 
     def tv_on(self):
         s = self.s
+        self.sleep_done = None
         if F.SV.is_sv(s.device):               # a Samsung, LG, Roku, Philips, Panasonic: its own way
             if F.SV.is_miracast(s.device):
                 return False
@@ -693,6 +695,8 @@ class Remote(QObject):
         return max(0.0, self.sleep_at - time.monotonic()) if self.sleep_at else None
 
     def set_sleep(self, minutes: int | None, quiet=False):
+        """The one sleep timer: the panel's menu, scenes, actions and the "Sleep timer" mini app all set it here."""
+        self.sleep_done = None
         if not minutes:
             was = self.sleep_at is not None
             self.sleep_at = self.sleep_ip = None
@@ -732,15 +736,18 @@ class Remote(QObject):
             self._arm()
             self.s.changed.emit()                 # the "turns off in N min" line
             return
-        self.sleep_at = self.sleep_ip = None
+        ip, self.sleep_at, self.sleep_ip = self.sleep_ip, None, None
         F.notify_send("Таймер сна: выключаю ТВ.")
-        self.tv_off()
+        if self.tv_off():
+            self.sleep_done = ip
         self.s.changed.emit()
 
     def moved(self, old: str, new: str):
         """The chosen TV got a new address from the router: still the same TV."""
         if self.sleep_ip == old:
             self.sleep_ip = new
+        if self.sleep_done == old:
+            self.sleep_done = new
         if self._run_ip == old:
             self._run_ip = new
 
@@ -1127,7 +1134,7 @@ def scene_templates(state) -> list[dict]:
     check += [{"do": "wait", "s": 5}, {"do": "shot"}]
     return [
         {"name": tr("Отправить вкладку браузера"), "steps": [{"do": "wake"}, {"do": "cast_tab"}, {"do": "volume", "pct": 15}]},
-        {"name": tr("Отправить ссылку из буфера"), "steps": [{"do": "wake"}, {"do": "cast_clip"}]},
+        {"name": tr("Отправить скопированную ссылку"), "steps": [{"do": "wake"}, {"do": "cast_clip"}]},
         {"name": tr("Снимок экрана"), "steps": [{"do": "shot"}]},
         {"name": tr("Проверка приложения"), "steps": check},
         {"name": tr("Открыть LIVE"), "steps": [{"do": "wake"}, {"do": "live"}]},
@@ -1245,7 +1252,7 @@ def _hotkey_items(m: QMenu, state, after=lambda: None):
                  "Ctrl+Alt+Shift и стрелки, Enter, Backspace, Home — пульт; Page Up / Page Down — громкость; "
                  "Пробел — пауза; End — без звука."),
                 ("tv_media_keys", "Медиаклавиши управляют ТВ",
-                 "«Играть/Пауза», «Следующий», «Предыдущий» и «Стоп» — для ТВ, а не для плееров на компьютере."),
+                 "«Пауза / Играть», «Следующий», «Предыдущий» и «Стоп» — для ТВ, а не для плееров на компьютере."),
                 ("tv_volume_keys", "Клавиши громкости управляют ТВ",
                  "Пока ТВ на связи, клавиши громкости меняют звук ТВ, а не компьютера.")):
             a = stay(m.addAction(tr(title), lambda k=key: (_toggle_conf(state, k), after())))

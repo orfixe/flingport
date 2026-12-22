@@ -214,5 +214,16 @@ def choices(*, include_auto: bool = False) -> list[tuple[str, str]]:
     out: list[tuple[str, str]] = []
     if include_auto:
         out.append(("auto", "Как в системе"))
-    out.extend((c, n) for c, n, _ in LANGS)
+    out.extend((c, n) for c, n, _ in ordered())
     return out
+
+
+def ordered(system: str | None = None) -> list[tuple[str, str, str]]:
+    """LANGS as every chooser shows it: this computer's language, English and Russian on top,
+    the rest below in the list's own order (by the language's own name, Latin script first)."""
+    top = []
+    for c in (system or system_code(), "en", "ru"):
+        if c in CODES and c not in top:
+            top.append(c)
+    by = {c: (c, n, e) for c, n, e in LANGS}
+    return [by[c] for c in top] + [row for row in LANGS if row[0] not in top]

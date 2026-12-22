@@ -25,7 +25,15 @@ function switched (beforeId, state) {
 	return beforeId !== now;
 }
 
-const api = { tvId, canPress, switched };
+/** Why no key can go now: "" - the TV is there; "off" - the chosen TV does not answer; "none" - there is no TV
+ *  to name: none is chosen, or one known only by its address is silent. */
+function away (state) {
+	if (tvId(state) !== "") return "";
+	const tv = state && state.tv;
+	return tv && typeof tv === "object" && typeof tv.name === "string" && tv.name.trim() ? "off" : "none";
+}
+
+const api = { tvId, canPress, switched, away };
 if (typeof module === "object" && module.exports) module.exports = api;
 else root.FlingPortHome = api;
 })(globalThis);

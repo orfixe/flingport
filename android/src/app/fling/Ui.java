@@ -161,12 +161,15 @@ final class Ui {
         }
     }
 
-    Ui(Context ctx) {
+    Ui(Context ctx) { this(ctx, accentId(ctx)); }
+
+    /** The same look in another accent: a home-screen widget set up in a colour of its own. */
+    Ui(Context ctx, String acc) {
         this.ctx = ctx;
         dark = (ctx.getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
                 == Configuration.UI_MODE_NIGHT_YES;
         black = dark && amoled(ctx);
-        String acc = accentId(ctx);
+        if (!java.util.Arrays.asList(ACCENTS).contains(acc) || acc.equals("you") && !dynamicAvailable()) acc = "blue";
         boolean you = acc.equals("you");
         // every accent is a whole Material 3 scheme: Monet's from the wallpaper, or one grown from a seed
         com.google.android.material.color.utilities.DynamicScheme sc = you ? null : scheme(acc, dark);

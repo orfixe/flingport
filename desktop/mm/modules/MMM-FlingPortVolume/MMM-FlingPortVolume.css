@@ -15,16 +15,25 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* the TV is there and keeps its volume to itself */
+.fpv-current.fpv-dim {
+  font-size: inherit;
+  font-weight: inherit;
+  color: var(--color-text-dimmed);
+}
+
 .fpv-row {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  margin-top: 8px;
 }
+
+.fpv-current:not([hidden]) + .fpv-row { margin-top: 8px }
 
 .fpv-preset, .fpv-edit {
   border: 0;
   margin: 0;
+  min-height: 36px;
   padding: 8px 10px;
   border-radius: 8px;
   font: inherit;
@@ -38,7 +47,9 @@
   outline: 2px solid var(--color-accent, #4a7dd6);
 }
 
-.fpv-preset.fpv-on {
+.fpv-preset:hover:not(:disabled), .fpv-step:hover { background: rgba(127, 127, 127, 0.32) }
+
+.fpv-preset.fpv-on, .fpv-preset.fpv-on:hover:not(:disabled) {
   background: var(--color-accent, #4a7dd6);
   color: #fff;
 }
@@ -49,11 +60,17 @@
 }
 
 .fpv-edit {
-  margin-top: 6px;
+  display: block;
+  min-height: 30px;
+  margin-top: 4px;
   background: transparent;
   color: var(--color-text-dimmed);
   padding: 4px 2px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
+
+.fpv-edit:hover { color: var(--color-text-bright) }
 
 .fpv-line {
   display: flex;
@@ -74,7 +91,9 @@
 .fpv-step {
   border: 0;
   margin: 0;
-  padding: 4px 8px;
+  min-width: 34px;
+  min-height: 30px;
+  padding: 4px 6px;
   border-radius: 8px;
   font: inherit;
   cursor: pointer;
@@ -88,3 +107,5 @@
   margin-top: 6px;
   color: var(--color-text-dimmed);
 }
+
+.fpv-note:empty { display: none }

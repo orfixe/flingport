@@ -82,6 +82,32 @@ class Mini(M.PanelTest):
         self.panel.corner.fill_menu(m)
         return [a.text() for a in m.actions() if a.text()]
 
+    def test_theme_menu_uses_saved_presets_and_keeps_the_current_one(self):
+        conf = self.st.conf
+        conf.update(theme="forest", theme_light="paper", theme_dark="midnight")
+        with mock.patch.object(F, "restart_ui") as restart, mock.patch.object(F, "save_conf") as save:
+            for index, expected in ((2, "forest"), (1, "paper"), (2, "midnight"), (0, "auto")):
+                menu = QMenu()
+                self.panel.corner.fill_menu(menu, "theme")
+                actions = [a for a in menu.actions() if a.isCheckable()]
+                self.assertEqual(len(actions), 3)
+                self.assertEqual(sum(a.isChecked() for a in actions), 1)
+                actions[index].trigger()
+                self.assertEqual(conf["theme"], expected)
+                menu.deleteLater()
+            self.assertEqual(restart.call_count, 3)
+            self.assertEqual(save.call_count, 3)
+
+    def test_quit_is_last_in_both_views(self):
+        self._open()
+        for compact in (True, False):
+            self.st.conf["compact"] = compact
+            self.panel.sync()
+            names = self.menu()
+            self.assertEqual(names[-1], F.tr("Выйти из FlingPort"))
+            self.assertEqual(names.count(names[-1]), 1)
+            self.assertIn(F.tr("Подключение…"), names)
+
     def test_the_row_while_something_plays(self):
         self._open()
         k = self.show(playing=True).keys

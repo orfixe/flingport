@@ -28,7 +28,7 @@ OLD = {"MMM-FlingportKeys": ("Быстрые кнопки", "Quick keys"), "MMM-
        "MMM-FlingportFavorites": ("Избранное для ТВ", "Favourites for the TV")}
 MINI = ["MMM-FlingPortBack", "MMM-FlingPortBreak", "MMM-FlingPortChannels",
         "MMM-FlingPortHome", "MMM-FlingPortInfo", "MMM-FlingPortMute", "MMM-FlingPortNow", "MMM-FlingPortPlay",
-        "MMM-FlingPortVolStep", "MMM-FlingPortVolume"]   # as the list has them
+        "MMM-FlingPortSleep", "MMM-FlingPortSource", "MMM-FlingPortVolStep", "MMM-FlingPortVolume"]   # as the list has them
 
 
 class NoEngine(U.Engine):

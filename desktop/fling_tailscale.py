@@ -57,7 +57,7 @@ PHRASES = [
      "one account."),
     ("Скачать Tailscale", "Download Tailscale"),
     ("Как это работает", "How it works"),
-    ("Tailscale выключен или не выполнен вход. Включите его в приложении Tailscale.",
+    ("Tailscale выключен, или вы в него не вошли. Включите его в приложении Tailscale.",
      "Tailscale is off or you aren't signed in. Turn it on in the Tailscale app."),
     ("Не удалось прочитать состояние Tailscale.", "Couldn't read the Tailscale status."),
     ("В сети Tailscale нет телевизоров.", "There are no TVs on your tailnet."),
@@ -807,7 +807,7 @@ class TailnetSection(QWidget):
             self.msg.setText(_tr("Не удалось прочитать состояние Tailscale."))
             self.msg.setToolTip(net["error"])
         elif not net.get("running"):
-            self.msg.setText(_tr("Tailscale выключен или не выполнен вход. Включите его в приложении Tailscale."))
+            self.msg.setText(_tr("Tailscale выключен, или вы в него не вошли. Включите его в приложении Tailscale."))
             self.links.addWidget(_link("Как это работает", docs_url()))
         else:
             allp = net.get("peers", [])
