@@ -24,4 +24,17 @@
     <string name="widget_apps_about">Four apps from FlingPort\'s tiles: a tap opens one on the TV.</string>
     <string name="widget_one_label">TV power key</string>
     <string name="widget_one_about">One red key.</string>
+    <string name="widget_power">Power</string>
+    <string name="widget_pause">Play / pause</string>
+    <string name="widget_voldown">Volume down</string>
+    <string name="widget_volup">Volume up</string>
+    <string name="widget_back">Back</string>
+    <string name="widget_home">Home</string>
+    <string name="widget_up">Up</string>
+    <string name="widget_down">Down</string>
+    <string name="widget_left">Left</string>
+    <string name="widget_right">Right</string>
+    <string name="widget_ok">OK</string>
+    <string name="widget_rew">Rewind</string>
+    <string name="widget_fwd">Fast forward</string>
 </resources>

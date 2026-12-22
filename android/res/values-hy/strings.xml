@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">Հեռուստացույցին</string>
+    <string name="tile_label">Դադար</string>
+    <string name="settings_label">Կարգավորումներ</string>
+    <string name="install_label">Տեղադրել հեռուստացույցում</string>
+    <string name="widget_label">Հեռուստացույցի հեռակառավարիչ</string>
+    <string name="widget_about">Ինչ է միացված հեռուստացույցում և որքան բարձր է ձայնը. սնուցում, ձայն և դադար։</string>
+    <string name="widget_strip_label">Հեռուստացույցի հեռակառավարիչ՝ մեկ տող</string>
+    <string name="widget_strip_about">Մեկ տող՝ սնուցում, ձայնի մակարդակն ու իր կոճակները, դադար։</string>
+    <string name="widget_power_label">Հեռուստացույցի սնուցում և դադար</string>
+    <string name="widget_power_about">Երկու կոճակ՝ սնուցում և դադար։</string>
+    <string name="widget_pad_label">Հեռուստացույցի հեռակառավարիչ՝ սլաքներով</string>
+    <string name="widget_pad_about">Սլաքները՝ խաչաձև, «Հետ», «Գլխավոր» և սնուցում, ձայնի մակարդակը։</string>
+    <string name="widget_volume">Ձայն</string>
+    <string name="widget_volume_label">Հեռուստացույցի ձայն</string>
+    <string name="widget_volume_about">Ավելի ցածր, ավելի բարձր և մակարդակը։</string>
+    <string name="widget_square_label">Հեռուստացույցի հեռակառավարիչ՝ քառակուսի</string>
+    <string name="widget_square_about">Սնուցում, դադար և ձայն։</string>
+    <string name="widget_media_label">Հեռուստացույցի նվագարկիչ</string>
+    <string name="widget_media_about">Ինչ է միացված հեռուստացույցում. հետ, դադար, առաջ։</string>
+    <string name="widget_apps_label">Հեռուստացույցի հավելվածներ</string>
+    <string name="widget_apps_about">Չորս հավելված FlingPort-ի սալիկներից՝ հպումը բացում է հեռուստացույցում։</string>
+    <string name="widget_one_label">Հեռուստացույցի սնուցման կոճակ</string>
+    <string name="widget_one_about">Մեկ կարմիր կոճակ։</string>
+    <string name="widget_power">Սնուցում</string>
+    <string name="widget_pause">Դադար / նվագարկել</string>
+    <string name="widget_voldown">Ավելի ցածր</string>
+    <string name="widget_volup">Ավելի բարձր</string>
+    <string name="widget_back">Հետ</string>
+    <string name="widget_home">Գլխավոր</string>
+    <string name="widget_up">Վերև</string>
+    <string name="widget_down">Ներքև</string>
+    <string name="widget_left">Ձախ</string>
+    <string name="widget_right">Աջ</string>
+    <string name="widget_ok">OK</string>
+    <string name="widget_rew">Հետ փաթաթել</string>
+    <string name="widget_fwd">Արագ առաջ</string>
+</resources>

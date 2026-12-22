@@ -278,9 +278,7 @@ class Mini(QWidget):
         F.set_tip_verbatim(self.site, host)
         self.site.setVisible(bool(host))
         self.can.setText("можно попробовать" if kind == "maybe" else "можно отправить")
-        # The bright status dot colour is too pale for small text on a light panel.
-        ready = T.green if T.dark else T.green.darker(205)
-        ink = T.fg_a(0.7) if kind == "maybe" else ready
+        ink = T.fg_a(0.7) if kind == "maybe" else T.green
         self.can.setStyleSheet(f"color:{F.Theme.css(ink)};background:transparent")
         self.can.setVisible(reason is None)
         self.why.setText(reason or "")
@@ -315,7 +313,7 @@ class Tools(QWidget):
         T = F.T
         h = QHBoxLayout(self); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(2)
         self.live = self._flat(" LIVE", panel.go_live)
-        self.live.setIcon(F.glyph("dot", 8, T.red)); self.live.setIconSize(QSize(9, 9))
+        self.live.setIcon(F.glyph("dot", 8, T.red_dot)); self.live.setIconSize(QSize(9, 9))
         self.live.setToolButtonStyle(Qt.ToolButtonStyle.ToolButtonTextBesideIcon)
         named(self.live, "Экран ТВ вживую, управление мышью", "LIVE")
         self.menu = self._flat(F.tr("Меню") + " ▾", lambda: panel.corner.open_menu(self.menu))

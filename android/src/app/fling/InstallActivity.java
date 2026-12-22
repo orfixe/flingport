@@ -163,7 +163,7 @@ public class InstallActivity extends Activity {
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
         LinearLayout root = ui.col();
-        root.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(24));
+        root.setPadding(ui.dim(R.dimen.page_pad), ui.dim(R.dimen.page_pad_top), ui.dim(R.dimen.page_pad), ui.dp(24));
         FrameLayout center = new FrameLayout(this);
         center.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
         scroll.addView(center);
@@ -188,7 +188,7 @@ public class InstallActivity extends Activity {
         titles.setPadding(ui.dp(10), 0, 0, 0);
         titles.addView(ui.text(L.t("Установка на ТВ"), 24, ui.fg, true));
         if (host != null) {
-            TextView sub = ui.text(host, 13, ui.fgA(0.5f), false);
+            TextView sub = ui.text(host, 13, ui.mute, false);
             sub.setPadding(0, ui.dp(4), 0, 0);
             titles.addView(sub);
         }
@@ -205,7 +205,7 @@ public class InstallActivity extends Activity {
         list = ui.col();
         root.addView(list, Ui.lp(-1, -2));
 
-        note = ui.text("", 14, ui.red, false);
+        note = ui.text("", 14, ui.redInk, false);
         note.setGravity(Gravity.CENTER);
         note.setVisibility(View.GONE);
         root.addView(note, ui.margins(Ui.lp(-1, -2), 8, 4, 8, 10));
@@ -226,7 +226,7 @@ public class InstallActivity extends Activity {
         c.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 16);
         c.setTextColor(ui.fg);
         c.setButtonTintList(ColorStateList.valueOf(ui.accent));
-        c.setMinHeight(ui.dp(46));
+        c.setMinHeight(ui.dp(48));
         c.setPadding(ui.dp(6), 0, ui.dp(8), 0);
         c.setBackground(pressable(0x00000000, 12));
         return c;
@@ -327,7 +327,7 @@ public class InstallActivity extends Activity {
             Item it = new Item(u, ++seq);
             items.add(it);
             list.addView(it.view, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 10));
-            it.show(L.t("Читаю файл…"), ui.fgA(0.55f));
+            it.show(L.t("Читаю файл…"), ui.mute);
             prep.execute(() -> {
                 try { read(it); it.state = Item.READY; }
                 catch (Exception e) {
@@ -337,8 +337,8 @@ public class InstallActivity extends Activity {
                 }
                 h.post(() -> {
                     it.showInfo();
-                    if (it.state == Item.FAILED) { it.show(it.error, ui.red); it.release(); }
-                    else it.show(auto ? L.t("В очереди") : it.summary(), ui.fgA(0.55f));
+                    if (it.state == Item.FAILED) { it.show(it.error, ui.redInk); it.release(); }
+                    else it.show(auto ? L.t("В очереди") : it.summary(), ui.mute);
                     if (auto && it.state == Item.READY) queue(it);
                     refresh();
                 });
@@ -488,7 +488,7 @@ public class InstallActivity extends Activity {
         auto = true;
         cancelled = false;
         note.setVisibility(View.GONE);
-        for (Item it : items) if (it.state == Item.READY) { it.show(L.t("В очереди"), ui.fgA(0.55f)); queue(it); }
+        for (Item it : items) if (it.state == Item.READY) { it.show(L.t("В очереди"), ui.mute); queue(it); }
         refresh();
     }
 
@@ -496,7 +496,7 @@ public class InstallActivity extends Activity {
         it.state = Item.QUEUED;
         final boolean d = downgrade.isChecked(), g = grant.isChecked();
         work.execute(() -> {
-            if (cancelled) { h.post(() -> { it.state = Item.READY; it.show(it.summary(), ui.fgA(0.55f)); refresh(); }); return; }
+            if (cancelled) { h.post(() -> { it.state = Item.READY; it.show(it.summary(), ui.mute); refresh(); }); return; }
             current = it;
             h.post(this::refresh);
             String result = null;
@@ -515,9 +515,9 @@ public class InstallActivity extends Activity {
             h.post(() -> {
                 it.state = fine ? Item.DONE : Item.FAILED;
                 it.bar.setVisibility(View.GONE);
-                if (fine) it.show(L.t("Установлено"), ui.green); else it.show(r, ui.red);
+                if (fine) it.show(L.t("Установлено"), ui.greenInk); else it.show(r, ui.redInk);
                 it.release();
-                if (cancelled) { auto = false; for (Item x : items) if (x.state == Item.QUEUED) { x.state = Item.READY; x.show(x.summary(), ui.fgA(0.55f)); } }
+                if (cancelled) { auto = false; for (Item x : items) if (x.state == Item.QUEUED) { x.state = Item.READY; x.show(x.summary(), ui.mute); } }
                 refresh();
             });
         });
@@ -548,7 +548,7 @@ public class InstallActivity extends Activity {
     private static final class PmFailure extends IOException { PmFailure(String m) { super(m); } }
 
     private void install(Item it, boolean downgrade, boolean grant) throws Exception {
-        h.post(() -> { it.show(L.t("Подключаюсь к ТВ…"), ui.fgA(0.55f)); it.bar.setVisibility(View.VISIBLE); it.bar.busy(); });
+        h.post(() -> { it.show(L.t("Подключаюсь к ТВ…"), ui.mute); it.bar.setVisibility(View.VISIBLE); it.bar.busy(); });
         AdbLink l = link();
         String flags = "-r -t" + (downgrade ? " -d" : "") + (grant ? " -g" : "");
         List<Part> apks = it.apks;
@@ -560,7 +560,7 @@ public class InstallActivity extends Activity {
         if (!it.bundle) {
             try (InputStream in = new FileInputStream(it.path)) { l.push(in, TMP, 0100644, m); }
             m.done();
-            h.post(() -> { it.bar.busy(); it.show(L.t("Устанавливаю…"), ui.fgA(0.55f)); });
+            h.post(() -> { it.bar.busy(); it.show(L.t("Устанавливаю…"), ui.mute); });
             String out = l.shell("pm install " + flags + " " + TMP + "; rm -f " + TMP, 5000);
             check(out);
         } else {
@@ -580,14 +580,14 @@ public class InstallActivity extends Activity {
                     if (!w.contains("Success")) check(w);
                 }
                 m.done();
-                h.post(() -> { it.bar.busy(); it.show(L.t("Устанавливаю…"), ui.fgA(0.55f)); });
+                h.post(() -> { it.bar.busy(); it.show(L.t("Устанавливаю…"), ui.mute); });
                 committed = true;
                 check(l.shell("pm install-commit " + sid, 5000));
             } finally {
                 if (!committed) try { l.shell("pm install-abandon " + sid, 5000); } catch (Exception ignored) {}
             }
             if (!it.obbs.isEmpty() && it.obbPkg != null) {
-                h.post(() -> it.show(L.t("Копирую OBB…"), ui.fgA(0.55f)));
+                h.post(() -> it.show(L.t("Копирую OBB…"), ui.mute));
                 try (ZipFile z = new ZipFile(it.path)) {
                     for (Part p : it.obbs) {
                         String rel = p.file;                                // "<pkg>/main.1.<pkg>.obb" or just the file
@@ -706,7 +706,7 @@ public class InstallActivity extends Activity {
             final int pr = (int) Math.min(1000, done * 1000 / total);
             h.post(() -> {
                 it.bar.done(pr);
-                it.show(s, ui.fgA(0.55f));
+                it.show(s, ui.mute);
             });
         }
 
@@ -767,7 +767,7 @@ public class InstallActivity extends Activity {
             title = ui.text("…", 16, ui.fg, true);
             title.setSingleLine(true);
             title.setEllipsize(TextUtils.TruncateAt.END);
-            sub = ui.text("", 13, ui.fgA(0.5f), false);
+            sub = ui.text("", 13, ui.mute, false);
             sub.setSingleLine(true);
             sub.setEllipsize(TextUtils.TruncateAt.MIDDLE);
             sub.setPadding(0, ui.dp(4), 0, 0);
@@ -778,7 +778,7 @@ public class InstallActivity extends Activity {
             bar = new Motion.Bar(InstallActivity.this, ui.accent, 1000);
             bar.setVisibility(View.GONE);
             view.addView(bar, ui.margins(Ui.lp(-1, ui.dp(6)), 0, 10, 0, 0));
-            status = ui.text("", 14, ui.fgA(0.55f), false);
+            status = ui.text("", 14, ui.mute, false);
             status.setPadding(0, ui.dp(8), 0, 0);
             view.addView(status);
         }

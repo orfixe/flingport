@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">Στην TV</string>
+    <string name="tile_label">Παύση</string>
+    <string name="settings_label">Ρυθμίσεις</string>
+    <string name="install_label">Εγκατάσταση στην TV</string>
+    <string name="widget_label">Τηλεχειριστήριο TV</string>
+    <string name="widget_about">Τι παίζει στην TV και πόσο δυνατά· τροφοδοσία, ένταση και παύση.</string>
+    <string name="widget_strip_label">Τηλεχειριστήριο TV: μία σειρά</string>
+    <string name="widget_strip_about">Μία σειρά: λειτουργία, η στάθμη έντασης με τα κουμπιά της, παύση.</string>
+    <string name="widget_power_label">Τροφοδοσία και παύση TV</string>
+    <string name="widget_power_about">Δύο κουμπιά: τροφοδοσία και παύση.</string>
+    <string name="widget_pad_label">Τηλεχειριστήριο TV με βέλη</string>
+    <string name="widget_pad_about">Τα βέλη σε σταυρό, πίσω, αρχική και τροφοδοσία· η στάθμη έντασης.</string>
+    <string name="widget_volume">Ένταση</string>
+    <string name="widget_volume_label">Ένταση TV</string>
+    <string name="widget_volume_about">Πιο σιγά, πιο δυνατά και η στάθμη.</string>
+    <string name="widget_square_label">Τηλεχειριστήριο TV: τετράγωνο</string>
+    <string name="widget_square_about">Τροφοδοσία, παύση και ένταση.</string>
+    <string name="widget_media_label">Αναπαραγωγή TV</string>
+    <string name="widget_media_about">Τι παίζει στην TV· πίσω, παύση, εμπρός.</string>
+    <string name="widget_apps_label">Εφαρμογές TV</string>
+    <string name="widget_apps_about">Τέσσερις εφαρμογές από τα πλακίδια του FlingPort: με ένα πάτημα ανοίγουν στην TV.</string>
+    <string name="widget_one_label">Κουμπί τροφοδοσίας TV</string>
+    <string name="widget_one_about">Ένα κόκκινο κουμπί.</string>
+    <string name="widget_power">Τροφοδοσία</string>
+    <string name="widget_voldown">Μείωση έντασης</string>
+    <string name="widget_volup">Αύξηση έντασης</string>
+    <string name="widget_back">Πίσω</string>
+    <string name="widget_home">Αρχική</string>
+    <string name="widget_up">Πάνω</string>
+    <string name="widget_down">Κάτω</string>
+    <string name="widget_left">Αριστερά</string>
+    <string name="widget_right">Δεξιά</string>
+    <string name="widget_rew">Γρήγορη επαναφορά</string>
+    <string name="widget_fwd">Γρήγορη προώθηση</string>
+    <string name="widget_pause">Αναπαραγωγή / παύση</string>
+</resources>

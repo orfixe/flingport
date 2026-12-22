@@ -71,7 +71,7 @@ publish each package is [packages.md](packages.md).
    shows them.
 
 4. **The macOS app carried no LICENSE / NOTICE.** BSL-1.0 does not require its notice in
-   machine-executable form, but the port's MIT licence and the bundled MIT/OFL widget files do.
+   machine-executable form, but the port's MIT licence and the bundled MIT/OFL mini app files do.
    **Fixed:** `macos/build.sh` copies LICENSE, NOTICE, CREDITS.md, THIRD-PARTY-NOTICES.md and
    `LICENSE-fling.txt` into `Contents/Resources/licenses/` (before signing, so the signature covers them).
 
@@ -118,7 +118,7 @@ publish each package is [packages.md](packages.md).
 | **Android platform-tools** | **Android SDK License** | **see problem 1** |
 | fling-guard (Rust: minisign-verify, sha2, windows-sys, …) | MIT / Apache-2.0 / MIT OR Apache-2.0 | yes (statically linked; all permissive) |
 | Inno Setup | Inno Setup License | yes, the setup stub may be distributed freely |
-| Widgets' page and modules (`mm\`) | MIT, BSD-2, OFL-1.1 (fonts), BSL-1.0 | yes, texts in `mm\licenses\` and each module's folder |
+| Mini apps' page and modules (`mm\`) | MIT, BSD-2, OFL-1.1 (fonts), BSL-1.0 | yes, texts in `mm\licenses\` and each module's folder |
 
 ### Linux `.run`
 
@@ -138,7 +138,7 @@ official bases. Minor: the image carries no copy of LICENSE / NOTICE (the build 
 ### macOS
 
 The original Fling sources (BSL-1.0, pinned commit) with the port's patched files (MIT), no Swift
-package dependencies, plus the extension, the TV helpers and the widgets' files. adb, scrcpy, catt
+package dependencies, plus the extension, the TV helpers and the mini apps' files. adb, scrcpy, catt
 and minisign are not bundled. BSL-1.0 and MIT allow any redistribution, including through a
 Homebrew tap. Ad-hoc signing is not a licence matter, but it decides which channels accept the app
 (packages.md).
@@ -146,7 +146,7 @@ Homebrew tap. Ad-hoc signing is not a licence matter, but it decides which chann
 ### Android
 
 AndroidX Core/AppCompat/Activity/WebKit and Material Components (Apache-2.0, no Google Play
-Services, no Firebase, no proprietary SDK), the widgets' JS/CSS/fonts (MIT, BSD-2, OFL-1.1),
+Services, no Firebase, no proprietary SDK), the mini apps' JS/CSS/fonts (MIT, BSD-2, OFL-1.1),
 scrcpy-server (Apache-2.0, unmodified), the TV helpers (MIT, built from this repository), public
 Cast root certificates (BSD-3), Flipper-IRDB codes (CC0). All free software: suitable for F-Droid's
 inclusion policy as far as licences go. The obstacles there are about building from source, not

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">إرسال إلى التلفاز</string>
+    <string name="tile_label">إيقاف مؤقت</string>
+    <string name="settings_label">الإعدادات</string>
+    <string name="install_label">تثبيت على التلفاز</string>
+    <string name="widget_label">جهاز تحكم التلفاز</string>
+    <string name="widget_about">ما يُشغَّل على التلفاز ومستوى الصوت؛ الطاقة والصوت والإيقاف المؤقت.</string>
+    <string name="widget_strip_label">جهاز تحكم التلفاز: صف واحد</string>
+    <string name="widget_strip_about">صف واحد: الطاقة، ومستوى الصوت وأزراره، والإيقاف المؤقت.</string>
+    <string name="widget_power_label">طاقة التلفاز والإيقاف المؤقت</string>
+    <string name="widget_power_about">زران: الطاقة والإيقاف المؤقت.</string>
+    <string name="widget_pad_label">جهاز تحكم التلفاز بالأسهم</string>
+    <string name="widget_pad_about">الأسهم على شكل صليب، ورجوع، والرئيسية، والطاقة؛ ومستوى الصوت.</string>
+    <string name="widget_volume">مستوى الصوت</string>
+    <string name="widget_volume_label">صوت التلفاز</string>
+    <string name="widget_volume_about">خفض الصوت ورفعه ومستواه.</string>
+    <string name="widget_square_label">جهاز تحكم التلفاز: مربع</string>
+    <string name="widget_square_about">الطاقة والإيقاف المؤقت ومستوى الصوت.</string>
+    <string name="widget_media_label">مشغّل التلفاز</string>
+    <string name="widget_media_about">ما يُشغَّل على التلفاز؛ رجوع وإيقاف مؤقت وتقديم.</string>
+    <string name="widget_apps_label">تطبيقات التلفاز</string>
+    <string name="widget_apps_about">أربعة تطبيقات من مربّعات FlingPort: ضغطة تفتح التطبيق على التلفاز.</string>
+    <string name="widget_one_label">زر طاقة التلفاز</string>
+    <string name="widget_one_about">زر أحمر واحد.</string>
+    <string name="widget_power">الطاقة</string>
+    <string name="widget_voldown">خفض الصوت</string>
+    <string name="widget_volup">رفع الصوت</string>
+    <string name="widget_back">رجوع</string>
+    <string name="widget_home">الرئيسية</string>
+    <string name="widget_up">أعلى</string>
+    <string name="widget_down">أسفل</string>
+    <string name="widget_left">يسار</string>
+    <string name="widget_right">يمين</string>
+    <string name="widget_rew">ترجيع</string>
+    <string name="widget_fwd">تقديم سريع</string>
+    <string name="widget_pause">تشغيل / إيقاف مؤقت</string>
+</resources>

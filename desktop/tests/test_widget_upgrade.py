@@ -223,8 +223,10 @@ class UiUpgrade(unittest.TestCase):
             self.titles(old, ru, en)
             self.titles(W.OWN_RENAMED[old][0], ru, en)
             self.assertEqual(U.NAMES[W.OWN_RENAMED[old][0]], (ru, en))
-        for other in ("MMM-FlingportOther", "mmm-flingportkeys", "MMM-FLINGPORTKEYS"):
-            self.titles(other, other, other)                 # not FlingPort's own: its name as it is
+        for other, human in (("MMM-FlingportOther", "FlingPort Other"),
+                             ("mmm-flingportkeys", "Flingportkeys"),
+                             ("MMM-FLINGPORTKEYS", "FLINGPORTKEYS")):
+            self.titles(other, human, human)                 # not in the catalog: a name made from the module's
 
     def cards(self, lib):
         cards = U.Cards(self.state, None, lib, NoEngine(lib))

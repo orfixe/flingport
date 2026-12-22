@@ -90,7 +90,7 @@ public class CleanupActivity extends Activity {
     private TextView button(String label, int textColor, int base, View.OnClickListener on) {
         TextView t = ui.new Fit(label, 14, textColor, true, 2);       // two buttons in a row: a long name on two lines, not "Оптимизац…"
         t.setGravity(Gravity.CENTER);
-        t.setMinHeight(ui.dp(46));
+        t.setMinHeight(ui.dp(48));
         t.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
         t.setBackground(press(base, 14));
         t.setOnClickListener(on);
@@ -105,7 +105,7 @@ public class CleanupActivity extends Activity {
     }
 
     private int riskColor(String risk) {
-        return risk.equals(TvCleanup.SAFE) ? ui.green : risk.equals(TvCleanup.CAUTION) ? ui.orange : ui.red;
+        return risk.equals(TvCleanup.SAFE) ? ui.greenInk : risk.equals(TvCleanup.CAUTION) ? ui.orangeInk : ui.redInk;
     }
 
     private void build() {
@@ -129,7 +129,7 @@ public class CleanupActivity extends Activity {
         FrameLayout outer = new FrameLayout(this);
         outer.setBackgroundColor(ui.page);
         LinearLayout root = ui.col();
-        root.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), 0);
+        root.setPadding(ui.dim(R.dimen.page_pad), ui.dim(R.dimen.page_pad_top), ui.dim(R.dimen.page_pad), 0);
         outer.addView(root, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER_HORIZONTAL));
         ui.column(root, 560);
         setContentView(outer);
@@ -158,7 +158,7 @@ public class CleanupActivity extends Activity {
         header.addView(refresh);
         root.addView(header);
 
-        status = ui.text("", 13, ui.fgA(0.6f), false);
+        status = ui.text("", 13, ui.mute, false);
         status.setPadding(ui.dp(4), 0, ui.dp(4), ui.dp(8));
         root.addView(status);
 
@@ -198,7 +198,7 @@ public class CleanupActivity extends Activity {
 
     private void load() {
         busy = true;
-        say(L.t("Смотрю, что установлено на ТВ…"), ui.fgA(0.6f));
+        say(L.t("Смотрю, что установлено на ТВ…"), ui.mute);
         syncButtons();
         io.execute(() -> {
             TvCleanup.Detection d;
@@ -221,7 +221,7 @@ public class CleanupActivity extends Activity {
         body.removeAllViews();
         if (d.error != null) {
             det = null;
-            say(L.t("ТВ не ответил: ") + d.error, ui.red);
+            say(L.t("ТВ не ответил: ") + d.error, ui.redInk);
             syncButtons();
             return;
         }
@@ -236,11 +236,11 @@ public class CleanupActivity extends Activity {
         top.addView(ui.text(tv + (os == null || os.isEmpty() ? "" : " · Android " + os), 16, ui.fg, true));
         StringBuilder vend = new StringBuilder();
         for (String v : d.vendors) vend.append(vend.length() > 0 ? ", " : "").append(TvCleanup.vendorTitle(v));
-        top.addView(ui.text(L.t("Профили: ") + vend, 13, ui.fgA(0.6f), false));
-        TextView warn = ui.text(L.t("FlingPort не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё»."), 13, ui.orange, false);
+        top.addView(ui.text(L.t("Профили: ") + vend, 13, ui.mute, false));
+        TextView warn = ui.text(L.t("FlingPort не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё»."), 13, ui.orangeInk, false);
         warn.setPadding(0, ui.dp(8), 0, 0);
         top.addView(warn);
-        TextView liability = ui.text(L.t("Все изменения вы вносите на свой риск. FlingPort и его авторы не несут ответственности за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций."), 13, ui.red, false);
+        TextView liability = ui.text(L.t("Все изменения вы вносите на свой риск. FlingPort и его авторы не несут ответственности за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций."), 13, ui.redInk, false);
         liability.setPadding(0, ui.dp(6), 0, 0);
         top.addView(liability);
         body.addView(top, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 10));
@@ -275,7 +275,7 @@ public class CleanupActivity extends Activity {
             String hint = risk.equals(TvCleanup.SAFE) ? L.t("Реклама, промо, телеметрия и демо-режимы: то, чем вы пользуетесь, продолжит работать.")
                     : risk.equals(TvCleanup.CAUTION) ? L.t("Какая функция пропадёт, сказано в описании.")
                     : L.t("Системные части, на которые опираются некоторые ТВ. Только если понимаете, что делаете.");
-            TextView hv = ui.text(hint, 13, expert ? color : ui.fgA(0.6f), false);
+            TextView hv = ui.text(hint, 13, expert ? color : ui.mute, false);
             hv.setPadding(0, ui.dp(2), ui.dp(4), ui.dp(6));
             card.addView(hv);
             for (TvCleanup.Offer o : group) rows.addView(row(o, mine.contains(o.pkg)));
@@ -298,7 +298,7 @@ public class CleanupActivity extends Activity {
         int wi = 0;
         for (String k : TvCleanup.ANIM_KEYS) now.append(now.length() > 0 ? ", " : "").append(words[wi++]).append(' ').append("null".equals(d.anim.get(k)) ? "1" : d.anim.get(k));
         at.addView(ui.text(L.t("Окна, переходы и анимации интерфейса в два раза короче. Сейчас: ") + now
-                + L.t(". Прежние значения FlingPort запомнит и вернёт кнопкой «Вернуть всё».") + (saved.isEmpty() ? "" : " " + L.t("изменено FlingPort")), 13, ui.fgA(0.6f), false));
+                + L.t(". Прежние значения FlingPort запомнит и вернёт кнопкой «Вернуть всё».") + (saved.isEmpty() ? "" : " " + L.t("изменено FlingPort")), 13, ui.mute, false));
 
         ar.addView(at, Ui.lpW(1));
         ar.setOnClickListener(v -> { if (animBox.isEnabled()) animBox.toggle(); });
@@ -307,12 +307,12 @@ public class CleanupActivity extends Activity {
 
         TextView note = ui.text(("amazon".equals(d.vendors.isEmpty() ? "" : d.vendors.get(d.vendors.size() - 1))
                 ? L.t("Это Fire OS (Amazon), а не Google TV. Часть служб Amazon защищена и не отключится, а обновление Fire OS может включить отключённое обратно.") + "\n" : "")
-                + L.t("После обновления прошивки ТВ может включить приложения обратно — отключите их снова."), 12, ui.fgA(0.5f), false);
+                + L.t("После обновления прошивки ТВ может включить приложения обратно — отключите их снова."), 12, ui.mute, false);
         note.setPadding(ui.dp(6), 0, ui.dp(6), ui.dp(8));
         body.addView(note);
 
         say(d.offers.isEmpty() ? L.t("На этом ТВ нет приложений из списков FlingPort — чистить нечего.")
-                : L.f("Найдено на ТВ: %d, из них включено: %d. Ничего не отмечено — выберите сами.", d.offers.size(), on), ui.fgA(0.6f));
+                : L.f("Найдено на ТВ: %d, из них включено: %d. Ничего не отмечено — выберите сами.", d.offers.size(), on), ui.mute);
         syncButtons();
     }
 
@@ -324,9 +324,9 @@ public class CleanupActivity extends Activity {
         c.setEnabled(!o.disabled);
         r.addView(c, ui.margins(Ui.lp(-2, -2), -8, -4, 0, 0));
         LinearLayout t = ui.col();
-        TextView name = ui.text(o.tweak.name, 15, o.disabled ? ui.fgA(0.55f) : ui.fg, true);
+        TextView name = ui.text(o.tweak.name, 15, o.disabled ? ui.mute : ui.fg, true);
         t.addView(name);
-        TextView pkg = ui.text(o.pkg, 12, ui.fgA(0.5f), false);
+        TextView pkg = ui.text(o.pkg, 12, ui.mute, false);
         pkg.setSingleLine(true);
         pkg.setEllipsize(TextUtils.TruncateAt.MIDDLE);
         t.addView(pkg);
@@ -334,7 +334,7 @@ public class CleanupActivity extends Activity {
         desc.setPadding(0, ui.dp(2), 0, 0);
         t.addView(desc);
         if (o.disabled) {
-            TextView st = ui.text(mine ? L.t("отключено FlingPort") : L.t("уже отключено"), 12, mine ? ui.accent : ui.fgA(0.55f), true);
+            TextView st = ui.text(mine ? L.t("отключено FlingPort") : L.t("уже отключено"), 12, mine ? ui.accentInk : ui.mute, true);
             st.setPadding(0, ui.dp(2), 0, 0);
             t.addView(st);
         }
@@ -366,7 +366,7 @@ public class CleanupActivity extends Activity {
         if (total > 12) lines.append("\n").append(L.f("…и ещё %d", total - 12));
         ui.askRisky(this, L.f("Отключить на «%s»: %d?", d.title(), total),
                 L.t("FlingPort не проверялся на этом ТВ, возможны сбои. Любое изменение отменяет кнопка «Вернуть всё».") + "\n" + lines,
-                ui.text(L.t("Все изменения вы вносите на свой риск. FlingPort и его авторы не несут ответственности за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций."), 13, ui.red, false),
+                ui.text(L.t("Все изменения вы вносите на свой риск. FlingPort и его авторы не несут ответственности за последствия любых ваших действий с телевизором, включая сбои в работе и потерю функций."), 13, ui.redInk, false),
                 new String[]{L.t("Да, отключить"), L.t("Отмена")}, new Runnable[]{() -> {
                     busy = true;
                     syncButtons();
@@ -379,7 +379,7 @@ public class CleanupActivity extends Activity {
                             int i = 0;
                             for (String p : pkgs) {
                                 final String msg = L.f("Отключаю %d из %d: %s…", ++i, pkgs.size(), p);
-                                h.post(() -> say(msg, ui.fgA(0.6f)));
+                                h.post(() -> say(msg, ui.mute));
                                 res.add(TvCleanup.disable(link, d, p));
                             }
                             if (anim) animOk = TvCleanup.animApply(link);
@@ -420,7 +420,7 @@ public class CleanupActivity extends Activity {
                             int i = 0;
                             for (String p : pkgs) {
                                 final String msg = L.f("Включаю %d из %d: %s…", ++i, pkgs.size(), p);
-                                h.post(() -> say(msg, ui.fgA(0.6f)));
+                                h.post(() -> say(msg, ui.mute));
                                 TvCleanup.Result r = TvCleanup.enable(link, p);
                                 if (r.ok) ok.add(p); else bad.append("\n✗ ").append(p).append(" — ").append(r.msg);
                             }
@@ -439,7 +439,7 @@ public class CleanupActivity extends Activity {
 
     /** The result stays in the status line; the list is read from the TV again. */
     private void done(String text, boolean ok) {
-        final int color = ok ? ui.fgA(0.75f) : ui.orange;
+        final int color = ok ? ui.fgA(0.75f) : ui.orangeInk;
         io.execute(() -> {
             TvCleanup.Detection d;
             try (AdbLink link = AdbLink.open(adb, host, port)) { d = TvCleanup.detect(link, host); }

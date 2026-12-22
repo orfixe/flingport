@@ -6,12 +6,13 @@ from __future__ import annotations
 import math
 
 from PyQt6.QtCore import QEvent, QPointF, QRect, QRectF, QSize, Qt, QTimer
-from PyQt6.QtGui import QColor, QGuiApplication, QPainter, QPen
+from PyQt6.QtGui import QColor, QFont, QFontMetrics, QGuiApplication, QPainter, QPen
 from PyQt6.QtWidgets import QApplication, QHBoxLayout, QLayout, QToolButton, QVBoxLayout, QWidget
 
 F = None          # the fling_app module (bind)
 
 MIN_W, MIN_H = 190, 250
+TILE_K = 1.5      # an app tile grows this much at most: its name stays the same size
 EDGE = 6          # the resize band along the window's edges
 HEAD_H = 30
 
@@ -181,12 +182,20 @@ class PinnedRemote(QWidget):
         for k in (1.0, 2.0):
             self._set_scale(k)
             for w in (self.pad, self.vol_keys):
+                _invalidate(w.layout())             # a row inside keeps the size it had at the last k
                 out.setdefault(w, []).append((w.sizeHint().width(), w.sizeHint().height()))
         lin = lambda v1, v2: (v2 - v1, 2 * v1 - v2)
         return {w: (lin(a[0], b[0]), lin(a[1], b[1])) for w, (a, b) in out.items()}
 
     def _per_row(self, w):
-        return max(2, min(6, (w - 2 * EDGE - 24) // 74))
+        """Tiles in a row: 74 px each at least, and fewer while a name would be cut (two at least)."""
+        room = w - 2 * EDGE - 24
+        n = max(2, min(6, room // 74))
+        fm = QFontMetrics(F.font(10.5, QFont.Weight.DemiBold))
+        need = max((fm.horizontalAdvance(c.name) + (32 if c.has_icon else 12) for c in self.grid.chips), default=0)
+        while n > 2 and (room - 4 * (n - 1)) / n < need:
+            n -= 1
+        return n
 
     def _rescale(self):
         w, h = self.width(), self.height()
@@ -197,21 +206,32 @@ class PinnedRemote(QWidget):
         aw = max(self._fit[x][0][0] for x in parts); bw = max(self._fit[x][0][1] for x in parts)
         ah = sum(self._fit[x][1][0] for x in parts); bh = sum(self._fit[x][1][1] for x in parts)
         vol = self.vol.sizeHint().height() if self.vol.isVisibleTo(self) else 0
-        free = h - HEAD_H - EDGE - 2 - vol - bh - rows * 4 - 10
+        fixed = HEAD_H + EDGE + 2 + vol + bh + rows * 4 + 10 + (self._lines() if rows else 0)
+        least = max(MIN_H, math.ceil(fixed + 0.6 * ah + rows * 20))    # the smallest keys still whole
+        if least != self.minimumHeight():
+            self.setMinimumSize(MIN_W, least)
+        free = h - fixed
         kh = free / max(1, ah + rows * 24)
+        if kh > TILE_K:                                     # the tiles stop growing: the keys take the rest
+            kh = (free - rows * 24 * TILE_K) / max(1, ah)
         kw = (w - 2 * EDGE - bw) / max(1, aw)
         k = round(max(0.6, min(2.4, kh, kw)), 2)
         if k != self._k:
             self._k = k
             self._set_scale(k)
-        self.grid.set_layout(per, max(20, round(24 * k)))
+        self.grid.set_layout(per, max(20, round(24 * min(k, TILE_K))))
+
+    def _lines(self) -> int:
+        """The height of the lines under the tiles (the helper's question, "drag a tile")."""
+        g = self.grid
+        return sum(x.sizeHint().height() + g.layout().spacing() for x in (g.bar, g.ask) if not x.isHidden())
 
     def default_size(self):
         (aw, bw), (ah, bh) = self._fit[self.pad]
         (_, _), (vh, vb) = self._fit[self.vol_keys]
         w = aw + bw + 2 * EDGE + 16
         rows = max(1, math.ceil((len(self.grid.chips) + 1) / self._per_row(w)))
-        return int(w), int(HEAD_H + EDGE + 2 + ah + bh + vh + vb + rows * 28 + 24)
+        return int(w), int(HEAD_H + EDGE + 2 + ah + bh + vh + vb + rows * 28 + 24 + self._lines())
 
     def resizeEvent(self, e):
         super().resizeEvent(e)
@@ -411,6 +431,16 @@ class PinnedRemote(QWidget):
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(T.fg_a(0.25))     # the resize grip
         for dx, dy in ((5, 9), (9, 9), (9, 5)):
             p.drawEllipse(QPointF(self.width() - dx - 1, self.height() - dy - 1), 1.1, 1.1)
+
+
+def _invalidate(layout) -> None:
+    """A layout's cached size, and that of the layouts inside it, forgotten: sizeHint() of a widget
+    that is not shown yet otherwise answers with what its inner rows measured before."""
+    for i in range(layout.count()):
+        inner = layout.itemAt(i).layout()
+        if inner is not None:
+            _invalidate(inner)
+    layout.invalidate()
 
 
 def window(state) -> PinnedRemote:

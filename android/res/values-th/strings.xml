@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">แคสต์ไปทีวี</string>
+    <string name="tile_label">หยุดชั่วคราว</string>
+    <string name="settings_label">การตั้งค่า</string>
+    <string name="install_label">ติดตั้งบนทีวี</string>
+    <string name="widget_label">รีโมตทีวี</string>
+    <string name="widget_about">สิ่งที่อยู่บนทีวีและระดับเสียง; เปิด/ปิด ระดับเสียง และหยุดชั่วคราว</string>
+    <string name="widget_strip_label">รีโมตทีวี: หนึ่งแถว</string>
+    <string name="widget_strip_about">หนึ่งแถว: เปิด/ปิด ระดับเสียงพร้อมปุ่มปรับ และหยุดชั่วคราว</string>
+    <string name="widget_power_label">เปิด/ปิดและหยุดทีวี</string>
+    <string name="widget_power_about">สองปุ่ม: เปิด/ปิด และหยุดชั่วคราว</string>
+    <string name="widget_pad_label">รีโมตทีวีพร้อมลูกศร</string>
+    <string name="widget_pad_about">ลูกศรแบบกากบาท ย้อนกลับ หน้าหลัก เปิด/ปิด และระดับเสียง</string>
+    <string name="widget_volume">ระดับเสียง</string>
+    <string name="widget_volume_label">ระดับเสียงทีวี</string>
+    <string name="widget_volume_about">เบาเสียง เพิ่มเสียง และระดับเสียง</string>
+    <string name="widget_square_label">รีโมตทีวี: สี่เหลี่ยม</string>
+    <string name="widget_square_about">เปิด/ปิด หยุดชั่วคราว และระดับเสียง</string>
+    <string name="widget_media_label">โปรแกรมเล่นทีวี</string>
+    <string name="widget_media_about">สิ่งที่อยู่บนทีวี; ย้อนกลับ หยุดชั่วคราว ไปข้างหน้า</string>
+    <string name="widget_apps_label">แอปทีวี</string>
+    <string name="widget_apps_about">แอปสี่รายการจากไทล์ของ FlingPort: แตะเพื่อเปิดบนทีวี</string>
+    <string name="widget_one_label">ปุ่มเปิด/ปิดทีวี</string>
+    <string name="widget_one_about">ปุ่มสีแดงปุ่มเดียว</string>
+    <string name="widget_power">เปิด/ปิด</string>
+    <string name="widget_voldown">ลดเสียง</string>
+    <string name="widget_volup">เพิ่มเสียง</string>
+    <string name="widget_back">กลับ</string>
+    <string name="widget_home">หน้าหลัก</string>
+    <string name="widget_up">ขึ้น</string>
+    <string name="widget_down">ลง</string>
+    <string name="widget_left">ซ้าย</string>
+    <string name="widget_right">ขวา</string>
+    <string name="widget_rew">กรอกลับ</string>
+    <string name="widget_fwd">กรอไปข้างหน้า</string>
+    <string name="widget_pause">เล่น / หยุดชั่วคราว</string>
+</resources>

@@ -75,7 +75,7 @@ final class Tour {
         bubble.setBackground(ui.round(ui.card, 18));
         bubble.setElevation(ui.dp(8));
         bubble.setPadding(ui.dp(18), ui.dp(14), ui.dp(12), ui.dp(8));
-        counter = ui.text("", 12, ui.fgA(0.45f), true);
+        counter = ui.text("", 12, ui.mute, true);
         title = ui.text("", 17, ui.fg, true);
         title.setPadding(0, ui.dp(2), 0, ui.dp(4));
         body = ui.text("", 15, ui.fgA(0.75f), false);
@@ -121,10 +121,13 @@ final class Tour {
     }
 
     private TextView button(String text, boolean primary) {
-        TextView b = ui.text(text, 15, primary ? ui.onAccent : ui.accent, true);
+        TextView b = ui.text(text, 15, primary ? ui.onAccent : ui.accentInk, true);
         b.setGravity(Gravity.CENTER);
         b.setPadding(ui.dp(16), ui.dp(9), ui.dp(16), ui.dp(9));
-        b.setBackground(primary ? ui.round(ui.accent, 20) : ui.rippleRound(0, 20));
+        b.setMinHeight(ui.dp(48));
+        b.setBackground(primary ? ui.rippleRound(ui.accent, 20) : ui.rippleRound(0, 20));
+        b.setClickable(true);
+        b.setFocusable(true);
         return b;
     }
 
@@ -175,8 +178,13 @@ final class Tour {
         next.setText(last ? L.t("Готово") : L.t("Далее"));
         skip.setVisibility(last ? View.GONE : View.VISIBLE);          // nothing left to skip
         if (last && fullGuide != null) {                     // the long guide is there, but never forced
-            TextView more = ui.text(L.t("Полная инструкция"), 14, ui.accent, false);
+            TextView more = ui.text(L.t("Полная инструкция"), 14, ui.accentInk, false);
             more.setPadding(0, ui.dp(8), 0, 0);
+            more.setMinHeight(ui.dp(48));
+            more.setGravity(Gravity.CENTER_VERTICAL);
+            more.setBackground(ui.rippleRound(0, 10));
+            more.setClickable(true);
+            more.setFocusable(true);
             more.setOnClickListener(v -> { close(); fullGuide.run(); });
             bubble.addView(more, 3);
         }

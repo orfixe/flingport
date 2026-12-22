@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<set xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- hidden until the ball passes (an offset alone would show it full-size first) -->
+    <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="0" android:duration="250" />
+    <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="0" android:duration="250" />
+    <objectAnimator android:propertyName="scaleX" android:valueFrom="0" android:valueTo="1"
+        android:startOffset="250" android:duration="380" android:interpolator="@android:interpolator/overshoot" />
+    <objectAnimator android:propertyName="scaleY" android:valueFrom="0" android:valueTo="1"
+        android:startOffset="250" android:duration="380" android:interpolator="@android:interpolator/overshoot" />
+</set>

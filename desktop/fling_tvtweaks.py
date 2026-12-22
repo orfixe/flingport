@@ -1155,10 +1155,10 @@ def _make_window_class():
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             if danger:
                 b.setStyleSheet(f"QPushButton{{border:none;border-radius:{F.BTN_R}px;padding:0 16px;"
-                                f"background:{F.Theme.css(T.red)};color:white}}"
-                                f"QPushButton:hover{{background:{F.Theme.css(_alpha(T.red, 0.85))}}}"
-                                f"QPushButton:pressed{{background:{F.Theme.css(_alpha(T.red, 0.7))}}}"
-                                f"QPushButton:disabled{{background:{F.Theme.css(_alpha(T.red, 0.3))}}}")
+                                f"background:{F.Theme.css(T.red_fill)};color:white}}"
+                                f"QPushButton:hover{{background:{F.Theme.css(_alpha(T.red_fill, 0.85))}}}"
+                                f"QPushButton:pressed{{background:{F.Theme.css(_alpha(T.red_fill, 0.7))}}}"
+                                f"QPushButton:disabled{{background:{F.Theme.css(_alpha(T.red_fill, 0.3))}}}")
             else:
                 b.setStyleSheet(F.secondary_css())
             b.clicked.connect(on)

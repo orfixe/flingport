@@ -1,0 +1,51 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="FlingSplashFling" parent="@style/FlingTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fling_splash</item>
+    </style>
+    <style name="FlingSplashFlingStill" parent="@style/FlingTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher</item>
+    </style>
+    <style name="FlingSplashYou" parent="@style/FlingTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fling_splash_you</item>
+    </style>
+    <style name="FlingSplashYouStill" parent="@style/FlingTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_you</item>
+    </style>
+    <style name="FlingSplashNight" parent="@style/FlingTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fling_splash_night</item>
+    </style>
+    <style name="FlingSplashNightStill" parent="@style/FlingTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_night</item>
+    </style>
+    <style name="FlingSplashPaper" parent="@style/FlingTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fling_splash_paper</item>
+    </style>
+    <style name="FlingSplashPaperStill" parent="@style/FlingTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_paper</item>
+    </style>
+    <style name="FlingSplashSea" parent="@style/FlingTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fling_splash_sea</item>
+    </style>
+    <style name="FlingSplashSeaStill" parent="@style/FlingTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_sea</item>
+    </style>
+    <style name="FlingSplashSunset" parent="@style/FlingTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fling_splash_sunset</item>
+    </style>
+    <style name="FlingSplashSunsetStill" parent="@style/FlingTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_sunset</item>
+    </style>
+    <style name="FlingSplashForest" parent="@style/FlingTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fling_splash_forest</item>
+    </style>
+    <style name="FlingSplashForestStill" parent="@style/FlingTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_forest</item>
+    </style>
+    <style name="FlingSplashGraphite" parent="@style/FlingTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_fling_splash_graphite</item>
+    </style>
+    <style name="FlingSplashGraphiteStill" parent="@style/FlingTheme">
+        <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_graphite</item>
+    </style>
+</resources>

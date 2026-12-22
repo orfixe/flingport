@@ -45,6 +45,12 @@ final class Ui {
     final Context ctx;
     final boolean dark, black;
     final int page, card, fg, accent, green, orange, red, hairline;
+    /** Secondary text: at least 4.5:1 on the page and the card in both themes. */
+    final int mute;
+    /** Green / orange / red as text: the fill colours stay for dots and keys. */
+    final int greenInk, orangeInk, redInk;
+    /** Accent as text: the brand fill stays; a light accent is darkened until 4.5:1 on the page. */
+    final int accentInk;
     /** Material 3 tonal buttons: the secondary container and its content colour — from the
      *  wallpaper with Monet, a tint of the accent otherwise (they were neutral grey). */
     final int tonal, onTonal;
@@ -179,7 +185,12 @@ final class Ui {
         green = dark ? 0xFF30D158 : 0xFF28C840;
         orange = dark ? 0xFFFF9F0A : 0xFFE08600;
         red = dark ? 0xFFFF453A : 0xFFFF3B30;
+        greenInk = dark ? green : 0xFF1B7A32;
+        orangeInk = dark ? orange : 0xFF8A5200;
+        redInk = dark ? red : 0xFFC62828;
         hairline = fgA(0.12f);
+        mute = fgA(0.64f);
+        accentInk = inkOn(accent, page);
         keyStyle = keyStyle(ctx);
         keyShape = keyShape(ctx);
         if (you) {
@@ -201,9 +212,36 @@ final class Ui {
     }
 
     int dp(float v) { return Math.round(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v, ctx.getResources().getDisplayMetrics())); }
+    int dim(int id) { return ctx.getResources().getDimensionPixelSize(id); }
+    float dimDp(int id) { return dim(id) / ctx.getResources().getDisplayMetrics().density; }
     static int alpha(int c, float a) { return (c & 0x00FFFFFF) | (Math.round(a * 255) << 24); }
     int fgA(float a) { return alpha(fg, a); }
     int accA(float a) { return alpha(accent, a); }
+
+    /** WCAG contrast of two opaque colours. */
+    static float contrast(int a, int b) {
+        float la = relLum(a), lb = relLum(b);
+        if (la < lb) { float t = la; la = lb; lb = t; }
+        return (la + 0.05f) / (lb + 0.05f);
+    }
+
+    private static float relLum(int c) {
+        return 0.2126f * lin((c >> 16) & 255) + 0.7152f * lin((c >> 8) & 255) + 0.0722f * lin(c & 255);
+    }
+
+    private static float lin(int v) {
+        float c = v / 255f;
+        return c <= 0.04045f ? c / 12.92f : (float) Math.pow((c + 0.055f) / 1.055f, 2.4);
+    }
+
+    /** `color` as text on `bg`: darkened on a light ground, lightened on a dark one, until 4.5:1. */
+    static int inkOn(int color, int bg) {
+        if (contrast(color, bg) >= 4.5f) return color | 0xFF000000;
+        int toward = Color.luminance(bg) > 0.5f ? 0xFF000000 : 0xFFFFFFFF;
+        int c = color | 0xFF000000;
+        for (int i = 0; i < 24 && contrast(c, bg) < 4.5f; i++) c = blend(c, toward, 0.12f);
+        return c;
+    }
 
     // ------------------------------------------------------------ backgrounds
 
@@ -241,7 +279,7 @@ final class Ui {
     }
 
     TextView label(String s) {
-        TextView t = text(s, 11, fgA(0.5f), true);
+        TextView t = text(s, 11, mute, true);
         t.setLetterSpacing(0.08f);
         t.setAllCaps(true);
         return t;
@@ -381,9 +419,10 @@ final class Ui {
         e.setSingleLine(true);
         e.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15);
         e.setTextColor(fg);
-        e.setHintTextColor(fgA(0.35f));
+        e.setHintTextColor(fgA(0.5f));           // a hint stays fainter than what was typed
         if (mono) e.setTypeface(Typeface.MONOSPACE);
         GradientDrawable bg = round(surfVar, 12);
+        bg.setCornerRadius(dim(R.dimen.field_radius));
         e.setBackground(bg);
         e.setPadding(dp(12), dp(10), dp(12), dp(10));
         e.setInputType(InputType.TYPE_CLASS_TEXT);
@@ -408,9 +447,10 @@ final class Ui {
     LinearLayout card() {
         LinearLayout c = col();
         GradientDrawable bg = round(card, 18);
+        bg.setCornerRadius(dim(R.dimen.card_radius));
         if (black) bg.setStroke(Math.max(1, dp(1)), fgA(0.16f));
         c.setBackground(bg);
-        c.setPadding(dp(6), dp(8), dp(6), dp(8));
+        c.setPadding(dim(R.dimen.card_pad_h), dim(R.dimen.card_pad_v), dim(R.dimen.card_pad_h), dim(R.dimen.card_pad_v));
         c.setElevation(dark ? 0 : dp(1));
         return c;
     }
@@ -452,8 +492,8 @@ final class Ui {
             setOrientation(HORIZONTAL);
             setGravity(Gravity.CENTER_VERTICAL);
             setPadding(dp(12), dp(6), dp(12), dp(6));
-            setMinimumHeight(dp(48));
-            setBackground(rippleRound(0x00000000, 12));
+            setMinimumHeight(dim(R.dimen.tap));
+            setBackground(rippleRound(0x00000000, dimDp(R.dimen.row_radius)));
             ic = new ImageView(ctx);
             LinearLayout.LayoutParams ip = lp(dp(20), dp(20));
             ip.rightMargin = dp(12);
@@ -462,7 +502,7 @@ final class Ui {
             title = text(t, 16, fg, false);
             title.setMaxLines(2);                            // a long name at a large font: a second line, not "…"
             title.setEllipsize(TextUtils.TruncateAt.END);
-            trailing = text(trail == null ? "" : trail, 14, fgA(0.35f), false);
+            trailing = text(trail == null ? "" : trail, 14, mute, false);
             trailing.setPadding(dp(8), 0, 0, 0);
             trailing.setSingleLine(true);                    // a long value ("Home Assistant") ends with "…": the name keeps its room
             trailing.setEllipsize(TextUtils.TruncateAt.END);
@@ -494,7 +534,7 @@ final class Ui {
 
         private void refreshColors() {
             boolean en = isEnabled();
-            int c = !en ? fgA(0.3f) : accented ? accent : fg;
+            int c = !en ? fgA(0.3f) : accented ? accentInk : fg;
             title.setTextColor(c);
             title.setTypeface(Typeface.create(accented ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
             int ico = !en ? fgA(0.3f) : iconColor != null ? iconColor : accented ? accent : onSurfVar;
@@ -535,10 +575,12 @@ final class Ui {
             f.addView(t, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
         }
         f.setClickable(true);
+        f.setFocusable(true);
+        if (label != null) f.setContentDescription(label);
         f.setOnClickListener(on);
         f.setHapticFeedbackEnabled(haptics);
         if (sizeDp < 48) f.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
-            @Override public void onViewAttachedToWindow(View v) { Reach.on(v, dp(48)); }
+            @Override public void onViewAttachedToWindow(View v) { Reach.on(v, dim(R.dimen.tap)); }
             @Override public void onViewDetachedFromWindow(View v) {}
         });
         return f;
@@ -796,7 +838,7 @@ final class Ui {
     }
 
     /** Touches up to 48 dp around `key` are its own, as far as `box` (any view around it) goes. */
-    void reach(ViewGroup box, View key) { Reach.in(box, key, dp(48)); }
+    void reach(ViewGroup box, View key) { Reach.in(box, key, dim(R.dimen.tap)); }
 
     /** Equal chips in one row; when a word of one would be cut even at the smallest size (three
      *  long names on a narrow screen), the chips go one under another, each the full width. */
@@ -836,12 +878,16 @@ final class Ui {
         t.setPadding(dp(4), dp(9), dp(4), dp(9));
         t.setOnClickListener(on);
         setChipActive(t, false);
+        t.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {   // looks as it did; touches reach 48 dp
+            @Override public void onViewAttachedToWindow(View v) { Reach.on(v, dim(R.dimen.tap)); }
+            @Override public void onViewDetachedFromWindow(View v) {}
+        });
         return t;
     }
 
     void setChipActive(TextView t, boolean a) {
-        t.setBackground(rippleRound(a ? accA(0.3f) : tonal, 10));
-        t.setTextColor(a ? accent : onTonal);
+        t.setBackground(rippleRound(a ? accA(0.3f) : tonal, dimDp(R.dimen.chip_radius)));
+        t.setTextColor(a ? accentInk : onTonal);
         t.setTypeface(Typeface.create(a ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));
     }
 
@@ -849,13 +895,14 @@ final class Ui {
         LinearLayout r = row();
         r.setGravity(Gravity.CENTER);
         r.setPadding(dp(6), dp(10), dp(6), dp(10));
-        r.setBackground(rippleRound(tonal, 10));
+        r.setBackground(rippleRound(tonal, dimDp(R.dimen.chip_radius)));
         ImageView i = icon(glyph, onTonal, 16);
         r.addView(i);
         TextView t = text(label, 13, onTonal, false);
         t.setPadding(dp(6), 0, 0, 0);
         r.addView(t);
         r.setOnClickListener(on);
+        r.setFocusable(true);
         return r;
     }
 
@@ -879,7 +926,7 @@ final class Ui {
             setOnClickListener(v -> toggle());
             describe();
             addOnAttachStateChangeListener(new OnAttachStateChangeListener() {
-                @Override public void onViewAttachedToWindow(View v) { Reach.on(v, dp(48)); }
+                @Override public void onViewAttachedToWindow(View v) { Reach.on(v, dim(R.dimen.tap)); }
                 @Override public void onViewDetachedFromWindow(View v) {}
             });
         }
@@ -1030,6 +1077,7 @@ final class Ui {
         boolean own = extra instanceof android.widget.ScrollView;        // a long list scrolls by itself, under the title
         Sheet box = new Sheet(words, own ? extra : null, keys);
         GradientDrawable bg = round(card, 28);
+        bg.setCornerRadius(dim(R.dimen.dialog_radius));
         if (card == page) bg.setStroke(Math.max(1, dp(1)), fgA(0.16f));   // AMOLED: black on black needs an edge
         box.setBackground(bg);
         box.setPadding(dp(24), dp(24), dp(24), dp(16));
@@ -1043,11 +1091,11 @@ final class Ui {
         for (int i = 0; i < labels.length; i++) {
             final Runnable act = actions[i];
             boolean main = i == 0, warn = main && risky;
-            TextView b = text(labels[i], 15, warn ? red : main ? accent : fg, main);
+            TextView b = text(labels[i], 15, warn ? redInk : main ? accentInk : fg, main);
             b.setGravity(Gravity.CENTER);
-            b.setMinHeight(dp(48));
+            b.setMinHeight(dim(R.dimen.tap));
             b.setPadding(dp(16), dp(12), dp(16), dp(12));
-            b.setBackground(rippleRound(main && !warn ? accA(dark ? 0.22f : 0.14f) : tonal, 14));
+            b.setBackground(rippleRound(main && !warn ? accA(dark ? 0.22f : 0.14f) : tonal, dimDp(R.dimen.btn_radius)));
             b.setOnClickListener(v -> { d.dismiss(); if (act != null) act.run(); });
             keys.addView(b, margins(lp(-1, -2), 0, main ? 20 : 8, 0, 0));
         }
@@ -1842,12 +1890,12 @@ final class Ui {
         }
 
         @Override protected void onDraw(Canvas c) {
-            p.setColor(fgA(0.35f));
-            p.setTextSize(dp(13));
+            p.setColor(mute);
+            p.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 13, ctx.getResources().getDisplayMetrics()));
             p.setTextAlign(Paint.Align.CENTER);
             c.drawText(L.t("Свайп — стрелки · касание — OK"), getWidth() / 2f, getHeight() / 2f, p);
-            p.setTextSize(dp(11));
-            p.setColor(fgA(0.25f));
+            p.setTextSize(TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, 11, ctx.getResources().getDisplayMetrics()));
+            p.setColor(fgA(0.5f));
             c.drawText(L.t("долгое нажатие — назад"), getWidth() / 2f, getHeight() / 2f + dp(18), p);
             if (rippleX >= 0) {
                 p.setColor(accA(Math.max(0, 0.35f - rippleR / dp(160))));
@@ -1874,6 +1922,8 @@ final class Ui {
         r.addView(icon(glyph, onSurfVar, 20), lp(dp(22), dp(22)));
         TextView t = text(title, 16, fg, false);
         t.setPadding(dp(14), 0, dp(10), 0);
+        t.setMaxLines(2);
+        t.setEllipsize(TextUtils.TruncateAt.END);
         r.addView(t, lpW(1));
         // a narrow phone or large text (the Settings column: screen − 28 dp page − 12 card − 24 row − 22 icon):
         // the control goes under the name at full width instead of squeezing the name letter by letter
@@ -1954,7 +2004,7 @@ final class Ui {
 
     LinearLayout segmented(String[] items, int selected, java.util.function.IntConsumer on) {
         Segments box = new Segments();
-        box.setBackground(round(surfVar, 12));
+        box.setBackground(round(surfVar, dimDp(R.dimen.row_radius)));
         box.setPadding(dp(2), dp(2), dp(2), dp(2));
         TextView[] tv = new TextView[items.length];
         for (int i = 0; i < items.length; i++) {
@@ -1968,15 +2018,17 @@ final class Ui {
                 for (int j = 0; j < tv.length; j++) styleSeg(tv[j], j == idx);
                 on.accept(idx);
             });
+            t.setFocusable(true);
+            t.setClickable(true);
             box.addView(t, lpW(1));
         }
         for (int j = 0; j < tv.length; j++) styleSeg(tv[j], j == selected);
-        Reach.row(box, dp(48));
+        Reach.row(box, dim(R.dimen.tap));
         return box;
     }
 
     private void styleSeg(TextView t, boolean on) {
-        t.setBackground(on ? round(primC, 10) : null);   // M3: the chosen segment in the primary container
+        t.setBackground(on ? rippleRound(primC, dimDp(R.dimen.chip_radius)) : rippleRound(0, dimDp(R.dimen.chip_radius)));   // M3: the chosen segment in the primary container
         t.setTextColor(on ? onPrimC : onSurfVar);
         t.setElevation(0);
         t.setTypeface(Typeface.create(on ? "sans-serif-medium" : "sans-serif", Typeface.NORMAL));

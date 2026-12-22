@@ -182,7 +182,7 @@ def store_look(conf: dict, lk: dict) -> None:
 
 PHRASES = [(ru, en) for ru, en in (*BLOCKS.values(), *FIXED.values(), *PRESET_NAMES.values(),
                                     *STYLES.values(), *SHAPES.values())] + [
-    ("Кнопки", "Keys"), ("Форма", "Shape"),
+    ("Кнопки", "Buttons"), ("Форма", "Shape"),
     ("Вид панели", "Panel layout"), ("Шаблон", "Preset"), ("Блоки", "Blocks"),
     ("Плиток в ряд", "Tiles per row"), ("Размер кнопок", "Key size"), ("Авто", "Auto"),
     ("Пульт", "Remote"), ("Вкладки", "Tabs"),

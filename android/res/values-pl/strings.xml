@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">Na telewizor</string>
+    <string name="tile_label">Pauza</string>
+    <string name="settings_label">Ustawienia</string>
+    <string name="install_label">Zainstaluj na TV</string>
+    <string name="widget_label">Pilot TV</string>
+    <string name="widget_about">Co jest na telewizorze i jak głośno; zasilanie, głośność i pauza.</string>
+    <string name="widget_strip_label">Pilot TV: jeden rząd</string>
+    <string name="widget_strip_about">Jeden rząd: zasilanie, poziom głośności z przyciskami i pauza.</string>
+    <string name="widget_power_label">Zasilanie i pauza TV</string>
+    <string name="widget_power_about">Dwa przyciski: zasilanie i pauza.</string>
+    <string name="widget_pad_label">Pilot TV ze strzałkami</string>
+    <string name="widget_pad_about">Strzałki w krzyż, wstecz, start i zasilanie; poziom głośności.</string>
+    <string name="widget_volume">Głośność</string>
+    <string name="widget_volume_label">Głośność TV</string>
+    <string name="widget_volume_about">Ciszej, głośniej i poziom.</string>
+    <string name="widget_square_label">Pilot TV: kwadrat</string>
+    <string name="widget_square_about">Zasilanie, pauza i głośność.</string>
+    <string name="widget_media_label">Odtwarzacz TV</string>
+    <string name="widget_media_about">Co jest na telewizorze; wstecz, pauza, naprzód.</string>
+    <string name="widget_apps_label">Aplikacje TV</string>
+    <string name="widget_apps_about">Cztery aplikacje z kafelków FlingPort: dotknięcie otwiera je na telewizorze.</string>
+    <string name="widget_one_label">Zasilanie TV</string>
+    <string name="widget_one_about">Jeden czerwony przycisk.</string>
+    <string name="widget_power">Zasilanie</string>
+    <string name="widget_voldown">Ciszej</string>
+    <string name="widget_volup">Głośniej</string>
+    <string name="widget_back">Wstecz</string>
+    <string name="widget_home">Start</string>
+    <string name="widget_up">Góra</string>
+    <string name="widget_down">Dół</string>
+    <string name="widget_left">Lewo</string>
+    <string name="widget_right">Prawo</string>
+    <string name="widget_rew">Przewijanie do tyłu</string>
+    <string name="widget_fwd">Przewijanie do przodu</string>
+    <string name="widget_pause">Odtwarzanie / pauza</string>
+</resources>

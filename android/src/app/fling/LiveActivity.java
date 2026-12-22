@@ -96,6 +96,7 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
     private Motion.Spinner spinner;
     private TextView statusText, retry, chip, badge, hint;
     private ImageView handle, mouseKey;
+    private View closeKey;
     private EditText kb;
     /** Mouse mode: the video is a touchpad for a HID mouse plugged into the TV (MouseGestures). */
     private boolean mouseOn;
@@ -782,14 +783,14 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
             p.edit().putFloat("live_mouse_speed", mouse.speed).apply();
             say.run();
         };
-        col.addView(sp, new LinearLayout.LayoutParams(-1, ui.dp(40)));
+        col.addView(sp, new LinearLayout.LayoutParams(-1, ui.dp(48)));
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout names = new LinearLayout(this);
         names.setOrientation(LinearLayout.VERTICAL);
         names.addView(ui.text(L.t("Ускорение"), 14, ui.fg, false));
-        names.addView(ui.text(L.t("Быстрый жест уводит курсор дальше, медленный — точно."), 12, ui.fgA(0.55f), false));
+        names.addView(ui.text(L.t("Быстрый жест уводит курсор дальше, медленный — точно."), 12, ui.mute, false));
         row.addView(names, new LinearLayout.LayoutParams(0, -2, 1f));
         final Ui.M3Switch acc = ui.new M3Switch(mouse.accel);
         acc.setContentDescription(L.t("Ускорение"));
@@ -1033,16 +1034,16 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         root.addView(chipRow, lpChip);
 
         // close: always in the top corner, away from the other keys
-        View close = button(null, R.drawable.ic_n_close, L.t("Закрыть"), v -> finish());
-        close.setBackground(circle(ui.tonal));
-        FrameLayout.LayoutParams lpX = new FrameLayout.LayoutParams(ui.dp(44), ui.dp(44), Gravity.TOP | Gravity.START);
+        closeKey = button(null, R.drawable.ic_n_close, L.t("Закрыть"), v -> finish());
+        closeKey.setBackground(Motion.ripple(this, ui.accA(0.55f), circle(ui.tonal), circle(WHITE)));
+        FrameLayout.LayoutParams lpX = new FrameLayout.LayoutParams(ui.dp(48), ui.dp(48), Gravity.TOP | Gravity.START);
         lpX.leftMargin = ui.dp(14);
         lpX.topMargin = ui.dp(12);
-        root.addView(close, lpX);
+        root.addView(closeKey, lpX);
 
         // the handle that opens the mini remote
         handle = button(null, R.drawable.ic_live_remote, L.t("Пульт"), v -> toggleOverlay());
-        handle.setBackground(circle(ui.tonal));
+        handle.setBackground(Motion.ripple(this, ui.accA(0.55f), circle(ui.tonal), circle(WHITE)));
         handle.setVisibility(View.GONE);
         FrameLayout.LayoutParams lpH = new FrameLayout.LayoutParams(ui.dp(48), ui.dp(48), Gravity.BOTTOM | Gravity.END);
         lpH.rightMargin = ui.dp(14);
@@ -1075,8 +1076,11 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         line.addView(statusText, lpt);
         status.addView(line);
         retry = ui.text(L.t("Повторить"), 15, WHITE, true);
+        retry.setContentDescription(L.t("Повторить"));
         retry.setGravity(Gravity.CENTER);
-        retry.setMinHeight(ui.dp(44));
+        retry.setMinHeight(ui.dp(48));
+        retry.setClickable(true);
+        retry.setFocusable(true);
         retry.setPadding(ui.dp(22), 0, ui.dp(22), 0);
         retry.setBackground(Motion.ripple(this, 0x55FFFFFF, rounded(ui.accent, 22), rounded(WHITE, 22)));
         retry.setVisibility(View.GONE);
@@ -1090,6 +1094,28 @@ public final class LiveActivity extends Activity implements SurfaceHolder.Callba
         status.addView(retry, lpr);
         status.setClickable(true);   // touches on the card are not video gestures
         root.addView(status, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        root.setOnApplyWindowInsetsListener((v, ins) -> {
+            int l, t, r, b;
+            if (Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets i = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout());
+                l = i.left; t = i.top; r = i.right; b = i.bottom;
+            } else {
+                l = ins.getSystemWindowInsetLeft(); t = ins.getSystemWindowInsetTop();
+                r = ins.getSystemWindowInsetRight(); b = ins.getSystemWindowInsetBottom();
+            }
+            FrameLayout.LayoutParams x = (FrameLayout.LayoutParams) closeKey.getLayoutParams();
+            x.leftMargin = ui.dp(14) + l; x.topMargin = ui.dp(12) + t;
+            closeKey.setLayoutParams(x);
+            FrameLayout.LayoutParams hlp = (FrameLayout.LayoutParams) handle.getLayoutParams();
+            hlp.rightMargin = ui.dp(14) + r; hlp.bottomMargin = ui.dp(14) + b;
+            handle.setLayoutParams(hlp);
+            FrameLayout.LayoutParams clp = (FrameLayout.LayoutParams) chipRow.getLayoutParams();
+            clp.topMargin = ui.dp(12) + t; clp.rightMargin = ui.dp(12) + r;
+            chipRow.setLayoutParams(clp);
+            below.setPadding(l, 0, r, b);
+            overlay.setPadding(l, t, r, b);
+            return ins;
+        });
         return root;
     }
 

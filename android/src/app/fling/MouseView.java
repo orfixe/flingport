@@ -134,7 +134,7 @@ final class MouseView extends LinearLayout {
             bg.addState(new int[]{}, ui.round(ui.fgA(ui.dark ? 0.08f : 0.045f), 18));
             setBackground(bg);
             setContentDescription(L.t("Мышь"));
-            label = ui.text("", 13, ui.fgA(0.4f), false);
+            label = ui.text("", 13, ui.mute, false);
             label.setGravity(Gravity.CENTER);
             label.setLineSpacing(ui.dp(4), 1f);
             int m = ui.dp(16);

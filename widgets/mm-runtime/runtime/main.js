@@ -14,12 +14,12 @@ const TEXT = {
 	en: {
 		missing: (n) => `${n}: the module's file did not load, or it asks for a newer MagicMirror². Tap to try again`,
 		crash: (n, e) => `${n} stopped: ${e}. Tap to start it again`,
-		bridge: "The widget could not reach FlingPort. Tap to try again"
+		bridge: "The mini app could not reach FlingPort. Tap to try again"
 	},
 	ru: {
 		missing: (n) => `${n}: файл модуля не загрузился, или модулю нужен более новый MagicMirror². Нажмите, чтобы повторить`,
 		crash: (n, e) => `${n}: ошибка «${e}». Нажмите, чтобы запустить снова`,
-		bridge: "Виджет не связался с FlingPort. Нажмите, чтобы повторить"
+		bridge: "Мини-приложение не связалось с FlingPort. Нажмите, чтобы повторить"
 	}
 };
 let lang = /^ru/i.test(navigator.language || "") ? "ru" : "en";

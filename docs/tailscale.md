@@ -96,7 +96,7 @@ Tailscale address in the *Add by IP* field: `100.x.y.z` or a MagicDNS name (`liv
 ADB (5555) answer; any one is enough. *Settings → Remote access* shows the same list, what
 works remotely and an example ACL.
 
-**Phone.** Install the official Tailscale app, turn it on, and add the TV in Fling by its
+**Phone.** Install the official Tailscale app, turn it on, and add the TV in FlingPort by its
 Tailscale address (shown in the Tailscale app), just as you would add a TV by IP.
 
 **Mac.** In the panel footer open the list of devices (*Switch* / *Devices*), press **+** → **TVs on Tailscale…** (also in

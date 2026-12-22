@@ -101,10 +101,7 @@ final class Dictation {
     }
 
     private String language() {
-        String pref = L.lang(ctx);
-        if ("ru".equals(pref)) return "ru-RU";
-        if ("en".equals(pref)) return "en-US";
-        return Locale.getDefault().toLanguageTag();
+        return LangPacks.speechTag(L.lang(ctx), Locale.getDefault().toLanguageTag());
     }
 
     private static String first(Bundle b) {

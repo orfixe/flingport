@@ -95,13 +95,13 @@ def origin(name: str) -> str:
     return "https://w" + hashlib.sha256(name.lower().encode()).hexdigest()[:24] + ".invalid"
 
 
-_TOO_BIG = "Виджет слишком большой: архив до 5 МБ, распакованный до 20 МБ и 200 файлов."
+_TOO_BIG = "Мини-приложение слишком большое: архив до 5 МБ, распакованный до 20 МБ и 200 файлов."
 _BAD_ZIP = "Это не zip-архив, или он повреждён."
 
 
 def _parts(name: str) -> list[str]:
     """A path in a package → its parts; an error for anything that could leave the folder."""
-    bad = WidgetError("В архиве опасные пути, виджет не установлен.")
+    bad = WidgetError("В архиве опасные пути, мини-приложение не установлено.")
     n = name.replace("\\", "/")
     if n.startswith("/"):
         raise bad
@@ -117,7 +117,7 @@ def _parts(name: str) -> list[str]:
 def read_package(path: str) -> dict[str, bytes]:
     """{"a/b.js": bytes} of a zip or a folder, within the limits."""
     if path.startswith(("\\\\", "//")):
-        raise WidgetError("Виджет из сетевой папки не устанавливается: скопируйте его на этот компьютер.")
+        raise WidgetError("Мини-приложение из сетевой папки не устанавливается: скопируйте его на этот компьютер.")
     try:
         return _read_folder(path) if os.path.isdir(path) else _read_zip(path)
     except OSError as e:
@@ -127,7 +127,7 @@ def read_package(path: str) -> dict[str, bytes]:
 def _put(files: dict, seen: set, parts: list[str], data: bytes) -> None:
     name = "/".join(parts)
     if name.lower() in seen:
-        raise WidgetError("В архиве два файла с одним именем, виджет не установлен.")
+        raise WidgetError("В архиве два файла с одним именем, мини-приложение не установлено.")
     seen.add(name.lower())
     files[name] = data
 
@@ -146,7 +146,7 @@ def _read_zip(path: str) -> dict[str, bytes]:
             for i in infos:
                 parts = _parts(i.filename)
                 if stat.S_IFMT(i.external_attr >> 16) not in (0, stat.S_IFREG, stat.S_IFDIR):
-                    raise WidgetError("В архиве есть ссылки на другие файлы, виджет не установлен.")
+                    raise WidgetError("В архиве есть ссылки на другие файлы, мини-приложение не установлено.")
                 if i.is_dir() or not parts:
                     continue
                 with z.open(i) as f:                     # counted as it unpacks: the header may lie
@@ -174,7 +174,7 @@ def _read_folder(path: str) -> dict[str, bytes]:
                 if e.name in (".git", "node_modules"):   # a checkout: not part of the module
                     continue
                 if e.is_symlink() or (hasattr(e, "is_junction") and e.is_junction()):
-                    raise WidgetError("В папке есть ссылки на другие файлы, виджет не установлен.")
+                    raise WidgetError("В папке есть ссылки на другие файлы, мини-приложение не установлено.")
                 here = parts + _parts(e.name)
                 if e.is_dir():
                     if len(here) > 12:
@@ -422,7 +422,7 @@ def parse_config(text: str) -> dict:
     def no(_):
         raise ValueError
     if len(text.encode("utf-8", "replace")) > MAX_CONFIG:
-        raise WidgetError("Настройки виджета больше 64 КБ.")
+        raise WidgetError("Настройки мини-приложения больше 64 КБ.")
     try:
         c = json.loads(text.strip() or "{}", parse_constant=no)
     except json.JSONDecodeError as e:
@@ -430,7 +430,7 @@ def parse_config(text: str) -> dict:
     except (ValueError, RecursionError) as e:
         raise WidgetError("Ошибка в JSON.") from e
     if not isinstance(c, dict):
-        raise WidgetError("Настройки виджета должны быть объектом: { … }.")
+        raise WidgetError("Настройки мини-приложения должны быть объектом: { … }.")
     return c
 
 
@@ -605,7 +605,7 @@ class Library:
             if os.path.isdir(aside) and not os.path.isdir(final):
                 os.replace(aside, final)
             shutil.rmtree(new, ignore_errors=True)
-            raise WidgetError("Не удалось записать файлы виджета: " + (e.strerror or str(e))) from e
+            raise WidgetError("Не удалось записать файлы мини-приложения: " + (e.strerror or str(e))) from e
         shutil.rmtree(aside, ignore_errors=True)
 
     def update(self, name: str, **kw) -> None:

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">Odeslat do TV</string>
+    <string name="tile_label">Pauza</string>
+    <string name="settings_label">Nastavení</string>
+    <string name="install_label">Nainstalovat do TV</string>
+    <string name="widget_label">Ovladač TV</string>
+    <string name="widget_about">Co je na TV a jak nahlas; napájení, hlasitost a pauza.</string>
+    <string name="widget_strip_label">Ovladač TV: jeden řádek</string>
+    <string name="widget_strip_about">Jeden řádek: napájení, úroveň hlasitosti s tlačítky a pauza.</string>
+    <string name="widget_power_label">Napájení a pauza TV</string>
+    <string name="widget_power_about">Dvě tlačítka: napájení a pauza.</string>
+    <string name="widget_pad_label">Ovladač TV se šipkami</string>
+    <string name="widget_pad_about">Šipky do kříže, zpět, domů a napájení; úroveň hlasitosti.</string>
+    <string name="widget_volume">Hlasitost</string>
+    <string name="widget_volume_label">Hlasitost TV</string>
+    <string name="widget_volume_about">Tišeji, hlasitěji a úroveň.</string>
+    <string name="widget_square_label">Ovladač TV: čtverec</string>
+    <string name="widget_square_about">Napájení, pauza a hlasitost.</string>
+    <string name="widget_media_label">Přehrávač TV</string>
+    <string name="widget_media_about">Co je na TV; zpět, pauza, vpřed.</string>
+    <string name="widget_apps_label">Aplikace TV</string>
+    <string name="widget_apps_about">Čtyři aplikace z dlaždic FlingPort: klepnutím se otevřou v televizi.</string>
+    <string name="widget_one_label">Napájení TV</string>
+    <string name="widget_one_about">Jedno červené tlačítko.</string>
+    <string name="widget_power">Napájení</string>
+    <string name="widget_voldown">Ztišit</string>
+    <string name="widget_volup">Zesílit</string>
+    <string name="widget_back">Zpět</string>
+    <string name="widget_home">Domů</string>
+    <string name="widget_up">Nahoru</string>
+    <string name="widget_down">Dolů</string>
+    <string name="widget_left">Doleva</string>
+    <string name="widget_right">Doprava</string>
+    <string name="widget_rew">Přetočit zpět</string>
+    <string name="widget_fwd">Přetočit vpřed</string>
+    <string name="widget_pause">Pauza / přehrát</string>
+</resources>

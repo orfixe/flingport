@@ -1,24 +1,24 @@
-# Make your own widget
+# Make your own mini app
 
 [Русский](widgets-guide.ru.md)
 
-A widget is a card in FlingPort's second window, beside the remote (it can also be dragged into the panel on macOS). Under the
+A mini app is a card in FlingPort's second window, beside the remote (it can also be dragged into the panel on macOS). Under the
 hood it is a [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) module: one JavaScript file that draws some HTML. If you
 can write a little JavaScript, you can make one in an evening. FlingPort is not connected with the MagicMirror² project.
 
-This guide goes from an empty folder to a widget installed in FlingPort, then covers what a widget may do with the TV, how it
+This guide goes from an empty folder to a mini app installed in FlingPort, then covers what a mini app may do with the TV, how it
 looks right in both themes, how it reaches the internet, and how to share it. The reference tables are in
 [widgets/README.md](../widgets/README.md#make-your-own).
 
-**Contents:** [1. The first widget](#1-the-first-widget) · [2. Try it in a browser](#2-try-it-in-a-browser) ·
+**Contents:** [1. The first mini app](#1-the-first-mini-app) · [2. Try it in a browser](#2-try-it-in-a-browser) ·
 [3. Install it in FlingPort](#3-install-it-in-flingport) · [4. Settings](#4-settings) ·
 [5. Talk to the TV](#5-talk-to-the-tv) · [6. The internet](#6-the-internet) · [7. Look right](#7-look-right) ·
 [8. Keep data](#8-keep-data) · [9. A complete example](#9-a-complete-example) · [10. Limits](#10-limits) ·
 [11. When something is wrong](#11-when-something-is-wrong) · [12. Share it](#12-share-it)
 
-## 1. The first widget
+## 1. The first mini app
 
-Make a folder whose name is the widget's name, and in it a `.js` file of the same name. The name: letters, digits, `.`, `_`,
+Make a folder whose name is the mini app's name, and in it a `.js` file of the same name. The name: letters, digits, `.`, `_`,
 `-`, up to 64; MagicMirror² modules usually start with `MMM-`.
 
 ```
@@ -46,17 +46,17 @@ Module.register("MMM-Hello", {
 
 The name in `Module.register("…")` must be exactly the folder's and the file's name, letters in the same case.
 
-`package.json` says what the widget needs. This one needs nothing:
+`package.json` says what the mini app needs. This one needs nothing:
 
 ```json
 {"name": "mmm-hello", "version": "1.0.0", "license": "MIT", "flingport": {"permissions": [], "hosts": []}}
 ```
 
-That is a working widget.
+That is a working mini app.
 
 ## 2. Try it in a browser
 
-You need Python 3 and this repository (`git clone https://github.com/orfixe/flingport`). Put your widget's folder in any folder,
+You need Python 3 and this repository (`git clone https://github.com/orfixe/flingport`). Put your mini app's folder in any folder,
 say `~/widgets/`, and run:
 
     python widgets/mm-runtime/mock/serve.py ~/widgets
@@ -70,7 +70,7 @@ Useful additions to the address:
 |---|---|
 | `&lang=ru` | the language the card gets (`en` or `ru`) |
 | `&config={"text":"Hi"}` | settings, as the user would type them |
-| `&perms=state,keys` | only these permissions, to see how the widget copes without the others |
+| `&perms=state,keys` | only these permissions, to see how the mini app copes without the others |
 | `&title=Some%20film` | what the pretend TV plays |
 
 `--hosts api.example.com,cdn.example.com` lets the page reach those sites, as the user's approval would (section 6).
@@ -79,21 +79,21 @@ For screenshots without a window: `node widgets/mm-runtime/mock/check.mjs` (its 
 
 ## 3. Install it in FlingPort
 
-**Settings → Widgets → Add a folder…** and choose `MMM-Hello`. Or zip it: the folder itself goes in the zip, the way GitHub's
+**Settings → Mini apps → Add a folder…** and choose `MMM-Hello`. Or zip it: the folder itself goes in the zip, the way GitHub's
 **Code → Download ZIP** makes one:
 
 - macOS: right-click the folder → **Compress "MMM-Hello"**, or `zip -r MMM-Hello.zip MMM-Hello`
 - Windows: right-click the folder → **Send to → Compressed (zipped) folder**
 - Linux: `zip -r MMM-Hello.zip MMM-Hello`
 
-and **Add a zip…**. FlingPort shows what the widget asks for (section 5 and 6); the user approves it. The card appears in the
-second window. Adding a folder or zip with the same name again updates the widget and keeps its settings.
+and **Add a zip…**. FlingPort shows what the mini app asks for (section 5 and 6); the user approves it. The card appears in the
+second window. Adding a folder or zip with the same name again updates the mini app and keeps its settings.
 
 The installed copy is separate from your folder: after a change, add it again.
 
 ## 4. Settings
 
-`defaults` are the settings a widget has before anyone changes them. In FlingPort, **Settings → Widgets → Set up…** opens them as
+`defaults` are the settings a mini app has before anyone changes them. In FlingPort, **Settings → Mini apps → Set up…** opens them as
 JSON, and the user's values replace the defaults one by one:
 
 ```js
@@ -123,13 +123,13 @@ start () {
 },
 ```
 
-Each call needs a permission, listed in `package.json` and approved by the user when adding the widget:
+Each call needs a permission, listed in `package.json` and approved by the user when adding the mini app:
 
 ```json
 {"flingport": {"permissions": ["state", "keys"]}}
 ```
 
-| Permission | Lets the widget | Call |
+| Permission | Lets the mini app | Call |
 |---|---|---|
 | `state` | see the TV's name, whether it answers, the app, the title, play / pause and the volume | `flingport.state()`, `flingport.on("state", fn)` |
 | `keys` | press remote keys | `flingport.key("HOME")` |
@@ -138,7 +138,7 @@ Each call needs a permission, listed in `package.json` and approved by the user 
 | `climate` | see the room temperature from Home Assistant | `flingport.climate.get()`, `flingport.on("climate", fn)`, `flingport.climate.setup()` |
 | `climate.set` | change the thermostat | `flingport.climate.set(id, {target: 21})` |
 
-Ask only for what the widget uses: people read the list before they say yes. Without the permission the call's Promise fails.
+Ask only for what the mini app uses: people read the list before they say yes. Without the permission the call's Promise fails.
 
 `flingport.state()` gives:
 
@@ -147,7 +147,7 @@ Ask only for what the widget uses: people read the list before they say yes. Wit
  "volume": 25, "lang": "en", "theme": {"dark": true, "accent": "#4a7dd6"}, "motion": true}
 ```
 
-`app`, `title` and `volume` may be `null`. A widget never sees addresses, logins or the list of installed apps.
+`app`, `title` and `volume` may be `null`. A mini app never sees addresses, logins or the list of installed apps.
 
 Key names for `flingport.key`: `HOME`, `BACK`, `OK` (or `ENTER`), `UP`, `DOWN`, `LEFT`, `RIGHT`, `POWER`, `VOLUME_UP`,
 `VOLUME_DOWN`, `MUTE`, `PLAY_PAUSE`, `STOP`, `NEXT`, `PREVIOUS`, `REWIND`, `FAST_FORWARD`, `INFO`, `GUIDE`, `CAPTIONS`, `SETTINGS`,
@@ -160,7 +160,7 @@ How often: at most 20 keys, 10 volume changes and 100 calls in all a second; 2 l
 
 ## 6. The internet
 
-A widget reaches only the sites in `hosts`, over https, and only the ones the user ticked:
+A mini app reaches only the sites in `hosts`, over https, and only the ones the user ticked:
 
 ```json
 {"flingport": {"hosts": ["api.open-meteo.com"]}}
@@ -177,10 +177,10 @@ async load () {
 - Name each site exactly (`api.example.com`, not `*.example.com`). Addresses in the home network (`192.168.…`, `.local`) are
   never allowed.
 - An `http://` address is tried over https.
-- A request to a site not allowed is stopped; FlingPort shows "Wants to connect to …: Allow" in the widget's ⋯ menu.
+- A request to a site not allowed is stopped; FlingPort shows "Wants to connect to …: Allow" in the mini app's ⋯ menu.
 - No frames with other sites (`<iframe>`).
 - Ask the server as seldom as the data changes, and stop while the panel is closed (section 7, `suspend`). Mind the site's terms
-  and its keys: a key in the settings is visible to whoever has the widget.
+  and its keys: a key in the settings is visible to whoever has the mini app.
 
 ## 7. Look right
 
@@ -229,7 +229,7 @@ resume () { this.load(); this.timer = setInterval(() => this.load(), 10 * 60 * 1
 
 ## 8. Keep data
 
-`flingport.store` keeps small things between launches, separately for each widget, 64 KB in all:
+`flingport.store` keeps small things between launches, separately for each mini app, 64 KB in all:
 
 ```js
 await flingport.store.set("last", {count: 3});
@@ -240,7 +240,7 @@ It needs no permission. Do not keep secrets there.
 
 ## 9. A complete example
 
-A widget that shows what plays and has three buttons. `MMM-NowPlaying/MMM-NowPlaying.js`:
+A mini app that shows what plays and has three buttons. `MMM-NowPlaying/MMM-NowPlaying.js`:
 
 ```js
 Module.register("MMM-NowPlaying", {
@@ -313,9 +313,9 @@ Try it: `python widgets/mm-runtime/mock/serve.py ~/widgets`, then
 
 - A zip of at most 5 MB, unpacked at most 20 MB and 200 files, one module per zip.
 - `node_helper.js` (MagicMirror²'s server part) is never run, and npm packages are not installed. Put the libraries you need in
-  the widget's folder as plain `.js` files, or use the ones of section 7.
+  the mini app's folder as plain `.js` files, or use the ones of section 7.
 - One module per card: modules that arrange other modules (pages, carousels) do nothing here.
-- Notifications between modules (`sendNotification`) reach nobody: each widget is alone on its page.
+- Notifications between modules (`sendNotification`) reach nobody: each mini app is alone on its page.
 - No links or shortcuts inside the folder or zip, no files outside it.
 
 ## 11. When something is wrong
@@ -324,9 +324,9 @@ Try it: `python widgets/mm-runtime/mock/serve.py ~/widgets`, then
 |---|---|
 | "This is not a MagicMirror² module" | the name in `Module.register` and the `.js` file's name: the same, letters in the same case |
 | The card stays empty | the browser test (section 2) and its console: your browser's developer tools (F12 or ⌥⌘I) |
-| A call fails with "permission not granted" | the permission is in `package.json`; add the widget again, and FlingPort asks for the new permission |
-| Data does not load | the site is in `hosts` and ticked; the widget's ⋯ menu shows "Wants to connect to …" |
-| "The widget hung and was stopped" | a loop that never ends, or work done all at once: split it, use timers |
+| A call fails with "permission not granted" | the permission is in `package.json`; add the mini app again, and FlingPort asks for the new permission |
+| Data does not load | the site is in `hosts` and ticked; the mini app's ⋯ menu shows "Wants to connect to …" |
+| "The mini app hung and was stopped" | a loop that never ends, or work done all at once: split it, use timers |
 | "Needs a MagicMirror server part" | the module has a `node_helper.js`: the part it does there must move into the browser, or it cannot work |
 
 ## 12. Share it

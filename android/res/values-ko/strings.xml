@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">TV로 전송</string>
+    <string name="tile_label">일시정지</string>
+    <string name="settings_label">설정</string>
+    <string name="install_label">TV에 설치</string>
+    <string name="widget_label">TV 리모컨</string>
+    <string name="widget_about">TV에서 재생 중인 항목과 볼륨 크기, 전원, 볼륨, 일시정지.</string>
+    <string name="widget_strip_label">TV 리모컨: 한 줄</string>
+    <string name="widget_strip_about">한 줄: 전원, 볼륨 레벨과 볼륨 버튼, 일시정지.</string>
+    <string name="widget_power_label">TV 전원 및 일시정지</string>
+    <string name="widget_power_about">버튼 두 개: 전원과 일시정지.</string>
+    <string name="widget_pad_label">방향 버튼이 있는 TV 리모컨</string>
+    <string name="widget_pad_about">십자형 방향 버튼, 뒤로, 홈, 전원, 볼륨 레벨.</string>
+    <string name="widget_volume">볼륨</string>
+    <string name="widget_volume_label">TV 볼륨</string>
+    <string name="widget_volume_about">볼륨 줄이기, 키우기, 레벨.</string>
+    <string name="widget_square_label">TV 리모컨: 정사각형</string>
+    <string name="widget_square_about">전원, 일시정지, 볼륨.</string>
+    <string name="widget_media_label">TV 플레이어</string>
+    <string name="widget_media_about">TV에서 재생 중인 항목, 뒤로, 일시정지, 앞으로.</string>
+    <string name="widget_apps_label">TV 앱</string>
+    <string name="widget_apps_about">FlingPort 타일의 앱 4개: 탭하면 TV에서 열립니다.</string>
+    <string name="widget_one_label">TV 전원 버튼</string>
+    <string name="widget_one_about">빨간 버튼 하나.</string>
+    <string name="widget_power">전원</string>
+    <string name="widget_voldown">볼륨 낮추기</string>
+    <string name="widget_volup">볼륨 높이기</string>
+    <string name="widget_back">뒤로</string>
+    <string name="widget_home">홈</string>
+    <string name="widget_up">위</string>
+    <string name="widget_down">아래</string>
+    <string name="widget_left">왼쪽</string>
+    <string name="widget_right">오른쪽</string>
+    <string name="widget_rew">되감기</string>
+    <string name="widget_fwd">빨리 감기</string>
+    <string name="widget_pause">재생 / 일시정지</string>
+</resources>

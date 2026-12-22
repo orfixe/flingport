@@ -50,11 +50,16 @@ say "FlingPort $VERSION"
 
 # ---------------------------------------------------------------- what the system already has
 PY=""
-for p in /usr/bin/python3 python3; do
-    if command -v "$p" >/dev/null && "$p" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
-        PY="$(command -v "$p")"; break
-    fi
-done
+find_py() {
+    local p
+    for p in /usr/bin/python3 python3; do
+        if command -v "$p" >/dev/null && "$p" -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null; then
+            PY="$(command -v "$p")"; return 0
+        fi
+    done
+    return 0
+}
+find_py
 has_py() { [[ -n $PY ]] && "$PY" -c "import $1" 2>/dev/null; }
 has_webp() { [[ -n $PY ]] && "$PY" -c 'import sys
 from PyQt6.QtCore import QCoreApplication
@@ -69,6 +74,7 @@ if   command -v apt-get >/dev/null; then pm=apt;    n=(python3-pyqt6 python3-dbu
 elif command -v pacman  >/dev/null; then pm=pacman; n=(python-pyqt6 python-dbus python-gobject python-lz4 android-tools scrcpy libpulse xorg-xprop qt6-imageformats libnotify)
 elif command -v dnf     >/dev/null; then pm=dnf;    n=(python3-pyqt6 python3-dbus python3-gobject python3-lz4 android-tools scrcpy pulseaudio-utils xprop qt6-qtimageformats libnotify)
 elif command -v zypper  >/dev/null; then pm=zypper; n=(python3-PyQt6 python3-dbus-python python3-gobject python3-lz4 android-tools scrcpy pulseaudio-utils xprop qt6-imageformats libnotify-tools)
+elif command -v apk     >/dev/null; then pm=apk;    n=(py3-qt6 py3-dbus py3-gobject3 py3-lz4 android-tools scrcpy pulseaudio-utils xprop qt6-qtimageformats libnotify)
 fi
 if [[ -n $pm ]]; then
     has_py PyQt6           || pkgs+=("${n[0]}")
@@ -83,12 +89,20 @@ if [[ -n $pm ]]; then
     command -v notify-send >/dev/null || pkgs+=("${n[9]}")
 fi
 
+# musl: PyPI has no PyQt6 for it, and the adb / scrcpy builds FlingPort downloads are for glibc
+alpine_note() { [[ $pm != apk ]] || note "Alpine needs them from its own packages. As root: apk add ${pkgs[*]}"; }
+
 say "System packages"
-if [[ ${#pkgs[@]} -eq 0 ]]; then
+if [[ -z $pm ]]; then
+    note "none of apt, pacman, dnf, zypper or apk is here: FlingPort brings its own Python parts (uv, PyQt6)"
+    note "what only the system can give, under whatever names its packages have:"
+    note "  Qt's graphics libraries: libxcb with xcb-cursor, libxkbcommon, libEGL and libGL (Mesa), fontconfig"
+    note "  optional: dbus-python and PyGObject (KDE notifications, the Bluetooth remote), notify-send, xprop, parecord"
+elif [[ ${#pkgs[@]} -eq 0 ]]; then
     note "everything needed is already installed"
-elif [[ $SYSTEM -eq 0 || -z $pm ]]; then
-    [[ -z $pm ]] && note "unknown package manager: FlingPort will use its own copies where it can"
+elif [[ $SYSTEM -eq 0 ]]; then
     note "skipped: ${pkgs[*]}"
+    alpine_note
 else
     note "missing: ${pkgs[*]}"
     case $pm in
@@ -96,6 +110,7 @@ else
         pacman) cmd=(pacman -S --needed --noconfirm "${pkgs[@]}") ;;
         dnf)    cmd=(dnf install -y "${pkgs[@]}") ;;
         zypper) cmd=(zypper --non-interactive install "${pkgs[@]}") ;;
+        apk)    cmd=(apk add --no-cache "${pkgs[@]}") ;;
     esac
     ok=0
     if [[ -t 0 ]] && command -v sudo >/dev/null; then
@@ -110,7 +125,9 @@ else
     else
         warn "no terminal for sudo: skipped (run again in a terminal to add them)"
     fi
+    [[ $ok -eq 1 ]] || alpine_note
     [[ $ok -eq 1 ]] && note "done"
+    [[ -z $PY ]] && find_py          # Python itself came with them (Alpine: py3-qt6 brings python3)
 fi
 
 # ---------------------------------------------------------------- uv, catt, the venv
@@ -160,7 +177,8 @@ if ! why="$("$VPY" -c 'import PyQt6.QtWidgets' 2>&1)"; then
         pacman) fix="sudo pacman -S python-pyqt6" ;;
         dnf)    fix="sudo dnf install python3-pyqt6" ;;
         zypper) fix="sudo zypper install python3-PyQt6" ;;
-        *)      fix="install PyQt6 (Qt 6 with its graphics libraries) with your system's package manager" ;;
+        apk)    fix="apk add py3-qt6    (as root)" ;;
+        *)      fix="install Qt 6's graphics libraries with your system's package manager: libxcb with xcb-cursor, libxkbcommon, libEGL and libGL (Mesa), fontconfig" ;;
     esac
 fi
 

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">Casten naar tv</string>
+    <string name="tile_label">Pauze</string>
+    <string name="settings_label">Instellingen</string>
+    <string name="install_label">Installeren op tv</string>
+    <string name="widget_label">Tv-afstandsbediening</string>
+    <string name="widget_about">Wat er op de tv speelt en hoe hard; aan/uit, volume en pauze.</string>
+    <string name="widget_strip_label">Tv-afstandsbediening: één rij</string>
+    <string name="widget_strip_about">Eén rij: aan/uit, het volumeniveau met zijn knoppen, pauze.</string>
+    <string name="widget_power_label">Tv aan/uit en pauze</string>
+    <string name="widget_power_about">Twee knoppen: aan/uit en pauze.</string>
+    <string name="widget_pad_label">Tv-afstandsbediening met pijlen</string>
+    <string name="widget_pad_about">De pijlen als kruis, terug, home en aan/uit; het volumeniveau.</string>
+    <string name="widget_volume">Volume</string>
+    <string name="widget_volume_label">Tv-volume</string>
+    <string name="widget_volume_about">Zachter, harder en het niveau.</string>
+    <string name="widget_square_label">Tv-afstandsbediening: vierkant</string>
+    <string name="widget_square_about">Aan/uit, pauze en het volume.</string>
+    <string name="widget_media_label">Tv-speler</string>
+    <string name="widget_media_about">Wat er op de tv speelt; terug, pauze, vooruit.</string>
+    <string name="widget_apps_label">Tv-apps</string>
+    <string name="widget_apps_about">Vier apps uit de tegels van FlingPort: tik om er een op de tv te openen.</string>
+    <string name="widget_one_label">Aan/uit-knop van tv</string>
+    <string name="widget_one_about">Eén rode knop.</string>
+    <string name="widget_power">Aan/uit</string>
+    <string name="widget_voldown">Volume lager</string>
+    <string name="widget_volup">Volume hoger</string>
+    <string name="widget_back">Terug</string>
+    <string name="widget_home">Home</string>
+    <string name="widget_up">Omhoog</string>
+    <string name="widget_down">Omlaag</string>
+    <string name="widget_left">Links</string>
+    <string name="widget_right">Rechts</string>
+    <string name="widget_rew">Terugspoelen</string>
+    <string name="widget_fwd">Vooruitspoelen</string>
+    <string name="widget_pause">Afspelen / pauzeren</string>
+</resources>

@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">На тэлевізар</string>
+    <string name="tile_label">Паўза</string>
+    <string name="settings_label">Налады</string>
+    <string name="install_label">Усталяваць на ТВ</string>
+    <string name="widget_label">Пульт ТВ</string>
+    <string name="widget_about">Што ўключана на ТВ і ўзровень гучнасці; сілкаванне, гучнасць і паўза.</string>
+    <string name="widget_strip_label">Пульт ТВ: адзін радок</string>
+    <string name="widget_strip_about">Адзін радок: сілкаванне, узровень гучнасці з кнопкамі і паўза.</string>
+    <string name="widget_power_label">Сілкаванне і паўза ТВ</string>
+    <string name="widget_power_about">Дзве кнопкі: сілкаванне і паўза.</string>
+    <string name="widget_pad_label">Пульт ТВ са стрэлкамі</string>
+    <string name="widget_pad_about">Стрэлкі крыжам, «Назад», «Дамоў» і сілкаванне; узровень гучнасці.</string>
+    <string name="widget_volume">Гучнасць</string>
+    <string name="widget_volume_label">Гучнасць ТВ</string>
+    <string name="widget_volume_about">Цішэй, гучней і ўзровень.</string>
+    <string name="widget_square_label">Пульт ТВ: квадрат</string>
+    <string name="widget_square_about">Сілкаванне, паўза і гучнасць.</string>
+    <string name="widget_media_label">Плэер ТВ</string>
+    <string name="widget_media_about">Што ўключана на ТВ; назад, паўза, наперад.</string>
+    <string name="widget_apps_label">Праграмы ТВ</string>
+    <string name="widget_apps_about">Чатыры праграмы з плітак FlingPort: націск адкрывае іх на ТВ.</string>
+    <string name="widget_one_label">Сілкаванне ТВ</string>
+    <string name="widget_one_about">Адна чырвоная кнопка.</string>
+    <string name="widget_power">Сілкаванне</string>
+    <string name="widget_pause">Паўза / пуск</string>
+    <string name="widget_voldown">Цішэй</string>
+    <string name="widget_volup">Гучней</string>
+    <string name="widget_back">Назад</string>
+    <string name="widget_home">Дамоў</string>
+    <string name="widget_up">Уверх</string>
+    <string name="widget_down">Уніз</string>
+    <string name="widget_left">Улева</string>
+    <string name="widget_right">Управа</string>
+    <string name="widget_ok">OK</string>
+    <string name="widget_rew">Перамотка назад</string>
+    <string name="widget_fwd">Перамотка наперад</string>
+</resources>

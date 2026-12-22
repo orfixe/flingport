@@ -10,8 +10,8 @@ import java.util.Locale;
 import java.util.Map;
 
 /** Tiny localization: Russian strings are the keys, English is looked up;
- *  other languages map from English via {@link LangPacks}.
- *  Pref "lang" in prefs "fling": auto|en|ru|de|fr|es|pt|it|pl|uk|tr|zh|ja|ko|nl|cs|ar|hi|sv|ro|hu|el|vi|id|th. */
+ *  other languages map from the Russian key via {@link LangPacks}.
+ *  Pref "lang" in prefs "fling": auto, or one of LangPacks.CODES. */
 final class L {
     private L() {}
 
@@ -20,10 +20,24 @@ final class L {
     private static final Map<String, String> EN = new HashMap<>();
 
     static void init(Context ctx) {
+        Context app = ctx.getApplicationContext() != null ? ctx.getApplicationContext() : ctx;   // kept for good: never a screen
+        LangPacks.setJsonSource(lang -> readPack(app, lang));
         Tailnet.init(ctx);
         Diag.init(ctx);                                    // every screen, service and receiver calls init first
         String pref = ctx.getSharedPreferences("fling", Context.MODE_PRIVATE).getString("lang", "auto");
         code = resolve(pref);
+    }
+
+    /** Pack JSON from assets/i18n, or null when the file is missing. */
+    private static String readPack(Context ctx, String lang) {
+        try (java.io.InputStream in = ctx.getAssets().open("i18n/" + lang + ".json")) {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[4096];
+            for (int n; (n = in.read(buf)) > 0; ) out.write(buf, 0, n);
+            return out.toString(java.nio.charset.StandardCharsets.UTF_8.name());
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     /** Resolved UI language code (e.g. "de"); never "auto". */
@@ -46,19 +60,39 @@ final class L {
     /** Map pref or system language tag to a supported code; unknown → en. */
     static String resolve(String pref) {
         if (pref == null || pref.isEmpty() || "auto".equals(pref))
-            return LangPacks.mapLanguage(Locale.getDefault().getLanguage());
+            return LangPacks.fromSystem(systemTags());
         return LangPacks.supported(pref) ? pref : "en";
+    }
+
+    /** The phone's languages, first the one it shows itself in. */
+    private static java.util.List<String> systemTags() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        try {
+            android.os.LocaleList all = android.os.LocaleList.getDefault();
+            for (int i = 0; i < all.size(); i++) out.add(all.get(i).toLanguageTag());
+        } catch (Throwable ignored) {}                       // a JVM without Android: the default below
+        if (out.isEmpty()) out.add(Locale.getDefault().toLanguageTag());
+        return out;
     }
 
     static String t(String ru) {
         if ("ru".equals(code)) return ru;
         String en = EN.get(ru);
         if ("en".equals(code) || en == null) return en != null ? en : ru;
-        String pack = LangPacks.of(code, en);
+        String pack = LangPacks.of(code, ru);
         return pack != null ? pack : en;
     }
 
     static String f(String ru, Object... args) { return String.format(t(ru), args); }
+
+    /** Is this language ("auto": the system's) translated only in part? Counted from its pack. */
+    static boolean partial(String lang) {
+        return LangPacks.partial("auto".equals(lang) ? resolve(lang) : lang, EN.keySet());
+    }
+
+    /** The quiet word beside such a language in a list, in the interface's language; "" for a whole
+     *  one. Only shown: never a part of the name or of what is saved. */
+    static String partialMark(String lang) { return partial(lang) ? t("частично") : ""; }
 
     private static void e(String ru, String en) { EN.put(ru, en); }
 
@@ -526,6 +560,8 @@ final class L {
         e("изменено FlingPort", "changed by FlingPort");
         e("Анимации", "Animations");
         e("Как в системе", "As in the system");
+        e("частично", "partial");
+        e("сейчас: ", "now: ");                         // Settings → Language, beside "As the system": "now: Русский"
         e("Всегда", "Always");
         e("Выключены", "Off");
         e("Показать анимацию", "Play the animation");

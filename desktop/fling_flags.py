@@ -60,6 +60,7 @@ def _paint(p, code: str, w: float, h: float) -> None:
         "nl": ("#ae1c28", "#ffffff", "#21468b"),
         "hu": ("#ce2939", "#ffffff", "#477050"),
         "id": ("#ff0000", "#ffffff"),
+        "hy": ("#d90012", "#0033a0", "#f2a800"),
     }
     V = {
         "fr": ("#002395", "#ffffff", "#ed2939"),
@@ -176,6 +177,45 @@ def _paint(p, code: str, w: float, h: float) -> None:
         tri.lineTo(0, h)
         tri.closeSubpath()
         p.fillPath(tri, QColor("#ce1126"))
+        return
+
+    if code in ("kk", "ky"):                           # a sun on sky blue; a sun on red
+        p.fillRect(QRectF(0, 0, w, h), QColor("#00afca" if code == "kk" else "#e8112d"))
+        p.setBrush(QColor("#fec50c" if code == "kk" else "#ffef00"))
+        p.drawEllipse(QPointF(w / 2, h / 2), h * 0.24, h * 0.24)
+        return
+
+    if code == "be":                                   # red over green, the ornament's strip at the hoist
+        p.fillRect(QRectF(0, 0, w, h * 2 / 3), QColor("#cf101a"))
+        p.fillRect(QRectF(0, h * 2 / 3, w, h / 3 + 0.5), QColor("#007c30"))
+        p.fillRect(QRectF(0, 0, w * 0.14, h), QColor("#ffffff"))
+        p.fillRect(QRectF(w * 0.05, 0, w * 0.04, h), QColor("#cf101a"))
+        return
+
+    if code == "uz":                                   # blue, white, green, thin red lines between
+        p.fillRect(QRectF(0, 0, w, h), QColor("#ffffff"))
+        p.fillRect(QRectF(0, 0, w, h * 0.32), QColor("#0099b5"))
+        p.fillRect(QRectF(0, h * 0.68, w, h * 0.32 + 0.5), QColor("#1eb53a"))
+        p.fillRect(QRectF(0, h * 0.32, w, h * 0.05), QColor("#ce1126"))
+        p.fillRect(QRectF(0, h * 0.63, w, h * 0.05), QColor("#ce1126"))
+        return
+
+    if code == "az":                                   # blue, red, green; a crescent in the middle
+        _bands_h(p, w, h, ("#00b5e2", "#ef3340", "#509e2f"))
+        p.setBrush(QColor("#ffffff"))
+        p.drawEllipse(QPointF(w * 0.48, h / 2), h * 0.13, h * 0.13)
+        p.setBrush(QColor("#ef3340"))
+        p.drawEllipse(QPointF(w * 0.51, h / 2), h * 0.10, h * 0.10)
+        return
+
+    if code == "ka":                                   # a red cross on white, a small one in each quarter
+        p.fillRect(QRectF(0, 0, w, h), QColor("#ffffff"))
+        red = QColor("#ff0000")
+        p.fillRect(QRectF(w / 2 - h * 0.09, 0, h * 0.18, h), red)
+        p.fillRect(QRectF(0, h / 2 - h * 0.09, w, h * 0.18), red)
+        for x in (0.22, 0.78):
+            for y in (0.21, 0.79):
+                p.fillRect(QRectF(w * x - h * 0.07, h * y - h * 0.07, h * 0.14, h * 0.14), red)
         return
 
     p.fillRect(QRectF(0, 0, w, h), QColor("#8e8e93"))

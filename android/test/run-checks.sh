@@ -48,6 +48,7 @@ S=src/app/fling
     run LanCheck       $S/LanRule.java test/LanCheck.java
     run LayoutCheck    $S/RemoteLayout.java test/LayoutCheck.java
     run MissesCheck    $S/Misses.java test/MissesCheck.java
+    run ContrastCheck  test/ContrastCheck.java
     run MotionCheck    $S/MotionRule.java test/MotionCheck.java
     run NetTvCheck     $S/WebOsProto.java $S/NetTvProto.java test/NetTvCheck.java
     run PowerCheck     $S/Power.java $S/ScrcpyProto.java test/PowerCheck.java
@@ -69,4 +70,4 @@ S=src/app/fling
 } | tee "$out/result.txt"
 
 awk '/^CHECKS/ { n++; total += $3; if ($4 != "0") bad++ }
-     END { printf "android checks: %d programs, %d checks, %d with failures\n", n, total, bad; exit (n == 34 && bad == 0) ? 0 : 1 }' "$out/result.txt"
+     END { printf "android checks: %d programs, %d checks, %d with failures\n", n, total, bad; exit (n == 35 && bad == 0) ? 0 : 1 }' "$out/result.txt"

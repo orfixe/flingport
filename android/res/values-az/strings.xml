@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">TV-yə göndərin</string>
+    <string name="tile_label">Fasilə</string>
+    <string name="settings_label">Ayarlar</string>
+    <string name="install_label">TV-yə quraşdırın</string>
+    <string name="widget_label">TV pultu</string>
+    <string name="widget_about">TV-də nə açıqdır və səs səviyyəsi; qidalanma, səs və fasilə.</string>
+    <string name="widget_strip_label">TV pultu: bir sıra</string>
+    <string name="widget_strip_about">Bir sıra: qidalanma, səs səviyyəsi və düymələri, fasilə.</string>
+    <string name="widget_power_label">TV qidalanması və fasilə</string>
+    <string name="widget_power_about">İki düymə: qidalanma və fasilə.</string>
+    <string name="widget_pad_label">Ox düymələri olan TV pultu</string>
+    <string name="widget_pad_about">Xaç şəklində oxlar, geri, ana ekran, qidalanma; səs səviyyəsi.</string>
+    <string name="widget_volume">Səs səviyyəsi</string>
+    <string name="widget_volume_label">TV səsi</string>
+    <string name="widget_volume_about">Səsi azaltma, artırma və səviyyə.</string>
+    <string name="widget_square_label">TV pultu: kvadrat</string>
+    <string name="widget_square_about">Qidalanma, fasilə və səs.</string>
+    <string name="widget_media_label">TV pleyeri</string>
+    <string name="widget_media_about">TV-də nə açıqdır; geri, fasilə, irəli.</string>
+    <string name="widget_apps_label">TV tətbiqləri</string>
+    <string name="widget_apps_about">FlingPort plitələrindən dörd tətbiq: toxunmaqla TV-də açılır.</string>
+    <string name="widget_one_label">TV qidalanma düyməsi</string>
+    <string name="widget_one_about">Bir qırmızı düymə.</string>
+    <string name="widget_power">Qidalanma</string>
+    <string name="widget_pause">Fasilə / oxutma</string>
+    <string name="widget_voldown">Səsi azaldın</string>
+    <string name="widget_volup">Səsi artırın</string>
+    <string name="widget_back">Geri</string>
+    <string name="widget_home">Ana ekran</string>
+    <string name="widget_up">Yuxarı</string>
+    <string name="widget_down">Aşağı</string>
+    <string name="widget_left">Sola</string>
+    <string name="widget_right">Sağa</string>
+    <string name="widget_ok">OK</string>
+    <string name="widget_rew">Geri çəkin</string>
+    <string name="widget_fwd">İrəli çəkin</string>
+</resources>

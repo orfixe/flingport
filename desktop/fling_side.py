@@ -17,9 +17,9 @@ EDGE = 10         # the cards' distance from the window's edge
 HEAD_H = 46
 
 EN = [
-    ("Трансляция и виджеты", "Casting and widgets"),
-    ("Показать трансляцию и виджеты", "Show casting and widgets"),
-    ("Скрыть трансляцию и виджеты", "Hide casting and widgets"),
+    ("Трансляция и мини-приложения", "Casting and mini apps"),
+    ("Показать трансляцию и мини-приложения", "Show casting and mini apps"),
+    ("Скрыть трансляцию и мини-приложения", "Hide casting and mini apps"),
     ("Показать, что играет на ТВ", "Show what plays on the TV"),
 ]
 
@@ -71,8 +71,8 @@ class SideWindow(QWidget):
         root = QVBoxLayout(self); root.setContentsMargins(1, 1, 1, 1); root.setSpacing(0)
         head = QWidget(); head.setFixedHeight(HEAD_H)
         hl = QHBoxLayout(head); hl.setContentsMargins(18, 6, 12, 0); hl.setSpacing(6)
-        hl.addWidget(F.label("Трансляция и виджеты", 14, T.fg, QFont.Weight.DemiBold), 1)
-        self.close_btn = F.IconBtn("close", "Скрыть трансляцию и виджеты", lambda: panel.show_side(False))
+        hl.addWidget(F.label("Трансляция и мини-приложения", 14, T.fg, QFont.Weight.DemiBold), 1)
+        self.close_btn = F.IconBtn("close", "Скрыть трансляцию и мини-приложения", lambda: panel.show_side(False))
         hl.addWidget(self.close_btn)
         root.addWidget(head)
 

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">На телевізор</string>
+    <string name="tile_label">Пауза</string>
+    <string name="settings_label">Налаштування</string>
+    <string name="install_label">Встановити на ТВ</string>
+    <string name="widget_label">Пульт ТВ</string>
+    <string name="widget_about">Що увімкнено на ТВ і рівень гучності; живлення, гучність і пауза.</string>
+    <string name="widget_strip_label">Пульт ТВ: один рядок</string>
+    <string name="widget_strip_about">Один рядок: живлення, рівень гучності з кнопками та пауза.</string>
+    <string name="widget_power_label">Живлення й пауза ТВ</string>
+    <string name="widget_power_about">Дві кнопки: живлення та пауза.</string>
+    <string name="widget_pad_label">Пульт ТВ зі стрілками</string>
+    <string name="widget_pad_about">Стрілки хрестом, назад, додому, живлення; рівень гучності.</string>
+    <string name="widget_volume">Гучність</string>
+    <string name="widget_volume_label">Гучність ТВ</string>
+    <string name="widget_volume_about">Тихіше, гучніше та рівень.</string>
+    <string name="widget_square_label">Пульт ТВ: квадрат</string>
+    <string name="widget_square_about">Живлення, пауза та гучність.</string>
+    <string name="widget_media_label">Плеєр ТВ</string>
+    <string name="widget_media_about">Що увімкнено на ТВ; назад, пауза, вперед.</string>
+    <string name="widget_apps_label">Програми ТВ</string>
+    <string name="widget_apps_about">Чотири програми з плиток FlingPort: дотик відкриває їх на ТВ.</string>
+    <string name="widget_one_label">Живлення ТВ</string>
+    <string name="widget_one_about">Одна червона кнопка.</string>
+    <string name="widget_power">Живлення</string>
+    <string name="widget_voldown">Тихіше</string>
+    <string name="widget_volup">Гучніше</string>
+    <string name="widget_back">Назад</string>
+    <string name="widget_home">Додому</string>
+    <string name="widget_up">Вгору</string>
+    <string name="widget_down">Вниз</string>
+    <string name="widget_left">Ліворуч</string>
+    <string name="widget_right">Праворуч</string>
+    <string name="widget_rew">Перемотування назад</string>
+    <string name="widget_fwd">Перемотування вперед</string>
+    <string name="widget_pause">Пауза / пуск</string>
+</resources>

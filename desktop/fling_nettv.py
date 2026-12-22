@@ -1999,13 +1999,16 @@ PORTS.update({"kodi": (8080,), "dlna": (9197, 52323, 49152, 49153, 1400, 7676, 8
 LABEL.update({"kodi": "Kodi · JSON-RPC", "dlna": "DLNA · MediaRenderer"})
 PHRASES = [
     ("Логин", "Login"), ("Пароль", "Password"),
+    ("Код с экрана ТВ", "Code from the TV screen"),
+    ("Клиентский сертификат", "Client certificate"),
+    ("Закрытый ключ", "Private key"),
     ("Kodi просит пароль веб-сервера", "Kodi asks for its web server password"),
     ("Этот ТВ не меняет громкость по сети", "This TV doesn't change its volume over the network"),
     ("ТВ не включился по сети. Включите его пультом и разрешите включение по сети в настройках ТВ.",
      "The TV didn't turn on over the network. Turn it on with its remote and allow turning on over the network in the TV's settings."),
     ("Roku не принимает команды по сети. На Roku: Settings → System → Advanced system settings → Control by mobile apps: Enabled.",
      "Roku doesn't take commands over the network. On the Roku: Settings → System → Advanced system settings → Control by mobile apps: Enabled."),
-    ("Этот Panasonic принимает кнопки только после связывания по коду, FlingPort этого не умеет.",
+    ("Этот Panasonic принимает кнопки только после сопряжения по коду, FlingPort этого не умеет.",
      "This Panasonic takes keys only after pairing with a code, which FlingPort can't do."),
     *PHRASES_BRANDS,
 ]
@@ -3157,6 +3160,15 @@ def _more_remotes(Remote, HttpRemote, conf: dict, save) -> list:
     return [Kodi(), Dlna(), Vizio(), Bravia(), Vidaa()]
 
 
+def _our_words(bb):
+    """Qt's own button words stay "OK" and "Cancel" in every language: ours instead."""
+    from PyQt6.QtWidgets import QDialogButtonBox
+    import fling_samsung as SV
+    tr = SV.F.tr if SV.F else (lambda s: s)
+    bb.button(QDialogButtonBox.StandardButton.Ok).setText(tr("Готово"))
+    bb.button(QDialogButtonBox.StandardButton.Cancel).setText(tr("Отмена"))
+
+
 def _vizio_pin_dialog(tv: dict):
     from PyQt6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QFormLayout, QLineEdit
     if not isinstance(QApplication.instance(), QApplication):
@@ -3170,6 +3182,7 @@ def _vizio_pin_dialog(tv: dict):
     pin.setPlaceholderText("PIN")
     form.addRow(tr("Код с экрана ТВ"), pin)
     bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+    _our_words(bb)
     bb.accepted.connect(dlg.accept)
     bb.rejected.connect(dlg.reject)
     form.addRow(bb)
@@ -3191,6 +3204,7 @@ def _bravia_psk_dialog(tv: dict):
     psk = QLineEdit()
     form.addRow(tr("Pre-Shared Key"), psk)
     bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+    _our_words(bb)
     bb.accepted.connect(dlg.accept)
     bb.rejected.connect(dlg.reject)
     form.addRow(bb)
@@ -3212,7 +3226,7 @@ def _vidaa_certs_dialog(tv: dict):
     cert, key = QLineEdit(), QLineEdit()
 
     def browse(into):
-        path, _ = QFileDialog.getOpenFileName(dlg, tr("Сертификат" if into is cert else "Ключ"), "", "PEM (*.pem *.crt *.key);;All (*.*)")
+        path, _ = QFileDialog.getOpenFileName(dlg, tr("Клиентский сертификат" if into is cert else "Закрытый ключ"), "", "PEM (*.pem *.crt *.key);;All (*.*)")
         if path:
             into.setText(path)
 
@@ -3226,6 +3240,7 @@ def _vidaa_certs_dialog(tv: dict):
         lay.addWidget(b)
         form.addRow(label, row)
     bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+    _our_words(bb)
     bb.accepted.connect(dlg.accept)
     bb.rejected.connect(dlg.reject)
     form.addRow(bb)
@@ -3250,6 +3265,7 @@ def _kodi_dialog(tv: dict):
     form.addRow(tr("Логин"), login)
     form.addRow(tr("Пароль"), password)
     bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+    _our_words(bb)
     bb.accepted.connect(dlg.accept)
     bb.rejected.connect(dlg.reject)
     form.addRow(bb)

@@ -44,6 +44,7 @@ def ui_keys() -> set[str]:
             tree = ast.parse(p.read_text(encoding="utf-8"))
         except SyntaxError:
             continue
+        listed = {id(e) for n in ast.walk(tree) if isinstance(n, ast.List) for e in n.elts}
         for node in ast.walk(tree):
             if isinstance(node, ast.Tuple) and len(node.elts) == 2:
                 a, b = node.elts
@@ -51,6 +52,10 @@ def ui_keys() -> set[str]:
                     if isinstance(a.value, str) and isinstance(b.value, str):
                         keys.add(a.value)
                         keys.add(b.value)
+                # in a list of phrases the Russian side may be a name: (HTTP_NOTE, "This address…")
+                elif isinstance(a, (ast.Name, ast.Subscript, ast.Attribute)) and isinstance(b, ast.Constant) \
+                        and isinstance(b.value, str) and id(node) in listed:
+                    keys.add(b.value)
             if isinstance(node, ast.Call):
                 fn = node.func
                 name = fn.id if isinstance(fn, ast.Name) else getattr(fn, "attr", "")
@@ -69,6 +74,13 @@ def ui_keys() -> set[str]:
             "Match system",
         ]
     )
+    import fling_help as H                 # the guide: a whole English line is the key
+    for windows in (False, True):
+        for t in H.topics("en", windows):
+            keys.add(t["title"])
+            keys.add(t["title"].split(" — ", 1)[0])
+            for _n, line in t["lines"]:
+                keys.add(line)
     swift_tr = re.compile(r'\btr(?:f)?\(\s*"((?:[^"\\]|\\.)*)"')
     swift_key = re.compile(r'^\s*"((?:[^"\\]|\\.)*)"\s*:', re.M)
     mac = ROOT / "macos" / "Sources"
@@ -94,7 +106,7 @@ class PackFiles(unittest.TestCase):
         cls.ui = ui_keys()
         cls.packs = sorted(p for p in I18N.glob("*.json") if not p.name.startswith("_"))
 
-    def test_twenty_two_packs(self):
+    def test_a_pack_for_every_language(self):
         self.assertEqual(sorted(p.stem for p in self.packs), sorted(PACK_CODES))
         leftovers = [p.name for p in I18N.iterdir() if p.name.startswith("_")]
         self.assertEqual(leftovers, [], "generator / seed files must not live in desktop/i18n")
@@ -158,6 +170,20 @@ class FallbackAndPrefs(unittest.TestCase):
         self.assertIsNone(P.translate_en("en", "Language"))
         self.assertIsNone(P.translate_en("ru", "Language"))
 
+    def test_spaces_and_the_key_in_brackets_stay(self):
+        """A button with an icon says " Type text", a tooltip ends in its key: the pack has the phrase."""
+        self.assertEqual(P.translate_ui("de", "Language"), "Sprache")
+        self.assertEqual(P.translate_ui("de", " Language"), " Sprache")
+        self.assertEqual(P.translate_ui("de", "Language  (Ctrl+L)"), "Sprache  (Ctrl+L)")
+        self.assertEqual(P.translate_ui("de", " Language  (Ctrl+L) "), " Sprache  (Ctrl+L) ")
+        self.assertEqual(P.translate_ui("de", "Language ▾"), "Sprache ▾")
+        for missing in ("___no_such_fling_string___", " ___no___  (X)", "Language (Ctrl+L)", "  ", "(X)  (Y)"):
+            self.assertIsNone(P.translate_ui("de", missing), missing)
+        self.assertIsNone(P.translate_ui("en", " Language"))
+        # a whole key of the pack wins over its parts
+        whole = "Volume +  (+ / ])"
+        self.assertEqual(P.translate_ui("de", whole), P.translate_en("de", whole))
+
     def test_saved_0134_prefs(self):
         self.assertEqual(L.resolve("ru"), "ru")
         self.assertEqual(L.resolve("en"), "en")
@@ -184,6 +210,38 @@ class FallbackAndPrefs(unittest.TestCase):
             F._TR.clear()
             missing = F.tr("Строка которой нет в пакете XYZ")
             self.assertEqual(missing, F._to_en("Строка которой нет в пакете XYZ"))
+        finally:
+            F.LANG = saved
+            F._TR.clear()
+
+    def test_a_translated_phrase_is_not_translated_again(self):
+        """A label translates what the window translated already. Ukrainian shares its letters with
+        the Russian source: "Вибрати ТВ" became "Вибрати TV", "Вкладка на ТВ" became "Вкладка on the TV"."""
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        import fling_app as F
+
+        saved = F.LANG
+        try:
+            for code in PACK_CODES:
+                F.LANG = code
+                F._TR.clear()
+                bad = []
+                for value in P.get_pack(code).values():
+                    for text in (value, " " + value) if value == value.strip() else (value,):
+                        again = F.tr(text)
+                        if again != text and P.translate_ui(code, F._to_en(text)) is None:
+                            bad.append((text, again))
+                self.assertEqual(bad[:5], [], code)
+            F.LANG = "uk"
+            F._TR.clear()
+            self.assertEqual(F.tr(F.tr("Выбрать ТВ")), "Вибрати ТВ")
+            self.assertEqual(F.tr(" " + F.tr("Вкладку на ТВ")), " Вкладка на ТВ")
+            # inside a larger text: a line of the guide in its <div>, two phrases joined
+            line = "Клацніть значок, щоб відкрити панель. Авторизація на ТВ не потрібна."
+            self.assertEqual(F.tr(f"<div>{line}</div>"), f"<div>{line}</div>")
+            # a Russian phrase with someone's Ukrainian name in it is still a Russian phrase
+            self.assertEqual(F.tr("Выбрать ТВ «Вітальня»"), F._to_en("Выбрать ТВ «Вітальня»"))
+            self.assertNotIn("Выбрать", F.tr("Выбрать ТВ «Вітальня»"))
         finally:
             F.LANG = saved
             F._TR.clear()
@@ -230,7 +288,8 @@ class SystemLanguage(unittest.TestCase):
                           ("Chinese (Simplified)_China", "zh"), ("Portuguese_Brazil", "pt"), ("ru_RU.UTF-8", "ru"),
                           ("zh-Hans-CN", "zh"), ("pt-BR", "pt"), ("deu", "de"),
                           # not one of ours: by the first letters these were Spanish, Arabic, French
-                          ("Estonian_Estonia", None), ("Armenian_Armenia", None), ("Frisian_Netherlands", None),
+                          ("Estonian_Estonia", None), ("Aragonese_Spain", None), ("Frisian_Netherlands", None),
+                          ("Armenian_Armenia", "hy"),          # ours since 0.13.6, and still not Arabic
                           ("et-EE", None), ("C", None), ("POSIX", None), ("", None)):
             self.assertEqual(L.from_tag(tag), code, tag)
 

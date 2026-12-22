@@ -193,6 +193,28 @@ def at_tone(h: float, c: float, t: float) -> str:
     return "#" + "".join(f"{round(max(0.0, min(1.0, _gam(max(0.0, v)))) * 255):02x}" for v in rgb)
 
 
+def contrast(a: str, b: str) -> float:
+    """WCAG contrast of two sRGB colours, 1…21 (4.5 is the least for a line of text)."""
+    la, lb = sorted((sum(k * _lin(int(c[i:i + 2], 16) / 255) for k, i in ((0.2126, 1), (0.7152, 3), (0.0722, 5)))
+                     for c in (a, b)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+def legible(color: str, on: str, need: float = 4.5) -> str:
+    """`color` as a colour for text on `on`: the same hue, its tone moved just far enough for a
+    contrast of `need` (darker on a light surface, lighter on a dark one). Already enough: as it is."""
+    if contrast(color, on) >= need:
+        return color
+    _, c, h = oklch(color)
+    t, step = tone(color), (1.0 if tone(on) < 50 else -1.0)
+    while 0.0 < t < 100.0:
+        t += step
+        x = at_tone(h, c, t)
+        if contrast(x, on) >= need:
+            return x
+    return "#ffffff" if step > 0 else "#000000"
+
+
 _TONAL: dict = {}
 
 

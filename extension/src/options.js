@@ -10,6 +10,7 @@ const t = (k, ...s) => api.i18n.getMessage(k, s) || k;
 const $ = (id) => document.getElementById(id);
 
 for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = t(el.dataset.i18n);
+document.documentElement.lang = (api.i18n.getUILanguage() || "").toLowerCase().startsWith("ru") ? "ru" : "en";
 
 // ------------------------------------------------------------ connection
 

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">Trimite pe TV</string>
+    <string name="tile_label">Pauză</string>
+    <string name="settings_label">Setări</string>
+    <string name="install_label">Instalează pe TV</string>
+    <string name="widget_label">Telecomandă TV</string>
+    <string name="widget_about">Ce rulează pe TV și cât de tare; pornire, volum și pauză.</string>
+    <string name="widget_strip_label">Telecomandă TV: un rând</string>
+    <string name="widget_strip_about">Un rând: pornire, nivelul volumului cu butoanele lui, pauză.</string>
+    <string name="widget_power_label">Pornire și pauză TV</string>
+    <string name="widget_power_about">Două butoane: pornire și pauză.</string>
+    <string name="widget_pad_label">Telecomandă TV cu săgeți</string>
+    <string name="widget_pad_about">Săgețile în cruce, Înapoi, Acasă și pornire; nivelul volumului.</string>
+    <string name="widget_volume">Volum</string>
+    <string name="widget_volume_label">Volum TV</string>
+    <string name="widget_volume_about">Mai încet, mai tare și nivelul.</string>
+    <string name="widget_square_label">Telecomandă TV: pătrată</string>
+    <string name="widget_square_about">Pornire, pauză și volum.</string>
+    <string name="widget_media_label">Player TV</string>
+    <string name="widget_media_about">Ce rulează pe TV; înapoi, pauză, înainte.</string>
+    <string name="widget_apps_label">Aplicații TV</string>
+    <string name="widget_apps_about">Patru aplicații din cardurile FlingPort: o atingere deschide una pe TV.</string>
+    <string name="widget_one_label">Buton pornire TV</string>
+    <string name="widget_one_about">Un singur buton roșu.</string>
+    <string name="widget_power">Alimentare</string>
+    <string name="widget_voldown">Volum mai încet</string>
+    <string name="widget_volup">Volum mai tare</string>
+    <string name="widget_back">Înapoi</string>
+    <string name="widget_home">Acasă</string>
+    <string name="widget_up">Sus</string>
+    <string name="widget_down">Jos</string>
+    <string name="widget_left">Stânga</string>
+    <string name="widget_right">Dreapta</string>
+    <string name="widget_rew">Derulare înapoi</string>
+    <string name="widget_fwd">Derulare înainte</string>
+    <string name="widget_pause">Redare / pauză</string>
+</resources>

@@ -117,7 +117,7 @@ public class CastService extends Service implements Cast.Listener {
         NotificationChannel ch = new NotificationChannel(CHANNEL, L.t("Сейчас на ТВ"), NotificationManager.IMPORTANCE_LOW);
         ch.setShowBadge(false);
         nm.createNotificationChannel(ch);
-        session = new MediaSession(this, "Fling");
+        session = new MediaSession(this, "FlingPort");
         session.setCallback(new MediaSession.Callback() {
             @Override public void onPlay() { toggle(); }
             @Override public void onPause() { toggle(); }

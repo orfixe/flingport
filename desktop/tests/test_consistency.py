@@ -194,6 +194,14 @@ class FocusRingTest(M.Base):
     def test_which_buttons_ring(self):
         self.assertTrue(F.ringed(self.button(F.primary_css())))
         self.assertFalse(F.ringed(self.show(QPushButton("system"))))
+        from PyQt6.QtWidgets import QToolButton
+        tool = QToolButton()                                 # the ADB commands in "Connect TV"
+        tool.setStyleSheet(F.outline_css(sel="QToolButton"))
+        self.assertTrue(F.ringed(self.show(tool)))
+        self.focus(tool, Qt.FocusReason.TabFocusReason)
+        self.assertIs(self.ring.on, tool)
+        self.assertEqual(F.ring_radius(tool), F.BTN_R)
+        self.assertFalse(F.ringed(self.show(QToolButton())))
         k = F.KeyPill("Субтитры")
         self.ws.append(k)
         self.assertFalse(F.ringed(k))

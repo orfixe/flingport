@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">Küldés TV-re</string>
+    <string name="tile_label">Szünet</string>
+    <string name="settings_label">Beállítások</string>
+    <string name="install_label">Telepítés TV-re</string>
+    <string name="widget_label">TV-távirányító</string>
+    <string name="widget_about">Mi megy a TV-n és milyen hangosan; be-/kikapcsolás, hangerő és szünet.</string>
+    <string name="widget_strip_label">TV-távirányító: egy sor</string>
+    <string name="widget_strip_about">Egy sor: be-/kikapcsolás, hangerőszint a gombjaival, szünet.</string>
+    <string name="widget_power_label">TV be/ki és szünet</string>
+    <string name="widget_power_about">Két gomb: be-/kikapcsolás és szünet.</string>
+    <string name="widget_pad_label">TV-távirányító nyilakkal</string>
+    <string name="widget_pad_about">Nyilak kereszt alakban, vissza, kezdőlap, be-/kikapcsolás; hangerőszint.</string>
+    <string name="widget_volume">Hangerő</string>
+    <string name="widget_volume_label">TV hangerő</string>
+    <string name="widget_volume_about">Halkítás, hangosítás és a hangerőszint.</string>
+    <string name="widget_square_label">TV-távirányító: négyzet</string>
+    <string name="widget_square_about">Be-/kikapcsolás, szünet és hangerő.</string>
+    <string name="widget_media_label">TV-lejátszó</string>
+    <string name="widget_media_about">Mi megy a TV-n; vissza, szünet, előre.</string>
+    <string name="widget_apps_label">TV-alkalmazások</string>
+    <string name="widget_apps_about">Négy alkalmazás a FlingPort csempéiről: egy koppintás megnyitja a TV-n.</string>
+    <string name="widget_one_label">TV bekapcsológombja</string>
+    <string name="widget_one_about">Egy piros gomb.</string>
+    <string name="widget_power">Be-/kikapcsolás</string>
+    <string name="widget_voldown">Hangerő le</string>
+    <string name="widget_volup">Hangerő fel</string>
+    <string name="widget_back">Vissza</string>
+    <string name="widget_home">Kezdőlap</string>
+    <string name="widget_up">Fel</string>
+    <string name="widget_down">Le</string>
+    <string name="widget_left">Balra</string>
+    <string name="widget_right">Jobbra</string>
+    <string name="widget_rew">Visszatekerés</string>
+    <string name="widget_fwd">Előretekerés</string>
+    <string name="widget_pause">Lejátszás / szünet</string>
+</resources>

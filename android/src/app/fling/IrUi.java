@@ -38,7 +38,8 @@ final class IrUi {
         sv.setFillViewport(true);
         sv.setOnApplyWindowInsetsListener((v, ins) -> {
             if (android.os.Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets b = ins.getInsets(android.view.WindowInsets.Type.systemBars() | android.view.WindowInsets.Type.ime());
+                android.graphics.Insets b = ins.getInsets(android.view.WindowInsets.Type.systemBars()
+                        | android.view.WindowInsets.Type.displayCutout() | android.view.WindowInsets.Type.ime());
                 v.setPadding(b.left, b.top, b.right, b.bottom);
             } else {
                 v.setPadding(ins.getSystemWindowInsetLeft(), ins.getSystemWindowInsetTop(), ins.getSystemWindowInsetRight(), ins.getSystemWindowInsetBottom());
@@ -133,7 +134,7 @@ final class IrUi {
             pr.addView(power);
             root.addView(pr, Ui.lp(-1, -2));
             if (of > 1) {
-                TextView vt = ui.text(L.f("Вариант %d из %d", variant, of), 14, ui.fgA(0.55f), false);
+                TextView vt = ui.text(L.f("Вариант %d из %d", variant, of), 14, ui.mute, false);
                 vt.setGravity(Gravity.CENTER);
                 root.addView(vt, ui.margins(Ui.lp(-1, -2), 0, 12, 0, 0));
             }

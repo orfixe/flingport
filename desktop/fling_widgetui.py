@@ -88,44 +88,44 @@ PHRASES = [
     ("Настройки мини-приложения (JSON)", "Mini app settings (JSON)"),
     ("Вставить настройки модуля", "Insert the module's defaults"),
     ("Высота карточки", "Card height"), ("по содержимому", "fits the content"),
-    ("Настроить…", "Set up…"), ("Выключить виджет", "Turn the widget off"), ("Свернуть виджет", "Fold the widget"), ("Развернуть виджет", "Unfold the widget"), ("Загрузить виджет заново", "Reload the widget"),
+    ("Настроить…", "Set up…"), ("Выключить мини-приложение", "Turn the mini app off"), ("Свернуть мини-приложение", "Fold the mini app"), ("Развернуть мини-приложение", "Unfold the mini app"), ("Загрузить мини-приложение заново", "Reload the mini app"),
     ("Хочет подключиться к {h}: разрешить", "Wants to connect to {h}: Allow"),
     ("Удалить мини-приложение «{n}» вместе с его данными?", "Remove the mini app “{n}” and its data?"),
-    ("Виджет загружается…", "The widget is loading…"), ("Запустить снова", "Start again"),
-    ("Виджет остановился.", "The widget stopped."), ("Виджет перестал отвечать и остановлен.", "The widget hung and was stopped."),
-    ("Не удалось открыть виджет.", "The widget could not be opened."),
-    ("Для виджетов нужен Microsoft Edge WebView2, а его нет в системе.",
-     "Widgets need Microsoft Edge WebView2, and this computer doesn't have it."),
-    ("Microsoft Edge WebView2 слишком старый для виджетов.", "Microsoft Edge WebView2 is too old for widgets."),
+    ("Мини-приложение загружается…", "The mini app is loading…"), ("Запустить снова", "Start again"),
+    ("Мини-приложение остановилось.", "The mini app stopped."), ("Мини-приложение перестало отвечать и остановлено.", "The mini app hung and was stopped."),
+    ("Не удалось открыть мини-приложение.", "The mini app could not be opened."),
+    ("Для мини-приложений нужен Microsoft Edge WebView2, а его нет в системе.",
+     "Mini apps need Microsoft Edge WebView2, and this computer doesn't have it."),
+    ("Microsoft Edge WebView2 слишком старый для мини-приложений.", "Microsoft Edge WebView2 is too old for mini apps."),
     ("В этой копии FlingPort нет файла WebView2Loader.dll.", "This copy of FlingPort has no WebView2Loader.dll."),
     ("Установить WebView2", "Install WebView2"), ("Устанавливаю WebView2…", "Installing WebView2…"),
-    ("Для виджетов нужен пакет PyQt6-WebEngine.", "Widgets need the PyQt6-WebEngine package."),
+    ("Для мини-приложений нужен пакет PyQt6-WebEngine.", "Mini apps need the PyQt6-WebEngine package."),
     ("Устанавливаю PyQt6-WebEngine…", "Installing PyQt6-WebEngine…"),
-    ("Виджеты появятся после перезапуска FlingPort.", "Widgets appear after FlingPort restarts."),
+    ("Мини-приложения появятся после перезапуска FlingPort.", "Mini apps appear after FlingPort restarts."),
     ("Перезапустить FlingPort", "Restart FlingPort"), ("Скачать FlingPort", "Download FlingPort"),
     ("подпись Microsoft не подтвердилась, установка отменена", "Microsoft's signature did not check out, nothing was installed"),
     ("установщик WebView2 не справился", "the WebView2 installer failed"),
     ("не удалось установить пакет {p}: установите его сами", "the package {p} could not be installed: install it yourself"),
-    ("Не удалось записать файлы виджета: ", "The widget's files could not be written: "),
+    ("Не удалось записать файлы мини-приложения: ", "The mini app's files could not be written: "),
     ("Не удалось прочитать файл: ", "The file could not be read: "),
-    ("Виджет слишком большой: архив до 5 МБ, распакованный до 20 МБ и 200 файлов.",
-     "The widget is too big: up to 5 MB zipped, 20 MB unpacked and 200 files."),
+    ("Мини-приложение слишком большое: архив до 5 МБ, распакованный до 20 МБ и 200 файлов.",
+     "The mini app is too big: up to 5 MB zipped, 20 MB unpacked and 200 files."),
     ("Это не zip-архив, или он повреждён.", "This is not a zip file, or it is damaged."),
-    ("В архиве опасные пути, виджет не установлен.", "The archive has unsafe paths, the widget was not installed."),
-    ("В архиве есть ссылки на другие файлы, виджет не установлен.",
-     "The archive has links to other files, the widget was not installed."),
-    ("В папке есть ссылки на другие файлы, виджет не установлен.",
-     "The folder has links to other files, the widget was not installed."),
-    ("В архиве два файла с одним именем, виджет не установлен.",
-     "The archive has two files with one name, the widget was not installed."),
+    ("В архиве опасные пути, мини-приложение не установлено.", "The archive has unsafe paths, the mini app was not installed."),
+    ("В архиве есть ссылки на другие файлы, мини-приложение не установлено.",
+     "The archive has links to other files, the mini app was not installed."),
+    ("В папке есть ссылки на другие файлы, мини-приложение не установлено.",
+     "The folder has links to other files, the mini app was not installed."),
+    ("В архиве два файла с одним именем, мини-приложение не установлено.",
+     "The archive has two files with one name, the mini app was not installed."),
     ("В архиве несколько модулей. Добавляйте их по одному.", "The archive has several modules. Add them one at a time."),
     ("Здесь нет модуля MagicMirror²: нужен файл «Имя.js» с вызовом Module.register(\"Имя\").",
      "There is no MagicMirror² module here: it needs a file Name.js that calls Module.register(\"Name\")."),
-    ("Виджет из сетевой папки не устанавливается: скопируйте его на этот компьютер.",
-     "A widget can't be added from a network folder: copy it to this computer."),
-    ("Настройки виджета больше 64 КБ.", "The widget's settings are over 64 KB."),
+    ("Мини-приложение из сетевой папки не устанавливается: скопируйте его на этот компьютер.",
+     "A mini app can't be added from a network folder: copy it to this computer."),
+    ("Настройки мини-приложения больше 64 КБ.", "The mini app's settings are over 64 KB."),
     ("Ошибка в JSON: строка ", "JSON error: line "), (", символ ", ", column "), ("Ошибка в JSON.", "JSON error."),
-    ("Настройки виджета должны быть объектом: { … }.", "The widget's settings must be an object: { … }."),
+    ("Настройки мини-приложения должны быть объектом: { … }.", "The mini app's settings must be an object: { … }."),
 ]
 
 
@@ -138,9 +138,29 @@ def bind(mod) -> None:
     mod.EN_PHRASES.sort(key=lambda kv: -len(kv[0]))
 
 
+def plain_title(name: str) -> str:
+    """A name people can read: "MMM-FlingPortKeys" → "FlingPort Keys", "weather" → "Weather"."""
+    m = name[4:] if name[:4].upper() == "MMM-" else name     # the prefix in any case
+    m = m.replace("-", " ").replace("_", " ")
+    out = []
+    for i, ch in enumerate(m):
+        if i and ch.isupper() and out and out[-1].islower():
+            out.append(" ")
+        out.append(ch)
+    s = "".join(out)
+    for spelled in ("Fling Port", "Flingport"):
+        if s.startswith(spelled):
+            s = "FlingPort" + s[len(spelled):]
+            break
+    return (s[:1].upper() + s[1:]) if s else name
+
+
 def title_of(name: str) -> str:
-    ru, en = NAMES.get(name) or NAMES.get(W.name_now(name), (name, name))    # one added before 0.13.5
-    return en if F.LANG != "ru" else ru
+    found = NAMES.get(name) or NAMES.get(W.name_now(name))    # one added before 0.13.5
+    if found:
+        ru, en = found
+        return en if F.LANG != "ru" else ru
+    return plain_title(name)
 
 
 def catalog_kind(path: str) -> str | None:
@@ -236,8 +256,8 @@ class WebView2Engine(Engine):
                     lambda: QDesktopServices.openUrl(QUrl(RELEASES_URL)))
         v = WV2.version()
         if v is None or F.fling_tools.parse_version(v) < F.fling_tools.parse_version(WV2.MIN_VERSION):
-            return ("Для виджетов нужен Microsoft Edge WebView2, а его нет в системе." if v is None else
-                    "Microsoft Edge WebView2 слишком старый для виджетов.", "Установить WebView2",
+            return ("Для мини-приложений нужен Microsoft Edge WebView2, а его нет в системе." if v is None else
+                    "Microsoft Edge WebView2 слишком старый для мини-приложений.", "Установить WebView2",
                     lambda: install_job("webview2", install_runtime))
         return None
 
@@ -399,9 +419,9 @@ class QtEngine(Engine):
             return None
         import importlib.util
         if importlib.util.find_spec("PyQt6.QtWebEngineCore") is None:
-            return ("Для виджетов нужен пакет PyQt6-WebEngine.", "Установить",
+            return ("Для мини-приложений нужен пакет PyQt6-WebEngine.", "Установить",
                     lambda: install_job("qtwebengine", install_qtwebengine))
-        return "Виджеты появятся после перезапуска FlingPort.", "Перезапустить FlingPort", F.restart_ui
+        return "Мини-приложения появятся после перезапуска FlingPort.", "Перезапустить FlingPort", F.restart_ui
 
     _proxy = None
 
@@ -683,8 +703,8 @@ class Card(QFrame):
             return
         self.stop()
         self.problem = why
-        self._say({"hung": "Виджет перестал отвечать и остановлен.", "open": "Не удалось открыть виджет."}.get(
-            why, "Виджет остановился."), "Запустить снова", self.restart)
+        self._say({"hung": "Мини-приложение перестало отвечать и остановлено.", "open": "Не удалось открыть мини-приложение."}.get(
+            why, "Мини-приложение остановилось."), "Запустить снова", self.restart)
 
     def _say(self, text, button, fn):
         self._fix_fn = fn
@@ -788,10 +808,10 @@ class Card(QFrame):
                         lambda h=h: lib.update(name, hosts=[*self.record["hosts"], h]))
         if self.blocked:
             m.addSeparator()
-        m.addAction("Развернуть виджет" if self.folded() else "Свернуть виджет", self.fold)
-        m.addAction("Загрузить виджет заново", self.restart)
+        m.addAction("Развернуть мини-приложение" if self.folded() else "Свернуть мини-приложение", self.fold)
+        m.addAction("Загрузить мини-приложение заново", self.restart)
         m.addAction("Настроить…", lambda: self.cards.open_setup(name))
-        m.addAction("Выключить виджет", lambda: lib.update(name, enabled=False))
+        m.addAction("Выключить мини-приложение", lambda: lib.update(name, enabled=False))
         m.addSeparator()
         c = self.cards
         if c.in_panel(name):
@@ -1130,6 +1150,11 @@ def provider_changed(namespace: str) -> None:
 def _check(text, on):
     b = QCheckBox(F.tr(text))
     b.setFont(F.font(12))
+    c, T = F.Theme.css, F.T                    # the dialog's background is the theme's: so is the box
+    b.setStyleSheet(f"QCheckBox{{color:{c(T.fg)};spacing:8px}}"
+                    f"QCheckBox::indicator{{width:13px;height:13px;border-radius:4px;"
+                    f"border:1px solid {c(T.fg_a(0.45))};background:transparent}}"
+                    f"QCheckBox::indicator:checked{{background:{c(T.accent)};border:1px solid {c(T.accent)}}}")
     b.setChecked(on)
     return b
 
@@ -1164,9 +1189,12 @@ class AddDialog(_Dialog):
     """What the module is and what it asks for; nothing is written before "Add"."""
 
     def __init__(self, pkg: W.Package, old: dict | None, parent=None, start: dict | None = None):
-        super().__init__(parent, title_of(pkg.name) + (f" {pkg.version}" if pkg.version else ""),
+        super().__init__(parent, title_of(pkg.name),
                          "Обновить мини-приложение" if old else "Добавить")
         import fling_settings as S
+        known = pkg.name in NAMES or W.name_now(pkg.name) in NAMES
+        if pkg.version and not known:                 # built-in cards keep the version off the title
+            self.body.addWidget(S.note(pkg.version, 11))
         if pkg.helper:
             self.body.addWidget(F.label("Модуль может не работать: ему нужна серверная часть MagicMirror "
                                         "(node_helper.js), а во FlingPort её нет.", 12, F.T.orange, wrap=True))
@@ -1200,6 +1228,7 @@ class SetupDialog(_Dialog):
         self.body.addWidget(S.section("Настройки мини-приложения (JSON)"))
         self.edit = QPlainTextEdit()
         self.edit.setFont(F.font(12, mono=True))
+        self.edit.setStyleSheet(F.field_css(sel="QPlainTextEdit", pad="4px"))   # as the other fields, in any theme
         self.edit.setMinimumHeight(170)
         self.defaults = W.find_defaults(library.source(record["module"]))
         self.edit.setPlainText(self._text(record["config"] or self.defaults))
@@ -1218,6 +1247,11 @@ class SetupDialog(_Dialog):
         self.height_.setRange(W.MIN_H - 1, W.MAX_H)               # one below the least: "fits the content"
         self.height_.setSpecialValueText(F.tr("по содержимому"))
         self.height_.setMinimumWidth(190)
+        self.height_.setFixedHeight(26)
+        self.height_.setFont(F.font(12))
+        # the theme's field, not Qt's white one; its two arrows go, the wheel and the arrow keys stay
+        self.height_.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
+        self.height_.setStyleSheet(F.field_css(6, sel="QSpinBox"))
         self.height_.setValue(record["height"] or W.MIN_H - 1)
         row.addWidget(self.height_); row.addStretch(1)
         self.body.addLayout(row)
@@ -1275,7 +1309,7 @@ class WidgetsPage(QWidget):
         row.addWidget(S.button("Добавить zip…", self._pick_zip, primary=True))
         row.addWidget(S.button("Добавить папку…", self._pick_folder))
         row.addWidget(S.link_button("Найти модули…", MODULES_URL))
-        row.addWidget(S.link_button("Как сделать свой виджет", GUIDE_URL.format(".ru" if F.LANG == "ru" else "")))
+        row.addWidget(S.link_button("Как сделать своё мини-приложение", GUIDE_URL.format(".ru" if F.LANG == "ru" else "")))
         row.addStretch(1)
         v.addLayout(row)
         self.more_title = S.section("В комплекте с FlingPort")

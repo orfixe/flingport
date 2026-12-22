@@ -18,7 +18,7 @@ const ctx = { chrome: stub(), navigator: { userAgent: "Chrome/130" }, URL, URLSe
               setTimeout, clearTimeout, console };
 ctx.globalThis = ctx;
 vm.createContext(ctx);
-vm.runInContext(code + "\n;globalThis.__t = { cleanUrl, embedPage, castTarget, urlStart, parseClock, ytVideo, startPoint };", ctx);
+vm.runInContext(code + "\n;globalThis.__t = { cleanUrl, embedPage, castTarget, urlStart, parseClock, ytVideo, startPoint, resumePoint, exactPoint, bridgeUrl, fromThisExtension };", ctx);
 const B = ctx.__t;
 
 test("embedded players → the video's own page", () => {
@@ -75,6 +75,16 @@ test("where the TV starts", () => {
   assert.equal(B.startPoint("auto", at(200), link), 200);
   assert.equal(B.startPoint("auto", null, link), 90);
   assert.equal(B.startPoint("now", at(4), link), 4);
+});
+
+test("from the beginning is 0, even with a resume point or a timestamp in the link", () => {
+  const mid = { time: 200, duration: 600, ended: false };
+  const link = "https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=90";
+  assert.equal(B.startPoint("start", mid, link), 0);
+  assert.equal(B.startPoint("start", null, link), 0);
+  assert.equal(B.startPoint("start", { time: 4, duration: 600, ended: false }, link), 0);
+  assert.equal(B.startPoint("auto", null, link), 90);
+  assert.equal(B.resumePoint({ time: 4, duration: 600, ended: false }), null);   // under 5 s: not a resume
 });
 
 test("a video playing inside an article goes as the video", () => {

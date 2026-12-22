@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">An TV senden</string>
+    <string name="tile_label">Pause</string>
+    <string name="settings_label">Einstellungen</string>
+    <string name="install_label">Auf TV installieren</string>
+    <string name="widget_label">TV-Fernbedienung</string>
+    <string name="widget_about">Was auf dem TV läuft und wie laut; Ein/Aus, Lautstärke und Pause.</string>
+    <string name="widget_strip_label">TV-Fernbedienung: eine Zeile</string>
+    <string name="widget_strip_about">Eine Zeile: Ein/Aus, Lautstärke mit ihren Tasten, Pause.</string>
+    <string name="widget_power_label">TV: Ein/Aus und Pause</string>
+    <string name="widget_power_about">Zwei Tasten: Ein/Aus und Pause.</string>
+    <string name="widget_pad_label">TV-Fernbedienung mit Pfeilen</string>
+    <string name="widget_pad_about">Pfeile als Kreuz, Zurück, Start und Ein/Aus; die Lautstärke.</string>
+    <string name="widget_volume">Lautstärke</string>
+    <string name="widget_volume_label">TV-Lautstärke</string>
+    <string name="widget_volume_about">Leiser, lauter und der Pegel.</string>
+    <string name="widget_square_label">TV-Fernbedienung: Quadrat</string>
+    <string name="widget_square_about">Ein/Aus, Pause und Lautstärke.</string>
+    <string name="widget_media_label">TV-Player</string>
+    <string name="widget_media_about">Was auf dem TV läuft; zurück, Pause, vor.</string>
+    <string name="widget_apps_label">TV-Apps</string>
+    <string name="widget_apps_about">Vier Apps aus den FlingPort-Kacheln: Antippen öffnet sie auf dem TV.</string>
+    <string name="widget_one_label">TV Ein/Aus</string>
+    <string name="widget_one_about">Eine rote Taste.</string>
+    <string name="widget_power">Ein/Aus</string>
+    <string name="widget_voldown">Leiser</string>
+    <string name="widget_volup">Lauter</string>
+    <string name="widget_back">Zurück</string>
+    <string name="widget_home">Start</string>
+    <string name="widget_up">Hoch</string>
+    <string name="widget_down">Runter</string>
+    <string name="widget_left">Links</string>
+    <string name="widget_right">Rechts</string>
+    <string name="widget_rew">Zurückspulen</string>
+    <string name="widget_fwd">Vorspulen</string>
+    <string name="widget_pause">Wiedergabe / Pause</string>
+</resources>

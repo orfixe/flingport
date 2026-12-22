@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">Теледидарға</string>
+    <string name="tile_label">Кідірту</string>
+    <string name="settings_label">Параметрлер</string>
+    <string name="install_label">Теледидарға орнату</string>
+    <string name="widget_label">Теледидар пульті</string>
+    <string name="widget_about">Теледидарда не ойнап тұрғаны және дыбыс деңгейі; қуат, дыбыс және кідірту.</string>
+    <string name="widget_strip_label">Теледидар пульті: бір қатар</string>
+    <string name="widget_strip_about">Бір қатар: қуат, дыбыс деңгейі мен оның түймелері, кідірту.</string>
+    <string name="widget_power_label">Теледидар қуаты мен кідірту</string>
+    <string name="widget_power_about">Екі түйме: қуат және кідірту.</string>
+    <string name="widget_pad_label">Көрсеткілері бар теледидар пульті</string>
+    <string name="widget_pad_about">Крест түріндегі көрсеткілер, артқа, басты бет және қуат; дыбыс деңгейі.</string>
+    <string name="widget_volume">Дыбыс деңгейі</string>
+    <string name="widget_volume_label">Теледидар дыбыс деңгейі</string>
+    <string name="widget_volume_about">Ақырынырақ, қаттырақ және деңгейі.</string>
+    <string name="widget_square_label">Теледидар пульті: шаршы</string>
+    <string name="widget_square_about">Қуат, кідірту және дыбыс деңгейі.</string>
+    <string name="widget_media_label">Теледидар ойнатқышы</string>
+    <string name="widget_media_about">Теледидарда не ойнап тұрғаны; артқа, кідірту, алға.</string>
+    <string name="widget_apps_label">Теледидар қолданбалары</string>
+    <string name="widget_apps_about">FlingPort тақташаларынан төрт қолданба: түртсеңіз, теледидарда ашылады.</string>
+    <string name="widget_one_label">Теледидар қуаты</string>
+    <string name="widget_one_about">Бір қызыл түйме.</string>
+    <string name="widget_power">Қуат</string>
+    <string name="widget_pause">Кідірту / ойнату</string>
+    <string name="widget_voldown">Ақырынырақ</string>
+    <string name="widget_volup">Қаттырақ</string>
+    <string name="widget_back">Артқа</string>
+    <string name="widget_home">Басты бет</string>
+    <string name="widget_up">Жоғары</string>
+    <string name="widget_down">Төмен</string>
+    <string name="widget_left">Солға</string>
+    <string name="widget_right">Оңға</string>
+    <string name="widget_ok">OK</string>
+    <string name="widget_rew">Артқа айналдыру</string>
+    <string name="widget_fwd">Алға айналдыру</string>
+</resources>

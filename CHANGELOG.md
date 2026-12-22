@@ -11,8 +11,33 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ## [Unreleased]
 
 ## [0.13.6] - 2026-12-22
+### Added
+- Linux: on a desktop that shows no tray icons (GNOME without the AppIndicator extension) the panel stays open as a window and FlingPort says so once. Esc or "Quit FlingPort" in the panel's menu closes FlingPort; once the icon is there, the panel hides as usual.
+- Linux: with Wayland and no X11 at all (no `DISPLAY`), FlingPort starts through Qt's Wayland plugin. Wherever X11 or XWayland is there, as on KDE, nothing changes.
+- Linux installer: Alpine (`apk`) is recognised. With no known package manager the installer names the system libraries Qt needs instead of saying that everything is installed.
+- Windows, Linux: Settings → General → "Stay open when I click elsewhere": the panel stays on the screen until the tray icon is clicked. Off by default.
+- Windows, Linux: seven more interface languages — Azərbaycanca, Беларуская, Кыргызча, Қазақша, Oʻzbekcha, Հայերեն, ქართული. "As the system" picks them from the system's language. The translations are machine-made and were checked for placeholders and sense by sample only; a wrong word is worth an issue.
+- Windows, Linux: the 22 other languages are translated nearly in full, the guide ("How to use") included; before, a part of the buttons and all of the guide stayed English in half of them.
+- Android: the app's own texts are translated in all 22 other languages, not just a hundred of them. The translations are machine-made and were checked for placeholders and sense by sample only; a wrong word is worth an issue.
 ### Changed
+- A pale "partial" stands beside every language whose translation is not whole, in the lists of languages on Windows, Linux, Android and macOS. It is counted from the translation itself: under 95 % of the texts is partial, which today is every language but English and Russian. The word is only shown; the names, their order and the saved choice are as they were.
 - The list of interface languages is in alphabetical order of the languages' own names, Latin script first, then the other scripts, on Windows, Linux, Android and macOS. "As the system" stays first.
+- Browser extension: the popup and the options page use the app's colours and corner radii, follow the browser's light or dark scheme and font size. Icon buttons and the progress bar have names for the keyboard and a screen reader. A web page can send the extension only the two messages of the YouTube card.
+- Windows, Linux and macOS: the cards beside the remote are called mini apps everywhere in the app and the guides. A module that FlingPort does not know is shown under a readable name, without the MMM- prefix; its version is on a line of its own.
+
+### Fixed
+- Windows, Linux: the first run shows the language of the system as selected and saves "As the system" unless another language is picked (it used to save the detected language itself, so a later change of the system's language was not followed). The list of languages there scrolls instead of opening as tall as the screen.
+- Windows, Linux: Settings → General scrolls the list of languages to the chosen one; a saved language that no longer exists is shown as "As the system" instead of the system's language being marked as chosen.
+- Windows, Linux, in languages other than English and Russian: "Type text", "Link to TV", "Select TV" in the compact view, "Menu ▾" and buttons with a key in brackets stayed English; Ukrainian words were spoilt when a text was translated twice ("Вибрати TV").
+- Windows, LIVE: with the LIVE window behind another window, or minimised, the mouse no longer goes on moving the cursor on the TV from the place where the picture had been.
+- Android: pale captions, hints and times are easier to read in the light, dark and AMOLED themes; the keys keep their sizes.
+- The English interface on Windows and Linux: the two notes under the list of languages were in Russian.
+- Windows: "As the system" follows the Windows display language, not the regional format (English Windows with Russian dates and numbers got the Russian interface). When the first preferred language has no translation, the next one is taken. Linux reads `LANGUAGE` before `LANG`.
+- Windows, Linux: on the pinned remote "Back" and "Home" no longer lie on the ring or run past the window.
+- Windows, Linux: green, orange and red words are readable on the light themes.
+- Windows, Linux: the program's question and input boxes are in the theme's colours, with its fields and buttons, and their buttons are in the interface's language (they were "OK" and "Cancel" in every language, white on a dark window).
+- Windows, Linux: a mini app's settings window in a dark theme no longer has a white text box, a white height field and white check boxes.
+- Windows, Linux: the TV chooser no longer cuts its last line; the Climate window opens as tall as its fields.
 
 ## [0.13.5] - 2026-12-22
 

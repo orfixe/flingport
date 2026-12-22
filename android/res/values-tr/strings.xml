@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">TV\'ye gönder</string>
+    <string name="tile_label">Duraklat</string>
+    <string name="settings_label">Ayarlar</string>
+    <string name="install_label">TV\'ye yükle</string>
+    <string name="widget_label">TV kumandası</string>
+    <string name="widget_about">TV\'de ne oynadığı ve ses düzeyi; güç, ses ve duraklatma.</string>
+    <string name="widget_strip_label">TV kumandası: tek satır</string>
+    <string name="widget_strip_about">Tek satır: güç, ses düzeyi ve tuşları, duraklatma.</string>
+    <string name="widget_power_label">TV güç ve duraklatma</string>
+    <string name="widget_power_about">İki tuş: güç ve duraklatma.</string>
+    <string name="widget_pad_label">Oklu TV kumandası</string>
+    <string name="widget_pad_about">Artı biçiminde oklar, geri, ana ekran ve güç; ses düzeyi.</string>
+    <string name="widget_volume">Ses</string>
+    <string name="widget_volume_label">TV sesi</string>
+    <string name="widget_volume_about">Sesi kısma, açma ve düzeyi.</string>
+    <string name="widget_square_label">TV kumandası: kare</string>
+    <string name="widget_square_about">Güç, duraklatma ve ses.</string>
+    <string name="widget_media_label">TV oynatıcısı</string>
+    <string name="widget_media_about">TV\'de ne oynadığı; geri, duraklatma, ileri.</string>
+    <string name="widget_apps_label">TV uygulamaları</string>
+    <string name="widget_apps_about">FlingPort kutucuklarından dört uygulama: dokununca TV\'de açılır.</string>
+    <string name="widget_one_label">TV güç tuşu</string>
+    <string name="widget_one_about">Tek kırmızı tuş.</string>
+    <string name="widget_power">Güç</string>
+    <string name="widget_voldown">Sesi azalt</string>
+    <string name="widget_volup">Sesi artır</string>
+    <string name="widget_back">Geri</string>
+    <string name="widget_home">Ana ekran</string>
+    <string name="widget_up">Yukarı</string>
+    <string name="widget_down">Aşağı</string>
+    <string name="widget_left">Sol</string>
+    <string name="widget_right">Sağ</string>
+    <string name="widget_rew">Geri sar</string>
+    <string name="widget_fwd">İleri sar</string>
+    <string name="widget_pause">Oynat / duraklat</string>
+</resources>

@@ -163,6 +163,21 @@ class PrepareEnvTest(unittest.TestCase):
             self.assertEqual(env["QT_QPA_PLATFORM"], "xcb")
             self.assertEqual(self._run(1.25, env)["QT_SCALE_FACTOR"], "2.5")   # restarted: still once
 
+    def test_linux_wayland_without_xwayland(self):
+        with mock.patch.object(P, "IS_LINUX", True), mock.patch.object(P, "IS_WIN", False):
+            env = self._run(env={"WAYLAND_DISPLAY": "wayland-0"})
+            self.assertEqual(env["QT_QPA_PLATFORM"], "wayland")
+
+    def test_linux_kde_wayland_keeps_xcb(self):
+        with mock.patch.object(P, "IS_LINUX", True), mock.patch.object(P, "IS_WIN", False):
+            env = self._run(env={"WAYLAND_DISPLAY": "wayland-0", "DISPLAY": ":0"})
+            self.assertEqual(env["QT_QPA_PLATFORM"], "xcb")
+
+    def test_linux_platform_already_set_is_kept(self):
+        with mock.patch.object(P, "IS_LINUX", True), mock.patch.object(P, "IS_WIN", False):
+            env = self._run(env={"QT_QPA_PLATFORM": "wayland", "DISPLAY": ":0"})
+            self.assertEqual(env["QT_QPA_PLATFORM"], "wayland")
+
 
 class SettingsRowTest(unittest.TestCase):
     """Settings → Appearance → Scale: picked, applied (with a restart) and cancelled like the theme."""

@@ -43,8 +43,8 @@ ERRORS = {
 
 EN = [
     ("Климат", "Climate"),
-    ("Температура в комнате и термостат из Home Assistant. Их показывает виджет «Климат».",
-     "The room temperature and the thermostat from Home Assistant, shown by the Climate widget."),
+    ("Температура в комнате и термостат из Home Assistant. Их показывает мини-приложение «Климат».",
+     "The room temperature and the thermostat from Home Assistant, shown by the Climate mini app."),
     ("Адрес Home Assistant", "Home Assistant address"),
     ("Долгосрочный токен доступа", "Long-lived access token"),
     ("Токен сохранён. Вставьте новый, чтобы заменить.", "The token is saved. Paste a new one to replace it."),
@@ -63,7 +63,7 @@ EN = [
      "With one thermostat, the sensor's values show on it; otherwise on their own."),
     ("Отметьте термостат или выберите датчик.", "Tick a thermostat or choose a sensor."),
     ("Сохранить", "Save"), ("Забыть Home Assistant", "Forget Home Assistant"),
-    ("Сохранено. Температура появится в виджете.", "Saved. The temperature will show in the widget."),
+    ("Сохранено. Температура появится в мини-приложении.", "Saved. The temperature will show in the mini app."),
     ("Home Assistant забыт. Токен удалён с этого компьютера; в Home Assistant его можно отозвать в профиле.",
      "Home Assistant is forgotten. The token is deleted from this computer; you can revoke it in your Home Assistant profile."),
     (HTTP_NOTE, "This address isn't encrypted (http): people on your network could see the token."),
@@ -112,9 +112,10 @@ class ClimateWindow(QWidget):
         pal = self.palette(); pal.setColor(self.backgroundRole(), T.bg); self.setPalette(pal)
         self.setAutoFillBackground(True)
         F.fit_window(self, 480, 620, 380, 360)
+        self._tall = self.height()                    # with the thermostats listed
 
         outer = QVBoxLayout(self); outer.setContentsMargins(0, 0, 0, 0)
-        body = QWidget(); body.setObjectName("climate")
+        body = self.body = QWidget(); body.setObjectName("climate")
         body.setStyleSheet("QWidget#climate{background:transparent}")
         page = QScrollArea(); page.setWidget(body); page.setWidgetResizable(True)
         page.setFrameShape(QFrame.Shape.NoFrame)
@@ -124,7 +125,7 @@ class ClimateWindow(QWidget):
         v = QVBoxLayout(body); v.setContentsMargins(*F.PAGE_MARGINS); v.setSpacing(8)
         quiet = T.fg_a(0.58)
         v.addWidget(F.h1("Климат"))
-        v.addWidget(F.label("Температура в комнате и термостат из Home Assistant. Их показывает виджет «Климат».",
+        v.addWidget(F.label("Температура в комнате и термостат из Home Assistant. Их показывает мини-приложение «Климат».",
                             11.5, quiet, wrap=True))
 
         self.url = self._field(v, "Адрес Home Assistant", "http://homeassistant.local:8123")
@@ -236,6 +237,19 @@ class ClimateWindow(QWidget):
         self.profile.setEnabled(real)
         self.pick.setVisible(self._good is not None)
         self.save.setVisible(self._good is not None)
+        self._fit()
+
+    def _fit(self) -> None:
+        """As tall as what it shows: before Home Assistant answers that is the two fields, and half
+        the window stood empty. It grows for the list; under the user's hands it never shrinks."""
+        if self._good is not None:
+            if self.height() < self._tall:
+                self.resize(self.width(), self._tall)
+        elif not self.isVisible():
+            lay = self.body.layout()
+            lay.activate()
+            h = lay.totalHeightForWidth(self.width()) if lay.hasHeightForWidth() else lay.totalSizeHint().height()
+            self.resize(self.width(), min(self._tall, max(self.minimumHeight(), h + 48)))   # + a line of status
 
     def _login(self) -> tuple[str, str]:
         """The address and the token to use: the typed one, or the saved one at its own address."""
@@ -338,7 +352,7 @@ class ClimateWindow(QWidget):
         self.token.clear()
         self.token.setPlaceholderText("Токен сохранён. Вставьте новый, чтобы заменить.")
         self.forget.show()
-        self._say("Сохранено. Температура появится в виджете.")
+        self._say("Сохранено. Температура появится в мини-приложении.")
 
     def run_forget(self) -> None:
         try:

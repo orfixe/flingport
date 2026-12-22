@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">Transmitir al TV</string>
+    <string name="tile_label">Pausa</string>
+    <string name="settings_label">Ajustes</string>
+    <string name="install_label">Instalar en el TV</string>
+    <string name="widget_label">Mando de TV</string>
+    <string name="widget_about">Qué hay en el TV y a qué volumen; encendido, volumen y pausa.</string>
+    <string name="widget_strip_label">Mando de TV: una fila</string>
+    <string name="widget_strip_about">Una fila: encendido, nivel de volumen con sus botones y pausa.</string>
+    <string name="widget_power_label">Encendido y pausa del TV</string>
+    <string name="widget_power_about">Dos botones: encendido y pausa.</string>
+    <string name="widget_pad_label">Mando de TV con flechas</string>
+    <string name="widget_pad_about">Las flechas en cruz, atrás, inicio y encendido; el nivel de volumen.</string>
+    <string name="widget_volume">Volumen</string>
+    <string name="widget_volume_label">Volumen del TV</string>
+    <string name="widget_volume_about">Bajar, subir y el nivel.</string>
+    <string name="widget_square_label">Mando de TV: cuadrado</string>
+    <string name="widget_square_about">Encendido, pausa y volumen.</string>
+    <string name="widget_media_label">Reproductor del TV</string>
+    <string name="widget_media_about">Qué hay en el TV; atrás, pausa, adelante.</string>
+    <string name="widget_apps_label">Apps de TV</string>
+    <string name="widget_apps_about">Cuatro apps de los mosaicos de FlingPort: un toque abre una en el TV.</string>
+    <string name="widget_one_label">Encendido del TV</string>
+    <string name="widget_one_about">Un botón rojo.</string>
+    <string name="widget_power">Encendido</string>
+    <string name="widget_voldown">Bajar volumen</string>
+    <string name="widget_volup">Subir volumen</string>
+    <string name="widget_back">Atrás</string>
+    <string name="widget_home">Inicio</string>
+    <string name="widget_up">Arriba</string>
+    <string name="widget_down">Abajo</string>
+    <string name="widget_left">Izquierda</string>
+    <string name="widget_right">Derecha</string>
+    <string name="widget_rew">Retroceso rápido</string>
+    <string name="widget_fwd">Avance rápido</string>
+    <string name="widget_pause">Reproducir / pausa</string>
+</resources>

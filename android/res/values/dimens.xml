@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Shared sizes of the FlingPort look: page, cards, keys, tap targets. Java screens read the same numbers. -->
+<resources>
+    <dimen name="tap">48dp</dimen>
+    <dimen name="page_pad">14dp</dimen>
+    <dimen name="page_pad_top">10dp</dimen>
+    <dimen name="card_radius">18dp</dimen>
+    <dimen name="card_pad_h">6dp</dimen>
+    <dimen name="card_pad_v">8dp</dimen>
+    <dimen name="row_radius">12dp</dimen>
+    <dimen name="btn_radius">14dp</dimen>
+    <dimen name="chip_radius">10dp</dimen>
+    <dimen name="field_radius">12dp</dimen>
+    <dimen name="dialog_radius">28dp</dimen>
+</resources>

@@ -17,7 +17,7 @@ import time
 from PyQt6.QtCore import QPoint, QPointF, QRectF, QSize, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QColor, QFont, QGuiApplication, QMovie, QPainter, QPainterPath, QPen, QPixmap
 from PyQt6.QtWidgets import (QAbstractButton, QFrame, QHBoxLayout, QLabel, QLineEdit, QPushButton,
-                             QScrollArea, QVBoxLayout, QWidget)
+                             QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
 F = None          # fling_app, set by it before the first window
 
@@ -197,7 +197,7 @@ class TvRow(QAbstractButton):
         name = F.TA.clean_name(d.get("name") or d["ip"])
         self.name.setText(name)
         self.kind.setText(kind)
-        col = T.green if online else T.fg_a(0.35)
+        col = T.green_dot if online else T.fg_a(0.35)
         self.dot.setStyleSheet(f"background:{_css(col)};border-radius:4px")
         self.mark.setVisible(current)
         ip = "" if d["ip"].startswith("wfd:") else d["ip"]      # Miracast: no IP, Wi-Fi Direct
@@ -286,7 +286,11 @@ class DevicePicker(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(1, 1, 1, 1)
         self.body = QWidget()
-        outer.addWidget(_scroll(self.body))
+        # as tall as its lines are at this width, not as their narrowest wrap would be (a scroll area
+        # otherwise holds the body to that taller size and cuts the last line)
+        self.body.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Ignored)
+        self.area = _scroll(self.body)
+        outer.addWidget(self.area)
         v = QVBoxLayout(self.body)
         v.setContentsMargins(8, 6, 8, 8)
         v.setSpacing(4)
@@ -546,18 +550,25 @@ class DevicePicker(QWidget):
         w.hide()                                # gone at once, not when deleteLater runs
         w.deleteLater()
 
-    def sizeHint(self):
-        """The whole content, but no taller than the screen (the rest scrolls)."""
+    def _whole(self) -> int:
+        """The height of all of it at the window's width."""
         lay = self.body.layout()
         lay.activate()
         h = lay.totalHeightForWidth(WIDTH - 2) if lay.hasHeightForWidth() else lay.totalSizeHint().height()
-        h += 2
-        scr = self.screen()
+        return h + 2
+
+    def sizeHint(self):
+        """The whole content, but no taller than the screen (the rest scrolls)."""
+        h, scr = self._whole(), self.screen()
         return QSize(WIDTH, min(h, scr.availableGeometry().height() - 60) if scr else h)
 
     def adjustSize(self):
         """Its bottom edge stays by the button (also called by the Tailscale group after it changes)."""
         size = self.sizeHint()
+        # a scroll bar only when the screen is too low for it all: one shown for a moment while the text
+        # grew made the lines narrower, so longer, and then it stayed and the last line was cut
+        P_ = Qt.ScrollBarPolicy
+        self.area.setVerticalScrollBarPolicy(P_.ScrollBarAsNeeded if size.height() < self._whole() else P_.ScrollBarAlwaysOff)
         if size != self.size():
             self.resize(size)
             self._place()

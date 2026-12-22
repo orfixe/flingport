@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">Enviar para TV</string>
+    <string name="tile_label">Pausar</string>
+    <string name="settings_label">Configurações</string>
+    <string name="install_label">Instalar na TV</string>
+    <string name="widget_label">Controle da TV</string>
+    <string name="widget_about">O que está na TV e o volume; energia, volume e pausa.</string>
+    <string name="widget_strip_label">Controle da TV: uma linha</string>
+    <string name="widget_strip_about">Uma linha: energia, o nível do volume com seus botões e pausa.</string>
+    <string name="widget_power_label">Energia e pausa da TV</string>
+    <string name="widget_power_about">Dois botões: energia e pausa.</string>
+    <string name="widget_pad_label">Controle da TV com setas</string>
+    <string name="widget_pad_about">Setas em cruz, voltar, início e energia; o nível do volume.</string>
+    <string name="widget_volume">Volume</string>
+    <string name="widget_volume_label">Volume da TV</string>
+    <string name="widget_volume_about">Diminuir, aumentar e o nível.</string>
+    <string name="widget_square_label">Controle da TV: quadrado</string>
+    <string name="widget_square_about">Energia, pausa e volume.</string>
+    <string name="widget_media_label">Player da TV</string>
+    <string name="widget_media_about">O que está na TV; voltar, pausa, avançar.</string>
+    <string name="widget_apps_label">Apps da TV</string>
+    <string name="widget_apps_about">Quatro apps dos blocos do FlingPort: um toque abre um deles na TV.</string>
+    <string name="widget_one_label">Botão de energia da TV</string>
+    <string name="widget_one_about">Um botão vermelho.</string>
+    <string name="widget_power">Energia</string>
+    <string name="widget_voldown">Diminuir volume</string>
+    <string name="widget_volup">Aumentar volume</string>
+    <string name="widget_back">Voltar</string>
+    <string name="widget_home">Início</string>
+    <string name="widget_up">Cima</string>
+    <string name="widget_down">Baixo</string>
+    <string name="widget_left">Esquerda</string>
+    <string name="widget_right">Direita</string>
+    <string name="widget_rew">Voltar o vídeo</string>
+    <string name="widget_fwd">Avançar</string>
+    <string name="widget_pause">Reproduzir / pausar</string>
+</resources>

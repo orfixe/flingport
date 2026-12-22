@@ -31,13 +31,13 @@ Two parts:
 
 1. Download **`Flingport-Setup-….exe`** from [Releases](https://github.com/orfixe/flingport/releases).
    *Optional:* **verify your download** — every release has `SHA256SUMS.txt` signed with the
-   FlingPort release key; [SECURITY.md](../SECURITY.md#is-my-copy-the-real-fling) shows the two
+   FlingPort release key; [SECURITY.md](../SECURITY.md#is-my-copy-the-real-flingport) shows the two
    commands. Only files that pass this check are the real FlingPort.
 2. Run it. **SmartScreen** may say "Windows protected your PC" — the setup isn't signed with a
    paid certificate. Click **More info → Run anyway**.
 3. Pick the extras (desktop icon, start with Windows, *Install on TV* for `.apk` files, the `fling`
    command) and finish — FlingPort starts. It installs for your user only, no admin rights needed.
-4. To remove it: *Settings → Apps → Fling → Uninstall*. Your settings stay in `%APPDATA%\Fling`.
+4. To remove it: *Settings → Apps → FlingPort → Uninstall*. Your settings stay in `%APPDATA%\Fling`.
    Some antivirus products are wary of unsigned apps; if Fling.exe or fling-guard.exe lands in
    quarantine, add `%LOCALAPPDATA%\Programs\Fling` to the exclusions.
 
@@ -75,14 +75,19 @@ Update: run `install.cmd` again. Remove: `uninstall.cmd`.
 
 ## Part 2. The browser extension
 
-A FlingPort button in the toolbar (cast, pause, seek, volume, remote), "Cast … to TV" in the
+A FlingPort button in the toolbar (cast, pause, seek, volume), "Cast … to TV" in the
 right-click menu on links and videos, and **Alt+Shift+C**. If the page's video is already
-playing, the TV resumes at the same spot.
+playing, the TV resumes at the same spot. The TV remote stays in the FlingPort panel.
 
-Files: `%LOCALAPPDATA%\Programs\Fling\extension` after the setup, `%LOCALAPPDATA%\Fling\extension` after a
-source install. The folder holds `chrome` (for Chrome, Edge and the others) and the Firefox zip.
+The extension comes **inside the app**. There is no separate zip on the GitHub release.
+In FlingPort open **Install the extension…** (the panel, or Settings → Casting). The app
+opens the browser and walks you through it. Files it uses: `%LOCALAPPDATA%\Programs\Fling\extension`
+after the setup, `%LOCALAPPDATA%\Fling\extension` after a source install. The folder holds `chrome`
+(for Chrome, Edge and the others) and the Firefox zip.
 
 ### Chrome, Edge, Brave, Opera, Vivaldi, Yandex
+
+Prefer **Install the extension…**. If you finish by hand:
 
 1. Open `chrome://extensions` (Edge: `edge://extensions`).
 2. Turn on **Developer mode**.
@@ -94,7 +99,8 @@ Keep the folder where it is — the browser loads the extension from it.
 ### Firefox
 
 Until the extension is on addons.mozilla.org, regular Firefox loads it temporarily (until restart):
-`about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** → `fling-firefox-…zip` in that `extension` folder.
+`about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** → `fling-firefox-…zip` in the
+app's `extension` folder (not a download from the GitHub release).
 Permanently: Firefox Developer Edition / Nightly with `xpinstall.signatures.required = false`,
 then `about:addons` → ⚙ → **Install Add-on From File…**.
 
@@ -139,9 +145,9 @@ FlingPort in Safari → Settings → Extensions.
 
 | Symptom | Fix |
 |---|---|
-| "No TV selected" | Same network? Allow Fling/Python on **Private** networks in Windows Firewall; set your network profile to **Private**. VPNs, guest Wi-Fi and router "client isolation" block discovery — add the TV by IP (**Select** in the panel footer → Add by IP) |
+| "No TV selected" | Same network? Allow FlingPort/Python on **Private** networks in Windows Firewall; set your network profile to **Private**. VPNs, guest Wi-Fi and router "client isolation" block discovery — add the TV by IP (**Select** in the panel footer → Add by IP) |
 | Extension says the app isn't running | Start FlingPort. If port 47613 is taken, set `"bridge_port"` in `fling.json` and the same port in the extension settings |
-| "Cast this tab" is grey | Install the extension and open a video tab |
+| "Cast this tab" is grey | Use **Install the extension…** in FlingPort and open a video tab |
 | Pause ignored on YouTube | Pair the remote — YouTube on the TV ignores Cast pause |
 | Mic silent | Settings → Privacy & security → Microphone → allow desktop apps. On laptops with vendor audio effects (Realtek, Intel, AMD, Dolby) try turning noise suppression off in the vendor's app |
 | Win+Shift+C does nothing | Another app (often vendor laptop utilities or GPU overlays) owns it; FlingPort falls back to Ctrl+Alt+Shift+C; pick another key in Settings → Casting |
@@ -149,7 +155,7 @@ FlingPort in Safari → Settings → Extensions.
 | "ADB is not installed", LIVE doesn't start | Open **Tools…** in the tray menu and install adb / scrcpy, or pick a copy you already have |
 | A TV added over Tailscale doesn't answer | Is Tailscale on and signed in on both the PC and the TV? The footer shows *via Tailscale · no connection* until it is back; see [Remote access over Tailscale](tailscale.md) |
 | Antivirus removed Fling.exe or fling-guard.exe | Restore it and add an exclusion, or use Option B |
-| Not sure the download is genuine | Check it as [SECURITY.md](../SECURITY.md#is-my-copy-the-real-fling) explains; a file that fails the check is not FlingPort |
+| Not sure the download is genuine | Check it as [SECURITY.md](../SECURITY.md#is-my-copy-the-real-flingport) explains; a file that fails the check is not FlingPort |
 
 Log: `%LOCALAPPDATA%\Fling\logs\app.log` — attach the last lines when you report a problem.
 
@@ -165,7 +171,7 @@ Log: `%LOCALAPPDATA%\Fling\logs\app.log` — attach the last lines when you repo
 ## Privacy
 
 The remote and your files stay on your network. FlingPort goes to the internet for YouTube (titles,
-artwork), for the sites of links you send, and for widgets you add that have a service of their own
+artwork), for the sites of links you send, and for mini apps you add that have a service of their own
 (the weather). Once a day it asks GitHub for a new version and, on Windows, downloads and installs it;
 both are switches in Settings. Only when you ask, it downloads adb / scrcpy and the Catalog's apps from
 their official publishers. Over Tailscale it only reads the Tailscale status and never changes its settings.

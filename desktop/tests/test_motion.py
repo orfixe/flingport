@@ -144,6 +144,52 @@ class FinalStateTest(Base):
             F.fade_in(w)
         self.assertIsNone(w.graphicsEffect())
 
+    def test_a_window_page_fades_in_and_leaves_nothing(self):
+        """Settings, the guide and Tools turn their pages with turn_page: the new one fades in in
+        place; with motion off, hidden, or to the same page nothing is put on it."""
+        from PyQt6.QtWidgets import QStackedWidget
+        for self.os in (True, False):
+            stack = QStackedWidget()
+            pages = [QLabel(str(i)) for i in range(3)]
+            for pg in pages:
+                stack.addWidget(pg)
+            F.turn_page(stack, pages[1])                         # not shown yet: just there
+            self.assertIs(stack.currentWidget(), pages[1])
+            self.assertIsNone(pages[1].graphicsEffect())
+            self.show(stack)
+            F.turn_page(stack, pages[1])                         # the same page: nothing
+            self.assertIsNone(pages[1].graphicsEffect())
+            F.turn_page(stack, pages[2])
+            self.assertIs(stack.currentWidget(), pages[2])       # there at once, whatever moves
+            self.assertEqual(pages[2].graphicsEffect() is not None, self.os)
+            F.turn_page(stack, pages[0])                         # away mid-fade: the page left is whole
+            self.assertIsNone(pages[2].graphicsEffect())
+            QTest.qWait(F.ANIM_MS + 150)
+            self.assertTrue(all(pg.graphicsEffect() is None for pg in pages))
+
+    def test_a_page_with_an_effect_inside_is_not_faded(self):
+        from PyQt6.QtWidgets import QGraphicsOpacityEffect, QStackedWidget
+        stack, a, b = QStackedWidget(), QWidget(), QWidget()
+        inner = QLabel("x", b)
+        fx = QGraphicsOpacityEffect(inner)
+        inner.setGraphicsEffect(fx)                              # effects do not nest in Qt
+        stack.addWidget(a); stack.addWidget(b)
+        self.show(stack)
+        F.turn_page(stack, b)
+        self.assertIsNone(b.graphicsEffect())
+        self.assertIs(inner.graphicsEffect(), fx)
+
+    def test_a_page_with_a_native_window_inside_is_not_faded(self):
+        from PyQt6.QtWidgets import QStackedWidget
+        stack, a, b = QStackedWidget(), QWidget(), QWidget()
+        view = QWidget(b)                                        # as a web view is
+        view.setAttribute(Qt.WidgetAttribute.WA_NativeWindow)
+        stack.addWidget(a); stack.addWidget(b)
+        self.show(stack)
+        F.turn_page(stack, b)
+        self.assertIs(stack.currentWidget(), b)
+        self.assertIsNone(b.graphicsEffect())
+
     def test_hover_and_press_paint_without_motion(self):
         """The same button made with motion on follows a later switch, and the other way round."""
         b = self.show(F.TonalButton(6))

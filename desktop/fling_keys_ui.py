@@ -122,7 +122,7 @@ class PassDialog(QDialog):
 
     def __init__(self, F, S, parent, new: bool, error: str = ""):
         super().__init__(parent)
-        self.setWindowTitle(F.tr("Ключи FlingPort"))
+        F.window_base(self, F.tr("Ключи FlingPort"))    # the theme's background: its words are in the theme's ink
         self.new = new
         v = QVBoxLayout(self)
         v.setContentsMargins(20, 18, 20, 16)

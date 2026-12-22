@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">投屏到电视</string>
+    <string name="tile_label">暂停</string>
+    <string name="settings_label">设置</string>
+    <string name="install_label">安装到电视</string>
+    <string name="widget_label">电视遥控器</string>
+    <string name="widget_about">电视上播放的内容和音量大小；电源、音量和暂停。</string>
+    <string name="widget_strip_label">电视遥控器：单行</string>
+    <string name="widget_strip_about">单行布局：电源、音量级别及音量键、暂停。</string>
+    <string name="widget_power_label">电视电源与暂停</string>
+    <string name="widget_power_about">两个按钮：电源和暂停。</string>
+    <string name="widget_pad_label">带方向键的电视遥控器</string>
+    <string name="widget_pad_about">十字形方向键、返回、主页和电源；音量级别。</string>
+    <string name="widget_volume">音量</string>
+    <string name="widget_volume_label">电视音量</string>
+    <string name="widget_volume_about">调低、调高和音量级别。</string>
+    <string name="widget_square_label">电视遥控器：方形</string>
+    <string name="widget_square_about">电源、暂停和音量。</string>
+    <string name="widget_media_label">电视播放器</string>
+    <string name="widget_media_about">电视上播放的内容；后退、暂停、快进。</string>
+    <string name="widget_apps_label">电视应用</string>
+    <string name="widget_apps_about">FlingPort 磁贴中的四个应用：点按即可在电视上打开。</string>
+    <string name="widget_one_label">电视电源键</string>
+    <string name="widget_one_about">一个红色按钮。</string>
+    <string name="widget_power">电源</string>
+    <string name="widget_voldown">减小音量</string>
+    <string name="widget_volup">增大音量</string>
+    <string name="widget_back">返回</string>
+    <string name="widget_home">主页</string>
+    <string name="widget_up">上</string>
+    <string name="widget_down">下</string>
+    <string name="widget_left">左</string>
+    <string name="widget_right">右</string>
+    <string name="widget_rew">快退</string>
+    <string name="widget_fwd">快进</string>
+    <string name="widget_pause">播放 / 暂停</string>
+</resources>

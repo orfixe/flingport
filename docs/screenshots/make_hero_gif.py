@@ -628,7 +628,7 @@ def extension():
 # ------------------------------------------------------------------ windows.gif
 
 WIN_STEPS = ["The remote is the main window",
-             "A second window opens beside it: casting and your widgets",
+             "A second window opens beside it: casting and your mini apps",
              "Open or hide it with this button"]
 
 

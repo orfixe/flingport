@@ -22,7 +22,7 @@ BESIDE = QPointF(16, 18)            # beside the mouse, down and right: what is 
 MAX_H = 16777215
 
 PHRASES = [
-    ("Отпустите виджет здесь", "Drop the widget here"),
+    ("Отпустите мини-приложение здесь", "Drop the mini app here"),
     ("Вернуть во второе окно", "Back to the side window"),
     ("Перенести в панель", "Move to the panel"),
     ("Перетащите в панель или обратно во второе окно", "Drag to the panel or back to the side window"),
@@ -272,7 +272,7 @@ class Session(QObject):
         self.side_target: Target | None = None
         self._side_at = None
         for host in self._hosts():
-            t = Target("Отпустите виджет здесь", host.slot)
+            t = Target("Отпустите мини-приложение здесь", host.slot)
             host.target = t
             host.lay.addWidget(t)
             host.refresh(True)
@@ -317,7 +317,7 @@ class Session(QObject):
                 self.hot = None
             self.targets.remove(old)
             old.close(lambda o=old: (self.cards.lay.removeWidget(o), o.deleteLater()))
-        t = Target("Отпустите виджет здесь" if not self.from_panel else "Вернуть во второе окно", "side")
+        t = Target("Отпустите мини-приложение здесь" if not self.from_panel else "Вернуть во второе окно", "side")
         cards = self._side_cards()
         lay = self.cards.lay
         idx = lay.indexOf(cards[at]) if at < len(cards) else lay.count()

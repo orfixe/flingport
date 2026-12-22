@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">Televizorga</string>
+    <string name="tile_label">Pauza</string>
+    <string name="settings_label">Sozlamalar</string>
+    <string name="install_label">TVga oʻrnatish</string>
+    <string name="widget_label">TV pulti</string>
+    <string name="widget_about">TVda nima yoqilgani va ovoz darajasi; quvvat, ovoz va pauza.</string>
+    <string name="widget_strip_label">TV pulti: bitta qator</string>
+    <string name="widget_strip_about">Bitta qator: quvvat, ovoz darajasi va uning tugmalari, pauza.</string>
+    <string name="widget_power_label">TV quvvati va pauza</string>
+    <string name="widget_power_about">Ikkita tugma: quvvat va pauza.</string>
+    <string name="widget_pad_label">Strelkali TV pulti</string>
+    <string name="widget_pad_about">Krest shaklidagi strelkalar, orqaga, bosh ekran va quvvat; ovoz darajasi.</string>
+    <string name="widget_volume">Ovoz balandligi</string>
+    <string name="widget_volume_label">TV ovozi</string>
+    <string name="widget_volume_about">Pastroq, balandroq va ovoz darajasi.</string>
+    <string name="widget_square_label">TV pulti: kvadrat</string>
+    <string name="widget_square_about">Quvvat, pauza va ovoz balandligi.</string>
+    <string name="widget_media_label">TV pleyeri</string>
+    <string name="widget_media_about">TVda nima yoqilgani; orqaga, pauza, oldinga.</string>
+    <string name="widget_apps_label">TV ilovalari</string>
+    <string name="widget_apps_about">FlingPort plitkalaridan toʻrtta ilova: bosilsa, TVda ochiladi.</string>
+    <string name="widget_one_label">TV quvvat tugmasi</string>
+    <string name="widget_one_about">Bitta qizil tugma.</string>
+    <string name="widget_power">Quvvat</string>
+    <string name="widget_pause">Pauza / ijro</string>
+    <string name="widget_voldown">Ovozni pasaytirish</string>
+    <string name="widget_volup">Ovozni oshirish</string>
+    <string name="widget_back">Orqaga</string>
+    <string name="widget_home">Bosh ekran</string>
+    <string name="widget_up">Yuqoriga</string>
+    <string name="widget_down">Pastga</string>
+    <string name="widget_left">Chapga</string>
+    <string name="widget_right">Oʻngga</string>
+    <string name="widget_ok">OK</string>
+    <string name="widget_rew">Orqaga oʻtkazish</string>
+    <string name="widget_fwd">Oldinga oʻtkazish</string>
+</resources>

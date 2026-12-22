@@ -43,12 +43,26 @@ public class GamepadActivity extends Activity {
         root.addView(pad, new FrameLayout.LayoutParams(-1, -1));
         status = new TextView(this);
         status.setTextColor(Color.WHITE);
-        status.setTextSize(15);
+        status.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 15);
         status.setGravity(Gravity.CENTER);
-        status.setPadding(48, 24, 48, 24);
+        status.setPadding(ui.dp(24), ui.dp(12), ui.dp(24), ui.dp(12));
+        status.setMinHeight(ui.dp(48));
         status.setBackgroundColor(0xCC000000);
+        status.setClickable(true);
+        status.setFocusable(true);
         status.setOnClickListener(v -> connect());
         root.addView(status, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+        root.setOnApplyWindowInsetsListener((v, ins) -> {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets i = ins.getInsets(android.view.WindowInsets.Type.systemBars()
+                        | android.view.WindowInsets.Type.displayCutout());
+                pad.setPadding(i.left, i.top, i.right, i.bottom);
+            } else {
+                pad.setPadding(ins.getSystemWindowInsetLeft(), ins.getSystemWindowInsetTop(),
+                        ins.getSystemWindowInsetRight(), ins.getSystemWindowInsetBottom());
+            }
+            return ins;
+        });
         setContentView(root);
         immersive();
     }

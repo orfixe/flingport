@@ -418,9 +418,20 @@ def _apply_ui_scale(env) -> None:
     env["FLING_UI_SCALE_SET"] = env.get("QT_SCALE_FACTOR") or _SCALE_NONE
 
 
+def linux_qt_platform() -> str:
+    """xcb while X11 or XWayland is there (KDE and the others: popups need real positioning).
+    Wayland with no DISPLAY: the xcb plugin cannot start, so try Wayland. A value already in
+    QT_QPA_PLATFORM is left alone by prepare_qt_env."""
+    display = (os.environ.get("DISPLAY") or "").strip()
+    wayland = (os.environ.get("WAYLAND_DISPLAY") or "").strip()
+    if wayland and not display:
+        return "wayland"
+    return "xcb"
+
+
 def prepare_qt_env() -> None:
     if IS_LINUX:
-        os.environ.setdefault("QT_QPA_PLATFORM", "xcb")  # popups need real positioning
+        os.environ.setdefault("QT_QPA_PLATFORM", linux_qt_platform())
     if IS_WIN:
         # Letters smoothed in shades of their own colour, as on a Mac or a phone. Qt's own engine for
         # Windows (DirectWrite) tints their edges red and blue whatever the font asks for, and that
@@ -1801,6 +1812,26 @@ def window_by_title(title: str) -> tuple[int, bool]:
     u = ctypes.windll.user32
     hwnd = u.FindWindowW(None, title)
     return int(hwnd or 0), bool(hwnd and u.IsWindowVisible(ctypes.c_void_p(hwnd)))
+
+
+def cursor_over(hwnds) -> bool:
+    """Windows: the window right under the mouse pointer is one of `hwnds` — not a window that lies
+    over them, and not the desktop where one of them stood before it was minimised. Elsewhere: True."""
+    if not IS_WIN:
+        return True
+    import ctypes
+    from ctypes import wintypes as W
+    u = ctypes.windll.user32
+    u.WindowFromPoint.argtypes, u.WindowFromPoint.restype = [W.POINT], ctypes.c_void_p
+    u.GetAncestor.argtypes, u.GetAncestor.restype = [ctypes.c_void_p, ctypes.c_uint], ctypes.c_void_p
+    pt = W.POINT()
+    if not u.GetCursorPos(ctypes.byref(pt)):
+        return True
+    h = u.WindowFromPoint(pt)
+    if not h:
+        return False
+    root = u.GetAncestor(h, 2) or h               # GA_ROOT
+    return int(root) in {int(x) for x in hwnds if x}
 
 
 def window_pixels(hwnd: int):

@@ -14,6 +14,7 @@ import locale as _locale
 
 # code, native name (shown in pickers, never translated), English name
 LANGS: list[tuple[str, str, str]] = [
+    ("az", "Azərbaycanca", "Azerbaijani"),
     ("id", "Bahasa Indonesia", "Indonesian"),
     ("cs", "Čeština", "Czech"),
     ("de", "Deutsch", "German"),
@@ -23,6 +24,7 @@ LANGS: list[tuple[str, str, str]] = [
     ("it", "Italiano", "Italian"),
     ("hu", "Magyar", "Hungarian"),
     ("nl", "Nederlands", "Dutch"),
+    ("uz", "Oʻzbekcha", "Uzbek"),
     ("pl", "Polski", "Polish"),
     ("pt", "Português", "Portuguese"),
     ("ro", "Română", "Romanian"),
@@ -30,8 +32,13 @@ LANGS: list[tuple[str, str, str]] = [
     ("vi", "Tiếng Việt", "Vietnamese"),
     ("tr", "Türkçe", "Turkish"),
     ("el", "Ελληνικά", "Greek"),
+    ("be", "Беларуская", "Belarusian"),
+    ("ky", "Кыргызча", "Kyrgyz"),
+    ("kk", "Қазақша", "Kazakh"),
     ("ru", "Русский", "Russian"),
     ("uk", "Українська", "Ukrainian"),
+    ("hy", "Հայերեն", "Armenian"),
+    ("ka", "ქართული", "Georgian"),
     ("ar", "العربية", "Arabic"),
     ("hi", "हिन्दी", "Hindi"),
     ("th", "ไทย", "Thai"),
@@ -70,14 +77,22 @@ _ALIASES = {
     "vi": "vi", "vie": "vi",
     "id": "id", "ind": "id",
     "th": "th", "tha": "th",
+    "kk": "kk", "kaz": "kk",
+    "be": "be", "bel": "be",
+    "uz": "uz", "uzb": "uz",
+    "az": "az", "aze": "az",
+    "ka": "ka", "kat": "ka", "geo": "ka",
+    "hy": "hy", "hye": "hy", "arm": "hy",
+    "ky": "ky", "kir": "ky",
 }
 
 # the English name of each language, lower case → code
 _WORDS = {e.lower(): c for c, _, e in LANGS}
+_WORDS.update({"azeri": "az", "kirghiz": "ky", "byelorussian": "be"})        # Windows' older names
 
 
 def known(code: str | None) -> bool:
-    return bool(code) and code in CODES
+    return isinstance(code, str) and code in CODES
 
 
 def native(code: str) -> str:
@@ -86,7 +101,7 @@ def native(code: str) -> str:
 
 def from_tag(tag: str | None) -> str | None:
     """Map a locale / BCP-47 tag (e.g. 'de_DE', 'pt-BR', 'zh-Hans') to a LANGS code."""
-    if not tag:
+    if not tag or not isinstance(tag, str):
         return None
     s = tag.strip().replace("-", "_").lower()
     if not s:
@@ -101,31 +116,62 @@ def from_tag(tag: str | None) -> str | None:
     return _WORDS.get(word)
 
 
-def system_code() -> str:
-    """Best matching UI language from the OS; English when nothing matches."""
-    candidates: list[str] = []
+def _windows_ui_languages() -> list[str]:
+    """Windows: the languages the person chose for the interface (Settings → Language → "Windows
+    display language"), the preferred one first. Not the regional format: someone with English
+    Windows and Russian dates and numbers reads English."""
     try:
-        loc = _locale.getlocale()[0]
-        if loc:
-            candidates.append(loc)
+        import ctypes
+        k = ctypes.windll.kernel32
+        n, size = ctypes.c_ulong(0), ctypes.c_ulong(0)
+        MUI_LANGUAGE_NAME = 0x8
+        if not k.GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, ctypes.byref(n), None, ctypes.byref(size)):
+            return []
+        buf = ctypes.create_unicode_buffer(size.value)
+        if not k.GetUserPreferredUILanguages(MUI_LANGUAGE_NAME, ctypes.byref(n), buf, ctypes.byref(size)):
+            return []
+        return [x for x in ctypes.wstring_at(buf, size.value).split("\0") if x]
     except Exception:
-        pass
-    for key in ("LANG", "LC_ALL", "LC_MESSAGES", "LANGUAGE"):
-        v = os.environ.get(key) or ""
-        # LANGUAGE may be a colon-separated preference list
-        for part in v.replace(";", ":").split(":"):
-            part = part.strip()
-            if part:
-                candidates.append(part.split(".")[0])
+        return []
+
+
+def _windows_format_locale() -> str:
     try:
-        # Windows often exposes the UI language here
         import ctypes
         buf = ctypes.create_unicode_buffer(85)
         if ctypes.windll.kernel32.GetUserDefaultLocaleName(buf, 85):
-            candidates.insert(0, buf.value)
+            return buf.value
     except Exception:
         pass
-    for c in candidates:
+    return ""
+
+
+def system_candidates() -> list[str]:
+    """Locale tags to try, the most telling first: Windows' display languages; on Linux LANGUAGE (a
+    list of preferences), LC_ALL, LC_MESSAGES, LANG, as gettext reads them; then Python's own
+    locale and, last, Windows' regional format."""
+    out: list[str] = list(_windows_ui_languages())
+    for key in ("LANGUAGE", "LC_ALL", "LC_MESSAGES", "LANG"):
+        v = os.environ.get(key) or ""
+        for part in v.replace(";", ":").split(":"):
+            part = part.strip()
+            if part and part not in ("C", "POSIX"):
+                out.append(part.split(".")[0])
+    try:
+        loc = _locale.getlocale()[0]
+        if loc:
+            out.append(loc)
+    except Exception:
+        pass
+    fmt = _windows_format_locale()
+    if fmt:
+        out.append(fmt)
+    return out
+
+
+def system_code() -> str:
+    """Best matching UI language from the OS; English when nothing matches."""
+    for c in system_candidates():
         hit = from_tag(c)
         if hit:
             return hit
@@ -134,12 +180,33 @@ def system_code() -> str:
 
 def resolve(pref: str | None) -> str:
     """Saved pref ("auto" / code / missing) → concrete language code used for tr()."""
-    if not pref or pref == "auto":
+    if not pref or pref == "auto" or not isinstance(pref, str):      # a damaged fling.json: as the system
         return system_code()
     if known(pref):
         return pref
     hit = from_tag(pref)
     return hit if hit else system_code()
+
+
+# Russian is the source and English stands beside every source string; a pack is whole when it
+# covers this share of the English texts, otherwise the pickers put MARK beside its name.
+WHOLE = ("ru", "en")
+PARTIAL_BELOW = 0.95
+MARK = "частично"      # Russian source; the caller passes it through tr()
+
+
+def coverage(code: str, pack, full) -> float:
+    """Share (0..1) of the interface's English texts `full` that the pack of `code` translates."""
+    if code in WHOLE:
+        return 1.0
+    full = set(full or ())
+    if not full:
+        return 0.0
+    return sum(1 for k, v in dict(pack or {}).items() if v and k in full) / len(full)
+
+
+def partial(code: str, pack, full) -> bool:
+    return coverage(code, pack, full) < PARTIAL_BELOW
 
 
 def choices(*, include_auto: bool = False) -> list[tuple[str, str]]:

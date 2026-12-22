@@ -18,9 +18,9 @@ or the welcome is skipped — then it is never shown again by itself; "tour": "p
 from __future__ import annotations
 
 from PyQt6.QtCore import QEasingCurve, QEventLoop, QPointF, QRect, QRectF, QSize, Qt, QTimer, QVariantAnimation
-from PyQt6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
+from PyQt6.QtGui import QColor, QFont, QFontMetrics, QPainter, QPainterPath, QPen
 from PyQt6.QtWidgets import (QAbstractButton, QComboBox, QHBoxLayout, QLabel, QPushButton,
-                             QVBoxLayout, QWidget)
+                             QStyledItemDelegate, QVBoxLayout, QWidget)
 
 import fling_i18n_packs
 import fling_langs
@@ -45,8 +45,8 @@ STEPS = {
              "Введите в панели код с экрана ТВ. Это нужно один раз."),
     "remote": ("Пульт — в главном окне",
                "Стрелки, громкость и приложения ТВ. Пока панель открыта, клавиатура тоже управляет ТВ."),
-    "side": ("Трансляция и виджеты",
-             "Эта кнопка открывает второе окно: вкладки, файлы и виджеты."),
+    "side": ("Трансляция и мини-приложения",
+             "Эта кнопка открывает второе окно: вкладки, файлы и мини-приложения."),
     "settings": ("Настройки",
                  "Нажмите «Меню»: тема, язык, вид панели, справка."),
 }
@@ -64,9 +64,9 @@ PHRASES = [
     ("Пульт — в главном окне", "The remote is the main window"),
     ("Стрелки, громкость и приложения ТВ. Пока панель открыта, клавиатура тоже управляет ТВ.",
      "Arrows, volume and the TV's apps. While the panel is open, the keyboard drives the TV too."),
-    ("Трансляция и виджеты", "Casting and widgets"),
-    ("Эта кнопка открывает второе окно: вкладки, файлы и виджеты.",
-     "This button opens the second window: tabs, files and widgets."),
+    ("Трансляция и мини-приложения", "Casting and mini apps"),
+    ("Эта кнопка открывает второе окно: вкладки, файлы и мини-приложения.",
+     "This button opens the second window: tabs, files and mini apps."),
     ("Нажмите «Меню»: тема, язык, вид панели, справка.", "Click “Menu”: theme, language, layout, the guide."),
     ("Введите в панели код с экрана ТВ.", "Enter the code from the TV screen in the panel."),
     ("Выбрать ТВ", "Select TV"), ("Позже", "Later"), ("Далее", "Next"), ("Телевизор", "TV"), ("Пульт", "Remote"),
@@ -208,6 +208,42 @@ class Art(QWidget):
         p.end()
 
 
+MARK_ROLE = Qt.ItemDataRole.UserRole + 7      # a row's pale "partial"; UserRole itself is the code
+
+
+def _mark_word(lang: str) -> str:
+    """"partial" in the language the window speaks now (not yet the program's own)."""
+    if lang == "ru":
+        return fling_langs.MARK
+    en = dict(F.EN_PHRASES).get(fling_langs.MARK, "partial")
+    return fling_i18n_packs.translate_en(lang, en) or en
+
+
+class _LangRows(QStyledItemDelegate):
+    """A row of the language list with the pale word at its right edge. The row itself is drawn
+    by the list's own delegate, so it looks as it did."""
+    GAP, PAD, PX = 14, 8, 11
+
+    def __init__(self, combo):
+        super().__init__(combo)
+        self._own = combo.view().itemDelegate()
+
+    def sizeHint(self, opt, idx):
+        return self._own.sizeHint(opt, idx)
+
+    def paint(self, p, opt, idx):
+        self._own.paint(p, opt, idx)
+        mark = idx.data(MARK_ROLE)
+        if not mark:
+            return
+        p.save()
+        p.setFont(F.font(self.PX))
+        p.setPen(F.ink(F.T.fg_a(0.58)))
+        p.drawText(opt.rect.adjusted(0, 0, -self.PAD, 0),
+                   Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, mark)
+        p.restore()
+
+
 class Welcome(QWidget):
     """One page: what FlingPort is, the language, «Начать» or «Пропустить»."""
     W, H = 520, 410
@@ -215,7 +251,9 @@ class Welcome(QWidget):
     def __init__(self, lang: str | None):
         super().__init__(None, Qt.WindowType.Window)
         T = F.T
-        self.lang = fling_langs.resolve(lang)
+        self.lang = fling_langs.resolve(lang)        # what the system speaks, unless a choice was saved
+        # what is saved if the person changes nothing: "as the system" stays "as the system"
+        self.pref = lang if fling_langs.known(lang) else "auto"
         self.result = None
         self._loop: QEventLoop | None = None
         self.setWindowIcon(F.tray_icon())
@@ -298,7 +336,9 @@ class Welcome(QWidget):
         c.setMinimumWidth(168)
         c.setMaxVisibleItems(12)
         c.setStyleSheet(
-            f"QComboBox{{border:1px solid {css(T.fg_a(0.18))};border-radius:7px;padding:0 8px;"
+            # combobox-popup:0 — a list of 12 rows that scrolls; the style's own menu shows all the rows
+            # at once and is taller than a small screen
+            f"QComboBox{{combobox-popup:0;border:1px solid {css(T.fg_a(0.18))};border-radius:7px;padding:0 8px;"
             f"background:{css(T.fg_a(0.05))};color:{css(T.fg)}}}"
             f"QComboBox:focus{{border-color:{css(T.accent)}}}"
             f"QComboBox::drop-down{{border:none;width:22px}}"
@@ -312,6 +352,9 @@ class Welcome(QWidget):
             else:
                 c.addItem(native, code)
         c.setIconSize(QSize(fling_flags.ICON_W, fling_flags.ICON_H))
+        c.view().setItemDelegate(_LangRows(c))     # the view's: the box would delete its own
+        c.view().setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self._mark_langs(c)
         idx = next((i for i in range(c.count()) if c.itemData(i) == self.lang), 0)
         c.blockSignals(True)
         c.setCurrentIndex(idx)
@@ -319,9 +362,24 @@ class Welcome(QWidget):
         c.currentIndexChanged.connect(self._on_lang_combo)
         return c
 
+    def _mark_langs(self, c=None):
+        """The pale "partial" of each row, in the window's language (it changes with the choice)."""
+        c = c or self.langs
+        word = _mark_word(self.lang)
+        wide = 0
+        fm, fm_mark = QFontMetrics(c.font()), QFontMetrics(F.font(_LangRows.PX))
+        for i in range(c.count()):
+            code = c.itemData(i)
+            mark = word if F.lang_partial(code) else ""
+            c.setItemData(i, mark, MARK_ROLE)
+            wide = max(wide, fling_flags.ICON_W + 26 + fm.horizontalAdvance(c.itemText(i))
+                       + (_LangRows.GAP + fm_mark.horizontalAdvance(mark) if mark else 0) + _LangRows.PAD)
+        c.view().setMinimumWidth(max(wide + 16, c.minimumWidth()))
+
     def _on_lang_combo(self, i: int):
         code = self.langs.itemData(i)
         if isinstance(code, str) and code:
+            self.pref = code if fling_langs.known(code) else "auto"      # chosen by hand: this very language
             self._pick_lang(code)
 
     def _s(self, key) -> str:
@@ -354,6 +412,7 @@ class Welcome(QWidget):
                 self.langs.blockSignals(True)
                 self.langs.setCurrentIndex(idx)
                 self.langs.blockSignals(False)
+            self._mark_langs()
         self._fill()
         for w in (self.title, self.body):
             F.fade_in(w, F.WINDOW_MS)
@@ -372,12 +431,12 @@ class Welcome(QWidget):
             super().keyPressEvent(e)
 
     def _finish(self, skipped):
-        self.result = {"lang": self.lang, "skipped": skipped}
+        self.result = {"lang": self.lang, "pref": self.pref, "skipped": skipped}
         self.close()
 
     def closeEvent(self, e):
         if self.result is None:                     # closed with the window's ×: same as Skip
-            self.result = {"lang": self.lang, "skipped": True}
+            self.result = {"lang": self.lang, "pref": self.pref, "skipped": True}
         if self._loop is not None:
             self._loop.quit()
         super().closeEvent(e)
@@ -388,7 +447,7 @@ class Welcome(QWidget):
         self.raise_()
         self.activateWindow()
         self._loop.exec()
-        return self.result or {"lang": self.lang, "skipped": True}
+        return self.result or {"lang": self.lang, "pref": self.pref, "skipped": True}
 
 
 def needed(conf: dict) -> bool:
@@ -400,7 +459,8 @@ def needed(conf: dict) -> bool:
 
 
 def run(app_module, conf: dict) -> dict:
-    """The welcome. Returns {"lang", "skipped"}; the caller saves it (and "tour", see `after_welcome`)."""
+    """The welcome. Returns {"lang": the language it was read in, "pref": what to save ("auto" when the
+    person left the system's language as it stood), "skipped"}; the caller saves it, see `after_welcome`."""
     global F
     F = app_module
     w = Welcome(conf.get("lang"))
@@ -411,7 +471,7 @@ def run(app_module, conf: dict) -> dict:
 
 def after_welcome(conf: dict, res: dict, version: str) -> dict:
     """What the welcome leaves in fling.json: the language, and whether the guide over the panel follows."""
-    conf["lang"] = res["lang"]
+    conf["lang"] = res.get("pref") or res["lang"]
     conf["welcome_done"] = version
     if res.get("skipped"):
         conf["first_run_done"] = True

@@ -15,7 +15,7 @@ exceptions: they build from the source tag).
 | **Homebrew** (own tap) | published: `brew install --cask orfixe/tap/flingport` | `macos/homebrew/flingport.rb` | `Flingport-<v>-mac.zip` |
 | **IzzyOnDroid** | ready to request | `android/fastlane/` (store texts) | `Flingport.apk` |
 | **F-Droid** | draft, needs a test build | `android/fdroid/app.fling.yml`, flavour `fdroid` | builds from the tag |
-| **Chrome Web Store / Edge Add-ons / Firefox AMO** | ready to upload | — | `dist\fling-chrome-<v>.zip`, `dist\fling-firefox-<v>.zip` after a build |
+| **Chrome Web Store / Edge Add-ons / Firefox AMO** | ready to upload | — | `extension\dist\fling-chrome-<v>.zip`, `extension\dist\fling-firefox-<v>.zip` after a build (not GitHub release files) |
 | Google Play | existing (flavour `play`) | `android/flavors/play` | `Fling-play.aab` |
 | Docker / GHCR | existing (`docker.yml`) | `linux/Dockerfile` | — |
 | **Linux .deb** | recipe, needs a first real build | `linux/deb/` | builds from the tag |
@@ -230,7 +230,7 @@ recipes above has been built for real yet.
 
 ## Browser stores
 
-The extension zips of every build (`dist\`, made by `extension/build.py`; not release files since 0.13.5) are store-ready (Manifest V3; Firefox 128+ with its gecko id).
+The extension zips of every build (`extension\dist\`, made by `extension/build.py`; not release files since 0.13.5) are store-ready (Manifest V3; Firefox 128+ with its gecko id).
 - **Chrome Web Store** — a developer account (one-time fee), upload `fling-chrome-<v>.zip`, fill
   the privacy form: the permissions are `tabs`, `activeTab`, `scripting`, `storage`, `contextMenus`,
   `alarms`, the host `http://127.0.0.1/*` (the FlingPort app on the same computer) and optional

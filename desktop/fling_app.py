@@ -4396,9 +4396,13 @@ EN_PHRASES += [   # tray icon state, the start-at-login question
     ("Включить снова: Настройки → «Запускать при входе».",
      "To turn it back on: Settings → “Start at login”."),
     ("Отключить автозапуск", "Turn off start at login"), ("Оставить", "Keep"),
+    ("На этом рабочем столе нет значков в трее, поэтому панель FlingPort остаётся окном. Esc закрывает "
+     "FlingPort. Значок появится с расширением AppIndicator для GNOME.",
+     "This desktop shows no tray icons, so the FlingPort panel stays open as a window. Esc quits "
+     "FlingPort. The AppIndicator extension for GNOME brings the icon back."),
 ]
 EN_PHRASES += [   # rows that had no English text yet
-    ("Как сделать свой виджет", "How to make your own widget"),
+    ("Как сделать своё мини-приложение", "How to make your own mini app"),
     ("Снимок экрана", "Screenshot"), ("Сделать снимок", "Take screenshot"), ("Как пользоваться", "How to use"),
     ("Подключение…", "Connection…"), ("FlingPort — подключение ТВ", "FlingPort — Connect TV"),
     ("FlingPort — как пользоваться", "FlingPort — How to use"),
@@ -4689,7 +4693,8 @@ EN_PHRASES += [   # keyboard capture modes and the key guide
 EN_PHRASES += [   # keyboard captured strip
     ("Клавиатура захвачена, Esc — выход", "Keyboard captured, Esc to exit"),
     ("Клавиатура свободна", "Keyboard is free"),
-    ("Оформление", "Appearance"), ("Как в системе", "Match system"), ("Тёмное", "Dark"),
+    ("Оформление", "Appearance"), ("Как в системе", "Match system"), ("частично", "partial"),
+    ("Переведена часть текстов, остальное по-английски", "Translated in part; the rest is in English"), ("Тёмное", "Dark"),
     ("Светлое", "Light"), ("Цвет акцента", "Accent colour"), ("Системный", "System"),
     ("Синий", "Blue"), ("Фиолетовый", "Purple"), ("Зелёный", "Green"), ("Оранжевый", "Orange"),
     ("Отключить", "Disable"), ("Захватить", "Capture"),
@@ -4926,6 +4931,10 @@ def prefer_en_assets() -> bool:
 
 
 _TR: dict = {}       # text → translated; dropped when phrases / lang change
+# Letters Russian does not have: a Ukrainian phrase inside a larger text (a guide line in its
+# <div>, two phrases joined) is no Russian source. A name in quotes is someone's own text.
+_UKRAINIAN = re.compile("[іїєґІЇЄҐ]")
+_QUOTED = re.compile(r"«[^»]*»|“[^”]*”")
 
 
 def _to_en(text: str) -> str:
@@ -4952,12 +4961,51 @@ def tr(text):
     if LANG == "en":
         out = en
     elif fling_i18n_packs is not None:
-        packed = fling_i18n_packs.translate_en(LANG, en)
+        packed = fling_i18n_packs.translate_ui(LANG, en)
+        if packed is None and en != text and (fling_i18n_packs.is_packed(LANG, text) or (
+                LANG == "uk" and _UKRAINIAN.search(_QUOTED.sub("", text)))):
+            packed = text                # translated a moment ago: not through the Russian phrases again
         out = packed if packed is not None else en
     else:
         out = en
     _TR[src] = out
     return out
+
+
+def lang_partial(code) -> bool:
+    """Is the interface in this language translated only in part ("auto": the system's language)?
+    Counted from the pack against every English text, not kept as a list."""
+    if code == "auto":
+        code = fling_langs.system_code()
+    if code in fling_langs.WHOLE:
+        return False
+    n = len(EN_PHRASES)
+    if _COVER.get(None) != n:
+        _COVER.clear()
+        _COVER[None] = n
+        _COVER["full"] = {en for _, en in EN_PHRASES} | _guide_lines()
+    if code not in _COVER:
+        pack = fling_i18n_packs.get_pack(code) if fling_i18n_packs is not None else {}
+        _COVER[code] = fling_langs.partial(code, pack, _COVER["full"])
+    return _COVER[code]
+
+
+def _guide_lines() -> set:
+    """The guide's English lines: a pack with the buttons but without the guide is not whole."""
+    try:
+        import fling_help
+        return {line for t in fling_help.topics("en", P.IS_WIN) for _n, line in t["lines"] if line.strip()}
+    except Exception:
+        return set()
+
+
+def lang_mark(code) -> str:
+    """The quiet word beside a language in a list, in the interface's language; "" for a whole one.
+    Only shown: never a part of the name or of what is saved."""
+    return tr(fling_langs.MARK) if lang_partial(code) else ""
+
+
+_COVER: dict = {}
 
 
 _LABEL_SET = QLabel.setText          # the setter as Qt has it: someone else's text is not translated
@@ -5085,12 +5133,15 @@ class Theme:
                                  system_accent() if conf.get("accent", "auto") == "auto" else None)
         self.id = r["id"]
         self.dark, self.bg, self.fg, self.accent = r["dark"], r["bg"], r["fg"], r["accent"]
-        self.green = QColor("#30d158") if self.dark else QColor("#28c840")
-        self.orange = QColor("#ff9f0a") if self.dark else QColor("#e08600")
-        self.red = QColor("#ff453a") if self.dark else QColor("#ff3b30")
         # tonal roles from the accent (fling_themes.tonal): keys, chips, sliders like on the phone
         for k, v in fling_themes.tonal(self.accent.name(), self.bg.name(), self.dark).items():
             setattr(self, k, QColor(v))
+        # green / orange / red say something in words, so they read on a card of this theme (the bright
+        # ones are 2–3 : 1 on a light panel); *_dot are the bright ones, for a status dot and a fill
+        for k, d, l in (("green", "#30d158", "#28c840"), ("orange", "#ff9f0a", "#e08600"), ("red", "#ff453a", "#ff3b30")):
+            setattr(self, k + "_dot", QColor(d if self.dark else l))
+            setattr(self, k, QColor(fling_themes.legible(d if self.dark else l, self.surface1.name())))
+        self.red_fill = self.red_dot if self.dark else self.red      # under white letters: the darker of the two
         lk = LY.look(conf)
         self.key_style, self.key_shape = lk["keys_style"], lk["keys_shape"]
 
@@ -5214,6 +5265,22 @@ def fade_in(w, ms=ANIM_MS):
     t.to(1.0)
     if not t.running():                          # switched off this very moment
         cancel()
+
+
+def turn_page(stack, page) -> None:
+    """A window's page (Settings, the guide, Tools) changes as the remote's modes do: the new one
+    fades in where it stands. The page left mid-fade is finished at once; nothing moves, no key waits."""
+    old = stack.currentWidget()
+    if old is page:
+        return
+    stack.setCurrentWidget(page)
+    if old is not None and getattr(old, "_fade_end", None):
+        old._fade_end()
+    if not stack.isVisible() or _has_fx(page) or any(a.graphicsEffect() is not None for a in _ancestors(page)):
+        return
+    native = Qt.WidgetAttribute.WA_NativeWindow          # a web view or a video: an effect cannot paint it
+    if not any(c.testAttribute(native) for c in page.findChildren(QWidget)):
+        fade_in(page)
 
 
 def _has_fx(w) -> bool:
@@ -5482,12 +5549,13 @@ def ask(parent, text, action, info="", risky=True, title="FlingPort") -> bool:
     return box.clickedButton() is go
 
 
-def field_css(radius=BTN_R) -> str:
+def field_css(radius=BTN_R, sel="QLineEdit", pad="0 8px") -> str:
+    """A field to type in; `sel` / `pad` for one of several lines (QPlainTextEdit, a few px all round)."""
     c = Theme.css
-    return (f"QLineEdit{{border:1px solid {c(T.outline)};border-radius:{radius}px;padding:0 8px;"
+    return (f"{sel}{{border:1px solid {c(T.outline)};border-radius:{radius}px;padding:{pad};"
             f"background:{c(T.surface1)};color:{c(T.fg)};selection-background-color:{c(T.primary_container)};"
             f"selection-color:{c(T.on_primary_container)}}}"
-            f"QLineEdit:focus{{border:1px solid {c(T.accent)}}}")
+            f"{sel}:focus{{border:1px solid {c(T.accent)}}}")
 
 
 def card_css(name: str, radius=CARD_R) -> str:
@@ -5527,7 +5595,18 @@ def app_css() -> str:
         f"QMenu::item:disabled{{color:{c(T.fg_a(0.4))}}}"
         f"QMenu::separator{{height:1px;background:{c(T.fg_a(0.1))};margin:4px 6px}}"
         f"QToolTip{{background:{c(T.surface2)};color:{c(T.fg)};border:1px solid {c(T.outline)};"
-        "border-radius:6px;padding:4px 7px}")
+        "border-radius:6px;padding:4px 7px}"
+        # Qt's own question and input boxes: the theme's background and ink, like every other window
+        f"QMessageBox,QInputDialog{{background:{c(T.bg)}}}"
+        f"QMessageBox QLabel,QInputDialog QLabel{{color:{c(T.fg)}}}"
+        # … and their fields and buttons, which Qt would leave white on a dark window
+        + field_css(6, sel="QInputDialog QLineEdit", pad="3px 8px")
+        + field_css(6, sel="QInputDialog QSpinBox", pad="3px 8px")
+        + "QInputDialog QSpinBox::up-button,QInputDialog QSpinBox::down-button{width:0;border:none}"
+        + tonal_css(6, "padding:5px 14px;min-width:58px;", sel="QMessageBox QPushButton")
+        + tonal_css(6, "padding:5px 14px;min-width:58px;", sel="QInputDialog QPushButton")
+        + tonal_css(6, "padding:5px 14px;min-width:58px;", sel="QMessageBox QPushButton:default", accent=True)
+        + tonal_css(6, "padding:5px 14px;min-width:58px;", sel="QInputDialog QPushButton:default", accent=True))
 
 T: Theme = None  # set in main
 
@@ -6050,6 +6129,48 @@ def flag_icon(code, w=22, h=15):
     return fling_flags.flag_icon(code, w, h)
 
 
+class LangMenu(QMenu):
+    """The list of languages: a pale word at the right of a row whose pack is not whole. It is
+    drawn over the row, so the action's text stays the language's own name."""
+    GAP, PAD, PX = 16, 12, 11
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._marks = {}
+
+    def mark(self, action, text):
+        if text:
+            self._marks[action] = text
+
+    def marks(self) -> dict:
+        return {a.text(): t for a, t in self._marks.items()}
+
+    def fit(self):
+        """Room for the longest mark beside the longest name."""
+        if not self._marks:
+            return
+        fm = QFontMetrics(font(self.PX))
+        self.setMinimumWidth(0)
+        self.setMinimumWidth(self.sizeHint().width() + self.GAP
+                             + max(fm.horizontalAdvance(t) for t in self._marks.values()))
+
+    def paintEvent(self, e):
+        super().paintEvent(e)
+        if not self._marks:
+            return
+        p = QPainter(self)
+        p.setFont(font(self.PX))
+        on = self.activeAction()
+        for a, t in self._marks.items():
+            c = QColor(T.on_primary_container) if a is on else ink(T.fg_a(0.58))
+            if a is on:
+                c.setAlphaF(QUIET_MIN)
+            p.setPen(c)
+            p.drawText(self.actionGeometry(a).adjusted(0, 0, -self.PAD, 0),
+                       Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter, t)
+        p.end()
+
+
 class CornerBar(QWidget):
     """The panel's top row: Remote | LIVE, the second window, and the menu (settings, catalog, view, guide)."""
     def __init__(self, panel):
@@ -6093,6 +6214,8 @@ class CornerBar(QWidget):
         m.addAction(tr("Полный вид" if p.state.conf.get("compact") else "Компактный вид"), p.toggle_compact)
         m.addAction(tr("Как пользоваться"), lambda: open_help(p))
         m.addSeparator()
+        if getattr(p, "no_tray", False):
+            m.addAction(tr("Выйти из FlingPort"), QApplication.quit)
         m.addAction(tr("Закрепить пульт"), lambda: (p._glide_end(now=True), PIN.pin(p)))
         if p.state.adb_ok():
             m.addAction(tr("Клавиши Android TV"), p._adb_pad_toggle)
@@ -6129,8 +6252,8 @@ class CornerBar(QWidget):
     def sync(self, side="off", playing=False):
         self.side.setVisible(side != "off")
         self.side.set_state(side == "open", playing and side == "closed")
-        self.side.setToolTip("Скрыть трансляцию и виджеты" if side == "open" else
-                             "Показать, что играет на ТВ" if playing else "Показать трансляцию и виджеты")
+        self.side.setToolTip("Скрыть трансляцию и мини-приложения" if side == "open" else
+                             "Показать, что играет на ТВ" if playing else "Показать трансляцию и мини-приложения")
 
 
 class SidePill(QPushButton):
@@ -6468,13 +6591,14 @@ class FocusRing(QObject):
 
 
 def ringed(w) -> bool:
-    """Primary, tonal, outline and icon buttons; not the keys (they ring in their own shape)
-    nor a button the system style draws, which has its own focus mark."""
+    """Primary, tonal, outline and icon buttons, and a tool button with a look of ours (the grid of
+    ADB commands); not the keys (they ring in their own shape) nor a button the system style
+    draws, which has its own focus mark."""
     if w.property("ownRing"):
         return False
     if isinstance(w, (TonalButton, IconBtn)):
         return True
-    return isinstance(w, QPushButton) and bool(w.styleSheet())
+    return isinstance(w, (QPushButton, QToolButton)) and bool(w.styleSheet())
 
 
 _RADIUS_RE = re.compile(r"border-radius\s*:\s*(\d+(?:\.\d+)?)px")
@@ -7228,7 +7352,12 @@ class KeyButton(QPushButton):
             p.drawPixmap(QPointF((self.width() - w) / 2, (self.height() - h) / 2), pm)
         elif self.text():
             p.setPen(fg)
-            p.setFont(self.font())
+            f = self.font()
+            room, tw = self.width() - 6, QFontMetrics(f).horizontalAdvance(self.text())
+            if tw > room > 0 and f.pixelSize() > 0:          # "OK" in another language ("موافق"): smaller, whole
+                f = QFont(f)
+                f.setPixelSize(max(8, f.pixelSize() * room // tw))
+            p.setFont(f)
             p.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, self.text())
         p.end()
 
@@ -8393,7 +8522,7 @@ class SectionSwitch(Segmented):
         fns = (on_remote, on_live)
         super().__init__(["Пульт", " LIVE"], 0 if current == "remote" else 1, lambda i: fns[i](),
                          tips=["Пульт и что играет", "Экран ТВ вживую, управление мышью"],
-                         follow=False, icons={1: glyph("dot", 8, T.red)})
+                         follow=False, icons={1: glyph("dot", 8, T.red_dot)})
 
 
 class Morph(QWidget):
@@ -9595,7 +9724,12 @@ class LiveWindow(QWidget):
             self._cursor_off()
             return
         w, h = self.host.width(), self.host.height()
-        if not self.isVisible() or w < 2 or h < 2:
+        if not self.isVisible() or self.isMinimized() or w < 2 or h < 2:
+            f.hide()
+            return
+        # only while the picture really is under the pointer: with LIVE behind another window, or
+        # minimised, the mouse went on moving the TV's cursor from the place where the picture had been
+        if not P.cursor_over((int(self.winId()), self.container)):
             f.hide()
             return
         p = self.host.mapFromGlobal(QCursor.pos())
@@ -10264,6 +10398,7 @@ class Panel(QWidget):
         self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
         self.state = state
         self.hidden_at = 0.0
+        self.no_tray = False               # Linux with no tray: the panel stays a window; Esc quits
         install_file_drop(self, state)        # files dragged onto the panel go to the TV
         self._wheel = [0.0, 0.0, 0.0]  # accX, accY, last emit
         root = QHBoxLayout(self)
@@ -10829,14 +10964,16 @@ class Panel(QWidget):
             "QToolButton{border:none;border-radius:6px;padding:2px 4px;background:transparent}"
             f"QToolButton:hover{{background:{Theme.css(T.fg_a(0.09))}}}"
             "QToolButton::menu-indicator{image:none;width:0}")
-        lm = QMenu(self.lang_btn)
+        lm = LangMenu(self.lang_btn)
         for code, name in fling_langs.choices(include_auto=True):
             title = _tr(name) if code == "auto" else name
             ic = flag_icon(code, fling_flags.ICON_W, fling_flags.ICON_H)
             a = lm.addAction(ic, title)
+            lm.mark(a, lang_mark(code))
             a.setCheckable(True)
             a.setChecked(code == pref)
             a.triggered.connect(lambda _=False, c=code: self._set_lang(c))
+        lm.fit()
         self.lang_btn.setMenu(lm)
         qs.addWidget(self.lang_btn)
         self._quick_icons = (moon, globe)
@@ -11351,6 +11488,9 @@ class Panel(QWidget):
             return
         if getattr(self, "type_edit", None) and self.type_edit.isVisible():
             self._hide_type()
+            return
+        if self.tray_missing():                # no tray to bring the panel back: Esc quits
+            QApplication.quit()
             return
         self.hide()
 
@@ -12129,7 +12269,7 @@ class Panel(QWidget):
         self.c_bar_play.setIcon(glyph("pause" if s.is_playing else "play", 16, T.accent, 2.0))
 
         on = s.tv_status(s.device)                     # a real check, not just "a TV is selected"
-        col = T.green if on is True else T.red if on is False else T.fg_a(0.4)
+        col = T.green_dot if on is True else T.red_dot if on is False else T.fg_a(0.4)
         self.dot.setStyleSheet(f"background:{Theme.css(col)};border-radius:3px")
         tip = ({True: "В сети", False: "ТВ не отвечает"}.get(on, "Проверяю связь…")
                + "\n" + tr("Выбрать другой ТВ")) if s.device else ""
@@ -12155,7 +12295,7 @@ class Panel(QWidget):
         self.ts_note.setToolTip(s.tailnet.footer_tip())
         self.ts_note.setVisible(bool(ts_text) and not compact)   # no room there: in the name's tooltip
         if ts_text and s.tailnet.online is False:
-            self.dot.setStyleSheet(f"background:{Theme.css(T.orange)};border-radius:3px")
+            self.dot.setStyleSheet(f"background:{Theme.css(T.orange_dot)};border-radius:3px")
         link = s.remote_link()
         self.remote_badge.setVisible(link not in (None, "ok"))     # seen only while it needs a look
         if link is not None and self.remote_badge._state != link:
@@ -12446,7 +12586,10 @@ class Panel(QWidget):
 
     def toggle(self):
         if self.isVisible():
-            self.hide()
+            if self.tray_missing():            # hiding would leave no way back
+                self.show_panel()
+            else:
+                self.hide()
         elif PIN.bring_forward(self.state):
             pass
         elif time.monotonic() - self.hidden_at > 0.35:  # click on tray closed it just now
@@ -12525,6 +12668,8 @@ class Panel(QWidget):
         try:
             if WD.active():
                 return
+            if self.state.conf.get("stay_open"):  # Settings → General: only the tray icon closes it
+                return
             if P.outside_click() or P.foreground_foreign(self._fg0):
                 self.hide()
         except Exception:
@@ -12559,8 +12704,17 @@ class Panel(QWidget):
         print(f"remote: pairing offer hidden for {s.ip}", flush=True)
         s.changed.emit()
 
+    def tray_missing(self) -> bool:
+        """Linux with no tray: the panel is the only way in, so it stays. Over once a tray turns up
+        (the extension was switched on: Qt then puts the icon there by itself)."""
+        if self.no_tray and tray_available():
+            self.no_tray = False
+        return self.no_tray
+
     def _hide_if_away(self):
         """Linux: the panel closes once another program is the active window, as a popup would."""
+        if self.state.conf.get("stay_open") or self.tray_missing():
+            return
         if self.isVisible() and QApplication.activeWindow() is None:
             print("panel: another program is active, hiding", flush=True)
             self.hide()
@@ -12620,6 +12774,35 @@ class Panel(QWidget):
             acc[2] = now
             sent += 1
         e.accept()
+
+
+def tray_available() -> bool:
+    """Whether the desktop has a tray FlingPort can put its icon in."""
+    return bool(QSystemTrayIcon.isSystemTrayAvailable())
+
+
+NO_TRAY_HINT = ("На этом рабочем столе нет значков в трее, поэтому панель FlingPort остаётся окном. Esc закрывает "
+                "FlingPort. Значок появится с расширением AppIndicator для GNOME.")
+TRAY_WAIT = (6, 2000)        # at login the desktop's tray may come up after FlingPort: looks, each ms apart
+
+
+def offer_window_without_tray(panel, state, wait=0) -> bool:
+    """Linux with no tray (GNOME without AppIndicator): show the panel as a window and once
+    say how to get the icon. True when that path is taken. `wait`: how many more looks the tray
+    gets before that (a start at login: the tray of KDE and the others may not be up yet)."""
+    if not P.IS_LINUX or tray_available():
+        return False
+    if wait > 0:
+        QTimer.singleShot(TRAY_WAIT[1], lambda: offer_window_without_tray(panel, state, wait - 1))
+        return False
+    print("tray: none on this desktop, the panel stays a window", flush=True)
+    panel.no_tray = True
+    panel.show_panel()
+    if not state.conf.get("tray_hint_seen"):
+        state.conf["tray_hint_seen"] = True
+        save_conf(state.conf)
+        notify_send(NO_TRAY_HINT)
+    return True
 
 
 # ---------------------------------------------------------------- tray (StatusItemController.swift + ContextMenuBuilder.swift)
@@ -13096,7 +13279,8 @@ class StepsBar(QWidget):
 
     @staticmethod
     def _color(st: str) -> QColor:
-        return _step_color(st) if st in ("ok", "run", "need", "fail") else T.fg_a(0.12)
+        fill = {"ok": T.green_dot, "need": T.orange_dot, "fail": T.red_dot}       # a bar, not words: the bright ones
+        return fill.get(st) or (_step_color(st) if st == "run" else T.fg_a(0.12))
 
     def set_states(self, states: list[str]):
         if states != self.states:
@@ -13183,7 +13367,7 @@ class DoneMark(QWidget):
         sc = _pop(min(1.0, k / 0.5))
         if sc > 0.01:
             r = QRectF(0, 0, s * sc, s * sc); r.moveCenter(c)
-            p.setPen(Qt.PenStyle.NoPen); p.setBrush(T.green); p.drawEllipse(r)
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(T.green_dot); p.drawEllipse(r)
             box = QRectF(0, 0, s, s); box.moveCenter(c)
             inner = box.adjusted(3.4, 3.4, -3.4, -3.4)
             paint_check(p, inner, QColor("white"), 2.0, min(1.0, max(0.0, (k - 0.3) / 0.55)))
@@ -14318,7 +14502,7 @@ class HelpWindow(QWidget):
         self._key = key
         self._build(key)
         self.nav[key].setChecked(True)
-        self.stack.setCurrentWidget(area)
+        turn_page(self.stack, area)
 
     def _build(self, key):
         """A page is built when first opened, and again when the window has become narrower (or as
@@ -14341,6 +14525,7 @@ class HelpWindow(QWidget):
         h = QHBoxLayout(row); h.setContentsMargins(0, 0, 0, 0); h.setSpacing(8)
         h.addWidget(HelpMark(n), 0, Qt.AlignmentFlag.AlignTop)
         # `commands` in the monospace font instead of raw backticks
+        text = tr(text)                              # whole English line → pack, else English
         body = re.sub(r"`([^`\n]+)`", lambda m: f'<span style="font-family:{P.MONO_FONT}">{m.group(1)}</span>',
                       html.escape(typo_ru(text), quote=False))
         b = label(f'<div style="white-space:pre-wrap">{body}</div>', 12.5, T.fg_a(0.82), wrap=True)
@@ -14353,7 +14538,7 @@ class HelpWindow(QWidget):
     def _page(self, t) -> QWidget:
         page = QWidget()
         v = QVBoxLayout(page); v.setContentsMargins(*PAGE_MARGINS); v.setSpacing(12)
-        v.addWidget(label(t["title"], H1_PX, weight=QFont.Weight.Bold, wrap=True))
+        v.addWidget(label(tr(t["title"]), H1_PX, weight=QFont.Weight.Bold, wrap=True))
         numbers, marks = {}, []
         for name, _ in t["lines"]:
             if name and name not in numbers:
@@ -15269,6 +15454,9 @@ def main():
     state.refresh()
     if cmd not in ("tray", "background"):
         QTimer.singleShot(300, lambda: handle(cmd))
+    # started by hand: the desktop is up, so no tray now means none. At login it gets a few seconds
+    QTimer.singleShot(600, lambda: offer_window_without_tray(
+        panel, state, TRAY_WAIT[0] if cmd in ("tray", "background") else 0))
     P.login_entry_upgrade()
     if LOGIN_START and not state.conf.get("login_asked") and login_enabled():
         QTimer.singleShot(1500, lambda: ask_login(state))

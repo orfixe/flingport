@@ -15,6 +15,7 @@
         android:orientation="horizontal">
         <ImageButton
             android:id="@+id/w_power"
+            android:contentDescription="@string/widget_power"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
@@ -25,6 +26,7 @@
             android:scaleType="center" />
         <ImageButton
             android:id="@+id/w_play"
+            android:contentDescription="@string/widget_pause"
             android:layout_width="0dp"
             android:layout_height="match_parent"
             android:layout_weight="1"
@@ -43,7 +45,8 @@
         android:orientation="horizontal">
         <ImageButton
             android:id="@+id/w_voldown"
-            android:layout_width="46dp"
+            android:contentDescription="@string/widget_voldown"
+            android:layout_width="48dp"
             android:layout_height="match_parent"
             android:background="@drawable/widget_touch"
             android:src="@drawable/ic_w_voldown"
@@ -79,7 +82,8 @@
         </LinearLayout>
         <ImageButton
             android:id="@+id/w_volup"
-            android:layout_width="46dp"
+            android:contentDescription="@string/widget_volup"
+            android:layout_width="48dp"
             android:layout_height="match_parent"
             android:background="@drawable/widget_touch"
             android:src="@drawable/ic_w_volup"

@@ -70,7 +70,7 @@ public class SettingsActivity extends Activity {
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
         root = ui.col();
-        root.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(24));
+        root.setPadding(ui.dim(R.dimen.page_pad), ui.dim(R.dimen.page_pad_top), ui.dim(R.dimen.page_pad), ui.dp(24));
         FrameLayout center = new FrameLayout(this);
         center.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
         scroll.addView(center);
@@ -190,12 +190,13 @@ public class SettingsActivity extends Activity {
         LinearLayout c = card();
         LinearLayout mv = ui.segmentedCompact(new String[]{L.t("Как в системе"), L.t("Всегда"), L.t("Выключены")},
                 MotionRule.index(Motion.mode(this)), idx -> {
-            prefs.edit().putString("motion", MotionRule.MODES[idx]).apply();          // works at once
+            prefs.edit().putString("motion", MotionRule.MODES[idx]).apply();
+            AppIcon.syncSplash(this);
             motionText();
         });
         c.addView(ui.iconRow("play", L.t("Анимации"), mv));
         for (int i = 0; i < mv.getChildCount(); i++) mv.getChildAt(i).getLayoutParams().height = -1;   // one name takes two lines
-        motionNote = ui.text("", 13, ui.fgA(0.5f), false);
+        motionNote = ui.text("", 13, ui.mute, false);
         c.addView(motionNote, ui.margins(Ui.lp(-1, -2), 12, 0, 12, 12));
         motionText();
     }
@@ -228,14 +229,14 @@ public class SettingsActivity extends Activity {
                 if (x.equals(Ui.accentId(this))) return;
                 prefs.edit().putString("accent", x).apply();
                 restyle();
-            }), new LinearLayout.LayoutParams(0, ui.dp(46), 1));   // a set height: a plain View takes all it is offered
+            }), new LinearLayout.LayoutParams(0, ui.dp(48), 1));   // a set height: a plain View takes all it is offered
         }
-        for (int i = ids.size(); i % 4 != 0; i++) row.addView(new View(this), new LinearLayout.LayoutParams(0, ui.dp(46), 1));   // keep the last row on the grid
-        TextView name = ui.text(accentName(cur), 14, ui.fgA(0.6f), false);
+        for (int i = ids.size(); i % 4 != 0; i++) row.addView(new View(this), new LinearLayout.LayoutParams(0, ui.dp(48), 1));   // keep the last row on the grid
+        TextView name = ui.text(accentName(cur), 14, ui.mute, false);
         name.setGravity(Gravity.CENTER);
         c.addView(name, ui.margins(Ui.lp(-1, -2), 8, 12, 8, 0));
         if (!Ui.dynamicAvailable()) {
-            TextView n = ui.text(L.t("Цвета обоев — с Android 12."), 12, ui.fgA(0.4f), false);
+            TextView n = ui.text(L.t("Цвета обоев — с Android 12."), 12, ui.mute, false);
             n.setGravity(Gravity.CENTER);
             c.addView(n, ui.margins(Ui.lp(-1, -2), 8, 6, 8, 0));
         }
@@ -264,7 +265,7 @@ public class SettingsActivity extends Activity {
                 }
             }
         };
-        v.setMinimumHeight(ui.dp(46));
+        v.setMinimumHeight(ui.dp(48));
         v.setContentDescription(accentName(id));
         v.setBackground(ui.rippleOval(0));
         v.setOnClickListener(x -> pick.accept(id));
@@ -336,9 +337,9 @@ public class SettingsActivity extends Activity {
             for (int i = 0; i < (ids.size() + 3) / 4 * 4; i++) {
                 if (i % 4 == 0) { row = ui.row(); c.addView(row, ui.margins(Ui.lp(-1, -2), 0, i == 0 ? 14 : 10, 0, 0)); }
                 View s = i < ids.size() ? swatch(ids.get(i), ids.get(i).equals(l.color), x -> { l.color = x; saveCard(l); }) : new View(this);
-                row.addView(s, new LinearLayout.LayoutParams(0, ui.dp(46), 1));
+                row.addView(s, new LinearLayout.LayoutParams(0, ui.dp(48), 1));
             }
-            TextView name = ui.text(L.t("Оттенок"), 14, ui.fgA(0.6f), false);
+            TextView name = ui.text(L.t("Оттенок"), 14, ui.mute, false);
             c.addView(name, ui.margins(Ui.lp(-1, -2), 8, 14, 8, 0));
             final Ui.Slider s = ui.new Slider();
             float[] hsv = new float[3];
@@ -352,7 +353,7 @@ public class SettingsActivity extends Activity {
                 prefs.edit().putString("card", l.toString()).apply();          // not fillCard: the finger is on the slider
                 view.invalidate();
             };
-            c.addView(s, ui.margins(Ui.lp(-1, ui.dp(36)), 4, 4, 4, 0));
+            c.addView(s, ui.margins(Ui.lp(-1, ui.dp(48)), 4, 4, 4, 0));
         }
         if (!l.plain()) cardIn(cardBox).addView(ui.row(L.t("Сбросить"), null, null, false, v -> saveCard(new CardLook())));
     }
@@ -378,7 +379,7 @@ public class SettingsActivity extends Activity {
             cv.drawRoundRect(0, 0, w, h, r, r, p);
             p.setShader(null);
             p.setColor(0xFFFFFFFF);
-            p.setTextSize(ui.dp(15));
+            p.setTextSize(android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP, 15, getResources().getDisplayMetrics()));
             p.setTypeface(android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL));
             cv.drawText(L.t("Название ролика") + " · YouTube", ui.dp(22), ui.dp(36), p);
             float y = ui.dp(62), x1 = w - ui.dp(22);
@@ -548,13 +549,13 @@ public class SettingsActivity extends Activity {
     private void buildIcon() {
         final LinearLayout c = card();
         c.setPadding(ui.dp(8), ui.dp(16), ui.dp(8), ui.dp(12));
-        fillIcons(c);
-        TextView n = ui.text(L.t("Значок на рабочем столе может переехать в конец: перетащите его обратно."), 13, ui.fgA(0.5f), false);
+        fillIcons(c, null);
+        TextView n = ui.text(L.t("Значок на рабочем столе может переехать в конец: перетащите его обратно."), 13, ui.mute, false);
         n.setLineSpacing(0, 1.15f);
         root.addView(n, ui.margins(Ui.lp(-1, -2), 12, 0, 12, 0));
     }
 
-    private void fillIcons(LinearLayout c) {
+    private void fillIcons(LinearLayout c, AppIcon.Look preview) {
         c.removeAllViews();
         AppIcon.Look now = AppIcon.now(this);
         LinearLayout row = null;
@@ -568,18 +569,23 @@ public class SettingsActivity extends Activity {
             cell.setPadding(ui.dp(2), ui.dp(8), ui.dp(2), ui.dp(8));
             cell.setBackground(ui.rippleRound(on ? ui.accA(0.22f) : 0, 16));
             android.widget.ImageView im = new android.widget.ImageView(this);
-            im.setImageDrawable(getDrawable(k.icon));
+            if (on && k == preview) AppIcon.show(im, k, false);
+            else im.setImageDrawable(getDrawable(k.icon));
             cell.addView(im, Ui.lp(ui.dp(54), ui.dp(54)));
-            TextView t = ui.text(AppIcon.name(k.id), 12, on ? ui.accent : ui.fgA(0.7f), on);
+            TextView t = ui.text(AppIcon.name(k.id), 12, on ? ui.accentInk : ui.fgA(0.7f), on);
             t.setGravity(Gravity.CENTER);
             t.setMaxLines(2);
             cell.addView(t, ui.margins(Ui.lp(-1, -2), 0, 6, 0, 0));
             cell.setContentDescription(AppIcon.name(k.id));
             cell.setSelected(on);
             cell.setOnClickListener(v -> {
-                if (k == AppIcon.now(this)) return;
+                if (k == AppIcon.now(this)) {
+                    if (Motion.on(this)) fillIcons(c, k);
+                    return;
+                }
                 AppIcon.set(this, k);
-                fillIcons(c);
+                AppIcon.syncSplash(this);
+                fillIcons(c, k);
             });
             row.addView(cell, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1));
         }
@@ -645,7 +651,7 @@ public class SettingsActivity extends Activity {
         c.addView(bl, ui.margins(Ui.lp(-1, -2), 12, 10, 12, 2));
         for (int i = 0; i < l.order.size(); i++) c.addView(blockRow(l, l.order.get(i), i));
         c.addView(blockRow(l, "link", -1));
-        TextView hint = ui.text(L.t("Блоки можно перетаскивать и на главном экране: карандаш над пультом."), 13, ui.fgA(0.5f), false);
+        TextView hint = ui.text(L.t("Блоки можно перетаскивать и на главном экране: карандаш над пультом."), 13, ui.mute, false);
         hint.setLineSpacing(0, 1.15f);
         c.addView(hint, ui.margins(Ui.lp(-1, -2), 12, 6, 12, 8));
         if (!l.same(new RemoteLayout())) {
@@ -663,7 +669,7 @@ public class SettingsActivity extends Activity {
         r.setGravity(Gravity.CENTER_VERTICAL);
         r.setMinimumHeight(ui.dp(52));
         r.setPadding(ui.dp(12), 0, ui.dp(8), 0);
-        TextView t = ui.text(name, 15, shown ? ui.fg : ui.fgA(0.45f), false);
+        TextView t = ui.text(name, 15, shown ? ui.fg : ui.mute, false);
         t.setMaxLines(2);
         r.addView(t, Ui.lpW(1));
         if (at >= 0) {
@@ -776,7 +782,7 @@ public class SettingsActivity extends Activity {
             r.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(8));
             LinearLayout top = ui.row();
             top.addView(ui.text(L.t("Чувствительность"), 16, ui.fg, false), Ui.lpW(1));
-            TextView num = ui.text("", 14, ui.fgA(0.55f), false);
+            TextView num = ui.text("", 14, ui.mute, false);
             top.addView(num);
             r.addView(top);
             Ui.Slider s = ui.new Slider();
@@ -789,7 +795,7 @@ public class SettingsActivity extends Activity {
                 num.setText(String.format(java.util.Locale.ROOT, "%.1f×", MainActivity.sensOf(v)));
                 if (user) prefs.edit().putInt("pointer_sens", v).apply();
             };
-            r.addView(s, ui.margins(Ui.lp(-1, ui.dp(36)), 0, 4, 0, 0));
+            r.addView(s, ui.margins(Ui.lp(-1, ui.dp(48)), 0, 4, 0, 0));
             c.addView(r);
         }
         c.addView(ui.separator());
@@ -822,7 +828,7 @@ public class SettingsActivity extends Activity {
         LinearLayout t = ui.col();
         t.addView(ui.text(title, 16, ui.fg, false));
         if (hint != null && !hint.isEmpty()) {
-            TextView h = ui.text(hint, 13, ui.fgA(0.5f), false);
+            TextView h = ui.text(hint, 13, ui.mute, false);
             h.setLineSpacing(0, 1.15f);
             h.setPadding(0, ui.dp(4), 0, 0);
             t.addView(h);
@@ -879,7 +885,7 @@ public class SettingsActivity extends Activity {
         c.addView(box);
         TextView hint = ui.text(exact
                 ? L.f("Подключено: %s", yt.screenName() == null ? "YouTube" : yt.screenName())
-                : L.t("Точно — перемотка до секунды и скорость."), 13, ui.fgA(0.5f), false);
+                : L.t("Точно — перемотка до секунды и скорость."), 13, ui.mute, false);
         says[0] = hint;
         hint.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(10));
         c.addView(hint);
@@ -916,7 +922,7 @@ public class SettingsActivity extends Activity {
                     L.t("При следующем подключении телевизор снова спросит разрешение на своём экране."),
                     L.t("Забыть"), () -> { Samsung.forgetTokens(this); WebOs.forgetKeys(this); })));
         }
-        TextView hint = ui.text(L.t("Если ТВ перестал слушаться."), 13, ui.fgA(0.5f), false);
+        TextView hint = ui.text(L.t("Если ТВ перестал слушаться."), 13, ui.mute, false);
         hint.setLineSpacing(0, 1.15f);
         hint.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(10));
         c.addView(hint);
@@ -959,25 +965,41 @@ public class SettingsActivity extends Activity {
             L.setLang(this, "auto");
             restyle();
         };
-        col.addView(langPickRow(LangPacks.flag("auto") + "  " + L.t("Как в системе"), "auto".equals(pref), pickAuto),
-                ui.margins(Ui.lp(-1, -2), 0, 0, 0, 6));
+        // "As the system" says which language that is on this phone now: "сейчас: Русский"
+        String autoMark = L.partialMark("auto");
+        String autoNote = L.t("сейчас: ") + LangPacks.nativeName(L.resolve("auto")) + (autoMark.isEmpty() ? "" : " · " + autoMark);
+        final View[] chosen = new View[1];
+        View autoRow = langPickRow(LangPacks.flag("auto") + "  " + L.t("Как в системе"), autoNote, "auto".equals(pref), pickAuto);
+        col.addView(autoRow, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 6));
         for (String code : LangPacks.CODES) {
             final String pick = code;
-            col.addView(langPickRow(LangPacks.flag(code) + "  " + LangPacks.nativeName(code), pick.equals(pref), () -> {
+            View row = langPickRow(LangPacks.flag(code) + "  " + LangPacks.nativeName(code), L.partialMark(code), pick.equals(pref), () -> {
                 dlg[0].dismiss();
                 if (pick.equals(pref)) return;
                 L.setLang(this, pick);
                 restyle();
-            }), ui.margins(Ui.lp(-1, -2), 0, 0, 0, 6));
+            });
+            if (pick.equals(pref)) chosen[0] = row;
+            col.addView(row, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 6));
         }
-        dlg[0] = ui.ask(this, L.t("Язык"), null, scrolled(col), new String[]{L.t("Отмена")}, new Runnable[]{null});
+        final View list = scrolled(col);
+        // the chosen language is in sight when the list opens (31 rows)
+        list.post(() -> { if (chosen[0] != null) list.scrollTo(0, Math.max(0, chosen[0].getTop() - (list.getHeight() - chosen[0].getHeight()) / 2)); });
+        dlg[0] = ui.ask(this, L.t("Язык"), null, list, new String[]{L.t("Отмена")}, new Runnable[]{null});
     }
 
-    private LinearLayout langPickRow(String title, boolean on, Runnable go) {
-        LinearLayout b = ui.col();
+    /** A language: its name, and at the right edge a pale word when its pack is not whole. */
+    private LinearLayout langPickRow(String title, String mark, boolean on, Runnable go) {
+        LinearLayout b = ui.row();
         b.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
         b.setBackground(ui.rippleRound(on ? ui.accA(0.16f) : ui.fgA(0.04f), 12));
-        b.addView(ui.text(title, 16, ui.fg, on));
+        b.addView(ui.text(title, 16, ui.fg, on), new LinearLayout.LayoutParams(0, -2, 1f));
+        if (mark != null && !mark.isEmpty()) {
+            TextView m = ui.text(mark, 12, ui.fgA(0.55f), false);
+            m.setMaxLines(1);
+            b.addView(m, ui.margins(Ui.lp(-2, -2), 10, 0, 0, 0));
+        }
+        b.setSelected(on);
         b.setOnClickListener(v -> go.run());
         return b;
     }
@@ -1028,11 +1050,11 @@ public class SettingsActivity extends Activity {
         c.addView(ui.row(L.t("Отчёт для разработчика"), "send", null, false, v -> Diag.report(this)));
         String build = L.t("Сборка") + " " + BuildConfig.VERSION_NAME + " (" + BuildConfig.VERSION_CODE + ") · "
                 + BuildConfig.GIT_COMMIT + " · " + BuildConfig.BUILD_DATE;
-        TextView bi = ui.text(build, 12, ui.fgA(0.45f), false);
+        TextView bi = ui.text(build, 12, ui.mute, false);
         bi.setGravity(Gravity.CENTER);
         bi.setTextIsSelectable(true);
         root.addView(bi, ui.margins(Ui.lp(-1, -2), 12, 10, 12, 0));
-        TextView credit = ui.text(L.t("FlingPort — порт Fling (Damion Rashford, Tatiana). Разработка: orfixe. Лицензия MIT."), 12, ui.fgA(0.45f), false);
+        TextView credit = ui.text(L.t("FlingPort — порт Fling (Damion Rashford, Tatiana). Разработка: orfixe. Лицензия MIT."), 12, ui.mute, false);
         credit.setGravity(Gravity.CENTER);
         credit.setLineSpacing(0, 1.2f);
         credit.setOnClickListener(v -> open(ORIGINAL_URL));

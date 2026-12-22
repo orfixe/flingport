@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">Sänd till TV</string>
+    <string name="tile_label">Paus</string>
+    <string name="settings_label">Inställningar</string>
+    <string name="install_label">Installera på TV</string>
+    <string name="widget_label">TV-fjärrkontroll</string>
+    <string name="widget_about">Vad som visas på TV:n och hur högt; ström, volym och paus.</string>
+    <string name="widget_strip_label">TV-fjärrkontroll: en rad</string>
+    <string name="widget_strip_about">En rad: strömbrytare, volymnivån med knappar, paus.</string>
+    <string name="widget_power_label">TV: ström och paus</string>
+    <string name="widget_power_about">Två knappar: ström och paus.</string>
+    <string name="widget_pad_label">TV-fjärrkontroll med pilar</string>
+    <string name="widget_pad_about">Pilarna i kors, tillbaka, hem och strömbrytare; volymnivån.</string>
+    <string name="widget_volume">Volym</string>
+    <string name="widget_volume_label">TV-volym</string>
+    <string name="widget_volume_about">Lägre, högre och volymnivån.</string>
+    <string name="widget_square_label">TV-fjärrkontroll: fyrkant</string>
+    <string name="widget_square_about">Ström, paus och volym.</string>
+    <string name="widget_media_label">TV-spelare</string>
+    <string name="widget_media_about">Vad som visas på TV:n; bakåt, paus, framåt.</string>
+    <string name="widget_apps_label">TV-appar</string>
+    <string name="widget_apps_about">Fyra appar från FlingPorts rutor: ett tryck öppnar en på TV:n.</string>
+    <string name="widget_one_label">TV-strömknapp</string>
+    <string name="widget_one_about">En röd knapp.</string>
+    <string name="widget_power">Ström</string>
+    <string name="widget_voldown">Lägre volym</string>
+    <string name="widget_volup">Högre volym</string>
+    <string name="widget_back">Tillbaka</string>
+    <string name="widget_home">Hem</string>
+    <string name="widget_up">Upp</string>
+    <string name="widget_down">Ner</string>
+    <string name="widget_left">Vänster</string>
+    <string name="widget_right">Höger</string>
+    <string name="widget_rew">Spola bakåt</string>
+    <string name="widget_fwd">Spola framåt</string>
+    <string name="widget_pause">Spela / pausa</string>
+</resources>

@@ -91,7 +91,7 @@ public class KeysActivity extends Activity {
         scroll.setFillViewport(true);
         scroll.setClipToPadding(false);
         root = ui.col();
-        root.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(24));
+        root.setPadding(ui.dim(R.dimen.page_pad), ui.dim(R.dimen.page_pad_top), ui.dim(R.dimen.page_pad), ui.dp(24));
         FrameLayout center = new FrameLayout(this);
         center.addView(root, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL));
         scroll.addView(center);
@@ -134,7 +134,7 @@ public class KeysActivity extends Activity {
     }
 
     private TextView hint(String s) {
-        TextView t = ui.text(s, 13, ui.fgA(0.5f), false);
+        TextView t = ui.text(s, 13, ui.mute, false);
         t.setLineSpacing(0, 1.15f);
         t.setPadding(ui.dp(12), ui.dp(4), ui.dp(12), ui.dp(10));
         return t;
@@ -199,14 +199,15 @@ public class KeysActivity extends Activity {
     private View line(String name, String what, View.OnClickListener on) {
         LinearLayout r = ui.row();
         r.setPadding(ui.dp(12), ui.dp(8), ui.dp(12), ui.dp(8));
+        r.setMinimumHeight(ui.dp(48));
         LinearLayout t = ui.col();
         t.addView(ui.text(name, 16, ui.fg, false));
-        TextView w = ui.text(what, 13, ui.fgA(0.5f), false);
+        TextView w = ui.text(what, 13, ui.mute, false);
         w.setPadding(0, ui.dp(4), 0, 0);
         t.addView(w);
         r.addView(t, Ui.lpW(1));
         if (on != null) {
-            TextView x = ui.text(L.t("Забыть"), 14, ui.accent, true);
+            TextView x = ui.text(L.t("Забыть"), 14, ui.accentInk, true);
             x.setPadding(ui.dp(12), ui.dp(8), 0, ui.dp(8));
             r.addView(x);
             r.setContentDescription(name + ", " + what + ". " + L.t("Забыть"));

@@ -137,7 +137,7 @@ always an Android TV, even when it also speaks DLNA or DIAL.
 1. **Samsung and LG remotes under a VPN that takes the home network** don't connect: their
    WebSocket would have to be carried over a connection bound to the Mac's card.
 2. **Casting and ADB under such a VPN** likewise: both are other programs with their own sockets.
-3. **Widgets:** a key for a Samsung, LG or Roku counts as sent before the TV answers; the widget
+3. **Mini apps:** a key for a Samsung, LG or Roku counts as sent before the TV answers; the mini app
    waits 5 s, the volume up to 12 s.
 4. **Philips sets with Android TV** (HTTPS on 1926 with its own pairing) are driven only as
    Android TVs.

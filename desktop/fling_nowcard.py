@@ -7,8 +7,8 @@ from __future__ import annotations
 
 import time
 
-from PyQt6.QtCore import QEasingCurve, QPropertyAnimation, QRectF, Qt, QTimer, QUrl
-from PyQt6.QtGui import QFont, QFontMetrics, QGuiApplication, QPainter, QPainterPath, QPen, QPixmap
+from PyQt6.QtCore import QPointF, QPropertyAnimation, QRectF, Qt, QTimer, QUrl
+from PyQt6.QtGui import QFont, QFontMetrics, QGuiApplication, QPainter, QPainterPath, QPen, QPixmap, QPolygonF
 from PyQt6.QtNetwork import QNetworkReply, QNetworkRequest
 from PyQt6.QtWidgets import QHBoxLayout, QVBoxLayout, QWidget
 
@@ -111,6 +111,11 @@ class _Cover(QWidget):
         elif self.icon is not None:
             s = 40.0
             p.drawPixmap(QRectF((r.width() - s) / 2, (r.height() - s) / 2, s, s), self.icon, QRectF(self.icon.rect()))
+        else:                                    # neither came: the "plays" mark of an empty cover, not a blank box
+            c, k = r.center(), 11.0
+            p.setPen(Qt.PenStyle.NoPen); p.setBrush(T.fg_a(0.35))
+            p.drawPolygon(QPolygonF([QPointF(c.x() - k * 0.75, c.y() - k), QPointF(c.x() + k, c.y()),
+                                     QPointF(c.x() - k * 0.75, c.y() + k)]))
         p.end()
 
 
@@ -158,7 +163,7 @@ class NowCard(QWidget):
         self.life = QTimer(self, singleShot=True, interval=SHOWN_MS)
         self.life.timeout.connect(self.leave)
         self.fade = QPropertyAnimation(self, b"windowOpacity", self)
-        self.fade.setEasingCurve(QEasingCurve.Type.OutCubic)
+        self.fade.setEasingCurve(F.EASE)                 # one motion for every fade (fling_app)
 
     def paintEvent(self, _):
         T = F.T
@@ -176,7 +181,7 @@ class NowCard(QWidget):
         self.move(av.right() - self.width() - 11, av.bottom() - self.height() - 11)
         if F.MO.on():
             self.setWindowOpacity(0.0)
-            self._to(1.0, 180)
+            self._to(1.0, F.ANIM_MS)
         self.show()
         self.life.start()
 
@@ -191,7 +196,7 @@ class NowCard(QWidget):
             self.close()
             return
         self.fade.finished.connect(self.close)
-        self._to(0.0, 160)
+        self._to(0.0, F.ANIM_MS)
 
     def closeEvent(self, e):
         if NowCard.current is self:

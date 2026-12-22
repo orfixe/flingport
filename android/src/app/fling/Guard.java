@@ -155,15 +155,29 @@ final class Guard {
         TextView t = ui.text(L.t("Эта копия FlingPort изменена и не работает с ТВ."), 18, ui.fg, true);
         t.setGravity(Gravity.CENTER);
         box.addView(t);
-        TextView get = ui.text(L.t("Скачать FlingPort с GitHub"), 15, ui.accent, true);
+        TextView get = ui.text(L.t("Скачать FlingPort с GitHub"), 15, ui.accentInk, true);
         get.setGravity(Gravity.CENTER);
         get.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
+        get.setMinHeight(ui.dp(48));
         get.setBackground(ui.rippleRound(ui.accA(ui.dark ? 0.22f : 0.14f), 14));
+        get.setClickable(true);
+        get.setFocusable(true);
         get.setOnClickListener(v -> {
             try { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/orfixe/flingport/releases/latest"))); }
             catch (Exception ignored) {}
         });
         box.addView(get, ui.margins(Ui.lp(-2, -2), 0, 20, 0, 0));
         a.setContentView(box);
+        box.setOnApplyWindowInsetsListener((v, ins) -> {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets i = ins.getInsets(android.view.WindowInsets.Type.systemBars()
+                        | android.view.WindowInsets.Type.displayCutout());
+                v.setPadding(ui.dp(24) + i.left, ui.dp(24) + i.top, ui.dp(24) + i.right, ui.dp(24) + i.bottom);
+            } else {
+                v.setPadding(ui.dp(24) + ins.getSystemWindowInsetLeft(), ui.dp(24) + ins.getSystemWindowInsetTop(),
+                        ui.dp(24) + ins.getSystemWindowInsetRight(), ui.dp(24) + ins.getSystemWindowInsetBottom());
+            }
+            return ins;
+        });
     }
 }

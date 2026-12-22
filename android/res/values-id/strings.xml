@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">Cast ke TV</string>
+    <string name="tile_label">Jeda</string>
+    <string name="settings_label">Pengaturan</string>
+    <string name="install_label">Pasang di TV</string>
+    <string name="widget_label">Remote TV</string>
+    <string name="widget_about">Yang ada di TV dan tingkat suaranya; daya, volume, dan jeda.</string>
+    <string name="widget_strip_label">Remote TV: satu baris</string>
+    <string name="widget_strip_about">Satu baris: daya, tingkat volume beserta tombolnya, jeda.</string>
+    <string name="widget_power_label">Daya dan jeda TV</string>
+    <string name="widget_power_about">Dua tombol: daya dan jeda.</string>
+    <string name="widget_pad_label">Remote TV dengan panah</string>
+    <string name="widget_pad_about">Panah berbentuk silang, kembali, beranda, dan daya; tingkat volume.</string>
+    <string name="widget_volume">Volume</string>
+    <string name="widget_volume_label">Volume TV</string>
+    <string name="widget_volume_about">Pelankan, keraskan, dan tingkat volume.</string>
+    <string name="widget_square_label">Remote TV: persegi</string>
+    <string name="widget_square_about">Daya, jeda, dan volume.</string>
+    <string name="widget_media_label">Pemutar TV</string>
+    <string name="widget_media_about">Yang ada di TV; kembali, jeda, maju.</string>
+    <string name="widget_apps_label">Aplikasi TV</string>
+    <string name="widget_apps_about">Empat aplikasi dari kartu FlingPort: ketuk untuk membukanya di TV.</string>
+    <string name="widget_one_label">Tombol daya TV</string>
+    <string name="widget_one_about">Satu tombol merah.</string>
+    <string name="widget_power">Daya</string>
+    <string name="widget_voldown">Volume turun</string>
+    <string name="widget_volup">Volume naik</string>
+    <string name="widget_back">Kembali</string>
+    <string name="widget_home">Beranda</string>
+    <string name="widget_up">Atas</string>
+    <string name="widget_down">Bawah</string>
+    <string name="widget_left">Kiri</string>
+    <string name="widget_right">Kanan</string>
+    <string name="widget_rew">Mundur cepat</string>
+    <string name="widget_fwd">Maju cepat</string>
+    <string name="widget_pause">Putar / jeda</string>
+</resources>

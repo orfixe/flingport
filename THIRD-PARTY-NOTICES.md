@@ -43,7 +43,7 @@ How each package format may be redistributed, and what to watch: [docs/packaging
 | [SDL 3](https://www.libsdl.org/) (inside scrcpy) | scrcpy's window | Zlib |
 | [FFmpeg](https://ffmpeg.org/) (inside scrcpy) | video decoding | LGPL-2.1-or-later |
 | [libusb](https://libusb.info/) (inside scrcpy) | USB devices | LGPL-2.1-or-later |
-| [WebView2 loader](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26) (`WebView2Loader.dll`, from the pinned NuGet package) | opening the system's web view for widgets; the WebView2 runtime is part of Windows and not bundled | BSD-3-Clause, © Microsoft Corporation |
+| [WebView2 loader](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.4370.26) (`WebView2Loader.dll`, from the pinned NuGet package) | opening the system's web view for mini apps; the WebView2 runtime is part of Windows and not bundled | BSD-3-Clause, © Microsoft Corporation |
 | [PyInstaller](https://pyinstaller.org/) bootloader | Fling.exe | GPL-2.0 with the bootloader exception |
 | [Inno Setup](https://jrsoftware.org/isinfo.php) | the installer | Inno Setup License |
 
@@ -110,15 +110,15 @@ own code speaking the scrcpy protocol; the only scrcpy code in the APK is that u
 | [Fling](https://github.com/tatianathevisionary/fling) (the original Swift sources, pinned in `macos/UPSTREAM_REF`, with this port's changes from `macos/Sources/`) | the app itself | BSL-1.0 (the original, `LICENSE-fling.txt`); the port's changes: MIT |
 | The browser extension (`Resources/extension/`) | Chrome-family and Firefox builds to install | MIT (this port) |
 | Fling Agent and the TV helper (`tv-agent.apk`, `tv-icons.dex`), `tv-cleanup.json` | the TV helper | MIT (this port) |
-| The widgets' page and modules (`Resources/widgets/`) | widgets | as in the next section |
+| The mini apps' page and modules (`Resources/widgets/`) | mini apps | as in the next section |
 
 The Mac app has no Swift package dependencies. adb, scrcpy, catt and minisign are not bundled:
 it uses copies already on the Mac or installs them on request (Homebrew, uv, or minisign's pinned
 release, checked by SHA-256).
 
-## Widgets
+## Mini apps
 
-The page that runs widgets (`widgets/mm-runtime/`) contains the files below; the license texts are
+The page that runs mini apps (`widgets/mm-runtime/`) contains the files below; the license texts are
 in its `licenses/` folder. Flingport is not connected with the MagicMirror² project.
 
 | Software | Used for | License |
@@ -143,8 +143,8 @@ The example modules in `widgets/examples/` are unmodified; each folder has its l
 
 | Software | Used for | License |
 |---|---|---|
-| [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) | widgets on Windows: the system's copy; if it is missing Flingport offers Microsoft's own installer (go.microsoft.com, its Microsoft signature is checked) | Microsoft's licence terms |
-| [PyQt6-WebEngine](https://www.riverbankcomputing.com/software/pyqtwebengine/) / [Qt WebEngine](https://doc.qt.io/qt-6/qtwebengine-index.html) | widgets on Linux: optional, installed on request | GPL-3.0 (PyQt6-WebEngine), LGPL-3.0 (Qt WebEngine, with Chromium's licences) |
+| [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/) | mini apps on Windows: the system's copy; if it is missing Flingport offers Microsoft's own installer (go.microsoft.com, its Microsoft signature is checked) | Microsoft's licence terms |
+| [PyQt6-WebEngine](https://www.riverbankcomputing.com/software/pyqtwebengine/) / [Qt WebEngine](https://doc.qt.io/qt-6/qtwebengine-index.html) | mini apps on Linux: optional, installed on request | GPL-3.0 (PyQt6-WebEngine), LGPL-3.0 (Qt WebEngine, with Chromium's licences) |
 | [uv](https://github.com/astral-sh/uv) | Python and catt install (install.ps1, Linux) | Apache-2.0 / MIT |
 | [BlueZ](http://www.bluez.org/) | Bluetooth LE remote (Linux) | GPL-2.0 |
 | Android SDK build tools | building the Android app | Apache-2.0 |

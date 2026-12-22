@@ -45,11 +45,30 @@ function browserName() {
 const PORT_RANGE = 10;
 let bridge = null;                       // { port, at } of the FlingPort found last
 
+// Only this computer, only a port in range: the address is never taken from a page or a message.
+function bridgeUrl(port, path) {
+  const n = validPort(port);
+  const p = typeof path === "string" && path.startsWith("/v1/") ? path : "/v1/ping";
+  return `http://127.0.0.1:${n}${p}`;
+}
+
+function fromThisExtension(sender) {
+  return !!sender && sender.id === api.runtime.id;
+}
+
+// A content script on a web page (the YouTube card), not one of our own pages: the options
+// page opens in a tab, so it has a sender.tab too.
+function fromWebPage(sender) {
+  if (!sender || !sender.tab) return false;
+  const url = String(sender.url || "");
+  return !url.startsWith(api.runtime.getURL(""));
+}
+
 async function isFling(port, ms = 700) {
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), ms);
   try {
-    const r = await fetch(`http://127.0.0.1:${port}/v1/ping`, { cache: "no-store", signal: ctl.signal });
+    const r = await fetch(bridgeUrl(port, "/v1/ping"), { cache: "no-store", signal: ctl.signal });
     if (!r.ok) return false;
     const d = await r.json();
     return d && d.app === "fling";
@@ -85,7 +104,9 @@ async function fling(path, body, timeoutMs = 3000) {
           headers: { "Content-Type": "application/json", "X-Fling": "1" },
           body: JSON.stringify(body),
         };
-    const r = await fetch(`http://127.0.0.1:${port}${path}`, init);
+    const href = bridgeUrl(port, path);
+    if (!href.startsWith("http://127.0.0.1:")) return { ok: false, offline: true, error: "offline" };
+    const r = await fetch(href, init);
     const data = await r.json().catch(() => ({}));
     if (!r.ok) return { ok: false, error: data.error || `HTTP ${r.status}` };
     return data;
@@ -812,9 +833,16 @@ api.runtime.onStartup?.addListener(() => { buildMenus(); reportActiveTab(true); 
 // ------------------------------------------------------------ popup / options ↔ background
 
 api.runtime.onMessage.addListener((msg, sender, reply) => {
-  if (sender && sender.id && sender.id !== api.runtime.id) return false;   // our own pages only
+  if (!fromThisExtension(sender)) return false;   // our own pages and our own content scripts only
   (async () => {
     const body = (msg && msg.body) || {};
+    const fromPage = fromWebPage(sender);
+    if (fromPage && msg && msg.type !== "ytCast" && msg.type !== "ytNever") {
+      return { ok: false, error: "unknown message" };
+    }
+    if (!fromPage && msg && (msg.type === "ytCast" || msg.type === "ytNever")) {
+      return { ok: false, error: "unknown message" };
+    }
     switch (msg && msg.type) {
       case "status": return fling("/v1/status");
       case "action": return fling("/v1/action", msg.body, 5000);

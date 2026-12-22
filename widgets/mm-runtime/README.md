@@ -7,7 +7,7 @@ The code in `runtime/` is partly MagicMirror²'s own (2.38.0, MIT). FlingPort is
 
 ## What native code does
 
-Each widget gets its own origin that serves only `/index.html`, `/runtime/…`, `/vendor/…` and `/modules/<name>/…`, with
+Each mini app gets its own origin that serves only `/index.html`, `/runtime/…`, `/vendor/…` and `/modules/<name>/…`, with
 correct MIME types (`text/javascript`, `text/css`, `application/json`, `image/svg+xml`, `font/woff2`, `font/woff`).
 The module's main file is `/modules/<name>/<name>.js`, where `<name>` is the name in its `Module.register` call (case-sensitive).
 A file that is not there answers 404.
@@ -15,7 +15,7 @@ A file that is not there answers 404.
 ### Content-Security-Policy
 
 `mock/serve.py`, function `policy()`, builds it. `'unsafe-eval'` is needed by nunjucks templates, `'unsafe-inline'` by the
-modules' own styles and handlers; both run inside the widget's private origin. Approved hosts are added as `https://host` to
+modules' own styles and handlers; both run inside the mini app's private origin. Approved hosts are added as `https://host` to
 script, style, img, font, media and connect. `upgrade-insecure-requests` lets modules with an old `http://` address work
 over https. Frames stay closed even for approved hosts: a web view may inject the bridge into frames too. With a custom scheme, check that `'self'` matches it in that web view; else name the scheme.
 
@@ -46,8 +46,8 @@ Native code calls `window.__flingportEvent(name, json)`, with `json` a JSON stri
 
 | event | data | to whom |
 |---|---|---|
-| `theme` | `{theme, motion, lang}` | every widget, when the theme or the Animations setting changes |
-| `visible` | `{visible: true/false}` | every widget, when the panel opens or closes; calls the module's `resume()` / `suspend()` |
+| `theme` | `{theme, motion, lang}` | every mini app, when the theme or the Animations setting changes |
+| `visible` | `{visible: true/false}` | every mini app, when the panel opens or closes; calls the module's `resume()` / `suspend()` |
 | `state` | as `state` | only with the `state` permission |
 | `climate` | as `climate.get` | only with the `climate` permission |
 

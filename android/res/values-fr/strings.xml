@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">Diffuser sur la TV</string>
+    <string name="tile_label">Pause</string>
+    <string name="settings_label">Paramètres</string>
+    <string name="install_label">Installer sur la TV</string>
+    <string name="widget_label">Télécommande TV</string>
+    <string name="widget_about">Ce qui joue sur la TV et à quel volume ; alimentation, volume et pause.</string>
+    <string name="widget_strip_label">Télécommande TV : une rangée</string>
+    <string name="widget_strip_about">Une rangée : alimentation, niveau du volume et ses touches, pause.</string>
+    <string name="widget_power_label">Alimentation et pause TV</string>
+    <string name="widget_power_about">Deux touches : alimentation et pause.</string>
+    <string name="widget_pad_label">Télécommande TV avec flèches</string>
+    <string name="widget_pad_about">Les flèches en croix, retour, accueil et alimentation ; le niveau du volume.</string>
+    <string name="widget_volume">Volume</string>
+    <string name="widget_volume_label">Volume TV</string>
+    <string name="widget_volume_about">Moins fort, plus fort et le niveau.</string>
+    <string name="widget_square_label">Télécommande TV : carré</string>
+    <string name="widget_square_about">Alimentation, pause et volume.</string>
+    <string name="widget_media_label">Lecteur TV</string>
+    <string name="widget_media_about">Ce qui joue sur la TV ; retour, pause, avance.</string>
+    <string name="widget_apps_label">Applications TV</string>
+    <string name="widget_apps_about">Quatre applications des tuiles de FlingPort : un appui en ouvre une sur la TV.</string>
+    <string name="widget_one_label">Alimentation TV</string>
+    <string name="widget_one_about">Une seule touche rouge.</string>
+    <string name="widget_power">Alimentation</string>
+    <string name="widget_voldown">Volume −</string>
+    <string name="widget_volup">Volume +</string>
+    <string name="widget_back">Retour</string>
+    <string name="widget_home">Accueil</string>
+    <string name="widget_up">Haut</string>
+    <string name="widget_down">Bas</string>
+    <string name="widget_left">Gauche</string>
+    <string name="widget_right">Droite</string>
+    <string name="widget_rew">Retour rapide</string>
+    <string name="widget_fwd">Avance rapide</string>
+    <string name="widget_pause">Lecture / pause</string>
+</resources>

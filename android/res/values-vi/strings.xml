@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">Chiếu lên TV</string>
+    <string name="tile_label">Tạm dừng</string>
+    <string name="settings_label">Cài đặt</string>
+    <string name="install_label">Cài lên TV</string>
+    <string name="widget_label">Điều khiển TV</string>
+    <string name="widget_about">TV đang phát gì và âm lượng bao nhiêu; nguồn, âm lượng và tạm dừng.</string>
+    <string name="widget_strip_label">Điều khiển TV: một hàng</string>
+    <string name="widget_strip_about">Một hàng: nguồn, mức âm lượng cùng nút chỉnh, tạm dừng.</string>
+    <string name="widget_power_label">Nguồn và tạm dừng TV</string>
+    <string name="widget_power_about">Hai nút: nguồn và tạm dừng.</string>
+    <string name="widget_pad_label">Điều khiển TV có mũi tên</string>
+    <string name="widget_pad_about">Mũi tên xếp chữ thập, quay lại, trang chủ và nguồn; mức âm lượng.</string>
+    <string name="widget_volume">Âm lượng</string>
+    <string name="widget_volume_label">Âm lượng TV</string>
+    <string name="widget_volume_about">Giảm, tăng và mức âm lượng.</string>
+    <string name="widget_square_label">Điều khiển TV: vuông</string>
+    <string name="widget_square_about">Nguồn, tạm dừng và âm lượng.</string>
+    <string name="widget_media_label">Trình phát TV</string>
+    <string name="widget_media_about">TV đang phát gì; lùi, tạm dừng, tua đi.</string>
+    <string name="widget_apps_label">Ứng dụng TV</string>
+    <string name="widget_apps_about">Bốn ứng dụng từ các ô của FlingPort: nhấn để mở trên TV.</string>
+    <string name="widget_one_label">Nút nguồn TV</string>
+    <string name="widget_one_about">Một nút đỏ.</string>
+    <string name="widget_power">Nguồn</string>
+    <string name="widget_voldown">Giảm âm lượng</string>
+    <string name="widget_volup">Tăng âm lượng</string>
+    <string name="widget_back">Quay lại</string>
+    <string name="widget_home">Trang chủ</string>
+    <string name="widget_up">Lên</string>
+    <string name="widget_down">Xuống</string>
+    <string name="widget_left">Trái</string>
+    <string name="widget_right">Phải</string>
+    <string name="widget_rew">Tua lại</string>
+    <string name="widget_fwd">Tua đi</string>
+    <string name="widget_pause">Phát / tạm dừng</string>
+</resources>

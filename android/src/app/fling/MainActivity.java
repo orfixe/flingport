@@ -359,6 +359,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         L.init(this);
         Ui.applyAccent(this);
         super.onCreate(b);
+        AppIcon.syncSplash(this);
         // a phone held sideways only gets a narrow column: the remote stays upright (tablets turn)
         if (getResources().getConfiguration().smallestScreenWidthDp < 600)
             setRequestedOrientation(android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
@@ -739,7 +740,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         row.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout names = ui.col();
         names.addView(ui.text(L.t("Без звука на телефоне"), 14, ui.fg, false));
-        names.addView(ui.text(L.t("Если ТВ молчит — выключите."), 12, ui.fgA(0.55f), false));
+        names.addView(ui.text(L.t("Если ТВ молчит — выключите."), 12, ui.mute, false));
         row.addView(names, Ui.lpW(1));
         final Ui.M3Switch mute = ui.new M3Switch(prefs.getBoolean("speaker_mute", true));
         mute.onChange = () -> prefs.edit().putBoolean("speaker_mute", mute.on).apply();
@@ -1139,7 +1140,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             volHold(m, Atv.MUTE);
             r.addView(m, ui.margins(Ui.lp(ui.dp(44), ui.dp(44)), 0, 0, 10, 0));
         }
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, ui.dp(40), 1f);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, ui.dp(48), 1f);
         sp.setMargins(0, 0, ui.dp(8), 0);
         r.addView(s, sp);
         num.setFontFeatureSettings("tnum");
@@ -2208,7 +2209,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         box.setBackground(ui.round(ui.surfVar, 12));
         box.setPadding(ui.dp(12), ui.dp(10), ui.dp(8), ui.dp(8));
         box.addView(ui.text(L.t("Показать значки приложений?"), 14, ui.fg, true));
-        TextView why = ui.text(L.t("FlingPort поставит на ТВ помощник: он только читает названия и значки."), 12, ui.fgA(0.6f), false);
+        TextView why = ui.text(L.t("FlingPort поставит на ТВ помощник: он только читает названия и значки."), 12, ui.mute, false);
         why.setPadding(0, ui.dp(2), 0, ui.dp(6));
         box.addView(why);
         LinearLayout row = ui.row();
@@ -2352,7 +2353,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 cellView = cell;
             } else {
                 TextView c = ui.chip("+", v -> pickTvApp(-1));
-                c.setTextColor(ui.fgA(0.6f));
+                c.setTextColor(ui.mute);
                 c.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 20);
                 c.setMinHeight(tileH);
                 c.setContentDescription(L.t("Добавить приложение"));
@@ -2382,7 +2383,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         }
         // under the tiles while editing: what to do, back to the defaults, done
         LinearLayout bar = ui.row();
-        TextView hint = ui.text(L.t("Перетащите плитку, чтобы переставить"), 12, ui.fgA(0.5f), false);
+        TextView hint = ui.text(L.t("Перетащите плитку, чтобы переставить"), 12, ui.mute, false);
         bar.addView(hint, Ui.lpW(1));
         TextView reset = ui.text(L.t("По умолчанию"), 13, ui.fgA(0.7f), false);
         reset.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
@@ -2395,7 +2396,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             say(L.t("Плитки сброшены"), L.t("Вернуть"), () -> { prefs.edit().putString(key, was).apply(); buildApps(); sync(); });
         });
         bar.addView(reset, ui.margins(Ui.lp(-2, -2), 0, 0, 8, 0));
-        TextView done = ui.text(L.t("Готово"), 14, ui.accent, true);
+        TextView done = ui.text(L.t("Готово"), 14, ui.accentInk, true);
         done.setGravity(Gravity.CENTER);
         done.setMinHeight(ui.dp(48));
         done.setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8));
@@ -2615,7 +2616,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             LinearLayout names = ui.col();
             names.addView(ui.text(c[0], 16, ui.fg, false));
             if (!c[2].isEmpty() && !isSamsung()) {
-                TextView pk = ui.text(c[2], 12, ui.fgA(0.45f), false);
+                TextView pk = ui.text(c[2], 12, ui.mute, false);
                 pk.setPadding(0, ui.dp(3), 0, 0);
                 names.addView(pk);
             }
@@ -3715,7 +3716,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         if (custom.keys.isEmpty() && !editLayout) return;
         if (custom.keys.isEmpty()) {
             TextView hint = ui.text(L.t("Добавьте кнопку — «+»"),
-                    13, ui.fgA(0.55f), false);
+                    13, ui.mute, false);
             customGrid.addView(hint, ui.margins(Ui.lp(-1, -2), 2, 0, 2, 10));
         }
         int n = custom.keys.size() + (editLayout && custom.keys.size() < CustomKeys.MAX ? 1 : 0);
@@ -3742,7 +3743,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 key = ui.remoteKey(null, "+", ks, Ui.K_KEY, v -> addCustom());
                 ((TextView) ((FrameLayout) key).getChildAt(0)).setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, ks * 0.42f);
                 key.setContentDescription(L.t("Добавить кнопку"));
-                name = ui.text(L.t("Добавить"), 12, ui.fgA(0.5f), false);
+                name = ui.text(L.t("Добавить"), 12, ui.mute, false);
             }
             cell.addView(key, Ui.lp(ui.dp(ks), ui.dp(ks)));
             name.setSingleLine(true);
@@ -4102,7 +4103,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         row.addView(new View(this), Ui.lp(ui.dp(96 * kf), 1));
         row.addView(home);
         dp.addView(row);
-        TextView hint = ui.text(L.t("Край — стрелки · центр — OK · удержание — «Назад»"), 12, ui.fgA(0.4f), false);
+        TextView hint = ui.text(L.t("Край — стрелки · центр — OK · удержание — «Назад»"), 12, ui.mute, false);
         hint.setGravity(Gravity.CENTER);
         dp.addView(hint, ui.margins(Ui.lp(-1, -2), 10, 8, 10, 14));
         return dp;
@@ -4150,12 +4151,12 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         dp.addView(top);
         LinearLayout low = ui.row();
         low.setGravity(Gravity.CENTER);
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, keyH, 1);
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         View bk = wideKey("back", "Назад", Atv.BACK, kf), hm = wideKey("home", "Домой", Atv.HOME, kf);
         ui.reach(dp, bk);                                             // 37 dp high on a narrow phone, the gaps around it are free
         ui.reach(dp, hm);
         low.addView(bk, bp);
-        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(0, keyH, 1);
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
         hp.setMargins(ui.dp(8 * kf), 0, 0, 0);
         low.addView(hm, hp);
         if (side) {
@@ -4211,6 +4212,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         t.setPadding(ui.dp(7 * kf), 0, 0, 0);
         k.addView(t);
         k.setClickable(true);
+        k.setFocusable(true);
+        k.setMinimumHeight(ui.dp(Math.max(48, 48 * kf)));
         k.setContentDescription(L.t(name));
         k.setOnClickListener(v -> tvKey(code));
         k.setHapticFeedbackEnabled(true);
@@ -4365,7 +4368,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             b.body.setVisibility(!editLayout || open ? View.VISIBLE : View.GONE);
             b.body.setAlpha(editLayout && hid ? 0.35f : 1f);
             b.name.setAlpha(hid ? 0.5f : 1f);
-            b.arrow.setImageDrawable(new Ui.Glyph(open ? "up" : "down", ui.fgA(0.45f), 1.6f));
+            b.arrow.setImageDrawable(new Ui.Glyph(open ? "up" : "down", ui.fgA(0.55f), 1.6f));
             b.shown.set(!hid, false);
         }
         if (linkBlock != null) {
@@ -4457,8 +4460,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         LinearLayout top = ui.row();
         TextView title = ui.text(L.t("Настроить пульт"), 17, ui.fg, true);
         top.addView(title, Ui.lpW(1));
-        TextView done = ui.text(L.t("Готово"), 14, ui.accent, true);
+        TextView done = ui.text(L.t("Готово"), 14, ui.accentInk, true);
         done.setPadding(ui.dp(16), ui.dp(9), ui.dp(16), ui.dp(9));
+        done.setMinHeight(ui.dp(48));
+        done.setGravity(Gravity.CENTER);
         done.setBackground(ui.rippleRound(ui.accA(ui.dark ? 0.22f : 0.14f), 14));
         done.setOnClickListener(v -> finishEdit(true));
         ui.reach(tvCard, done);
@@ -4470,7 +4475,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             Ui.Fit c = ui.chip(presetName(id), v -> useLayout(RemoteLayout.preset(id)));
             c.setTag(id);
             c.setMaxLines(2);
-            c.setMinHeight(ui.dp(40));
+            c.setMinHeight(ui.dp(48));
             presetChips.add(c);
             pr.add(c);
         }
@@ -4479,7 +4484,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 i -> { lay.setSize(i); openBlock = "pad"; changed(); }));       // the arrows open: the size is seen at once
         editPanel.addView(choiceRow(L.t("Плиток в ряд"), new String[]{L.t("Авто"), "3", "4", "5"}, lay.cols == 0 ? 0 : lay.cols - 2,
                 i -> { lay.setCols(RemoteLayout.COLS[i]); openBlock = "apps"; changed(); }));
-        TextView hint = ui.text(L.t("Тяните за точки. Нажмите блок, чтобы открыть."), 12, ui.fgA(0.5f), false);
+        TextView hint = ui.text(L.t("Тяните за точки. Нажмите блок, чтобы открыть."), 12, ui.mute, false);
         editPanel.addView(hint, ui.margins(Ui.lp(-1, -2), 10, 4, 10, 4));
     }
 
@@ -4499,7 +4504,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             pm.setOnMenuItemClickListener(it -> { on.accept(it.getItemId()); return true; });
             pm.show();
         });
-        r[0].trailing.setTextColor(ui.accent);
+        r[0].trailing.setTextColor(ui.accentInk);
         return r[0];
     }
 
@@ -4581,7 +4586,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         scroll.setFillViewport(true);
         scroll.setClipToPadding(true);                              // nothing under the status bar while scrolling
         root = ui.col();
-        root.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), ui.dp(20));
+        root.setPadding(ui.dim(R.dimen.page_pad), ui.dim(R.dimen.page_pad_top), ui.dim(R.dimen.page_pad), ui.dp(20));
         // phones get the full width, tablets a centered column like the panel
         FrameLayout center = new FrameLayout(this);
         FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER_HORIZONTAL);
@@ -4653,7 +4658,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         pathChip.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         tvRow.addView(pathChip, Ui.lp(-2, -2));
         headerBox.addView(tvRow, ui.margins(new LinearLayout.LayoutParams(0, -2, 1f), 0, 0, 8, 0));
-        liveKey = ui.text("● LIVE", 13, ui.red, true);                // same name as the desktop's LIVE
+        liveKey = ui.text("● LIVE", 13, ui.redInk, true);                // same name as the desktop's LIVE
         liveKey.setGravity(Gravity.CENTER);
         liveKey.setSingleLine(true);
         liveKey.setMinWidth(ui.dp(48));
@@ -4661,6 +4666,8 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         liveKey.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
         liveKey.setBackground(new android.graphics.drawable.InsetDrawable(ui.rippleRound(Ui.alpha(ui.red, 0.12f), 18), 0, ui.dp(6), 0, ui.dp(6)));
         liveKey.setContentDescription(L.t("Экран на телефоне"));
+        liveKey.setClickable(true);
+        liveKey.setFocusable(true);
         liveKey.setOnClickListener(v -> openLive());
         headerBox.addView(liveKey, ui.margins(Ui.lp(-2, -2), 0, 0, 2, 0));
         irHide.add(liveKey);
@@ -4722,7 +4729,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         nowTitle.setSingleLine(true);                                  // one running line, not two cut ones
         Motion.marquee(nowTitle);
         nowCard.addView(nowTitle, ui.margins(Ui.lp(-1, -2), 4, 12, 4, 0));
-        nowSub = ui.text("", 14, ui.fgA(0.5f), false);
+        nowSub = ui.text("", 14, ui.mute, false);
         nowCard.addView(nowSub, ui.margins(Ui.lp(-1, -2), 4, 4, 4, 0));
         nowProg = ui.new Slider();
         nowProg.setContentDescription(L.t("Перемотка"));
@@ -4735,9 +4742,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         };
         nowCard.addView(nowProg, ui.margins(Ui.lp(-1, ui.dp(28)), 0, 8, 0, 0));
         LinearLayout times = ui.row();
-        nowEl = ui.text("0:00", 12, ui.fgA(0.35f), false);
+        nowEl = ui.text("0:00", 12, ui.mute, false);
         nowEl.setFontFeatureSettings("tnum");
-        nowRem = ui.text("", 12, ui.fgA(0.35f), false);
+        nowRem = ui.text("", 12, ui.mute, false);
         nowRem.setFontFeatureSettings("tnum");
         times.addView(nowEl);
         times.addView(ui.spacer());
@@ -4789,7 +4796,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         xs.addView(extra);
         nowCard.addView(xs, ui.margins(Ui.lp(-1, -2), 0, 2, 0, 8));
 
-        nowHint = ui.text("", 13, ui.fgA(0.6f), false);
+        nowHint = ui.text("", 13, ui.mute, false);
         nowHint.setLineSpacing(0, 1.15f);
         nowCard.addView(nowHint, ui.margins(Ui.lp(-1, -2), 4, 2, 4, 6));
 
@@ -4805,10 +4812,10 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             main.removeCallbacks(sendVolume);
             main.postDelayed(sendVolume, 180);
         };
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, ui.dp(32), 1f);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, ui.dp(48), 1f);
         sp.setMargins(ui.dp(10), 0, ui.dp(10), 0);
         vol.addView(castVol, sp);
-        castVolNum = ui.text("", 12, ui.fgA(0.35f), false);
+        castVolNum = ui.text("", 12, ui.mute, false);
         castVolNum.setFontFeatureSettings("tnum");
         castVolNum.setMinWidth(ui.dp(38));
         castVolNum.setGravity(Gravity.END);
@@ -4835,13 +4842,13 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         linkTitleView.setEllipsize(TextUtils.TruncateAt.END);
         linkCard.addView(linkTitleView, ui.margins(Ui.lp(-1, -2), 10, 0, 10, 0));
         LinearLayout hk = ui.row();
-        linkHost = ui.text("", 13, ui.fgA(0.5f), false);
-        TextView dot = ui.text("  ·  ", 13, ui.fgA(0.5f), false);
-        linkKind = ui.text("", 13, ui.green, false);
+        linkHost = ui.text("", 13, ui.mute, false);
+        TextView dot = ui.text("  ·  ", 13, ui.mute, false);
+        linkKind = ui.text("", 13, ui.greenInk, false);
         hk.addView(linkHost); hk.addView(dot); hk.addView(linkKind);
         linkCard.addView(hk, ui.margins(Ui.lp(-1, -2), 10, 4, 10, 4));
         linkEmpty = ui.text(L.t("В YouTube или браузере: «Поделиться» → «На телевизор»."),
-                14, ui.fgA(0.55f), false);
+                14, ui.mute, false);
         linkEmpty.setLineSpacing(0, 1.2f);
         linkCard.addView(linkEmpty, ui.margins(Ui.lp(-1, -2), 10, 0, 10, 6));
         linkCard.addView(ui.separator());
@@ -4891,7 +4898,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         startingBox = ui.row();
         startingBox.setPadding(ui.dp(10), ui.dp(6), ui.dp(10), ui.dp(6));
         startingBox.addView(new Motion.Spinner(this, ui.accent), Ui.lp(ui.dp(20), ui.dp(20)));
-        TextView st1 = ui.text(L.t("Связываюсь с ТВ…"), 15, ui.fgA(0.55f), false);
+        TextView st1 = ui.text(L.t("Связываюсь с ТВ…"), 15, ui.mute, false);
         st1.setPadding(ui.dp(10), 0, 0, 0);
         startingBox.addView(st1);
         tvCard.addView(startingBox);
@@ -4899,7 +4906,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         // pin entry
         pinBox = ui.col();
         pinBox.setPadding(ui.dp(10), ui.dp(4), ui.dp(10), ui.dp(4));
-        pinBox.addView(ui.text(L.t("Введите код с экрана телевизора"), 15, ui.fgA(0.6f), false));
+        pinBox.addView(ui.text(L.t("Введите код с экрана телевизора"), 15, ui.mute, false));
         LinearLayout pr = ui.row();
         pr.setPadding(0, ui.dp(10), 0, 0);
         pinEdit = ui.field("A1B2C3", true);
@@ -4919,9 +4926,13 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             }
         });
         pr.addView(pinEdit, Ui.lpW(1));
-        pinOk = ui.text(L.t("Связать"), 15, ui.accent, true);
+        pinOk = ui.text(L.t("Связать"), 15, ui.accentInk, true);
         pinOk.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
+        pinOk.setMinHeight(ui.dp(48));
+        pinOk.setGravity(Gravity.CENTER);
         pinOk.setBackground(ui.rippleRound(ui.accA(0.12f), 10));
+        pinOk.setClickable(true);
+        pinOk.setFocusable(true);
         pinOk.setOnClickListener(v -> submitPin());
         ui.reach(pinBox, pinOk);
         pr.addView(pinOk, ui.margins(Ui.lp(-2, -2), 8, 0, 0, 0));
@@ -4933,7 +4944,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         setupBox = ui.col();
         TextView lbl = ui.label(L.t("Телевизор"));
         setupBox.addView(lbl, ui.margins(Ui.lp(-1, -2), 10, 0, 10, 8));
-        TextView sx = setupWhy = ui.text(L.t("Свяжите телефон с ТВ — заработают пульт, текст и ссылки."), 14, ui.fgA(0.55f), false);
+        TextView sx = setupWhy = ui.text(L.t("Свяжите телефон с ТВ — заработают пульт, текст и ссылки."), 14, ui.mute, false);
         sx.setLineSpacing(0, 1.2f);
         setupBox.addView(sx, ui.margins(Ui.lp(-1, -2), 10, 0, 10, 6));
         Ui.Row pairRow = ui.row(L.t("Связать"), "tv_plus", null, true, v -> {
@@ -4944,7 +4955,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         setupBox.addView(pairRow);
         tvCard.addView(setupBox);
 
-        pinFail = ui.text("", 14, ui.red, false);
+        pinFail = ui.text("", 14, ui.redInk, false);
         tvCard.addView(pinFail, ui.margins(Ui.lp(-1, -2), 10, 4, 10, 4));
 
         // paired controls (RemoteView.swift)
@@ -4955,9 +4966,13 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         tvNow = ui.new Fit("", 17, ui.fg, true, 2);                   // "Подключаюсь…" whole beside the keys of a 360 dp phone
         tvNow.setPadding(0, ui.dp(4), 0, 0);
         hv.addView(tvNow);
-        reconnKey = ui.text(L.t("Переподключить"), 14, ui.accent, true);    // "Подключаюсь…" for over 5 s
+        reconnKey = ui.text(L.t("Переподключить"), 14, ui.accentInk, true);    // "Подключаюсь…" for over 5 s
         reconnKey.setPadding(ui.dp(10), ui.dp(8), ui.dp(10), ui.dp(8));
+        reconnKey.setMinHeight(ui.dp(48));
+        reconnKey.setGravity(Gravity.CENTER);
         reconnKey.setBackground(ui.rippleRound(ui.accA(0.12f), 10));
+        reconnKey.setClickable(true);
+        reconnKey.setFocusable(true);
         reconnKey.setVisibility(View.GONE);
         reconnKey.setOnClickListener(v -> reconnect());
         hv.addView(reconnKey, ui.margins(Ui.lp(-2, -2), -10, 4, 0, 0));
@@ -5063,9 +5078,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         Block sb = block("sliders", L.t("Ползунки громкости"));
         // the volume as sliders (like the PC panel): the device that sets the loudness (AudioChain),
         // and under it the others (the box, the TV under a receiver) a tap away
-        tvVolLabel = ui.text("", 13, ui.fgA(0.6f), false);
+        tvVolLabel = ui.text("", 13, ui.mute, false);
         tvVolSlider = ui.new Slider();
-        tvVolNum = ui.text("", 12, ui.fgA(0.45f), false);
+        tvVolNum = ui.text("", 12, ui.mute, false);
         tvVolRow = volSliderRow(tvVolLabel, tvVolSlider, tvVolNum, true);
         tvVolSlider.listener = (v, user) -> {
             AudioChain.Hop hp = mainHop;
@@ -5076,9 +5091,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         sb.body.addView(tvVolRow, ui.margins(Ui.lp(-1, -2), 0, 10, 0, 0));
         for (int i = 0; i < volRows.length; i++) {
             final int n = i;
-            volLabels[i] = ui.text("", 13, ui.fgA(0.6f), false);
+            volLabels[i] = ui.text("", 13, ui.mute, false);
             volSliders[i] = ui.new Slider();
-            volNums[i] = ui.text("", 12, ui.fgA(0.45f), false);
+            volNums[i] = ui.text("", 12, ui.mute, false);
             volRows[i] = volSliderRow(volLabels[i], volSliders[i], volNums[i], false);
             volSliders[i].listener = (v, user) -> {
                 AudioChain.Hop hp = volHops[n];
@@ -5089,13 +5104,18 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             volRows[i].setVisibility(View.GONE);
             sb.body.addView(volRows[i]);
         }
-        boxVolLink = ui.text("", 13, ui.accent, false);              // the others' levels, a tap away
+        boxVolLink = ui.text("", 13, ui.accentInk, false);              // the others' levels, a tap away
         boxVolLink.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
+        boxVolLink.setMinHeight(ui.dp(48));
+        boxVolLink.setGravity(Gravity.CENTER_VERTICAL);
+        boxVolLink.setBackground(ui.rippleRound(0, 10));
+        boxVolLink.setClickable(true);
+        boxVolLink.setFocusable(true);
         boxVolLink.setOnClickListener(v -> { boxVolOpen = volRows[0].getVisibility() != View.VISIBLE; sync(); });
         boxVolLink.setVisibility(View.GONE);
         sb.body.addView(boxVolLink, Ui.lp(-1, -2));
         ui.reach(sb.body, boxVolLink);
-        TextView hw = ui.text(L.t("Работают и кнопки телефона"), 12, ui.fgA(0.35f), false);
+        TextView hw = ui.text(L.t("Работают и кнопки телефона"), 12, ui.mute, false);
         hw.setGravity(Gravity.CENTER);
         hwHint = hw;
         sb.body.addView(hwHint, ui.margins(Ui.lp(-1, -2), 0, 2, 0, 6));
@@ -5142,7 +5162,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         Block tb = block("type", L.t("Ввод текста"));
         tb.body.addView(ty);
         irHide.add(ty);
-        listening = ui.text(L.t("Говорите — текст напечатается."), 13, ui.red, false);
+        listening = ui.text(L.t("Говорите — текст напечатается."), 13, ui.redInk, false);
         tb.body.addView(listening, ui.margins(Ui.lp(-1, -2), 10, 8, 10, 0));
         tvCard.addView(ctlBox);
         // the link card's own bar while arranging: above or below the remote, shown or not
@@ -5289,7 +5309,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         n.setSingleLine(true);
         n.setEllipsize(TextUtils.TruncateAt.END);
         t.addView(n);
-        TextView sub = ui.text(model != null && !model.equals(name) ? model + " · " + host : host, 12, ui.fgA(0.55f), false);
+        TextView sub = ui.text(model != null && !model.equals(name) ? model + " · " + host : host, 12, ui.mute, false);
         sub.setSingleLine(true);
         sub.setEllipsize(TextUtils.TruncateAt.END);
         sub.setPadding(0, ui.dp(2), 0, 0);
@@ -5303,11 +5323,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             tags.add(paired() ? "Android TV Remote ✓" : "Android TV Remote");
             tags.add(adbOk() ? "ADB ✓" : "ADB");
         }
-        TextView tg = ui.text(String.join("  ·  ", tags), 12, ui.accent, false);
+        TextView tg = ui.text(String.join("  ·  ", tags), 12, ui.accentInk, false);
         tg.setPadding(0, ui.dp(4), 0, 0);
         t.addView(tg);
         r.addView(t, Ui.lpW(1));
-        TextView mark = ui.text("✓", 18, ui.accent, true);
+        TextView mark = ui.text("✓", 18, ui.accentInk, true);
         mark.setPadding(ui.dp(6), 0, 0, 0);
         r.addView(mark);
         c.addView(r);
@@ -5375,10 +5395,15 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             dots.addView(dot[i], ui.margins(Ui.lp(ui.dp(8), ui.dp(8)), 0, 0, 8, 0));
         }
         top.addView(dots, Ui.lpW(1));
-        TextView close = ui.text("✕", 20, ui.fgA(0.5f), false);
+        TextView close = ui.text("✕", 20, ui.mute, false);
         close.setPadding(ui.dp(14), ui.dp(10), ui.dp(4), ui.dp(10));
+        close.setMinWidth(ui.dp(48));
+        close.setMinHeight(ui.dp(48));
+        close.setGravity(Gravity.CENTER);
         close.setContentDescription(L.t("Закрыть"));
         close.setBackground(ui.rippleOval(0x00000000));
+        close.setClickable(true);
+        close.setFocusable(true);
         close.setDefaultFocusHighlightEnabled(false);
         close.setOnClickListener(v -> d.dismiss());
         top.addView(close);
@@ -5429,16 +5454,19 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         main1.setMinHeight(ui.dp(54));
         main1.setBackground(ui.rippleRound(ui.accent, 16));
         box.addView(main1, ui.margins(Ui.lp(-1, -2), 0, 24, 0, 0));
-        TextView skip = ui.text(L.t("Пропустить"), 15, ui.fgA(0.6f), false);
+        TextView skip = ui.text(L.t("Пропустить"), 15, ui.mute, false);
         skip.setGravity(Gravity.CENTER);
         skip.setMinHeight(ui.dp(48));
+        skip.setBackground(ui.rippleRound(0, 14));
+        skip.setClickable(true);
+        skip.setFocusable(true);
         box.addView(skip, ui.margins(Ui.lp(-1, -2), 0, 4, 0, 0));
 
         ScrollView scroll = new ScrollView(this);
         scroll.setFillViewport(true);
         scroll.setOnApplyWindowInsetsListener((v, ins) -> {        // edge to edge: keep clear of the bars
             if (Build.VERSION.SDK_INT >= 30) {
-                android.graphics.Insets b = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
+                android.graphics.Insets b = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
                 v.setPadding(b.left, b.top, b.right, b.bottom);
             } else {
                 v.setPadding(ins.getSystemWindowInsetLeft(), ins.getSystemWindowInsetTop(), ins.getSystemWindowInsetRight(), ins.getSystemWindowInsetBottom());
@@ -5625,7 +5653,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                     break;
                 }
                 default: {
-                    artIcon.setImageResource(R.drawable.ic_fling_logo);
+                    artIcon.setImageResource(AppIcon.now(MainActivity.this).icon);
                     title.setText(L.t("Всё готово"));
                     TvLink ownK = own();
                     boolean all = host != null && (ownK != null ? letIn(ownK) : paired() && adbOk());
@@ -5657,7 +5685,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             status.setVisibility(line == null || line.isEmpty() ? View.INVISIBLE : View.VISIBLE);
             spin.setVisibility(err == null ? View.VISIBLE : View.GONE);
             statusText.setText(line);
-            statusText.setTextColor(err != null ? ui.red : ui.fgA(0.75f));
+            statusText.setTextColor(err != null ? ui.redInk : ui.fgA(0.75f));
         };
         skip.setOnClickListener(v -> {
             if (step[0] == ADB && helperAsking())
@@ -5760,7 +5788,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
                 for (String[] r : rows) {
                     LinearLayout row = ui.row();
                     row.setPadding(0, ui.dp(6), 0, ui.dp(6));
-                    row.addView(ui.text(r[0], 14, ui.fgA(0.55f), false), Ui.lpW(1));
+                    row.addView(ui.text(r[0], 14, ui.mute, false), Ui.lpW(1));
                     TextView v = ui.text(r[1].trim(), 14, ui.fg, false);
                     v.setGravity(Gravity.END);
                     row.addView(v, Ui.lpW(1.4f));
@@ -6073,9 +6101,9 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             linkTitleView.setText(nz(linkTitle, link));
             linkHost.setText(hostOf(link));
             boolean direct = isDirectMedia(link), yt = youtubeId(link) != null;
-            if (direct) { linkKind.setText(own() != null ? L.t("видеофайл") : L.t("видеофайл · Chromecast")); linkKind.setTextColor(ui.green); }
-            else if (yt) { linkKind.setText(paired ? L.t("откроется в YouTube") : L.t("сначала «Связать»")); linkKind.setTextColor(paired ? ui.green : ui.fgA(0.55f)); }
-            else { linkKind.setText(paired ? L.t("откроется на ТВ") : L.t("сначала «Связать»")); linkKind.setTextColor(ui.fgA(0.55f)); }
+            if (direct) { linkKind.setText(own() != null ? L.t("видеофайл") : L.t("видеофайл · Chromecast")); linkKind.setTextColor(ui.greenInk); }
+            else if (yt) { linkKind.setText(paired ? L.t("откроется в YouTube") : L.t("сначала «Связать»")); linkKind.setTextColor(paired ? ui.greenInk : ui.mute); }
+            else { linkKind.setText(paired ? L.t("откроется на ТВ") : L.t("сначала «Связать»")); linkKind.setTextColor(ui.mute); }
             linkCastRow.setEnabled(host != null && (direct || paired));
             linkCastRow.title.setText(media ? L.t("Отправить вместо текущего") : L.t("Отправить"));
         }
@@ -6182,11 +6210,11 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
             else hint = (volKeys() ? L.f("Кнопки телефона: %s", m.name) : L.f("Громкость: %s", m.name))
                     + (m.via == AudioChain.VIA_NET && tva.fresh(m.host) && tva.muted(m.host) ? " · " + L.t("без звука") : "");
             ((TextView) hwHint).setText(hint);
-            ((TextView) hwHint).setTextColor(itself && !avrAway ? ui.fgA(0.35f) : ui.accent);
+            ((TextView) hwHint).setTextColor(itself && !avrAway ? ui.mute : ui.accentInk);
             hwHint.setVisibility(volKeys() || !itself || avrAway ? View.VISIBLE : View.GONE);
             long sleepAt = SleepTimer.endsAt(this);
             sleepRow.trailing.setText(sleepAt > 0 ? L.f("в %s", hhmm(sleepAt)) : L.t("выкл."));
-            sleepRow.trailing.setTextColor(sleepAt > 0 ? ui.accent : ui.fgA(0.35f));
+            sleepRow.trailing.setTextColor(sleepAt > 0 ? ui.accentInk : ui.mute);
         }
 
         // the fast channel: also before the remote shows (it may take a second to start on the TV)
@@ -6221,7 +6249,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
         fast.show(false, null);
         tvNow.setText(L.t("ИК") + " · " + ir.label(host));
         ((TextView) hwHint).setText(L.t("Работают и кнопки телефона"));
-        ((TextView) hwHint).setTextColor(ui.fgA(0.35f));
+        ((TextView) hwHint).setTextColor(ui.mute);
         hwHint.setVisibility(volKeys() ? View.VISIBLE : View.GONE);
     }
 

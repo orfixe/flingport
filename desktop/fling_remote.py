@@ -218,6 +218,29 @@ def tr(s: str) -> str:
     return F.tr(s)
 
 
+
+def _input(parent, title: str, label: str, *, text: str = None, num: tuple = None):
+    """Qt's input box with our words on its buttons (Qt's own stay "OK" and "Cancel" in every
+    language). `num` = (value, least, most, step) asks for a whole number, otherwise a line of text.
+    Returns (value, ok) as QInputDialog.getText / getInt do."""
+    d = QInputDialog(parent)
+    d.setWindowTitle(title)
+    d.setLabelText(label)
+    if num is None:
+        d.setInputMode(QInputDialog.InputMode.TextInput)
+        d.setTextValue(text or "")
+    else:
+        d.setInputMode(QInputDialog.InputMode.IntInput)
+        d.setIntRange(num[1], num[2])
+        d.setIntStep(num[3])
+        d.setIntValue(num[0])
+    d.setOkButtonText(tr("Готово"))                  # after the mode: changing it makes the buttons anew
+    d.setCancelButtonText(tr("Отмена"))
+    ok = d.exec() == QInputDialog.DialogCode.Accepted
+    val = d.textValue() if num is None else d.intValue()
+    d.deleteLater()
+    return val, ok
+
 def _dpr() -> float:
     scr = QGuiApplication.primaryScreen()
     return scr.devicePixelRatio() if scr else 1.0
@@ -1372,7 +1395,7 @@ class Tile(QPushButton):
         self.badge.setFixedSize(14, 14)
         self.badge.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.badge.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.badge.setStyleSheet(f"QPushButton{{border:none;border-radius:7px;color:white;background:{F.Theme.css(F.T.red)}}}")
+        self.badge.setStyleSheet(f"QPushButton{{border:none;border-radius:7px;color:white;background:{F.Theme.css(F.T.red_fill)}}}")
         self.badge.setToolTip(tr("Убрать"))
         self.badge.clicked.connect(lambda: grid._remove(self.index))
         self.badge.setVisible(grid.edit)
@@ -1756,7 +1779,7 @@ class AppGrid(QWidget):
     def _ask(self, prompt, text=""):
         """Text input over the popup panel: hide it, ask, bring it back."""
         self.panel.hide()
-        val, ok = QInputDialog.getText(None, tr("FlingPort — приложение"), tr(prompt), text=text)
+        val, ok = _input(None, tr("FlingPort — приложение"), tr(prompt), text=text)
         QTimer.singleShot(0, self.panel.show_panel)
         return val.strip() if ok else None
 
@@ -2442,19 +2465,19 @@ class SceneEditor(QWidget):
         m.addAction(tr("Выключить"), lambda: self._insert({"do": "off"}))
 
     def _ask_volume(self):
-        n, ok = QInputDialog.getInt(self, tr("FlingPort — сцена"), tr("Громкость, % от максимума:"), 20, 0, 100, 5)
+        n, ok = _input(self, tr("FlingPort — сцена"), tr("Громкость, % от максимума:"), num=(20, 0, 100, 5))
         if ok:
             self._insert({"do": "volume", "pct": n})
 
     def _ask_key(self, k):
         if k not in ("up", "down", "left", "right", "vol_up", "vol_down", "next", "prev"):
             return self._insert({"do": "key", "key": k})
-        n, ok = QInputDialog.getInt(self, tr("FlingPort — сцена"), tr("Сколько раз нажать:"), 1, 1, 20, 1)
+        n, ok = _input(self, tr("FlingPort — сцена"), tr("Сколько раз нажать:"), num=(1, 1, 20, 1))
         if ok:
             self._insert({"do": "key", "key": k, **({"n": n} if n > 1 else {})})
 
     def _ask_url(self):
-        url, ok = QInputDialog.getText(self, tr("FlingPort — сцена"), tr("Ссылка (http:// или https://):"))
+        url, ok = _input(self, tr("FlingPort — сцена"), tr("Ссылка (http:// или https://):"))
         url = (url or "").strip()
         if not ok or not url:
             return
@@ -2468,12 +2491,12 @@ class SceneEditor(QWidget):
         self._insert({"do": "cast", "url": url})
 
     def _ask_text(self):
-        text, ok = QInputDialog.getText(self, tr("FlingPort — сцена"), tr("Текст:"))
+        text, ok = _input(self, tr("FlingPort — сцена"), tr("Текст:"))
         if ok and text:
             self._insert({"do": "text", "text": text[:500]})
 
     def _ask_wait(self):
-        n, ok = QInputDialog.getInt(self, tr("FlingPort — сцена"), tr("Подождать, секунд:"), 3, 1, 600, 1)
+        n, ok = _input(self, tr("FlingPort — сцена"), tr("Подождать, секунд:"), num=(3, 1, 600, 1))
         if ok:
             self._insert({"do": "wait", "s": n})
 

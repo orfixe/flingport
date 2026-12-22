@@ -22,10 +22,17 @@ function send(type, body) {
 // ------------------------------------------------------------ i18n
 
 for (const el of document.querySelectorAll("[data-i18n]")) el.textContent = t(el.dataset.i18n);
-for (const el of document.querySelectorAll("[data-i18n-title]")) el.title = t(el.dataset.i18nTitle);
+for (const el of document.querySelectorAll("[data-i18n-title]")) {
+  const s = t(el.dataset.i18nTitle);
+  el.title = s;
+  el.setAttribute("aria-label", s);
+}
+for (const el of document.querySelectorAll("[data-i18n-aria]")) el.setAttribute("aria-label", t(el.dataset.i18nAria));
 for (const el of document.querySelectorAll("[data-i18n-placeholder]")) el.placeholder = t(el.dataset.i18nPlaceholder);
+const uiLang = (api.i18n.getUILanguage() || "").toLowerCase();
+document.documentElement.lang = uiLang.startsWith("ru") ? "ru" : "en";
 const guide = document.getElementById("guide");
-if (guide && (api.i18n.getUILanguage() || "").toLowerCase().startsWith("ru")) {
+if (guide && uiLang.startsWith("ru")) {
   guide.href = "https://github.com/orfixe/flingport/blob/main/docs/install-windows.ru.md";
 }
 
@@ -89,6 +96,8 @@ function render(s) {
     $("nowSub").textContent = m.subtitle || m.app || "";
     const pct = m.elapsed && m.duration ? Math.min(100, (m.elapsed / m.duration) * 100) : 0;
     $("bar").style.width = `${pct}%`;
+    $("progress").setAttribute("aria-valuenow", String(Math.round(pct)));
+    $("progress").setAttribute("aria-valuetext", clock(m.elapsed));
     $("el").textContent = clock(m.elapsed);
     $("rem").textContent = m.duration && m.elapsed != null && m.duration > m.elapsed ? `−${clock(m.duration - m.elapsed)}` : "";
     const playing = m.state === "PLAYING" || m.state === "BUFFERING";
@@ -183,13 +192,25 @@ $("castTab").addEventListener("click", () => castWith("castTab", { mode: "auto" 
 $("castStart").addEventListener("click", () => castWith("castTab", { mode: "start" }));
 
 // click on the progress bar = jump there (the app only knows relative seeks)
-$("progress").addEventListener("click", (e) => {
+function seekTo(ratio) {
   const m = st && st.media;
   if (!m || !m.duration || m.elapsed == null) return;
-  const box = e.currentTarget.getBoundingClientRect();
-  const target = Math.max(0, Math.min(1, (e.clientX - box.left) / box.width)) * m.duration;
+  const target = Math.max(0, Math.min(1, ratio)) * m.duration;
   const delta = Math.round(target - m.elapsed);
   if (Math.abs(delta) >= 2) act({ action: "seek", seconds: Math.max(-3600, Math.min(3600, delta)) });
+}
+
+$("progress").addEventListener("click", (e) => {
+  const box = e.currentTarget.getBoundingClientRect();
+  seekTo((e.clientX - box.left) / box.width);
+});
+$("progress").addEventListener("keydown", (e) => {
+  const m = st && st.media;
+  if (!m || !m.duration || m.elapsed == null) return;
+  if (e.key === "ArrowLeft") { e.preventDefault(); act({ action: "seek", seconds: -30 }); }
+  else if (e.key === "ArrowRight") { e.preventDefault(); act({ action: "seek", seconds: 30 }); }
+  else if (e.key === "Home") { e.preventDefault(); seekTo(0); }
+  else if (e.key === "End") { e.preventDefault(); seekTo(1); }
 });
 
 // ------------------------------------------------------------ recent casts
@@ -250,7 +271,7 @@ $("retry").addEventListener("click", tick);
 
 // keyboard: Space = play/pause, ←/→ = ±30 s (not while typing)
 document.addEventListener("keydown", (e) => {
-  if (e.target.matches("input, select")) return;
+  if (e.target.matches("input, select") || e.target.closest("#progress")) return;
   const casting = st && st.panel === "casting";
   if (e.target.closest("details > summary") && (e.code === "Space" || e.key === "Enter")) return;
   if (e.code === "Space" && casting) { e.preventDefault(); act({ action: "play_pause" }); }

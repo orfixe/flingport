@@ -515,7 +515,7 @@ final class DevicePicker {
         again.setVisibility(!busy && (adding || online == 0) ? View.VISIBLE : View.GONE);
         int state = TvFinder.state(busy, online, Lan.here(), Lan.blocked());
         String s = said != null ? said : adding && state == TvFinder.FOUND ? L.t("Адрес из настроек сети ТВ") : state(state, asked == 0);
-        note.setTextColor(said != null ? saidBad ? ui.red : ui.fgA(0.7f) : state == TvFinder.BLOCKED || state == TvFinder.NO_WIFI ? ui.orange : ui.fgA(0.7f));
+        note.setTextColor(said != null ? saidBad ? ui.redInk : ui.fgA(0.7f) : state == TvFinder.BLOCKED || state == TvFinder.NO_WIFI ? ui.orangeInk : ui.fgA(0.7f));
         if (!s.contentEquals(note.getText())) note.setText(s);     // a new text only: TalkBack reads it out
         note.setVisibility(s.isEmpty() ? View.GONE : View.VISIBLE);
         if (none && !adding && empty == null) ((LinearLayout) scroll.getChildAt(0)).addView(empty = steps(), Ui.lp(-1, -2));
@@ -594,10 +594,10 @@ final class DevicePicker {
         r.addView(dot, ui.margins(Ui.lp(ui.dp(9), ui.dp(9)), 0, 0, 12, 0));
         r.addView(line(d.name, 16, ui.fg), Ui.lpW(1));
         String type = w.dot < 0 ? L.t("не в сети") : w.type;
-        TextView t = line(type, 13, ui.fgA(0.6f));
+        TextView t = line(type, 13, ui.mute);
         t.setMaxWidth(ui.dp(140));
         r.addView(t, ui.margins(Ui.lp(-2, -2), 10, 0, 0, 0));
-        if (w.current) r.addView(ui.text("✓", 18, ui.accent, true), ui.margins(Ui.lp(-2, -2), 10, 0, 0, 0));
+        if (w.current) r.addView(ui.text("✓", 18, ui.accentInk, true), ui.margins(Ui.lp(-2, -2), 10, 0, 0, 0));
         r.setContentDescription(d.name + (type.isEmpty() ? "" : ", " + type) + (w.dot > 0 ? ", " + L.t("В сети") : "") + (w.current ? ", " + L.t("Сейчас выбран") : ""));
         r.setOnClickListener(v -> {
             if (w.adbOnly) host.addAdbOnly(d.host, d.name); else host.select(d);

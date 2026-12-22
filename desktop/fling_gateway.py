@@ -1168,7 +1168,7 @@ def mode_section(win, v):
         def done(r, e):
             info["testing"] = False
             ok = [(p, ms) for p, ms in (r or []) if ms is not None]
-            info["test"] = (True, f"{ok[0][1]:.0f} ms") if ok else (False, "")
+            info["test"] = (True, f"{ok[0][1]:.0f} {'мс' if F.is_russian() else 'ms'}") if ok else (False, "")
             render()
         state.bg(lambda: [(p, test(state.gateway, p)) for p in order], done)
 

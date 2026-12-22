@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">टीवी पर कास्ट करें</string>
+    <string name="tile_label">रोकें</string>
+    <string name="settings_label">सेटिंग्स</string>
+    <string name="install_label">टीवी पर इंस्टॉल करें</string>
+    <string name="widget_label">टीवी रिमोट</string>
+    <string name="widget_about">टीवी पर क्या है और आवाज़ कितनी है; पावर, वॉल्यूम और रोकें।</string>
+    <string name="widget_strip_label">टीवी रिमोट: एक पंक्ति</string>
+    <string name="widget_strip_about">एक पंक्ति: पावर, वॉल्यूम लेवल और उसके बटन, रोकें।</string>
+    <string name="widget_power_label">टीवी पावर और रोकें</string>
+    <string name="widget_power_about">दो बटन: पावर और रोकें।</string>
+    <string name="widget_pad_label">ऐरो वाला टीवी रिमोट</string>
+    <string name="widget_pad_about">क्रॉस के रूप में ऐरो, वापस, होम और पावर; वॉल्यूम लेवल।</string>
+    <string name="widget_volume">वॉल्यूम</string>
+    <string name="widget_volume_label">टीवी वॉल्यूम</string>
+    <string name="widget_volume_about">आवाज़ धीमी, तेज़ और लेवल।</string>
+    <string name="widget_square_label">टीवी रिमोट: चौकोर</string>
+    <string name="widget_square_about">पावर, रोकें और वॉल्यूम।</string>
+    <string name="widget_media_label">टीवी प्लेयर</string>
+    <string name="widget_media_about">टीवी पर क्या है; वापस, रोकें, आगे।</string>
+    <string name="widget_apps_label">टीवी ऐप्स</string>
+    <string name="widget_apps_about">FlingPort की टाइल के चार ऐप्स: एक टैप से टीवी पर खुलता है।</string>
+    <string name="widget_one_label">टीवी पावर बटन</string>
+    <string name="widget_one_about">एक लाल बटन।</string>
+    <string name="widget_power">पावर</string>
+    <string name="widget_voldown">वॉल्यूम घटाएँ</string>
+    <string name="widget_volup">वॉल्यूम बढ़ाएँ</string>
+    <string name="widget_back">वापस</string>
+    <string name="widget_home">होम</string>
+    <string name="widget_up">ऊपर</string>
+    <string name="widget_down">नीचे</string>
+    <string name="widget_left">बाएँ</string>
+    <string name="widget_right">दाएँ</string>
+    <string name="widget_rew">रिवाइंड</string>
+    <string name="widget_fwd">तेज़ी से आगे बढ़ाएँ</string>
+    <string name="widget_pause">चलाएँ / रोकें</string>
+</resources>

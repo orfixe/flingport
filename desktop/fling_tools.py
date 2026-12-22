@@ -1853,7 +1853,7 @@ class ToolsWindow(QWidget):
     def show_tab(self, key: str):
         self.current = key
         self.tabs.set_current(key)
-        self.stack.setCurrentIndex(0 if key == "tools" else 1)
+        _F.turn_page(self.stack, self.areas[0 if key == "tools" else 1])
         self.page.again.setVisible(key == "tools")
         self.catalog.again.setVisible(key == "catalog")
         (self.page if key == "tools" else self.catalog).render_all()

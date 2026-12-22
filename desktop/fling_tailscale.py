@@ -624,7 +624,7 @@ class PeerRow(QFrame):
         dot = QLabel()
         dot.setFixedSize(7, 7)
         dot.setToolTip(_tr("в сети" if peer["online"] else "не в сети"))
-        dot.setStyleSheet(f"background:{_css(T.green if peer['online'] else T.fg_a(0.25))};border-radius:3px")
+        dot.setStyleSheet(f"background:{_css(T.green_dot if peer['online'] else T.fg_a(0.25))};border-radius:3px")
         h.addWidget(dot)
         col = QVBoxLayout()
         col.setSpacing(1)

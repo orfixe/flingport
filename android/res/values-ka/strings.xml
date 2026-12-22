@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">ტელევიზორზე</string>
+    <string name="tile_label">პაუზა</string>
+    <string name="settings_label">პარამეტრები</string>
+    <string name="install_label">ტელევიზორზე დაყენება</string>
+    <string name="widget_label">ტელევიზორის პულტი</string>
+    <string name="widget_about">რა არის ჩართული ტელევიზორზე და რა ხმაზე; კვება, ხმა და პაუზა.</string>
+    <string name="widget_strip_label">ტელევიზორის პულტი: ერთი მწკრივი</string>
+    <string name="widget_strip_about">ერთი რიგი: კვება, ხმის დონე ღილაკებით და პაუზა.</string>
+    <string name="widget_power_label">ტელევიზორის კვება და პაუზა</string>
+    <string name="widget_power_about">ორი ღილაკი: კვება და პაუზა.</string>
+    <string name="widget_pad_label">ტელევიზორის პულტი ისრებით</string>
+    <string name="widget_pad_about">ისრები ჯვრის ფორმით, უკან, მთავარი და კვება; ხმის დონე.</string>
+    <string name="widget_volume">ხმა</string>
+    <string name="widget_volume_label">ტელევიზორის ხმა</string>
+    <string name="widget_volume_about">დაწევა, აწევა და ხმის დონე.</string>
+    <string name="widget_square_label">ტელევიზორის პულტი: კვადრატი</string>
+    <string name="widget_square_about">კვება, პაუზა და ხმა.</string>
+    <string name="widget_media_label">ტელევიზორის პლეერი</string>
+    <string name="widget_media_about">რა არის ჩართული ტელევიზორზე; უკან, პაუზა, წინ.</string>
+    <string name="widget_apps_label">ტელევიზორის აპები</string>
+    <string name="widget_apps_about">ოთხი აპი FlingPort-ის ფილებიდან: შეხებით იხსნება ტელევიზორზე.</string>
+    <string name="widget_one_label">ტელევიზორის კვების ღილაკი</string>
+    <string name="widget_one_about">ერთი წითელი ღილაკი.</string>
+    <string name="widget_power">კვება</string>
+    <string name="widget_pause">დაკვრა / პაუზა</string>
+    <string name="widget_voldown">ხმის დაწევა</string>
+    <string name="widget_volup">ხმის აწევა</string>
+    <string name="widget_back">უკან</string>
+    <string name="widget_home">მთავარი</string>
+    <string name="widget_up">ზემოთ</string>
+    <string name="widget_down">ქვემოთ</string>
+    <string name="widget_left">მარცხნივ</string>
+    <string name="widget_right">მარჯვნივ</string>
+    <string name="widget_ok">OK</string>
+    <string name="widget_rew">უკან გადახვევა</string>
+    <string name="widget_fwd">წინ გადახვევა</string>
+</resources>

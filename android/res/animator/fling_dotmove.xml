@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<objectAnimator xmlns:android="http://schemas.android.com/apk/res/android" android:propertyXName="translateX" android:propertyYName="translateY"
+    android:pathData="M-27,-28.5 C-15,-27.5 -10,-17 0,0"
+    android:duration="640" android:interpolator="@android:interpolator/accelerate_decelerate" />

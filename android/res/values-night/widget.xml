@@ -9,4 +9,5 @@
     <color name="widget_accent">#AFC6FF</color>
     <color name="widget_track">#3B3E4A</color>
     <color name="widget_on">#3FB950</color>
+    <color name="widget_unknown">#A9ABB6</color>
 </resources>

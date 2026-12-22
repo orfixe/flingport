@@ -36,6 +36,19 @@ class TonalTest(unittest.TestCase):
                     self.assertGreaterEqual(contrast(r[a], r[b]), 4.5, (pid, acc, a))
                 self.assertGreaterEqual(contrast(r["tonal"], bg), 1.2, (pid, acc))   # keys stand out
 
+    def test_status_colours_read_as_text(self):
+        """Green, orange and red as words: 4.5 : 1 on the theme's card, hue kept, bright ones untouched."""
+        self.assertEqual(TH.legible("#30d158", "#2a2a2c"), "#30d158")        # enough already: as it is
+        for pid, (_, _, dark, bg, _fg, _own) in TH.PRESETS.items():
+            card = TH.tonal("#007aff", bg, dark)["surface1"]
+            for d, l in (("#30d158", "#28c840"), ("#ff9f0a", "#e08600"), ("#ff453a", "#ff3b30")):
+                raw = d if dark else l
+                c = TH.legible(raw, card)
+                self.assertGreaterEqual(contrast(c, card), 4.5, (pid, raw))
+                self.assertGreaterEqual(contrast(c, bg), 4.5, (pid, raw))
+                self.assertLess(abs(TH.oklch(c)[2] - TH.oklch(raw)[2]), 0.12, (pid, raw))   # the same hue
+        self.assertAlmostEqual(TH.contrast("#000000", "#ffffff"), 21.0, 1)
+
     def test_grey_accent_gives_grey_keys(self):
         r = TH.tonal("#a1a1a6", "#000000", True)
         ch = [int(r["tonal"][i:i + 2], 16) for i in (1, 3, 5)]

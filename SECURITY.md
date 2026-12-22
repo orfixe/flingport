@@ -7,9 +7,15 @@ itself on your computer, and how to report a problem.
 
 ## Report a vulnerability
 
-Please **do not open a public issue**. Use GitHub's private reporting
-(*Security → Report a vulnerability* on the repository page). You will get an answer
-within a few days. Please include the version, the OS and the steps to reproduce.
+Please **do not open a public issue**. Report it privately through GitHub Security
+Advisories: *Security → Report a vulnerability* on the repository page. You will get an
+answer within a few days. Please include the version, the OS and the steps to reproduce.
+Do not attach TV keys, passwords, or logs that contain them.
+
+## Supported versions
+
+Fixes go into the latest release; older versions are not patched. If you found the
+problem in an older version, please check that the latest release still has it.
 
 ## Is my copy the real FlingPort?
 

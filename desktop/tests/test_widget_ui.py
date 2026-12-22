@@ -132,7 +132,7 @@ class CardsTest(unittest.TestCase):
 
     def test_no_engine_says_so_and_repairs(self):
         did = []
-        self.engine.wrong = ("Для виджетов нужен Microsoft Edge WebView2, а его нет в системе.", "Установить WebView2",
+        self.engine.wrong = ("Для мини-приложений нужен Microsoft Edge WebView2, а его нет в системе.", "Установить WebView2",
                              lambda: did.append(1))
         self.add()
         self.cards.show()

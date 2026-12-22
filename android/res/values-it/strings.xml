@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">Trasmetti su TV</string>
+    <string name="tile_label">Pausa</string>
+    <string name="settings_label">Impostazioni</string>
+    <string name="install_label">Installa sul TV</string>
+    <string name="widget_label">Telecomando TV</string>
+    <string name="widget_about">Cosa c\'è sul TV e a che volume; accensione, volume e pausa.</string>
+    <string name="widget_strip_label">Telecomando TV: una riga</string>
+    <string name="widget_strip_about">Una riga: accensione, livello del volume con i tasti, pausa.</string>
+    <string name="widget_power_label">Accensione e pausa TV</string>
+    <string name="widget_power_about">Due tasti: accensione e pausa.</string>
+    <string name="widget_pad_label">Telecomando TV con frecce</string>
+    <string name="widget_pad_about">Le frecce a croce, Indietro, Home e accensione; il livello del volume.</string>
+    <string name="widget_volume">Volume</string>
+    <string name="widget_volume_label">Volume TV</string>
+    <string name="widget_volume_about">Volume giù, su e livello.</string>
+    <string name="widget_square_label">Telecomando TV: quadrato</string>
+    <string name="widget_square_about">Accensione, pausa e volume.</string>
+    <string name="widget_media_label">Lettore TV</string>
+    <string name="widget_media_about">Cosa c\'è sul TV; indietro, pausa, avanti.</string>
+    <string name="widget_apps_label">App TV</string>
+    <string name="widget_apps_about">Quattro app dai riquadri di FlingPort: un tocco ne apre una sul TV.</string>
+    <string name="widget_one_label">Accensione TV</string>
+    <string name="widget_one_about">Un tasto rosso.</string>
+    <string name="widget_power">Accensione</string>
+    <string name="widget_voldown">Volume giù</string>
+    <string name="widget_volup">Volume su</string>
+    <string name="widget_back">Indietro</string>
+    <string name="widget_home">Home</string>
+    <string name="widget_up">Su</string>
+    <string name="widget_down">Giù</string>
+    <string name="widget_left">Sinistra</string>
+    <string name="widget_right">Destra</string>
+    <string name="widget_rew">Riavvolgi</string>
+    <string name="widget_fwd">Avanti veloce</string>
+    <string name="widget_pause">Play / Pausa</string>
+</resources>

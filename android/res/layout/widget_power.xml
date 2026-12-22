@@ -9,6 +9,7 @@
     android:padding="7dp">
     <ImageButton
         android:id="@+id/w_power"
+        android:contentDescription="@string/widget_power"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"
@@ -19,6 +20,7 @@
         android:scaleType="center" />
     <ImageButton
         android:id="@+id/w_play"
+        android:contentDescription="@string/widget_pause"
         android:layout_width="0dp"
         android:layout_height="match_parent"
         android:layout_weight="1"

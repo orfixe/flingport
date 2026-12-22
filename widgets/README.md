@@ -1,8 +1,8 @@
-# Widgets
+# Mini apps
 
 [Русский](README.ru.md)
 
-A FlingPort widget is a [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) module, loaded without changes and shown as
+A FlingPort mini app is a [MagicMirror²](https://github.com/MagicMirrorOrg/MagicMirror) module, loaded without changes and shown as
 a card on the panel. Modules that run entirely in the browser can work; about a quarter of the official list is like that, and
 not all of those do ([what works](#what-works)). FlingPort is not connected with the MagicMirror² project.
 
@@ -10,7 +10,7 @@ not all of those do ([what works](#what-works)). FlingPort is not connected with
 
 1. Get the module as a zip or a folder: on GitHub, **Code → Download ZIP**. For an example from this folder:
    `python widgets/pack.py OUT_FOLDER`, or add its folder from `widgets/examples/`.
-2. In FlingPort: **Settings → Widgets**, add the zip or the folder.
+2. In FlingPort: **Settings → Mini apps**, add the zip or the folder.
 3. Look at what it asks for. Tick only the sites it needs; with none ticked it has no internet access.
 4. Edit its settings. They are the `config: {…}` part of the module's own README, written as JSON: names in double quotes, no
    comments, no comma after the last item.
@@ -93,7 +93,7 @@ With 16 random modules this is a rough estimate.
 
 ## Make your own
 
-Step by step, with a complete example: **[the widget guide](../docs/widgets-guide.md)**. The reference follows.
+Step by step, with a complete example: **[the mini app guide](../docs/widgets-guide.md)**. The reference follows.
 
 A folder `MMM-Hello/` with `MMM-Hello.js`:
 

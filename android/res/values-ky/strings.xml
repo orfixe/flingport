@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">Телевизорго</string>
+    <string name="tile_label">Тыныгуу</string>
+    <string name="settings_label">Параметрлер</string>
+    <string name="install_label">ТВга орнотуу</string>
+    <string name="widget_label">ТВ пульту</string>
+    <string name="widget_about">ТВда эмне ойноп жатканы жана үн деңгээли; кубат, үн жана тыныгуу.</string>
+    <string name="widget_strip_label">ТВ пульту: бир катар</string>
+    <string name="widget_strip_about">Бир катар: кубат, үн деңгээли жана анын баскычтары, тыныгуу.</string>
+    <string name="widget_power_label">ТВ кубаты жана тыныгуу</string>
+    <string name="widget_power_about">Эки баскыч: кубат жана тыныгуу.</string>
+    <string name="widget_pad_label">Жебелери бар ТВ пульту</string>
+    <string name="widget_pad_about">Крест түрүндөгү жебелер, артка, башкы бет жана кубат; үн деңгээли.</string>
+    <string name="widget_volume">Үн</string>
+    <string name="widget_volume_label">ТВ үнү</string>
+    <string name="widget_volume_about">Акырыныраак, катуураак жана үн деңгээли.</string>
+    <string name="widget_square_label">ТВ пульту: чарчы</string>
+    <string name="widget_square_about">Кубат, тыныгуу жана үн.</string>
+    <string name="widget_media_label">ТВ плеери</string>
+    <string name="widget_media_about">ТВда эмне ойноп жатканы; артка, тыныгуу, алдыга.</string>
+    <string name="widget_apps_label">ТВ колдонмолору</string>
+    <string name="widget_apps_about">FlingPort плиткаларынан төрт колдонмо: бассаңыз, ТВда ачылат.</string>
+    <string name="widget_one_label">ТВ кубаты</string>
+    <string name="widget_one_about">Бир кызыл баскыч.</string>
+    <string name="widget_power">Кубат</string>
+    <string name="widget_pause">Тыныгуу / ойнотуу</string>
+    <string name="widget_voldown">Акырыныраак</string>
+    <string name="widget_volup">Катуураак</string>
+    <string name="widget_back">Артка</string>
+    <string name="widget_home">Башкы бет</string>
+    <string name="widget_up">Өйдө</string>
+    <string name="widget_down">Ылдый</string>
+    <string name="widget_left">Солго</string>
+    <string name="widget_right">Оңго</string>
+    <string name="widget_ok">OK</string>
+    <string name="widget_rew">Артка түрүү</string>
+    <string name="widget_fwd">Алдыга түрүү</string>
+</resources>

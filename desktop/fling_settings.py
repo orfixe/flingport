@@ -63,7 +63,7 @@ PHRASES = [
     ("Мини-приложения", "Mini apps"),
     ("Трансляция", "Casting"), ("О программе", "About"),
     ("Климат", "Climate"), ("Настроить климат…", "Set up climate…"),
-    ("Температура из Home Assistant в виджете", "Home Assistant's temperature in a widget"),
+    ("Температура из Home Assistant в мини-приложении", "Home Assistant's temperature in a mini app"),
     # Appearance
     ("Тема", "Theme"), ("Тёмные", "Dark"), ("Светлые", "Light"), ("Как в системе", "Match system"),
     ("Меняется вместе с системой", "Follows the system"),
@@ -88,8 +88,14 @@ PHRASES = [
     # General
     ("Язык", "Language"),
     ("Нужен перезапуск", "Restarts FlingPort"),
+    ("Интерфейс панели, меню и окон. Имена ТВ и видео не переводятся.",
+     "The panel, menus and windows. Names of TVs and videos are not translated."),
+    ("Нужен перезапуск. «Как в системе» сейчас: ", "Restarts FlingPort. “Match system” is now: "),
     ("Значок в трее", "Icon in the tray"),
     ("Компактный вид", "Compact view"),
+    ("Не закрывать по щелчку мимо", "Stay open when I click elsewhere"),
+    ("Панель остаётся на экране, пока не нажмёте на значок в трее.",
+     "The panel stays on the screen until you click the tray icon."),
     ("Уведомлять о связи", "Notify about the connection"),
     ("ТВ пропал или вернулся", "TV lost or back"),
     ("Отправка вкладок браузера", "Casting browser tabs"),
@@ -1037,7 +1043,7 @@ class SettingsWindow(QWidget):
         if key not in self.pages:
             key = "appearance"
         self.nav[key].setChecked(True)
-        self.stack.setCurrentIndex([k for k, *_ in PAGES].index(key))
+        F.turn_page(self.stack, self.stack.widget([k for k, *_ in PAGES].index(key)))
         self._sync_bar()
         if key == "remote":
             self._sync_remote()
@@ -1445,14 +1451,14 @@ class SettingsWindow(QWidget):
         lay.addWidget(note("Интерфейс панели, меню и окон. Имена ТВ и видео не переводятся."))
         # saved pref (auto vs explicit code), not the resolved F.LANG
         cur = self.state.conf.get("lang") or "auto"
-        if cur != "auto" and not fling_langs.known(cur):
-            cur = fling_langs.resolve(cur)
+        if cur != "auto" and not fling_langs.known(cur):     # a tag ("de-DE") or a code we no longer have
+            cur = fling_langs.from_tag(cur) or "auto"
         flag = getattr(F, "flag_icon", None)
         area = QScrollArea()
         area.setWidgetResizable(True)
         area.setFrameShape(QFrame.Shape.NoFrame)
         area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        area.setFixedHeight(220)
+        area.setFixedHeight(7 * F.BTN_H + 6 * 6)
         area.setStyleSheet("QScrollArea{background:transparent;border:none}"
                            "QWidget#qt_scrollarea_viewport{background:transparent}")
         wrap = QWidget()
@@ -1460,16 +1466,41 @@ class SettingsWindow(QWidget):
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setHorizontalSpacing(6)
         grid.setVerticalSpacing(6)
+        self.lang_keys = {}
         for i, (code, title) in enumerate(fling_langs.choices(include_auto=True)):
             b = QPushButton()
-            # auto label through tr(); native names stay as themselves
-            b.setText("  " + (F.tr(title) if code == "auto" else title))
-            flag_code = fling_langs.system_code() if code == "auto" else code
-            if flag is not None:
-                b.setIcon(flag(flag_code, fling_flags.ICON_W, fling_flags.ICON_H))
-                b.setIconSize(QSize(fling_flags.ICON_W, fling_flags.ICON_H))
+            self.lang_keys[code] = b
+            # The flag, the name and the pale "partial" are labels on the key, centred together: a
+            # key's own text has one colour. The globe follows the system and shows the language it gives
+            title = fling_langs.native(fling_langs.system_code()) if code == "auto" else title
+            mark = F.lang_mark(code)
             on = code == cur
-            b.setFont(F.font(12, QFont.Weight.DemiBold if on else QFont.Weight.Normal))
+            row = QHBoxLayout(b)
+            row.setContentsMargins(10, 0, 10, 0)
+            row.setSpacing(0)
+            row.addStretch(1)
+            if flag is not None:
+                pic = QLabel()
+                pic.setPixmap(flag(code, fling_flags.ICON_W, fling_flags.ICON_H).pixmap(
+                    QSize(fling_flags.ICON_W, fling_flags.ICON_H), b.devicePixelRatioF()))
+                row.addWidget(pic)
+                row.addSpacing(8)
+            name = F.label("", 12, T.fg,
+                           QFont.Weight.DemiBold if on else QFont.Weight.Normal)
+            F.set_verbatim(name, title)
+            row.addWidget(name)
+            b.lang_name, b.lang_mark, b.lang_on = title, mark, on
+            if mark:
+                row.addSpacing(7)
+                tag = F.label("", 11, T.fg_a(0.58))
+                F.set_verbatim(tag, mark)
+                row.addWidget(tag)
+                b.setToolTip("Переведена часть текстов, остальное по-английски")
+            row.addStretch(1)
+            for kid in b.findChildren(QLabel):
+                kid.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+            b.setAccessibleName(f"{title}, {mark}" if mark else title)
+            b.setMinimumWidth(row.sizeHint().width())
             b.setFixedHeight(F.BTN_H)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
             b.setStyleSheet(F.outline_css(pad="padding:0 12px;") + (
@@ -1479,9 +1510,17 @@ class SettingsWindow(QWidget):
                 b.clicked.connect(lambda _=False, c=code: self._set_lang(c))
             grid.addWidget(b, i // 2, i % 2)
         area.setWidget(wrap)
+        wrap.setAutoFillBackground(False)              # the scroll area turns it on: the card must show through
         lay.addWidget(area)
+        on_key = self.lang_keys.get(cur)
+        if on_key is not None:                         # the chosen one is in sight, not somewhere below
+            def center_language():
+                bar = area.verticalScrollBar()
+                bar.setSingleStep(F.BTN_H + grid.verticalSpacing())
+                bar.setValue(on_key.y() - 3 * bar.singleStep())
+            QTimer.singleShot(0, center_language)
         sys_name = fling_langs.native(fling_langs.system_code())
-        lay.addWidget(note("Нужен перезапуск. «Как в системе» сейчас: " + sys_name))
+        lay.addWidget(note(F.tr("Нужен перезапуск. «Как в системе» сейчас: ") + sys_name))
         v.addWidget(box)
 
         box, lay = card()
@@ -1494,6 +1533,10 @@ class SettingsWindow(QWidget):
         lay.addWidget(toggle_row("Уведомлять о связи", "ТВ пропал или вернулся",
                                  bool(self.state.conf.get("notify_tv", True)), self._set_notify_tv))
         lay.addWidget(self._hr())
+        lay.addWidget(toggle_row("Не закрывать по щелчку мимо",
+                                 "Панель остаётся на экране, пока не нажмёте на значок в трее.",
+                                 bool(self.state.conf.get("stay_open")), self._set_stay_open))
+        lay.addWidget(self._hr())
         lay.addWidget(toggle_row("Компактный вид", "Маленькая панель: что играет, главные кнопки, громкость.",
                                  bool(self.state.conf.get("compact")), self._set_compact))
         lay.addWidget(self._hr())
@@ -1504,19 +1547,20 @@ class SettingsWindow(QWidget):
 
         box, lay = card()
         lay.addWidget(F.label("Климат", 12.5, weight=QFont.Weight.DemiBold))
-        lay.addWidget(note("Температура из Home Assistant в виджете"))
+        lay.addWidget(note("Температура из Home Assistant в мини-приложении"))
         row = QHBoxLayout()
         row.addWidget(button("Настроить климат…", self._open_climate))
         row.addStretch(1)
         lay.addLayout(row)
         v.addWidget(box)
 
-        row = QHBoxLayout(); row.setSpacing(8)
-        row.addWidget(button("Как пользоваться…", lambda: F.open_help(self.holder or self)))
-        row.addWidget(button("Журнал FlingPort", lambda: F.P.open_path(F.P.LOG)))
-        row.addWidget(button("Отчёт для разработчика…", lambda: F.make_report(self.state)))
-        row.addWidget(button("Папка настроек", lambda: F.P.open_path(os.path.dirname(F.CONF))))
-        row.addStretch(1)
+        row = QGridLayout(); row.setSpacing(8)
+        row.addWidget(button("Как пользоваться…", lambda: F.open_help(self.holder or self)), 0, 0)
+        row.addWidget(button("Журнал FlingPort", lambda: F.P.open_path(F.P.LOG)), 0, 1)
+        row.addWidget(button("Отчёт для разработчика…", lambda: F.make_report(self.state)), 1, 0)
+        row.addWidget(button("Папка настроек", lambda: F.P.open_path(os.path.dirname(F.CONF))), 1, 1)
+        row.setColumnStretch(0, 1)
+        row.setColumnStretch(1, 1)
         v.addLayout(row)
         v.addStretch(1)
         return w
@@ -1533,12 +1577,15 @@ class SettingsWindow(QWidget):
     def _set_lang(self, code):
         """Save lang pref: 'auto' or any fling_langs code, then restart into General."""
         if code != "auto" and not fling_langs.known(code):
-            code = fling_langs.resolve(code)
+            code = fling_langs.from_tag(code) or "auto"
         self._save(lang=code)
         self._restart_into("general")
 
     def _set_notify_tv(self, on):
         self._save(notify_tv=bool(on))
+
+    def _set_stay_open(self, on):
+        self._save(stay_open=bool(on))
 
     def _set_compact(self, on):
         self._save(compact=bool(on))

@@ -285,7 +285,7 @@ class TextFits(unittest.TestCase):
         narrowest one. A few at a time: every case is its own process."""
         from concurrent.futures import ThreadPoolExecutor
         packs = sorted(n[:-5] for n in os.listdir(os.path.join(DESKTOP, "i18n")) if n.endswith(".json"))
-        self.assertEqual(len(packs), 22)
+        self.assertEqual(len(packs), 29)
 
         def one(lang):
             try:

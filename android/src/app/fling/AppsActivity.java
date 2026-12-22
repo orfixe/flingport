@@ -146,7 +146,7 @@ public class AppsActivity extends Activity {
     private TextView button(String label, int textColor, int base, View.OnClickListener on) {
         TextView t = ui.new Fit(label, 14, textColor, true, 2);       // two buttons in a row: a long name on two lines, not "Оптимизац…"
         t.setGravity(Gravity.CENTER);
-        t.setMinHeight(ui.dp(44));
+        t.setMinHeight(ui.dp(48));
         t.setPadding(ui.dp(12), ui.dp(10), ui.dp(12), ui.dp(10));
         t.setBackground(press(base, 14));
         t.setOnClickListener(on);
@@ -158,6 +158,8 @@ public class AppsActivity extends Activity {
         t.setGravity(Gravity.CENTER);
         t.setSingleLine(true);
         t.setPadding(ui.dp(14), ui.dp(8), ui.dp(14), ui.dp(8));
+        t.setMinHeight(ui.dp(48));
+        t.setEllipsize(TextUtils.TruncateAt.END);
         t.setOnClickListener(on);
         return t;
     }
@@ -189,7 +191,7 @@ public class AppsActivity extends Activity {
         FrameLayout outer = new FrameLayout(this);
         outer.setBackgroundColor(ui.page);
         LinearLayout root = ui.col();
-        root.setPadding(ui.dp(14), ui.dp(10), ui.dp(14), 0);
+        root.setPadding(ui.dim(R.dimen.page_pad), ui.dim(R.dimen.page_pad_top), ui.dim(R.dimen.page_pad), 0);
         outer.addView(root, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER_HORIZONTAL));
         ui.column(root, 560);
         setContentView(outer);
@@ -246,7 +248,7 @@ public class AppsActivity extends Activity {
         String[] sorts = {L.t("Имя"), L.t("Дата"), L.t("Размер")};
         root.addView(chipRow(sorts, sortChips, i -> { sort = i; apply(); }, sort), ui.margins(Ui.lp(-1, -2), 0, 0, 0, 8));
 
-        status = ui.text("", 13, ui.fgA(0.55f), false);
+        status = ui.text("", 13, ui.mute, false);
         status.setPadding(ui.dp(4), ui.dp(2), ui.dp(4), ui.dp(6));
         root.addView(status);
 
@@ -284,7 +286,7 @@ public class AppsActivity extends Activity {
         acts.addView(button(L.t("Остановить"), ui.onTonal, ui.tonal, v -> bulk(0)), ui.margins(Ui.lpW(1), 0, 0, 4, 0));
         acts.addView(button(L.t("Очистить"), ui.onTonal, ui.tonal, v -> bulk(1)), ui.margins(Ui.lpW(1), 2, 0, 2, 0));
         acts.addView(button(L.t("Отключить"), ui.onTonal, ui.tonal, v -> bulk(2)), ui.margins(Ui.lpW(1), 2, 0, 2, 0));
-        acts.addView(button(L.t("Удалить"), ui.red, ui.tonal, v -> bulk(3)), ui.margins(Ui.lpW(1), 4, 0, 0, 0));
+        acts.addView(button(L.t("Удалить"), ui.redInk, ui.tonal, v -> bulk(3)), ui.margins(Ui.lpW(1), 4, 0, 0, 0));
         pickBar.addView(acts);
         pickBar.setVisibility(View.GONE);
         root.addView(pickBar, ui.margins(Ui.lp(-1, -2), 0, 4, 0, 10));
@@ -450,7 +452,7 @@ public class AppsActivity extends Activity {
     private final class Holder {
         final LinearLayout root = ui.row();
         final ImageView icon = new ImageView(AppsActivity.this);
-        final TextView name = ui.text("", 15, ui.fg, true), sub = ui.text("", 12, ui.fgA(0.55f), false), tag = ui.text("", 11, ui.fgA(0.6f), true);
+        final TextView name = ui.text("", 15, ui.fg, true), sub = ui.text("", 12, ui.mute, false), tag = ui.text("", 11, ui.mute, true);
         final View check = new View(AppsActivity.this);
 
         Holder() {
@@ -484,7 +486,7 @@ public class AppsActivity extends Activity {
             tag.setText(t);
             tag.setVisibility(t.isEmpty() ? View.GONE : View.VISIBLE);
             tag.setBackground(ui.round(a.removed || a.disabled ? Ui.alpha(ui.orange, 0.18f) : ui.surfVar, 8));
-            tag.setTextColor(a.removed || a.disabled ? ui.orange : ui.onSurfVar);
+            tag.setTextColor(a.removed || a.disabled ? ui.orangeInk : ui.onSurfVar);
             boolean picking = !picked.isEmpty();
             check.setVisibility(picking ? View.VISIBLE : View.GONE);
             if (picking) {
@@ -582,7 +584,7 @@ public class AppsActivity extends Activity {
         LinearLayout names = ui.col();
         TextView nm = ui.text(a.label, 19, ui.fg, true);
         names.addView(nm);
-        TextView pk = ui.text(a.pkg, 12, ui.fgA(0.5f), false);
+        TextView pk = ui.text(a.pkg, 12, ui.mute, false);
         pk.setTextIsSelectable(true);
         names.addView(pk, ui.margins(Ui.lp(-1, -2), 0, 4, 0, 0));
         head.addView(names, Ui.lpW(1));
@@ -620,7 +622,7 @@ public class AppsActivity extends Activity {
                     confirm(L.f("Отключить «%s»?", a.label), L.t("Приложение скроется с ТВ, пока его не включат."), L.t("Отключить"),
                             () -> run(a, L.t("Отключить"), "pm disable-user --user 0 " + a.pkg));
                 }));
-                btns.add(button(L.t("Удалить"), ui.red, Ui.alpha(ui.red, ui.dark ? 0.16f : 0.1f), v -> {
+                btns.add(button(L.t("Удалить"), ui.redInk, Ui.alpha(ui.red, ui.dark ? 0.16f : 0.1f), v -> {
                     d.dismiss();
                     confirm(L.f("Удалить «%s»?", a.label), a.system ? L.t("Системное приложение: ТВ может работать хуже. Вернуть можно здесь же.") : null,
                             L.t("Удалить"), () -> run(a, L.t("Удалить"), uninstall(a)));
@@ -659,7 +661,7 @@ public class AppsActivity extends Activity {
     private void addInfo(LinearLayout into, String k, String v) {
         LinearLayout row = ui.row();
         row.setPadding(0, ui.dp(4), 0, ui.dp(4));
-        row.addView(ui.text(k, 14, ui.fgA(0.55f), false), Ui.lpW(1));
+        row.addView(ui.text(k, 14, ui.mute, false), Ui.lpW(1));
         TextView t = ui.text(v, 14, ui.fg, false);
         t.setGravity(Gravity.END);
         row.addView(t, Ui.lpW(1.6f));
@@ -777,7 +779,7 @@ public class AppsActivity extends Activity {
 
     private void showPermissions(App a, List<String[]> perms) {
         LinearLayout col = ui.col();
-        if (perms.isEmpty()) col.addView(ui.text(L.t("Нет разрешений"), 14, ui.fgA(0.6f), false));
+        if (perms.isEmpty()) col.addView(ui.text(L.t("Нет разрешений"), 14, ui.mute, false));
         for (String[] p : perms) {
             LinearLayout row = ui.row();
             row.setPadding(0, ui.dp(6), 0, ui.dp(6));
@@ -786,7 +788,7 @@ public class AppsActivity extends Activity {
             TextView t = ui.text(label.substring(0, 1).toUpperCase(Locale.getDefault()) + label.substring(1), 15, ui.fg, false);
             names.addView(t);
             String shortName = p[0].substring(p[0].lastIndexOf('.') + 1);
-            names.addView(ui.text(shortName, 11, ui.fgA(0.45f), false), ui.margins(Ui.lp(-1, -2), 0, 3, 0, 0));
+            names.addView(ui.text(shortName, 11, ui.mute, false), ui.margins(Ui.lp(-1, -2), 0, 3, 0, 0));
             row.addView(names, Ui.lpW(1));
             Ui.M3Switch sw = ui.new M3Switch("1".equals(p[1]));
             sw.setContentDescription(t.getText());

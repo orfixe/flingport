@@ -246,5 +246,11 @@
   },
   "noTvHint": {
     "message": "No TV found yet — make sure it's on and on the same network, then pick “Search again” below."
+  },
+  "volumeAria": {
+    "message": "Volume"
+  },
+  "deviceAria": {
+    "message": "TV"
   }
 }

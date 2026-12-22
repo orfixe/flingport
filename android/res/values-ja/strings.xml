@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">FlingPort</string>
+    <string name="share_label">テレビにキャスト</string>
+    <string name="tile_label">一時停止</string>
+    <string name="settings_label">設定</string>
+    <string name="install_label">テレビにインストール</string>
+    <string name="widget_label">テレビリモコン</string>
+    <string name="widget_about">テレビの再生内容と音量。電源、音量、一時停止。</string>
+    <string name="widget_strip_label">テレビリモコン: 1行</string>
+    <string name="widget_strip_about">1行: 電源、音量レベルと音量ボタン、一時停止。</string>
+    <string name="widget_power_label">テレビの電源と一時停止</string>
+    <string name="widget_power_about">ボタン2つ: 電源と一時停止。</string>
+    <string name="widget_pad_label">矢印付きテレビリモコン</string>
+    <string name="widget_pad_about">十字の矢印、戻る、ホーム、電源。音量レベル。</string>
+    <string name="widget_volume">音量</string>
+    <string name="widget_volume_label">テレビ音量</string>
+    <string name="widget_volume_about">音量を下げる、上げる、音量レベル。</string>
+    <string name="widget_square_label">テレビリモコン: 正方形</string>
+    <string name="widget_square_about">電源、一時停止、音量。</string>
+    <string name="widget_media_label">テレビプレーヤー</string>
+    <string name="widget_media_about">テレビの再生内容。戻る、一時停止、進む。</string>
+    <string name="widget_apps_label">テレビのアプリ</string>
+    <string name="widget_apps_about">FlingPortのタイルの4つのアプリ。タップするとテレビで開きます。</string>
+    <string name="widget_one_label">テレビの電源ボタン</string>
+    <string name="widget_one_about">赤いボタン1つ。</string>
+    <string name="widget_power">電源</string>
+    <string name="widget_voldown">音量ダウン</string>
+    <string name="widget_volup">音量アップ</string>
+    <string name="widget_back">戻る</string>
+    <string name="widget_home">ホーム</string>
+    <string name="widget_up">上</string>
+    <string name="widget_down">下</string>
+    <string name="widget_left">左</string>
+    <string name="widget_right">右</string>
+    <string name="widget_rew">巻き戻し</string>
+    <string name="widget_fwd">早送り</string>
+    <string name="widget_pause">再生 / 一時停止</string>
+</resources>

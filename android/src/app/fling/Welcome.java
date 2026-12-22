@@ -18,6 +18,9 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 /** First launch: pick a language (all supported codes), then the regular first-run tips (Tour).
+ *  FlingPort is already in the phone's language and that language's row is the chosen one; there
+ *  is no "As the system" row here. Tapping the chosen row saves nothing (FlingPort goes on
+ *  following the phone), another row saves its code (LangPacks.firstRunChoice).
  *  Covers the screen once (prefs "welcome_done"); Settings → About replays the tips. */
 final class Welcome {
     private Welcome() {}
@@ -36,17 +39,7 @@ final class Welcome {
         Rings rings = new Rings(a, ui);
         logoBox.addView(rings, new FrameLayout.LayoutParams(-1, -1));
         ImageView logo = new ImageView(a);
-        logo.setImageResource(R.drawable.ic_fling_logo_anim);
-        if (logo.getDrawable() instanceof android.graphics.drawable.AnimatedVectorDrawable) {
-            android.graphics.drawable.AnimatedVectorDrawable avd =
-                    (android.graphics.drawable.AnimatedVectorDrawable) logo.getDrawable();
-            avd.registerAnimationCallback(new android.graphics.drawable.Animatable2.AnimationCallback() {
-                @Override public void onAnimationEnd(android.graphics.drawable.Drawable d) {
-                    logo.postDelayed(() -> { if (logo.isAttachedToWindow() && Motion.on(a)) avd.start(); }, 2600);
-                }
-            });
-            logo.post(() -> { if (Motion.on(a)) avd.start(); });
-        }
+        AppIcon.show(logo, AppIcon.now(a), true);
         logoBox.addView(logo, new FrameLayout.LayoutParams(ui.dp(96), ui.dp(96), Gravity.CENTER));
         col.addView(logoBox, new LinearLayout.LayoutParams(ui.dp(240), ui.dp(180)));
 
@@ -54,7 +47,7 @@ final class Welcome {
         title.setGravity(Gravity.CENTER);
         col.addView(title, ui.margins(Ui.lp(-1, -2), 0, 4, 0, 8));
 
-        TextView hint = ui.text(L.t("Язык"), 14, ui.fgA(0.55f), false);
+        TextView hint = ui.text(L.t("Язык"), 14, ui.mute, false);
         hint.setGravity(Gravity.CENTER);
         col.addView(hint, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 12));
 
@@ -68,30 +61,51 @@ final class Welcome {
         LinearLayout list = ui.col();
         list.setPadding(0, 0, 0, ui.dp(8));
 
-        for (String code : LangPacks.NATIVE.keySet()) {
+        final View[] chosen = new View[1];
+        for (String code : LangPacks.CODES) {
             boolean on = code.equals(current);
             LinearLayout b = ui.col();
             b.setGravity(Gravity.CENTER);
             b.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
             b.setBackground(ui.rippleRound(on ? ui.accA(0.16f) : ui.fgA(0.06f), 14));
             b.addView(ui.text(LangPacks.flag(code) + "  " + LangPacks.nativeName(code), 17, ui.fg, true));
-            b.addView(ui.text(LangPacks.continueIn(code), 12, ui.fgA(0.55f), false));
+            String mark = L.partialMark(code);              // pale, in the language shown now
+            b.addView(ui.text(LangPacks.continueIn(code) + (mark.isEmpty() ? "" : " · " + mark), 12, ui.mute, false));
+            b.setMinimumHeight(ui.dp(48));
+            b.setClickable(true);
+            b.setFocusable(true);
             b.setOnClickListener(v -> {
                 if (closing[0]) return;
                 closing[0] = true;
-                L.setLang(a, code);
+                String save = LangPacks.firstRunChoice(L.lang(a), current, code);
+                if (save != null) L.setLang(a, save);
                 finish[0].run();
             });
+            b.setSelected(on);
+            if (on) chosen[0] = b;
             list.addView(b, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 8));
         }
         scroll.addView(list, new FrameLayout.LayoutParams(-1, -2));
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, 0, 1f);
         col.addView(scroll, sp);
+        // the chosen language is in sight: "Русский" is the 22nd of 31 rows
+        scroll.post(() -> { if (chosen[0] != null) scroll.scrollTo(0, Math.max(0, chosen[0].getTop() - (scroll.getHeight() - chosen[0].getHeight()) / 2)); });
 
         FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER);
         cp.topMargin = ui.dp(8);
         cp.bottomMargin = ui.dp(8);
         overlay.addView(col, cp);
+        overlay.setOnApplyWindowInsetsListener((v, ins) -> {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                android.graphics.Insets i = ins.getInsets(android.view.WindowInsets.Type.systemBars()
+                        | android.view.WindowInsets.Type.displayCutout());
+                v.setPadding(i.left, i.top, i.right, i.bottom);
+            } else {
+                v.setPadding(ins.getSystemWindowInsetLeft(), ins.getSystemWindowInsetTop(),
+                        ins.getSystemWindowInsetRight(), ins.getSystemWindowInsetBottom());
+            }
+            return ins;
+        });
         decor.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
 
         col.setAlpha(0f);
