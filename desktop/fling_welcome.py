@@ -3,8 +3,8 @@
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 """The first run: a welcome, then a short guide over the real panel. Every step can be skipped.
 
-1. `Welcome` (before the rest of the UI is built, fling_app.main): the language and «Начать». Its
-   texts carry both languages themselves: translation is installed only after this window.
+1. `Welcome` (before the rest of the UI is built, fling_app.main): the language and «Начать».
+   Copy is local (ru/en UI, else fling_i18n_packs.WELCOME / English); translation installs after.
 2. `Coach` (once the panel is up): a small card beside the panel that walks through
    - the TV: the real chooser, above the panel's button; the step ends by itself once a TV is chosen;
    - pairing the remote, if this TV asks for it (the panel's own code field takes the code);
@@ -17,13 +17,18 @@ or the welcome is skipped — then it is never shown again by itself; "tour": "p
 (`replay`). Motion: WINDOW_MS fades, none with animations off (fling_motion)."""
 from __future__ import annotations
 
-from PyQt6.QtCore import QEasingCurve, QEventLoop, QPointF, QRect, QRectF, Qt, QTimer, QVariantAnimation
+from PyQt6.QtCore import QEasingCurve, QEventLoop, QPointF, QRect, QRectF, QSize, Qt, QTimer, QVariantAnimation
 from PyQt6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen
-from PyQt6.QtWidgets import QAbstractButton, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PyQt6.QtWidgets import (QAbstractButton, QComboBox, QHBoxLayout, QLabel, QPushButton,
+                             QVBoxLayout, QWidget)
+
+import fling_i18n_packs
+import fling_langs
+import fling_flags
 
 F = None          # fling_app, set by run() / start_tour()
 
-# The welcome, before translation is installed: (Russian, English)
+# Built-in welcome copy: Russian / English. Other codes use fling_i18n_packs.WELCOME, else English.
 UI = {
     "title": ("Добро пожаловать в FlingPort", "Welcome to FlingPort"),
     "body": ("Видео и вкладки\u00a0— на телевизор, пульт ТВ\u00a0— на компьютере.",
@@ -210,7 +215,7 @@ class Welcome(QWidget):
     def __init__(self, lang: str | None):
         super().__init__(None, Qt.WindowType.Window)
         T = F.T
-        self.lang = lang if lang in ("ru", "en") else ("ru" if F.LANG == "ru" else "en")
+        self.lang = fling_langs.resolve(lang)
         self.result = None
         self._loop: QEventLoop | None = None
         self.setWindowIcon(F.tray_icon())
@@ -238,9 +243,7 @@ class Welcome(QWidget):
         self.lang_label.setFont(F.font(12))
         self.lang_label.setStyleSheet(f"color:{_css(T.fg_a(0.7))};background:transparent")
         head.addWidget(self.lang_label)
-        # each item in its own language: nothing mixed on one line
-        self.langs = F.Segmented(["Русский", "English"], 0 if self.lang == "ru" else 1,
-                                 lambda i: self._pick_lang(("ru", "en")[i]), focus=True)
+        self.langs = self._lang_combo()
         head.addWidget(self.langs)
         v.addLayout(head)
         v.addSpacing(14)
@@ -285,9 +288,51 @@ class Welcome(QWidget):
         v.addLayout(nav)
         self._fill()
 
+    def _lang_combo(self) -> QComboBox:
+        """All fling_langs.LANGS by native name, with flags when F.flag_icon exists."""
+        T = F.T
+        css = _css
+        c = QComboBox()
+        c.setFont(F.font(12))
+        c.setFixedHeight(28)
+        c.setMinimumWidth(168)
+        c.setMaxVisibleItems(12)
+        c.setStyleSheet(
+            f"QComboBox{{border:1px solid {css(T.fg_a(0.18))};border-radius:7px;padding:0 8px;"
+            f"background:{css(T.fg_a(0.05))};color:{css(T.fg)}}}"
+            f"QComboBox:focus{{border-color:{css(T.accent)}}}"
+            f"QComboBox::drop-down{{border:none;width:22px}}"
+            f"QComboBox QAbstractItemView{{background:{css(T.bg)};color:{css(T.fg)};"
+            f"selection-background-color:{css(T.acc_a(0.3))};selection-color:{css(T.fg)};"
+            f"outline:none;padding:2px}}")
+        flag = getattr(F, "flag_icon", None)
+        for code, native, _ in fling_langs.LANGS:
+            if flag is not None:
+                c.addItem(flag(code, fling_flags.ICON_W, fling_flags.ICON_H), native, code)
+            else:
+                c.addItem(native, code)
+        c.setIconSize(QSize(fling_flags.ICON_W, fling_flags.ICON_H))
+        idx = next((i for i in range(c.count()) if c.itemData(i) == self.lang), 0)
+        c.blockSignals(True)
+        c.setCurrentIndex(idx)
+        c.blockSignals(False)
+        c.currentIndexChanged.connect(self._on_lang_combo)
+        return c
+
+    def _on_lang_combo(self, i: int):
+        code = self.langs.itemData(i)
+        if isinstance(code, str) and code:
+            self._pick_lang(code)
+
     def _s(self, key) -> str:
-        pair = UI[key]
-        return pair[0] if self.lang == "ru" else pair[1]
+        if self.lang == "ru":
+            return UI[key][0]
+        if self.lang == "en":
+            return UI[key][1]
+        pack = fling_i18n_packs.WELCOME.get(self.lang) or {}
+        if key in pack:
+            return pack[key]
+        return UI[key][1]
 
     def _fill(self):
         self.setWindowTitle(self._s("title"))
@@ -298,9 +343,17 @@ class Welcome(QWidget):
         self.start.setText(self._s("start"))
 
     def _pick_lang(self, code):
-        if code == self.lang:
+        if not code or code == self.lang:
             return
+        if not fling_langs.known(code):
+            code = fling_langs.resolve(code)
         self.lang = code
+        if hasattr(self, "langs"):
+            idx = next((i for i in range(self.langs.count()) if self.langs.itemData(i) == code), -1)
+            if idx >= 0 and self.langs.currentIndex() != idx:
+                self.langs.blockSignals(True)
+                self.langs.setCurrentIndex(idx)
+                self.langs.blockSignals(False)
         self._fill()
         for w in (self.title, self.body):
             F.fade_in(w, F.WINDOW_MS)

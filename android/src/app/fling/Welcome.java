@@ -14,19 +14,18 @@ import android.view.animation.AnimationUtils;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
-/** First launch: the language first (Русский / English, applied app-wide), then the regular
- *  first-run tips (Tour) in that language. Covers the screen, both languages on one page;
- *  the logo sits in slowly spreading rings in the accent colour. Shown once
- *  (prefs "welcome_done"); Settings → About replays the tips. */
+/** First launch: pick a language (all supported codes), then the regular first-run tips (Tour).
+ *  Covers the screen once (prefs "welcome_done"); Settings → About replays the tips. */
 final class Welcome {
     private Welcome() {}
 
     static void show(Activity a, Ui ui, Runnable done) {
         ViewGroup decor = (ViewGroup) a.getWindow().getDecorView();
         FrameLayout overlay = new FrameLayout(a);
-        overlay.setClickable(true);                       // nothing underneath reacts meanwhile
+        overlay.setClickable(true);
         overlay.setBackgroundColor(ui.page);
 
         LinearLayout col = ui.col();
@@ -37,49 +36,64 @@ final class Welcome {
         Rings rings = new Rings(a, ui);
         logoBox.addView(rings, new FrameLayout.LayoutParams(-1, -1));
         ImageView logo = new ImageView(a);
-        // the vector logo, sharp at any size; its bubbles rise again every few seconds
         logo.setImageResource(R.drawable.ic_fling_logo_anim);
         if (logo.getDrawable() instanceof android.graphics.drawable.AnimatedVectorDrawable) {
-            android.graphics.drawable.AnimatedVectorDrawable avd = (android.graphics.drawable.AnimatedVectorDrawable) logo.getDrawable();
+            android.graphics.drawable.AnimatedVectorDrawable avd =
+                    (android.graphics.drawable.AnimatedVectorDrawable) logo.getDrawable();
             avd.registerAnimationCallback(new android.graphics.drawable.Animatable2.AnimationCallback() {
                 @Override public void onAnimationEnd(android.graphics.drawable.Drawable d) {
                     logo.postDelayed(() -> { if (logo.isAttachedToWindow() && Motion.on(a)) avd.start(); }, 2600);
                 }
             });
-            logo.post(() -> { if (Motion.on(a)) avd.start(); });      // not started, it is the whole logo
+            logo.post(() -> { if (Motion.on(a)) avd.start(); });
         }
         logoBox.addView(logo, new FrameLayout.LayoutParams(ui.dp(96), ui.dp(96), Gravity.CENTER));
-        col.addView(logoBox, new LinearLayout.LayoutParams(ui.dp(240), ui.dp(220)));
+        col.addView(logoBox, new LinearLayout.LayoutParams(ui.dp(240), ui.dp(180)));
 
-        TextView title = ui.text("FlingPort", 28, ui.fg, true);          // the same in both languages
+        TextView title = ui.text("FlingPort", 28, ui.fg, true);
         title.setGravity(Gravity.CENTER);
-        col.addView(title, ui.margins(Ui.lp(-1, -2), 0, 8, 0, 24));
+        col.addView(title, ui.margins(Ui.lp(-1, -2), 0, 4, 0, 8));
+
+        TextView hint = ui.text(L.t("Язык"), 14, ui.fgA(0.55f), false);
+        hint.setGravity(Gravity.CENTER);
+        col.addView(hint, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 12));
 
         final boolean[] closing = {false};
         Runnable[] finish = new Runnable[1];
-        // each card entirely in its own language — nothing mixed on one line
-        for (String[] lang : new String[][]{{"ru", "Русский", "Продолжить на русском"}, {"en", "English", "Continue in English"}}) {
-            boolean on = lang[0].equals(L.english() ? "en" : "ru");
+        String current = L.code();
+
+        ScrollView scroll = new ScrollView(a);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(true);
+        LinearLayout list = ui.col();
+        list.setPadding(0, 0, 0, ui.dp(8));
+
+        for (String code : LangPacks.NATIVE.keySet()) {
+            boolean on = code.equals(current);
             LinearLayout b = ui.col();
             b.setGravity(Gravity.CENTER);
-            b.setPadding(ui.dp(16), ui.dp(14), ui.dp(16), ui.dp(14));
-            b.setBackground(ui.rippleRound(on ? ui.accA(0.16f) : ui.fgA(0.06f), 16));
-            b.addView(ui.text(lang[1], 18, ui.fg, true));
-            b.addView(ui.text(lang[2], 13, ui.fgA(0.55f), false));
+            b.setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(12));
+            b.setBackground(ui.rippleRound(on ? ui.accA(0.16f) : ui.fgA(0.06f), 14));
+            b.addView(ui.text(LangPacks.flag(code) + "  " + LangPacks.nativeName(code), 17, ui.fg, true));
+            b.addView(ui.text(LangPacks.continueIn(code), 12, ui.fgA(0.55f), false));
             b.setOnClickListener(v -> {
                 if (closing[0]) return;
                 closing[0] = true;
-                L.setLang(a, lang[0]);
+                L.setLang(a, code);
                 finish[0].run();
             });
-            col.addView(b, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 10));
+            list.addView(b, ui.margins(Ui.lp(-1, -2), 0, 0, 0, 8));
         }
+        scroll.addView(list, new FrameLayout.LayoutParams(-1, -2));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(-1, 0, 1f);
+        col.addView(scroll, sp);
 
-        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER);
+        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER);
+        cp.topMargin = ui.dp(8);
+        cp.bottomMargin = ui.dp(8);
         overlay.addView(col, cp);
         decor.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
 
-        // in: the column rises and fades in on the platform's decelerate curve
         col.setAlpha(0f);
         col.setTranslationY(ui.dp(24));
         Motion.of(col).alpha(1f).translationY(0).ms(420)
@@ -93,7 +107,6 @@ final class Welcome {
                 }).start();
     }
 
-    /** Three rings spreading from the logo, fading as they grow; still with motion off. */
     private static final class Rings extends View {
         private final Ui ui;
         private final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);

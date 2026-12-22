@@ -198,6 +198,20 @@ abstract class NetTv implements TvLink {
             c.setReadTimeout(timeoutMs);
             c.setInstanceFollowRedirects(false);
             c.setRequestMethod(method);
+            // home-network TVs use self-signed TLS (Vizio SmartCast, etc.)
+            if (c instanceof javax.net.ssl.HttpsURLConnection) {
+                try {
+                    javax.net.ssl.SSLContext ctx = javax.net.ssl.SSLContext.getInstance("TLS");
+                    ctx.init(null, new javax.net.ssl.TrustManager[]{new javax.net.ssl.X509TrustManager() {
+                        public void checkClientTrusted(java.security.cert.X509Certificate[] c, String a) {}
+                        public void checkServerTrusted(java.security.cert.X509Certificate[] c, String a) {}
+                        public java.security.cert.X509Certificate[] getAcceptedIssuers() { return new java.security.cert.X509Certificate[0]; }
+                    }}, new java.security.SecureRandom());
+                    javax.net.ssl.HttpsURLConnection https = (javax.net.ssl.HttpsURLConnection) c;
+                    https.setSSLSocketFactory(ctx.getSocketFactory());
+                    https.setHostnameVerifier((h, s) -> true);
+                } catch (Exception ignored) {}
+            }
             if (headers != null) for (int i = 0; i + 1 < headers.length; i += 2) c.setRequestProperty(headers[i], headers[i + 1]);
             if (!"GET".equals(method)) {
                 byte[] b = (body == null ? "" : body).getBytes(StandardCharsets.UTF_8);

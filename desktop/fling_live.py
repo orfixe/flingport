@@ -88,3 +88,11 @@ def encoder_failed(text: str) -> bool:
     tl = (text or "").lower()
     return ("capture/encoding error" in tl or "mediacodec" in tl or "codecexception" in tl
             or "illegalargument" in tl or ("encoder" in tl and "error" in tl))
+
+
+def format_rtt_ms(rtt: float, unit: str) -> str:
+    """LIVE health RTT text. A successful measure under 1 ms shows as <1, never as 0
+    (ICMP RoundTripTime / connect time can legitimately be 0)."""
+    if rtt < 1:
+        return f"<1 {unit}"
+    return f"{rtt:.0f} {unit}"

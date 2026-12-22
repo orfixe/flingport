@@ -96,15 +96,19 @@ private struct GeneralSettings: View {
     @ObservedObject private var s = PortSettings.shared
     @State private var login = LoginItem.isEnabled
     @ObservedObject private var helper = HelperGlue.shared
-    @State private var lang = UserDefaults.standard.string(forKey: "lang") ?? "system"
+    @State private var lang: String = {
+        if let s = UserDefaults.standard.string(forKey: "lang"), Lang.known(s) { return s }
+        return "system"
+    }()
 
     var body: some View {
         Form {
             Section {
                 Picker(tr("Language"), selection: $lang) {
-                    Text(tr("As the system")).tag("system")
-                    Text("English").tag("en")
-                    Text("Русский").tag("ru")
+                    Text("\(Lang.flag(nil))  \(tr("As the system"))").tag("system")
+                    ForEach(Lang.codes, id: \.self) { code in
+                        Text("\(Lang.flag(code))  \(Lang.native(code))").tag(code)
+                    }
                 }
                 .onChange(of: lang) { _, v in Lang.set(v == "system" ? nil : v) }
                 Note("Restarts FlingPort")

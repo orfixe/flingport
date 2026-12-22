@@ -42,16 +42,17 @@ import java.util.regex.Pattern;
 
 /** FlingPort's control link to the agent: abstract socket "fling-agent" (adb forward tcp:N localabstract:fling-agent),
  *  shell / root only. One JSON object per line. On connect the agent sends
- *    {"ev":"hello","proto":1,"code":6,"version":"…","features":[…],"perm":{…}}
+ *    {"ev":"hello","proto":1,"code":8,"version":"…","features":[…],"perm":{…}}
  *  Requests {"id":n,"op":…} get {"id":n,"ok":true,…} or {"id":n,"ok":false,"err":"…"}:
  *    ping · now · launch {pkg | uri [pkg]} · volume [set | delta | mute] · health · sub {events:[…]}
  *    dim [level 0–80] → {dim: the level now} (dims the picture; err "overlay" without the permission)
- *  Events after sub: fg {pkg} · media {sessions} · volume {level,max,muted} · screen {on} · apps {pkg,what}. */
+ *  `now` / `fg` include capture: "secure" when the app in front blanks LIVE (DRM), else "open".
+ *  Events after sub: fg {pkg,capture} · media {sessions} · volume {level,max,muted} · screen {on} · apps {pkg,what}. */
 final class Link {
     static final int PROTO = 1;
     private static final String SOCKET = "fling-agent";
     private static final String[] FEATURES = {"ping", "now", "launch", "volume", "health", "sub", "dim",
-            "ev.fg", "ev.media", "ev.volume", "ev.screen", "ev.apps"};
+            "capture", "ev.fg", "ev.media", "ev.volume", "ev.screen", "ev.apps"};
     private static final Pattern PKG = Pattern.compile("[A-Za-z][\\w]*(\\.[A-Za-z_][\\w]*)+");
 
     private final Context ctx;
@@ -75,7 +76,9 @@ final class Link {
             String p = foreground();
             if (p != null && !p.equals(sentFg)) {
                 sentFg = p;
-                send("fg", obj("pkg", p));
+                JSONObject o = obj("pkg", p);
+                put(o, "capture", Capture.hint(p));
+                send("fg", o);
             }
             bg.postDelayed(this, 1000);
         }
@@ -234,6 +237,7 @@ final class Link {
             case "now":
                 String p = foreground();
                 put(r, "fg", p == null ? JSONObject.NULL : p);
+                put(r, "capture", Capture.hint(p));
                 put(r, "screen", screenOn());
                 put(r, "volume", volume());
                 List<MediaController> ss = sessions();

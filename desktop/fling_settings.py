@@ -23,6 +23,8 @@ from PyQt6.QtWidgets import (QAbstractButton, QApplication, QButtonGroup, QFrame
                              QStackedWidget, QToolButton, QVBoxLayout, QWidget)
 
 import fling_iconfit as FIT
+import fling_langs
+import fling_flags
 import fling_platform as P
 import fling_themes as TH
 import fling_tvaudio as TA
@@ -57,6 +59,7 @@ PAGES = (   # key, sidebar title, icon, tile colour
 PHRASES = [
     ("FlingPort — настройки", "FlingPort — Settings"),
     ("Оформление", "Appearance"), ("Основные", "General"), ("Пульт", "Remote"),
+    ("Вид панели", "Panel layout"),
     ("Мини-приложения", "Mini apps"),
     ("Трансляция", "Casting"), ("О программе", "About"),
     ("Климат", "Climate"), ("Настроить климат…", "Set up climate…"),
@@ -99,6 +102,8 @@ PHRASES = [
     ("ТВ не выбран", "No TV selected"),
     ("пульт связан", "remote paired"), ("пульт не связан", "remote not paired"),
     ("ADB подключён", "ADB connected"),
+    ("Связь с ТВ, клавиатура и громкость приставки.",
+     "TV link, keyboard and the box's volume."),
     ("Управлять с клавиатуры", "Control from the keyboard"),
     ("Fling Agent не установлен",
      "Fling Agent isn't installed"),
@@ -107,12 +112,17 @@ PHRASES = [
     (" (вернул настройки сна)", " (put the sleep settings back)"),
     ("мало места", "low storage"), ("мало памяти", "low memory"), ("перегрев", "overheating"),
     ("слабый Wi‑Fi", "weak Wi‑Fi"), ("отладка выключена", "debugging off"),
-    ("Пока панель открыта. Список клавиш — F1",
-     "While the panel is open. F1 lists the keys"),
+    ("Только пока панель открыта; список клавиш — F1.",
+     "Only while the panel is open; F1 lists the keys."),
+    ("Во сне приставка остаётся в сети; расход чуть выше.",
+     "Asleep, the box stays on the network; slightly more power."),
     ("ADB-консоль…", "ADB console…"),
     # Casting
+    ("Горячая клавиша, уведомления и расширение браузера.",
+     "Hotkey, notices and the browser extension."),
     ("Отправить вкладку", "Cast the tab"),
-    ("Работает и при закрытой панели.", "Works with the panel closed."),
+    ("Горячая клавиша действует и при закрытой панели.",
+     "The hotkey works with the panel closed."),
     (" Нажмите, чтобы сменить.", " Click to change it."),
     ("Назначьте сочетание в настройках системы для команды:", "Set a shortcut in the system settings for the command:"),
     ("Нажмите сочетание…", "Press the keys…"), ("Нужен Win, Ctrl или Alt", "Needs Win, Ctrl or Alt"),
@@ -122,9 +132,12 @@ PHRASES = [
     ("Уведомлять о смене видео", "Notify when the video changes"),
     ("Только при закрытой панели", "Only with the panel closed"),
     ("Расширение браузера", "Browser extension"),
-    ("Видит открытую вкладку, добавляет кнопку в браузер. Нужен перезапуск.",
-     "Sees the open tab, adds a toolbar button. Needs a restart."),
+    ("Читает открытую вкладку и добавляет кнопку в браузер. Нужен перезапуск.",
+     "Reads the open tab and adds a browser button. Needs a restart."),
     ("Установить расширение…", "Install the extension…"),
+    # Layout (page note injected in _page_layout; UI lives in fling_layout)
+    ("Порядок блоков, размер кнопок и шаблон панели.",
+     "Block order, key size and the panel preset."),
     # About
     ("Версия ", "Version "),
     ("Видео и вкладки — на ТВ, пульт — на компьютере.", "Videos and tabs on the TV, its remote on your computer."),
@@ -1048,7 +1061,11 @@ class SettingsWindow(QWidget):
 
     def _page_layout(self):
         import fling_layout as LY
-        return LY.LayoutPage(self.state, self.holder, heading, section, note)
+        page = LY.LayoutPage(self.state, self.holder, heading, section, note)
+        lay = page.layout()
+        if lay is not None and lay.count() > 0:
+            lay.insertWidget(1, note("Порядок блоков, размер кнопок и шаблон панели."))
+        return page
 
     def _page_appearance(self):
         T = F.T
@@ -1425,24 +1442,46 @@ class SettingsWindow(QWidget):
         v.addWidget(heading("Основные"))
         box, lay = card()
         lay.addWidget(F.label("Язык", 12.5, weight=QFont.Weight.DemiBold))
-        row = QHBoxLayout(); row.setSpacing(6)
-        for code, title in (("ru", "Русский"), ("en", "English")):
+        lay.addWidget(note("Интерфейс панели, меню и окон. Имена ТВ и видео не переводятся."))
+        # saved pref (auto vs explicit code), not the resolved F.LANG
+        cur = self.state.conf.get("lang") or "auto"
+        if cur != "auto" and not fling_langs.known(cur):
+            cur = fling_langs.resolve(cur)
+        flag = getattr(F, "flag_icon", None)
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QFrame.Shape.NoFrame)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        area.setFixedHeight(220)
+        area.setStyleSheet("QScrollArea{background:transparent;border:none}"
+                           "QWidget#qt_scrollarea_viewport{background:transparent}")
+        wrap = QWidget()
+        grid = QGridLayout(wrap)
+        grid.setContentsMargins(0, 0, 0, 0)
+        grid.setHorizontalSpacing(6)
+        grid.setVerticalSpacing(6)
+        for i, (code, title) in enumerate(fling_langs.choices(include_auto=True)):
             b = QPushButton()
-            b.setText("  " + title)     # each language in its own name, never translated
-            b.setIcon(F.flag_icon(code, 18, 12)); b.setIconSize(QSize(18, 12))
-            b.setFont(F.font(12, QFont.Weight.DemiBold if code == F.LANG else QFont.Weight.Normal))
+            # auto label through tr(); native names stay as themselves
+            b.setText("  " + (F.tr(title) if code == "auto" else title))
+            flag_code = fling_langs.system_code() if code == "auto" else code
+            if flag is not None:
+                b.setIcon(flag(flag_code, fling_flags.ICON_W, fling_flags.ICON_H))
+                b.setIconSize(QSize(fling_flags.ICON_W, fling_flags.ICON_H))
+            on = code == cur
+            b.setFont(F.font(12, QFont.Weight.DemiBold if on else QFont.Weight.Normal))
             b.setFixedHeight(F.BTN_H)
             b.setCursor(Qt.CursorShape.PointingHandCursor)
-            on = code == F.LANG
-            b.setStyleSheet(F.outline_css(pad="padding:0 12px;") + (      # the chosen one: in the accent
+            b.setStyleSheet(F.outline_css(pad="padding:0 12px;") + (
                 f"QPushButton{{background:{_css(T.acc_a(0.16))};border-color:{_css(T.accent)};"
                 f"color:{_css(T.accent)}}}" if on else ""))
             if not on:
                 b.clicked.connect(lambda _=False, c=code: self._set_lang(c))
-            row.addWidget(b)
-        row.addStretch(1)
-        lay.addLayout(row)
-        lay.addWidget(note("Нужен перезапуск"))
+            grid.addWidget(b, i // 2, i % 2)
+        area.setWidget(wrap)
+        lay.addWidget(area)
+        sys_name = fling_langs.native(fling_langs.system_code())
+        lay.addWidget(note("Нужен перезапуск. «Как в системе» сейчас: " + sys_name))
         v.addWidget(box)
 
         box, lay = card()
@@ -1492,6 +1531,9 @@ class SettingsWindow(QWidget):
         fling_climate_ui.open_climate(F, self.holder or self, fling_climate_ui.app_hub(F, self.state))
 
     def _set_lang(self, code):
+        """Save lang pref: 'auto' or any fling_langs code, then restart into General."""
+        if code != "auto" and not fling_langs.known(code):
+            code = fling_langs.resolve(code)
         self._save(lang=code)
         self._restart_into("general")
 
@@ -1509,6 +1551,7 @@ class SettingsWindow(QWidget):
     def _page_remote(self):
         w, v = self._page()
         v.addWidget(heading("Пульт"))
+        v.addWidget(note("Связь с ТВ, клавиатура и громкость приставки."))
         box, lay = card()
         top = QHBoxLayout(); top.setSpacing(10)
         tv = QLabel(); tv.setPixmap(F.glyph("tv", 26, F.T.fg_a(0.7)).pixmap(QSize(26, 26)))
@@ -1525,12 +1568,12 @@ class SettingsWindow(QWidget):
         box, lay = card()
         lay.addWidget(toggle_row(
             "Управлять с клавиатуры",
-            "Пока панель открыта. Список клавиш — F1",
+            "Только пока панель открыта; список клавиш — F1.",
             self._kb_on(), self._set_kb))
         lay.addWidget(self._hr())
         lay.addWidget(toggle_row(                     # fling_keepawake: the box stays on the network asleep
             "Включать ТВ по сети",
-            "Приставка не теряет сеть во сне; расход чуть выше",
+            "Во сне приставка остаётся в сети; расход чуть выше.",
             self.state.conf.get("tv_keep_net", True), self._set_keep_net))
         v.addWidget(box)
         # an Android TV box plugged into a TV: the TV's own volume (fling_tvaudio)
@@ -1662,12 +1705,13 @@ class SettingsWindow(QWidget):
         T = F.T
         w, v = self._page()
         v.addWidget(heading("Трансляция"))
+        v.addWidget(note("Горячая клавиша, уведомления и расширение браузера."))
         box, lay = card()
         row = QHBoxLayout(); row.setSpacing(10)
         col = QVBoxLayout(); col.setSpacing(2)
         col.addWidget(F.label("Отправить вкладку", 12.5, weight=QFont.Weight.DemiBold))
         if P.IS_WIN or F.SHORTCUT_LABEL:
-            col.addWidget(note("Работает и при закрытой панели."
+            col.addWidget(note("Горячая клавиша действует и при закрытой панели."
                                + (" Нажмите, чтобы сменить." if P.IS_WIN else "")))
         else:                                        # Linux without a key for it: how to get one
             col.addWidget(note("Назначьте сочетание в настройках системы для команды:"))
@@ -1725,7 +1769,7 @@ class SettingsWindow(QWidget):
                                  lambda on: (self._save(notify_track=bool(on)), self.state.changed.emit())))
         lay.addWidget(self._hr())
         lay.addWidget(toggle_row("Расширение браузера",
-                                 "Видит открытую вкладку, добавляет кнопку в браузер. Нужен перезапуск.",
+                                 "Читает открытую вкладку и добавляет кнопку в браузер. Нужен перезапуск.",
                                  self.state.conf.get("bridge", not P.PROFILE),
                                  lambda on: self._save(bridge=bool(on))))
         v.addWidget(box)

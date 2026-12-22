@@ -1,0 +1,1 @@
+import test from "node:test";import assert from "node:assert/strict";import {createRequire} from "node:module";const M=createRequire(import.meta.url)("../back-model.js");test("ok",()=>assert.equal(M.canPress({tv:{name:"T",online:true}},false),true));

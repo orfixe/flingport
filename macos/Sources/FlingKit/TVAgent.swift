@@ -11,14 +11,14 @@ import Darwin
 /// it opens apps by their launcher entry and dims the picture (a black layer, 0–80 %).
 ///
 /// Control link: `adb forward tcp:0 localabstract:fling-agent`, one JSON object per line. The
-/// agent opens with `{"ev":"hello","proto":1,"code":7,"features":[…],"perm":{…}}`; requests
+/// agent opens with `{"ev":"hello","proto":1,"code":8,"features":[…],"perm":{…}}`; requests
 /// `{"id":n,"op":…}` get `{"id":n,"ok":true,…}` or `{"id":n,"ok":false,"err":"…"}`. Ops: ping, now,
 /// launch {pkg | uri}, volume [set | delta | mute], health, sub {events}, dim [level].
 public enum TVAgent {
     public static let package = "app.fling.tv"
     public static let apkName = "tv-agent"
     /// android/tvagent/AndroidManifest.xml versionCode; an older agent on the TV is updated.
-    public static let versionCode = 7
+    public static let versionCode = 8
     public static let service = package + "/.AgentService"
     static let socketName = "fling-agent"
     /// The dimming levels the panel offers (the agent caps at 80).

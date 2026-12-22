@@ -90,5 +90,16 @@ class Failed(unittest.TestCase):
         self.assertFalse(LV.encoder_failed(None))
 
 
+class RttFmt(unittest.TestCase):
+    def test_sub_ms(self):
+        self.assertEqual(LV.format_rtt_ms(0, "мс"), "<1 мс")
+        self.assertEqual(LV.format_rtt_ms(0.0, "ms"), "<1 ms")
+        self.assertEqual(LV.format_rtt_ms(0.49, "мс"), "<1 мс")
+
+    def test_whole_ms(self):
+        self.assertEqual(LV.format_rtt_ms(1, "мс"), "1 мс")
+        self.assertEqual(LV.format_rtt_ms(12.6, "ms"), "13 ms")
+
+
 if __name__ == "__main__":
     unittest.main()

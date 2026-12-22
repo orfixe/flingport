@@ -4,11 +4,13 @@
 import Foundation
 
 /// Port: the text side of the network remotes of TVs that are neither Android TV nor Samsung —
-/// LG webOS (SSAP), Roku (ECP), Philips (JointSpace), Panasonic Viera (UPnP SOAP). The same
-/// requests as desktop/fling_nettv.py and android NetTvProto / WebOsProto; nothing here touches
+/// LG webOS (SSAP), Roku (ECP), Philips (JointSpace), Panasonic Viera (UPnP SOAP), Vizio
+/// SmartCast, Sony Bravia (REST/IRCC), Hisense VIDAA (MQTT). The same requests as
+/// desktop/fling_nettv.py / fling_nettv_brands.py and android NetTvProto; nothing here touches
 /// the network, so macos/Tests checks it without a TV.
 public enum NetTVKind: String, Codable, CaseIterable, Sendable {
     case webos, roku, philips, viera
+    case vizio, bravia, vidaa
     /// Port: Kodi (JSON-RPC), any other DLNA MediaRenderer, an Amazon Fire TV over ADB (MediaTVDriver).
     case kodi, dlna, firetv
 
@@ -19,6 +21,9 @@ public enum NetTVKind: String, Codable, CaseIterable, Sendable {
         case .roku: return "Roku"
         case .philips: return "Philips"
         case .viera: return "Panasonic"
+        case .vizio: return "Vizio"
+        case .bravia: return "Sony"
+        case .vidaa: return "Hisense"
         case .kodi: return "Kodi"
         case .dlna: return "DLNA"
         case .firetv: return "Fire TV"
@@ -33,6 +38,9 @@ public enum NetTVKind: String, Codable, CaseIterable, Sendable {
         case .roku: return "On the Roku: Settings → System → Advanced system settings → Control by mobile apps → Network access: Default."
         case .philips: return "On the Philips: while watching TV, type 5646877223 on the TV remote — that turns JointSpace on."
         case .viera: return "On the TV: Menu → Network → TV Remote App Settings → TV Remote: On."
+        case .vizio: return "Vizio asks for the code shown on the TV."
+        case .bravia: return "Enter the Bravia Pre-Shared Key (Settings → Network → IP control)."
+        case .vidaa: return "For VIDAA set paths to your own client certificate and key (FlingPort does not ship app certificates)."
         case .kodi: return "In Kodi: Settings → Services → Control → “Allow remote control via HTTP”."
         case .dlna, .firetv: return nil
         }
@@ -45,6 +53,9 @@ public enum NetTVKind: String, Codable, CaseIterable, Sendable {
         case .roku: return "Roku"
         case .philips: return "Philips · JointSpace"
         case .viera: return "Panasonic · Viera"
+        case .vizio: return "Vizio · SmartCast"
+        case .bravia: return "Sony · Bravia"
+        case .vidaa: return "Hisense · VIDAA"
         case .kodi: return "Kodi · JSON-RPC"
         case .dlna: return "DLNA · MediaRenderer"
         case .firetv: return "Fire TV · ADB"
@@ -57,6 +68,9 @@ public enum NetTVKind: String, Codable, CaseIterable, Sendable {
         case .roku: return [8060]
         case .philips: return [1925]
         case .viera: return [55000]
+        case .vizio: return [7345, 9000]
+        case .bravia: return [80]
+        case .vidaa: return [36669]
         case .kodi: return [KodiProto.defaultPort]
         case .dlna: return [9197, 52323, 49152, 49153, 1400, 7676, 8200]
         case .firetv: return [5555]
@@ -69,6 +83,9 @@ public enum NetTVKind: String, Codable, CaseIterable, Sendable {
         case .roku: return [NetTVProto.rokuST]
         case .philips: return [NetTVProto.rendererST, "urn:schemas-upnp-org:device:Basic:1"]
         case .viera: return [NetTVProto.vieraNRC]
+        case .vizio: return [NetTVProto.rendererST, "urn:schemas-upnp-org:device:Basic:1"]
+        case .bravia: return [NetTVProto.braviaIRCCST, NetTVProto.braviaScalarST, NetTVProto.rendererST]
+        case .vidaa: return [NetTVProto.rendererST]
         case .kodi, .dlna: return [NetTVProto.rendererST]
         case .firetv: return [FireTVProto.dialST]
         }
@@ -190,6 +207,10 @@ public enum NetTVProto {
     // MARK: - SSDP
 
     public static let rendererST = "urn:schemas-upnp-org:device:MediaRenderer:1"
+    public static let braviaIRCCST = "urn:schemas-sony-com:service:IRCC:1"
+    public static let braviaScalarST = "urn:schemas-sony-com:service:ScalarWebAPI:1"
+    /// mDNS type for Vizio SmartCast (often no SSDP).
+    public static let vizioMDNS = "_viziocast._tcp."
 
     /// A header of an SSDP or HTTP answer (any letter case), or nil.
     public static func header(_ response: String, _ name: String) -> String? {
@@ -733,6 +754,300 @@ public enum NetTVProto {
         if model.isEmpty { model = xml(x, "modelName") }
         return (name.isEmpty ? "Panasonic Viera" : name, model)
     }
+
+    // MARK: - Vizio (SmartCast HTTPS/HTTP)
+
+    public static let vizioDevice = "flingport", vizioName = "FlingPort"
+
+    /// Android keycode → (CODESET, CODE) for a TV-class device (pyvizio DEVICE_CLASS_TV).
+    public static let vizioKeys: [Int32: (Int, Int)] = [
+        19: (3, 8), 20: (3, 0), 21: (3, 1), 22: (3, 7), 23: (3, 2), 66: (3, 2),
+        4: (4, 0), 3: (4, 15), 82: (4, 8), 176: (4, 8), 165: (4, 6),
+        24: (5, 1), 25: (5, 0), 164: (5, 4),
+        126: (2, 3), 127: (2, 2), 85: (2, 3), 89: (2, 1), 90: (2, 0),
+        166: (8, 1), 167: (8, 0), 178: (7, 1), 111: (9, 0),
+        26: (11, 2), 223: (11, 0), 224: (11, 1),
+    ]
+
+    public static func vizioURL(_ ip: String, port: Int, path: String, https: Bool = true) -> String {
+        "\(https ? "https" : "http")://\(ip):\(port)\(path)"
+    }
+
+    public static func vizioAuthHeaders(token: String?) -> [String: String] {
+        guard let token, !token.isEmpty else { return [:] }
+        return ["AUTH": token]
+    }
+
+    public static func vizioPairStartBody(deviceID: String = vizioDevice, name: String = vizioName) -> String {
+        jsonText(["DEVICE_ID": deviceID, "DEVICE_NAME": name])
+    }
+
+    public static func vizioPairFinishBody(pin: String, challengeType: Any, pairToken: Any,
+                                           deviceID: String = vizioDevice, name: String = vizioName) -> String {
+        let chall: Any
+        switch challengeType {
+        case let n as NSNumber: chall = n.intValue
+        case let s as String: chall = Int(s) ?? s
+        default: chall = challengeType
+        }
+        return jsonText(["DEVICE_ID": deviceID, "DEVICE_NAME": name, "CHALLENGE_TYPE": chall,
+                         "RESPONSE_VALUE": pin.trimmingCharacters(in: .whitespacesAndNewlines),
+                         "PAIRING_REQ_TOKEN": pairToken])
+    }
+
+    public static func vizioKeyBody(codeset: Int, code: Int, action: String = "KEYPRESS") -> String {
+        jsonText(["KEYLIST": [["CODESET": codeset, "CODE": code, "ACTION": action]]])
+    }
+
+    static func vizioItem(_ obj: Any?, _ names: String...) -> Any? {
+        let m = obj as? [String: Any] ?? [:]
+        if let items = m["ITEMS"] as? [Any] {
+            let want = Set(names.map { $0.lowercased() })
+            for o in items {
+                let it = obj(o)
+                let cname = str(it, "CNAME")
+                let name = cname.isEmpty ? str(it, "NAME") : cname
+                if want.contains(name.lowercased()) { return it["VALUE"] }
+            }
+            return nil
+        }
+        for n in names {
+            if let v = m[n] { return v }
+            for (k, v) in m where k.lowercased() == n.lowercased() { return v }
+        }
+        return nil
+    }
+
+    /// (name, model) from deviceinfo JSON; nil when it isn't Vizio.
+    public static func vizioInfo(_ text: String) -> (String, String)? {
+        guard let m = json(text) as? [String: Any] else { return nil }
+        if m["ITEMS"] == nil,
+           !m.keys.contains(where: { ["model_name", "ModelName", "NAME", "name"].contains($0) }),
+           m["STATUS"] == nil, m["URI"] == nil { return nil }
+        var name = vizioItem(m, "name", "friendly_name", "device_name")
+        var model = vizioItem(m, "model_name", "model", "ModelName")
+        if let d = name as? [String: Any] { name = d["VALUE"] ?? d["name"] ?? "Vizio TV" }
+        if let d = model as? [String: Any] { model = d["VALUE"] ?? d["name"] ?? "" }
+        let n = (String(describing: name ?? "")).trimmingCharacters(in: .whitespaces)
+        let mod = (String(describing: model ?? "")).trimmingCharacters(in: .whitespaces)
+        let outName = n.isEmpty ? "Vizio TV" : n
+        let outModel = mod.isEmpty ? "Vizio" : "Vizio \(mod)".trimmingCharacters(in: .whitespaces)
+        return (outName, outModel)
+    }
+
+    public static func vizioPairStartParse(_ text: String) -> (challengeType: Any, pairingReqToken: Any)? {
+        guard let m = json(text) as? [String: Any] else { return nil }
+        let chall: Any?
+        let pair: Any?
+        if m["ITEMS"] != nil {
+            chall = vizioItem(m, "challenge_type", "CHALLENGE_TYPE")
+            pair = vizioItem(m, "pairing_req_token", "PAIRING_REQ_TOKEN")
+        } else {
+            chall = m["CHALLENGE_TYPE"] ?? m["challenge_type"]
+            pair = m["PAIRING_REQ_TOKEN"] ?? m["pairing_req_token"]
+        }
+        guard let c = chall, let p = pair else { return nil }
+        return (c, p)
+    }
+
+    public static func vizioPairToken(_ text: String) -> String? {
+        guard let m = json(text) as? [String: Any] else { return nil }
+        let tok: Any?
+        if m["ITEMS"] != nil { tok = vizioItem(m, "auth_token", "AUTH_TOKEN") }
+        else { tok = m["AUTH_TOKEN"] ?? m["auth_token"] }
+        guard let t = tok else { return nil }
+        let s = String(describing: t).trimmingCharacters(in: .whitespacesAndNewlines)
+        return s.isEmpty ? nil : s
+    }
+
+    public static func vizioKey(_ code: Int32) -> (Int, Int)? { vizioKeys[code] }
+
+    public static func vizioToken(_ byIP: [String: String], ip: String) -> String? {
+        (byIP[ip] ?? "").isEmpty ? nil : byIP[ip]
+    }
+
+    // MARK: - Sony Bravia (JSON-RPC + IRCC)
+
+    public static let braviaIRCC = "urn:schemas-sony-com:service:IRCC:1"
+
+    public static let braviaIRCCCodes: [Int32: String] = {
+        var m: [Int32: String] = [
+            19: "AAAAAQAAAAEAAAB0Aw==", 20: "AAAAAQAAAAEAAAB1Aw==", 21: "AAAAAQAAAAEAAAA0Aw==",
+            22: "AAAAAQAAAAEAAAAzAw==", 23: "AAAAAQAAAAEAAABlAw==", 66: "AAAAAQAAAAEAAABlAw==",
+            4: "AAAAAQAAAAEAAAAjAw==", 3: "AAAAAQAAAAEAAABgAw==",
+            24: "AAAAAQAAAAEAAAAwAw==", 25: "AAAAAQAAAAEAAAAxAw==", 164: "AAAAAQAAAAEAAAAUAw==",
+            26: "AAAAAQAAAAEAAAAVAw==", 223: "AAAAAQAAAAEAAAAvAw==", 224: "AAAAAQAAAAEAAAAuAw==",
+            126: "AAAAAQAAAAEAAAAaAw==", 127: "AAAAAQAAAAEAAAAZAw==", 85: "AAAAAQAAAAEAAAAaAw==",
+            86: "AAAAAQAAAAEAAAAYAw==", 89: "AAAAAQAAAAEAAAAbAw==", 90: "AAAAAQAAAAEAAAAcAw==",
+            165: "AAAAAQAAAAEAAAA6Aw==", 166: "AAAAAQAAAAEAAAAQAw==", 167: "AAAAAQAAAAEAAAARAw==",
+            178: "AAAAAQAAAAEAAAAlAw==", 82: "AAAAAgAAAJcAAAA2Aw==", 176: "AAAAAgAAAJcAAAA2Aw==",
+        ]
+        let digits = ["AAAAAQAAAAEAAAAJAw==", "AAAAAQAAAAEAAAAKAw==", "AAAAAQAAAAEAAAALAw==",
+                      "AAAAAQAAAAEAAAAMAw==", "AAAAAQAAAAEAAAANAw==", "AAAAAQAAAAEAAAAOAw==",
+                      "AAAAAQAAAAEAAAAPAw==", "AAAAAQAAAAEAAAAQAw==", "AAAAAQAAAAEAAAARAw==",
+                      "AAAAAQAAAAEAAAAIAw=="]
+        for (i, code) in digits.enumerated() { m[Int32(7 + i)] = code }
+        return m
+    }()
+
+    public static func braviaRPC(_ method: String, params: Any? = nil, version: String = "1.0", id: Int = 1) -> String {
+        var m: [String: Any] = ["method": method, "id": id, "version": version]
+        m["params"] = params ?? []
+        return jsonText(m)
+    }
+
+    public static func braviaHeaders(psk: String?) -> [String: String] {
+        var h = ["Content-Type": "application/json"]
+        if let psk, !psk.isEmpty { h["X-Auth-PSK"] = psk }
+        return h
+    }
+
+    public static func braviaIRCCBody(_ code: String) -> (String, String) {
+        let body = "<?xml version=\"1.0\"?>"
+            + "<s:Envelope xmlns:s=\"http://schemas.xmlsoap.org/soap/envelope/\" "
+            + "s:encodingStyle=\"http://schemas.xmlsoap.org/soap/encoding/\"><s:Body>"
+            + "<u:X_SendIRCC xmlns:u=\"\(braviaIRCC)\"><IRCCCode>\(code)</IRCCCode></u:X_SendIRCC>"
+            + "</s:Body></s:Envelope>"
+        return ("\"\(braviaIRCC)#X_SendIRCC\"", body)
+    }
+
+    public struct BraviaSystemInfo {
+        public var name: String
+        public var model: String
+        public var mac: String = ""
+    }
+
+    /// getSystemInformation / getPowerStatus-shaped JSON; nil when it isn't Bravia.
+    public static func braviaSystemInfo(_ text: String) -> BraviaSystemInfo? {
+        guard let m = json(text) as? [String: Any], m["error"] == nil else { return nil }
+        let res = m["result"]
+        var info: [String: Any]?
+        if let list = res as? [Any], let first = list.first as? [String: Any] {
+            if first["status"] != nil, first["name"] == nil, first["model"] == nil {
+                return BraviaSystemInfo(name: "Sony Bravia", model: "Sony")
+            }
+            info = first
+        } else if let d = res as? [String: Any] { info = d }
+        guard let info else { return nil }
+        let name = str(info, "name")
+        let product = str(info, "product")
+        let model = str(info, "model")
+        let productName = str(info, "productName")
+        let outName = (name.isEmpty ? product : name).trimmingCharacters(in: .whitespaces)
+        let outModel = (model.isEmpty ? productName : model).trimmingCharacters(in: .whitespaces)
+        var out = BraviaSystemInfo(name: outName.isEmpty ? "Sony Bravia" : outName,
+                                   model: outModel.isEmpty ? "Sony Bravia" : "Sony \(outModel)".trimmingCharacters(in: .whitespaces))
+        let macRaw = (str(info, "macAddr") + str(info, "mac")).lowercased()
+        let hex = macRaw.filter(\.isHexDigit)
+        if hex.count == 12, let formatted = mac(macRaw) { out.mac = formatted }
+        return out
+    }
+
+    /// true = active, false = standby, nil = not a power-status answer.
+    public static func braviaPowerStatus(_ text: String) -> Bool? {
+        guard let m = json(text) as? [String: Any],
+              let res = m["result"] as? [Any],
+              let first = res.first as? [String: Any] else { return nil }
+        let st = str(first, "status").lowercased()
+        if st == "active" { return true }
+        if st == "standby" { return false }
+        return nil
+    }
+
+    public static func braviaRemoteMap(_ text: String) -> [String: String] {
+        guard let m = json(text) as? [String: Any], let res = m["result"] else { return [:] }
+        let rows: [Any]
+        if let list = res as? [Any], list.count > 1, let r = list[1] as? [Any] { rows = r }
+        else if let list = res as? [Any], let r = list.first as? [Any] { rows = r }
+        else { return [:] }
+        var out: [String: String] = [:]
+        for o in rows {
+            let row = obj(o)
+            let name = str(row, "name"), value = str(row, "value")
+            if !name.isEmpty, !value.isEmpty { out[name] = value }
+        }
+        return out
+    }
+
+    public static func braviaPSK(_ byIP: [String: String], ip: String) -> String? {
+        if let one = byIP["*"], !one.isEmpty { return one }
+        return (byIP[ip] ?? "").isEmpty ? nil : byIP[ip]
+    }
+
+    public static func braviaKey(_ code: Int32) -> String? { braviaIRCCCodes[code] }
+
+    // MARK: - Hisense VIDAA (MQTT over TLS; no vendor certs in the repo)
+
+    public static let vidaaPort = 36669
+
+    public static let vidaaKeys: [Int32: String] = {
+        var m: [Int32: String] = [
+            19: "KEY_UP", 20: "KEY_DOWN", 21: "KEY_LEFT", 22: "KEY_RIGHT", 23: "KEY_OK", 66: "KEY_OK",
+            4: "KEY_RETURNS", 3: "KEY_HOME", 82: "KEY_MENU", 176: "KEY_MENU",
+            24: "KEY_VOLUMEUP", 25: "KEY_VOLUMEDOWN", 164: "KEY_MUTE",
+            26: "KEY_POWER", 223: "KEY_POWER", 224: "KEY_POWER",
+            126: "KEY_PLAY", 127: "KEY_PAUSE", 85: "KEY_PLAY", 86: "KEY_STOP",
+            89: "KEY_BACKWARD", 90: "KEY_FORWARD", 166: "KEY_CHANNELUP", 167: "KEY_CHANNELDOWN",
+            178: "KEY_INPUT", 165: "KEY_INFO",
+        ]
+        for i in 0..<10 { m[Int32(7 + i)] = "KEY_\(i)" }
+        return m
+    }()
+
+    public static func vidaaClientID(mac: String = "") -> String {
+        let hex = mac.filter(\.isHexDigit)
+        let id = hex.count >= 12 ? String(hex.prefix(12)) : UUID().uuidString.filter(\.isHexDigit).prefix(12)
+        return "\(id.uppercased())$his$fling_vidaa"
+    }
+
+    public static func vidaaTVTopic(clientID: String, service: String, action: String) -> String {
+        "/remoteapp/tv/\(service)/\(clientID)/actions/\(action)"
+    }
+
+    public static func vidaaMobileTopic(clientID: String, service: String, data: String) -> String {
+        "/remoteapp/mobile/\(clientID)/\(service)/data/\(data)"
+    }
+
+    public static func vidaaConnectBody() -> String {
+        jsonText(["app_version": 2, "connect_result": 0, "device_type": "Mobile App"])
+    }
+
+    public static func vidaaAuthBody(pin: String) -> String {
+        jsonText(["authNum": pin.trimmingCharacters(in: .whitespacesAndNewlines)])
+    }
+
+    public static func vidaaKeyBody(_ key: String) -> String { jsonText(["keyCode": key]) }
+
+    public static func vidaaVolumeBody(_ level: Int) -> String {
+        jsonText(["volume_value": max(0, min(100, level))])
+    }
+
+    /// Paths to a user client certificate and private key; nil when either is missing.
+    public static func vidaaCertPaths(cert: String?, key: String?) -> (String, String)? {
+        guard let cert, let key, !cert.isEmpty, !key.isEmpty,
+              FileManager.default.isReadableFile(atPath: cert),
+              FileManager.default.isReadableFile(atPath: key) else { return nil }
+        return (cert, key)
+    }
+
+    public static func vidaaTokenParse(_ text: String) -> (access: String, refresh: String)? {
+        guard let m = json(text) as? [String: Any] else { return nil }
+        let access = str(m, "accesstoken")
+        let access2 = str(m, "access_token")
+        let tok = access.isEmpty ? access2 : access
+        guard !tok.isEmpty else { return nil }
+        let refresh = str(m, "refreshtoken")
+        let refresh2 = str(m, "refresh_token")
+        return (tok, refresh.isEmpty ? refresh2 : refresh)
+    }
+
+    public static func vidaaKey(_ code: Int32) -> String? { vidaaKeys[code] }
+
+    /// Topic + payload for a key press when an MQTT session exists; nil without certs / key name.
+    public static func vidaaKeyPublish(clientID: String, key: String) -> (topic: String, body: String)? {
+        guard !key.isEmpty else { return nil }
+        return (vidaaTVTopic(clientID: clientID, service: "remote_service", action: "sendkey"), vidaaKeyBody(key))
+    }
 }
 
 /// An app on a network TV: its name, the TV's own id, an icon URL the TV serves (LG) or "".
@@ -754,6 +1069,8 @@ public struct NetTV: Codable, Equatable, Hashable, Sendable {
     public var uuid: String = ""
     /// Philips: the JointSpace API version (1, 5, 6).
     public var api: Int = 1
+    /// Vizio / VIDAA: the port identify found; 0 = the kind's default (7345 or 36669).
+    public var port: Int = 0
 
     public init(kind: NetTVKind, ip: String, name: String, model: String) {
         self.kind = kind; self.ip = ip; self.name = name; self.model = model
@@ -771,6 +1088,7 @@ public struct NetTV: Codable, Equatable, Hashable, Sendable {
         if n.mac.isEmpty { n.mac = mac }
         if n.mac2.isEmpty { n.mac2 = mac2 }
         if n.uuid.isEmpty { n.uuid = uuid }
+        if n.port == 0 { n.port = port }
         return n
     }
 }
