@@ -149,36 +149,6 @@
    }
   },
   {
-   "module": "MMM-FlingPortClock",
-   "kind": "miniapp",
-   "offline": true,
-   "title": {
-    "en": "Clock",
-    "ru": "Часы"
-   },
-   "hosts": [],
-   "height": 0,
-   "config": {
-    "en": {
-     "seconds": true
-    }
-   }
-  },
-  {
-   "module": "MMM-FlingPortStopwatch",
-   "kind": "miniapp",
-   "offline": true,
-   "title": {
-    "en": "Stopwatch",
-    "ru": "Секундомер"
-   },
-   "hosts": [],
-   "height": 0,
-   "config": {
-    "en": {}
-   }
-  },
-  {
    "module": "MMM-FlingPortMute",
    "kind": "miniapp",
    "offline": true,

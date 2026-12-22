@@ -865,7 +865,7 @@ def _tap_remote_messages(tap) -> bool:
     them, so its handler is wrapped once (a private name: if a later version lacks it, nothing
     is told about the TV's field and typing goes on by FlingPort's own count)."""
     _REMOTE_TAPS.append(tap)
-    if len(_REMOTE_TAPS) > 1:
+    if getattr(_tap_remote_messages, "installed", False):
         return True
     try:
         from androidtvremote2.remote import RemoteProtocol
@@ -885,6 +885,7 @@ def _tap_remote_messages(tap) -> bool:
         except Exception as e:
             print("remote: field message:", type(e).__name__, e, flush=True)
     RemoteProtocol._handle_message = handle
+    _tap_remote_messages.installed = True
     return True
 
 
@@ -909,7 +910,9 @@ class ATV(QObject):
         self._attempt = None          # the connect step being waited for (_give_up cancels it)
         self._vol_task = None
         self.loop = asyncio.new_event_loop()
-        threading.Thread(target=self.loop.run_forever, daemon=True).start()
+        self._closed = False
+        self._thread = threading.Thread(target=self._run_loop, daemon=True, name="fling-atv")
+        self._thread.start()
         self.remote = None
         self.host = None
         self.connected = False
@@ -949,7 +952,8 @@ class ATV(QObject):
                 if str(rec.msg).startswith("Received an error from the device") \
                         and "app_link" in str(rec.args[0] if rec.args else ""):
                     atv.error.emit("Приложение не открылось. Подключите ADB: «Подключение…» → шаг 3.")
-        logging.getLogger("androidtvremote2").addHandler(Refusals(logging.ERROR))
+        self._refusals = Refusals(logging.ERROR)
+        logging.getLogger("androidtvremote2").addHandler(self._refusals)
 
     def _left(self, host) -> bool:
         """Another TV was chosen since: `host` gets nothing more and says nothing more."""
@@ -1282,7 +1286,29 @@ class ATV(QObject):
         if self.paired(host):
             self._go(self._connect(host), host, quiet=True)
 
+    def _run_loop(self):
+        try:
+            self.loop.run_forever()
+        finally:
+            pending = asyncio.all_tasks(self.loop)
+            for task in pending:
+                task.cancel()
+            if pending:
+                self.loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
+            self.loop.close()
+
     def close(self, timeout: float = 2.0):
+        if self._closed:
+            return
+        self._closed = True
+        logging.getLogger("androidtvremote2").removeHandler(self._refusals)
+        if self._field_msg in _REMOTE_TAPS:
+            _REMOTE_TAPS.remove(self._field_msg)
+        self.disconnect_session(timeout)
+        self.loop.call_soon_threadsafe(self.loop.stop)
+        self._thread.join(0.05)
+
+    def disconnect_session(self, timeout: float = 2.0):
         """Close the remote session politely (quit, update), so the TV doesn't keep a
         half-open one that trips the next FlingPort's first connect. Blocks up to `timeout`."""
         async def run():

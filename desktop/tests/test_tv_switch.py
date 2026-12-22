@@ -7,6 +7,7 @@ import asyncio
 import os
 import sys
 import tempfile
+import threading
 import time
 import types
 import unittest
@@ -30,6 +31,15 @@ APP = QApplication.instance() or QApplication([])
 TV_A = {"ip": "192.0.2.10", "name": "Living room", "model": "Demo A"}
 TV_B = {"ip": "192.0.2.20", "name": "Bedroom", "model": "Demo B"}
 
+
+class RemoteThreads(unittest.TestCase):
+    def test_close_releases_threads(self):
+        before = set(threading.enumerate())
+        for _ in range(5):
+            remote = A.ATV()
+            remote.close()
+            self.assertTrue(remote.loop.is_closed())
+        self.assertEqual(set(threading.enumerate()), before)
 
 class InvalidAuth(Exception):
     """By name, as fling_app tells androidtvremote2's apart."""

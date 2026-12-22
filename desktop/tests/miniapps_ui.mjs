@@ -41,14 +41,6 @@ function tvfp(st,sent){let onst; return {on(ev,f){if(ev==="state")onst=f},state:
 { const st={tv:{name:"A",online:true},playing:false,volume:null};
   const {mod}=run("Now",["now-model.js","MMM-FlingPortNow.js"],{},s=>({on(){},state:async()=>st})); await wait();
   ok(mod.dom.play.textContent!=="Пауза"&&!/пауз/i.test(mod.dom.play.textContent),"now: nothing on is not 'paused' ("+mod.dom.play.textContent+")"); }
-{ const {mod}=run("Clock",["clock-model.js","MMM-FlingPortClock.js"],{seconds:true});
-  ok(/^\d{2}:\d{2}$/.test(mod.dom.time.textContent),"clock: shows hh:mm ("+mod.dom.time.textContent+")");
-  ok(/^\d{2}$/.test(mod.dom.sec.textContent),"clock: shows seconds"); }
-{ const {mod}=run("Stopwatch",["stopwatch-model.js","MMM-FlingPortStopwatch.js"],{});
-  const d=mod.dom; ok(d.time.textContent==="00:00"&&d.start.textContent==="Старт","stopwatch: idle");
-  d.start.click(); ok(mod.t.phase==="run"&&d.start.textContent==="Пауза","stopwatch: start");
-  d.start.click(); ok(mod.t.phase==="paused","stopwatch: pause");
-  d.reset.click(); ok(mod.t.phase==="idle"&&d.time.textContent==="00:00","stopwatch: reset"); }
 async function keyCard(name, files, btn, want){
   let sent=[]; const st={tv:{name:null,online:true},playing:false,volume:12};
   let api; const {mod}=run(name, files, {}, s=>{api=tvfp(st,sent); return api});

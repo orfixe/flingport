@@ -417,7 +417,7 @@ class Updater(QObject):
         if pause:
             pause()
         try:
-            self.state.atv.close()
+            self.state.atv.disconnect_session()
         except Exception as e:
             print("update: remote close:", e, flush=True)
         print(f"update: stopped {P.kill_helpers()} helper(s)", flush=True)
