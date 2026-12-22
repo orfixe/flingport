@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-"""docs/screenshots/hero.gif, extension.gif and controls.gif from real shots of every Flingport.
+"""docs/screenshots/hero.gif, extension.gif and controls.gif from real shots of every FlingPort.
 
     python docs/screenshots/make_hero_gif.py           # shoot everything, then build them
     python docs/screenshots/make_hero_gif.py --reuse   # build from the shots of the last run
@@ -63,7 +63,7 @@ STAGE = QColor("#1f2147")
 RADIUS = 16
 STEP_MS, STEPS = 40, 7
 SEED = 7
-WIDGETS = ["MMM-FlingportKeys", "MMM-FlingportFavorites"]   # windows.gif: the widgets in the second window
+WIDGETS = ["MMM-FlingPortKeys", "MMM-FlingPortFavorites"]   # windows.gif: the widgets in the second window
 
 # the phone's nearest look for each desktop preset: (theme, amoled, accent)
 PHONE = {"dark": ("dark", False, "blue"), "midnight": ("dark", False, "blue"), "oled": ("dark", True, "blue"),
@@ -545,7 +545,7 @@ def controls():
 
 # (caption, the panel's shot, popup shown, ring round "Install")
 EXT_STEPS = [("FlingPort can't see the browser's tabs yet", "pc-noext", False, True),
-             ("Install: Flingport adds its extension to Chrome or Edge", "pc-noext", True, True),
+             ("Install: FlingPort adds its extension to Chrome or Edge", "pc-noext", True, True),
              ("Any tab to the TV in one click: from the panel or the browser", "pc-ext", True, False),
              ("Win+Shift+C from any app; change it in Settings → Casting", "pc-ext", True, False)]
 
