@@ -21,6 +21,8 @@ enum RemoteRU {
         "Settings": "Настройки",
         "Previous track": "Предыдущий трек", "Next track": "Следующий трек",
         "Rewind": "Перемотка назад", "Fast-forward": "Перемотка вперёд",
+        // the Touch Bar's items in "Customize Touch Bar…" and for VoiceOver (PanelTouchBar.swift)
+        "TV name": "Название ТВ", "Position": "Место в записи",
         "Play / Pause": "Пауза / Играть", "Stop": "Стоп",
         "Subtitles": "Субтитры", "Audio track": "Звуковая дорожка",
         "Red button": "Красная кнопка", "Green button": "Зелёная кнопка",

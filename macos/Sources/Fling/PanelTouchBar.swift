@@ -7,30 +7,32 @@ import FlingKit
 
 /// Port: the Touch Bar of MacBooks that have one, while the panel is open (public NSTouchBar:
 /// macOS shows an app's bar only while the app is active and its window has the keys — the
-/// panel takes them when it opens). On a Mac without a Touch Bar none of this shows anywhere.
+/// panel takes them when it opens). What is on it: FlingKit/TouchBarLayout.swift.
 ///
-///  remote:   [Back] [Home] [⏯] | [−] volume [+] | [Mute]            [Power]
-///  casting:  [−30 s] [⏯] [+30 s] | time | [volume ▸]
-///  unpaired: [Pair]  (no TV chosen: [Find devices], which looks for them again)
-/// The volume is a slider when the TV says its level, else − / + keys. Power sits apart, at the
-/// right end, so that it isn't touched by chance.
+/// A Mac without a Touch Bar: macOS has no public way to ask whether there is one, so nothing in
+/// FlingPort's windows, menus or help mentions it; the bar is simply never drawn there.
+///
+/// As Apple asks of a Touch Bar: the system's buttons and spacing, a symbol where it reads at a
+/// glance, the accent colour on the one main button only (Pair / Find devices), power apart at
+/// the right end. A TV that doesn't answer: its keys are there, switched off. The bar can be
+/// changed in the system's "Customize Touch Bar…" (customizationIdentifier per mode).
 @MainActor
 final class PanelTouchBar: NSObject, NSTouchBarDelegate {
-    enum Mode: Equatable { case remote, casting, unpaired, noTV }
+    typealias Mode = TouchBarLayout.Mode
+    typealias Item = TouchBarLayout.Item
 
     private let state: AppState
     private let install: (NSTouchBar) -> Void
     private var mode: Mode?
     private var volumeSlider: Bool?
+    private var shown: [Item] = []
+    private var tvName: String?
     private var watch: AnyCancellable?
     private weak var volume: NSSliderTouchBarItem?
     private weak var time: NSSliderTouchBarItem?
-
-    static func mode(panel: PanelState, paired: Bool, hasTV: Bool) -> Mode {
-        if panel == .casting { return .casting }
-        if !hasTV { return .noTV }
-        return paired ? .remote : .unpaired
-    }
+    private weak var name: NSTextField?
+    /// The TV's keys on the bar now: off while the TV doesn't answer.
+    private var keys = NSHashTable<NSControl>.weakObjects()
 
     init(state: AppState, install: @escaping (NSTouchBar) -> Void) {
         self.state = state
@@ -41,144 +43,183 @@ final class PanelTouchBar: NSObject, NSTouchBarDelegate {
         refresh()
     }
 
-    /// A new bar when what it shows changes; else only the sliders move.
+    /// The chosen TV answers (unknown counts as yes: the first check hasn't come back yet).
+    private var answers: Bool { state.selectedDevice.map { state.tvOnline[$0.ip] != false } ?? true }
+
+    /// A new bar when what it shows changes; else only the sliders, the name and on / off move.
     func refresh() {
-        let m = Self.mode(panel: state.panel, paired: state.tvPaired, hasTV: state.selectedDevice != nil)
+        let m = TouchBarLayout.mode(casting: state.panel == .casting, paired: state.tvPaired, hasTV: state.selectedDevice != nil)
         let v = state.mainVolume
         let slider = v != .keys                            // port: the main volume, as the panel's
-        if m != mode || slider != volumeSlider {
+        let items = TouchBarLayout.items(m, volumeSlider: slider, hasKey: { self.state.hasKey($0) })
+        if m != mode || slider != volumeSlider || items != shown {
             mode = m
             volumeSlider = slider
+            shown = items
             install(make())
-            return
         }
         if let item = volume, !item.slider.isHighlighted { show(v, in: item) }
         if let t = time, let d = state.status.duration, d > 0, !t.slider.isHighlighted {
             t.slider.maxValue = d
             t.slider.doubleValue = state.status.elapsed ?? 0
         }
+        let title = state.selectedDevice?.name ?? ""
+        if title != tvName { tvName = title; name?.stringValue = title; name?.setAccessibilityLabel(title) }
+        let on = answers
+        for c in keys.allObjects where c.isEnabled != on { c.isEnabled = on }
     }
 
     /// "…" and nothing to drag until the level is known.
     private func show(_ v: MainVolume, in item: NSSliderTouchBarItem) {
-        item.slider.isEnabled = v.percent != nil
-        item.label = v == .waiting ? "…" : tr("Volume")
+        item.slider.isEnabled = v.percent != nil && answers
+        item.label = v == .waiting ? "…" : nil
         item.slider.doubleValue = Double(v.percent ?? 0)
+        item.slider.setAccessibilityValue(v.percent.map { "\($0) %" } ?? "")
     }
 
     // MARK: the bar
 
-    private enum ID {
-        static let back = NSTouchBarItem.Identifier("fling.back"), home = NSTouchBarItem.Identifier("fling.home")
-        static let play = NSTouchBarItem.Identifier("fling.play"), mute = NSTouchBarItem.Identifier("fling.mute")
-        static let volDown = NSTouchBarItem.Identifier("fling.voldown"), volUp = NSTouchBarItem.Identifier("fling.volup")
-        static let volume = NSTouchBarItem.Identifier("fling.volume"), power = NSTouchBarItem.Identifier("fling.power")
-        static let rewind = NSTouchBarItem.Identifier("fling.rewind"), forward = NSTouchBarItem.Identifier("fling.forward")
-        static let time = NSTouchBarItem.Identifier("fling.time"), castVolume = NSTouchBarItem.Identifier("fling.castvolume")
-        static let pair = NSTouchBarItem.Identifier("fling.pair")
-    }
-
-    /// The items for the current mode (Mode as the panel shows it).
-    var identifiers: [NSTouchBarItem.Identifier] {
-        let vol: [NSTouchBarItem.Identifier] = volumeSlider == true ? [ID.volume] : [ID.volDown, ID.volUp]
-        switch mode ?? .noTV {
-        case .remote:
-            return [ID.back, ID.home, ID.play, .fixedSpaceSmall] + vol + [ID.mute, .flexibleSpace, ID.power]
-        case .casting: return [ID.rewind, ID.play, ID.forward, .fixedSpaceSmall, ID.time] + (volumeSlider == true ? [ID.castVolume] : vol)
-        case .unpaired, .noTV: return [ID.pair]
+    static func identifier(_ item: Item) -> NSTouchBarItem.Identifier {
+        switch item {
+        case .smallSpace: return .fixedSpaceSmall
+        case .flexibleSpace: return .flexibleSpace
+        default: return NSTouchBarItem.Identifier("fling." + item.rawValue.lowercased())
         }
     }
 
+    private static func item(_ id: NSTouchBarItem.Identifier) -> Item? {
+        Item.allCases.first { !$0.isSpace && identifier($0) == id }
+    }
+
+    /// The items for the current mode, from the left.
+    var identifiers: [NSTouchBarItem.Identifier] { shown.map(Self.identifier) }
+
     func make() -> NSTouchBar {
+        keys.removeAllObjects()
+        let m = mode ?? .noTV
         let bar = NSTouchBar()
         bar.delegate = self
+        // one arrangement kept by the system per mode: the remote's is not the one for casting
+        bar.customizationIdentifier = "app.orfixe.flingport.touchbar." + m.rawValue
         bar.defaultItemIdentifiers = identifiers
+        bar.customizationAllowedItemIdentifiers =
+            TouchBarLayout.allowed(m, volumeSlider: volumeSlider == true, hasKey: { self.state.hasKey($0) }).map(Self.identifier)
+        if m == .unpaired || m == .noTV { bar.principalItemIdentifier = Self.identifier(.pair) }
         return bar
     }
 
     func touchBar(_ touchBar: NSTouchBar, makeItemForIdentifier id: NSTouchBarItem.Identifier) -> NSTouchBarItem? {
+        guard let item = Self.item(id) else { return nil }
         let s = state
-        switch id {
-        case ID.back: return button(id, "chevron.backward", tr("Back")) { await s.pressTVKey(ATVKeyCode.back) }
-        case ID.home: return button(id, "house", tr("Home")) { await s.pressTVKey(ATVKeyCode.home) }
-        case ID.play:
-            return button(id, "playpause", nil, help: tr("Play / Pause")) {
+        let label = tr(item.label)
+        switch item {
+        case .tv:
+            let field = NSTextField(labelWithString: s.selectedDevice?.name ?? "")
+            field.font = .systemFont(ofSize: 0)                   // the Touch Bar's own size
+            field.textColor = .secondaryLabelColor
+            field.lineBreakMode = .byTruncatingTail
+            field.widthAnchor.constraint(lessThanOrEqualToConstant: 150).isActive = true
+            field.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            field.setAccessibilityLabel(field.stringValue)
+            name = field
+            tvName = field.stringValue
+            let out = NSCustomTouchBarItem(identifier: id)
+            out.view = field
+            out.customizationLabel = label
+            return out
+        case .back: return key(id, "chevron.backward", label) { await s.pressTVKey(ATVKeyCode.back) }
+        case .home: return key(id, "house", label) { await s.pressTVKey(ATVKeyCode.home) }
+        case .play:
+            return key(id, "playpause", label) {
                 if s.panel == .casting { await s.togglePlayPause() } else { await s.pressTVKey(ATVKeyCode.mediaPlayPause) }
             }
-        case ID.mute: return button(id, "speaker.slash", nil, help: tr("Mute")) { await s.pressTVKey(ATVKeyCode.volumeMute) }
-        case ID.volDown: return button(id, "speaker.minus", nil, help: tr("Volume down")) { await s.pressTVKey(ATVKeyCode.volumeDown) }
-        case ID.volUp: return button(id, "speaker.plus", nil, help: tr("Volume up")) { await s.pressTVKey(ATVKeyCode.volumeUp) }
-        case ID.power:
-            let item = button(id, "power", nil, help: tr("Power")) { await s.pressTVKey(ATVKeyCode.power) }
-            (item.view as? NSButton)?.bezelColor = NSColor.systemRed.withAlphaComponent(0.55)
-            return item
-        case ID.volume:
-            let item = slider(id, tr("Volume"), max: 100) { v in Task { await s.setMainVolume(Int(v)) } }
-            show(s.mainVolume, in: item)
-            volume = item
-            return item
-        case ID.rewind:
-            return button(id, "gobackward.30", nil, help: tr("Back \(AppState.seekStep)s")) {
-                await s.seek(by: -AppState.seekStep)
-            }
-        case ID.forward:
-            return button(id, "goforward.30", nil, help: tr("Forward \(AppState.seekStep)s")) {
-                await s.seek(by: AppState.seekStep)
-            }
-        case ID.time:
-            let item = slider(id, nil, max: max(1, s.status.duration ?? 1)) { v in
+        case .mute: return key(id, "speaker.slash", label) { await s.pressTVKey(ATVKeyCode.volumeMute) }
+        case .volDown: return key(id, "speaker.minus", label) { await s.pressTVKey(ATVKeyCode.volumeDown) }
+        case .volUp: return key(id, "speaker.plus", label) { await s.pressTVKey(ATVKeyCode.volumeUp) }
+        case .power: return key(id, "power", label) { await s.pressTVKey(ATVKeyCode.power) }
+        case .volume:
+            let out = slider(id, label, max: 100) { v in Task { await s.setMainVolume(Int(v)) } }
+            out.minimumValueAccessory = NSSliderAccessory(image: NSImage(systemSymbolName: "speaker", accessibilityDescription: nil) ?? NSImage())
+            out.maximumValueAccessory = NSSliderAccessory(image: NSImage(systemSymbolName: "speaker.wave.3", accessibilityDescription: nil) ?? NSImage())
+            show(s.mainVolume, in: out)
+            volume = out
+            return out
+        case .rewind:
+            return key(id, "gobackward.30", tr("Back \(AppState.seekStep)s"), custom: label) { await s.seek(by: -AppState.seekStep) }
+        case .forward:
+            return key(id, "goforward.30", tr("Forward \(AppState.seekStep)s"), custom: label) { await s.seek(by: AppState.seekStep) }
+        case .time:
+            let out = slider(id, label, max: max(1, s.status.duration ?? 1)) { v in
                 let now = s.status.elapsed ?? 0
                 Task { await s.seek(by: Int((v - now).rounded())) }
             }
-            item.slider.doubleValue = s.status.elapsed ?? 0
-            item.slider.widthAnchor.constraint(greaterThanOrEqualToConstant: 260).isActive = true
-            time = item
-            return item
-        case ID.castVolume:
+            out.slider.doubleValue = s.status.elapsed ?? 0
+            out.slider.widthAnchor.constraint(greaterThanOrEqualToConstant: 240).isActive = true
+            time = out
+            return out
+        case .castVolume:
             let pop = NSPopoverTouchBarItem(identifier: id)
-            pop.collapsedRepresentationImage = NSImage(systemSymbolName: "speaker.wave.2", accessibilityDescription: tr("Volume"))
-            pop.customizationLabel = tr("Volume")
+            pop.collapsedRepresentationImage = NSImage(systemSymbolName: "speaker.wave.2", accessibilityDescription: label)
+            pop.customizationLabel = label
+            pop.showsCloseButton = true
             let inner = NSTouchBar()
-            let item = slider(ID.volume, tr("Volume"), max: 100) { v in Task { await s.setMainVolume(Int(v)) } }
-            show(s.mainVolume, in: item)
-            volume = item
-            inner.defaultItemIdentifiers = [ID.volume]
-            inner.templateItems = [item]
+            let vol = Self.identifier(.volume)
+            let out = slider(vol, label, max: 100) { v in Task { await s.setMainVolume(Int(v)) } }
+            show(s.mainVolume, in: out)
+            volume = out
+            inner.defaultItemIdentifiers = [vol]
+            inner.templateItems = [out]
             pop.popoverTouchBar = inner
             return pop
-        case ID.pair:
-            if s.selectedDevice == nil {
-                return button(id, "magnifyingglass", tr("Find devices")) { s.startFinding(); await s.refresh() }
-            }
-            return button(id, "dot.radiowaves.left.and.right", tr("Pair")) { await s.startTVPairing() }
-        default: return nil
+        case .pair:
+            // the one main button of its bar: the only one in the accent colour
+            let out = s.selectedDevice == nil
+                ? button(id, "magnifyingglass", tr("Find devices"), title: true, custom: label) { s.startFinding(); await s.refresh() }
+                : button(id, "dot.radiowaves.left.and.right", label, title: true, custom: label) { await s.startTVPairing() }
+            (out.view as? NSButton)?.bezelColor = .controlAccentColor
+            return out
+        case .smallSpace, .flexibleSpace: return nil
         }
     }
 
-    private func button(_ id: NSTouchBarItem.Identifier, _ symbol: String, _ title: String?, help: String? = nil,
+    /// A key of the TV's remote: a symbol alone, off while the TV doesn't answer.
+    private func key(_ id: NSTouchBarItem.Identifier, _ symbol: String, _ says: String, custom: String? = nil,
+                     _ run: @escaping @MainActor () async -> Void) -> NSCustomTouchBarItem {
+        let out = button(id, symbol, says, title: false, custom: custom ?? says, run)
+        if let b = out.view as? NSButton {
+            b.isEnabled = answers
+            keys.add(b)
+        }
+        return out
+    }
+
+    /// `says`: what VoiceOver reads; shown beside the symbol when `title`.
+    private func button(_ id: NSTouchBarItem.Identifier, _ symbol: String, _ says: String, title: Bool, custom: String,
                         _ run: @escaping @MainActor () async -> Void) -> NSCustomTouchBarItem {
         let item = NSCustomTouchBarItem(identifier: id)
-        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: help ?? title)
+        let image = NSImage(systemSymbolName: symbol, accessibilityDescription: says)
         let b: NSButton
-        if let title, let image { b = NSButton(title: title, image: image, target: nil, action: nil); b.imagePosition = .imageLeading }
+        if title, let image { b = NSButton(title: says, image: image, target: nil, action: nil); b.imagePosition = .imageLeading }
         else if let image { b = NSButton(image: image, target: nil, action: nil) }
-        else { b = NSButton(title: title ?? "", target: nil, action: nil) }
+        else { b = NSButton(title: says, target: nil, action: nil) }
         let action = ClosureAction { Task { @MainActor in await run() } }
         b.target = action
         b.action = #selector(ClosureAction.fire)
+        b.setAccessibilityLabel(says)
+        b.toolTip = says
         objc_setAssociatedObject(b, &ClosureAction.key, action, .OBJC_ASSOCIATION_RETAIN)
         item.view = b
-        item.customizationLabel = help ?? title ?? ""
+        item.customizationLabel = custom
         return item
     }
 
-    private func slider(_ id: NSTouchBarItem.Identifier, _ label: String?, max: Double,
+    private func slider(_ id: NSTouchBarItem.Identifier, _ says: String, max: Double,
                         _ changed: @escaping @MainActor (Double) -> Void) -> NSSliderTouchBarItem {
         let item = NSSliderTouchBarItem(identifier: id)
-        if let label { item.label = label }
         item.slider.minValue = 0
         item.slider.maxValue = max
-        item.customizationLabel = label ?? ""
+        item.slider.setAccessibilityLabel(says)
+        item.customizationLabel = says
         let action = ClosureAction { [weak item] in
             guard let v = item?.slider.doubleValue else { return }
             MainActor.assumeIsolated { changed(v) }
