@@ -999,7 +999,6 @@ enum ExtraL10n {
         "Type: ": "Надрукувати: ",
         "Volume: ": "Гучність: ",
         "partial": "частково",
-        "now: ": "зараз: "
     ]
 
     private static let pl: [String: String] = [
@@ -1953,7 +1952,6 @@ enum ExtraL10n {
         "Type: ": "Wpisz: ",
         "Volume: ": "Głośność: ",
         "partial": "częściowo",
-        "now: ": "teraz: "
     ]
 
     private static let de: [String: String] = [
@@ -2907,7 +2905,6 @@ enum ExtraL10n {
         "Type: ": "Tippen: ",
         "Volume: ": "Lautstärke: ",
         "partial": "teilweise",
-        "now: ": "jetzt: "
     ]
 
     private static let fr: [String: String] = [
@@ -3861,7 +3858,6 @@ enum ExtraL10n {
         "Type: ": "Saisir : ",
         "Volume: ": "Volume : ",
         "partial": "partiel",
-        "now: ": "actuellement : "
     ]
 
     private static let es: [String: String] = [
@@ -4815,7 +4811,6 @@ enum ExtraL10n {
         "Type: ": "Escribir: ",
         "Volume: ": "Volumen: ",
         "partial": "parcial",
-        "now: ": "ahora: "
     ]
 
     private static let pt: [String: String] = [
@@ -5769,7 +5764,6 @@ enum ExtraL10n {
         "Type: ": "Digitar: ",
         "Volume: ": "Volume: ",
         "partial": "parcial",
-        "now: ": "agora: "
     ]
 
     private static let it: [String: String] = [
@@ -6723,7 +6717,6 @@ enum ExtraL10n {
         "Type: ": "Digita: ",
         "Volume: ": "Volume: ",
         "partial": "parziale",
-        "now: ": "ora: "
     ]
 
     private static let nl: [String: String] = [
@@ -7677,7 +7670,6 @@ enum ExtraL10n {
         "Type: ": "Typen: ",
         "Volume: ": "Volume: ",
         "partial": "gedeeltelijk",
-        "now: ": "nu: "
     ]
 
     private static let cs: [String: String] = [
@@ -8631,7 +8623,6 @@ enum ExtraL10n {
         "Type: ": "Napsat: ",
         "Volume: ": "Hlasitost: ",
         "partial": "částečně",
-        "now: ": "nyní: "
     ]
 
     private static let tr: [String: String] = [
@@ -9585,7 +9576,6 @@ enum ExtraL10n {
         "Type: ": "Yaz: ",
         "Volume: ": "Ses düzeyi: ",
         "partial": "kısmi",
-        "now: ": "şu an: "
     ]
 
     private static let sv: [String: String] = [
@@ -10539,7 +10529,6 @@ enum ExtraL10n {
         "Type: ": "Skriv: ",
         "Volume: ": "Volym: ",
         "partial": "delvis",
-        "now: ": "nu: "
     ]
 
     private static let ro: [String: String] = [
@@ -11493,7 +11482,6 @@ enum ExtraL10n {
         "Type: ": "Tastează: ",
         "Volume: ": "Volum: ",
         "partial": "parțial",
-        "now: ": "acum: "
     ]
 
     private static let hu: [String: String] = [
@@ -12447,7 +12435,6 @@ enum ExtraL10n {
         "Type: ": "Gépelés: ",
         "Volume: ": "Hangerő: ",
         "partial": "részleges",
-        "now: ": "most: "
     ]
 
     private static let el: [String: String] = [
@@ -13401,7 +13388,6 @@ enum ExtraL10n {
         "Type: ": "Πληκτρολόγηση: ",
         "Volume: ": "Ένταση: ",
         "partial": "μερική",
-        "now: ": "τώρα: "
     ]
 
     private static let ar: [String: String] = [
@@ -14355,7 +14341,6 @@ enum ExtraL10n {
         "Type: ": "كتابة: ",
         "Volume: ": "مستوى الصوت: ",
         "partial": "جزئي",
-        "now: ": "الآن: "
     ]
 
     private static let hi: [String: String] = [
@@ -15309,7 +15294,6 @@ enum ExtraL10n {
         "Type: ": "टाइप करें: ",
         "Volume: ": "वॉल्यूम: ",
         "partial": "आंशिक",
-        "now: ": "अभी: "
     ]
 
     private static let zh: [String: String] = [
@@ -16263,7 +16247,6 @@ enum ExtraL10n {
         "Type: ": "输入：",
         "Volume: ": "音量：",
         "partial": "部分",
-        "now: ": "当前："
     ]
 
     private static let ja: [String: String] = [
@@ -17217,7 +17200,6 @@ enum ExtraL10n {
         "Type: ": "入力: ",
         "Volume: ": "音量: ",
         "partial": "一部",
-        "now: ": "現在："
     ]
 
     private static let ko: [String: String] = [
@@ -18171,7 +18153,6 @@ enum ExtraL10n {
         "Type: ": "입력: ",
         "Volume: ": "볼륨: ",
         "partial": "일부",
-        "now: ": "현재: "
     ]
 
     private static let vi: [String: String] = [
@@ -19125,7 +19106,6 @@ enum ExtraL10n {
         "Type: ": "Gõ: ",
         "Volume: ": "Âm lượng: ",
         "partial": "một phần",
-        "now: ": "hiện tại: "
     ]
 
     private static let id: [String: String] = [
@@ -20079,7 +20059,6 @@ enum ExtraL10n {
         "Type: ": "Ketik: ",
         "Volume: ": "Volume: ",
         "partial": "sebagian",
-        "now: ": "saat ini: "
     ]
 
     private static let th: [String: String] = [
@@ -21033,7 +21012,6 @@ enum ExtraL10n {
         "Type: ": "พิมพ์: ",
         "Volume: ": "ระดับเสียง: ",
         "partial": "บางส่วน",
-        "now: ": "ตอนนี้: "
     ]
 
 
@@ -22000,7 +21978,6 @@ enum ExtraL10n {
         "This FlingPort was installed without its mini app files. Install it again from the app's zip file.": "Бұл FlingPort шағын қолданба файлдарынсыз орнатылған. Оны қолданбаның zip-файлынан қайта орнатыңыз.",
         "This macOS can't keep mini apps apart from the home network, so they stay off.": "Бұл macOS шағын қолданбаларды үй желісінен бөле алмайды, сондықтан олар өшірулі.",
         "partial": "ішінара",
-        "now: ": "қазір: "
     ]
 
     private static let be: [String: String] = [
@@ -22966,7 +22943,6 @@ enum ExtraL10n {
         "This FlingPort was installed without its mini app files. Install it again from the app's zip file.": "Гэты FlingPort усталяваны без файлаў міні-праграм. Усталюйце яго нанова з zip-файла праграмы.",
         "This macOS can't keep mini apps apart from the home network, so they stay off.": "Гэта macOS не можа аддзяліць міні-праграмы ад хатняй сеткі, таму яны выключаны.",
         "partial": "часткова",
-        "now: ": "зараз: "
     ]
 
     private static let uz: [String: String] = [
@@ -23932,7 +23908,6 @@ enum ExtraL10n {
         "This FlingPort was installed without its mini app files. Install it again from the app's zip file.": "Bu FlingPort mini ilova fayllarisiz oʻrnatilgan. Uni ilovaning zip faylidan qayta oʻrnating.",
         "This macOS can't keep mini apps apart from the home network, so they stay off.": "Bu macOS mini ilovalarni uy tarmogʻidan ajrata olmaydi, shuning uchun ular oʻchiq.",
         "partial": "qisman",
-        "now: ": "hozir: "
     ]
 
     private static let az: [String: String] = [
@@ -24898,7 +24873,6 @@ enum ExtraL10n {
         "This FlingPort was installed without its mini app files. Install it again from the app's zip file.": "Bu FlingPort mini tətbiq faylları olmadan quraşdırılıb. Onu tətbiqin zip faylından yenidən quraşdırın.",
         "This macOS can't keep mini apps apart from the home network, so they stay off.": "Bu macOS mini tətbiqləri ev şəbəkəsindən ayıra bilmir, ona görə onlar söndürülüb.",
         "partial": "qismən",
-        "now: ": "indi: "
     ]
 
     private static let ka: [String: String] = [
@@ -25864,7 +25838,6 @@ enum ExtraL10n {
         "This FlingPort was installed without its mini app files. Install it again from the app's zip file.": "ეს FlingPort მინი-აპების ფაილების გარეშეა დაყენებული. ხელახლა დააყენეთ აპის zip ფაილიდან.",
         "This macOS can't keep mini apps apart from the home network, so they stay off.": "ეს macOS ვერ გამოყოფს მინი-აპებს სახლის ქსელისგან, ამიტომ ისინი გამორთულია.",
         "partial": "ნაწილობრივ",
-        "now: ": "ახლა: "
     ]
 
     private static let hy: [String: String] = [
@@ -26830,7 +26803,6 @@ enum ExtraL10n {
         "This FlingPort was installed without its mini app files. Install it again from the app's zip file.": "Այս FlingPort-ը տեղադրվել է առանց մինի հավելվածների ֆայլերի։ Կրկին տեղադրեք այն հավելվածի zip ֆայլից։",
         "This macOS can't keep mini apps apart from the home network, so they stay off.": "Այս macOS-ը չի կարող մեկուսացնել մինի հավելվածները տնային ցանցից, ուստի դրանք անջատված են։",
         "partial": "մասամբ",
-        "now: ": "հիմա՝ "
     ]
 
     private static let ky: [String: String] = [
@@ -27796,6 +27768,5 @@ enum ExtraL10n {
         "This FlingPort was installed without its mini app files. Install it again from the app's zip file.": "Бул FlingPort мини колдонмолордун файлдарысыз орнотулган. Аны колдонмонун zip файлынан кайра орнотуңуз.",
         "This macOS can't keep mini apps apart from the home network, so they stay off.": "Бул macOS мини колдонмолорду үй тармагынан бөлө албайт, ошондуктан алар өчүк.",
         "partial": "жарым-жартылай",
-        "now: ": "азыр: "
     ]
 }

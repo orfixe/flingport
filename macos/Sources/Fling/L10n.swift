@@ -195,14 +195,26 @@ extension Lang {
     /// The phrases are the English ones that are translated anywhere; English is what the
     /// code is written in, so it has them all.
     static let coverage: [String: Double] = {
-        let russian = Set(russianExactTables.flatMap(\.keys)).union(ADBRU.exact.keys).union(ToolsRU.exact.keys)
-        let phrases = all.reduce(into: russian) { $0.formUnion(ExtraL10n.phrases($1)) }
+        let phrases = allPhrases
         var out: [String: Double] = ["en": 1]
         for code in all where code != "en" {
-            out[code] = LangCoverage.share(translated: code == "ru" ? russian : ExtraL10n.phrases(code), of: phrases)
+            out[code] = LangCoverage.share(translated: translated(code), of: phrases)
         }
         return out
     }()
+
+    /// The English phrases the Russian tables have words for.
+    private static var russianPhrases: Set<String> {
+        Set(russianExactTables.flatMap(\.keys)).union(ADBRU.exact.keys).union(ToolsRU.exact.keys)
+    }
+    /// Every phrase that is translated anywhere: what a language is measured against.
+    private static var allPhrases: Set<String> { all.reduce(into: russianPhrases) { $0.formUnion(ExtraL10n.phrases($1)) } }
+    private static func translated(_ code: String) -> Set<String> { code == "ru" ? russianPhrases : ExtraL10n.phrases(code) }
+
+    /// Development (the harness): the phrases this language has no words for yet, sorted.
+    static func missing(_ code: String) -> [String] {
+        code == "en" ? [] : allPhrases.subtracting(translated(code)).sorted()
+    }
 
     /// What macOS draws itself (the buttons of file windows and alerts: Open, Cancel, OK) follows
     /// the app's own `AppleLanguages`, not our "lang": with Russian chosen on an English Mac they

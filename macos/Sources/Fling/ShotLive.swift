@@ -26,6 +26,14 @@ enum ShotLive {
             print(String(format: "coverage %@ %.1f%% %@", code, (Lang.coverage[code] ?? 0) * 100,
                          Lang.isPartial(code) ? "partial" : "whole"))
         }
+        // FLING_SHOT_MISSING=1: the phrases each language has no words for, one file a language
+        if ProcessInfo.processInfo.environment["FLING_SHOT_MISSING"] != nil {
+            for code in Lang.all where code != "en" {
+                let lines = Lang.missing(code)
+                try? lines.joined(separator: "\n").write(toFile: "\(folder)/missing-\(code).txt", atomically: true, encoding: .utf8)
+                print("missing \(code): \(lines.count)")
+            }
+        }
         if wanted("settings") {
             for page in SettingsView.Page.allCases where page != .keys {
                 let w = SettingsWindow.make(page: page)
