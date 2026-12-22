@@ -13,6 +13,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ## [0.13.5] - 2026-12-22
 
 ### Added
+- Windows, Linux, macOS: three mini apps for the panel (Settings → Mini apps → Included): "Now on TV" (what plays, with pause), "Break" (pause the TV for 5, 10 or 15 minutes, or a length set with −5 −1 +1 +5 on the card) and "Volume" (your own levels as keys, edited on the card). They are offered first; Quick keys, Climate, What's on, Favourites and Weather are in the same list.
 - Android, Settings → Appearance → Player card: the card in the notification shade is yours. Its colour (as the cover, one of the accents, the wallpaper's or any hue) and the four buttons around pause: the player's own, any TV key or a TV app, each with a name and an icon.
 - Android, Settings → Appearance → App icon: the original mark in eight looks, one of them in the wallpaper's colours. The original stays the default.
 - Remote access over ZeroTier or NetBird as well as Tailscale, all free at home (Windows, Linux, Android). On the computer: Settings → Remote access → Network. The gateway listens only on the chosen network's address and lets in only its devices. A TV added by its address there shows that network's name and the delay.
@@ -25,6 +26,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Changed
 
+- The name is spelled FlingPort everywhere it is shown. File names, the install folder, settings, keys and the app's identifiers are the same, so 0.13.4 updates in place. Windows: the Start menu and "Send to" shortcuts are renamed by the update.
+- Windows and Linux: cards added before 0.13.5 move to the modules' new names by themselves and keep their settings, place in the panel, fold and stored data; a copy you changed is left as it is.
 - Windows and Linux, the compact view ("Menu" → "Compact view"): a small player. The cover with the title, one row of keys with pause in the middle, the volume, and a line with the TV, LIVE, the menu and the way back to the full view. With no TV chosen or paired it says what to do.
 - Windows, LIVE: the panel's own remote stands beside the picture — the arrows, back, home, pause, volume, each with its name. Clicking the picture presses there, the right button is Back, the wheel scrolls; one line under the picture says so. The mouse and keyboard modes are gone; sound, window size, the cursor on the TV, quality and power are on one page, "Screen and sound". A large window no longer runs off a small or zoomed screen.
 - Windows and Linux: a switch under the arrows, "Control from the keyboard", as on the Mac, instead of a strip with modes at the top of the panel. On, the arrow keys and W A S D move the TV (Enter or E is OK, Backspace or Q is Back). LIVE on Windows has the same switch: off, the keyboard types on the TV; a text field open on the TV gets the letters by itself.
@@ -58,6 +61,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
+- Windows and Linux with a VPN on: the Android TV remote and its pairing (ports 6466/6467), Cast (8009, also when casting from the installed build) and the gateway's own connection to the TV leave by the home network card, as the other links already did. ADB and the Samsung and LG sessions can't choose a card: when the TV answers at home and not to them, the line names the VPN instead of "the TV doesn't answer".
+- Android with a VPN on: the cover of a video from a home server (Plex, Jellyfin, a file from the computer) loads over Wi-Fi like the TV itself.
+- macOS: the latency of a remote link under one millisecond shows as "<1 ms", not "0 ms".
 - Windows and Linux, LG: the sleep timer and "Turn off" work after the connection dropped, and never turn a sleeping TV on.
 - Windows and Linux: after the computer wakes, Samsung and LG TVs connect again before the first press; LG, Roku, Philips, Panasonic, Kodi and DLNA reconnect by themselves.
 - Windows and Linux: an app or link opened while the TV was reconnecting is no longer lost.
