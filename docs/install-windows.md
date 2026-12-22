@@ -80,7 +80,7 @@ right-click menu on links and videos, and **Alt+Shift+C**. If the page's video i
 playing, the TV resumes at the same spot.
 
 Files: `%LOCALAPPDATA%\Programs\Fling\extension` after the setup, `%LOCALAPPDATA%\Fling\extension` after a
-source install, or `flingport-chrome-…zip` / `flingport-firefox-…zip` on the Releases page.
+source install. The folder holds `chrome` (for Chrome, Edge and the others) and the Firefox zip.
 
 ### Chrome, Edge, Brave, Opera, Vivaldi, Yandex
 
@@ -94,7 +94,7 @@ Keep the folder where it is — the browser loads the extension from it.
 ### Firefox
 
 Until the extension is on addons.mozilla.org, regular Firefox loads it temporarily (until restart):
-`about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** → `flingport-firefox-…zip`.
+`about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…** → `fling-firefox-…zip` in that `extension` folder.
 Permanently: Firefox Developer Edition / Nightly with `xpinstall.signatures.required = false`,
 then `about:addons` → ⚙ → **Install Add-on From File…**.
 
