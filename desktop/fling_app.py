@@ -8976,9 +8976,18 @@ class LiveWindow(QWidget):
             self._yt_pane.clear()
         self._scrcpy_visible(True)
 
+    def yt_stop(self):
+        """Close the YouTube page for good (LIVE closes, FlingPort quits): its sound stops with it."""
+        pane, self._yt_pane = self._yt_pane, None
+        if pane:
+            pane.close()
+
     def _yt_pane_changed(self, kind: str):
-        """Hide scrcpy only after the YouTube page is on screen; on error show scrcpy and the DRM note."""
-        if kind == "shown" and self._protected:
+        """Hide scrcpy only after the YouTube video is on screen; on error show scrcpy and the DRM note."""
+        if kind == "shown":
+            if not self._protected:               # the TV left the video while the page was opening
+                self._yt_pane.clear()
+                return
             self._scrcpy_visible(False)
             self.msg.hide()
             self._status(self._yt_ok_note())
@@ -9039,8 +9048,8 @@ class LiveWindow(QWidget):
             self._sync_now()
             self._yt_companion(force=True)
             if not (self._yt_pane and self._yt_pane.active):
-                if YT.is_youtube_pkg(pkg) and not YT.video_id_of(self.state):
-                    self._status(self._yt_link_note())
+                if P.IS_WIN and YT.is_youtube_pkg(pkg) and not YT.video_id_of(self.state):
+                    self._status(self._yt_link_note())           # the YouTube pane is Windows' (WebView2)
                 elif not (self._yt_pane and self._yt_pane.loading):
                     self._status(note)
         elif want and self._protected:
@@ -9589,9 +9598,7 @@ class LiveWindow(QWidget):
         self._auto_saver = False                  # next time auto starts from the top again
         self._opening = False
         self.side.setCurrentIndex(0)
-        if self._yt_pane:
-            self._yt_pane.close()                 # leave the embed so its sound stops with LIVE
-            self._yt_pane = None
+        self.yt_stop()                            # the YouTube page closes, so its sound stops with LIVE
         self._drop_container()
         self.state.screen.stop()
         self._full = False
@@ -15133,6 +15140,7 @@ def main():
     app.aboutToQuit.connect(CAST.close)
     app.aboutToQuit.connect(panel.widgets.close_all)
     app.aboutToQuit.connect(state.screen.stop)
+    app.aboutToQuit.connect(lambda: getattr(state, "_live", None) and state._live.yt_stop())   # no sound left behind
     app.aboutToQuit.connect(state.atv.close)             # no half-open remote session left on the TV
     app.aboutToQuit.connect(lambda: state.fastkeys_stop(2.0))   # the TV's scrcpy session + forward
     def stop_own_adb():                                  # our own server only
