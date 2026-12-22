@@ -181,7 +181,7 @@ struct WiFiGuestTests {
 
     /// "wifi" answers only the bundled module, and its password arrives as saved (not scrubbed).
     @Test func onlyOurOwnModuleAndThePasswordUntouched() async {
-        let w = InstalledWidget(module: "MMM-FlingPortWiFi", version: "1", permissions: [.wifi], needsServer: false,
+        let w = InstalledWidget(module: "MMM-FlingportWiFi", version: "1", permissions: [.wifi], needsServer: false,
                                 hosts: [], config: "{}", height: 0, enabled: true)
         let p = provider(password: (0, "", "password: \"192.168.1.10:ab\"\n"))
         let b = WidgetBridge(widget: w, store: WidgetKV(file: FakeModule.tempFolder().appendingPathComponent("s.json")),
@@ -191,7 +191,7 @@ struct WiFiGuestTests {
         defer { WidgetBridge.ownWiFiModule = before }
         WidgetBridge.ownWiFiModule = { _ in false }                 // a module of that name, not ours
         #expect(await b.call("wifi.networks", "{}") == .error("permission not granted"))
-        WidgetBridge.ownWiFiModule = { $0.module == "MMM-FlingPortWiFi" }
+        WidgetBridge.ownWiFiModule = { $0.module == "MMM-FlingportWiFi" }
         guard case .json(let text) = await b.call("wifi.card", #"{"ssid":"Home"}"#) else { Issue.record("no card"); return }
         #expect(text.contains("192.168.1.10:ab"))
     }

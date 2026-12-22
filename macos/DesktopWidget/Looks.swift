@@ -212,7 +212,7 @@ struct TimeRow: View {
 }
 
 /// How much of it has played. The system's own bar shows whole in a widget; this one is a timer in
-/// FlingPortBar.ttf (macos/tools/make_widget_fonts.py), 1/1000 em long for every second: it grows by itself.
+/// FlingportBar.ttf (macos/tools/make_widget_fonts.py), 1/1000 em long for every second: it grows by itself.
 struct PlayedBar: View {
     let from: Date, at: Double, length: Double, playing: Bool
     var body: some View {
@@ -221,7 +221,7 @@ struct PlayedBar: View {
                 Rectangle().fill(.fill.secondary)
                 if playing, length >= 60 {
                     Text(from, style: .timer)
-                        .font(.custom("FlingPortBar", fixedSize: g.size.width * 1000 / length)).foregroundStyle(.primary)
+                        .font(.custom("FlingportBar", fixedSize: g.size.width * 1000 / length)).foregroundStyle(.primary)
                         .multilineTextAlignment(.leading).lineLimit(1)
                         .frame(width: g.size.width, height: g.size.height, alignment: .leading)
                 } else {
@@ -243,9 +243,9 @@ struct Dot: View {
         Group {
             if e.lit, e.state?.playing == true, !still {
                 Circle().fill(.green.opacity(0.25)).overlay(alignment: .trailing) {
-                    // the system moves a timer's text on by itself: its last digit is a dot or nothing (FlingPortDot.ttf)
+                    // the system moves a timer's text on by itself: its last digit is a dot or nothing (FlingportDot.ttf)
                     Text(Date(timeIntervalSince1970: 0), style: .timer)
-                        .font(.custom("FlingPortDot", fixedSize: Head.dot * 1.25)).foregroundStyle(.green)
+                        .font(.custom("FlingportDot", fixedSize: Head.dot * 1.25)).foregroundStyle(.green)
                         .multilineTextAlignment(.trailing).lineLimit(1).fixedSize()
                         .offset(x: Head.dot * 0.125)
                 }

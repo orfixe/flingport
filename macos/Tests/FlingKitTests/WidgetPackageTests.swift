@@ -247,6 +247,28 @@ struct WidgetLibraryTests {
         #expect(BundledWidget.read(catalog: noVersion, language: "en")["A"]?.kind == nil)
     }
 
+    @Test func aCardAddedBefore0135IsKnownByItsOldName() {
+        let catalog = Data(#"{"v":2,"modules":[{"module":"MMM-FlingPortKeys","kind":"module","title":{"en":"Quick keys"},"hosts":[],"hostsNotNeeded":["x.example.com"],"height":0,"config":{"en":{}}},{"module":"MMM-FlingportWiFi","kind":"module","title":{"en":"Wi-Fi for guests"},"hosts":[],"height":0,"config":{"en":{}}}]}"#.utf8)
+        let en = BundledWidget.read(catalog: catalog, language: "en")
+        #expect(BundledWidget.find("MMM-FlingPortKeys", in: en)?.title == "Quick keys")
+        #expect(BundledWidget.find("MMM-FlingportKeys", in: en)?.title == "Quick keys")     // added in 0.13.4
+        #expect(BundledWidget.find("MMM-FlingportKeys", in: en)?.notNeeded == ["x.example.com"])
+        #expect(BundledWidget.find("MMM-FlingportWiFi", in: en)?.title == "Wi-Fi for guests")   // the Mac's own kept its name
+        #expect(BundledWidget.find("MMM-Other", in: en) == nil)
+        #expect(BundledWidget.catalogName("MMM-FlingportKeys") == "MMM-FlingPortKeys")
+        #expect(BundledWidget.catalogName("MMM-FlingPortKeys") == "MMM-FlingPortKeys")
+        #expect(BundledWidget.catalogName("weather") == "weather")
+    }
+
+    @Test func aModuleNameReadsAsATitleWithTheBrandWhole() {
+        #expect(BundledWidget.plainTitle("MMM-FlingPortKeys") == "FlingPort Keys")
+        #expect(BundledWidget.plainTitle("MMM-FlingportKeys") == "FlingPort Keys")
+        #expect(BundledWidget.plainTitle("MMM-FlingPortNow") == "FlingPort Now")
+        #expect(BundledWidget.plainTitle("MMM-WiFiPassword") == "Wi Fi Password")
+        #expect(BundledWidget.plainTitle("weather") == "Weather")
+        #expect(BundledWidget.plainTitle("MMM-my_module") == "My module")
+    }
+
     @Test func configIsAJSONObject() throws {
         let root = FakeModule.tempFolder()
         defer { try? FileManager.default.removeItem(at: root) }

@@ -138,8 +138,8 @@ enum PinnedRemote {
         w.becomesKeyOnlyIfNeeded = true
         w.contentViewController = NSHostingController(rootView: PinnedRemoteView(state: state))
         w.minSize = NSSize(width: 260, height: 300)
-        if !w.setFrameUsingName("FlingPortPinnedRemote") { w.center() }
-        w.setFrameAutosaveName("FlingPortPinnedRemote")
+        if !w.setFrameUsingName("FlingportPinnedRemote") { w.center() }
+        w.setFrameAutosaveName("FlingportPinnedRemote")
         setOnTop(UserDefaults.standard.bool(forKey: topKey), w)
         window = w
         UserDefaults.standard.set(true, forKey: onKey)

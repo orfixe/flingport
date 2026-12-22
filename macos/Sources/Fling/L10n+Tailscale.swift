@@ -85,7 +85,7 @@ enum TailscaleRU {
     ]
 
     static let patterns: [(NSRegularExpression, String)] = [
-        (#"^via Tailscale · (\d+) ms$"#, "через Tailscale · $1 мс"),
+        (#"^via Tailscale · (<?\d+) ms$"#, "через Tailscale · $1 мс"),
         (#"^This Mac: (.+)$"#, "Этот Mac: $1"),
         (#"^Account: (.+)$"#, "Аккаунт: $1"),
         (#"^Show all devices \((\d+)\)$"#, "Показать все устройства ($1)"),
