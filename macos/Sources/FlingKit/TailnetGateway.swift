@@ -166,12 +166,16 @@ public final class TailnetGateway: @unchecked Sendable {
         }
     }
 
-    static func tcp() -> NWParameters {
+    /// `tv`: the TV at home this side of the gateway connects to - through the Mac's own card when
+    /// another VPN is up next to the tailnet (LocalNet.bindingInterface), else the system's way.
+    static func tcp(tv: String? = nil) -> NWParameters {
         let o = NWProtocolTCP.Options()
         o.noDelay = true
         o.enableKeepalive = true
         o.connectionTimeout = Int(connectTimeout)
-        return NWParameters(tls: nil, tcp: o)
+        let p = NWParameters(tls: nil, tcp: o)
+        if let tv, let card = LocalNet.bindingInterface(for: tv) { p.requiredInterface = card }
+        return p
     }
 
     /// One listening port on the tailnet address → one port on one TV. Only on the gateway's queue.
@@ -231,7 +235,7 @@ public final class TailnetGateway: @unchecked Sendable {
         private func accept(_ c: NWConnection) {
             guard let from = TailnetGateway.address(c.endpoint), allow(from),
                   let p = NWEndpoint.Port(rawValue: tvPort) else { c.cancel(); return }
-            let tv = NWConnection(host: NWEndpoint.Host(tvIP), port: p, using: TailnetGateway.tcp())
+            let tv = NWConnection(host: NWEndpoint.Host(tvIP), port: p, using: TailnetGateway.tcp(tv: tvIP))
             let key = ObjectIdentifier(c)
             pairs[key] = (c, tv)
             total += 1

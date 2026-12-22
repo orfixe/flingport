@@ -260,6 +260,25 @@ struct WidgetLibraryTests {
         #expect(BundledWidget.catalogName("weather") == "weather")
     }
 
+    @Test func everyBundledModuleNotOnThePanelIsOfferedMiniAppsFirst() {
+        func w(_ kind: BundledWidget.Kind?) -> BundledWidget {
+            BundledWidget(title: "", config: "{}", height: 0, hosts: [], notNeeded: [], kind: kind)
+        }
+        let catalog = ["MMM-FlingPortKeys": w(.module), "MMM-FlingPortClimate": w(.module), "MMM-FlingPortNow": w(.miniapp),
+                       "MMM-FlingPortBreak": w(.miniapp), "MMM-FlingportWiFi": w(.module), "weather": w(nil)]
+        let bundled = ["MMM-FlingPortBreak", "MMM-FlingPortClimate", "MMM-FlingPortKeys", "MMM-FlingPortNow",
+                       "MMM-FlingportWiFi", "MMM-Unlisted", "weather"]
+        // nothing on the panel: all of them, the modules too (0.13.5-prep offered only the mini apps)
+        #expect(BundledWidget.offered(bundled, installed: [], catalog: catalog)
+                == ["MMM-FlingPortBreak", "MMM-FlingPortNow",
+                    "MMM-FlingPortClimate", "MMM-FlingPortKeys", "MMM-FlingportWiFi", "MMM-Unlisted", "weather"])
+        // what is there isn't offered again, under the new name or the one from 0.13.4
+        #expect(BundledWidget.offered(bundled, installed: ["weather", "MMM-FlingportKeys", "MMM-FlingportWiFi", "MMM-FlingPortNow"],
+                                      catalog: catalog)
+                == ["MMM-FlingPortBreak", "MMM-FlingPortClimate", "MMM-Unlisted"])
+        #expect(BundledWidget.offered(bundled, installed: bundled, catalog: catalog).isEmpty)
+    }
+
     @Test func aModuleNameReadsAsATitleWithTheBrandWhole() {
         #expect(BundledWidget.plainTitle("MMM-FlingPortKeys") == "FlingPort Keys")
         #expect(BundledWidget.plainTitle("MMM-FlingportKeys") == "FlingPort Keys")

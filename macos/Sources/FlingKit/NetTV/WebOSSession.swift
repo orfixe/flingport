@@ -22,9 +22,8 @@ final class WebOSSession {
 
     private let keys: (String) -> String?
     private let saveKey: (String, String) -> Void
-    private var session: URLSession?
-    private var task: URLSessionWebSocketTask?
-    private var pointer: URLSessionWebSocketTask?
+    private var task: TVSocket?
+    private var pointer: TVSocket?
     private var generation = 0
     private var triedPlain = false
     private var seq = 0
@@ -66,18 +65,13 @@ final class WebOSSession {
         generation += 1
         let gen = generation
         let url = URL(string: plain ? "ws://\(host):\(plainPort)/" : "wss://\(host):\(tlsPort)/")!
-        let delegate = TrustTV(host: host)
-        let cfg = URLSessionConfiguration.ephemeral
-        cfg.timeoutIntervalForRequest = 10
-        cfg.connectionProxyDictionary = [:]
-        let s = URLSession(configuration: cfg, delegate: delegate, delegateQueue: nil)
-        let t = s.webSocketTask(with: url)
-        session = s
+        // port: through the Mac's own card when a VPN is up, else as before (TVSocket.swift)
+        let t = TVSocket(url: url, host: host)
         task = t
         state = .connecting
         t.resume()
         receive(t, gen: gen)
-        t.send(.string(NetTVProto.webosRegister(id: "reg", clientKey: keys(keyID)))) { _ in }
+        t.send(NetTVProto.webosRegister(id: "reg", clientKey: keys(keyID)))
         timer = Task { [weak self] in
             try? await Task.sleep(for: .seconds(8))          // nothing at all: not waiting for a person
             guard !Task.isCancelled, let self, gen == self.generation, self.state == .connecting else { return }
@@ -101,9 +95,8 @@ final class WebOSSession {
     private func shut() {
         generation += 1
         timer?.cancel(); timer = nil
-        task?.cancel(with: .normalClosure, reason: nil); task = nil
-        pointer?.cancel(with: .normalClosure, reason: nil); pointer = nil
-        session?.invalidateAndCancel(); session = nil
+        task?.cancel(); task = nil
+        pointer?.cancel(); pointer = nil
         pointerAsked = .distantPast
         if let off = askedOff { askedOff = nil; off.sent?(false) }
         if state != .denied { state = .off }
@@ -119,14 +112,12 @@ final class WebOSSession {
         state = s
     }
 
-    private func receive(_ t: URLSessionWebSocketTask, gen: Int) {
+    private func receive(_ t: TVSocket, gen: Int) {
         t.receive { [weak self] result in
             Task { @MainActor in
                 guard let self, gen == self.generation else { return }
                 switch result {
-                case .success(.string(let s)): self.message(s); self.receive(t, gen: gen)
-                case .success(.data(let d)): self.message(String(decoding: d, as: UTF8.self)); self.receive(t, gen: gen)
-                case .success: self.receive(t, gen: gen)
+                case .success(let s): self.message(s); self.receive(t, gen: gen)
                 case .failure:
                     if self.state == .connecting { self.failed() } else { self.close(); self.state = .error }
                 }
@@ -185,7 +176,7 @@ final class WebOSSession {
 
     @discardableResult private func send(_ text: String) -> Bool {
         guard let task else { return false }
-        task.send(.string(text)) { _ in }
+        task.send(text)
         return true
     }
 
@@ -197,18 +188,18 @@ final class WebOSSession {
 
     /// The socket for keys, always on the TV's own address whatever host the TV names.
     private func openPointer(_ path: String) {
-        guard let u = NetTVProto.webosSocket(path), let host, let session else { return }
+        guard let u = NetTVProto.webosSocket(path), let host, task != nil else { return }
         guard let url = URL(string: "\(u.tls ? "wss" : "ws")://\(host):\(u.port)\(u.path)") else { return }
-        pointer?.cancel(with: .normalClosure, reason: nil)
-        let p = session.webSocketTask(with: url)
+        pointer?.cancel()
+        let p = TVSocket(url: url, host: host)
         pointer = p
         p.resume()
         drain(p)
-        if let pb = pendingButton, Date().timeIntervalSince(pb.1) < 4 { p.send(.string(NetTVProto.webosButton(pb.0))) { _ in } }
+        if let pb = pendingButton, Date().timeIntervalSince(pb.1) < 4 { p.send(NetTVProto.webosButton(pb.0)) }
         pendingButton = nil
     }
 
-    private func drain(_ p: URLSessionWebSocketTask) {
+    private func drain(_ p: TVSocket) {
         p.receive { [weak self] result in
             Task { @MainActor in
                 guard let self, self.pointer === p else { return }
@@ -265,28 +256,13 @@ final class WebOSSession {
     func button(_ name: String) {
         guard state == .ready else { pendingButton = (name, Date()); return }
         guard let p = pointer else { pendingButton = (name, Date()); askPointer(); return }
-        p.send(.string(NetTVProto.webosButton(name))) { [weak self] err in
+        p.send(NetTVProto.webosButton(name)) { [weak self] err in
             guard err != nil else { return }
             Task { @MainActor in
                 guard let self else { return }
                 if self.pointer === p { self.pointer = nil }
                 self.pendingButton = (name, Date())
                 self.askPointer()
-            }
-        }
-    }
-
-    /// Accepts the TV's self-signed certificate for its own address only.
-    private final class TrustTV: NSObject, URLSessionWebSocketDelegate {
-        let host: String
-        init(host: String) { self.host = host }
-        func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
-                        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
-            if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
-               challenge.protectionSpace.host == host, let trust = challenge.protectionSpace.serverTrust {
-                completionHandler(.useCredential, URLCredential(trust: trust))
-            } else {
-                completionHandler(.performDefaultHandling, nil)
             }
         }
     }

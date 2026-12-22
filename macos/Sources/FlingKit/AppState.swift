@@ -91,6 +91,16 @@ public final class AppState: ObservableObject {
     var addedByFind: Set<String> = []
     /// Port: a VPN on this Mac has taken the traffic to this home address (TVReachability.tunnelled).
     var vpnTakes: (String) -> Bool = { TVReachability.tunnelled($0) }
+
+    /// Port: the TV answers this Mac on its own card, and a VPN has taken the way to it. What a
+    /// program FlingPort only starts (catt, adb, scrcpy) can't do then is the VPN's doing: such a
+    /// program goes the system's way, and FlingPort doesn't steer it round the VPN.
+    public func vpnHides(_ ip: String) -> Bool { tvOnline[ip] == true && vpnTakes(ip) }
+
+    /// `failure` of a started program for the TV at `ip`, or the line about the VPN when it is why.
+    func throughVPN(_ failure: String?, ip: String) -> String? {
+        failure != nil && vpnHides(ip) ? TVFindText.vpnBlocks : failure
+    }
     /// Port: the chosen TV was removed by hand: no other is chosen by itself (DeviceMemory.choiceRemoved).
     var choiceRemoved = false
     var samsungLevelRead: Task<Void, Never>?
@@ -1156,7 +1166,7 @@ public final class AppState: ObservableObject {
             catch { return error.localizedDescription }
         }.value
 
-        lastError = failure
+        lastError = throughVPN(failure, ip: device)
     }
 
     // MARK: - Port: TVs over Tailscale (see Tailscale.swift)

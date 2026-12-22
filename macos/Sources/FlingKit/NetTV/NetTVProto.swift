@@ -799,12 +799,12 @@ public enum NetTVProto {
         jsonText(["KEYLIST": [["CODESET": codeset, "CODE": code, "ACTION": action]]])
     }
 
-    static func vizioItem(_ obj: Any?, _ names: String...) -> Any? {
-        let m = obj as? [String: Any] ?? [:]
+    static func vizioItem(_ answer: Any?, _ names: String...) -> Any? {
+        let m = answer as? [String: Any] ?? [:]
         if let items = m["ITEMS"] as? [Any] {
             let want = Set(names.map { $0.lowercased() })
             for o in items {
-                let it = Self.obj(o)
+                let it = obj(o)
                 let cname = str(it, "CNAME")
                 let name = cname.isEmpty ? str(it, "NAME") : cname
                 if want.contains(name.lowercased()) { return it["VALUE"] }
@@ -996,7 +996,7 @@ public enum NetTVProto {
 
     public static func vidaaClientID(mac: String = "") -> String {
         let hex = mac.filter(\.isHexDigit)
-        let id = hex.count >= 12 ? String(hex.prefix(12)) : String(UUID().uuidString.filter(\.isHexDigit).prefix(12))
+        let id = String((hex.count >= 12 ? hex : UUID().uuidString.filter(\.isHexDigit)).prefix(12))
         return "\(id.uppercased())$his$fling_vidaa"
     }
 
@@ -1074,6 +1074,20 @@ public struct NetTV: Codable, Equatable, Hashable, Sendable {
 
     public init(kind: NetTVKind, ip: String, name: String, model: String) {
         self.kind = kind; self.ip = ip; self.name = name; self.model = model
+    }
+
+    /// A list saved by an earlier version has no `port` (0.13.4) and may lack the others: it still reads.
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try c.decode(NetTVKind.self, forKey: .kind)
+        ip = try c.decode(String.self, forKey: .ip)
+        name = try c.decodeIfPresent(String.self, forKey: .name) ?? ""
+        model = try c.decodeIfPresent(String.self, forKey: .model) ?? ""
+        mac = try c.decodeIfPresent(String.self, forKey: .mac) ?? ""
+        mac2 = try c.decodeIfPresent(String.self, forKey: .mac2) ?? ""
+        uuid = try c.decodeIfPresent(String.self, forKey: .uuid) ?? ""
+        api = try c.decodeIfPresent(Int.self, forKey: .api) ?? 1
+        port = try c.decodeIfPresent(Int.self, forKey: .port) ?? 0
     }
 
     public var device: DeviceInfo {
