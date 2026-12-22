@@ -240,6 +240,22 @@ private struct SleepNoProcesses: ProcessRunning {
         #expect(try Data(contentsOf: file) == FakeModule.js)
     }
 
+    /// Weather left the set in 0.13.6: the card someone added in 0.13.5 is still "Погода", and it isn't offered again.
+    @Test func aModuleThatLeftTheSetKeepsItsName() {
+        var catalog = BundledWidget.read(catalog: Data(#"{"v":2,"modules":[{"module":"MMM-FlingPortNow","kind":"miniapp","title":{"en":"Now on TV","ru":"Сейчас на ТВ"}}]}"#.utf8), language: "ru")
+        catalog.merge(BundledWidget.retired(language: "ru")) { a, _ in a }
+        #expect(BundledWidget.find("weather", in: catalog)?.title == "Погода")
+        #expect(BundledWidget.find("weather", in: catalog)?.notNeeded == ["api.bigdatacloud.net"])
+        #expect(BundledWidget.retired(language: "en")["weather"]?.title == "Weather")
+        // only the folders that came with this FlingPort are offered
+        #expect(BundledWidget.offered(["MMM-FlingPortNow"], installed: [], catalog: catalog) == ["MMM-FlingPortNow"])
+        #expect(BundledWidget.offered(["MMM-FlingPortNow"], installed: ["weather", "MMM-FlingPortNow"], catalog: catalog).isEmpty)
+        // while the catalog still has it, the catalog's own word wins
+        var both = BundledWidget.read(catalog: Data(#"{"modules":[{"module":"weather","title":{"en":"Forecast"}}]}"#.utf8), language: "en")
+        both.merge(BundledWidget.retired(language: "en")) { a, _ in a }
+        #expect(both["weather"]?.title == "Forecast")
+    }
+
     @Test func aModuleThatIsNotThereIsNotAdded() throws {
         let center = WidgetCenter(library: WidgetLibrary(root: FakeModule.tempFolder()))
         #expect(!center.upgrade(try package("1.1.0", #""state""#)))

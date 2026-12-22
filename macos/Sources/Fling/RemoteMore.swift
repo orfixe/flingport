@@ -63,6 +63,7 @@ struct RemoteMoreMenu: View {
         .background(Circle().fill(Color.primary.opacity(0.07)))
         .contentShape(Circle())
         .help(tr("More: scenes, sleep timer, dimming"))
+        .accessibilityLabel(tr("More: scenes, sleep timer, dimming"))
     }
 
     private var sleepTitle: String {

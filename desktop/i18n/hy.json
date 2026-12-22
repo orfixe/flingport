@@ -266,8 +266,6 @@
     "” is not responding": "» չի պատասխանում",
     "“{name}” is reachable": "«{name}» հասանելի է",
     "“{name}” is not responding": "«{name}» չի պատասխանում",
-    "TV “{name}” is reachable": "«{name}» TV-ն հասանելի է",
-    "TV “{name}” is not responding": "«{name}» TV-ն չի պատասխանում",
     "FlingPort — {name}": "FlingPort — {name}",
     "{name} · not reachable": "{name} · կապ չկա",
     "Stop casting": "Դադարեցնել հեռարձակումը",

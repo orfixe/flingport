@@ -270,6 +270,7 @@ struct RemoteView: View {
             RemoteMoreMenu(state: state)                 // port: scenes, sleep timer, dimming
             KeyButton(symbol: "power", size: 26, danger: true, state: state, code: ATVKeyCode.power)
                 .help(tr(powerHelp))
+                .accessibilityLabel(tr("Power"))                 // VoiceOver read the symbol's own name
                 .padding(.leading, 6)
         }
         .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 8)

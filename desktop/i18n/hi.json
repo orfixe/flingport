@@ -267,8 +267,6 @@
     "” is not responding": "» जवाब नहीं दे रहा",
     "“{name}” is reachable": "«{name}» पहुँच योग्य है",
     "“{name}” is not responding": "«{name}» जवाब नहीं दे रहा",
-    "TV “{name}” is reachable": "टीवी «{name}» पहुँच योग्य है",
-    "TV “{name}” is not responding": "टीवी «{name}» जवाब नहीं दे रहा",
     "FlingPort — {name}": "FlingPort — {name}",
     "{name} · not reachable": "{name} · पहुँच योग्य नहीं",
     "Stop casting": "कास्ट रोकें",

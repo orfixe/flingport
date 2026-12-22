@@ -267,8 +267,6 @@
     "” is not responding": "» δεν ανταποκρίνεται",
     "“{name}” is reachable": "«{name}» είναι προσβάσιμη",
     "“{name}” is not responding": "«{name}» δεν ανταποκρίνεται",
-    "TV “{name}” is reachable": "Η TV «{name}» είναι προσβάσιμη",
-    "TV “{name}” is not responding": "Η TV «{name}» δεν ανταποκρίνεται",
     "FlingPort — {name}": "FlingPort — {name}",
     "{name} · not reachable": "{name} · μη προσβάσιμη",
     "Stop casting": "Διακοπή μετάδοσης",

@@ -1788,8 +1788,6 @@
     "Show the side window": "แสดงหน้าต่างด้านข้าง",
     "Hide the side window": "ซ่อนหน้าต่างด้านข้าง",
     "OK": "OK",
-    "TV “{name}” is reachable": "ทีวี “{name}” เข้าถึงได้",
-    "TV “{name}” is not responding": "ทีวี “{name}” ไม่ตอบสนอง",
     "FlingPort — {name}": "FlingPort — {name}",
     "{name} · not reachable": "{name} · เข้าถึงไม่ได้",
     "Photo slideshow…": "สไลด์โชว์รูปภาพ…",

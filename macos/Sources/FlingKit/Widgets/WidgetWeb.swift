@@ -160,6 +160,19 @@ enum WidgetWeb {
     })();
     """
 
+    /// The card's own controls (drag, fold, menu: WidgetCard) lie over the page's top right corner. The page
+    /// keeps that much of its top edge empty, in its own colour, so they cover no first line of it. Set as a
+    /// style of the element, which the page's rules for inline styles allow; the page counts its height with it.
+    public static let controlsRoom = 12
+    static let controlsRoomScript = """
+    (function () {
+        var b = document.body;
+        if (!b) return;
+        var top = parseFloat(getComputedStyle(b).paddingTop) || 0;
+        b.style.paddingTop = (top + \(controlsRoom)) + "px";
+    })();
+    """
+
     static func rules(key: String, hosts: [String], name: String = "flingport-") async throws -> WKContentRuleList {
         let text = WidgetNetwork.contentRules(key: key, hosts: hosts)
         let store: WKContentRuleListStore? = WKContentRuleListStore.default()
@@ -189,6 +202,8 @@ enum WidgetWeb {
                 c.userContentController.addUserScript(WKUserScript(source: s, injectionTime: .atDocumentStart,
                                                                    forMainFrameOnly: true, in: .page))
             }
+            c.userContentController.addUserScript(WKUserScript(source: Self.controlsRoomScript, injectionTime: .atDocumentEnd,
+                                                               forMainFrameOnly: true, in: .page))
         }
         c.mediaTypesRequiringUserActionForPlayback = .all
         c.allowsAirPlayForMediaPlayback = false

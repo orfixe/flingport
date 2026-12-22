@@ -38,6 +38,7 @@ enum WidgetGlue {
             let data = file.flatMap { try? Data(contentsOf: $0) }
             out.merge(BundledWidget.read(catalog: data, language: ru ? "ru" : "en")) { a, _ in a }
         }
+        out.merge(BundledWidget.retired(language: ru ? "ru" : "en")) { a, _ in a }      // the catalog's word first
         read = (ru, out)
         return out
     }
@@ -318,18 +319,20 @@ struct WidgetCard: View {
             .background(Color.primary.opacity(0.05))
             .clipShape(RoundedRectangle(cornerRadius: 12))
             .overlay(alignment: .topTrailing) {
-                // always there, dim: the widget's web page takes the hover, so it can't call them up
+                // Always there, dim: the widget's web page takes the hover, so it can't call them up. They
+                // lie in the page's top edge, which the page keeps empty for them (WidgetWeb.controlsRoom):
+                // before, they covered the end of a first line that ran the whole width.
                 if !collapsed {
                     HStack(spacing: 2) {
                         WidgetGrip(id: widget.id)
                         Button { WidgetColumn.shared.toggle(widget.id) } label: {
                             Image(systemName: "chevron.up.circle.fill").foregroundStyle(Color.secondary)
                         }
-                        .buttonStyle(.plain).help(tr("Fold"))
+                        .buttonStyle(.plain).help(tr("Fold")).accessibilityLabel(tr("Fold"))
                         menu
                     }
                     .opacity(hovering || !asks.isEmpty ? 1 : 0.45)
-                    .padding(5)
+                    .padding(.horizontal, 5).padding(.top, 2)
                 }
             }
             .onHover { hovering = $0 }
@@ -341,6 +344,7 @@ struct WidgetCard: View {
         if case .stopped(let why) = runner.phase {
             VStack(alignment: .leading, spacing: 6) {
                 Text(widget.module).font(.system(size: 11.5, weight: .semibold)).lineLimit(1)
+                    .padding(.trailing, 56)                     // the card's controls
                 Text(tr(why)).font(.system(size: 11)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
@@ -388,6 +392,7 @@ struct WidgetCard: View {
         .menuIndicator(.hidden)
         .fixedSize()
         .help(tr(asks.isEmpty ? "Widget menu" : "The widget wants to connect to the internet"))
+        .accessibilityLabel(tr(asks.isEmpty ? "Widget menu" : "The widget wants to connect to the internet"))
     }
 }
 
@@ -805,5 +810,6 @@ private struct WidgetGrip: View {
                 return NSItemProvider(object: (PanelWidgetPlaces.dragPrefix + id) as NSString)
             }
             .help(tr("Drag to the panel or back to the side window"))
+            .accessibilityLabel(tr("Drag to the panel or back to the side window"))
     }
 }

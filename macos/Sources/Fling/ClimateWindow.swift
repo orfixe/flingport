@@ -95,7 +95,13 @@ final class ClimateModel: ObservableObject {
 
     init() { load() }
 
-    var plainHTTP: Bool { (try? ClimateProto.cleanURL(url))?.hasPrefix("http:") ?? false }
+    /// Worth a warning: http to another machine. Not to this Mac itself (a Home Assistant in a container
+    /// here), where nobody on the network sees the token.
+    var plainHTTP: Bool {
+        guard let clean = try? ClimateProto.cleanURL(url), clean.hasPrefix("http:"),
+              let host = URLComponents(string: clean)?.host else { return false }
+        return !ClimateProto.isThisMac(host)
+    }
 
     private func edited() {
         run += 1
@@ -270,7 +276,7 @@ struct ClimateView: View {
             .formStyle(.grouped)
             footer
         }
-        .frame(width: 520, height: 600)
+        .frame(width: 520, height: 640)
     }
 
     private func note(_ text: String) -> some View {

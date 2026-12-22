@@ -1773,8 +1773,6 @@
     "Show the side window": "サイドウィンドウを表示",
     "Hide the side window": "サイドウィンドウを非表示",
     "OK": "OK",
-    "TV “{name}” is reachable": "テレビ「{name}」に接続できます",
-    "TV “{name}” is not responding": "テレビ「{name}」が応答していません",
     "FlingPort — {name}": "FlingPort — {name}",
     "{name} · not reachable": "{name} · 到達不可",
     "Photo slideshow…": "写真のスライドショー…",

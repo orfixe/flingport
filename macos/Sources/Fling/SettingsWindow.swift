@@ -79,12 +79,16 @@ struct SettingsView: View {
         }
     }
 
+    @ObservedObject private var look = Look.shared
+
     var body: some View {
         NavigationSplitView {
             List(Page.allCases, selection: $page) { p in
                 Label(tr(p.title), systemImage: p.symbol).tag(p)
             }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
+            // a theme with a colour of its own tints the sidebar too; macOS's own glass shows through a little
+            .background(look.background.map { $0.opacity(0.82) })
         } detail: {
             Self.content(page ?? .general)
             .navigationTitle(tr((page ?? .general).title))

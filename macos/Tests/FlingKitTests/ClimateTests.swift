@@ -526,6 +526,43 @@ private final class MemorySecrets: ClimateSecrets, @unchecked Sendable {
     func delete(_ name: String) throws { all.mutate { $0[name] = nil } }
 }
 
+@Suite struct ClimateThisMacTests {
+    /// The "not encrypted" warning is for http to another machine, not to a Home Assistant on this Mac.
+    @Test func thisMacIsToldFromTheRestOfTheHome() {
+        for host in ["localhost", "LOCALHOST", "127.0.0.1", "127.8.9.1", "::1", "[::1]"] { #expect(ClimateProto.isThisMac(host), "\(host)") }
+        for host in ["192.168.1.5", "homeassistant.local", "10.0.0.1", "fe80::1", "localhost.example.com", ""] {
+            #expect(!ClimateProto.isThisMac(host), "\(host)")
+        }
+    }
+}
+
+@Suite struct ShortcutsClimateWordingTests {
+    private func parse(_ s: String, unit: String = "C") throws -> ClimateSource {
+        try ShortcutsClimate.parse(s, id: "c1", unit: unit, canSet: false, now: 5)
+    }
+
+    /// What a shortcut really prints: the one-character signs, a Cyrillic letter after the degree, thin spaces.
+    @Test func degreesAreReadHoweverTheyAreWritten() throws {
+        #expect(try parse("21,5\u{2009}°C").current == 21.5)
+        #expect(try parse("22 \u{2103}").current == 22)
+        #expect(try parse("22 \u{2103}").unit == "C")
+        let f = try parse("71\u{2109}, 34 %")
+        #expect(f.unit == "F" && f.current == 71 && f.humidity == 34)
+        let ru = try parse("Влажность 40 %, температура 21,5 °\u{0421}", unit: "F")
+        #expect(ru.unit == "C" && ru.current == 21.5 && ru.humidity == 40)
+        #expect(try parse("\u{2212}3,5 °C").current == -3.5)
+    }
+
+    /// The Mac's own temperature unit wins over the region's measures.
+    @Test func theMacsTemperatureUnitIsTheOneUsed() {
+        #expect(ShortcutsClimate.unit(chosen: "Celsius", usMeasures: true) == "C")
+        #expect(ShortcutsClimate.unit(chosen: "Fahrenheit", usMeasures: false) == "F")
+        #expect(ShortcutsClimate.unit(chosen: nil, usMeasures: true) == "F")
+        #expect(ShortcutsClimate.unit(chosen: nil, usMeasures: false) == "C")
+        #expect(ShortcutsClimate.unit(chosen: "kelvin", usMeasures: false) == "C")
+    }
+}
+
 @Suite struct ClimateSettingsTests {
     @Test func tokenStaysOutOfTheDefaults() throws {
         let name = "climate-tests-" + UUID().uuidString

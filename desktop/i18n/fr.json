@@ -267,8 +267,6 @@
     "” is not responding": "» ne répond pas",
     "“{name}” is reachable": "« {name} » est joignable",
     "“{name}” is not responding": "« {name} » ne répond pas",
-    "TV “{name}” is reachable": "La TV « {name} » est joignable",
-    "TV “{name}” is not responding": "La TV « {name} » ne répond pas",
     "FlingPort — {name}": "FlingPort — {name}",
     "{name} · not reachable": "{name} · injoignable",
     "Stop casting": "Arrêter la diffusion",

@@ -196,8 +196,14 @@ enum LookArt {
             }
             g.restoreGState()
             // a light plate needs an edge of its own
+            // (drawn inside the plate; stronger on the small one of the row of icons, where a white plate on a
+            // light window looked smaller than its neighbours)
             if icon == .paper {
-                g.addPath(plate); g.setStrokeColor(NSColor.black.withAlphaComponent(0.1).cgColor); g.setLineWidth(side / 120); g.strokePath()
+                g.saveGState()
+                g.addPath(plate); g.clip()
+                g.addPath(plate); g.setStrokeColor(NSColor.black.withAlphaComponent(bare ? 0.2 : 0.1).cgColor)
+                g.setLineWidth(2 * side / (bare ? 36 : 120)); g.strokePath()
+                g.restoreGState()
             }
             sign(g, in: rect, colour: c.sign)
             return true

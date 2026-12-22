@@ -266,8 +266,6 @@
     "” is not responding": "» لا يستجيب",
     "“{name}” is reachable": "«{name}» قابل للوصول",
     "“{name}” is not responding": "«{name}» لا يستجيب",
-    "TV “{name}” is reachable": "التلفاز «{name}» قابل للوصول",
-    "TV “{name}” is not responding": "التلفاز «{name}» لا يستجيب",
     "FlingPort — {name}": "FlingPort — {name}",
     "{name} · not reachable": "{name} · غير قابل للوصول",
     "Stop casting": "إيقاف الإرسال",

@@ -31,6 +31,17 @@ public final class SamsungHub {
     private var offWhenReady: (ip: String, until: Date)?
     /// When the power key last went as "off": a second one soon after would turn the TV back on.
     private var offSentAt: [String: Date] = [:]
+    /// A TV that says no PowerState goes on answering for a minute or more after it was turned off
+    /// (seen on a UE50NU7002: 25–95 s): it looks on, and a second "off" would send the toggling power
+    /// key and turn it back on. For this long after FlingPort's own "off" such a TV counts as off.
+    public static let offBlind: TimeInterval = 120
+    var now: () -> Date = Date.init
+
+    /// FlingPort turned this TV off a moment ago and the TV can't say whether it is on.
+    public func turnedOffByUs(_ ip: String) -> Bool {
+        guard let at = offSentAt[ip], now().timeIntervalSince(at) < Self.offBlind else { return false }
+        return tv(ip: ip)?.saysPower != true
+    }
     private var wakeTask: Task<Void, Never>?
     private var askedApps: Date?
     static let knownKey = "samsungTVs"
@@ -181,11 +192,17 @@ public final class SamsungHub {
         if code == 26 || code == 224, remote.state != .ready {      // power with no remote: wake it
             powerOn(); return
         }
+        if let ip = remote.tv?.ip, turnedOffByUs(ip) {
+            if code == 224 { powerOn(); return }                    // "on" for the TV FlingPort has just turned off
+            if code == 223 { return }                               // "off": it is off, the key would toggle it on
+        }
         // KEY_PLAY never pauses: pause and play in turn (as an LG does, and the PC build)
         let name = code == 85 ? (pauseNext ? "KEY_PAUSE" : "KEY_PLAY") : SamsungProtocol.androidKeys[code]
         guard let name else { return }
         if remote.key(name) {
             if code == 85 { pauseNext.toggle() }
+            // the power key from the panel after FlingPort's own "off": the TV is on again
+            if code == 26, let ip = remote.tv?.ip { offSentAt[ip] = nil }
         } else {
             if code != 26 && code != 224 { hold(.key(code)) }      // power never waits
             reconnect()
@@ -256,6 +273,13 @@ public final class SamsungHub {
 
     public func powerOn() {
         guard let tv = remote.tv ?? known.first else { return }
+        // turned off by FlingPort a moment ago, still on the network with its remote open: Wake-on-LAN
+        // does nothing to it yet, the power key turns it on
+        if remote.tv?.ip == tv.ip, remote.state == .ready, turnedOffByUs(tv.ip), remote.key("KEY_POWER") {
+            offSentAt[tv.ip] = nil
+            return
+        }
+        offSentAt[tv.ip] = nil
         guard SamsungDiscovery.wake(mac: tv.mac, ip: tv.ip) else {
             onMessage?(SamsungText.noMAC); return
         }
@@ -288,14 +312,16 @@ public final class SamsungHub {
     public func powerOff(only: String? = nil) async -> Bool {
         guard let tv = remote.tv, !offAsking else { return false }
         if let only, tv.ip != only { return false }
-        if let at = offSentAt[tv.ip], Date().timeIntervalSince(at) < 15 { return true }   // it is turning off
+        if let at = offSentAt[tv.ip], now().timeIntervalSince(at) < 15 { return true }   // it is turning off
         offAsking = true
         let info = await probe(tv.ip)
         offAsking = false
         guard let info, info.isOn, remote.tv?.ip == tv.ip else { return false }      // another TV meanwhile
+        remember([info])                                   // whether it says its power, for `turnedOffByUs`
+        if turnedOffByUs(tv.ip) { return true }            // off already: its "on" is only an answer
         if remote.state == .ready {
             guard remote.key("KEY_POWER") else { return false }
-            offSentAt[tv.ip] = Date()
+            offSentAt[tv.ip] = now()
             return true
         }
         offWhenReady = (tv.ip, Date().addingTimeInterval(20))     // it is on, the link dropped: off once it is back

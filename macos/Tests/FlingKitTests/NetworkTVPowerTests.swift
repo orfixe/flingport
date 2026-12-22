@@ -112,6 +112,76 @@ struct NetworkTVPowerTests {
         }
     }
 
+    /// A UE50NU7002 says no PowerState and answers for a minute or more after it was turned off: a second
+    /// "off" (the sleep timer after a scene, "Turn off" twice) must not toggle it back on.
+    @Test func samsungWithoutPowerStateIsNotToggledBackOn() async throws {
+        let sim = try await FakeSamsungRemoteServer(mode: .allow(token: nil))
+        defer { sim.stop() }
+        let mute = SamsungTV(ip: tv.ip, name: tv.name, model: tv.model, mac: tv.mac, isOn: true, saysPower: false)
+        try await withDefaults { d in
+            let hub = makeHub(sim, d, probe: { _ in mute })
+            var clock = Date()
+            hub.now = { clock }
+            hub.remote.connect(tv)
+            let ready = await until { hub.ready }
+            #expect(ready)
+            #expect(await hub.powerOff())
+            #expect(hub.turnedOffByUs(tv.ip))
+            clock += 60                                   // past the 15 s of "it is turning off", still answering
+            #expect(await hub.powerOff())                 // it is off: said so, nothing sent
+            hub.key(223)                                  // a one-way "sleep" is the same toggle on a Samsung
+            hub.key(19)
+            var got = await until { keys(sim).contains("KEY_UP") }
+            #expect(got)
+            #expect(keys(sim) == ["KEY_POWER", "KEY_UP"])
+            // "Turn on" in that time: Wake-on-LAN does nothing to a TV that is still on the network
+            hub.powerOn()
+            hub.key(19)
+            got = await until { keys(sim).filter { $0 == "KEY_UP" }.count == 2 }
+            #expect(got)
+            #expect(keys(sim) == ["KEY_POWER", "KEY_UP", "KEY_POWER", "KEY_UP"])
+            #expect(!hub.turnedOffByUs(tv.ip))
+            // and once the two minutes are over an "off" is an "off" again
+            #expect(await hub.powerOff())
+            clock += SamsungHub.offBlind + 1
+            #expect(!hub.turnedOffByUs(tv.ip))
+            hub.remote.close()
+        }
+    }
+
+    @Test func samsungThatSaysItsPowerIsBelievedAtOnce() async throws {
+        let sim = try await FakeSamsungRemoteServer(mode: .allow(token: nil))
+        defer { sim.stop() }
+        let on = SamsungTV(ip: tv.ip, name: tv.name, model: tv.model, mac: tv.mac, isOn: true, saysPower: true)
+        try await withDefaults { d in
+            let hub = makeHub(sim, d, probe: { _ in on })
+            var clock = Date()
+            hub.now = { clock }
+            hub.remote.connect(tv)
+            let ready = await until { hub.ready }
+            #expect(ready)
+            #expect(await hub.powerOff())
+            #expect(!hub.turnedOffByUs(tv.ip))
+            clock += 60                                   // it says "on": someone turned it on meanwhile
+            #expect(await hub.powerOff())
+            let got = await until { keys(sim) == ["KEY_POWER", "KEY_POWER"] }
+            #expect(got, "keys: \(keys(sim))")
+            hub.remote.close()
+        }
+    }
+
+    @Test func aSamsungsDescriptionSaysWhetherItTellsItsPower() {
+        let with = #"{"device":{"name":"TV","modelName":"QE55","wifiMac":"AA:BB:CC:DD:EE:FF","PowerState":"standby"}}"#
+        let without = #"{"device":{"name":"TV","modelName":"UE50NU7002","wifiMac":"AA:BB:CC:DD:EE:FF"}}"#
+        #expect(SamsungProtocol.deviceInfo(json: Data(with.utf8), ip: "192.0.2.7")?.saysPower == true)
+        let quiet = SamsungProtocol.deviceInfo(json: Data(without.utf8), ip: "192.0.2.7")
+        #expect(quiet?.saysPower == false)
+        #expect(quiet?.isOn == true)
+        // a record kept by 0.13.5 has no such field and still reads
+        let old = #"[{"ip":"192.0.2.7","name":"TV","model":"UE50","mac":"aa","isOn":true}]"#
+        #expect((try? JSONDecoder().decode([SamsungTV].self, from: Data(old.utf8)))?.first?.saysPower == nil)
+    }
+
     @Test func samsungOffLeavesASleepingTVAlone() async throws {
         let sim = try await FakeSamsungRemoteServer(mode: .allow(token: nil))
         defer { sim.stop() }
