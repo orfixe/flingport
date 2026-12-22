@@ -86,6 +86,12 @@ import fling_climate_ui              # Home Assistant: temperature and thermosta
 import fling_widgetui as WG          # widgets: MagicMirror² modules in cards on the panel
 import fling_widgetdrag as WD        # a widget card dragged into the panel or back
 import fling_welcome                 # first run: language, then an animated tour (skippable)
+import fling_langs
+import fling_flags
+try:
+    import fling_i18n_packs
+except ImportError:
+    fling_i18n_packs = None  # optional: another bot may create it
 SV.F = sys.modules[__name__]
 
 HOME = P.HOME
@@ -3395,7 +3401,7 @@ class State(QObject):
                 "own": lambda: SV.look(ip, faked=faked), "name": name, "faked": faked,
                 "talks": lambda: faked() and SV.NT.talks_back(ip, (8009, 8008, 6466, 5555), timeout=0.8),
                 **{p: lambda p=p: SV.NT._open(ip, p, 2.0) for p in ports}}, 4.0)
-            own = asks.first("own")                    # Samsung, LG, Roku, Philips, Panasonic, Kodi, DLNA
+            own = asks.first("own")                    # Samsung, LG, Roku, Philips, Panasonic, Vizio, Bravia, VIDAA, Kodi, DLNA
             if own:
                 return dict(own, manual=True)
             if not asks.first(*ports):
@@ -4492,6 +4498,7 @@ EN_PHRASES += [   # the TV behind a box (fling_tvaudio), keys and permissions
     ('Выкл.', 'Off'),
     ('Текст не ушёл на ТВ: ', 'The text did not reach the TV: '),
     ('Авто', 'Auto'),
+    ("Светлая", "Light"), ("Тёмная", "Dark"), ("Трансляция", "Casting"),
     ("Ключи…", "Keys…"),
     ('Громкость телевизора: ТВ Samsung не ответил по сети.', 'TV volume: the Samsung TV did not answer over the network.'),
     ('Громкость телевизора: ТВ не ответил по сети.', 'TV volume: the TV did not answer over the network.'),
@@ -4845,23 +4852,37 @@ MINI.bind(sys.modules[__name__])
 WG.bind(sys.modules[__name__])
 WD.bind(sys.modules[__name__])
 def lang() -> str:
-    l = load_conf().get("lang", "auto")
-    if l == "auto":
-        import locale
-        l = "ru" if (locale.getlocale()[0] or os.environ.get("LANG", "")).lower().startswith("ru") else "en"
-    return l
+    return fling_langs.resolve(load_conf().get("lang", "auto"))
 
 
 LANG = lang()
 
 
-_TR: dict = {}       # text → English; dropped when phrases are added
+def is_russian() -> bool:
+    return LANG == "ru"
+
+
+def prefer_en_assets() -> bool:
+    """Widget catalogs and other en|ru asset pairs: English for every non-Russian UI."""
+    return LANG != "ru"
+
+
+_TR: dict = {}       # text → translated; dropped when phrases / lang change
+
+
+def _to_en(text: str) -> str:
+    for ru, en in EN_PHRASES:
+        if ru in text:
+            text = text.replace(ru, en)
+    for rx, rep in EN_REGEX:
+        text = rx.sub(rep, text)
+    return text
 
 
 def tr(text):
-    if LANG != "en" or not isinstance(text, str) or not text:
+    if not isinstance(text, str) or not text or LANG == "ru":
         return text
-    n = (len(EN_PHRASES), len(EN_REGEX))
+    n = (len(EN_PHRASES), len(EN_REGEX), LANG)
     if _TR.get(None) != n or len(_TR) > 4000:
         _TR.clear()
         _TR[None] = n
@@ -4869,13 +4890,16 @@ def tr(text):
     if hit is not None:
         return hit
     src = text
-    for ru, en in EN_PHRASES:
-        if ru in text:
-            text = text.replace(ru, en)
-    for rx, rep in EN_REGEX:
-        text = rx.sub(rep, text)
-    _TR[src] = text
-    return text
+    en = _to_en(text)
+    if LANG == "en":
+        out = en
+    elif fling_i18n_packs is not None:
+        packed = fling_i18n_packs.translate_en(LANG, en)
+        out = packed if packed is not None else en
+    else:
+        out = en
+    _TR[src] = out
+    return out
 
 
 _LABEL_SET = QLabel.setText          # the setter as Qt has it: someone else's text is not translated
@@ -4894,7 +4918,7 @@ def set_verbatim(lbl, text):
 
 def install_translation():
     """Route every user-visible Qt string setter through tr()."""
-    if LANG != "en":
+    if is_russian():
         return
     from PyQt6.QtWidgets import QAbstractButton
     def wrap(cls, name):
@@ -5468,7 +5492,7 @@ def typo_ru(text: str) -> str:
     """Russian typography for wrapped text: a one- or two-letter word (и, в, с, на, по…)
     never hangs at the end of a line — it is glued to the next word. Russian UI only:
     in English the Russian string is still the translation key."""
-    return _SHORT_WORD.sub("\\1\u00a0", text) if LANG != "en" and "<" not in text else text
+    return _SHORT_WORD.sub("\\1\u00a0", text) if is_russian() and "<" not in text else text
 
 
 def ink(color) -> QColor:
@@ -5964,32 +5988,8 @@ def _paint_glyph(p: QPainter, name, size, color=None, weight=1.7):
 
 
 def flag_icon(code, w=22, h=15):
-    """Small rounded flag: "en" = United Kingdom, "ru" = Russia."""
-    dpr = QGuiApplication.primaryScreen().devicePixelRatio() if QGuiApplication.primaryScreen() else 1
-    k = dpr * 2
-    pm = QPixmap(int(w * k), int(h * k)); pm.setDevicePixelRatio(k)
-    pm.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pm); p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    clip = QPainterPath(); clip.addRoundedRect(QRectF(0, 0, w, h), 2.5, 2.5)
-    p.setClipPath(clip)
-    if code == "ru":
-        for i, col in enumerate(("#ffffff", "#0039a6", "#d52b1e")):
-            p.fillRect(QRectF(0, i * h / 3, w, h / 3 + 0.5), QColor(col))
-    else:
-        p.fillRect(QRectF(0, 0, w, h), QColor("#012169"))
-        for col, width in (("#ffffff", h * .2), ("#c8102e", h * .08)):
-            p.setPen(QPen(QColor(col), width))
-            p.drawLine(QPoint(0, 0), QPoint(w, h)); p.drawLine(QPoint(0, h), QPoint(w, 0))
-        p.setPen(Qt.PenStyle.NoPen)
-        p.fillRect(QRectF(w / 2 - h * .17, 0, h * .34, h), QColor("#ffffff"))
-        p.fillRect(QRectF(0, h / 2 - h * .17, w, h * .34), QColor("#ffffff"))
-        p.fillRect(QRectF(w / 2 - h * .1, 0, h * .2, h), QColor("#c8102e"))
-        p.fillRect(QRectF(0, h / 2 - h * .1, w, h * .2), QColor("#c8102e"))
-    p.setClipping(False)
-    p.setPen(QPen(QColor(0, 0, 0, 60), 0.8)); p.setBrush(Qt.BrushStyle.NoBrush)
-    p.drawRoundedRect(QRectF(0.4, 0.4, w - 0.8, h - 0.8), 2.5, 2.5)
-    p.end()
-    return QIcon(pm)
+    """Uniform country / auto flag (same 3:2 frame for every language)."""
+    return fling_flags.flag_icon(code, w, h)
 
 
 class CornerBar(QWidget):
@@ -6099,7 +6099,7 @@ class SidePill(QPushButton):
         self.setFixedWidth(self.sizeHint().width())
 
     def text_now(self) -> str:
-        return self.LABEL[1 if LANG == "en" else 0]
+        return tr(self.LABEL[0])
 
     def full_width(self) -> int:
         w = QFontMetrics(self._font()).horizontalAdvance(self.text_now())
@@ -8859,7 +8859,7 @@ class LiveWindow(QWidget):
                                 "заставка). Откройте главный экран ТВ и повторите."))
                 return
             self._delay_ms = ms
-            _ms = "ms" if LANG == "en" else "мс"
+            _ms = "мс" if is_russian() else "ms"
             fps = self._fps[-1][0] if self._fps else None
             codec, hw = getattr(self.state.screen, "codec_used", ("h264", False))
             parts = [tr("Отклик") + f" {_fmt_rtt_ms(ms, _ms)}"
@@ -9043,7 +9043,7 @@ class LiveWindow(QWidget):
                 self._status(note)
 
     def _show_health(self):
-        _ms, _s = ("ms", "s") if LANG == "en" else ("мс", "с")
+        _ms, _s = ("мс", "с") if is_russian() else ("ms", "s")
         pings = [p for p in self._pings if p is not None]
         lost = len(self._pings) - len(pings)
         rtt = sorted(pings)[len(pings) // 2] if pings else None          # median: one slow ping isn't a problem
@@ -9778,10 +9778,10 @@ class AdbConsole(QWidget):
         started = time.monotonic()
 
         def finished(code, _st):
-            en = LANG == "en"
-            what = ("stopped" if en else "остановлено") if getattr(p, "killed", False) else \
-                f"{'exit' if en else 'код'} {code}"
-            self._print(f"[{what} · {time.monotonic() - started:.1f} {'s' if en else 'с'}]\n")
+            ru = is_russian()
+            what = ("остановлено" if ru else "stopped") if getattr(p, "killed", False) else \
+                f"{'код' if ru else 'exit'} {code}"
+            self._print(f"[{what} · {time.monotonic() - started:.1f} {'с' if ru else 's'}]\n")
             self.go.setEnabled(True); self.stop_btn.setEnabled(False)
             print("adb console:", *args, "→", code, flush=True)
 
@@ -10678,7 +10678,7 @@ class Panel(QWidget):
         self.remote_badge = AdbBadge(18, compact=True, icon="remote", tips=REMOTE_TIPS)
         self.remote_badge.clicked.connect(self._remote_badge_click)
         self.switch = QToolButton()
-        self.switch.setText("Select TV" if LANG == "en" else "Выбрать ТВ")
+        self.switch.setText(tr("Выбрать ТВ"))
         self.switch.setFont(font(12))
         self.switch.setFixedHeight(24)
         self.switch.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -10711,14 +10711,14 @@ class Panel(QWidget):
         self.suggest_btn.hide()
         v.addWidget(padded(self.suggest_btn, EDGE_KEY, 2, EDGE_KEY, 0))
         v.addWidget(fw)
-        # theme and language right on the panel: a moon with Auto | Light | Dark, a globe with RU | EN
+        # theme and language right on the panel: a moon with Auto | Light | Dark, a globe + language menu
         import fling_settings
         qs = QHBoxLayout(); qs.setContentsMargins(14, 2, 14, 10); qs.setSpacing(6)
         moon = QLabel(); moon.setPixmap(fling_settings.icon("moon", 15, T.fg_a(0.6)).pixmap(15, 15))
         moon.setToolTip("Тема")
         qs.addWidget(moon)
         cur = load_conf().get("theme", "auto")
-        names = ["Auto", "Light", "Dark"] if LANG == "en" else ["Авто", "Светлая", "Тёмная"]
+        names = [tr("Авто"), tr("Светлая"), tr("Тёмная")]
         self.theme_seg = Segmented(names, 1 if cur in fling_themes.LIGHT_IDS else 2 if cur in fling_themes.DARK_IDS else 0,
                                  self._set_theme)
         qs.addWidget(self.theme_seg)
@@ -10726,9 +10726,29 @@ class Panel(QWidget):
         globe = QLabel(); globe.setPixmap(fling_settings.icon("globe", 15, T.fg_a(0.6)).pixmap(15, 15))
         globe.setToolTip("Язык")
         qs.addWidget(globe)
-        self.lang_seg = Segmented(["RU", "EN"], 0 if LANG == "ru" else 1,
-                                lambda i: self._toggle_lang() if ("ru", "en")[i] != LANG else None)
-        qs.addWidget(self.lang_seg)
+        pref = load_conf().get("lang", "auto")
+        self.lang_btn = QToolButton()
+        self.lang_btn.setIcon(flag_icon(LANG, fling_flags.ICON_W, fling_flags.ICON_H))
+        self.lang_btn.setIconSize(QSize(fling_flags.ICON_W, fling_flags.ICON_H))
+        self.lang_btn.setFixedHeight(24)
+        self.lang_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.lang_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.lang_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.lang_btn.setToolTip(tr("Язык"))
+        self.lang_btn.setStyleSheet(
+            "QToolButton{border:none;border-radius:6px;padding:2px 4px;background:transparent}"
+            f"QToolButton:hover{{background:{Theme.css(T.fg_a(0.09))}}}"
+            "QToolButton::menu-indicator{image:none;width:0}")
+        lm = QMenu(self.lang_btn)
+        for code, name in fling_langs.choices(include_auto=True):
+            title = tr(name) if code == "auto" else name
+            ic = flag_icon(code, fling_flags.ICON_W, fling_flags.ICON_H)
+            a = lm.addAction(ic, title)
+            a.setCheckable(True)
+            a.setChecked(code == pref)
+            a.triggered.connect(lambda _=False, c=code: self._set_lang(c))
+        self.lang_btn.setMenu(lm)
+        qs.addWidget(self.lang_btn)
         self._quick_icons = (moon, globe)
         self.b_quick = QWidget(); self.b_quick.setLayout(qs)     # may be hidden (layout), never moved
         v.addWidget(self.b_quick)
@@ -11308,9 +11328,11 @@ class Panel(QWidget):
         save_conf(c)
         restart_ui()
 
-    def _toggle_lang(self):
+    def _set_lang(self, code):
         c = self.state.conf
-        c["lang"] = "en" if LANG == "ru" else "ru"
+        if c.get("lang", "auto") == code:
+            return
+        c["lang"] = code
         save_conf(c)
         restart_ui()
 
@@ -13546,6 +13568,10 @@ class SetupWindow(QWidget):
         "viera": ("На ТВ: Меню → Сеть → Настройки приложения TV Remote → TV Remote: Вкл.",),
         "kodi": ("В Kodi: Настройки → Сервисы → Управление → «Разрешить удалённое управление по HTTP».",),
         "philips": ("На Philips: при включённом эфире наберите на пульте ТВ 5646877223 — так включается JointSpace.",),
+        "vizio": ("На Vizio введите код с экрана ТВ (сопряжение SmartCast).",),
+        "bravia": ("На Bravia: Настройки → Сеть → IP-управление → Pre-Shared Key — тот же ключ в FlingPort.",),
+        "vidaa": ("Для Hisense VIDAA укажите пути к своему клиентскому сертификату и ключу "
+                  "(FlingPort не поставляет сертификаты приложения).",),
     }
 
     def _net_remote_view(self, d) -> dict:
@@ -14141,7 +14167,7 @@ class HelpWindow(QWidget):
             fling_settings.F = sys.modules[__name__]
         window_base(self, tr("FlingPort — как пользоваться"))
         fit_window(self, 864, 640, 740, 460)
-        self._lang = "en" if LANG == "en" else "ru"
+        self._lang = "ru" if is_russian() else "en"
         self._variant = f"{self._lang}-{'dark' if T.dark else 'light'}"
         self.topics = fling_help.topics(self._lang, P.IS_WIN)
         root = QHBoxLayout(self); root.setContentsMargins(0, 0, 0, 0); root.setSpacing(0)

@@ -1,0 +1,11 @@
+{
+  "name": "mmm-flingportmute",
+  "version": "1.0.0",
+  "description": "Mute / unmute the selected TV. Needs FlingPort keys.",
+  "license": "MIT",
+  "author": "orfixe",
+  "private": true,
+  "main": "MMM-FlingPortMute.js",
+  "scripts": { "test": "node --test test/model.test.mjs" },
+  "flingport": { "permissions": ["state", "keys"], "hosts": [] }
+}

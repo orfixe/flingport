@@ -9,38 +9,53 @@ import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
 
-/** Tiny localization: Russian strings are the keys, English is looked up.
- *  Language pref "lang" in prefs "fling": "ru" | "en" | "auto" (default). */
+/** Tiny localization: Russian strings are the keys, English is looked up;
+ *  other languages map from English via {@link LangPacks}.
+ *  Pref "lang" in prefs "fling": auto|en|ru|de|fr|es|pt|it|pl|uk|tr|zh|ja|ko|nl|cs|ar|hi|sv|ro|hu|el|vi|id|th. */
 final class L {
     private L() {}
 
-    private static boolean en;
+    /** Resolved language code (never "auto"). */
+    private static String code = "en";
     private static final Map<String, String> EN = new HashMap<>();
 
     static void init(Context ctx) {
         Tailnet.init(ctx);
         Diag.init(ctx);                                    // every screen, service and receiver calls init first
         String pref = ctx.getSharedPreferences("fling", Context.MODE_PRIVATE).getString("lang", "auto");
-        if ("en".equals(pref)) en = true;
-        else if ("ru".equals(pref)) en = false;
-        else en = !"ru".equals(Locale.getDefault().getLanguage());
+        code = resolve(pref);
     }
 
-    static boolean english() { return en; }
+    /** Resolved UI language code (e.g. "de"); never "auto". */
+    static String code() { return code; }
 
+    /** Kept for existing callers: anything other than Russian. */
+    static boolean english() { return !"ru".equals(code); }
+
+    /** Stored preference: "auto" or a concrete code. */
     static String lang(Context ctx) {
         return ctx.getSharedPreferences("fling", Context.MODE_PRIVATE).getString("lang", "auto");
     }
 
     static void setLang(Context ctx, String lang) {
+        if (lang == null || lang.isEmpty()) lang = "auto";
         ctx.getSharedPreferences("fling", Context.MODE_PRIVATE).edit().putString("lang", lang).apply();
         init(ctx);
     }
 
+    /** Map pref or system language tag to a supported code; unknown → en. */
+    static String resolve(String pref) {
+        if (pref == null || pref.isEmpty() || "auto".equals(pref))
+            return LangPacks.mapLanguage(Locale.getDefault().getLanguage());
+        return LangPacks.supported(pref) ? pref : "en";
+    }
+
     static String t(String ru) {
-        if (!en) return ru;
-        String s = EN.get(ru);
-        return s != null ? s : ru;
+        if ("ru".equals(code)) return ru;
+        String en = EN.get(ru);
+        if ("en".equals(code) || en == null) return en != null ? en : ru;
+        String pack = LangPacks.of(code, en);
+        return pack != null ? pack : en;
     }
 
     static String f(String ru, Object... args) { return String.format(t(ru), args); }
@@ -67,6 +82,11 @@ final class L {
         e("Этот ТВ не принимает файлы", "This TV doesn't take files");
         e("Этот ТВ не включается по сети", "This TV can't be turned on over the network");
         e("ТВ отклонил команду", "The TV refused the command");
+        e("Для VIDAA укажите пути к своему клиентскому сертификату и ключу (FlingPort не поставляет сертификаты приложения).",
+          "For VIDAA set paths to your own client certificate and key (FlingPort does not ship app certificates).");
+        e("Vizio просит код с экрана ТВ.", "Vizio asks for the code shown on the TV.");
+        e("Укажите Pre-Shared Key Bravia (Настройки → Сеть → IP-управление).",
+          "Enter the Bravia Pre-Shared Key (Settings → Network → IP control).");
         e("Tailscale включён. Добавьте ТВ по адресу из Tailscale.", "Tailscale is on. Add the TV by its Tailscale address.");
         e("Проверяю связь с ТВ…", "Checking the connection to the TV…");
         // updates (Updater)

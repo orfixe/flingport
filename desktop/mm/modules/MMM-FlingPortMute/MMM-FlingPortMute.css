@@ -1,0 +1,12 @@
+/* SPDX-License-Identifier: MIT */
+.MMM-FlingPortMute .fpm-card { text-align: left; font-size: 13px; color: var(--color-text); }
+.MMM-FlingPortMute [hidden] { display: none !important }
+.fpm-btn {
+  border: 0; margin: 0; padding: 10px 12px; border-radius: 8px; font: inherit;
+  cursor: pointer; width: 100%; text-align: left;
+  color: var(--color-text-bright); background: rgba(127,127,127,0.22);
+}
+.fpm-btn.fpm-on { background: var(--color-accent, #4a7dd6); color: #fff; }
+.fpm-btn:disabled { opacity: 0.45; cursor: default; }
+.fpm-btn:focus-visible { outline: 2px solid var(--color-accent, #4a7dd6); }
+.fpm-note { margin-top: 6px; color: var(--color-text-dimmed); }

@@ -1,0 +1,23 @@
+/* SPDX-License-Identifier: MIT */
+.MMM-FlingPortClock .fpc-card {
+  text-align: left;
+  color: var(--color-text);
+  line-height: 1.2;
+}
+.fpc-time {
+  font-size: 28px;
+  font-weight: 300;
+  color: var(--color-text-bright);
+  font-variant-numeric: tabular-nums;
+}
+.fpc-sec {
+  font-size: 16px;
+  margin-left: 4px;
+  color: var(--color-text-dimmed);
+  font-variant-numeric: tabular-nums;
+}
+.fpc-date {
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--color-text-dimmed);
+}

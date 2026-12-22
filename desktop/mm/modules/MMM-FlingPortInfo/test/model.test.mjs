@@ -1,0 +1,1 @@
+import test from "node:test";import assert from "node:assert/strict";import {createRequire} from "node:module";const M=createRequire(import.meta.url)("../info-model.js");test("ok",()=>assert.ok(M.canPress({tv:{name:"A",online:true}},false)));

@@ -1,0 +1,11 @@
+{
+  "name": "mmm-flingportclock",
+  "version": "1.0.0",
+  "description": "Local clock and date. Offline; no TV commands.",
+  "license": "MIT",
+  "author": "orfixe",
+  "private": true,
+  "main": "MMM-FlingPortClock.js",
+  "scripts": { "test": "node --test test/model.test.mjs" },
+  "flingport": { "permissions": [], "hosts": [] }
+}

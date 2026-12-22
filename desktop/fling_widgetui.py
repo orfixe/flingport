@@ -38,7 +38,12 @@ NAMES = {"MMM-FlingPortKeys": ("Быстрые кнопки", "Quick keys"),
          "MMM-FlingPortNow": ("Сейчас на ТВ", "Now on TV"), "MMM-FlingPortBreak": ("Перерыв", "Break"),
          "MMM-FlingPortVolume": ("Громкость", "Volume"), "weather": ("Погода", "Weather"),
          "MMM-APOD": ("Астрофото дня", "Astronomy picture of the day"), "MMM-SolarPicture": ("Солнце сейчас", "The Sun now"),
-         "MMM-WiFiPassword": ("Wi-Fi для гостей", "Wi-Fi for guests"), "MMM-MCHF-Luna": ("Луна сейчас", "The Moon now")}
+         "MMM-WiFiPassword": ("Wi-Fi для гостей", "Wi-Fi for guests"), "MMM-MCHF-Luna": ("Луна сейчас", "The Moon now"),
+         "MMM-FlingPortClock": ("Часы", "Clock"), "MMM-FlingPortStopwatch": ("Секундомер", "Stopwatch"),
+         "MMM-FlingPortMute": ("Без звука", "Mute"), "MMM-FlingPortChannels": ("Каналы", "Channels"),
+         "MMM-FlingPortHome": ("Главный экран", "TV Home"), "MMM-FlingPortBack": ("Назад", "Back"),
+         "MMM-FlingPortPlay": ("Играть / пауза", "Play / Pause"),
+         "MMM-FlingPortVolStep": ("Громкость ±", "Volume ±"), "MMM-FlingPortInfo": ("Инфо", "Info")}
 PERMISSION_TEXT = {
     "state": "Видеть, что играет на ТВ, его название и громкость",
     "keys": "Нажимать кнопки пульта",
@@ -62,7 +67,11 @@ PHRASES = [
     (PERMISSION_TEXT["climate.set"], "Change the temperature on the thermostat"),
     ("Модули MagicMirror² (zip или папка) во втором окне. FlingPort с проектом не связан.",
      "MagicMirror² modules (zip or folder) in the side window. Not affiliated with the project."),
-    ("Мини-приложений пока нет.", "No mini apps yet."), ("Найти модули…", "Find modules…"),
+    ("Мини-приложений пока нет.", "No mini apps yet."),
+    ("Встроенные мини-приложения и модули MagicMirror² (zip или папка) — во втором окне панели.",
+     "Built-in mini apps and MagicMirror² modules (zip or folder) — in the panel's second window."),
+    ("FlingPort с проектом MagicMirror не связан; свои модули можно добавить ниже.",
+     "FlingPort is not tied to the MagicMirror project; you can add your own modules below."), ("Найти модули…", "Find modules…"),
     ("Добавить zip…", "Add a zip…"), ("Добавить папку…", "Add a folder…"),
     ("Модуль в zip (*.zip)", "Module in a zip (*.zip)"), ("Папка модуля", "The module's folder"),
     ("Добавить мини-приложение", "Add a mini app"), ("Добавить", "Add"),
@@ -132,7 +141,7 @@ def bind(mod) -> None:
 
 def title_of(name: str) -> str:
     ru, en = NAMES.get(name, (name, name))
-    return en if F.LANG == "en" else ru
+    return en if F.LANG != "ru" else ru
 
 
 def catalog_kind(path: str) -> str | None:
@@ -535,12 +544,14 @@ class AppLink:
         st = s.status or {}
         known = s.has_media and not s.cast_stuck
         vol = F.tv_volume_known(s)
+        muted = bool(vol["muted"]) if vol and "muted" in vol else None
         return {"tv": {"name": F.TA.clean_name(s.device["name"]) if s.device else None,
                        "online": s.tv_status(s.device) is True},
                 "app": F.app_name(s.tv_app) or st.get("app"), "title": st.get("title") if known else None,
                 "playing": bool(s.is_playing),
                 "volume": 100 * vol["level"] / vol["max"] if vol
-                else s.volume if s.device and not F.volume_asked(s) else None, **self.look()}
+                else s.volume if s.device and not F.volume_asked(s) else None,
+                "muted": muted, **self.look()}
 
     def key(self, name):
         if not s_ready(self.s):
@@ -1237,7 +1248,8 @@ class WidgetsPage(QWidget):
         self.library = cards.library if cards is not None else W.Library()
         v = QVBoxLayout(self); v.setContentsMargins(*F.PAGE_MARGINS); v.setSpacing(F.PAGE_SPACING)
         v.addWidget(S.heading("Мини-приложения"))
-        v.addWidget(S.note("Модули MagicMirror² (zip или папка) во втором окне. FlingPort с проектом не связан."))
+        v.addWidget(S.note("Встроенные мини-приложения и модули MagicMirror² (zip или папка) — во втором окне панели."))
+        v.addWidget(S.note("FlingPort с проектом MagicMirror не связан; свои модули можно добавить ниже."))
         v.addWidget(S.section("На панели"))
         box, self.mine = S.card(); v.addWidget(box)
         row = QHBoxLayout(); row.setSpacing(8)
@@ -1320,7 +1332,7 @@ class WidgetsPage(QWidget):
     def add(self, path: str) -> dict | None:
         try:
             pkg = W.Package(W.read_package(path))
-            start = W.bundled_start(path, "en" if F.LANG == "en" else "ru")
+            start = W.bundled_start(path, "en" if F.LANG != "ru" else "ru")
             dlg = AddDialog(pkg, self.library.get(pkg.name), self.window(), start)
             if dlg.exec() != QDialog.DialogCode.Accepted:
                 return None
