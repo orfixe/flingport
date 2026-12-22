@@ -22,7 +22,7 @@ import Testing
         #expect(!TVReachability.tunnelled("100.101.5.7", route: { _ in "100.64.0.2" }, mine: mine))
         #expect(!TVReachability.tunnelled("192.168.50.121", route: { _ in "" }, mine: mine))
         #expect(!TVReachability.tunnelled("wfd:Room TV", route: { _ in "198.18.0.1" }, mine: mine))
-        #expect(!TVReachability.tunnelled("192.168.8", route: { _ in "198.18.0.1" }, mine: mine))
+        #expect(!TVReachability.tunnelled("192.168.50", route: { _ in "198.18.0.1" }, mine: mine))
     }
 
     @Test func test_this_macs_own_route_and_addresses_read() {

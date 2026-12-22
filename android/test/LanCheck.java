@@ -31,13 +31,13 @@ public final class LanCheck {
 
     public static void main(String[] args) throws Exception {
         // ---- an address as text: no lookup, nothing but a.b.c.d
-        check("a plain address", Arrays.equals(LanRule.v4("192.168.50.113"), new byte[]{(byte) 192, (byte) 168, 8, 113}));
+        check("a plain address", Arrays.equals(LanRule.v4("192.168.50.113"), new byte[]{(byte) 192, (byte) 168, 50, 113}));
         check("the edges", Arrays.equals(LanRule.v4("0.0.0.0"), new byte[4])
                 && Arrays.equals(LanRule.v4("255.255.255.255"), new byte[]{-1, -1, -1, -1}));
         check("the same bytes as Java's own reading", Arrays.equals(LanRule.v4("10.0.3.77"), ip("10.0.3.77")));
-        for (String no : new String[]{null, "", "tv.local", "img.youtube.com", "192.168.8", "192.168.50.1.2", "192.168.50.256",
-                "192.168.50.", ".168.8.1", "192.168..1", "192.168.50.1 ", "192.168.50.-1", "192.168.50.+1", "1921.168.8.1",
-                "0x7f.0.0.1", "[::1]", "::1", "fe80::1", "192.168.50.1:8080", "１９２.168.8.1"})
+        for (String no : new String[]{null, "", "tv.local", "img.youtube.com", "192.168.50", "192.168.50.1.2", "192.168.50.256",
+                "192.168.50.", ".168.50.1", "192.168..1", "192.168.50.1 ", "192.168.50.-1", "192.168.50.+1", "1921.168.50.1",
+                "0x7f.0.0.1", "[::1]", "::1", "fe80::1", "192.168.50.1:8080", "１９２.168.50.1"})
             check("not an address: " + no, LanRule.v4(no) == null);
 
         // ---- the phone at home on 192.168.50.x, with and without a VPN
