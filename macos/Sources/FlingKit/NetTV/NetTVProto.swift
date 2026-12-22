@@ -804,7 +804,7 @@ public enum NetTVProto {
         if let items = m["ITEMS"] as? [Any] {
             let want = Set(names.map { $0.lowercased() })
             for o in items {
-                let it = obj(o)
+                let it = Self.obj(o)
                 let cname = str(it, "CNAME")
                 let name = cname.isEmpty ? str(it, "NAME") : cname
                 if want.contains(name.lowercased()) { return it["VALUE"] }
@@ -996,7 +996,7 @@ public enum NetTVProto {
 
     public static func vidaaClientID(mac: String = "") -> String {
         let hex = mac.filter(\.isHexDigit)
-        let id = hex.count >= 12 ? String(hex.prefix(12)) : UUID().uuidString.filter(\.isHexDigit).prefix(12)
+        let id = hex.count >= 12 ? String(hex.prefix(12)) : String(UUID().uuidString.filter(\.isHexDigit).prefix(12))
         return "\(id.uppercased())$his$fling_vidaa"
     }
 
