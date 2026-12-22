@@ -92,6 +92,7 @@ $dirty = [bool](git -C $Repo status --porcelain --untracked-files=no 2>$null)
 $languageData = @()
 if (Test-Path (Join-Path $D 'fling_i18n_packs.py')) {
   $languageData = @('--add-data', "$(Join-Path $D 'i18n\*.json');i18n")
+  # desktop/i18n holds only the language packs (*.json); generator scripts stay in tools/
 }
 Exec $Py -m PyInstaller --noconfirm --clean --windowed --name Fling @languageData `
   --icon $Ico --version-file $VerInfo `

@@ -176,7 +176,10 @@ cp -r "$SRC/desktop/mm" "$DATA/mm"
 chmod -R u=rwX,go=rX "$DATA/mm"
 if [[ -f "$SRC/desktop/fling_i18n_packs.py" ]]; then
     mkdir -p "$DATA/i18n"
-    install -m 644 "$SRC"/desktop/i18n/*.json "$DATA/i18n/"
+    for f in "$SRC"/desktop/i18n/*.json; do
+        [[ "$(basename "$f")" == _* ]] && continue
+        install -m 644 "$f" "$DATA/i18n/"
+    done
 fi
 rm -f "$DATA/tv-keyboard.apk" "$DATA/fling_tvkeyboard.py"     # FlingPort's own TV keyboard, up to 0.13.0
 # FlingPort's helper for the TV (names and icons of its apps, for the tiles): the same two places

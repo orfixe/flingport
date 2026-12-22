@@ -205,7 +205,7 @@ too: ZeroTier, NetBird, WireGuard. See [docs/tailscale.md](docs/tailscale.md).
 - On the Mac: remotes for the desktop and Notification Center — three widgets, small to large.
 - On Android: remotes for the home screen — nine widgets with a few large keys and a dot for whether the TV answers.
 - 11 themes on the computer, Material You on Android.
-- English and Russian interface.
+- English and Russian interface. The interface is also machine-translated into 22 languages; there may be inaccuracies, and missing strings stay in English. Arabic text is shown, and the layout stays left to right.
 - A “How to use” guide with pictures of the windows: the “?” button in the panel.
 
 <details>
@@ -247,6 +247,7 @@ too: ZeroTier, NetBird, WireGuard. See [docs/tailscale.md](docs/tailscale.md).
 | **Catalog**: official TV apps, checked before install | ✓ | ✓ | ✓ | — | — |
 | Signed releases, guard against foreign processes | ✓ | — | ✓ | — | — |
 | English / Russian UI | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Machine-translated UI (22 languages; missing strings in English) | ✓ | ✓ | ✓ | ✓ | — |
 | TV screenshot over ADB (saved to Pictures/Fling) | ✓ | ✓ | ✓ | ✓ | — |
 | Install an APK on the TV over ADB (pick a file, or right-click it in Explorer) | ✓ | ✓ | ✓ pick a file, drop it, or “Open With” in Finder | ✓ pick files on the phone | — |
 | The TV's apps: list, stop, disable, uninstall, save the APK | — | — | — | ✓ | — |

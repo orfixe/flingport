@@ -153,7 +153,6 @@
     "A small panel: what's playing, the main keys, the volume.": "Kleine Leiste: was läuft, Haupttasten, Lautstärke.",
     "Control from the keyboard": "Mit der Tastatur steuern",
     "Cast the tab": "Tab senden",
-    "Works with the panel closed.": "Funktioniert auch bei geschlossener Leiste.",
     "Press the keys…": "Tasten drücken…",
     "Needs Win, Ctrl or Alt": "Benötigt Win, Strg oder Alt",
     "Not set": "Nicht festgelegt",
@@ -223,7 +222,6 @@
     " Keyboard": " Tastatur",
     " Mic": " Mikrofon",
     "Keyboard": "Tastatur",
-    "Mic": "Mikrofon",
     "Voice search": "Sprachsuche",
     "Stop voice search": "Sprachsuche stoppen",
     "Voice search is already running.": "Sprachsuche läuft bereits.",
@@ -396,9 +394,7 @@
     "Back to the side window": "Zurück zum Seitenfenster",
     "Move to the panel": "In die Leiste verschieben",
     "Drop the widget here": "Widget hier ablegen",
-    "Pair remote": "Fernbedienung koppeln",
-    "Couldn't check. Open “Releases” below.": "Prüfung fehlgeschlagen. Öffnen Sie unten „Versionen“.",
-    "Sees the open tab, adds a toolbar button. Needs a restart.": "Sieht den offenen Tab, fügt eine Symbolleisten-Schaltfläche hinzu. Neustart nötig."
+    "Couldn't check. Open “Releases” below.": "Prüfung fehlgeschlagen. Öffnen Sie unten „Versionen“."
   },
   "welcome": {
     "title": "Willkommen bei FlingPort",

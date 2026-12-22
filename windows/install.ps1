@@ -136,7 +136,8 @@ Copy-Item (Join-Path $Repo 'desktop\*.py') (Join-Path $App 'app') -Force
 if (Test-Path (Join-Path $Repo 'desktop\fling_i18n_packs.py')) {
   $langDir = Join-Path $App 'app\i18n'
   New-Item -ItemType Directory -Force -Path $langDir | Out-Null
-  Copy-Item (Join-Path $Repo 'desktop\i18n\*.json') $langDir -Force
+  Get-ChildItem (Join-Path $Repo 'desktop\i18n\*.json') | Where-Object { $_.Name -notlike '_*' } |
+    Copy-Item -Destination $langDir -Force
 }
 # widgets: the page they run in, the ones that come with FlingPort, and Microsoft's loader of the web view
 Remove-Item (Join-Path $App 'app\mm') -Recurse -Force -ErrorAction SilentlyContinue
