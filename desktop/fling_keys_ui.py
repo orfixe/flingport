@@ -332,7 +332,7 @@ class KeysPage:
         if d.exec() != QDialog.DialogCode.Accepted:
             return
         path, _ = QFileDialog.getSaveFileName(self.win, self.F.tr("Ключи FlingPort"),
-                                              os.path.join(P.downloads_dir(), "Flingport.flingkeys"),
+                                              os.path.join(P.downloads_dir(), "FlingPort.flingkeys"),
                                               "FlingPort (*.flingkeys)")
         if not path:
             return

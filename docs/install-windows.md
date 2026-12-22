@@ -102,7 +102,7 @@ then `about:addons` → ⚙ → **Install Add-on From File…**.
 
 Safari is Mac-only, so its extension works with FlingPort running on that Mac
 (`python3 desktop/fling_app.py`). Build with Xcode: `./extension/safari/build-safari.sh`, open
-the resulting `Flingport.app` once, allow unsigned extensions in Safari's Develop menu, and enable
+the resulting `extension/dist/safari-app/FlingPort.app` once, allow unsigned extensions in Safari's Develop menu, and enable
 FlingPort in Safari → Settings → Extensions.
 
 ### Extension settings
