@@ -29,7 +29,7 @@ struct ShortcutsSettings: View {
                     .font(.system(size: 11)).foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 HStack {
-                    Text(Lang.isRussian ? BridgeActions.action("cast_tab")!.ru : BridgeActions.action("cast_tab")!.en)
+                    Text(InlineRU.action(BridgeActions.action("cast_tab")!))
                     Spacer()
                     Text(GlobalHotkey.label).font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
                 }
@@ -69,7 +69,7 @@ struct ShortcutsSettings: View {
     /// general table would give "Up" the scene editor's «Выше».
     private func title(_ a: HotkeyAction) -> String {
         if let name = a.name { return tr(a.title) + name }
-        if let b = BridgeActions.action(a.id) { return Lang.isRussian ? b.ru : b.en }
+        if let b = BridgeActions.action(a.id) { return InlineRU.action(b) }
         return tr(a.title)
     }
 

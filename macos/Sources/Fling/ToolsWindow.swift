@@ -263,7 +263,7 @@ struct ToolCard: View {
 
     @ViewBuilder func status(_ row: ToolsModel.Row, _ use: ToolCopy?) -> some View {
         if row.running != nil { Text(tr("Installing…")).font(.caption).foregroundStyle(.blue) }
-        else if use == nil, !row.scanning { Text(verbatim: Lang.isRussian ? "Не найден" : "Not found")     /* the device list has this line as "Не найдено" */.font(.caption).foregroundStyle(.red) }
+        else if use == nil, !row.scanning { Text(verbatim: tr("Not found"))     /* the device list has this line as "Не найдено" */.font(.caption).foregroundStyle(.red) }
         else if let use, !use.compatible { Text(tr("Outdated")).font(.caption).foregroundStyle(.orange) }
         else if use != nil { Text(tr("Found")).font(.caption).foregroundStyle(.green) }
     }

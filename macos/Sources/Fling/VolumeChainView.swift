@@ -397,8 +397,6 @@ struct StepSlider: View {
 
 /// The volume block's words, English / Russian (Lang), with the devices' own names.
 enum VolumeText {
-    private static var ru: Bool { Lang.isRussian }
-
     /// A hop's name: its own, else "TV LG" / "Sound system Denon", else what it is; with the
     /// output the sound leaves by: "Demo Speaker (Bluetooth)", "Soundbar (optical)", "HDMI ARC".
     static func title(_ hop: AudioChain.Hop) -> String {
@@ -407,10 +405,10 @@ enum VolumeText {
         if hop.kind == .speaker, let p = hop.port { return speakerWord(p) }
         let what: String
         switch hop.kind {
-        case .tv: what = ru ? "Телевизор" : "TV"
-        case .receiver: what = ru ? "Звуковая система" : "Sound system"
-        case .box: what = ru ? "Приставка" : "Box"
-        case .itself, .speaker: what = ru ? "Телевизор" : "TV"
+        case .tv: what = InlineRU.tvSet
+        case .receiver: what = tr("Sound system")
+        case .box: what = tr("Box")
+        case .itself, .speaker: what = InlineRU.tvSet
         }
         if hop.kind == .receiver, hop.maker == nil, let port { return port }     // "HDMI ARC"
         let named = hop.maker.map { "\(what) \($0)" } ?? what
@@ -422,9 +420,9 @@ enum VolumeText {
         switch p {
         case .bluetooth: return "Bluetooth"
         case .usb: return "USB"
-        case .optical: return ru ? "оптика" : "optical"
-        case .line: return ru ? "линейный выход" : "line out"
-        case .headphones: return ru ? "наушники" : "headphones"
+        case .optical: return tr("optical")
+        case .line: return tr("line out")
+        case .headphones: return tr("headphones")
         case .hdmiARC: return "HDMI ARC"
         case .hdmiEARC: return "HDMI eARC"
         case .hdmi, .speaker, .other: return nil
@@ -434,52 +432,42 @@ enum VolumeText {
     /// A speaker with no name of its own, by its output.
     static func speakerWord(_ p: AudioOutput.Port) -> String {
         switch p {
-        case .bluetooth: return ru ? "Bluetooth-колонка" : "Bluetooth speaker"
-        case .usb: return ru ? "USB-аудио" : "USB audio"
-        case .optical: return ru ? "Саундбар (оптика)" : "Soundbar (optical)"
-        case .line: return ru ? "Колонки (линейный выход)" : "Speakers (line out)"
-        case .headphones: return ru ? "Наушники" : "Headphones"
+        case .bluetooth: return tr("Bluetooth speaker")
+        case .usb: return tr("USB audio")
+        case .optical: return tr("Soundbar (optical)")
+        case .line: return tr("Speakers (line out)")
+        case .headphones: return tr("Headphones")
         case .hdmiARC: return "HDMI ARC"
         case .hdmiEARC: return "HDMI eARC"
         case .hdmi: return "HDMI"
-        case .speaker, .other: return ru ? "Динамики" : "Speakers"
+        case .speaker, .other: return tr("Speakers")
         }
     }
 
     /// A fixed-volume output: the volume is set on the speaker / soundbar itself.
     static func fixedLine(_ hop: AudioChain.Hop) -> String {
-        if let n = hop.name, !n.isEmpty {
-            return ru ? "Громкость меняется на самом устройстве: \(n)" : "The volume is set on \(n) itself"
-        }
-        return ru ? "Громкость меняется на самой колонке или саундбаре" : "The volume is set on the speaker or soundbar itself"
+        if let n = hop.name, !n.isEmpty { return trf("The volume is set on {1} itself", n) }
+        return tr("The volume is set on the speaker or soundbar itself")
     }
 
-    static var evenOut: String { ru ? "Выровнять" : "Even out" }
+    static var evenOut: String { tr("Even out") }
 
     static func evenOutHelp(_ hop: AudioChain.Hop) -> String {
-        ru ? "\(title(hop)) не на максимуме, поэтому звук тише. Выровнять: \(title(hop)) на максимум, а главная громкость тише на столько же — громкость в комнате не изменится."
-           : "\(title(hop)) is below its top, so it is quieter. Even out: \(title(hop)) to its top and the main volume down by as much — the room sounds the same."
+        trf("{1} is below its top, so it is quieter. Even out: {1} to its top and the main volume down by as much — the room sounds the same.", title(hop))
     }
 
     /// "<box> volume: 60%".
     static func line(_ hop: AudioChain.Hop) -> String {
         let n = title(hop)
-        guard hop.known else { return ru ? "Громкость: \(n)" : "\(n) volume" }
-        return ru ? "Громкость \(n): \(hop.percent)%" : "\(n) volume: \(hop.percent)%"
+        guard hop.known else { return trf("{1} volume", n) }
+        return trf("{1} volume: {2}%", n, hop.percent)
     }
 
     static func keysHelp(_ hop: AudioChain.Hop, onScreen: Bool) -> String {
         let n = title(hop)
-        switch (onScreen, ru) {
-        case (true, true): return "Громкость: \(n)"
-        case (true, false): return "\(n) volume"
-        case (false, true) where hop.via == .network: return "Громкость \(n): по сети, через его собственный пульт"
-        case (false, false) where hop.via == .network: return "\(n) volume: over the network, its own remote"
-        case (false, true) where hop.kind == .speaker: return "Громкость: \(n)"
-        case (false, false) where hop.kind == .speaker: return "\(n) volume"
-        case (false, true): return "Громкость \(n): кнопки идут через HDMI-CEC"
-        case (false, false): return "\(n) volume: the keys go over HDMI-CEC"
-        }
+        if onScreen || hop.kind == .speaker && hop.via != .network { return trf("{1} volume", n) }
+        if hop.via == .network { return trf("{1} volume: over the network, its own remote", n) }
+        return trf("{1} volume: the keys go over HDMI-CEC", n)
     }
 
     /// A TV behind the box whose level is only read: "Samsung TV: 8%".
@@ -488,14 +476,13 @@ enum VolumeText {
         return hop.known ? "\(n): \(hop.percent)%" : n
     }
 
-    static var allowControl: String { ru ? "Разрешить управление…" : "Allow control…" }
+    static var allowControl: String { tr("Allow control…") }
     static var allowControlHelp: String {
-        ru ? "Телевизор спросит, можно ли FlingPort им управлять; после «Разрешить» его громкость меняется отсюда"
-           : "The TV asks whether FlingPort may control it; after Allow its volume is set from here"
+        tr("The TV asks whether FlingPort may control it; after Allow its volume is set from here")
     }
-    static var pressAllow: String { ru ? "Нажмите «Разрешить» на телевизоре" : "Press Allow on the TV" }
+    static var pressAllow: String { tr("Press Allow on the TV") }
 
-    static var mute: String { ru ? "Без звука" : "Mute" }
-    static var shown: String { ru ? "открыто" : "shown" }
-    static var hidden: String { ru ? "скрыто" : "hidden" }
+    static var mute: String { tr("Mute") }
+    static var shown: String { tr("shown") }
+    static var hidden: String { tr("hidden") }
 }

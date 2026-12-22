@@ -370,7 +370,7 @@ final class PortServices: ObservableObject {
             throw BridgeActions.Failure("unknown_action", "unknown action \(action)")
         }
         var snap = snapshot()
-        if let a = BridgeActions.action(action) { snap["message"] = Lang.isRussian ? a.ru : a.en }   // protocol 2
+        if let a = BridgeActions.action(action) { snap["message"] = InlineRU.action(a) }   // protocol 2
         return snap
     }
 

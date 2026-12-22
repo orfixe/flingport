@@ -128,15 +128,6 @@ enum Lang {
 func tr<S: StringProtocol>(_ s: S) -> String {
     let text = PlainWords.english[String(s)] ?? String(s)   // port: L10nConnection.swift
     if Lang.isRussian, !text.isEmpty {
-        let patternTables: [[(NSRegularExpression, String)]] = [
-            RU.patterns,
-            TailscaleRU.patterns,
-            RemoteRU.patterns,
-            SamsungRU.patterns,
-            NetTVRU.patterns,
-            MediaTVRU.patterns,
-            TVHelperRU.patterns,
-        ]
         for table in russianExactTables { if let ru = table[text] { return ru } }
         // port: feature tables that translate with their own logic
         let translators: [(String) -> String?] = [
@@ -144,7 +135,7 @@ func tr<S: StringProtocol>(_ s: S) -> String {
             ToolsRU.lookup,
         ]
         for t in translators { if let ru = t(text) { return ru } }
-        for (rx, template) in patternTables.joined() {
+        for (rx, template) in russianPatterns {
             let range = NSRange(text.startIndex..., in: text)
             if rx.firstMatch(in: text, range: range) != nil {
                 let replaced = rx.stringByReplacingMatches(in: text, range: range, withTemplate: template)
@@ -156,11 +147,24 @@ func tr<S: StringProtocol>(_ s: S) -> String {
         return text
     }
     // Thin packs for a few non-ru codes; everything else stays English.
-    if Lang.current != "en", !text.isEmpty, let hit = ExtraL10n.lookup(text, lang: Lang.current) {
-        return hit
+    if Lang.current != "en", !text.isEmpty {
+        if let hit = ExtraL10n.lookup(text, lang: Lang.current) { return hit }
+        // port: what Russian gets by rule, from the language's own table (L10nInline.swift)
+        if let hit = RuleWords.translate(text, lang: Lang.current) { return hit }
     }
     return text
 }
+
+/// The Russian rules `tr()` tries after the exact tables: a pattern and what it turns into.
+let russianPatterns: [(NSRegularExpression, String)] = [
+    RU.patterns,
+    TailscaleRU.patterns,
+    RemoteRU.patterns,
+    SamsungRU.patterns,
+    NetTVRU.patterns,
+    MediaTVRU.patterns,
+    TVHelperRU.patterns,
+].flatMap { $0 }
 
 /// The Russian tables `tr()` looks through, in order.
 // port: one line per extra table (L10n+*.swift files of each feature)
@@ -187,6 +191,8 @@ private let russianExactTables: [[String: String]] = [
     GuardL10n.ru,
     ShortcutsRU.exact,     // port: ShortcutsL10n.swift
     AboutRU.exact,         // port: AboutSettings.swift
+    InlineRU.exact,        // port: L10nInline.swift
+    InlineRU.actions,
 ]
 
 
@@ -206,6 +212,7 @@ extension Lang {
     /// The English phrases the Russian tables have words for.
     private static var russianPhrases: Set<String> {
         Set(russianExactTables.flatMap(\.keys)).union(ADBRU.exact.keys).union(ToolsRU.exact.keys)
+            .union(ToolsRU.installErrors.keys).union(RuleWords.keys)   // what Russian gets by rule counts too
     }
     /// Every phrase that is translated anywhere: what a language is measured against.
     private static var allPhrases: Set<String> { all.reduce(into: russianPhrases) { $0.formUnion(ExtraL10n.phrases($1)) } }

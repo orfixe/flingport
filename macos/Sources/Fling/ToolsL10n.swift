@@ -150,6 +150,7 @@ enum ToolsRU {
             "ТВ ещё не разрешил этот Mac — подтвердите запрос ADB на экране ТВ.",
     ]
 
+    static let serverCode = "the server responded with code "
     static let installPrefix = "the TV didn't install the app: "
     static let installErrors: [String: String] = [
         "the TV already has this app with a different signature (from Google Play, for example) — remove it on the TV and try again.":
@@ -169,8 +170,8 @@ enum ToolsRU {
             let rest = String(text.dropFirst(installPrefix.count))
             return "ТВ не установил приложение: " + (installErrors[rest] ?? rest)
         }
-        if text.hasPrefix("the server responded with code ") {
-            return "сервер ответил кодом " + text.dropFirst("the server responded with code ".count)
+        if text.hasPrefix(serverCode) {
+            return "сервер ответил кодом " + text.dropFirst(serverCode.count)
         }
         return nil
     }

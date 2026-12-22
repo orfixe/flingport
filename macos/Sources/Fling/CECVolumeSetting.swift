@@ -30,30 +30,22 @@ struct CECVolumeSetting: View {
         }
     }
 
-    private static var ru: Bool { Lang.isRussian }
-    static var title: String { ru ? "Громкость по HDMI-CEC" : "Volume over HDMI-CEC" }
+    static var title: String { tr("Volume over HDMI-CEC") }
 
     private var note: String {
-        let ru = Self.ru
-        guard box != nil else { return ru ? "Для приставки Android TV, вставленной в телевизор." : "For an Android TV box plugged into a TV." }
-        if failed == box {
-            return ru ? "Не получилось. Проверьте, что HDMI-CEC включён в настройках приставки."
-                : "That didn't work. Check that HDMI-CEC is on in the box's settings."
-        }
-        guard adb.connectedClient?.ip == box else { return ru ? "Нужен ADB: подключите его в панели." : "Needs ADB: connect it in the panel." }
-        guard let cec else { return ru ? "Спрашиваю приставку…" : "Asking the box…" }
-        if cec.selfIsTV { return ru ? "Это сам телевизор: его громкость и так меняется напрямую." : "This is a TV itself: its volume is set directly." }
+        guard box != nil else { return tr("For an Android TV box plugged into a TV.") }
+        if failed == box { return tr("That didn't work. Check that HDMI-CEC is on in the box's settings.") }
+        guard adb.connectedClient?.ip == box else { return tr("Needs ADB: connect it in the panel.") }
+        guard let cec else { return tr("Asking the box…") }
+        if cec.selfIsTV { return tr("This is a TV itself: its volume is set directly.") }
         if !cec.canForward, !on {
-            return ru ? "Телевизоры Samsung не слушают громкость по HDMI-CEC. Добавьте телевизор в список устройств: он управляется по сети."
-                : "Samsung TVs ignore volume over HDMI-CEC. Add the TV to the devices: it is controlled over the network."
+            return tr("Samsung TVs ignore volume over HDMI-CEC. Add the TV to the devices: it is controlled over the network.")
         }
         let to = [cec.audioSystem, cec.tvName].compactMap { $0 }.first { !AudioChain.plainName($0) }
-        let whom = to.map { "“\($0)”" }
         if on {
-            return ru ? "− / + приставка передаёт дальше: \(to.map { "«\($0)»" } ?? "телевизору или ресиверу"). Уровень по HDMI-CEC не виден, поэтому без ползунка."
-                : "The box passes − / + on to \(whom ?? "the TV or receiver"). HDMI-CEC tells no level, so there is no slider."
+            if let to { return trf("The box passes − / + on to “{1}”. HDMI-CEC tells no level, so there is no slider.", to) }
+            return tr("The box passes − / + on to the TV or receiver. HDMI-CEC tells no level, so there is no slider.")
         }
-        return ru ? "− / + будут менять громкость телевизора или ресивера, а не приставки. Ползунка не будет."
-            : "− / + will change the TV's or receiver's volume, not the box's. There will be no slider."
+        return tr("− / + will change the TV's or receiver's volume, not the box's. There will be no slider.")
     }
 }

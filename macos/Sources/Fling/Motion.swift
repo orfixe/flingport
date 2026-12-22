@@ -76,7 +76,7 @@ struct MotionSettings: View {
         Picker(tr("Animations"), selection: Binding(get: { motion.mode }, set: { motion.set($0) })) {
             Text(tr("As in the system")).tag(MotionMode.system)
             Text(tr("Always")).tag(MotionMode.on)
-            Text(Lang.isRussian ? "Выключены" : "Off").tag(MotionMode.off)
+            Text(Lang.current == "en" ? "Off" : tr("Animations off")).tag(MotionMode.off)
         }
         Text(tr(note)).font(.system(size: 11)).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)

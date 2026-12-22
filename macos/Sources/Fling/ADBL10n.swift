@@ -20,7 +20,7 @@ enum ADBRU {
         return nil
     }
 
-    private static let prefixes: [(String, String)] = [
+    static let prefixes: [(String, String)] = [
         ("Connected (port ", "Подключено (порт "),
         ("TV screenshot saved: ", "Снимок экрана ТВ сохранён: "),
         ("Installing on the TV: ", "Устанавливаю на ТВ: "),
@@ -31,7 +31,7 @@ enum ADBRU {
         ("On the TV: ", "На ТВ: "),
     ]
 
-    private static let suffixes: [(String, String)] = [
+    static let suffixes: [(String, String)] = [
         (": adb isn't installed on this Mac.", ": adb не установлен на этом Mac."),
         (" works over ADB — connect ADB first.", " работает через ADB — сначала подключите ADB."),
     ]
