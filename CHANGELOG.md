@@ -26,6 +26,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Changed
 
+- The release has seven files instead of nine: the browser extension is no longer a separate download. The Windows setup, the Mac app and now the Linux install each carry it (Settings → "Install the extension…").
+- Windows: the setup says in plain words when the computer doesn't fit (Windows older than 10 version 1809, 32-bit Windows, Windows 10 on ARM) instead of installing an app that can't start.
 - The name is spelled FlingPort everywhere it is shown. File names, the install folder, settings, keys and the app's identifiers are the same, so 0.13.4 updates in place. Windows: the Start menu and "Send to" shortcuts are renamed by the update.
 - Windows and Linux: cards added before 0.13.5 move to the modules' new names by themselves and keep their settings, place in the panel, fold and stored data; a copy you changed is left as it is.
 - Windows and Linux, the compact view ("Menu" → "Compact view"): a small player. The cover with the title, one row of keys with pause in the middle, the volume, and a line with the TV, LIVE, the menu and the way back to the full view. With no TV chosen or paired it says what to do.
@@ -61,6 +63,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
+- Linux: "Install the extension…" no longer answers that the folder is missing: the extension comes with the .run, a source install and the packages.
+- Linux on ARM (Raspberry Pi): FlingPort no longer downloads Google's adb, which is built for x86-64 only and could not start; it asks to take adb from the system's packages.
+- Android: the app is no longer hidden on Google Play from devices without a microphone or Wi-Fi (a tablet on a cable); the remote works without both.
 - Windows and Linux with a VPN on: the Android TV remote and its pairing (ports 6466/6467), Cast (8009, also when casting from the installed build) and the gateway's own connection to the TV leave by the home network card, as the other links already did. ADB and the Samsung and LG sessions can't choose a card: when the TV answers at home and not to them, the line names the VPN instead of "the TV doesn't answer".
 - Android with a VPN on: the cover of a video from a home server (Plex, Jellyfin, a file from the computer) loads over Wi-Fi like the TV itself.
 - macOS: the latency of a remote link under one millisecond shows as "<1 ms", not "0 ms".
