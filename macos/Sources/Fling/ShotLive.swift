@@ -68,6 +68,23 @@ enum ShotLive {
             }
         }
         if wanted("dialogs") { dialogs() }
+        // Asked for by name only (not with "1"): these two show what this Mac really keeps, its
+        // TVs' names and its Tailscale account. For looking at the words, never for the README.
+        if only.split(separator: ",").contains("keys") {
+            let w = SettingsWindow.make(page: .keys)
+            shoot(w, "live-settings-keys")
+            w.close()
+        }
+        if only.split(separator: ",").contains("access") {
+            let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 460, height: 640),
+                             styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
+            w.title = tr("Remote access (Tailscale)")
+            w.isReleasedWhenClosed = false
+            w.contentView = NSHostingView(rootView: RemoteAccessView(app: state))
+            w.center()
+            shoot(w, "live-remote-access")
+            w.close()
+        }
         // the first run's welcome in the panel, its language list open
         if wanted("firstrun") {
             FirstRunCenter.shared.step = .welcome
