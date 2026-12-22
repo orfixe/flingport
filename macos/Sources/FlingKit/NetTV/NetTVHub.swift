@@ -565,7 +565,7 @@ public final class NetTVHub {
                 if !list.isEmpty { saveApps(tv.ip, list) }
             }
         case .philips, .viera: await readVolume(tv)
-        case .webos, .kodi, .dlna, .firetv: break
+        case .vizio, .bravia, .vidaa, .webos, .kodi, .dlna, .firetv: break
         }
     }
 
