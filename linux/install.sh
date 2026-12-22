@@ -182,6 +182,20 @@ if [[ -f "$SRC/desktop/fling_i18n_packs.py" ]]; then
     done
 fi
 rm -f "$DATA/tv-keyboard.apk" "$DATA/fling_tvkeyboard.py"     # FlingPort's own TV keyboard, up to 0.13.0
+# the browser extension ("Install the extension…" opens this folder): the Chrome-family build for
+# "Load unpacked" and the Firefox zip. In the .run they are built already; a source checkout builds them now
+ext="$SRC/extension"
+if [[ ! -f $ext/chrome/manifest.json && -f $ext/build.py ]]; then
+    "$VPY" "$ext/build.py" chrome firefox >/dev/null 2>&1 || warn "the browser extension was not built"
+    ext="$ext/dist"
+fi
+rm -rf "$DATA/extension"
+if [[ -f $ext/chrome/manifest.json ]]; then
+    mkdir -p "$DATA/extension"
+    cp -r "$ext/chrome" "$DATA/extension/"
+    cp "$ext"/fling-firefox-"$VERSION".zip "$DATA/extension/" 2>/dev/null || true
+    chmod -R u=rwX,go=rX "$DATA/extension"
+fi
 # FlingPort's helper for the TV (names and icons of its apps, for the tiles): the same two places
 for dex in "$SRC/desktop/tv-icons.dex" "$SRC/android/assets/tv-icons.dex"; do
     [[ -f $dex ]] && { install -m 644 "$dex" "$DATA/"; break; }

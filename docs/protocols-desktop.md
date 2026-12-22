@@ -10,9 +10,14 @@ ADB has its own section in [Protocols](protocols.md#adb-over-tcp).
 - **Search:** mDNS (`_googlecast._tcp`), SSDP from every local address, and direct questions to an address
   typed by hand. A failed or empty search removes no TV from the list.
 - **A VPN or a system proxy:** requests to a TV never use the system's proxy. When a VPN has the
-  route, connections, wake-on-LAN and the address offered for files use the home network card. A TUN
-  that "accepts" every connection isn't taken for an answer: the TV has to say something.
-  Exception: `catt` runs as its own process and follows the system's settings.
+  route to the home network, FlingPort connects by the home network card first, and the ordinary
+  way if that fails: the Android TV remote (ports 6466 and 6467), Cast (port 8009) and the gateway.
+  Wake-on-LAN and the address offered for files use the home card too. In the installed build
+  `catt` is FlingPort itself and connects the same way; a separately installed `catt` follows the
+  system's settings. A TUN that "accepts" every connection isn't taken for an answer: the TV has
+  to say something. `adb` and the Samsung and LG links (Qt WebSocket) can't choose the network
+  card. When one of them fails and the TV does answer by the home card, FlingPort says that the
+  VPN is in the way.
 - **On or off:** ports are tried every 6 s with the panel open, every 25 s otherwise. Two failed checks in a
   row mean "off". A gap of more than 45 s between checks means the computer slept: lasting links are
   dropped, and for 25 s a failed check changes nothing.

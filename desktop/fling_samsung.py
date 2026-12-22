@@ -64,6 +64,8 @@ HELD_S = 4.0          # a key / text pressed while the remote's link was down go
 BROWSER_APP = "org.tizen.browser"
 
 NO_KEY = "На этом ТВ нет такой кнопки"
+NO_ANSWER = "ТВ не отвечает — он выключен или в другой сети."
+VPN_IN_THE_WAY = "VPN не пускает в домашнюю сеть. Разрешите в нём доступ к локальной сети."     # fling_devices' text
 PHRASES = [
     ("FlingPort — Smart View", "FlingPort — Smart View"),
     ("Smart View…", "Smart View…"),
@@ -1154,7 +1156,8 @@ class Hub(QObject):
         elif st == "denied":
             self._say("ТВ не разрешил подключение")
         elif st == "error" and not getattr(self, "_quiet", False):
-            self._say("ТВ не отвечает — он выключен или в другой сети.")
+            self._say(NO_ANSWER)
+            self._kept_away()
         self.state.changed.emit()
 
     def _on_remote(self, st):
@@ -1179,8 +1182,26 @@ class Hub(QObject):
             self._say("ТВ не разрешил подключение. Разрешите Fling на ТВ: Общие → Диспетчер внешних устройств → "
                       "Диспетчер подключения устройств.")
         elif st == "error" and not getattr(self, "_quiet", False):
-            self._say("ТВ не отвечает — он выключен или в другой сети.")
+            self._say(NO_ANSWER)
+            self._kept_away()
         self.state.changed.emit()
+
+    def _kept_away(self):
+        """The link to a Samsung or an LG didn't come up, and "it is off" was said. Qt's WebSocket
+        can't be sent by the home network card: when a VPN has the route and the TV does answer
+        by the card (NT.kept_away, off this thread), the line names the VPN instead."""
+        d = self.device or {}
+        ports = {"samsung": (WS_PORT, WS_PORT_TLS), "webos": NT.PORTS["webos"][::-1]}.get(d.get("kind"))
+        ip = d.get("ip")
+        if not ports or not ip:
+            return
+
+        def told(yes):
+            now = self.device
+            if yes is True and now and now.get("ip") == ip and self.remote.state == "error" \
+                    and self._msg == F.tr(NO_ANSWER):
+                self._say(VPN_IN_THE_WAY)
+        self.bridge.run(lambda: NT.kept_away(ip, ports), told)
 
     def _on_apps(self, apps):
         self.apps = apps
