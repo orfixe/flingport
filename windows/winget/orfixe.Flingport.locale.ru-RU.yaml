@@ -4,11 +4,11 @@ PackageIdentifier: orfixe.Flingport
 PackageVersion: ${VERSION}
 PackageLocale: ru-RU
 Publisher: orfixe
-PackageName: Flingport
+PackageName: FlingPort
 License: MIT (код порта); встроенные части — под своими лицензиями
 ShortDescription: Пульт для телевизора, который ещё и отправляет видео на ТВ, — из трея.
 Description: |-
-  Flingport — пульт и трансляция для Chromecast, Google TV и Android TV, а также телевизоров
+  FlingPort — пульт и трансляция для Chromecast, Google TV и Android TV, а также телевизоров
   Samsung, LG, Roku, Philips и Panasonic: пульт, ввод текста на ТВ, приложения, ссылки и вкладки
   браузера на ТВ, экран телевизора на компьютере. Порт Fling (macOS) Дамиона Рашфорда и Татьяны,
   сделан с их разрешения.

@@ -91,6 +91,11 @@ Type: files; Name: "{userprograms}\Fling.lnk"
 Type: files; Name: "{userdesktop}\Fling.lnk"
 Type: files; Name: "{usersendto}\Fling — на ТВ.lnk"
 Type: files; Name: "{usersendto}\Fling - to the TV.lnk"
+; up to 0.13.4 these said "Flingport": to Windows the same file as "FlingPort", and one that is
+; written over keeps its old letters. Both are made again below (not the desktop one: it is a choice)
+Type: files; Name: "{userprograms}\Flingport.lnk"
+Type: files; Name: "{usersendto}\Flingport — на ТВ.lnk"
+Type: files; Name: "{usersendto}\Flingport - to the TV.lnk"
 #endif
 
 [Files]
