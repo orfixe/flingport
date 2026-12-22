@@ -24,6 +24,8 @@ jobs:
           if (-not $iscc) { choco install innosetup -y --no-progress }
       - name: Build
         shell: pwsh
+        env:
+          GITHUB_TOKEN: ${{ github.token }}   # the build asks GitHub for the latest scrcpy; without it gh has no token here
         run: powershell -NoProfile -ExecutionPolicy Bypass -File windows\build.ps1
       - name: Check the setup exists
         shell: pwsh
