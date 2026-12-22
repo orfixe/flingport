@@ -14,6 +14,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Added
 - Windows, Linux, macOS: three mini apps for the panel (Settings → Mini apps → Included): "Now on TV" (what plays, with pause), "Break" (pause the TV for 5, 10 or 15 minutes, or a length set with −5 −1 +1 +5 on the card) and "Volume" (your own levels as keys, edited on the card). They are offered first; Quick keys, Climate, What's on, Favourites and Weather are in the same list.
+- Windows, Linux, macOS: seven more mini apps, ten in all: "Mute", "Channels", "TV Home", "Back", "Play / Pause", "Volume ±" and "Info". Each is one or two large keys on a card; a card says so when the TV doesn't answer.
+- Windows, LIVE: a YouTube video that the TV shows as a black picture (protected video) can play in a pane beside it, muted, and follows what the TV plays.
+- macOS: the Touch Bar, on MacBooks that have one, is laid out by Apple's rules and can be customised (View → Customise Touch Bar). Nothing is shown on Macs without it.
 - Interface language: English and Russian stay as they were. 22 more languages are machine-translated in part: on Windows and Linux from an eighth to a quarter of the texts, on Android about a hundred common words, on the Mac the welcome and the language row. The rest stays in English, and the translation may be inaccurate. With “As the system” FlingPort now takes the system's language when it is one of these. Arabic text is shown; the layout stays left to right.
 - Android, Settings → Appearance → Player card: the card in the notification shade is yours. Its colour (as the cover, one of the accents, the wallpaper's or any hue) and the four buttons around pause: the player's own, any TV key or a TV app, each with a name and an icon.
 - Android, Settings → Appearance → App icon: the original mark in eight looks, one of them in the wallpaper's colours. The original stays the default.
@@ -64,6 +67,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: the widgets under the remote, with the Climate settings and Settings → Widgets. They stay on the computer and the Mac. What they kept on the phone (their files, the Home Assistant address and token) is deleted at the next start.
 
 ### Fixed
+- Windows and Linux: closing a remote or a network TV ends its background thread; they piled up over a long session.
+- macOS, Wi-Fi for guests: the QR code fits the card with its keys; it was cut off and had to be scrolled.
 - Linux: "Install the extension…" no longer answers that the folder is missing: the extension comes with the .run, a source install and the packages.
 - Linux on ARM (Raspberry Pi): FlingPort no longer downloads Google's adb, which is built for x86-64 only and could not start; it asks to take adb from the system's packages.
 - Android: the app is no longer hidden on Google Play from devices without a microphone or Wi-Fi (a tablet on a cable); the remote works without both.
