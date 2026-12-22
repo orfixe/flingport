@@ -64,7 +64,7 @@ final class Vidaa implements TvLink {
     @Override public void powerOff(String h) { key(h, 223); }
     @Override public void forget(String h) {
         if (h != null && h.equals(host)) disconnect();
-        prefs.edit().putString("tvs", TvBook.without(prefs.getString("tvs", "[]"), h)).apply();
+        try { prefs.edit().putString("tvs", TvBook.without(prefs.getString("tvs", "[]"), h)).apply(); } catch (Exception ignored) {}
     }
     @Override public void disconnect() { up = false; vol = -1; }
     @Override public Map<String, String> ids() { return TvBook.ids(prefs.getString("tvs", "[]"), "mac"); }
@@ -111,7 +111,7 @@ final class Vidaa implements TvLink {
             JSONObject i = identify(h);
             if (i == null) return null;
             return () -> {
-                prefs.edit().putString("tvs", TvBook.put(prefs.getString("tvs", "[]"), i, "mac", "name", "model")).apply();
+                try { prefs.edit().putString("tvs", TvBook.put(prefs.getString("tvs", "[]"), i, "mac", "name", "model")).apply(); } catch (Exception ignored) {}
                 claim.accept(h);
             };
         } catch (Exception e) {

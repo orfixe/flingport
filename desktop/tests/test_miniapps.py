@@ -5,6 +5,11 @@ import fling_widgetui as U
 import fling_widgets as W
 
 MINI = ("MMM-FlingPortNow", "MMM-FlingPortBreak", "MMM-FlingPortVolume")
+
+
+def mini_modules():
+    """Every bundled mini app, in the catalog's folder order."""
+    return tuple(sorted((n for n, m in own_modules().items() if m.get("kind") == "miniapp"), key=str.lower))
 TITLES = {
     "MMM-FlingPortNow": ("Сейчас на ТВ", "Now on TV"),
     "MMM-FlingPortBreak": ("Перерыв", "Break"),
@@ -84,8 +89,9 @@ class MiniAppsCatalog(unittest.TestCase):
         for name in own_modules():                           # all of own.json, mini app or not
             self.assertIn(name, names)
         self.assertIn("weather", names)
-        self.assertEqual(set(names[:len(MINI)]), set(MINI))
-        for name in MINI:
+        mini = mini_modules()
+        self.assertEqual(set(names[:len(mini)]), set(mini))
+        for name in mini:
             self.assertEqual(U.catalog_kind(os.path.join(modules_dir(), name)), "miniapp", name)
         for name in ("MMM-FlingPortKeys", "MMM-FlingPortClimate", "MMM-FlingPortAbout", "MMM-FlingPortFavorites"):
             self.assertEqual(U.catalog_kind(os.path.join(modules_dir(), name)), "module", name)
