@@ -24,11 +24,11 @@ struct NetTVAddTests {
         let line = NetTVText.nothingAt("192.0.2.7")
         #expect(line.contains("answers at 192.0.2.7."))
         // "Add TV by IP…" also finds these (NetTVHub.identify), so the line names them too
-        for name in ["Samsung", "LG", "Roku", "Philips", "Panasonic", "Vizio", "Sony Bravia", "Hisense VIDAA", "Kodi", "Fire TV", "DLNA"] {
+        for name in ["Samsung", "LG", "Roku", "Philips", "Panasonic", "Kodi", "Fire TV", "DLNA"] {
             #expect(line.contains(name), "\(name) missing")
         }
         // the Russian pattern in Fling/NetTVL10n.swift is written against this exact wording
-        #expect(line.hasPrefix("No Samsung, LG, Roku, Philips, Panasonic, Vizio, Sony Bravia, Hisense VIDAA, Kodi, Fire TV or DLNA renderer answers at 192.0.2.7."))
+        #expect(line.hasPrefix("No Samsung, LG, Roku, Philips, Panasonic, Kodi, Fire TV or DLNA renderer answers at 192.0.2.7."))
     }
 
     @MainActor @Test func forgetDropsTheTV() {
@@ -68,5 +68,17 @@ struct NetTVAddTests {
         let r = AppState.parseTVAddress("192.168.50.248", own: ["127.0.0.1", "192.168.50.248"])
         #expect(r.ip == nil && r.why == NetTVText.ownAddress)
         #expect(AppState.parseTVAddress("192.168.50.121", own: ["192.168.50.248"]).ip == "192.168.50.121")
+    }
+}
+
+/// Port: makers whose remote isn't finished on the Mac are not looked for (NetTVHub.unfinished).
+struct UnfinishedBrandsTests {
+    @Test func notLookedForUntilTheyCanBePaired() async {
+        #expect(NetTVHub.unfinished == [.vizio, .bravia, .vidaa])
+        // nothing answers at a documentation address: no maker is made up from silence or a refusal
+        #expect(await NetTVHub.identify(ip: "192.0.2.77", ssdp: []) == nil)
+        // the line under "Add TV by IP…" names only what is looked for
+        let line = NetTVText.nothingAt("192.0.2.7")
+        for name in ["Vizio", "Bravia", "VIDAA"] { #expect(!line.contains(name), "\(name)") }
     }
 }

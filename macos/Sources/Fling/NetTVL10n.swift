@@ -48,7 +48,7 @@ enum NetTVRU {
         (#"^(LG|Roku|Philips|Panasonic) · not allowed on the TV$"#, "$1 · ТВ не разрешил подключение"),
         (#"^(LG|Roku|Philips|Panasonic) · the TV doesn't answer$"#, "$1 · ТВ не отвечает"),
         (#"^(LG|Roku|Philips|Panasonic|Kodi) · the TV answers, its remote is off$"#, "$1 · ТВ отвечает, пульт выключен"),
-        (#"^No Samsung, LG, Roku, Philips, Panasonic, Vizio, Sony Bravia, Hisense VIDAA, Kodi, Fire TV or DLNA renderer answers at (.+)\. No Google TV or Chromecast answers there either\.$"#,
-         "По адресу $1 не отвечает ни Samsung, ни LG, Roku, Philips, Panasonic, Vizio, Sony Bravia, Hisense VIDAA, Kodi, Fire TV или DLNA-плеер. Google TV и Chromecast там тоже нет."),
+        (#"^No Samsung, LG, Roku, Philips, Panasonic, Kodi, Fire TV or DLNA renderer answers at (.+)\. No Google TV or Chromecast answers there either\.$"#,
+         "По адресу $1 не отвечает ни Samsung, ни LG, Roku, Philips, Panasonic, Kodi, Fire TV или DLNA-плеер. Google TV и Chromecast там тоже нет."),
     ].map { (try! NSRegularExpression(pattern: $0.0), $0.1) }
 }
