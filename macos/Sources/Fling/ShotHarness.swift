@@ -10,6 +10,8 @@ import FlingKit
 enum ShotHarness {
     /// The remote starts with its type field open (FLING_SHOT_TYPE, checking its look). False in the app.
     @MainActor static var typeFieldOpen = false
+    /// Settings → About asks GitHub as soon as it shows, as if its button were pressed (ShotLive). False in the app.
+    @MainActor static var checksUpdatesAtOnce = false
 
     @MainActor
     static func run(into folder: String) {
@@ -75,6 +77,14 @@ enum ShotHarness {
             for page in SettingsView.Page.allCases where page != .keys {
                 save(SettingsView.content(page).formStyle(.grouped).frame(width: 560, height: 640),
                      "settings-\(page.rawValue)-\(suffix)", folder)
+            }
+            // About, in each state of "Check for updates" (no network is asked)
+            let page = URL(string: UpdateCheck.web + "/releases/tag/v9.9.9")!
+            let checks: [(String, AboutSettings.Status)] = [
+                ("checking", .checking), ("latest", .done(.latest)), ("newer", .done(.newer(version: "9.9.9", page: page))),
+                ("offline", .done(.offline)), ("failed", .done(.failed))]
+            for (name, status) in checks {
+                save(AboutSettings(status: status).frame(width: 560, height: 520), "about-\(name)-\(suffix)", folder)
             }
             save(TVPicker(state: state).frame(width: 300).fixedSize(horizontal: false, vertical: true), "devices-\(suffix)", folder)
             save(TVHowTo().frame(width: 300).fixedSize(horizontal: false, vertical: true), "devices-howto-\(suffix)", folder)

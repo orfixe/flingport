@@ -30,7 +30,7 @@ enum SettingsWindow {
 /// all) no longer fitted in a row, and a sidebar takes more without cutting any name.
 struct SettingsView: View {
     enum Page: String, CaseIterable, Identifiable {
-        case general, casting, queue, layout, keys, widgets, shortcuts
+        case general, casting, queue, layout, keys, widgets, shortcuts, about
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -41,6 +41,7 @@ struct SettingsView: View {
             case .keys: return "TV keys"
             case .widgets: return "Mini apps"
             case .shortcuts: return "Shortcuts"
+            case .about: return "About"
             }
         }
         var symbol: String {
@@ -52,6 +53,7 @@ struct SettingsView: View {
             case .keys: return "key"
             case .widgets: return "square.grid.2x2"
             case .shortcuts: return "command"
+            case .about: return "info.circle"
             }
         }
     }
@@ -70,6 +72,7 @@ struct SettingsView: View {
         case .keys: KeysSettings()                 // port: KeysSettings.swift
         case .widgets: WidgetSettings()            // port
         case .shortcuts: ShortcutsSettings()       // port: ShortcutsSettings.swift
+        case .about: AboutSettings()               // port: AboutSettings.swift
         }
     }
 

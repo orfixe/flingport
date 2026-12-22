@@ -117,6 +117,7 @@ enum Lang {
         } else {
             UserDefaults.standard.removeObject(forKey: key)
         }
+        alignSystemWindows()
         UserDefaults.standard.synchronize()
         current = resolve()
         guard relaunch else { return }
@@ -192,6 +193,7 @@ private let russianExactTables: [[String: String]] = [
     RUCasting.exact,
     GuardL10n.ru,
     ShortcutsRU.exact,     // port: ShortcutsL10n.swift
+    AboutRU.exact,         // port: AboutSettings.swift
 ]
 
 
@@ -208,6 +210,34 @@ extension Lang {
         }
         return out
     }()
+
+    /// The language tag macOS knows the code by, where they differ.
+    static func systemTag(_ code: String) -> String {
+        switch code {
+        case "zh": return "zh-Hans"
+        case "pt": return "pt-BR"
+        default: return code
+        }
+    }
+
+    /// What macOS draws itself (the buttons of file windows and alerts: Open, Cancel, OK) follows
+    /// the app's own `AppleLanguages`, not our "lang": with Russian chosen on an English Mac they
+    /// stayed English. So the chosen language is put first there, before AppKit reads it (the first
+    /// line of main.swift, and on a change, which restarts the app). "As the system": the key is
+    /// removed and macOS decides again. Info.plist lists the languages (CFBundleLocalizations).
+    static func alignSystemWindows() {
+        let d = UserDefaults.standard
+        let domain = Bundle.main.bundleIdentifier ?? ProcessInfo.processInfo.processName
+        guard let saved else {
+            if d.persistentDomain(forName: domain)?["AppleLanguages"] != nil { d.removeObject(forKey: "AppleLanguages") }
+            return
+        }
+        // the Mac's own list comes after it, read from the global settings (ours would hide it)
+        let system = d.persistentDomain(forName: UserDefaults.globalDomain)?["AppleLanguages"] as? [String] ?? []
+        let tag = systemTag(saved)
+        let wanted = [tag] + system.filter { fromTag($0) != saved }
+        if d.persistentDomain(forName: domain)?["AppleLanguages"] as? [String] != wanted { d.set(wanted, forKey: "AppleLanguages") }
+    }
 
     /// Only part of the app is in this language: the rest shows in English.
     static func isPartial(_ code: String) -> Bool { LangCoverage.isPartial(coverage[code] ?? 0) }
