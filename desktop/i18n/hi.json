@@ -322,7 +322,6 @@
     "ADB error — click to retry": "ADB त्रुटि — फिर कोशिश करें",
     "ADB commands": "ADB कमांड",
     "ADB disconnected": "ADB डिस्कनेक्ट हो गया",
-    "Disconnect ADB": "ADB डिस्कनेक्ट करें",
     "Screenshot": "स्क्रीनशॉट",
     "Take screenshot": "स्क्रीनशॉट लें",
     "Force-stop app": "ऐप बलपूर्वक रोकें",
@@ -376,7 +375,6 @@
     "FlingPort — ADB console": "FlingPort — ADB कंसोल",
     "Developer": "डेवलपर",
     "Console": "कंसोल",
-    "Optimise": "अनुकूलित करें",
     "Taps": "टैप",
     "Just watch": "केवल देखें"
   },

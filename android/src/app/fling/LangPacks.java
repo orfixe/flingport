@@ -459,6 +459,7 @@ final class LangPacks {
         for (int i = 0; i < n; i++) out.put(keys[i], vals[i]);
         if (out.containsKey("As in the system"))
             out.put("As the system", out.get("As in the system"));
+        out.remove("Link");                // one English word for «Ссылка» and «Подключить»: it stays English
         BY_EN.put(code, out);
     }
 
@@ -504,10 +505,9 @@ final class LangPacks {
         String primary = lang.toLowerCase(Locale.ROOT).replace('-', '_');
         int u = primary.indexOf('_');
         if (u > 0) primary = primary.substring(0, u);
-        if (NATIVE.containsKey(primary)) return primary;
-        if (primary.length() > 2 && NATIVE.containsKey(primary.substring(0, 2)))
-            return primary.substring(0, 2);
-        return "en";
+        if ("in".equals(primary)) return "id";             // Indonesian, as older Android names it
+        // only the whole code: by its first two letters Konkani (kok) would be Korean
+        return NATIVE.containsKey(primary) ? primary : "en";
     }
 
     static String of(String code, String english) {

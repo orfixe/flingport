@@ -88,12 +88,8 @@ enum Lang {
         s = s.replacingOccurrences(of: "-", with: "_").lowercased()
         let primary = s.split(separator: "_", maxSplits: 1, omittingEmptySubsequences: true)
             .first.map(String.init) ?? s
-        if codes.contains(primary) { return primary }
-        if primary.count > 2 {
-            let two = String(primary.prefix(2))
-            if codes.contains(two) { return two }
-        }
-        return nil
+        // only the whole code: by its first two letters Konkani (kok) would be Korean
+        return codes.contains(primary) ? primary : nil
     }
 
     /// Best match from `Locale.preferredLanguages`; English when nothing matches.

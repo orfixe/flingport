@@ -50,6 +50,12 @@ public final class LangPacksCheck {
         check("unknown is not supported", !LangPacks.supported("xx"));
         check("pt-BR maps to pt", "pt".equals(LangPacks.mapLanguage("pt-BR")));
         check("empty maps to en", "en".equals(LangPacks.mapLanguage("")));
+        check("zh-Hans-CN maps to zh", "zh".equals(LangPacks.mapLanguage("zh-Hans-CN")));
+        check("in is Indonesian", "id".equals(LangPacks.mapLanguage("in")));
+        check("kok is not Korean", "en".equals(LangPacks.mapLanguage("kok")));
+        check("arn is not Arabic", "en".equals(LangPacks.mapLanguage("arn")));
+        check("et is English", "en".equals(LangPacks.mapLanguage("et")));
+        check("Link has two meanings and stays English", LangPacks.of("de", "Link") == null);
         check("missing pack key is null (English fallback)", LangPacks.of("de", "___no_such_key___") == null);
         check("German Language", "Sprache".equals(LangPacks.of("de", "Language")));
         check("English has no pack row", LangPacks.of("en", "Language") == null);
@@ -76,6 +82,7 @@ public final class LangPacksCheck {
             nKeys++;
             boolean inL = english.contains(key) || "Continue…".equals(key);
             check("KEYS entry in L.java: " + key, inL);
+            if ("Link".equals(key)) continue;               // dropped on purpose, see LangPacks.pack
             for (String code : LangPacks.CODES) {
                 if ("en".equals(code) || "ru".equals(code)) continue;
                 String tr = LangPacks.of(code, key);

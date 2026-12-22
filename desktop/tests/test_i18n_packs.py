@@ -26,6 +26,9 @@ PACK_CODES = [c for c, _, _ in L.LANGS if c not in ("en", "ru")]
 PH_RE = re.compile(r"\{[^{}]+\}|%\.\d+[sdif]|%[sdif]|%\d+\$[sdif]")
 HTML_RE = re.compile(r"</?[a-zA-Z][^>]*>|\*\*|```|\[[^\]]+\]\([^)]+\)")
 WELCOME_KEYS = ("title", "body", "lang", "start", "skip")
+# UTF-8 read as Latin-1/CP1252 and saved again, and the replacement character
+MOJIBAKE_RE = re.compile("[\u00c2\u00c3][\u0080-\u00bf]|\u00e2\u20ac|[\u00d0\u00d1][\u0080-\u00bf]|\ufffd|\u00ef\u00bf\u00bd")
+CJK = ("zh", "ja", "ko")
 
 
 def _unescape(s: str) -> str:
@@ -132,6 +135,20 @@ class PackFiles(unittest.TestCase):
                         k.rstrip().endswith("...") or k.rstrip().endswith("…")
                     ):
                         self.fail(f"truncated: {k!r} -> {v!r}")
+                    # a label that begins with a tag is drawn as rich text: no "<" the source has not
+                    self.assertEqual((k.count("<"), k.count(">")), (v.count("<"), v.count(">")), f"angle brackets: {k!r}")
+                    self.assertEqual((k.count("%"), k.count("{"), k.count("}"), k.count("\n")),
+                                     (v.count("%"), v.count("{"), v.count("}"), v.count("\n")), f"format marks: {k!r}")
+                    self.assertFalse(any(ord(c) < 32 and c != "\n" for c in v), f"control character: {k!r}")
+                    self.assertEqual(len(k) - len(k.lstrip()), len(v) - len(v.lstrip()), f"leading space: {k!r}")
+                    if path.stem not in CJK or not v.endswith("\uff1a"):     # the wide colon has its own gap
+                        self.assertEqual(len(k) - len(k.rstrip()), len(v) - len(v.rstrip()), f"trailing space: {k!r}")
+                    for name in re.findall(r"(?i)fling ?port", v):
+                        self.assertTrue(name == "FlingPort" or name in k, f"the name is FlingPort: {k!r} -> {v!r}")
+                for where, v in list(by.items()) + [("welcome." + wk, welcome[wk]) for wk in WELCOME_KEYS]:
+                    self.assertIsNone(MOJIBAKE_RE.search(v), f"broken encoding: {where!r} -> {v!r}")
+                    self.assertNotIn("<", welcome["title"] + welcome["body"])
+                self.assertIn("FlingPort", welcome["title"])
 
 
 class FallbackAndPrefs(unittest.TestCase):
@@ -170,6 +187,72 @@ class FallbackAndPrefs(unittest.TestCase):
         finally:
             F.LANG = saved
             F._TR.clear()
+
+
+class BrokenPackFile(unittest.TestCase):
+    """A pack that is missing, cut short or not a pack: English, never an exception."""
+
+    def test_broken_files_are_skipped(self):
+        import tempfile
+        saved = P._I18N_DIR
+        with tempfile.TemporaryDirectory() as tmp:
+            d = Path(tmp)
+            (d / "de.json").write_text('{"code": "de", "by_en": {"Language": "Sprache", "Skip": ""}}', encoding="utf-8")
+            (d / "fr.json").write_bytes(b'{"code": "fr", "by_en": {"Language": "Lang')      # cut short
+            (d / "es.json").write_bytes("{}".encode("utf-16"))                                # not UTF-8
+            (d / "it.json").write_text('["it"]', encoding="utf-8")                            # not an object
+            (d / "pl.json").write_text('{"code": 5, "by_en": [1], "welcome": "x"}', encoding="utf-8")
+            (d / "_seed.json").write_text('{"code": "nl", "by_en": {"Language": "Taal"}}', encoding="utf-8")
+            try:
+                P._I18N_DIR = d
+                P._load_packs()
+                self.assertEqual(P.translate_en("de", "Language"), "Sprache")
+                self.assertIsNone(P.translate_en("de", "Skip"))                 # empty: English
+                for code in ("fr", "es", "it", "pl", "nl", "sv", "xx", "", None):
+                    self.assertIsNone(P.translate_en(code, "Language"), code)
+                    self.assertEqual(P.get_pack(code or ""), {})
+                self.assertIsNone(P.WELCOME.get("pl"))
+            finally:
+                P._I18N_DIR = saved
+                P._load_packs()
+        self.assertEqual(P.translate_en("fr", "Language"), "Langue")
+
+    def test_the_packs_are_the_app_s_own_files(self):
+        self.assertEqual(P._I18N_DIR, DESKTOP / "i18n")
+        src = (DESKTOP / "fling_i18n_packs.py").read_text(encoding="utf-8")
+        for bad in ("getcwd", "environ", "expanduser", "eval(", "exec(", "pickle"):
+            self.assertNotIn(bad, src)
+
+
+class SystemLanguage(unittest.TestCase):
+    def test_a_locale_named_in_words(self):
+        for tag, code in (("Russian_Russia", "ru"), ("English_United States", "en"), ("German_Germany", "de"),
+                          ("Chinese (Simplified)_China", "zh"), ("Portuguese_Brazil", "pt"), ("ru_RU.UTF-8", "ru"),
+                          ("zh-Hans-CN", "zh"), ("pt-BR", "pt"), ("deu", "de"),
+                          # not one of ours: by the first letters these were Spanish, Arabic, French
+                          ("Estonian_Estonia", None), ("Armenian_Armenia", None), ("Frisian_Netherlands", None),
+                          ("et-EE", None), ("C", None), ("POSIX", None), ("", None)):
+            self.assertEqual(L.from_tag(tag), code, tag)
+
+    def test_an_unknown_saved_language_follows_the_system(self):
+        self.assertEqual(L.resolve("xx"), L.system_code())
+        self.assertEqual(L.resolve("de"), "de")
+
+    def test_every_language_has_its_pack_and_its_own_name(self):
+        self.assertEqual(sorted(P.PACKS), sorted(PACK_CODES))
+        self.assertEqual(len({n for _, n, _ in L.LANGS}), len(L.LANGS))
+
+    def test_no_russian_for_the_other_languages(self):
+        """What is not in a pack is English: a theme's name, the units."""
+        import fling_themes as TH
+        pid = next(iter(TH.PRESETS))
+        self.assertEqual(TH.name(pid, "ru"), TH.PRESETS[pid][0])
+        self.assertEqual(TH.name(pid), TH.PRESETS[pid][0])
+        for code in ("en", "de", "ja"):
+            self.assertEqual(TH.name(pid, code), TH.PRESETS[pid][1])
+        for name in ("fling_settings.py", "fling_tailscale.py", "fling_welcome.py", "fling_themes.py"):
+            src = (DESKTOP / name).read_text(encoding="utf-8")
+            self.assertIsNone(re.search(r'LANG(", "ru"\))? == "en"', src), name)
 
 
 class FlagsDrawnLocally(unittest.TestCase):

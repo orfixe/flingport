@@ -59,7 +59,7 @@ def is_custom(acc) -> bool:
 
 def name(pid: str, lang: str = "ru") -> str:
     p = PRESETS.get(pid)
-    return (p[1] if lang == "en" else p[0]) if p else pid
+    return (p[0] if lang == "ru" else p[1]) if p else pid
 
 
 def readable(c: QColor, dark: bool) -> QColor:
