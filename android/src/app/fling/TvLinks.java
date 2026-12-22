@@ -23,6 +23,7 @@ final class TvLinks {
     final Roku roku;
     final PhilipsTv philips;
     final Viera viera;
+    static final boolean UNFINISHED = true;
     final VizioTv vizio;
     final BraviaTv bravia;
     final Vidaa vidaa;
@@ -39,7 +40,10 @@ final class TvLinks {
         vizio = new VizioTv(ctx, l, h -> claimed(5, h));
         bravia = new BraviaTv(ctx, l, h -> claimed(6, h));
         vidaa = new Vidaa(ctx, l, h -> claimed(7, h));
-        all = new TvLink[]{samsung, webos, roku, philips, viera, vizio, bravia, vidaa};
+        // Vizio, Bravia and VIDAA are not finished (never tried on a real TV, pairing has no screen):
+        // not looked for and not offered until UNFINISHED is false. The PC and the Mac have the same switch.
+        all = UNFINISHED ? new TvLink[]{samsung, webos, roku, philips, viera}
+                : new TvLink[]{samsung, webos, roku, philips, viera, vizio, bravia, vidaa};
     }
 
     TvLink[] all() { return all; }
@@ -100,7 +104,7 @@ final class TvLinks {
             } finally {
                 if (lock != null) try { lock.release(); } catch (Exception ignored) {}
             }
-            try {
+            if (!UNFINISHED) try {
                 BrandMdns.browse(ctx, host -> {
                     if (probe(host, 3500) && changed != null) changed.run();
                 });

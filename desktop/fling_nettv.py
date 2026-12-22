@@ -655,6 +655,7 @@ def identify(ip: str, hints: str = "", location: str = "", faked=None, more=None
     # that isn't what was expected, a time-out) doesn't end the check for the others
     own = {"roku": roku, "viera": viera, "webos": webos, "kodi": kodi, "philips": philips,
            "vizio": vizio, "bravia": bravia, "vidaa": vidaa, **(more or {})}
+    own = {k: v for k, v in own.items() if k not in UNFINISHED}
     asks = Asks({**own, "dlna": dlna}, LOOK_S)
     return asks.first(*own) or asks.first("dlna")       # a renderer is only what nothing better claims
 
@@ -1789,6 +1790,10 @@ def volume_backend(kind: str) -> VolumeBackend | None:
 
 import fling_nettv_brands as _BR
 
+# Kinds whose remotes are not finished (nobody could try them on a real TV, pairing is rough):
+# they are not looked for and not offered until this set is emptied. The Mac has the same
+# switch (NetTVHub.unfinished), Android has TvLinks.UNFINISHED.
+UNFINISHED = frozenset({"vizio", "bravia", "vidaa"})
 KINDS.update({"vizio": "Vizio", "bravia": "Sony", "vidaa": "Hisense"})
 PORTS.update({"vizio": _BR.VIZIO_PORTS, "bravia": _BR.BRAVIA_PORTS, "vidaa": (_BR.VIDAA_PORT,)})
 LABEL.update({"vizio": "Vizio · SmartCast", "bravia": "Sony · Bravia", "vidaa": "Hisense · VIDAA"})

@@ -43,12 +43,22 @@ def _to_stand_in(address, *a, **k):
     return _connect(address, *a, **k)
 
 
+_HIDDEN = NT.UNFINISHED                                 # the kinds this build does not offer yet
+
+
 def setUpModule():
     socket.create_connection = _to_stand_in
+    NT.UNFINISHED = frozenset()                         # their code is still tested here
 
 
 def tearDownModule():
     socket.create_connection = _connect
+    NT.UNFINISHED = _HIDDEN
+
+
+class Unfinished(unittest.TestCase):
+    def test_this_build_hides_the_three_new_brands(self):
+        self.assertEqual(_HIDDEN, frozenset({"vizio", "bravia", "vidaa"}))
 
 
 def _fresh():
