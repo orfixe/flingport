@@ -167,10 +167,9 @@
 - Зеркалирование экрана по Miracast, в том числе по Wi‑Fi Direct без общей сети.
   Подробнее — в [docs/smart-view.ru.md](docs/smart-view.ru.md).
 
-### LG, Roku, Philips, Panasonic, Vizio, Bravia, VIDAA
+### LG, Roku, Philips, Panasonic
 - LG webOS, телевизоры и приставки Roku, Philips без Android TV (JointSpace) и Panasonic Viera: кнопки,
   ввод текста, приложения, отправка файлов и питание.
-- Vizio SmartCast (HTTPS :7345), Sony Bravia REST/IRCC (Pre-Shared Key; если уже отвечает Android TV Remote на :6466 — берётся он), Hisense VIDAA MQTT :36669 (только со **своими** клиентскими сертификатами; FlingPort их не поставляет).
 - **Код есть; на живых комплектах этих марок ещё не проверялось.** Если у вас такой, напишите в
   [Issues](https://github.com/orfixe/flingport/issues), что работает, а что нет.
 
@@ -230,7 +229,7 @@
 | **Этот компьютер — шлюз** к ТВ через Tailscale (на ТВ Tailscale не нужен) | ✓ | ✓ | ✓ | пользуется | — |
 | **Быстрые кнопки** в меню значка в трее (питание, пауза, без звука) | ✓ | ✓ | ✓ | — | — |
 | **Своя раскладка панели**: варианты, порядок блоков, плиток в ряду, размер кнопок | ✓ | ✓ | ✓ | ✓ | — |
-| **LG webOS, Roku, Philips, Panasonic, Vizio, Bravia, VIDAA** через их сетевые пульты ⁶ | ✓ | ✓ | ✓ | ✓ | — |
+| **LG webOS, Roku, Philips, Panasonic** через их сетевые пульты ⁶ | ✓ | ✓ | ✓ | ✓ | — |
 | **Smart View**: телевизоры Samsung (пульт, приложения, DLNA) и зеркалирование по Miracast, в том числе по Wi‑Fi Direct | ✓ ⁵ | ✓ зеркалирование через GNOME Network Displays ⁵ | ✓ Samsung; зеркалирование — системный AirPlay | ✓ Samsung; зеркалирование через системную «Трансляцию» ⁵ | — |
 | Приставка Android TV в телевизоре: громкость ТВ и приставки | ✓ | ✓ | ✓ | ✓ | — |
 | **«Оптимизация ТВ»**: отключить рекламные и следящие приложения производителя | ✓ | ✓ | ✓ | ✓ | — |
@@ -254,7 +253,7 @@
 ³ несколько отправленных файлов играют друг за другом. ⁴ с версии 0.4.1, пока проверено на немногих устройствах.
 ⁵ с версии 0.5.0, подробнее — [docs/smart-view.ru.md](docs/smart-view.ru.md). Зеркалирование по Wi‑Fi Direct проверено
 на гостиничном ТВ Samsung; сетевой пульт Samsung и DLNA — на имитаторе протокола, на настоящем ТВ ещё нет.
-⁶ с версии 0.7.9 (Vizio / Bravia / VIDAA — код есть, на живых комплектах ещё не проверялось). ⁷ на телефоне с ИК-передатчиком ещё не проверялось.
+⁶ с версии 0.7.9. ⁷ на телефоне с ИК-передатчиком ещё не проверялось.
 ⁸ с версии 0.13.2 пульт есть только в панели FlingPort, поэтому расширение не забирает клавиатуру и колёсико.</sub>
 
 </details>
@@ -268,7 +267,7 @@
 | **macOS** | 14 и новее | MacBook с приставкой Mi Box; с Samsung, LG и Roku — ещё нет |
 | **Android** | 8.0+ | Android 17 |
 | **Браузеры** | Chrome, Edge, Brave, Opera, Vivaldi, Яндекс; Firefox 128+; Safari 17+ | Edge, Chrome (Firefox и Safari — ещё нет) |
-| **Телевизоры** | Chromecast, Google TV, Android TV; Samsung (Smart View); LG webOS, Roku, Philips, Panasonic Viera, Vizio, Bravia, VIDAA; экраны Miracast | приставка Google TV в телевизоре Samsung |
+| **Телевизоры** | Chromecast, Google TV, Android TV; Samsung (Smart View); LG webOS, Roku, Philips, Panasonic Viera; экраны Miracast | приставка Google TV в телевизоре Samsung |
 
 ## Установка
 
@@ -530,7 +529,7 @@ extension/
   safari/            скрипт-обёртка Xcode для Safari
 android/
   src/app/fling/     MainActivity, Ui, L (переводы), SettingsActivity; Atv (пульт), Cast (Cast v2), Adb (ADB-клиент),
-                     Discovery (mDNS); Samsung, WebOs, Roku, PhilipsTv, Viera, VizioTv, BraviaTv, Vidaa (сетевые пульты других ТВ);
+                     Discovery (mDNS); Samsung, WebOs, Roku, PhilipsTv, Viera (сетевые пульты других ТВ);
                      LiveActivity + Scrcpy (LIVE), FastKeys, GamepadActivity, IrRemote, TvAudio (ТВ за приставкой),
                      AppsActivity, InstallActivity, CleanupActivity (приложения ТВ), MediaServer (файлы телефона)
   flavors/           github: самообновление (Updater); play: без самообновления
