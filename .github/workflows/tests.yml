@@ -33,7 +33,7 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: |
           set +e          # the count is written even when tests fail (bash here runs with -e -o pipefail)
-          python -m unittest discover -s tests 2>&1 | tee ../pc.txt
+          python -X faulthandler -m unittest discover -s tests 2>&1 | tee ../pc.txt   # a crash names its test
           rc=${PIPESTATUS[0]}
           echo "count=$(grep -oE '^Ran [0-9]+' ../pc.txt | grep -oE '[0-9]+')" >> "$GITHUB_OUTPUT"
           exit $rc
