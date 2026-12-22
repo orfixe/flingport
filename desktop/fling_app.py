@@ -3384,6 +3384,7 @@ class State(QObject):
             self.atv.connect(self.ip)
         live = getattr(self, "_live", None)
         if live is not None and live.isVisible():      # the picture follows the chosen TV
+            live.drop_tv_picture()
             live.restart()
         elif self.screen.running():
             self.screen.stop()
@@ -8995,40 +8996,70 @@ class LiveWindow(QWidget):
 
     def _yt_pane_get(self):
         if self._yt_pane is None:
-            self._yt_pane = YT.LiveYtPane(self.host)
+            self._yt_pane = YT.LiveYtPane(self.host, self._yt_pane_changed)
         return self._yt_pane
+
+    def drop_tv_picture(self):
+        """Another TV, or LIVE starting over: forget DRM state and the last TV's YouTube page."""
+        self._dark = 0
+        self._protected = False
+        if self._yt_pane:
+            self._yt_pane.clear()
+        self._scrcpy_visible(True)
+
+    def yt_stop(self):
+        """Close the YouTube page for good (LIVE closes, FlingPort quits): its sound stops with it."""
+        pane, self._yt_pane = self._yt_pane, None
+        if pane:
+            pane.close()
+
+    def _yt_pane_changed(self, kind: str):
+        """Hide scrcpy only after the YouTube video is on screen; on error show scrcpy and the DRM note."""
+        if kind == "shown":
+            if not self._protected:               # the TV left the video while the page was opening
+                self._yt_pane.clear()
+                return
+            self._scrcpy_visible(False)
+            self.msg.hide()
+            self._status(self._yt_ok_note())
+            return
+        if kind in ("failed", "cleared"):
+            self._scrcpy_visible(True)
+            if kind == "failed" and self._protected:
+                self._status(self._drm_note())
 
     def _yt_companion(self, force: bool = False):
         """When official YouTube blanks LIVE: play the same video id in a muted embed (sound on TV)."""
         pkg = self._fg_package()
         yt = YT.is_youtube_pkg(pkg) or bool(getattr(self.state, "yt_live", False))
         if not (self._protected and yt and P.IS_WIN):
-            if self._yt_pane and self._yt_pane.active:
+            if self._yt_pane:
                 self._yt_pane.clear()
-                self._scrcpy_visible(True)
+            self._scrcpy_visible(True)
             return
         vid = YT.video_id_of(self.state)
         if not vid:
             self._status(self._yt_link_note())
-            if self._yt_pane and self._yt_pane.active:
+            if self._yt_pane:
                 self._yt_pane.clear()
-                self._scrcpy_visible(True)
+            self._scrcpy_visible(True)
             return
         pane = self._yt_pane_get()
-        # Prefer PC sound for YouTube (scrcpy can't capture TV DRM audio either). First open → «Из компьютера».
-        if force and not self.state.conf.get("live_audio") and not getattr(self, "_yt_audio_picked", False):
-            self.state.conf["live_audio"] = True
-            save_conf(self.state.conf)
-            if hasattr(self, "audio_seg"):
-                self.audio_seg.select(1)
-        self._yt_audio_picked = True
         mute = not bool(self.state.conf.get("live_audio"))
         pane.set_video(vid, YT.elapsed_of(self.state), YT.playing_of(self.state), mute=mute)
-        self._scrcpy_visible(False)
-        self.msg.hide()
-        if force or self.status_text in ("", self._drm_note(), self._yt_link_note(),
-                                         self._yt_ok_note()):
-            self._status(self._yt_ok_note())
+        if pane.active:
+            self._scrcpy_visible(False)
+            self.msg.hide()
+            if force or self.status_text in ("", self._drm_note(), self._yt_link_note(),
+                                             self._yt_ok_note()):
+                self._status(self._yt_ok_note())
+            return
+        # Page not on screen yet, or WebView2 failed: keep scrcpy and the usual DRM text.
+        self._scrcpy_visible(True)
+        if pane.failed:
+            self._status(self._drm_note())
+        elif force or self.status_text in ("", self._yt_ok_note(), self._yt_link_note()):
+            self._status(self._drm_note())
 
     def _check_protected(self, dark: bool | None = None):
         """DRM apps blank the video plane in LIVE — package list and/or a dark centre sample."""
@@ -9048,7 +9079,10 @@ class LiveWindow(QWidget):
             self._sync_now()
             self._yt_companion(force=True)
             if not (self._yt_pane and self._yt_pane.active):
-                self._status(self._yt_link_note() if YT.is_youtube_pkg(pkg) else note)
+                if P.IS_WIN and YT.is_youtube_pkg(pkg) and not YT.video_id_of(self.state):
+                    self._status(self._yt_link_note())           # the YouTube pane is Windows' (WebView2)
+                elif not (self._yt_pane and self._yt_pane.loading):
+                    self._status(note)
         elif want and self._protected:
             self._yt_companion()
         elif not want and self._protected:
@@ -9156,7 +9190,6 @@ class LiveWindow(QWidget):
             return
         self.state.conf["live_audio"] = bool(on)
         save_conf(self.state.conf)
-        self._yt_audio_picked = True              # user chose; don't auto-flip on next YouTube open
         # YouTube companion: swap mute on the embed without restarting scrcpy
         if self.isVisible() and self._yt_pane and self._yt_pane.active:
             self._yt_companion(force=True)
@@ -9370,6 +9403,7 @@ class LiveWindow(QWidget):
 
     def restart(self):
         """Start again the moment the old scrcpy is gone (it closes in ~0.1 s), not after a fixed wait."""
+        self.drop_tv_picture()
         self._drop_container()
         sc = self.state.screen
         old = sc.proc if sc.running() else None
@@ -9595,9 +9629,7 @@ class LiveWindow(QWidget):
         self._auto_saver = False                  # next time auto starts from the top again
         self._opening = False
         self.side.setCurrentIndex(0)
-        if self._yt_pane:
-            self._yt_pane.close()
-            self._yt_pane = None
+        self.yt_stop()                            # the YouTube page closes, so its sound stops with LIVE
         self._drop_container()
         self.state.screen.stop()
         self._full = False
@@ -15148,6 +15180,7 @@ def main():
     app.aboutToQuit.connect(CAST.close)
     app.aboutToQuit.connect(panel.widgets.close_all)
     app.aboutToQuit.connect(state.screen.stop)
+    app.aboutToQuit.connect(lambda: getattr(state, "_live", None) and state._live.yt_stop())   # no sound left behind
     app.aboutToQuit.connect(state.atv.close)             # no half-open remote session left on the TV
     app.aboutToQuit.connect(lambda: state.fastkeys_stop(2.0))   # the TV's scrcpy session + forward
     def stop_own_adb():                                  # our own server only

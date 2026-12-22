@@ -249,13 +249,60 @@ class Protocols(unittest.TestCase):
             sock = socket.socket(); sock.bind(("127.0.0.1", 0)); sock.listen(4)
             LAN[36669] = sock.getsockname()[1]
             try:
-                d = NT.identify("127.0.0.1")
+                with unittest.mock.patch.object(NT, "_vidaa_tls", lambda ip, timeout=0.8: True):
+                    d = NT.identify("127.0.0.1")
                 self.assertEqual(d["kind"], "vidaa")
             finally:
                 sock.close()
                 _fresh()
         finally:
             NT.vizio_url = old
+
+    def test_vidaa_port_must_speak_tls(self):
+        """An open port alone (a TUN accepts every one) is not a VIDAA TV; a TLS alert is an answer."""
+        import threading
+
+        def server(reply):
+            srv = socket.socket(); srv.bind(("127.0.0.1", 0)); srv.listen(4)
+            srv.settimeout(5)
+
+            def run():
+                try:
+                    while True:
+                        c, _ = srv.accept()
+                        with c:
+                            c.settimeout(2)
+                            try:
+                                if reply is not None:
+                                    c.recv(4096)                      # the ClientHello
+                                    c.sendall(reply)
+                                else:
+                                    c.recv(4096); c.recv(4096)        # silent until the client gives up
+                            except OSError:
+                                pass
+                except OSError:
+                    pass
+            threading.Thread(target=run, daemon=True).start()
+            return srv
+
+        alert = bytes([0x15, 0x03, 0x03, 0x00, 0x02, 0x02, 0x28])      # TLS 1.2 fatal handshake_failure
+        for reply, tls in ((alert, True), (b"", False), (None, False), (b"HTTP/1.1 400 Bad Request\r\n\r\n", False)):
+            srv = server(reply)
+            LAN[36669] = srv.getsockname()[1]
+            try:
+                self.assertIs(NT._vidaa_tls("127.0.0.1", 0.5), tls, reply)
+                d = NT._identify_vidaa("127.0.0.1", lambda: False)
+                self.assertEqual(bool(d), tls, reply)
+                if not tls:                                           # the TV's own announcement is enough
+                    self.assertEqual(NT._identify_vidaa("127.0.0.1", lambda: False, "hisense")["kind"], "vidaa")
+            finally:
+                srv.close()
+                _fresh()
+        LAN[36669] = 1                                                # nothing listens
+        try:
+            self.assertFalse(NT._vidaa_tls("127.0.0.1", 0.3))
+        finally:
+            _fresh()
 
     def test_brand_discovery_helpers(self):
         """Synthetic hints + ARP brand-port scan (injectable neighbors/open_port); no real mDNS."""
@@ -1771,7 +1818,8 @@ class BrandEmulators(_QtCase):
         srv.listen(4)
         self.addCleanup(srv.close)
         LAN[36669] = srv.getsockname()[1]
-        d = NT.identify("127.0.0.1")
+        with unittest.mock.patch.object(NT, "_vidaa_tls", lambda ip, timeout=0.8: True):
+            d = NT.identify("127.0.0.1")
         self.assertEqual(d["kind"], "vidaa")
         with unittest.mock.patch.object(NT, "_vidaa_certs_dialog", return_value=None):
             r = self.remotes["vidaa"]

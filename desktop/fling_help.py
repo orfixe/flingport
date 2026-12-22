@@ -110,7 +110,7 @@ HELP = {
    "• ТВ не находится — компьютер и ТВ в одной сети? Иначе «Выбрать ТВ» → «+».\n"
    "• Пульт не слушается — «Связать» ещё раз; код на экране ТВ.\n"
    "• Нет LIVE, снимков, «что играет» — не включена отладка (шаг 3) или ТВ её не разрешил.\n"
-   "• YouTube в LIVE: официальное приложение даёт чёрный экран (DRM). Свяжите YouTube по коду — FlingPort покажет тот же ролик в окне (звук на ТВ). Netflix и др. по-прежнему только пульт.\n"
+   "• YouTube, Netflix и др. в LIVE: видео чёрное (DRM) — так задумано; меню видно, пульт работает. Тот же ролик YouTube в окне LIVE показывает только FlingPort для Windows.\n"
    "• «Отчёт для разработчика…» в меню значка собирает всё нужное в один файл.\n"
    "• Журнал: `~/.cache/fling/app.log`."
   ]
@@ -212,7 +212,7 @@ HELP = {
    "• TV not found — are the computer and the TV on the same network? Otherwise “Select TV” → “+”.\n"
    "• The remote doesn't respond — “Pair” again; the code is on the TV's screen.\n"
    "• No LIVE, screenshots or “now playing” — debugging is off (step 3) or the TV didn't allow it.\n"
-   "• YouTube in LIVE: the official app goes black (DRM). Link YouTube by code — FlingPort shows the same video in the window (sound on the TV). Netflix etc. stay remote-only.\n"
+   "• YouTube, Netflix etc. in LIVE: the video is black (DRM), as intended; menus show and the remote works. Only FlingPort for Windows shows the same YouTube video in the LIVE window.\n"
    "• “Report for the developer…” in the icon menu puts everything needed in one file.\n"
    "• Log: `~/.cache/fling/app.log`."
   ]
@@ -233,7 +233,7 @@ WINDOWS = {
    "• В меню качества: отклик — на сколько мс видео в окне отстаёт от ТВ (замеряет Fling Agent), "
    "пинг — только сеть.\n"
    "• «Диагностика LIVE…» в меню качества или `fling live-diagnose`: отклик, пинг, кадры/с, кодек и совет, что улучшить.\n"
-   "• Видео YouTube и Netflix в LIVE может быть чёрным — защита от записи; меню видно.",
+   "• Официальный YouTube в LIVE даёт чёрный экран (DRM). Свяжите YouTube по коду — тот же ролик в окне, звук по умолчанию на ТВ. Netflix по-прежнему чёрный; меню видно.",
   "С чего начать":
    "• FlingPort работает в трее у часов. Откройте его из меню Пуск или наберите `fling` в PowerShell.\n"
    "• Значка не видно — нажмите стрелку ^ у часов и перетащите его на панель задач.\n"
@@ -262,7 +262,7 @@ WINDOWS = {
    "• «Отправить эту вкладку» серая — нет расширения или в его окошке не горит зелёная точка.\n"
    "• Микрофон молчит — Параметры → Конфиденциальность и защита → Микрофон → разрешите классическим "
    "приложениям.\n"
-   "• YouTube в LIVE: официальное приложение даёт чёрный экран (DRM). Свяжите YouTube по коду — FlingPort покажет тот же ролик в окне (звук на ТВ). Netflix и др. по-прежнему только пульт.\n"
+   "• YouTube в LIVE: официальное приложение даёт чёрный экран (DRM). Свяжите YouTube по коду — FlingPort покажет тот же ролик в окне. По умолчанию звук на ТВ; «Из компьютера» — звук тоже здесь. Netflix и др. по-прежнему только пульт.\n"
    "• «Отчёт для разработчика…» в меню значка собирает всё нужное в один файл.\n"
    "• Журнал: `%LOCALAPPDATA%\\Fling\\logs\\app.log`.",
  },
@@ -277,7 +277,7 @@ WINDOWS = {
    "• In the quality menu: response — how many ms the video in the window is behind the TV (Fling "
    "Agent measures it), ping — the network alone.\n"
    "• “LIVE diagnostics…” in the quality menu or `fling live-diagnose`: response, ping, fps, codec and a tip.\n"
-   "• YouTube and Netflix video may be black in LIVE — copy protection; menus show.",
+   "• Official YouTube in LIVE goes black (DRM). Link YouTube by code — the same video plays in the window; sound stays on the TV by default. Netflix stays black; menus show.",
   "Getting started":
    "• FlingPort runs in the tray by the clock. Open it from the Start menu or type `fling` in PowerShell.\n"
    "• Can't see the icon? Click the ^ arrow by the clock and drag it onto the taskbar.\n"
@@ -305,7 +305,7 @@ WINDOWS = {
    "• No LIVE, screenshots or “now playing” — debugging is off (step 3) or the TV didn't allow it.\n"
    "• “Cast this tab” greyed out — no extension, or its popup doesn't show a green dot.\n"
    "• Mic silent — Settings → Privacy & security → Microphone → allow desktop apps.\n"
-   "• YouTube in LIVE: the official app goes black (DRM). Link YouTube by code — FlingPort shows the same video in the window (sound on the TV). Netflix etc. stay remote-only.\n"
+   "• YouTube in LIVE: the official app goes black (DRM). Link YouTube by code — FlingPort shows the same video in the window. Sound stays on the TV by default; “This computer” plays it here too. Netflix etc. stay remote-only.\n"
    "• “Report for the developer…” in the icon menu puts everything needed in one file.\n"
    "• Log: `%LOCALAPPDATA%\\Fling\\logs\\app.log`.",
  },
