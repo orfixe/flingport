@@ -177,8 +177,8 @@ Module.register("MMM-FlingPortVolume", {
 		if (!ok && !this.busy) {
 			const id = FlingPortVolume.tvId(this.raw);
 			d.note.textContent = this.translate(id ? "BUSY" : "AWAY");
-		} else if (!this.busy && d.note.textContent === this.translate("BUSY")) {
-			d.note.textContent = "";
+		} else if (!this.busy && [this.translate("BUSY"), this.translate("AWAY")].includes(d.note.textContent)) {
+			d.note.textContent = "";                      // the TV is back: the line about it goes
 		}
 	}
 });
