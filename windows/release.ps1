@@ -217,6 +217,12 @@ try {
     & (Join-Path $Repo 'build\windows\venv\Scripts\python.exe') (Join-Path $Repo 'tools\package_manifests.py') --sums $Sums | Out-Host
     if ($LASTEXITCODE -ne 0) { Write-Host "    not written (exit $LASTEXITCODE)" -ForegroundColor Yellow }
   } catch { Write-Host "    not written: $($_.Exception.Message)" -ForegroundColor Yellow }
+  # the top of the release notes: one direct link per system and what the other files are for
+  # (GitHub lists the files by name, the ones for people among the ones for the installers)
+  try {
+    & (Join-Path $Repo 'build\windows\venv\Scripts\python.exe') (Join-Path $Repo 'tools\release_downloads.py') $Rel --out (Join-Path $Repo 'dist\release-notes-downloads.md') | Out-Host
+    if ($LASTEXITCODE -ne 0) { Write-Host "    the download table was not written (exit $LASTEXITCODE)" -ForegroundColor Yellow }
+  } catch { Write-Host "    the download table was not written: $($_.Exception.Message)" -ForegroundColor Yellow }
   $global:LASTEXITCODE = 0
   Write-Host "==> ready: $Rel" -ForegroundColor Green
   Get-ChildItem $Rel | Format-Table Name, Length
