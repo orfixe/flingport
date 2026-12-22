@@ -12,9 +12,9 @@ import FlingKit
 /// Russian. Other codes fall back to English (optional thin `ExtraL10n` packs).
 /// Strings with nothing in the table pass through unchanged.
 ///
-/// Language: follows macOS by default (`Locale.preferredLanguages` first match);
-/// the "Language" row, Settings, and the right-click menu store a choice in
-/// UserDefaults `"lang"` and relaunch (absent key = follow the system).
+/// Language: follows macOS by default (the first of the Mac's preferred languages that is in the list);
+/// Settings and the first run's welcome store a choice in UserDefaults `"lang"`
+/// (absent key = follow the system); Settings relaunches, the welcome changes in place.
 enum Lang {
     private static let key = "lang"   // known code; absent = follow the system
 
@@ -227,8 +227,12 @@ extension Lang {
     /// "partial" in the language the app is in now. Only the look: what is saved is the code.
     static func menuTitle(_ code: String?, size: CGFloat = NSFont.systemFontSize) -> NSAttributedString {
         let font = NSFont.menuFont(ofSize: size)
-        guard let code else {   // "As the system", the first line of every picker
-            return NSAttributedString(string: "\(flag(nil))  \(tr("As the system"))", attributes: [.font: font])
+        guard let code else {
+            // "As the system", Settings' first line, and quietly the language that gives now
+            let title = NSMutableAttributedString(string: "\(flag(nil))  \(tr("As the system"))", attributes: [.font: font])
+            title.append(NSAttributedString(string: "  \(tr("now: "))\(native(systemCode()))",
+                                            attributes: [.font: font, .foregroundColor: NSColor.secondaryLabelColor]))
+            return title
         }
         let title = NSMutableAttributedString(string: "\(flag(code))  \(native(code))", attributes: [.font: font])
         if isPartial(code) {

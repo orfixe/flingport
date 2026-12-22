@@ -26,7 +26,11 @@ public enum LangList {
 
     public static func native(_ code: String) -> String { natives[code] ?? code }
 
-    /// What every picker offers, in this order: nil ("As the system") first, then the languages.
+    /// What the first run's welcome offers: the languages alone. The one the app found on the Mac
+    /// (`resolve`) is the marked one there, so "As the system" has no line of its own.
+    public static let firstRunChoices: [String?] = all.map { Optional($0) }
+
+    /// What Settings offers, in this order: nil ("As the system") first, then the languages.
     public static let choices: [String?] = [nil] + all.map { Optional($0) }
 
     /// A code older systems still write for a language of ours.

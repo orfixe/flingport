@@ -17,12 +17,16 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Fixed
 - macOS, language "As the system": FlingPort takes the first of the Mac's preferred languages that it has, in the Mac's order, and English when it has none of them. It reads the Mac's own list: after a language had been chosen in FlingPort and then "As the system" again, it could stay in the chosen one. A saved language that is no longer in the list counts as "As the system".
-- macOS: the language list is the same everywhere it is offered (Settings, the first run, the right-click menu): "As the system" first, then every language in one order, the chosen one marked. The first run's list had no "As the system", and languages without a translation of their own were left out of all three.
+- macOS: the language is chosen in two places, Settings and the first run, from one list in one order. Settings: "As the system" first, with the language it gives now beside it ("now: Русский"), then every language, the chosen one marked. The first run: FlingPort shows itself in the Mac's language at once (English when it has none of the Mac's) and that language is the marked one; left as it is, FlingPort goes on following the system, and another language picked there is kept. Languages without a translation of their own were left out of the lists.
+
 - macOS: the windows macOS draws itself (choosing and saving a file, the system's own buttons in a question) are in the language chosen in FlingPort, not in the Mac's: with English or German chosen on a Russian Mac they said "Отменить" and "Сохранить". "Cancel" in FlingPort's own questions is translated in the 22 partial languages too.
+
+### Removed
+- macOS: the "Language" submenu in the menu-bar icon's right-click menu. The language is in Settings → General.
 
 ### Changed
 - The list of interface languages is in alphabetical order of the languages' own names, Latin script first, then the other scripts, on Windows, Linux, Android and macOS. "As the system" stays first.
-- macOS: a language that is translated only in part has a quiet "partial" beside its name in the language lists (Settings, the panel, the first run, the right-click menu), in the language FlingPort is in. It is decided by the share of translated texts (under 95 %), not by a list: English and Russian are whole.
+- macOS: a language that is translated only in part has a quiet "partial" beside its name in the language lists (Settings, the first run), in the language FlingPort is in. It is decided by the share of translated texts (under 95 %), not by a list: English and Russian are whole.
 
 ## [0.13.5] - 2026-12-22
 

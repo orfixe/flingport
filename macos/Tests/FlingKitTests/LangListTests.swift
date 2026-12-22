@@ -21,9 +21,30 @@ import Testing
         #expect(Set(LangList.natives.keys) == Set(LangList.all))
     }
 
-    @Test func asTheSystemIsTheFirstChoiceAndTheLanguagesFollowInOrder() {
+    @Test func inSettingsAsTheSystemIsFirstAndTheLanguagesFollowInOrder() {
         #expect(LangList.choices.first == .some(nil))
         #expect(LangList.choices.dropFirst().map { $0 } == LangList.all.map { Optional($0) })
+    }
+
+    @Test func theFirstRunOffersTheLanguagesAloneInTheSameOrder() {
+        #expect(!LangList.firstRunChoices.contains { $0 == nil })
+        #expect(LangList.firstRunChoices.map { $0 } == Array(LangList.choices.dropFirst()))
+    }
+
+    /// The first run marks the language the app found: one of the list, whatever the Mac's is.
+    @Test(arguments: [(["ru-CA"], "ru"), (["fi-FI"], "en"), (["fi-FI", "ka-GE"], "ka"), ([], "en"), (["zh-Hant-HK"], "zh")])
+    func theFirstRunsMarkedLanguageIsAlwaysOneOfItsLines(preferred: [String], expected: String) {
+        let found = LangList.resolve(stored: nil, preferred: preferred)
+        #expect(found == expected)
+        #expect(LangList.firstRunChoices.contains(found))
+    }
+
+    /// Nothing picked on the first run: nothing is stored, and the app still follows the Mac.
+    @Test func leftAloneTheFirstRunKeepsFollowingTheSystem() {
+        #expect(LangList.saved(nil) == nil)
+        #expect(LangList.appleLanguages(stored: nil, system: ["ru-CA"]) == nil)
+        #expect(LangList.resolve(stored: nil, preferred: ["de-DE"]) == "de")     // the Mac's language changed later
+        #expect(LangList.resolve(stored: "ka", preferred: ["de-DE"]) == "ka")    // one picked on the first run stays
     }
 
     @Test func theLanguageDecidesNotTheRegion() {

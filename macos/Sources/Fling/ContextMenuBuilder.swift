@@ -86,7 +86,6 @@ struct ContextMenuBuilder {
             menu.addItem(action(ShortcutAccess.title) { ShortcutAccess.request() })
         }
 
-        menu.addItem(LanguageMenu.item())   // port: As the system + all fling_langs
         menu.addItem(action("Quit FlingPort", key: "q", modifiers: [.command]) {
             NSApp.terminate(nil)
         })

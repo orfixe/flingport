@@ -70,10 +70,13 @@ enum ShotLive {
             FirstRunCenter.shared.step = nil
         }
         print("language: saved \(Lang.saved ?? "nil (as the system)"), the Mac's \(Lang.systemLanguages()), runs in \(Lang.current)")
-        if wanted("menu"), let menu = LanguageMenu.item().submenu {
-            shootMenu("live-language-menu", menu) {
+        // the menu-bar icon's right-click menu, whole
+        if wanted("menu") {
+            let menu = ContextMenuBuilder(state: state).build()
+            shootMenu("live-context-menu", menu) {
                 menu.popUp(positioning: nil, at: NSPoint(x: 200, y: (NSScreen.main?.visibleFrame.maxY ?? 800) - 40), in: nil)
             }
+            print("context menu: " + menu.items.map { $0.isSeparatorItem ? "—" : $0.title }.joined(separator: " | "))
         }
         exit(0)
     }
