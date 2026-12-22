@@ -208,7 +208,8 @@ struct NetTVTests {
         let list = try #require(key["KEYLIST"] as? [Any])
         let row = try #require(list.first as? [String: Any])
         #expect(row["CODESET"] as? Int == 3 && row["CODE"] as? Int == 8)
-        #expect(NetTVProto.vizioKeys[19] == (3, 8))
+        let up = try #require(NetTVProto.vizioKeys[19])
+        #expect(up == (3, 8))
         #expect(NetTVKind.vizio.label == "Vizio · SmartCast" && NetTVKind.vizio.ports == [7345, 9000])
     }
 
@@ -230,7 +231,7 @@ struct NetTVTests {
         #expect(NetTVProto.vidaaClientID(mac: "aa:bb:cc:dd:ee:ff").hasPrefix("AABBCCDDEEFF$"))
         #expect(NetTVProto.vidaaTVTopic(clientID: "X$his$fling_vidaa", service: "remote_service", action: "sendkey")
                 == "/remoteapp/tv/remote_service/X$his$fling_vidaa/actions/sendkey")
-        #expect(NetTVProto.vidaaAuthBody("1234").contains("authNum"))
+        #expect(NetTVProto.vidaaAuthBody(pin: "1234").contains("authNum"))
         let k = try #require(NetTVProto.json(NetTVProto.vidaaKeyBody("KEY_UP")) as? [String: Any])
         #expect(k["keyCode"] as? String == "KEY_UP")
         let tok = try #require(NetTVProto.vidaaTokenParse("{\"accesstoken\":\"a\",\"refreshtoken\":\"r\"}"))
