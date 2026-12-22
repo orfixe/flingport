@@ -264,7 +264,7 @@ class CardsTest(unittest.TestCase):
         self.assertEqual(self.lib.records, [])  # listed ≠ installed
         mini = [n for n in offered if U.catalog_kind(os.path.join(W.assets(), "modules", n)) == "miniapp"]
         self.assertEqual(offered[:len(mini)], mini)
-        self.assertGreaterEqual(len(mini), 3)
+        self.assertLessEqual({"MMM-FlingPortNow", "MMM-FlingPortBreak", "MMM-FlingPortVolume"}, set(mini))
         with open(os.path.join(W.assets(), "modules", "own.json"), encoding="utf-8") as f:
             for m in json.load(f)["modules"]:
                 self.assertIn(m["module"], offered)

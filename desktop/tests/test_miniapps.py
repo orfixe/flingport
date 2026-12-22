@@ -90,6 +90,7 @@ class MiniAppsCatalog(unittest.TestCase):
             self.assertIn(name, names)
         self.assertIn("weather", names)
         mini = mini_modules()
+        self.assertLessEqual(set(MINI), set(mini))           # the first three are still mini apps
         self.assertEqual(set(names[:len(mini)]), set(mini))
         for name in mini:
             self.assertEqual(U.catalog_kind(os.path.join(modules_dir(), name)), "miniapp", name)

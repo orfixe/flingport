@@ -1769,7 +1769,10 @@ def _identify_bravia(ip: str, android_tv, hints: str = "") -> dict | None:
 
 
 def _vidaa_tls(ip: str, timeout: float = 0.8) -> bool:
-    """VIDAA speaks MQTT over TLS. A TUN that accepts every TCP port still fails the handshake."""
+    """VIDAA speaks MQTT over TLS: does the port answer in TLS at all? A TUN that accepts every TCP
+    port says nothing or hangs up. A TV that wants a client certificate refuses us with a TLS alert:
+    that is still a TV, so an alert counts as an answer."""
+    import ssl
     try:
         raw = connect((ip, _BR.VIDAA_PORT), timeout)
     except OSError:
@@ -1777,12 +1780,17 @@ def _vidaa_tls(ip: str, timeout: float = 0.8) -> bool:
     try:
         with _insecure().wrap_socket(raw, server_hostname=ip):
             return True
+    except (ssl.SSLEOFError, ssl.SSLZeroReturnError, ssl.SSLWantReadError, ssl.SSLWantWriteError):
+        return False                               # hung up without a word of TLS
+    except ssl.SSLError as e:
+        return "ALERT" in (getattr(e, "reason", "") or "").upper()   # the other side's alert, not our own parse error
     except Exception:
+        return False
+    finally:
         try:
             raw.close()
         except OSError:
             pass
-        return False
 
 
 def _identify_vidaa(ip: str, android_tv, hints: str = "") -> dict | None:
