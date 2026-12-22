@@ -18,6 +18,8 @@ if let i = CommandLine.arguments.firstIndex(of: "--shots"), i + 1 < CommandLine.
     let app = NSApplication.shared
     let delegate = AppDelegate()
     app.delegate = delegate
-    app.setActivationPolicy(.accessory)
+    // Port, development only: FLING_DOCK=1 gives the app a Dock icon, so that tools which click
+    // through an app's windows and list only ordinary apps can see it. A menu-bar app otherwise.
+    app.setActivationPolicy(ProcessInfo.processInfo.environment["FLING_DOCK"] != nil ? .regular : .accessory)
     app.run()
 }

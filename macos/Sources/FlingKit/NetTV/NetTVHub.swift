@@ -199,7 +199,7 @@ public final class NetTVHub {
         for ip in Self.unfinished.contains(.vizio) ? [] : await Self.vizioMDNSIPs(timeout: 2.5) where !heard.has(ip) {
             _ = heard.add(ip, "SERVER: vizio\r\nST: fling:brand\r\n")
             if let tv = await Self.identify(ip: ip, ssdp: ["SERVER: vizio"], auth: media.kodiAuth(ip), byIP: true) {
-                await remember([tv])
+                remember([tv])
                 report([TVFound(tv.device, way: .net)])
             }
         }
@@ -208,7 +208,8 @@ public final class NetTVHub {
     /// IPv4 addresses announced as `_viziocast._tcp` (Bonjour / NetServiceBrowser).
     nonisolated static func vizioMDNSIPs(timeout: TimeInterval) async -> [String] {
         await withCheckedContinuation { cont in
-            final class Box: NSObject, NetServiceBrowserDelegate, NetServiceDelegate {
+            // @unchecked Sendable: made here, then used on the one thread started below and nowhere else
+            final class Box: NSObject, NetServiceBrowserDelegate, NetServiceDelegate, @unchecked Sendable {
                 var cont: CheckedContinuation<[String], Never>?
                 var ips: [String] = []
                 var services: [NetService] = []

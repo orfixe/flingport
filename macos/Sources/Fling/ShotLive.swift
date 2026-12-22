@@ -30,6 +30,15 @@ enum ShotLive {
             for page in SettingsView.Page.allCases where page != .keys {
                 let w = SettingsWindow.make(page: page)
                 shoot(w, "live-settings-\(page.rawValue)")
+                // General at the window's smallest size: the language row's own words must not be cut
+                if page == .general {
+                    let was = w.frame
+                    w.setContentSize(w.contentMinSize)
+                    settle(0.5)
+                    capture(CGWindowID(w.windowNumber), "live-settings-general-narrow")
+                    w.setFrame(was, display: true)
+                    settle(0.3)
+                }
                 // General: the language list, open
                 if page == .general, let popup = find(NSPopUpButton.self, in: w.contentView) {
                     makeRoom(w, for: popup)
@@ -154,6 +163,7 @@ enum ShotLive {
     /// Opens `menu` with `open` (it returns when the menu closes), photographs it and closes it.
     static func shootMenu(_ name: String, _ menu: NSMenu?, open: () -> Void) {
         let known = Set(windowNumbers())
+        nonisolated(unsafe) let menu = menu   // the timer fires on the main run loop, where the menu lives
         let timer = Timer(timeInterval: 0.9, repeats: false) { _ in
             MainActor.assumeIsolated {
                 for id in windowNumbers() where !known.contains(id) { capture(id, name) }
