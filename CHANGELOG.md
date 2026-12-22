@@ -45,6 +45,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - macOS: a language that is translated only in part has a quiet "partial" beside its name in the language lists (Settings, the first run), in the language FlingPort is in. It is decided by the share of translated texts (under 95 %), not by a list: English and Russian are whole.
 - macOS: "Mirror screen (AirPlay)…" for a Samsung TV is a line of the panel's "More" menu and of the mini view's menu, not a row under the remote: it opens macOS's own Displays settings, and a notification says where the TV is found there.
 - macOS: a mini app of FlingPort's own that was added before is brought to the version the new FlingPort comes with when it starts: its settings, its place, the sites and the permissions it was given stay, and it gets no new permission by itself.
+- macOS: the notification about the connection names the device and nothing else: "“Living room” is not responding", "“Living room” is reachable", without the word "TV" before the name, in every language.
 
 ### Fixed
 - Windows, Linux: the first run shows the language of the system as selected and saves "As the system" unless another language is picked (it used to save the detected language itself, so a later change of the system's language was not followed). The list of languages there scrolls instead of opening as tall as the screen.

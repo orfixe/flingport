@@ -75,8 +75,8 @@ enum RUCasting {
             "Приставка не теряет сеть во сне; расход чуть выше",
         "TV lost or back":
             "ТВ пропал или вернулся",
-        "TV “{name}” is reachable": "ТВ «{name}» на связи",
-        "TV “{name}” is not responding": "ТВ «{name}» не отвечает",
+        "“{name}” is reachable": "«{name}» на связи",
+        "“{name}” is not responding": "«{name}» не отвечает",
         "FlingPort — {name}": "FlingPort — {name}",
         "{name} · not reachable": "{name} · нет связи",
         "Only with the panel closed":
