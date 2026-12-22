@@ -95,6 +95,24 @@ enum ShotHarness {
                     : .tour(Int(step.dropFirst(4)) ?? 0)
                 save(PanelView(state: state, probesPermissions: false).fixedSize(), "first-\(step)-\(suffix)", folder)
             }
+            // the panel when something went wrong: each error line with its fix, then no TV at all
+            FirstRunCenter.shared.step = nil
+            let errors = [
+                ("unpaired", "The remote isn't paired with the TV. Click “Pair” and type the code from the TV screen."),
+                ("forgotten", "The TV has forgotten this Mac — it happens after a TV reset or update. Click “Pair” and type the code from the TV screen."),
+                ("no-answer", "The TV didn't answer in time. Try again."),
+                ("remote-off", "The remote isn't answering: the TV is off or on another network. Try again when the TV is on."),
+                ("clipboard", "There's no link on the clipboard."),
+                ("no-device", "No device selected"),
+            ]
+            for (name, text) in errors {
+                state.lastError = text
+                save(PanelView(state: state, probesPermissions: false).fixedSize(), "error-\(name)-\(suffix)", folder)
+            }
+            state.lastError = nil
+            state.devices = []
+            state.selectedDevice = nil
+            save(PanelView(state: state, probesPermissions: false).fixedSize(), "panel-no-tv-\(suffix)", folder)
             exit(0)
         }
         // FLING_SHOT_KEYS=1: only the film behind "?" (KeyboardHelp), 20 pictures a second
