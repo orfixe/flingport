@@ -11,10 +11,26 @@ i18n/ is fine — PACKS stays {}.
 from __future__ import annotations
 
 import json
+import sys
 from pathlib import Path
 
-_I18N_DIR = Path(__file__).resolve().parent / "i18n"
 _WELCOME_KEYS = ("title", "body", "lang", "start", "skip")
+
+
+def _i18n_dir() -> Path:
+    """desktop/i18n next to this module; a frozen Windows build keeps the JSON under _MEIPASS."""
+    here = Path(__file__).resolve().parent / "i18n"
+    if here.is_dir():
+        return here
+    meipass = getattr(sys, "_MEIPASS", None)
+    if meipass:
+        packed = Path(meipass) / "i18n"
+        if packed.is_dir():
+            return packed
+    return here
+
+
+_I18N_DIR = _i18n_dir()
 
 PACKS: dict[str, dict[str, str]] = {}
 # code → welcome strings, or None when the pack has no usable "welcome" object
@@ -26,7 +42,7 @@ def _as_str_map(obj) -> dict[str, str]:
         return {}
     out: dict[str, str] = {}
     for k, v in obj.items():
-        if isinstance(k, str) and isinstance(v, str):
+        if isinstance(k, str) and isinstance(v, str) and v.strip():
             out[k] = v
     return out
 
@@ -34,7 +50,7 @@ def _as_str_map(obj) -> dict[str, str]:
 def _welcome_from(obj) -> dict[str, str] | None:
     if not isinstance(obj, dict):
         return None
-    got = {k: obj[k] for k in _WELCOME_KEYS if isinstance(obj.get(k), str)}
+    got = {k: obj[k] for k in _WELCOME_KEYS if isinstance(obj.get(k), str) and obj[k].strip()}
     return got or None
 
 
@@ -81,4 +97,5 @@ def translate_en(code: str, english_text: str) -> str | None:
     pack = PACKS.get(code.strip().lower())
     if not pack:
         return None
-    return pack.get(english_text)
+    hit = pack.get(english_text)
+    return hit if hit else None

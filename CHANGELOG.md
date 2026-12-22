@@ -13,6 +13,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ## [0.13.5] - 2026-12-22
 
 ### Added
+- Interface language: English and Russian stay as they were. 22 more languages are machine-translated in part: on Windows and Linux from an eighth to a quarter of the texts, on Android about a hundred common words, on the Mac the welcome and the language row. The rest stays in English, and the translation may be inaccurate. With “As the system” FlingPort now takes the system's language when it is one of these. Arabic text is shown; the layout stays left to right.
 - Android, Settings → Appearance → Player card: the card in the notification shade is yours. Its colour (as the cover, one of the accents, the wallpaper's or any hue) and the four buttons around pause: the player's own, any TV key or a TV app, each with a name and an icon.
 - Android, Settings → Appearance → App icon: the original mark in eight looks, one of them in the wallpaper's colours. The original stays the default.
 - Remote access over ZeroTier or NetBird as well as Tailscale, all free at home (Windows, Linux, Android). On the computer: Settings → Remote access → Network. The gateway listens only on the chosen network's address and lets in only its devices. A TV added by its address there shows that network's name and the delay.

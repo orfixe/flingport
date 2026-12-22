@@ -16,11 +16,14 @@ class Langs(unittest.TestCase):
         self.assertEqual(L.from_tag("zh_CN"), "zh")
         self.assertIn(L.resolve("auto"), L.CODES)
         self.assertEqual(L.resolve("fr"), "fr")
+        self.assertEqual(L.resolve("ru"), "ru")
+        self.assertEqual(L.resolve("en"), "en")
 
     def test_packs_translate(self):
         self.assertEqual(P.translate_en("de", "Language"), "Sprache")
         self.assertTrue(P.translate_en("fr", "Skip"))
         self.assertTrue(P.WELCOME.get("de"))
+        self.assertIsNone(P.translate_en("de", "___missing___"))
 
 
 if __name__ == "__main__":

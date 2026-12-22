@@ -724,8 +724,8 @@ class PreviewPanel(QWidget):
         # footer: status dot · TV name · switcher
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(QColor("#30d158") if dark else QColor("#28c840"))
         p.drawEllipse(QPointF(L + 3, y + 9), 3, 3)
-        text(L + 12, y, 130, 18, "Living room" if F.LANG == "en" else "Гостиная", 11, fg)
-        text(R - 90, y, 90, 18, "Select TV" if F.LANG == "en" else "Выбрать ТВ", 10.5, acc, align=Qt.AlignmentFlag.AlignRight)
+        text(L + 12, y, 130, 18, "Гостиная" if F.LANG == "ru" else "Living room", 11, fg)
+        text(R - 90, y, 90, 18, "Выбрать ТВ" if F.LANG == "ru" else "Select TV", 10.5, acc, align=Qt.AlignmentFlag.AlignRight)
         p.end()
 
 

@@ -10678,7 +10678,7 @@ class Panel(QWidget):
         self.remote_badge = AdbBadge(18, compact=True, icon="remote", tips=REMOTE_TIPS)
         self.remote_badge.clicked.connect(self._remote_badge_click)
         self.switch = QToolButton()
-        self.switch.setText(tr("Выбрать ТВ"))
+        self.switch.setText(_tr("Выбрать ТВ"))
         self.switch.setFont(font(12))
         self.switch.setFixedHeight(24)
         self.switch.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -10718,7 +10718,7 @@ class Panel(QWidget):
         moon.setToolTip("Тема")
         qs.addWidget(moon)
         cur = load_conf().get("theme", "auto")
-        names = [tr("Авто"), tr("Светлая"), tr("Тёмная")]
+        names = [_tr("Авто"), _tr("Светлая"), _tr("Тёмная")]
         self.theme_seg = Segmented(names, 1 if cur in fling_themes.LIGHT_IDS else 2 if cur in fling_themes.DARK_IDS else 0,
                                  self._set_theme)
         qs.addWidget(self.theme_seg)
@@ -10734,14 +10734,14 @@ class Panel(QWidget):
         self.lang_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.lang_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.lang_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
-        self.lang_btn.setToolTip(tr("Язык"))
+        self.lang_btn.setToolTip(_tr("Язык"))
         self.lang_btn.setStyleSheet(
             "QToolButton{border:none;border-radius:6px;padding:2px 4px;background:transparent}"
             f"QToolButton:hover{{background:{Theme.css(T.fg_a(0.09))}}}"
             "QToolButton::menu-indicator{image:none;width:0}")
         lm = QMenu(self.lang_btn)
         for code, name in fling_langs.choices(include_auto=True):
-            title = tr(name) if code == "auto" else name
+            title = _tr(name) if code == "auto" else name
             ic = flag_icon(code, fling_flags.ICON_W, fling_flags.ICON_H)
             a = lm.addAction(ic, title)
             a.setCheckable(True)
@@ -14999,6 +14999,8 @@ def main():
         conf0 = fling_welcome.after_welcome(load_conf(), res, VERSION)
         save_conf(conf0)
         sys.modules[__name__].LANG = lang()        # tr() and install_translation read it
+    if LANG == "ar":                               # Arabic text; the layout stays left to right
+        app.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
     install_translation()
     app._fling_motion = MO.watch(app)
     signal.signal(signal.SIGINT, signal.SIG_DFL)
