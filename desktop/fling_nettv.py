@@ -739,6 +739,101 @@ def connect(address, timeout: float | None = None, source_address=None):
     return s
 
 
+def _by_card(address, timeout: float):
+    """A connection to a TV that left by the home card and no other way; None when no VPN has the
+    route. OSError: the card didn't get there (or may not be chosen)."""
+    card = detour(address[0])
+    if card is None:
+        return None
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        bind_card(s, card)
+        s.settimeout(timeout)
+        s.connect(address)
+        return s
+    except BaseException:
+        s.close()
+        raise
+
+
+async def connect_async(loop, address, timeout: float = 4.0):
+    """connect() for an asyncio loop: a connected socket that left by the home card, or None:
+    connect the ordinary way (no VPN has the route, or the card didn't get there). Only a "no"
+    from the device itself is raised."""
+    import asyncio
+    try:
+        card = await loop.run_in_executor(None, detour, address[0])
+    except Exception:
+        return None
+    if card is None:
+        return None
+    s = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        bind_card(s, card)
+        s.setblocking(False)
+        await asyncio.wait_for(loop.sock_connect(s, tuple(address)), timeout / 2)
+        return s
+    except ConnectionRefusedError:                      # the device itself said no
+        s.close()
+        raise
+    except (OSError, ValueError, asyncio.TimeoutError):
+        s.close()
+        return None
+    except BaseException:                               # cancelled: nothing is left open
+        s.close()
+        raise
+
+
+class CardLoop:
+    """An asyncio loop for a library that connects with loop.create_connection(host, port) and
+    takes no socket (androidtvremote2): the same loop, but a connection to a TV at home leaves by
+    the home card when a VPN has the route (connect_async). Everything else is the loop's own."""
+
+    def __init__(self, loop):
+        self._loop = loop
+
+    def __getattr__(self, name):
+        return getattr(self._loop, name)
+
+    async def create_connection(self, factory, host=None, port=None, **kw):
+        s = None
+        if host and port and kw.get("sock") is None and not kw.get("local_addr"):
+            try:
+                s = await connect_async(self._loop, (host, port))
+            except ConnectionRefusedError:
+                raise
+            except Exception as e:                      # never worse than without a VPN
+                print("net: the home card:", type(e).__name__, e, flush=True)
+        if s is None:
+            return await self._loop.create_connection(factory, host, port, **kw)
+        if kw.get("ssl"):
+            kw.setdefault("server_hostname", host)      # what the loop takes from `host` itself
+        try:
+            return await self._loop.create_connection(factory, sock=s, **kw)
+        except BaseException:
+            s.close()
+            raise
+
+
+def kept_away(ip: str, ports, timeout: float = 1.5, wait: float = 1.5) -> bool:
+    """A sign that a VPN keeps from the TV what can't choose its network card (adb, Qt's
+    WebSocket): the route to `ip` leads elsewhere, and by the home card the TV itself says
+    something on one of `ports` (hello). Never raises."""
+    for port in ports:
+        try:
+            c = _by_card((ip, port), timeout)
+            if c is None:
+                return False
+            with c:
+                c.settimeout(wait)
+                c.sendall(hello(port))
+                if c.recv(1):
+                    return True
+        except (OSError, ValueError):
+            continue
+    return False
+
+
 def shut_out(ips, there=None, wait: float = 2.5) -> bool:
     """A sign that a VPN keeps this computer from the home network. `ips`: devices that answered
     the search; without any, the router (when `there(ip)` says the network has it). True when the
@@ -1411,23 +1506,49 @@ def _renderer_at(ip: str, url: str, deadline: float) -> dict | None:
 
 def _ssdp_locations(ip: str, deadline: float) -> list[str]:
     """Description URLs this address gives, the MediaRenderer's first. Asked directly (many TVs
-    answer only "ssdp:all" sent to them, not a search by type) and by multicast."""
+    answer only "ssdp:all" sent to them, not a search by type) and by multicast. When a VPN has
+    the route, by the home card as well."""
+    import select
     found: dict[str, bool] = {}                          # location → it said MediaRenderer / RenderingControl
-    s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+    socks = [socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)]
     try:
-        s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
-        s.settimeout(0.1)
-        for st, targets in ((UPNP_RENDERER, ((ip, _SSDP_PORT), ("239.255.255.250", 1900))),
-                            (UPNP_RC, ((ip, _SSDP_PORT),)), ("ssdp:all", ((ip, _SSDP_PORT),))):
-            msg = (f'M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: "ssdp:discover"\r\nMX: 1\r\n'
-                   f"ST: {st}\r\n\r\n").encode()
-            for target in targets:
-                try:
-                    s.sendto(msg, target)
-                except OSError:
-                    pass
+        card = detour(ip)
+        if card:
+            by_card = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
+            try:
+                bind_card(by_card, card)
+                by_card.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_IF, socket.inet_aton(card["ip"]))
+                socks.append(by_card)
+            except OSError:                              # no right to choose the card: the ordinary way alone
+                by_card.close()
+    except Exception as e:
+        print("net: the home card:", type(e).__name__, e, flush=True)
+    try:
+        live = []                                        # those that sent something: an answer can come to them
+        for s in socks:
+            s.setsockopt(socket.IPPROTO_IP, socket.IP_MULTICAST_TTL, 2)
+            s.settimeout(0.1)
+            sent = 0
+            for st, targets in ((UPNP_RENDERER, ((ip, _SSDP_PORT), ("239.255.255.250", 1900))),
+                                (UPNP_RC, ((ip, _SSDP_PORT),)), ("ssdp:all", ((ip, _SSDP_PORT),))):
+                msg = (f'M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: "ssdp:discover"\r\nMX: 1\r\n'
+                       f"ST: {st}\r\n\r\n").encode()
+                for target in targets:
+                    try:
+                        s.sendto(msg, target)
+                        sent += 1
+                    except OSError:
+                        pass
+            if sent:
+                live.append(s)
+        live = live or socks[:1]
         quiet_by = deadline
         while time.monotonic() < min(deadline, quiet_by):
+            s = live[0]
+            if len(live) > 1:                            # whichever has an answer
+                s = next(iter(select.select(live, [], [], 0.1)[0]), None)
+                if s is None:
+                    continue
             try:
                 data, addr = s.recvfrom(65535)
             except socket.timeout:
@@ -1445,10 +1566,11 @@ def _ssdp_locations(ip: str, deadline: float) -> list[str]:
             if renderer:
                 break
             quiet_by = min(quiet_by, time.monotonic() + 0.3)    # the rest of its answers come together
-    except OSError:
+    except (OSError, ValueError):
         pass
     finally:
-        s.close()
+        for s in socks:
+            s.close()
     return sorted(found, key=lambda u: not found[u])[:6]
 
 
