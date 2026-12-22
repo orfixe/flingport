@@ -10,7 +10,13 @@
 .fw button:disabled { opacity: 0.5; cursor: default; }
 .fw-note { line-height: 1.3; }
 .fw-error { color: #e0703a; line-height: 1.3; }
-.fw-qr { align-self: center; background: #fff; border-radius: 12px; padding: 6px; image-rendering: pixelated; }
+/* the code is a square as wide as asked for (its white edge around it), never wider than the card */
+.fw-qr { align-self: center; background: #fff; border-radius: 12px; padding: 6px; image-rendering: pixelated;
+         box-sizing: content-box; max-width: calc(100% - 12px); height: auto; aspect-ratio: 1 / 1; }
+/* shown: everything in one card without scrolling */
+.fw.fw-card { gap: 5px; padding-top: 2px; padding-bottom: 2px; }
+.fw-more { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 8px; }
+.fw-more .fw-link:only-child { margin: 0 auto; }
 .fw-name { font-size: 16px; font-weight: 600; text-align: center; word-break: break-word; }
 .fw .dimmed.xsmall { text-align: center; }
 .fw-check, .fw > .dimmed.xsmall.fw-note:first-of-type { text-align: left; }
@@ -19,7 +25,7 @@
 .fw-dots { letter-spacing: 2px; color: var(--color-text-dimmed); }
 .fw-keys { display: flex; gap: 8px; }
 .fw-keys button { flex: 1; }
-.fw button.fw-other { height: 32px; font-weight: 600; }
 .fw button.fw-link { align-self: center; height: auto; padding: 2px 4px; background: none; color: var(--color-accent); font-size: 12px; }
 .fw button.fw-link:hover { background: none; text-decoration: underline; }
 .fw-kept { display: flex; align-items: center; justify-content: space-between; gap: 8px; line-height: 1.3; }
+.fw.fw-card > .dimmed.xsmall.fw-note { text-align: center; }
