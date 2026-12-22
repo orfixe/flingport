@@ -2,7 +2,7 @@
 # A language is whole from 95 % of all phrases translated anywhere (1070 now: the Russian tables and the 29 packs together).
 # Each line is one key, exactly as tr() looks it up.
 
-## 1. Missing in all 29 languages: 98 phrases the Mac app shows and the Russian tables have
+## 1. Missing in all 29 languages: 110 phrases the Mac app shows and the Russian tables have
 © 2026 orfixe and the Fling port contributors
 A DLNA TV plays files and direct links to video or music, not web pages.
 About
@@ -129,5 +129,3 @@ The mini app stopped working.
 The mini app wants to connect to the internet
 This FlingPort was installed without its mini app files. Install it again from the app's zip file.
 This macOS can't keep mini apps apart from the home network, so they stay off.
-
-## 3. Keys the packs have and the Russian tables don't (Russian gets them another way): nothing to do, listed for the count
