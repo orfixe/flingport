@@ -545,14 +545,13 @@ class AppLink:
         st = s.status or {}
         known = s.has_media and not s.cast_stuck
         vol = F.tv_volume_known(s)
-        muted = bool(vol["muted"]) if vol and "muted" in vol else None
         return {"tv": {"name": F.TA.clean_name(s.device["name"]) if s.device else None,
                        "online": s.tv_status(s.device) is True},
                 "app": F.app_name(s.tv_app) or st.get("app"), "title": st.get("title") if known else None,
                 "playing": bool(s.is_playing),
                 "volume": 100 * vol["level"] / vol["max"] if vol
                 else s.volume if s.device and not F.volume_asked(s) else None,
-                "muted": muted, **self.look()}
+                **self.look()}
 
     def key(self, name):
         if not s_ready(self.s):

@@ -2,7 +2,18 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 const M = createRequire(import.meta.url)("../channels-model.js");
-test("canPress", () => {
-  assert.equal(M.canPress({ tv: { name: "A", online: true } }, false), true);
-  assert.equal(M.canPress({}, false), false);
+
+test("canPress only when online and not busy", () => {
+	assert.equal(M.canPress({ tv: { name: "A", online: true } }, false), true);
+	assert.equal(M.canPress({ tv: { name: "A", online: true } }, true), false);
+	assert.equal(M.canPress({ tv: { name: "A", online: false } }, false), false);
+	assert.equal(M.canPress({ tv: { name: "", online: true } }, false), true);
+	assert.equal(M.canPress({ tv: { name: null, online: true } }, false), true);
+	assert.equal(M.canPress({}, false), false);
+});
+
+test("switched TV blocks the send", () => {
+	const a = { tv: { name: "One", online: true } };
+	assert.equal(M.switched(M.tvId(a), a), false);
+	assert.equal(M.switched(M.tvId(a), { tv: { name: "Two", online: true } }), true);
 });

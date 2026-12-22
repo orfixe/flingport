@@ -190,11 +190,7 @@
    "height": 0,
    "config": {
     "en": {}
-   },
-   "permissions": [
-    "state",
-    "keys"
-   ]
+   }
   },
   {
    "module": "MMM-FlingPortChannels",
@@ -208,11 +204,7 @@
    "height": 0,
    "config": {
     "en": {}
-   },
-   "permissions": [
-    "state",
-    "keys"
-   ]
+   }
   },
   {
    "module": "MMM-FlingPortHome",
@@ -226,11 +218,7 @@
    "height": 0,
    "config": {
     "en": {}
-   },
-   "permissions": [
-    "state",
-    "keys"
-   ]
+   }
   },
   {
    "module": "MMM-FlingPortBack",
@@ -244,11 +232,7 @@
    "height": 0,
    "config": {
     "en": {}
-   },
-   "permissions": [
-    "state",
-    "keys"
-   ]
+   }
   },
   {
    "module": "MMM-FlingPortPlay",
@@ -262,11 +246,7 @@
    "height": 0,
    "config": {
     "en": {}
-   },
-   "permissions": [
-    "state",
-    "keys"
-   ]
+   }
   },
   {
    "module": "MMM-FlingPortVolStep",
@@ -280,11 +260,7 @@
    "height": 0,
    "config": {
     "en": {}
-   },
-   "permissions": [
-    "state",
-    "keys"
-   ]
+   }
   },
   {
    "module": "MMM-FlingPortInfo",
@@ -298,11 +274,7 @@
    "height": 0,
    "config": {
     "en": {}
-   },
-   "permissions": [
-    "state",
-    "keys"
-   ]
+   }
   }
  ]
 }

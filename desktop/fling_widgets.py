@@ -1056,11 +1056,9 @@ def public_state(s: dict) -> dict:
     """Only the fields of the API, whatever the app put in; no addresses."""
     tv, th = s.get("tv") or {}, s.get("theme") or {}
     v = s.get("volume")
-    muted = s.get("muted")
     return {"tv": {"name": no_address(tv.get("name")), "online": tv.get("online") is True},
             "app": no_address(s.get("app")), "title": no_address(s.get("title")), "playing": s.get("playing") is True,
             "volume": max(0, min(100, round(v))) if type(v) in (int, float) else None,
-            "muted": muted if isinstance(muted, bool) else None,
             "lang": "ru" if s.get("lang") == "ru" else "en",
             "theme": {"dark": th.get("dark") is True, "accent": str(th.get("accent") or "")},
             "motion": s.get("motion") is True}
