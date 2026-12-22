@@ -17,7 +17,7 @@ enum ShotHarness {
         app.setActivationPolicy(.prohibited)
         let dark = ProcessInfo.processInfo.environment["FLING_SHOT_THEME"] != "light"
         app.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        let suffix = (Lang.isRussian ? "ru" : "en") + (dark ? "" : "-light")
+        let suffix = Lang.current + (dark ? "" : "-light")
         let ru = Lang.isRussian
         typeFieldOpen = ProcessInfo.processInfo.environment["FLING_SHOT_TYPE"] != nil
 
@@ -63,6 +63,10 @@ enum ShotHarness {
         if let only = ProcessInfo.processInfo.environment["FLING_SHOT_PANEL"], !only.isEmpty {
             save(PanelView(state: state, probesPermissions: false).fixedSize(), only, folder)
             exit(0)
+        }
+        // FLING_SHOT_LIVE=1 (or a list of its parts): the real windows, on screen (ShotLive.swift)
+        if ProcessInfo.processInfo.environment["FLING_SHOT_LIVE"] != nil {
+            ShotLive.run(into: folder, suffix: suffix)
         }
         // FLING_SHOT_WINDOWS=1: the windows besides the panel, each as its own picture, for looking them
         // over in both themes and every language. Not "TV keys" and not "Remote access": those show
