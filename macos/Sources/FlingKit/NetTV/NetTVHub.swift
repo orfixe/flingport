@@ -196,7 +196,7 @@ public final class NetTVHub {
                 }
             }
         }
-        for ip in await Self.vizioMDNSIPs(timeout: 2.5) where !heard.has(ip) {
+        for ip in Self.unfinished.contains(.vizio) ? [] : await Self.vizioMDNSIPs(timeout: 2.5) where !heard.has(ip) {
             _ = heard.add(ip, "SERVER: vizio\r\nST: fling:brand\r\n")
             if let tv = await Self.identify(ip: ip, ssdp: ["SERVER: vizio"], auth: media.kodiAuth(ip), byIP: true) {
                 await remember([tv])
@@ -296,9 +296,9 @@ public final class NetTVHub {
         async let kodi = MediaTVDriver.findKodi(ip: ip, ports: [KodiProto.defaultPort], auth: auth)
         async let philips = findPhilips(ip: ip)
         async let viera = findViera(ip: ip)
-        async let vizio = findVizio(ip: ip)
-        async let bravia = findBravia(ip: ip)
-        async let vidaa = findVidaa(ip: ip)
+        async let vizio = unfinished.contains(.vizio) ? nil : findVizio(ip: ip)
+        async let bravia = unfinished.contains(.bravia) ? nil : findBravia(ip: ip)
+        async let vidaa = unfinished.contains(.vidaa) ? nil : findVidaa(ip: ip)
         if await android { return nil }                                  // Android TV: the normal remote
         // port: a Fire TV (DIAL names Amazon; by IP, ADB says so) is driven over ADB, even with Kodi on it
         if let f = await fire { return f.tv }
@@ -368,6 +368,13 @@ public final class NetTVHub {
         return NetTV(kind: .viera, ip: ip, name: v.0, model: "Panasonic \(v.1)".trimmingCharacters(in: .whitespaces))
     }
 
+    /// Port: makers whose remote isn't finished on the Mac. A Vizio wants a PIN from its screen and a
+    /// Bravia a pre-shared key, and there is no window here yet to give either (NetTVHub.setSecret
+    /// keeps them once there is); a Hisense VIDAA has no remote at all. They are not looked for and
+    /// not offered: a TV in the list whose every key is refused is worse than no TV in the list.
+    /// One kept from a test build still shows, and says "refused" when pressed.
+    nonisolated static let unfinished: Set<NetTVKind> = [.vizio, .bravia, .vidaa]
+
     private nonisolated static func findVizio(ip: String) async -> NetTV? {
         for port in NetTVKind.vizio.ports {
             guard await NetTVNet.answers(ip, ports: [port], timeout: 0.8) else { continue }
@@ -379,11 +386,7 @@ public final class NetTVHub {
                     tv.port = port
                     return tv
                 }
-            } catch let e as NetTVNet.Refused where [401, 403].contains(e.status) {
-                var tv = NetTV(kind: .vizio, ip: ip, name: "Vizio TV", model: "Vizio")
-                tv.port = port
-                return tv
-            } catch { continue }
+            } catch { continue }       // a refusal (401 / 403) names no maker: a router answers so too
         }
         return nil
     }
@@ -399,9 +402,7 @@ public final class NetTVHub {
                 tv.mac = info.mac
                 return tv
             }
-        } catch let e as NetTVNet.Refused where [401, 403].contains(e.status) {
-            return NetTV(kind: .bravia, ip: ip, name: "Sony Bravia", model: "Sony")
-        } catch {}
+        } catch {}                     // a refusal (401 / 403) on port 80 is any device with a login, not a Sony
         do {
             let x = try await NetTVNet.text("POST", url, body: NetTVProto.braviaRPC("getPowerStatus"),
                                             type: "application/json", timeout: 2.0)
@@ -412,12 +413,9 @@ public final class NetTVHub {
         return nil
     }
 
-    private nonisolated static func findVidaa(ip: String) async -> NetTV? {
-        guard await NetTVNet.answers(ip, ports: NetTVKind.vidaa.ports, timeout: 0.8) else { return nil }
-        var tv = NetTV(kind: .vidaa, ip: ip, name: "Hisense VIDAA TV", model: "Hisense VIDAA")
-        tv.port = NetTVProto.vidaaPort
-        return tv
-    }
+    /// Nothing: an open port 36669 alone says nothing about who listens, and the Mac has no VIDAA
+    /// remote yet (it needs an MQTT session with a client certificate; `vidaaKey` sends nothing).
+    private nonisolated static func findVidaa(ip: String) async -> NetTV? { nil }
 
     // MARK: - selection and state
 
@@ -1057,7 +1055,7 @@ public enum NetTVText {
     public static let ownAddress = "That is this Mac's own address, not the TV's. The TV's IP is on the TV: Settings → Network."
     /// "Add TV by IP…" found nothing it can drive at this address.
     public static func nothingAt(_ ip: String) -> String {
-        "No Samsung, LG, Roku, Philips, Panasonic, Vizio, Sony Bravia, Hisense VIDAA, Kodi, Fire TV or DLNA renderer answers at "
+        "No Samsung, LG, Roku, Philips, Panasonic, Kodi, Fire TV or DLNA renderer answers at "
             + ip + ". No Google TV or Chromecast answers there either."
     }
 }

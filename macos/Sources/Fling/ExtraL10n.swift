@@ -10,6 +10,9 @@ enum ExtraL10n {
         tables[lang]?[text]
     }
 
+    /// There is a pack for this language.
+    static func has(_ lang: String) -> Bool { tables[lang] != nil }
+
     /// Small chrome set: language row, Settings, first-run welcome.
     private static let tables: [String: [String: String]] = [
         "uk": [
