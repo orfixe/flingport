@@ -262,7 +262,11 @@ class CardsTest(unittest.TestCase):
         self.assertEqual(page.more.count(), len(offered))
         self.assertTrue(page.more_box.isVisibleTo(page))
         self.assertEqual(self.lib.records, [])  # listed ≠ installed
-        self.assertEqual(set(offered[:3]), {"MMM-FlingPortNow", "MMM-FlingPortBreak", "MMM-FlingPortVolume"})
+        self.assertEqual(offered[:10], [
+            "MMM-FlingPortBack", "MMM-FlingPortBreak", "MMM-FlingPortChannels",
+            "MMM-FlingPortHome", "MMM-FlingPortInfo", "MMM-FlingPortMute", "MMM-FlingPortNow", "MMM-FlingPortPlay",
+            "MMM-FlingPortVolStep", "MMM-FlingPortVolume"])   # the mini apps, then the rest
+        self.assertNotIn("miniapp", [U.catalog_kind(os.path.join(W.assets(), "modules", n)) for n in offered[10:]])
         with open(os.path.join(W.assets(), "modules", "own.json"), encoding="utf-8") as f:
             for m in json.load(f)["modules"]:
                 self.assertIn(m["module"], offered)

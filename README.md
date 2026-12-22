@@ -178,7 +178,7 @@ connect everything*. The steps are in [Connecting the TV](#connecting-the-tv).
 ### LG, Roku, Philips, Panasonic
 - LG webOS, Roku TVs and boxes, Philips without Android TV (JointSpace) and Panasonic Viera: keys,
   typing, apps, sending files and power.
-- **Not yet tried on real TVs of these makes.** If you have one, tell us in
+- **Code is present; not yet tried on live sets of these brands.** If you have one, tell us in
   [Issues](https://github.com/orfixe/flingport/issues) what works and what doesn't.
 
 ### Android TV box on a TV
@@ -205,7 +205,7 @@ too: ZeroTier, NetBird, WireGuard. See [docs/tailscale.md](docs/tailscale.md).
 - On the Mac: remotes for the desktop and Notification Center — three widgets, small to large.
 - On Android: remotes for the home screen — nine widgets with a few large keys and a dot for whether the TV answers.
 - 11 themes on the computer, Material You on Android.
-- English and Russian interface.
+- English and Russian interface. 22 more languages are machine-translated in part: on Windows and Linux from an eighth to a quarter of the texts (the panel, the menus, the first steps), on Android about a hundred common words, on the Mac the welcome and the language row. The rest stays in English, and the translation may be inaccurate. Arabic text is shown, and the layout stays left to right.
 - A “How to use” guide with pictures of the windows: the “?” button in the panel.
 
 <details>
@@ -247,6 +247,7 @@ too: ZeroTier, NetBird, WireGuard. See [docs/tailscale.md](docs/tailscale.md).
 | **Catalog**: official TV apps, checked before install | ✓ | ✓ | ✓ | — | — |
 | Signed releases, guard against foreign processes | ✓ | — | ✓ | — | — |
 | English / Russian UI | ✓ | ✓ | ✓ | ✓ | ✓ |
+| 22 more languages, machine-translated in part (the rest in English) | ✓ part of the texts | ✓ part of the texts | ✓ the welcome only | ✓ common words | — |
 | TV screenshot over ADB (saved to Pictures/Fling) | ✓ | ✓ | ✓ | ✓ | — |
 | Install an APK on the TV over ADB (pick a file, or right-click it in Explorer) | ✓ | ✓ | ✓ pick a file, drop it, or “Open With” in Finder | ✓ pick files on the phone | — |
 | The TV's apps: list, stop, disable, uninstall, save the APK | — | — | — | ✓ | — |
@@ -261,7 +262,7 @@ too: ZeroTier, NetBird, WireGuard. See [docs/tailscale.md](docs/tailscale.md).
 ³ several shared files play one after another. ⁴ since 0.4.1, not yet tested on many devices.
 ⁵ since 0.5.0; see [docs/smart-view.md](docs/smart-view.md). Mirroring over Wi‑Fi Direct was tested on a
 Samsung hotel TV; the Samsung network remote and DLNA were tested against a protocol simulator, not a real TV yet.
-⁶ since 0.7.9; not yet tried on real sets. ⁷ not yet tried on a phone with an IR emitter.
+⁶ since 0.7.9. ⁷ not yet tried on a phone with an IR emitter.
 ⁸ since 0.13.2 the remote is in the FlingPort panel only, so the extension never takes the keyboard or the mouse wheel.</sub>
 
 </details>

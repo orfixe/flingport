@@ -64,6 +64,7 @@ import fling_tailscale as TS           # remote access over Tailscale: tailnet T
 TS.F = sys.modules[__name__]
 import fling_typing as KB            # typing on the TV: what changed in the field, what the TV says of it
 import fling_tvagent as AG            # Fling Agent (app.fling.tv) on the TV: state and problems
+import fling_live_youtube as YT       # LIVE: YouTube companion when TV DRM blanks the picture
 import fling_cec as CEC              # the box and the TV as one over HDMI-CEC (profile, put back over ADB)
 import fling_keepawake as KA           # the box stays reachable asleep; Wake-on-LAN
 import fling_gateway as GW           # this PC as a gateway to the TVs over Tailscale (no Tailscale on the TV)
@@ -85,6 +86,12 @@ import fling_climate_ui              # Home Assistant: temperature and thermosta
 import fling_widgetui as WG          # widgets: MagicMirror² modules in cards on the panel
 import fling_widgetdrag as WD        # a widget card dragged into the panel or back
 import fling_welcome                 # first run: language, then an animated tour (skippable)
+import fling_langs
+import fling_flags
+try:
+    import fling_i18n_packs
+except ImportError:
+    fling_i18n_packs = None  # optional: another bot may create it
 SV.F = sys.modules[__name__]
 
 HOME = P.HOME
@@ -858,7 +865,7 @@ def _tap_remote_messages(tap) -> bool:
     them, so its handler is wrapped once (a private name: if a later version lacks it, nothing
     is told about the TV's field and typing goes on by FlingPort's own count)."""
     _REMOTE_TAPS.append(tap)
-    if len(_REMOTE_TAPS) > 1:
+    if getattr(_tap_remote_messages, "installed", False):
         return True
     try:
         from androidtvremote2.remote import RemoteProtocol
@@ -878,6 +885,7 @@ def _tap_remote_messages(tap) -> bool:
         except Exception as e:
             print("remote: field message:", type(e).__name__, e, flush=True)
     RemoteProtocol._handle_message = handle
+    _tap_remote_messages.installed = True
     return True
 
 
@@ -902,7 +910,9 @@ class ATV(QObject):
         self._attempt = None          # the connect step being waited for (_give_up cancels it)
         self._vol_task = None
         self.loop = asyncio.new_event_loop()
-        threading.Thread(target=self.loop.run_forever, daemon=True).start()
+        self._closed = False
+        self._thread = threading.Thread(target=self._run_loop, daemon=True, name="fling-atv")
+        self._thread.start()
         self.remote = None
         self.host = None
         self.connected = False
@@ -942,7 +952,8 @@ class ATV(QObject):
                 if str(rec.msg).startswith("Received an error from the device") \
                         and "app_link" in str(rec.args[0] if rec.args else ""):
                     atv.error.emit("Приложение не открылось. Подключите ADB: «Подключение…» → шаг 3.")
-        logging.getLogger("androidtvremote2").addHandler(Refusals(logging.ERROR))
+        self._refusals = Refusals(logging.ERROR)
+        logging.getLogger("androidtvremote2").addHandler(self._refusals)
 
     def _left(self, host) -> bool:
         """Another TV was chosen since: `host` gets nothing more and says nothing more."""
@@ -1275,7 +1286,29 @@ class ATV(QObject):
         if self.paired(host):
             self._go(self._connect(host), host, quiet=True)
 
+    def _run_loop(self):
+        try:
+            self.loop.run_forever()
+        finally:
+            pending = asyncio.all_tasks(self.loop)
+            for task in pending:
+                task.cancel()
+            if pending:
+                self.loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
+            self.loop.close()
+
     def close(self, timeout: float = 2.0):
+        if self._closed:
+            return
+        self._closed = True
+        logging.getLogger("androidtvremote2").removeHandler(self._refusals)
+        if self._field_msg in _REMOTE_TAPS:
+            _REMOTE_TAPS.remove(self._field_msg)
+        self.disconnect_session(timeout)
+        self.loop.call_soon_threadsafe(self.loop.stop)
+        self._thread.join(0.05)
+
+    def disconnect_session(self, timeout: float = 2.0):
         """Close the remote session politely (quit, update), so the TV doesn't keep a
         half-open one that trips the next FlingPort's first connect. Blocks up to `timeout`."""
         async def run():
@@ -3377,6 +3410,7 @@ class State(QObject):
             self.atv.connect(self.ip)
         live = getattr(self, "_live", None)
         if live is not None and live.isVisible():      # the picture follows the chosen TV
+            live.drop_tv_picture()
             live.restart()
         elif self.screen.running():
             self.screen.stop()
@@ -3425,7 +3459,7 @@ class State(QObject):
                 "own": lambda: SV.look(ip, faked=faked), "name": name, "faked": faked,
                 "talks": lambda: faked() and SV.NT.talks_back(ip, (8009, 8008, 6466, 5555), timeout=0.8),
                 **{p: lambda p=p: SV.NT._open(ip, p, 2.0) for p in ports}}, 4.0)
-            own = asks.first("own")                    # Samsung, LG, Roku, Philips, Panasonic, Kodi, DLNA
+            own = asks.first("own")                    # Samsung, LG, Roku, Philips, Panasonic, Vizio, Bravia, VIDAA, Kodi, DLNA
             if own:
                 return dict(own, manual=True)
             if not asks.first(*ports):
@@ -4522,6 +4556,7 @@ EN_PHRASES += [   # the TV behind a box (fling_tvaudio), keys and permissions
     ('Выкл.', 'Off'),
     ('Текст не ушёл на ТВ: ', 'The text did not reach the TV: '),
     ('Авто', 'Auto'),
+    ("Светлая", "Light"), ("Тёмная", "Dark"), ("Трансляция", "Casting"),
     ("Ключи…", "Keys…"),
     ('Громкость телевизора: ТВ Samsung не ответил по сети.', 'TV volume: the Samsung TV did not answer over the network.'),
     ('Громкость телевизора: ТВ не ответил по сети.', 'TV volume: the TV did not answer over the network.'),
@@ -4875,23 +4910,37 @@ MINI.bind(sys.modules[__name__])
 WG.bind(sys.modules[__name__])
 WD.bind(sys.modules[__name__])
 def lang() -> str:
-    l = load_conf().get("lang", "auto")
-    if l == "auto":
-        import locale
-        l = "ru" if (locale.getlocale()[0] or os.environ.get("LANG", "")).lower().startswith("ru") else "en"
-    return l
+    return fling_langs.resolve(load_conf().get("lang", "auto"))
 
 
 LANG = lang()
 
 
-_TR: dict = {}       # text → English; dropped when phrases are added
+def is_russian() -> bool:
+    return LANG == "ru"
+
+
+def prefer_en_assets() -> bool:
+    """Widget catalogs and other en|ru asset pairs: English for every non-Russian UI."""
+    return LANG != "ru"
+
+
+_TR: dict = {}       # text → translated; dropped when phrases / lang change
+
+
+def _to_en(text: str) -> str:
+    for ru, en in EN_PHRASES:
+        if ru in text:
+            text = text.replace(ru, en)
+    for rx, rep in EN_REGEX:
+        text = rx.sub(rep, text)
+    return text
 
 
 def tr(text):
-    if LANG != "en" or not isinstance(text, str) or not text:
+    if not isinstance(text, str) or not text or LANG == "ru":
         return text
-    n = (len(EN_PHRASES), len(EN_REGEX))
+    n = (len(EN_PHRASES), len(EN_REGEX), LANG)
     if _TR.get(None) != n or len(_TR) > 4000:
         _TR.clear()
         _TR[None] = n
@@ -4899,13 +4948,16 @@ def tr(text):
     if hit is not None:
         return hit
     src = text
-    for ru, en in EN_PHRASES:
-        if ru in text:
-            text = text.replace(ru, en)
-    for rx, rep in EN_REGEX:
-        text = rx.sub(rep, text)
-    _TR[src] = text
-    return text
+    en = _to_en(text)
+    if LANG == "en":
+        out = en
+    elif fling_i18n_packs is not None:
+        packed = fling_i18n_packs.translate_en(LANG, en)
+        out = packed if packed is not None else en
+    else:
+        out = en
+    _TR[src] = out
+    return out
 
 
 _LABEL_SET = QLabel.setText          # the setter as Qt has it: someone else's text is not translated
@@ -4924,7 +4976,7 @@ def set_verbatim(lbl, text):
 
 def install_translation():
     """Route every user-visible Qt string setter through tr()."""
-    if LANG != "en":
+    if is_russian():
         return
     from PyQt6.QtWidgets import QAbstractButton
     def wrap(cls, name):
@@ -5498,7 +5550,7 @@ def typo_ru(text: str) -> str:
     """Russian typography for wrapped text: a one- or two-letter word (и, в, с, на, по…)
     never hangs at the end of a line — it is glued to the next word. Russian UI only:
     in English the Russian string is still the translation key."""
-    return _SHORT_WORD.sub("\\1\u00a0", text) if LANG != "en" and "<" not in text else text
+    return _SHORT_WORD.sub("\\1\u00a0", text) if is_russian() and "<" not in text else text
 
 
 def ink(color) -> QColor:
@@ -5994,32 +6046,8 @@ def _paint_glyph(p: QPainter, name, size, color=None, weight=1.7):
 
 
 def flag_icon(code, w=22, h=15):
-    """Small rounded flag: "en" = United Kingdom, "ru" = Russia."""
-    dpr = QGuiApplication.primaryScreen().devicePixelRatio() if QGuiApplication.primaryScreen() else 1
-    k = dpr * 2
-    pm = QPixmap(int(w * k), int(h * k)); pm.setDevicePixelRatio(k)
-    pm.fill(Qt.GlobalColor.transparent)
-    p = QPainter(pm); p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    clip = QPainterPath(); clip.addRoundedRect(QRectF(0, 0, w, h), 2.5, 2.5)
-    p.setClipPath(clip)
-    if code == "ru":
-        for i, col in enumerate(("#ffffff", "#0039a6", "#d52b1e")):
-            p.fillRect(QRectF(0, i * h / 3, w, h / 3 + 0.5), QColor(col))
-    else:
-        p.fillRect(QRectF(0, 0, w, h), QColor("#012169"))
-        for col, width in (("#ffffff", h * .2), ("#c8102e", h * .08)):
-            p.setPen(QPen(QColor(col), width))
-            p.drawLine(QPoint(0, 0), QPoint(w, h)); p.drawLine(QPoint(0, h), QPoint(w, 0))
-        p.setPen(Qt.PenStyle.NoPen)
-        p.fillRect(QRectF(w / 2 - h * .17, 0, h * .34, h), QColor("#ffffff"))
-        p.fillRect(QRectF(0, h / 2 - h * .17, w, h * .34), QColor("#ffffff"))
-        p.fillRect(QRectF(w / 2 - h * .1, 0, h * .2, h), QColor("#c8102e"))
-        p.fillRect(QRectF(0, h / 2 - h * .1, w, h * .2), QColor("#c8102e"))
-    p.setClipping(False)
-    p.setPen(QPen(QColor(0, 0, 0, 60), 0.8)); p.setBrush(Qt.BrushStyle.NoBrush)
-    p.drawRoundedRect(QRectF(0.4, 0.4, w - 0.8, h - 0.8), 2.5, 2.5)
-    p.end()
-    return QIcon(pm)
+    """Uniform country / auto flag (same 3:2 frame for every language)."""
+    return fling_flags.flag_icon(code, w, h)
 
 
 class CornerBar(QWidget):
@@ -6129,7 +6157,7 @@ class SidePill(QPushButton):
         self.setFixedWidth(self.sizeHint().width())
 
     def text_now(self) -> str:
-        return self.LABEL[1 if LANG == "en" else 0]
+        return tr(self.LABEL[0])
 
     def full_width(self) -> int:
         w = QFontMetrics(self._font()).horizontalAdvance(self.text_now())
@@ -8461,6 +8489,20 @@ def live_video_size(av_w: int, av_h: int, *, side_w: int, tips_h: int,
     return w, round(w * 9 / 16)
 
 
+def _fmt_rtt_ms(ms: float | int | None, unit: str) -> str:
+    """Human RTT/delay for LIVE status. ICMP and TCP connect can be 0 ms on a fast LAN —
+    never show \"0 ms\" for a successful sample (that looked like a bug)."""
+    if ms is None:
+        return ""
+    try:
+        v = float(ms)
+    except (TypeError, ValueError):
+        return ""
+    if v < 0:
+        return ""
+    return LV.format_rtt_ms(v, unit)
+
+
 class LiveWindow(QWidget):
     """Windows: the TV's live screen next to the tray, with the panel's own remote beside it.
 
@@ -8495,6 +8537,9 @@ class LiveWindow(QWidget):
         self._owned = None                        # the same window from its birth (hidden): this one owns it
         self._tries = 0
         self._blank = 0                           # health checks since then without a single frame
+        self._dark = 0                            # near-black LIVE samples (DRM video plane)
+        self._protected = False                   # DRM app / black plane: say so, don't treat as dead encoder
+        self._yt_pane = None                      # YouTube embed over the black plane (fling_live_youtube)
         self._drag = None
         self._full = False
         self.translucent = P.translucent_ok(state.conf)
@@ -8872,12 +8917,13 @@ class LiveWindow(QWidget):
                                 "заставка). Откройте главный экран ТВ и повторите."))
                 return
             self._delay_ms = ms
-            _ms = "ms" if LANG == "en" else "мс"
+            _ms = "мс" if is_russian() else "ms"
             fps = self._fps[-1][0] if self._fps else None
             codec, hw = getattr(self.state.screen, "codec_used", ("h264", False))
-            parts = [tr("Отклик") + f" {ms:.0f} {_ms}" + (f" ({min(samples):.0f}–{max(samples):.0f})" if len(samples) > 1 else "")]
+            parts = [tr("Отклик") + f" {_fmt_rtt_ms(ms, _ms)}"
+                     + (f" ({_fmt_rtt_ms(min(samples), _ms)}–{_fmt_rtt_ms(max(samples), _ms)})" if len(samples) > 1 else "")]
             if rtt is not None:
-                parts.append(tr("пинг") + f" {rtt:.0f} {_ms}")
+                parts.append(tr("пинг") + f" {_fmt_rtt_ms(rtt, _ms)}")
             if fps:
                 parts.append(f"{fps} " + tr("к/с"))
             parts.append(("H.265" if codec == "h265" else "H.264") + f" ({tr('аппаратно') if hw else tr('программно')})")
@@ -8919,16 +8965,165 @@ class LiveWindow(QWidget):
         ip = self.state.ip
 
         def work():
-            return P.ping_ms(ip) if ip else None
+            rtt = P.ping_ms(ip) if ip else None
+            dark = None
+            hwnd = self.container
+            if (hwnd and P.IS_WIN and not getattr(self, "_measuring", False)
+                    and not (self._yt_pane and self._yt_pane.active)):
+                got = P.window_pixels(hwnd)
+                if got:
+                    w, h, buf = got
+                    # Centre patch: chrome at the edges can stay lit while DRM video is black
+                    x0, y0, x1, y1 = w // 4, h // 4, 3 * w // 4, 3 * h // 4
+                    bright = 0
+                    ys = max(1, (y1 - y0) // 16)
+                    xs = max(1, (x1 - x0) // 16)
+                    for y in range(y0, y1, ys):
+                        row = y * w * 4
+                        for x in range(x0, x1, xs):
+                            i = row + x * 4
+                            bright = max(bright, (buf[i] + buf[i + 1] + buf[i + 2]) // 3)
+                            if bright >= 12:
+                                break
+                        if bright >= 12:
+                            break
+                    dark = bright < 8
+            return rtt, dark
 
-        def done(rtt, e):
+        def done(res, e):
+            rtt, dark = (res if isinstance(res, tuple) else (None, None))
             self._pings = (self._pings + [rtt])[-5:]
+            self._check_protected(dark)
             self._show_health()
         self.state.bg(work, done)
+
+    def _drm_note(self) -> str:
+        return tr("Видео защищено (DRM): картинка в LIVE чёрная — так задумано. Пульт и «что играет» работают. "
+                  "Меню ТВ видны; SmartTube обычно зеркалится без чёрного экрана.")
+
+    def _yt_link_note(self) -> str:
+        return tr("YouTube на ТВ защищён от записи. Свяжите YouTube по коду — покажем ролик здесь вместо чёрного экрана.")
+
+    def _yt_ok_note(self) -> str:
+        if self.state.conf.get("live_audio"):
+            return tr("YouTube: ролик здесь со звуком. На ТВ можно приглушить. «Из ТВ» — звук только с телевизора.")
+        return tr("YouTube: картинка здесь, звук на ТВ. «Из компьютера» — звук тоже здесь.")
+
+    def _fg_package(self) -> str:
+        tvm = getattr(self.state, "tvm", None) or {}
+        return (tvm.get("package") or "").strip()
+
+    def _scrcpy_visible(self, on: bool):
+        hwnd = self.container
+        if not (hwnd and P.IS_WIN):
+            return
+        import ctypes
+        ctypes.windll.user32.ShowWindow(ctypes.c_void_p(hwnd), 5 if on else 0)   # SW_SHOW / SW_HIDE
+
+    def _yt_pane_get(self):
+        if self._yt_pane is None:
+            self._yt_pane = YT.LiveYtPane(self.host, self._yt_pane_changed)
+        return self._yt_pane
+
+    def drop_tv_picture(self):
+        """Another TV, or LIVE starting over: forget DRM state and the last TV's YouTube page."""
+        self._dark = 0
+        self._protected = False
+        if self._yt_pane:
+            self._yt_pane.clear()
+        self._scrcpy_visible(True)
+
+    def yt_stop(self):
+        """Close the YouTube page for good (LIVE closes, FlingPort quits): its sound stops with it."""
+        pane, self._yt_pane = self._yt_pane, None
+        if pane:
+            pane.close()
+
+    def _yt_pane_changed(self, kind: str):
+        """Hide scrcpy only after the YouTube video is on screen; on error show scrcpy and the DRM note."""
+        if kind == "shown":
+            if not self._protected:               # the TV left the video while the page was opening
+                self._yt_pane.clear()
+                return
+            self._scrcpy_visible(False)
+            self.msg.hide()
+            self._status(self._yt_ok_note())
+            return
+        if kind in ("failed", "cleared"):
+            self._scrcpy_visible(True)
+            if kind == "failed" and self._protected:
+                self._status(self._drm_note())
+
+    def _yt_companion(self, force: bool = False):
+        """When official YouTube blanks LIVE: play the same video id in a muted embed (sound on TV)."""
+        pkg = self._fg_package()
+        yt = YT.is_youtube_pkg(pkg) or bool(getattr(self.state, "yt_live", False))
+        if not (self._protected and yt and P.IS_WIN):
+            if self._yt_pane:
+                self._yt_pane.clear()
+            self._scrcpy_visible(True)
+            return
+        vid = YT.video_id_of(self.state)
+        if not vid:
+            self._status(self._yt_link_note())
+            if self._yt_pane:
+                self._yt_pane.clear()
+            self._scrcpy_visible(True)
+            return
+        pane = self._yt_pane_get()
+        mute = not bool(self.state.conf.get("live_audio"))
+        pane.set_video(vid, YT.elapsed_of(self.state), YT.playing_of(self.state), mute=mute)
+        if pane.active:
+            self._scrcpy_visible(False)
+            self.msg.hide()
+            if force or self.status_text in ("", self._drm_note(), self._yt_link_note(),
+                                             self._yt_ok_note()):
+                self._status(self._yt_ok_note())
+            return
+        # Page not on screen yet, or WebView2 failed: keep scrcpy and the usual DRM text.
+        self._scrcpy_visible(True)
+        if pane.failed:
+            self._status(self._drm_note())
+        elif force or self.status_text in ("", self._yt_ok_note(), self._yt_link_note()):
+            self._status(self._drm_note())
+
+    def _check_protected(self, dark: bool | None = None):
+        """DRM apps blank the video plane in LIVE — package list and/or a dark centre sample."""
+        note = self._drm_note()
+        pkg = self._fg_package()
+        by_pkg = AG.capture_secure(pkg)
+        if dark is True:
+            self._dark = min(5, self._dark + 1)
+        elif dark is False:
+            self._dark = max(0, self._dark - 1)
+        playing = (getattr(self.state, "tvm", None) or {}).get("state") in ("PLAYING", "BUFFERING", "PAUSED")
+        want = (by_pkg and (playing or self._dark >= 1)
+                or (self._dark >= 2 and (playing or bool(pkg)))
+                or (YT.is_youtube_pkg(pkg) and bool(YT.video_id_of(self.state))))
+        if want and not self._protected:
+            self._protected = True
+            self._sync_now()
+            self._yt_companion(force=True)
+            if not (self._yt_pane and self._yt_pane.active):
+                if P.IS_WIN and YT.is_youtube_pkg(pkg) and not YT.video_id_of(self.state):
+                    self._status(self._yt_link_note())           # the YouTube pane is Windows' (WebView2)
+                elif not (self._yt_pane and self._yt_pane.loading):
+                    self._status(note)
+        elif want and self._protected:
+            self._yt_companion()
+        elif not want and self._protected:
+            self._protected = False
+            if self._yt_pane:
+                self._yt_pane.clear()
+            self._scrcpy_visible(True)
+            if self.status_text in (note, self._yt_link_note(), self._yt_ok_note()):
+                self._status("")
 
     def _check_blank(self, frames: bool):
         """scrcpy shows its window when the TV's encoder starts, before a frame: black, without a word."""
         note = tr("ТВ пока не передаёт картинку. Если он спит, включите его.")
+        if self._protected:
+            return                              # DRM black is expected; don't call it a dead encoder
         if frames:
             self._blank = None                    # it runs; a still screen sends nothing, that's fine
             if self.status_text == note:
@@ -8939,7 +9134,7 @@ class LiveWindow(QWidget):
                 self._status(note)
 
     def _show_health(self):
-        _ms, _s = ("ms", "s") if LANG == "en" else ("мс", "с")
+        _ms, _s = ("мс", "с") if is_russian() else ("ms", "s")
         pings = [p for p in self._pings if p is not None]
         lost = len(self._pings) - len(pings)
         rtt = sorted(pings)[len(pings) // 2] if pings else None          # median: one slow ping isn't a problem
@@ -8953,7 +9148,7 @@ class LiveWindow(QWidget):
             if lost >= 2:
                 level = max(level, 2); why.append(tr("сеть теряет пакеты"))
             if rtt is not None and rtt > 120:
-                level = max(level, 2); why.append(tr("большая задержка сети") + f" ({rtt:.0f} {_ms})")
+                level = max(level, 2); why.append(tr("большая задержка сети") + f" ({_fmt_rtt_ms(rtt, _ms)})")
             elif rtt is not None and rtt > 50:
                 level = max(level, 1)
             if skip_part > 0.25:
@@ -8966,14 +9161,16 @@ class LiveWindow(QWidget):
         delay = getattr(self, "_delay_ms", None)
         self.health.setText(tr("Тормозит"))
         self.health.setVisible(level == 2)
-        details = ([tr("Отклик") + f": ≈{delay:.0f} {_ms}"] if delay is not None else []) + \
-                  [tr("Пинг до ТВ") + ": " + (f"{rtt:.0f} {_ms}" if rtt is not None else tr("нет ответа"))
+        details = ([tr("Отклик") + f": ≈{_fmt_rtt_ms(delay, _ms)}"] if delay is not None else []) + \
+                  [tr("Пинг до ТВ") + ": " + (_fmt_rtt_ms(rtt, _ms) if rtt is not None else tr("нет ответа"))
                    + (f", {tr('потеряно')} {lost}/{len(self._pings)}" if lost else "")]
         if fps is not None:
             details.append(tr("Кадров") + f": {fps}/{_s}" + (f", {tr('пропущено')} {skip_part:.0%}" if skipped else "")
                            + ("" if fps else " " + tr("(экран ТВ не меняется — это нормально)")))
         self._health_details = " · ".join(details)
         self.health.setToolTip(tr("Как идёт видео") + "\n" + self._health_details + "\n" +
+                               tr("Пинг — медиана из последних ответов сети (раз в 2 с), не задержка картинки.")
+                               + "\n" +
                                (tr("Отклик замерил Fling Agent: курсор в углу ТВ и время, когда он появился здесь.")
                                 if delay is not None else
                                 tr("Это только пинг. ТВ добавляет ещё 50–150 мс, точнее покажет Fling Agent. "
@@ -9019,6 +9216,10 @@ class LiveWindow(QWidget):
             return
         self.state.conf["live_audio"] = bool(on)
         save_conf(self.state.conf)
+        # YouTube companion: swap mute on the embed without restarting scrcpy
+        if self.isVisible() and self._yt_pane and self._yt_pane.active:
+            self._yt_companion(force=True)
+            return
         if self.isVisible():
             self.restart()
 
@@ -9124,6 +9325,8 @@ class LiveWindow(QWidget):
             self.r_vol.sync()
         if self.isVisible():                      # paired meanwhile, another TV: whose the letters are
             self._sync_keys()
+            if self._protected:
+                self._yt_companion()
 
     def show_from(self, panel):
         """Grow out of the panel: the panel's picture turns into this window's."""
@@ -9226,6 +9429,7 @@ class LiveWindow(QWidget):
 
     def restart(self):
         """Start again the moment the old scrcpy is gone (it closes in ~0.1 s), not after a fixed wait."""
+        self.drop_tv_picture()
         self._drop_container()
         sc = self.state.screen
         old = sc.proc if sc.running() else None
@@ -9256,7 +9460,8 @@ class LiveWindow(QWidget):
         self.msg.show()
         self._status(self.msg.text())
         self.proc, self.title = proc, title
-        self._tries = self._blank = self._fps_seen = 0
+        self._tries = self._blank = self._fps_seen = self._dark = 0
+        self._protected = False
         self._fps = []
         self._find(proc)
 
@@ -9319,7 +9524,11 @@ class LiveWindow(QWidget):
         return x, y, x + w, y + h
 
     def _place(self):
-        """Keep scrcpy's window exactly over the video area."""
+        """Keep scrcpy's window exactly over the video area (hidden while YouTube companion plays)."""
+        if self._yt_pane and self._yt_pane.active:
+            self._yt_pane._fit()
+            self._scrcpy_visible(False)
+            return
         if not self.container:
             return
         import ctypes
@@ -9347,6 +9556,8 @@ class LiveWindow(QWidget):
             return
         if QApplication.activePopupWidget() is not None:    # a menu is open (quality, mouse…): taking the
             return                                         # focus away would close it at once
+        if self._yt_pane and self._yt_pane.active:
+            return                                # YouTube companion has the picture; keep keys on LIVE
         if self.container and self.isVisible() and self.isActiveWindow():
             P.force_foreground(self.container)
 
@@ -9444,6 +9655,7 @@ class LiveWindow(QWidget):
         self._auto_saver = False                  # next time auto starts from the top again
         self._opening = False
         self.side.setCurrentIndex(0)
+        self.yt_stop()                            # the YouTube page closes, so its sound stops with LIVE
         self._drop_container()
         self.state.screen.stop()
         self._full = False
@@ -9655,10 +9867,10 @@ class AdbConsole(QWidget):
         started = time.monotonic()
 
         def finished(code, _st):
-            en = LANG == "en"
-            what = ("stopped" if en else "остановлено") if getattr(p, "killed", False) else \
-                f"{'exit' if en else 'код'} {code}"
-            self._print(f"[{what} · {time.monotonic() - started:.1f} {'s' if en else 'с'}]\n")
+            ru = is_russian()
+            what = ("остановлено" if ru else "stopped") if getattr(p, "killed", False) else \
+                f"{'код' if ru else 'exit'} {code}"
+            self._print(f"[{what} · {time.monotonic() - started:.1f} {'с' if ru else 's'}]\n")
             self.go.setEnabled(True); self.stop_btn.setEnabled(False)
             print("adb console:", *args, "→", code, flush=True)
 
@@ -10468,20 +10680,20 @@ class Panel(QWidget):
         vu = Pill("spk_plus", "", k("vol_up"), repeat=True)
         vu.setToolTip("Громкость +  (+ / ])")
         for b, name in ((vd, "Тише"), (vm, "Без звука"), (vu, "Громче")):
-            b.setAccessibleName(globals()["tr"](name))
+            b.setAccessibleName(tr(name))
             b.setIconSize(QSize(20, 20)); b.setFixedHeight(30)
             vk.addWidget(b, 1)
         rl.addWidget(self.vol_keys)
         self.b_kb, rl = block()
         # Keyboard → reveal type field (sendText over Android TV Remote, as in Damion's Fling)
         ty = QVBoxLayout(); ty.setContentsMargins(12, 4, 12, 9); ty.setSpacing(5)
-        tr = QHBoxLayout(); tr.setSpacing(5)
+        kb_row = QHBoxLayout(); kb_row.setSpacing(5)
         self.kb_btn = Pill("keyboard", " Ввести текст", self._toggle_type)
         self.kb_btn.setToolTip("Клавиатура — печать на ТВ")
         self.mic = Pill("mic", " Микрофон", state.tv_voice_toggle)
-        tr.addWidget(self.kb_btn, 1)
+        kb_row.addWidget(self.kb_btn, 1)
         self.mic.hide()                     # TV voice search takes voice only from its own remote
-        ty.addLayout(tr)
+        ty.addLayout(kb_row)
         self.type_edit = field("Введите текст")
         self.type_edit.setToolTip("Печатается в поле ввода на телевизоре. Enter — поиск или ввод")
         self.type_edit.returnPressed.connect(self._type_submit)
@@ -10556,7 +10768,7 @@ class Panel(QWidget):
         self.remote_badge = AdbBadge(18, compact=True, icon="remote", tips=REMOTE_TIPS)
         self.remote_badge.clicked.connect(self._remote_badge_click)
         self.switch = QToolButton()
-        self.switch.setText("Select TV" if LANG == "en" else "Выбрать ТВ")
+        self.switch.setText(_tr("Выбрать ТВ"))
         self.switch.setFont(font(12))
         self.switch.setFixedHeight(24)
         self.switch.setCursor(Qt.CursorShape.PointingHandCursor)
@@ -10589,14 +10801,14 @@ class Panel(QWidget):
         self.suggest_btn.hide()
         v.addWidget(padded(self.suggest_btn, EDGE_KEY, 2, EDGE_KEY, 0))
         v.addWidget(fw)
-        # theme and language right on the panel: a moon with Auto | Light | Dark, a globe with RU | EN
+        # theme and language right on the panel: a moon with Auto | Light | Dark, a globe + language menu
         import fling_settings
         qs = QHBoxLayout(); qs.setContentsMargins(14, 2, 14, 10); qs.setSpacing(6)
         moon = QLabel(); moon.setPixmap(fling_settings.icon("moon", 15, T.fg_a(0.6)).pixmap(15, 15))
         moon.setToolTip("Тема")
         qs.addWidget(moon)
         cur = load_conf().get("theme", "auto")
-        names = ["Auto", "Light", "Dark"] if LANG == "en" else ["Авто", "Светлая", "Тёмная"]
+        names = [_tr("Авто"), _tr("Светлая"), _tr("Тёмная")]
         self.theme_seg = Segmented(names, 1 if cur in fling_themes.LIGHT_IDS else 2 if cur in fling_themes.DARK_IDS else 0,
                                  self._set_theme)
         qs.addWidget(self.theme_seg)
@@ -10604,9 +10816,29 @@ class Panel(QWidget):
         globe = QLabel(); globe.setPixmap(fling_settings.icon("globe", 15, T.fg_a(0.6)).pixmap(15, 15))
         globe.setToolTip("Язык")
         qs.addWidget(globe)
-        self.lang_seg = Segmented(["RU", "EN"], 0 if LANG == "ru" else 1,
-                                lambda i: self._toggle_lang() if ("ru", "en")[i] != LANG else None)
-        qs.addWidget(self.lang_seg)
+        pref = load_conf().get("lang", "auto")
+        self.lang_btn = QToolButton()
+        self.lang_btn.setIcon(flag_icon(LANG, fling_flags.ICON_W, fling_flags.ICON_H))
+        self.lang_btn.setIconSize(QSize(fling_flags.ICON_W, fling_flags.ICON_H))
+        self.lang_btn.setFixedHeight(24)
+        self.lang_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.lang_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.lang_btn.setPopupMode(QToolButton.ToolButtonPopupMode.InstantPopup)
+        self.lang_btn.setToolTip(_tr("Язык"))
+        self.lang_btn.setStyleSheet(
+            "QToolButton{border:none;border-radius:6px;padding:2px 4px;background:transparent}"
+            f"QToolButton:hover{{background:{Theme.css(T.fg_a(0.09))}}}"
+            "QToolButton::menu-indicator{image:none;width:0}")
+        lm = QMenu(self.lang_btn)
+        for code, name in fling_langs.choices(include_auto=True):
+            title = _tr(name) if code == "auto" else name
+            ic = flag_icon(code, fling_flags.ICON_W, fling_flags.ICON_H)
+            a = lm.addAction(ic, title)
+            a.setCheckable(True)
+            a.setChecked(code == pref)
+            a.triggered.connect(lambda _=False, c=code: self._set_lang(c))
+        self.lang_btn.setMenu(lm)
+        qs.addWidget(self.lang_btn)
         self._quick_icons = (moon, globe)
         self.b_quick = QWidget(); self.b_quick.setLayout(qs)     # may be hidden (layout), never moved
         v.addWidget(self.b_quick)
@@ -11186,9 +11418,11 @@ class Panel(QWidget):
         save_conf(c)
         restart_ui()
 
-    def _toggle_lang(self):
+    def _set_lang(self, code):
         c = self.state.conf
-        c["lang"] = "en" if LANG == "ru" else "ru"
+        if c.get("lang", "auto") == code:
+            return
+        c["lang"] = code
         save_conf(c)
         restart_ui()
 
@@ -13426,6 +13660,10 @@ class SetupWindow(QWidget):
         "viera": ("На ТВ: Меню → Сеть → Настройки приложения TV Remote → TV Remote: Вкл.",),
         "kodi": ("В Kodi: Настройки → Сервисы → Управление → «Разрешить удалённое управление по HTTP».",),
         "philips": ("На Philips: при включённом эфире наберите на пульте ТВ 5646877223 — так включается JointSpace.",),
+        "vizio": ("На Vizio введите код с экрана ТВ (сопряжение SmartCast).",),
+        "bravia": ("На Bravia: Настройки → Сеть → IP-управление → Pre-Shared Key — тот же ключ в FlingPort.",),
+        "vidaa": ("Для Hisense VIDAA укажите пути к своему клиентскому сертификату и ключу "
+                  "(FlingPort не поставляет сертификаты приложения).",),
     }
 
     def _net_remote_view(self, d) -> dict:
@@ -14021,7 +14259,7 @@ class HelpWindow(QWidget):
             fling_settings.F = sys.modules[__name__]
         window_base(self, tr("FlingPort — как пользоваться"))
         fit_window(self, 864, 640, 740, 460)
-        self._lang = "en" if LANG == "en" else "ru"
+        self._lang = "ru" if is_russian() else "en"
         self._variant = f"{self._lang}-{'dark' if T.dark else 'light'}"
         self.topics = fling_help.topics(self._lang, P.IS_WIN)
         root = QHBoxLayout(self); root.setContentsMargins(0, 0, 0, 0); root.setSpacing(0)
@@ -14857,6 +15095,8 @@ def main():
         conf0 = fling_welcome.after_welcome(load_conf(), res, VERSION)
         save_conf(conf0)
         sys.modules[__name__].LANG = lang()        # tr() and install_translation read it
+    if LANG == "ar":                               # Arabic text; the layout stays left to right
+        app.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
     install_translation()
     app._fling_motion = MO.watch(app)
     signal.signal(signal.SIGINT, signal.SIG_DFL)
@@ -14966,6 +15206,7 @@ def main():
     app.aboutToQuit.connect(CAST.close)
     app.aboutToQuit.connect(panel.widgets.close_all)
     app.aboutToQuit.connect(state.screen.stop)
+    app.aboutToQuit.connect(lambda: getattr(state, "_live", None) and state._live.yt_stop())   # no sound left behind
     app.aboutToQuit.connect(state.atv.close)             # no half-open remote session left on the TV
     app.aboutToQuit.connect(lambda: state.fastkeys_stop(2.0))   # the TV's scrcpy session + forward
     def stop_own_adb():                                  # our own server only

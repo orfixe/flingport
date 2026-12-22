@@ -72,7 +72,7 @@ public enum BehindBox {
             case .dlna:
                 guard let r = renderer(tv.ip), !r.rc.isEmpty else { continue }
                 c.about = "\(r.maker) \(r.model) \(r.name) \(tv.model)"
-            case .kodi, .firetv: continue
+            case .kodi, .firetv, .vizio, .bravia, .vidaa: continue
             }
             out.append(c)
         }

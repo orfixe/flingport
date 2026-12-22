@@ -38,7 +38,7 @@ public final class MemorySamsungTokens: SamsungTokenStore {
     public func setToken(_ token: String, for key: String) { tokens[key] = token }
 }
 
-/// Port: one WebSocket to a Samsung TV's remote-control channel (URLSession).
+/// Port: one WebSocket to a Samsung TV's remote-control channel (TVSocket).
 /// The TV speaks first: `ms.channel.connect` (in, with a token the first time)
 /// or `ms.channel.unauthorized` (Deny). While it shows "Allow?" the socket is
 /// open but silent — that's `.waiting`. wss://TV:8002 first; a 2016 set without
@@ -61,8 +61,7 @@ public final class SamsungRemote {
     private let plainPort: Int
     private let waitAfterOpen: Duration
     private let waitForAllow: Duration
-    private var session: URLSession?
-    private var task: URLSessionWebSocketTask?
+    private var task: TVSocket?
     private var generation = 0
     private var opened = false
     private var triedPlain = false
@@ -89,15 +88,10 @@ public final class SamsungRemote {
         guard let url = SamsungProtocol.remoteURL(host: tv.ip, token: tokens.token(for: tv),
                                                   plain: plain, tlsPort: tlsPort, plainPort: plainPort)
         else { state = .error; return }
-        let delegate = Delegate(host: tv.ip) { [weak self] event in
-            Task { @MainActor in self?.handle(event, gen: gen) }
-        }
-        let cfg = URLSessionConfiguration.ephemeral
-        cfg.timeoutIntervalForRequest = 10
-        cfg.connectionProxyDictionary = [:]
-        let session = URLSession(configuration: cfg, delegate: delegate, delegateQueue: nil)
-        let task = session.webSocketTask(with: url)
-        self.session = session
+        // port: through the Mac's own card when a VPN is up, else as before (TVSocket.swift)
+        let task = TVSocket(url: url, host: tv.ip, onOpen: { [weak self] in
+            Task { @MainActor in self?.handle(.opened, gen: gen) }
+        })
         self.task = task
         opened = false
         state = .connecting
@@ -127,8 +121,7 @@ public final class SamsungRemote {
     private func teardown() {
         generation += 1
         timer?.cancel(); timer = nil
-        task?.cancel(with: .normalClosure, reason: nil); task = nil
-        session?.invalidateAndCancel(); session = nil
+        task?.cancel(); task = nil
         opened = false
         textOpen = false
     }
@@ -159,24 +152,19 @@ public final class SamsungRemote {
 
     @discardableResult private func send(_ text: String) -> Bool {
         guard state == .ready, let task else { return false }
-        task.send(.string(text)) { _ in }
+        task.send(text)
         return true
     }
 
     // MARK: - plumbing
 
-    private func receive(_ task: URLSessionWebSocketTask, gen: Int) {
+    private func receive(_ task: TVSocket, gen: Int) {
         task.receive { [weak self] result in
             Task { @MainActor in
                 guard let self, gen == self.generation else { return }
                 switch result {
-                case .success(.string(let s)):
+                case .success(let s):
                     self.message(s)
-                    self.receive(task, gen: gen)
-                case .success(.data(let d)):
-                    self.message(String(decoding: d, as: UTF8.self))
-                    self.receive(task, gen: gen)
-                case .success:
                     self.receive(task, gen: gen)
                 case .failure:
                     self.dropped()
@@ -185,11 +173,13 @@ public final class SamsungRemote {
         }
     }
 
-    private func handle(_ event: Delegate.Event, gen: Int) {
+    private enum SocketEvent { case opened, closed }
+
+    private func handle(_ event: SocketEvent, gen: Int) {
         guard gen == generation else { return }
         switch event {
         case .opened: opened = true
-        case .closed, .failed: dropped()
+        case .closed: dropped()
         }
     }
 
@@ -259,35 +249,6 @@ public final class SamsungRemote {
             }
         default:
             break
-        }
-    }
-
-    /// Accepts the TV's self-signed certificate — for its own address only — and
-    /// reports open / close / failure.
-    private final class Delegate: NSObject, URLSessionWebSocketDelegate {
-        enum Event { case opened, closed, failed }
-        let host: String
-        let report: (Event) -> Void
-        init(host: String, report: @escaping (Event) -> Void) { self.host = host; self.report = report }
-
-        func urlSession(_ session: URLSession, didReceive challenge: URLAuthenticationChallenge,
-                        completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
-            if challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
-               challenge.protectionSpace.host == host, let trust = challenge.protectionSpace.serverTrust {
-                completionHandler(.useCredential, URLCredential(trust: trust))
-            } else {
-                completionHandler(.performDefaultHandling, nil)
-            }
-        }
-
-        func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask,
-                        didOpenWithProtocol protocol: String?) { report(.opened) }
-
-        func urlSession(_ session: URLSession, webSocketTask: URLSessionWebSocketTask,
-                        didCloseWith closeCode: URLSessionWebSocketTask.CloseCode, reason: Data?) { report(.closed) }
-
-        func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
-            if error != nil { report(.failed) }
         }
     }
 }

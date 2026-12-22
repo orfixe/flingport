@@ -8,6 +8,17 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import fling_tvagent as AG  # noqa: E402
 
 
+class CaptureSecure(unittest.TestCase):
+    def test_youtube_tv_is_secure(self):
+        self.assertTrue(AG.capture_secure("com.google.android.youtube.tv"))
+        self.assertTrue(AG.capture_secure(None, capture="secure"))
+
+    def test_smarttube_and_unknown_open(self):
+        self.assertFalse(AG.capture_secure("com.teamsmart.videomanager.tv"))
+        self.assertFalse(AG.capture_secure("com.example.player"))
+        self.assertFalse(AG.capture_secure("com.google.android.youtube.tv", capture="open"))
+
+
 class AgentRows(unittest.TestCase):
     def test_content_query_rows(self):
         out = ("Row: 0 key=agent, value=app\n"

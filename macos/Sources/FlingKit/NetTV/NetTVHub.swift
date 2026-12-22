@@ -3,7 +3,8 @@
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import Foundation
 
-/// Port: LG webOS, Roku, Philips (JointSpace) and Panasonic Viera TVs as ordinary TVs of the
+/// Port: LG webOS, Roku, Philips (JointSpace), Panasonic Viera, Vizio SmartCast, Sony Bravia
+/// and Hisense VIDAA TVs as ordinary TVs of the
 /// panel (desktop fling_nettv.py, android NetTv / WebOs / Roku / PhilipsTv / Viera). AppState
 /// routes keys, typing, apps, casting, power and the volume here when such a TV is selected.
 ///
@@ -55,6 +56,8 @@ public final class NetTVHub {
     private var vieraTurn: Int?
     private var vieraTurns = 0
     static let knownKey = "netTVs", keysKey = "webosKeys", appsKey = "netTVApps"
+    static let vidaaCertKey = "vidaaCert", vidaaKeyKey = "vidaaKey"
+    private var vidaaCertWarned = false
 
     private let webosPorts: (tls: Int, plain: Int)
 
@@ -170,14 +173,14 @@ public final class NetTVHub {
     // MARK: - finding TVs
 
     /// The search for the list: TVs that answer, each as it does.
+    /// SSDP for every kind; then Bonjour `_viziocast._tcp` for Vizio sets that skip SSDP.
     func find(report: @escaping TVFindSource.Report) async {
         let targets = Array(Set(NetTVKind.allCases.flatMap(\.searchTargets))).map(SamsungProtocol.mSearch)
         let heard = SSDPAnswers()
         await withTaskGroup(of: Void.self) { group in
             for await a in NetTVNet.answers(to: targets, timeout: 3) where heard.add(a.ip, a.text) {
-                let ip = a.ip, auth = media.kodiAuth(ip)         // port: a Kodi that has a login keeps its name
+                let ip = a.ip, auth = media.kodiAuth(ip)
                 group.addTask {
-                    // one TV answers several times, as several things: what it is takes them all
                     try? await Task.sleep(for: .milliseconds(600))
                     var known = 0
                     while !Task.isCancelled {
@@ -193,6 +196,65 @@ public final class NetTVHub {
                 }
             }
         }
+        for ip in Self.unfinished.contains(.vizio) ? [] : await Self.vizioMDNSIPs(timeout: 2.5) where !heard.has(ip) {
+            _ = heard.add(ip, "SERVER: vizio\r\nST: fling:brand\r\n")
+            if let tv = await Self.identify(ip: ip, ssdp: ["SERVER: vizio"], auth: media.kodiAuth(ip), byIP: true) {
+                await remember([tv])
+                report([TVFound(tv.device, way: .net)])
+            }
+        }
+    }
+
+    /// IPv4 addresses announced as `_viziocast._tcp` (Bonjour / NetServiceBrowser).
+    nonisolated static func vizioMDNSIPs(timeout: TimeInterval) async -> [String] {
+        await withCheckedContinuation { cont in
+            final class Box: NSObject, NetServiceBrowserDelegate, NetServiceDelegate {
+                var cont: CheckedContinuation<[String], Never>?
+                var ips: [String] = []
+                var services: [NetService] = []
+                let browser = NetServiceBrowser()
+                var finished = false
+                func finish() {
+                    guard !finished else { return }
+                    finished = true
+                    browser.stop()
+                    cont?.resume(returning: ips)
+                    cont = nil
+                }
+                func netServiceBrowser(_ browser: NetServiceBrowser, didFind service: NetService, moreComing: Bool) {
+                    service.delegate = self
+                    services.append(service)
+                    service.resolve(withTimeout: 2)
+                }
+                func netServiceDidResolveAddress(_ sender: NetService) {
+                    for data in sender.addresses ?? [] {
+                        data.withUnsafeBytes { raw in
+                            guard raw.count >= MemoryLayout<sockaddr_in>.size else { return }
+                            var storage = sockaddr_storage()
+                            withUnsafeMutableBytes(of: &storage) { dest in
+                                dest.copyBytes(from: raw.prefix(dest.count))
+                            }
+                            guard storage.ss_family == sa_family_t(AF_INET) else { return }
+                            var addr = withUnsafePointer(to: &storage) {
+                                $0.withMemoryRebound(to: sockaddr_in.self, capacity: 1) { $0.pointee }
+                            }
+                            var buf = [CChar](repeating: 0, count: Int(INET_ADDRSTRLEN))
+                            inet_ntop(AF_INET, &addr.sin_addr, &buf, socklen_t(INET_ADDRSTRLEN))
+                            let ip = String(cString: buf)
+                            if ip.contains("."), !ips.contains(ip) { ips.append(ip) }
+                        }
+                    }
+                }
+            }
+            let box = Box()
+            box.cont = cont
+            Thread {
+                box.browser.delegate = box
+                box.browser.searchForServices(ofType: NetTVProto.vizioMDNS, inDomain: "local.")
+                RunLoop.current.run(until: Date(timeIntervalSinceNow: timeout))
+                box.finish()
+            }.start()
+        }
     }
 
     private final class SSDPAnswers: @unchecked Sendable {
@@ -207,12 +269,14 @@ public final class NetTVHub {
             }
         }
         func texts(_ ip: String) -> [String] { lock.withLock { byIP[ip] ?? [] } }
+        func has(_ ip: String) -> Bool { lock.withLock { byIP[ip] != nil } }
     }
 
     /// Is one of these TVs answering there? Nothing is kept yet (`remember`).
     func look(at ip: String) async -> NetTV? {
         let texts = await Task.detached {
-            NetTVNet.ssdp(targets: [NetTVProto.webosST, NetTVProto.rendererST, FireTVProto.dialST], timeout: 1.2, only: ip)
+            NetTVNet.ssdp(targets: [NetTVProto.webosST, NetTVProto.rendererST, NetTVProto.braviaIRCCST,
+                                    FireTVProto.dialST], timeout: 1.2, only: ip)
         }.value.map(\.text)
         return await Self.identify(ip: ip, ssdp: texts, auth: media.kodiAuth(ip), adb: media.adb(), byIP: true)
     }
@@ -232,6 +296,9 @@ public final class NetTVHub {
         async let kodi = MediaTVDriver.findKodi(ip: ip, ports: [KodiProto.defaultPort], auth: auth)
         async let philips = findPhilips(ip: ip)
         async let viera = findViera(ip: ip)
+        async let vizio = unfinished.contains(.vizio) ? nil : findVizio(ip: ip)
+        async let bravia = unfinished.contains(.bravia) ? nil : findBravia(ip: ip)
+        async let vidaa = unfinished.contains(.vidaa) ? nil : findVidaa(ip: ip)
         if await android { return nil }                                  // Android TV: the normal remote
         // port: a Fire TV (DIAL names Amazon; by IP, ADB says so) is driven over ADB, even with Kodi on it
         if let f = await fire { return f.tv }
@@ -243,6 +310,9 @@ public final class NetTVHub {
         }
         if let tv = await philips { return tv }
         if let tv = await viera { return tv }
+        if let tv = await vizio { return tv }
+        if let tv = await bravia { return tv }
+        if let tv = await vidaa { return tv }
         // port: nothing else here — any other MediaRenderer (not a player on a PC, phone or NAS)
         if !ssdp.isEmpty || byIP, let d = await MediaTVDriver.findDLNA(ip: ip, ssdp: ssdp, auth: auth) {
             await MediaTVDriver.found(d)
@@ -298,6 +368,55 @@ public final class NetTVHub {
         return NetTV(kind: .viera, ip: ip, name: v.0, model: "Panasonic \(v.1)".trimmingCharacters(in: .whitespaces))
     }
 
+    /// Port: makers whose remote isn't finished on the Mac. A Vizio wants a PIN from its screen and a
+    /// Bravia a pre-shared key, and there is no window here yet to give either (NetTVHub.setSecret
+    /// keeps them once there is); a Hisense VIDAA has no remote at all. They are not looked for and
+    /// not offered: a TV in the list whose every key is refused is worse than no TV in the list.
+    /// One kept from a test build still shows, and says "refused" when pressed.
+    nonisolated static let unfinished: Set<NetTVKind> = [.vizio, .bravia, .vidaa]
+
+    private nonisolated static func findVizio(ip: String) async -> NetTV? {
+        for port in NetTVKind.vizio.ports {
+            guard await NetTVNet.answers(ip, ports: [port], timeout: 0.8) else { continue }
+            do {
+                let x = try await NetTVNet.vizioText("GET", ip: ip, port: port,
+                                                     path: "/state/device/deviceinfo", timeout: 2.5)
+                if let info = NetTVProto.vizioInfo(x) {
+                    var tv = NetTV(kind: .vizio, ip: ip, name: info.0, model: info.1)
+                    tv.port = port
+                    return tv
+                }
+            } catch { continue }       // a refusal (401 / 403) names no maker: a router answers so too
+        }
+        return nil
+    }
+
+    private nonisolated static func findBravia(ip: String) async -> NetTV? {
+        guard await NetTVNet.answers(ip, ports: NetTVKind.bravia.ports, timeout: 0.8) else { return nil }
+        let url = "http://\(ip)/sony/system"
+        do {
+            let x = try await NetTVNet.text("POST", url, body: NetTVProto.braviaRPC("getSystemInformation"),
+                                            type: "application/json", timeout: 2.5)
+            if let info = NetTVProto.braviaSystemInfo(x) {
+                var tv = NetTV(kind: .bravia, ip: ip, name: info.name, model: info.model)
+                tv.mac = info.mac
+                return tv
+            }
+        } catch {}                     // a refusal (401 / 403) on port 80 is any device with a login, not a Sony
+        do {
+            let x = try await NetTVNet.text("POST", url, body: NetTVProto.braviaRPC("getPowerStatus"),
+                                            type: "application/json", timeout: 2.0)
+            if NetTVProto.braviaPowerStatus(x) != nil {
+                return NetTV(kind: .bravia, ip: ip, name: "Sony Bravia", model: "Sony")
+            }
+        } catch {}
+        return nil
+    }
+
+    /// Nothing: an open port 36669 alone says nothing about who listens, and the Mac has no VIDAA
+    /// remote yet (it needs an MQTT session with a client certificate; `vidaaKey` sends nothing).
+    private nonisolated static func findVidaa(ip: String) async -> NetTV? { nil }
+
     // MARK: - selection and state
 
     /// `asking`: false for the TV remembered from the last run: nothing may appear on its screen by itself.
@@ -318,6 +437,7 @@ public final class NetTVHub {
         liveText = ""
         vieraPauseNext = true
         vieraTurn = nil
+        vidaaCertWarned = false
         if asking || asksNothing { connect() }
     }
 
@@ -350,8 +470,43 @@ public final class NetTVHub {
         switch tv.kind {
         case .webos: return !(webosKey(tv) ?? "").isEmpty
         case .firetv: return false
+        case .vizio, .bravia: return true
+        case .vidaa: return vidaaCerts() != nil
         case .roku, .philips, .viera, .kodi, .dlna: return true
         }
+    }
+
+    /// Port: a Vizio token and a Bravia key come from the Keychain (NetTVSecrets.swift), read once per
+    /// TV and kept in memory while FlingPort runs; they are in no settings file and no log.
+    public var secrets: NetTVSecretStore = KeychainNetTVSecrets() { didSet { secretCache = [:] } }
+    private var secretCache: [String: String?] = [:]
+
+    private func secret(_ kind: NetTVKind, _ ip: String) -> String? {
+        let key = kind.rawValue + ":" + ip
+        if let hit = secretCache[key] { return hit }
+        let s = secrets.secret(kind, ip: ip)
+        secretCache[key] = .some(s)
+        return s
+    }
+
+    /// What the person typed or the TV handed out for the TV at `ip`; empty removes it.
+    public func setSecret(_ value: String, kind: NetTVKind, ip: String) {
+        let v = value.trimmingCharacters(in: .whitespacesAndNewlines)
+        if v.isEmpty { secrets.remove(kind: kind, ip: ip) } else { secrets.save(v, kind: kind, ip: ip) }
+        secretCache[kind.rawValue + ":" + ip] = nil
+    }
+
+    private func vizioToken(_ ip: String) -> String? { secret(.vizio, ip) }
+
+    private func braviaPSK(_ ip: String) -> String? { secret(.bravia, ip) }
+
+    private func vidaaCerts() -> (String, String)? {
+        NetTVProto.vidaaCertPaths(cert: defaults.string(forKey: Self.vidaaCertKey),
+                                  key: defaults.string(forKey: Self.vidaaKeyKey))
+    }
+
+    private func vizioPort(_ tv: NetTV) -> Int {
+        tv.port > 0 ? tv.port : (NetTVKind.vizio.ports.first ?? 7345)
     }
 
     /// The TV answers on the network again and its remote is down: connected by itself, only
@@ -419,7 +574,7 @@ public final class NetTVHub {
                 if !list.isEmpty { saveApps(tv.ip, list) }
             }
         case .philips, .viera: await readVolume(tv)
-        case .webos, .kodi, .dlna, .firetv: break
+        case .webos, .kodi, .dlna, .firetv, .vizio, .bravia, .vidaa: break
         }
     }
 
@@ -441,7 +596,7 @@ public final class NetTVHub {
         case .roku: return "http://\(tv.ip):8060"
         case .philips: return "http://\(tv.ip):1925/\(tv.api)/"
         case .viera: return "http://\(tv.ip):55000"
-        case .webos, .kodi, .dlna, .firetv: return ""
+        case .vizio, .bravia, .vidaa, .webos, .kodi, .dlna, .firetv: return ""
         }
     }
 
@@ -482,6 +637,39 @@ public final class NetTVHub {
     private func viera(_ tv: NetTV, _ path: String, _ call: (String, String)) async throws -> String {
         try await NetTVNet.text("POST", base(tv) + path, body: call.1, type: "text/xml; charset=\"utf-8\"",
                                 headers: ["SOAPACTION": call.0])
+    }
+
+    private func vizioKey(_ tv: NetTV, pair: (Int, Int)) async throws {
+        let port = vizioPort(tv)
+        var headers = NetTVProto.vizioAuthHeaders(token: vizioToken(tv.ip))
+        headers["Content-Type"] = "application/json"
+        _ = try await NetTVNet.vizioHTTP("PUT", ip: tv.ip, port: port, path: "/key_command/",
+                                         body: NetTVProto.vizioKeyBody(codeset: pair.0, code: pair.1),
+                                         type: "application/json", headers: headers)
+    }
+
+    private func braviaIRCC(_ tv: NetTV, code: String) async throws {
+        let call = NetTVProto.braviaIRCCBody(code)
+        var headers = NetTVProto.braviaHeaders(psk: braviaPSK(tv.ip))
+        headers["SOAPACTION"] = call.0
+        _ = try await NetTVNet.text("POST", "http://\(tv.ip)/sony/IRCC", body: call.1,
+                                    type: "text/xml; charset=\"utf-8\"", headers: headers)
+    }
+
+    /// VIDAA keys need a sessionful MQTT client; when only cert paths are set, the payload is ready
+    /// but not sent until MQTT exists — the person is told once.
+    private func vidaaKey(_ tv: NetTV, name: String) -> Bool {
+        guard vidaaCerts() != nil else {
+            if !vidaaCertWarned {
+                vidaaCertWarned = true
+                onMessage?(NetTVKind.vidaa.remoteHint)
+            }
+            return false
+        }
+        let cid = NetTVProto.vidaaClientID(mac: tv.mac)
+        guard NetTVProto.vidaaKeyPublish(clientID: cid, key: name) != nil else { return false }
+        // MQTT not wired on macOS yet: no crash, keys are a no-op until a session publishes.
+        return false
     }
 
     func readVolume(_ tv: NetTV) async {
@@ -544,6 +732,15 @@ public final class NetTVHub {
                 if isVolume { await self.readVolume(tv) }
             }
             if turn, started { vieraTurn = mine }
+        case .vizio:
+            guard let pair = NetTVProto.vizioKey(code) else { return }
+            send(tv) { try await self.vizioKey(tv, pair: pair) }
+        case .bravia:
+            guard let ircc = NetTVProto.braviaKey(code) else { return }
+            send(tv) { try await self.braviaIRCC(tv, code: ircc) }
+        case .vidaa:
+            guard let k = NetTVProto.vidaaKey(code) else { return }
+            _ = vidaaKey(tv, name: k)
         case .kodi, .dlna, .firetv:
             send(tv) {
                 if let line = try await self.media.key(tv, code) { self.onMessage?(line) }
@@ -557,7 +754,7 @@ public final class NetTVHub {
         switch tv.kind {
         case .webos: if linkWebOS(tv) { webos.call(NetTVProto.uriText, ["text": s, "replace": 0]) }
         case .roku: send(tv) { for ch in s { try await self.post(tv, NetTVProto.rokuLit(ch)) } }
-        case .philips, .viera: onMessage?(NetTVText.noText)
+        case .philips, .viera, .vizio, .bravia, .vidaa: onMessage?(NetTVText.noText)
         case .kodi, .dlna, .firetv: send(tv) { if let line = try await self.media.text(tv, s) { self.onMessage?(line) } }
         }
     }
@@ -587,7 +784,7 @@ public final class NetTVHub {
             guard let path = byName.map({ "/launch/\($0.id)" }) ?? NetTVProto.rokuLaunch(app.link, apps: list)
             else { onMessage?(NetTVText.noApp); return }
             send(tv) { try await self.post(tv, path) }
-        case .philips, .viera:
+        case .philips, .viera, .vizio, .bravia, .vidaa:
             onMessage?(NetTVText.noApps)
         case .kodi, .dlna, .firetv:
             send(tv) { if let line = try await self.media.launch(tv, app) { self.onMessage?(line) } }
@@ -625,6 +822,15 @@ public final class NetTVHub {
             }
         case .viera:
             send(tv) { try await self.viera(tv, NetTVProto.vieraNRCPath, NetTVProto.vieraSendKey("NRC_POWER-ONOFF")) }
+        case .vizio:
+            guard let pair = NetTVProto.vizioKey(26) else { return }
+            send(tv) { try await self.vizioKey(tv, pair: pair) }
+        case .bravia:
+            guard let ircc = NetTVProto.braviaKey(26) else { return }
+            send(tv) { try await self.braviaIRCC(tv, code: ircc) }
+        case .vidaa:
+            guard let k = NetTVProto.vidaaKey(ATVKeyCode.power) else { return }
+            _ = vidaaKey(tv, name: k)
         case .firetv:
             send(tv) { _ = try await self.media.key(tv, ATVKeyCode.power) }
         case .kodi, .dlna:
@@ -635,7 +841,7 @@ public final class NetTVHub {
     /// Wake-on-LAN (the TV's own setting for it must be on); Viera can't be turned on over the network.
     public func powerOn() {
         guard let tv = current else { return }
-        if tv.kind == .viera { onMessage?(NetTVText.noWake); return }
+        if tv.kind == .viera || tv.kind == .vidaa { onMessage?(NetTVText.noWake); return }
         if tv.kind == .kodi || tv.kind == .dlna { onMessage?(MediaTVText.noPower); return }
         if tv.kind == .firetv { send(tv) { _ = try await self.media.key(tv, 224) }; return }     // WAKEUP
         let sent = NetTVNet.wake(tv)
@@ -675,6 +881,15 @@ public final class NetTVHub {
                 try await self.viera(tv, NetTVProto.vieraNRCPath, NetTVProto.vieraSendKey("NRC_POWER-ONOFF"))
             }
         case .firetv: sendOff(tv, at) { _ = try await self.media.key(tv, 223) }                 // SLEEP
+        case .vizio:
+            guard let pair = NetTVProto.vizioKey(223) else { return }
+            sendOff(tv, at) { try await self.vizioKey(tv, pair: pair) }
+        case .bravia:
+            guard let ircc = NetTVProto.braviaKey(223) else { return }
+            sendOff(tv, at) { try await self.braviaIRCC(tv, code: ircc) }
+        case .vidaa:
+            guard let k = NetTVProto.vidaaKey(223) else { return }
+            _ = vidaaKey(tv, name: k)
         case .kodi, .dlna: break
         }
     }
@@ -715,7 +930,7 @@ public final class NetTVHub {
         case .philips, .viera, .kodi, .dlna:
             wantedVolume = (tv.ip, v, Date())
             sendVolume(tv)
-        case .roku, .firetv: break
+        case .roku, .vizio, .bravia, .vidaa, .firetv: break
         }
     }
 
@@ -801,7 +1016,7 @@ public final class NetTVHub {
                 try await viera(tv, NetTVProto.vieraDMRPath, NetTVProto.avSetURI(url: url, title: title, mime: mime))
                 try await viera(tv, NetTVProto.vieraDMRPath, NetTVProto.avPlay())
                 if current?.ip == tv.ip { vieraPauseNext = true }      // not another TV chosen meanwhile
-            case (.viera, _), (.philips, _):
+            case (.viera, _), (.philips, _), (.vizio, _), (.bravia, _), (.vidaa, _):
                 return NetTVText.noLinks
             case (.kodi, _), (.dlna, _), (.firetv, _):
                 if let line = try await media.cast(tv, url, kind: kind, title: title, mime: mime) { return line }
@@ -840,6 +1055,7 @@ public enum NetTVText {
     public static let ownAddress = "That is this Mac's own address, not the TV's. The TV's IP is on the TV: Settings → Network."
     /// "Add TV by IP…" found nothing it can drive at this address.
     public static func nothingAt(_ ip: String) -> String {
-        "No Samsung, LG, Roku, Philips, Panasonic, Kodi, Fire TV or DLNA renderer answers at " + ip + ". No Google TV or Chromecast answers there either."
+        "No Samsung, LG, Roku, Philips, Panasonic, Kodi, Fire TV or DLNA renderer answers at "
+            + ip + ". No Google TV or Chromecast answers there either."
     }
 }

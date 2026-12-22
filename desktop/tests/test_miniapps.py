@@ -1,14 +1,26 @@
-"""FlingPort mini-apps (Now / Break / Volume): catalog, package shape, permissions, no auto-panel."""
-import json, os, tempfile, unittest
+"""FlingPort mini-apps: catalog, package shape, permissions, no auto-panel."""
+import json, os, re, tempfile, unittest
 
 import fling_widgetui as U
 import fling_widgets as W
 
-MINI = ("MMM-FlingPortNow", "MMM-FlingPortBreak", "MMM-FlingPortVolume")
+MINI = (
+    "MMM-FlingPortNow", "MMM-FlingPortBreak", "MMM-FlingPortVolume",
+    "MMM-FlingPortMute",
+    "MMM-FlingPortChannels", "MMM-FlingPortHome", "MMM-FlingPortBack",
+    "MMM-FlingPortPlay", "MMM-FlingPortVolStep", "MMM-FlingPortInfo",
+)
 TITLES = {
     "MMM-FlingPortNow": ("Сейчас на ТВ", "Now on TV"),
     "MMM-FlingPortBreak": ("Перерыв", "Break"),
     "MMM-FlingPortVolume": ("Громкость", "Volume"),
+    "MMM-FlingPortMute": ("Без звука", "Mute"),
+    "MMM-FlingPortChannels": ("Каналы", "Channels"),
+    "MMM-FlingPortHome": ("Главный экран", "TV Home"),
+    "MMM-FlingPortBack": ("Назад", "Back"),
+    "MMM-FlingPortPlay": ("Играть / пауза", "Play / Pause"),
+    "MMM-FlingPortVolStep": ("Громкость ±", "Volume ±"),
+    "MMM-FlingPortInfo": ("Инфо", "Info"),
 }
 
 
@@ -84,7 +96,9 @@ class MiniAppsCatalog(unittest.TestCase):
         for name in own_modules():                           # all of own.json, mini app or not
             self.assertIn(name, names)
         self.assertIn("weather", names)
-        self.assertEqual(set(names[:len(MINI)]), set(MINI))
+        mini = [n for n in names if U.catalog_kind(os.path.join(modules_dir(), n)) == "miniapp"]
+        self.assertEqual(names[:len(mini)], mini)            # every mini app before the other modules
+        self.assertTrue(set(MINI) <= set(mini))
         for name in MINI:
             self.assertEqual(U.catalog_kind(os.path.join(modules_dir(), name)), "miniapp", name)
         for name in ("MMM-FlingPortKeys", "MMM-FlingPortClimate", "MMM-FlingPortAbout", "MMM-FlingPortFavorites"):
@@ -103,6 +117,13 @@ class MiniAppsPackage(unittest.TestCase):
             "MMM-FlingPortNow": ["state"],
             "MMM-FlingPortBreak": [],
             "MMM-FlingPortVolume": ["state", "volume"],
+            "MMM-FlingPortMute": ["state", "keys"],
+            "MMM-FlingPortChannels": ["state", "keys"],
+            "MMM-FlingPortHome": ["state", "keys"],
+            "MMM-FlingPortBack": ["state", "keys"],
+            "MMM-FlingPortPlay": ["state", "keys"],
+            "MMM-FlingPortVolStep": ["state", "keys"],
+            "MMM-FlingPortInfo": ["state", "keys"],
         }
         for name, perms in expect.items():
             path = os.path.join(modules_dir(), name)
@@ -115,6 +136,36 @@ class MiniAppsPackage(unittest.TestCase):
             self.assertIn("package.json", pkg.files)
             self.assertIn("translations/en.json", pkg.files)
             self.assertIn("translations/ru.json", pkg.files)
+
+    def test_keys_are_names_every_bridge_knows(self):
+        """A key a card sends must be a name of the PC's table and of the Mac's (WidgetKeys): the same
+        module files run in both. VOL_UP and CH_UP are the PC's only."""
+        sent = {}
+        for name in MINI:
+            with open(os.path.join(modules_dir(), name, name + ".js"), encoding="utf-8") as f:
+                src = f.read()
+            keys = re.findall(r'(?:flingport\.key|this\.press)\("([^"]+)"\)', src)
+            self.assertEqual("flingport.key(" in src, bool(keys), name)   # no key built at run time
+            if keys:
+                sent[name] = sorted(keys)
+        self.assertEqual(sent, {
+            "MMM-FlingPortBack": ["BACK"], "MMM-FlingPortHome": ["HOME"], "MMM-FlingPortInfo": ["INFO"],
+            "MMM-FlingPortMute": ["MUTE"], "MMM-FlingPortPlay": ["PLAY_PAUSE"],
+            "MMM-FlingPortChannels": ["CHANNEL_DOWN", "CHANNEL_UP"],
+            "MMM-FlingPortVolStep": ["VOLUME_DOWN", "VOLUME_UP"]})
+        mac = os.path.join(os.path.dirname(W.__file__), "..", "macos", "Sources", "FlingKit", "Widgets",
+                           "WidgetState.swift")
+        mac_keys = None
+        if os.path.isfile(mac):                              # a source tree; a built app has no Swift
+            with open(mac, encoding="utf-8") as f:
+                table = f.read().split("enum WidgetKeys", 1)[1].split("public static func code", 1)[0]
+            mac_keys = set(re.findall(r'"([A-Z_0-9]+)":', table))
+            self.assertIn("HOME", mac_keys)
+        for name, keys in sent.items():
+            for key in keys:
+                self.assertIn(key, W.KEYS, name)
+                if mac_keys is not None:
+                    self.assertIn(key, mac_keys, name)
 
     def test_install_is_manual_not_preenabled_in_empty_library(self):
         """Catalog lists them; an empty library has none until the user adds."""

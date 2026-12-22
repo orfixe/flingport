@@ -1,24 +1,250 @@
 {
  "v": 2,
  "modules": [
-  {"module": "MMM-FlingPortKeys", "kind": "module", "title": {"en": "Quick keys", "ru": "Быстрые кнопки"}, "hosts": [], "hostsNotNeeded": ["www.youtube.com"], "height": 0, "config": {"en": {}}},
-  {"module": "MMM-FlingPortClimate", "kind": "module", "title": {"en": "Climate", "ru": "Климат"}, "hosts": [], "height": 0, "config": {"en": {}}},
-  {"module": "MMM-FlingPortAbout", "kind": "module", "title": {"en": "What's on", "ru": "Что это за фильм"}, "height": 0,
-   "hosts": ["en.wikipedia.org", "ru.wikipedia.org", "thumb.wikimedia.org", "upload.wikimedia.org"], "config": {"en": {"auto": false}}},
-  {"module": "MMM-FlingPortFavorites", "kind": "module", "title": {"en": "Favourites for the TV", "ru": "Избранное для ТВ"}, "height": 0,
-   "hosts": ["i.ytimg.com"],
+  {
+   "module": "MMM-FlingPortKeys",
+   "kind": "module",
+   "title": {
+    "en": "Quick keys",
+    "ru": "Быстрые кнопки"
+   },
+   "hosts": [],
+   "hostsNotNeeded": [
+    "www.youtube.com"
+   ],
+   "height": 0,
    "config": {
-    "en": {"items": [
-     {"name": "YouTube", "url": "https://www.youtube.com/", "color": "#c4302b"},
-     {"name": "Netflix", "url": "https://www.netflix.com/", "color": "#831010"},
-     {"name": "Big Buck Bunny", "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}]},
-    "ru": {"items": [
-     {"name": "YouTube", "url": "https://www.youtube.com/", "color": "#c4302b"},
-     {"name": "Netflix", "url": "https://www.netflix.com/", "color": "#831010"},
-     {"name": "Big Buck Bunny", "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ"}]}}},
-  {"module": "MMM-FlingPortNow", "kind": "miniapp", "offline": true, "title": {"en": "Now on TV", "ru": "Сейчас на ТВ"}, "hosts": [], "height": 0, "config": {"en": {}}},
-  {"module": "MMM-FlingPortBreak", "kind": "miniapp", "offline": true, "title": {"en": "Break", "ru": "Перерыв"}, "hosts": [], "height": 0, "config": {"en": {"minutes": 10}}},
-  {"module": "MMM-FlingPortVolume", "kind": "miniapp", "offline": true, "title": {"en": "Volume", "ru": "Громкость"}, "hosts": [], "height": 0,
-   "config": {"en": {"quiet": 10, "normal": 25, "loud": 50}}}
+    "en": {}
+   }
+  },
+  {
+   "module": "MMM-FlingPortClimate",
+   "kind": "module",
+   "title": {
+    "en": "Climate",
+    "ru": "Климат"
+   },
+   "hosts": [],
+   "height": 0,
+   "config": {
+    "en": {}
+   }
+  },
+  {
+   "module": "MMM-FlingPortAbout",
+   "kind": "module",
+   "title": {
+    "en": "What's on",
+    "ru": "Что это за фильм"
+   },
+   "height": 0,
+   "hosts": [
+    "en.wikipedia.org",
+    "ru.wikipedia.org",
+    "thumb.wikimedia.org",
+    "upload.wikimedia.org"
+   ],
+   "config": {
+    "en": {
+     "auto": false
+    }
+   }
+  },
+  {
+   "module": "MMM-FlingPortFavorites",
+   "kind": "module",
+   "title": {
+    "en": "Favourites for the TV",
+    "ru": "Избранное для ТВ"
+   },
+   "height": 0,
+   "hosts": [
+    "i.ytimg.com"
+   ],
+   "config": {
+    "en": {
+     "items": [
+      {
+       "name": "YouTube",
+       "url": "https://www.youtube.com/",
+       "color": "#c4302b"
+      },
+      {
+       "name": "Netflix",
+       "url": "https://www.netflix.com/",
+       "color": "#831010"
+      },
+      {
+       "name": "Big Buck Bunny",
+       "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ"
+      }
+     ]
+    },
+    "ru": {
+     "items": [
+      {
+       "name": "YouTube",
+       "url": "https://www.youtube.com/",
+       "color": "#c4302b"
+      },
+      {
+       "name": "Netflix",
+       "url": "https://www.netflix.com/",
+       "color": "#831010"
+      },
+      {
+       "name": "Big Buck Bunny",
+       "url": "https://www.youtube.com/watch?v=aqz-KE-bpKQ"
+      }
+     ]
+    }
+   }
+  },
+  {
+   "module": "MMM-FlingPortNow",
+   "kind": "miniapp",
+   "offline": true,
+   "title": {
+    "en": "Now on TV",
+    "ru": "Сейчас на ТВ"
+   },
+   "hosts": [],
+   "height": 0,
+   "config": {
+    "en": {}
+   }
+  },
+  {
+   "module": "MMM-FlingPortBreak",
+   "kind": "miniapp",
+   "offline": true,
+   "title": {
+    "en": "Break",
+    "ru": "Перерыв"
+   },
+   "hosts": [],
+   "height": 0,
+   "config": {
+    "en": {
+     "minutes": 10
+    }
+   }
+  },
+  {
+   "module": "MMM-FlingPortVolume",
+   "kind": "miniapp",
+   "offline": true,
+   "title": {
+    "en": "Volume",
+    "ru": "Громкость"
+   },
+   "hosts": [],
+   "height": 0,
+   "config": {
+    "en": {
+     "quiet": 10,
+     "normal": 25,
+     "loud": 50
+    }
+   }
+  },
+  {
+   "module": "MMM-FlingPortMute",
+   "kind": "miniapp",
+   "offline": true,
+   "title": {
+    "en": "Mute",
+    "ru": "Без звука"
+   },
+   "hosts": [],
+   "height": 0,
+   "config": {
+    "en": {}
+   }
+  },
+  {
+   "module": "MMM-FlingPortChannels",
+   "kind": "miniapp",
+   "offline": true,
+   "title": {
+    "en": "Channels",
+    "ru": "Каналы"
+   },
+   "hosts": [],
+   "height": 0,
+   "config": {
+    "en": {}
+   }
+  },
+  {
+   "module": "MMM-FlingPortHome",
+   "kind": "miniapp",
+   "offline": true,
+   "title": {
+    "en": "TV Home",
+    "ru": "Главный экран"
+   },
+   "hosts": [],
+   "height": 0,
+   "config": {
+    "en": {}
+   }
+  },
+  {
+   "module": "MMM-FlingPortBack",
+   "kind": "miniapp",
+   "offline": true,
+   "title": {
+    "en": "Back",
+    "ru": "Назад"
+   },
+   "hosts": [],
+   "height": 0,
+   "config": {
+    "en": {}
+   }
+  },
+  {
+   "module": "MMM-FlingPortPlay",
+   "kind": "miniapp",
+   "offline": true,
+   "title": {
+    "en": "Play / Pause",
+    "ru": "Играть / пауза"
+   },
+   "hosts": [],
+   "height": 0,
+   "config": {
+    "en": {}
+   }
+  },
+  {
+   "module": "MMM-FlingPortVolStep",
+   "kind": "miniapp",
+   "offline": true,
+   "title": {
+    "en": "Volume ±",
+    "ru": "Громкость ±"
+   },
+   "hosts": [],
+   "height": 0,
+   "config": {
+    "en": {}
+   }
+  },
+  {
+   "module": "MMM-FlingPortInfo",
+   "kind": "miniapp",
+   "offline": true,
+   "title": {
+    "en": "Info",
+    "ru": "Инфо"
+   },
+   "hosts": [],
+   "height": 0,
+   "config": {
+    "en": {}
+   }
+  }
  ]
 }

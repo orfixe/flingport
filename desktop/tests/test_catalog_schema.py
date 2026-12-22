@@ -3,7 +3,12 @@ import json, os, tempfile, unittest
 
 import fling_widgets as W
 
-MINI = ("MMM-FlingPortNow", "MMM-FlingPortBreak", "MMM-FlingPortVolume")
+MINI = (
+    "MMM-FlingPortNow", "MMM-FlingPortBreak", "MMM-FlingPortVolume",
+    "MMM-FlingPortMute",
+    "MMM-FlingPortChannels", "MMM-FlingPortHome", "MMM-FlingPortBack",
+    "MMM-FlingPortPlay", "MMM-FlingPortVolStep", "MMM-FlingPortInfo",
+)
 
 
 class CatalogSchema(unittest.TestCase):

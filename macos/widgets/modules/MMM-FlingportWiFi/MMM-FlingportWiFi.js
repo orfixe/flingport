@@ -157,12 +157,17 @@ Module.register("MMM-FlingportWiFi", {
 
 	cardDom (box) {
 		const c = this.card;
+		// The whole card fits without scrolling (a card is 400 px high at most): the code first, what
+		// to do with it under it, the two rare actions as links on one line.
+		box.classList.add("fw-card");
 		if (c.qr) {
 			const img = this.el("img", "fw-qr");
 			img.src = c.qr;
 			img.alt = this.translate("SCAN");
-			img.style.width = img.style.height = Math.max(120, Math.min(320, Number(this.config.qrSize) || 180)) + "px";
+			// square by CSS; narrower than asked for when the card is
+			img.style.width = Math.max(120, Math.min(320, Number(this.config.qrSize) || 180)) + "px";
 			box.appendChild(img);
+			box.appendChild(this.el("div", "dimmed xsmall fw-note", this.translate("SCAN")));
 		}
 		box.appendChild(this.el("div", "bright fw-name", c.ssid));
 		box.appendChild(this.el("div", "dimmed xsmall", this.translate(c.security) + (c.hidden ? " · " + this.translate("HIDDEN") : "")));
@@ -184,19 +189,20 @@ Module.register("MMM-FlingportWiFi", {
 		hide.addEventListener("click", () => this.forget());
 		keys.appendChild(hide);
 		box.appendChild(keys);
-		box.appendChild(this.el("div", "dimmed xsmall fw-note", this.translate("SCAN")));
-		// another network: one clear key; more than one is saved on most Macs
+		const more = this.el("div", "fw-more");
+		// another network: more than one is saved on most Macs
 		if (this.networks && this.networks.length > 1) {
-			const other = this.el("button", "fw-other", this.translate("OTHER"));
+			const other = this.el("button", "fw-link", this.translate("OTHER"));
 			other.addEventListener("click", () => this.forget());
-			box.appendChild(other);
+			more.appendChild(other);
 		}
 		if (c.kept && c.security !== "nopass") {
 			const again = this.el("button", "fw-link", this.translate("AGAIN"));
 			again.title = this.translate("AGAIN_HELP");
 			again.addEventListener("click", () => this.show(true));
-			box.appendChild(again);
+			more.appendChild(again);
 		}
+		if (more.childNodes.length) box.appendChild(more);
 		return box;
 	}
 });

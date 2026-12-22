@@ -57,6 +57,19 @@ struct SettingsView: View {
 
     @State private var page: Page? = .general
 
+    /// One section's page (also drawn by itself for the pictures: ShotHarness).
+    @ViewBuilder static func content(_ page: Page) -> some View {
+        switch page {
+        case .general: GeneralSettings()
+        case .casting: CastingSettings()
+        case .queue: QueueSettings()
+        case .layout: PanelLayoutSettings()        // port
+        case .keys: KeysSettings()                 // port: KeysSettings.swift
+        case .widgets: WidgetSettings()            // port
+        case .shortcuts: ShortcutsSettings()       // port: ShortcutsSettings.swift
+        }
+    }
+
     var body: some View {
         NavigationSplitView {
             List(Page.allCases, selection: $page) { p in
@@ -64,17 +77,7 @@ struct SettingsView: View {
             }
             .navigationSplitViewColumnWidth(min: 190, ideal: 210, max: 260)
         } detail: {
-            Group {
-                switch page ?? .general {
-                case .general: GeneralSettings()
-                case .casting: CastingSettings()
-                case .queue: QueueSettings()
-                case .layout: PanelLayoutSettings()        // port
-                case .keys: KeysSettings()                 // port: KeysSettings.swift
-                case .widgets: WidgetSettings()            // port
-                case .shortcuts: ShortcutsSettings()       // port: ShortcutsSettings.swift
-                }
-            }
+            Self.content(page ?? .general)
             .navigationTitle(tr((page ?? .general).title))
             .frame(minWidth: 420, maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -96,15 +99,19 @@ private struct GeneralSettings: View {
     @ObservedObject private var s = PortSettings.shared
     @State private var login = LoginItem.isEnabled
     @ObservedObject private var helper = HelperGlue.shared
-    @State private var lang = UserDefaults.standard.string(forKey: "lang") ?? "system"
+    @State private var lang: String = {
+        if let s = UserDefaults.standard.string(forKey: "lang"), Lang.known(s) { return s }
+        return "system"
+    }()
 
     var body: some View {
         Form {
             Section {
                 Picker(tr("Language"), selection: $lang) {
-                    Text(tr("As the system")).tag("system")
-                    Text("English").tag("en")
-                    Text("Русский").tag("ru")
+                    Text("\(Lang.flag(nil))  \(tr("As the system"))").tag("system")
+                    ForEach(Lang.codes, id: \.self) { code in
+                        Text("\(Lang.flag(code))  \(Lang.native(code))").tag(code)
+                    }
                 }
                 .onChange(of: lang) { _, v in Lang.set(v == "system" ? nil : v) }
                 Note("Restarts FlingPort")

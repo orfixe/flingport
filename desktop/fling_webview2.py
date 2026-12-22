@@ -306,6 +306,7 @@ class View:
          view_ready(error)            the page can be opened, or why not
          view_request(url, method)    None: let it out to the proxy; (status, reason, headers, bytes)
          view_navigates(url) -> bool  may the page itself go there
+         view_frame_navigates(url) -> bool   optional: may a frame in the page open this (without it: none may)
          view_message(json, source)   chrome.webview.postMessage from the page
          view_loaded(ok) · view_failed(kind) · view_key(vk) -> bool (True: not for the page)"""
 
@@ -355,7 +356,7 @@ class View:
         c.flag("put_DetectScale", False)
         c.flag("put_AllowDrop", False)
         core.on("NavigationStarting", self._nav)
-        core.on("FrameNavigationStarting", lambda s, a: Ptr(a, "NavArgs", False).flag("put_Cancel", True))
+        core.on("FrameNavigationStarting", self._frame_nav)
         core.on("NavigationCompleted", lambda s, a: self.host.view_loaded(
             bool(Ptr(a, "DoneArgs", False).num("get_IsSuccess"))))
         core.on("NewWindowRequested", lambda s, a: Ptr(a, "WindowArgs", False).flag("put_Handled", True))
@@ -381,6 +382,17 @@ class View:
         ok = False
         try:
             ok = self.host.view_navigates(a.text("get_Uri"))
+        finally:
+            if not ok:
+                a.flag("put_Cancel", True)
+
+    def _frame_nav(self, sender, args):
+        """A frame inside the page: none, unless the host has view_frame_navigates and it says yes."""
+        a = Ptr(args, "NavArgs", False)
+        ok = False
+        try:
+            allow = getattr(self.host, "view_frame_navigates", None)
+            ok = bool(allow and allow(a.text("get_Uri")))
         finally:
             if not ok:
                 a.flag("put_Cancel", True)

@@ -26,7 +26,9 @@ import fling_widgetui as U  # noqa: E402
 OLD = {"MMM-FlingportKeys": ("Быстрые кнопки", "Quick keys"), "MMM-FlingportClimate": ("Климат", "Climate"),
        "MMM-FlingportAbout": ("Что это за фильм", "What's on"),
        "MMM-FlingportFavorites": ("Избранное для ТВ", "Favourites for the TV")}
-MINI = ["MMM-FlingPortBreak", "MMM-FlingPortNow", "MMM-FlingPortVolume"]         # as the list has them
+MINI = ["MMM-FlingPortBack", "MMM-FlingPortBreak", "MMM-FlingPortChannels",
+        "MMM-FlingPortHome", "MMM-FlingPortInfo", "MMM-FlingPortMute", "MMM-FlingPortNow", "MMM-FlingPortPlay",
+        "MMM-FlingPortVolStep", "MMM-FlingPortVolume"]   # as the list has them
 
 
 class NoEngine(U.Engine):
@@ -271,11 +273,11 @@ class UiUpgrade(unittest.TestCase):
                     if w.objectName().startswith("w-")]
             self.assertEqual(mine, [keys, U.NAMES["MMM-FlingPortFavorites"][lang == "en"]])
             left = self.offered(page)
-            self.assertEqual(left[:3], [U.NAMES[m][lang == "en"] for m in MINI])
+            self.assertEqual(left[:len(MINI)], [U.NAMES[m][lang == "en"] for m in MINI])
             self.assertEqual(len(left), len(set(left)))
             self.assertNotIn(keys, left)                     # not a second time
             self.assertEqual(len(left), len(W.bundled()) - 2)
-        self.assertEqual([os.path.basename(p) for p in U.offered(lib)][:3], MINI)
+        self.assertEqual([os.path.basename(p) for p in U.offered(lib)][:len(MINI)], MINI)
 
     def test_a_changed_copy_keeps_its_name_title_and_place(self):
         """Not the files FlingPort installed (the real table): nothing is replaced, and it is still
@@ -293,7 +295,7 @@ class UiUpgrade(unittest.TestCase):
         self.assertEqual(U.Card(cards, lib.records[0]).title.text(), "Быстрые кнопки")
         names = [os.path.basename(p) for p in U.offered(lib)]
         self.assertNotIn("MMM-FlingPortKeys", names)
-        self.assertEqual(names[:3], MINI)
+        self.assertEqual(names[:len(MINI)], MINI)
         # added again by hand from «В комплекте» is not possible, from a folder it is: one record, the place follows
         path = os.path.join(W.assets(), "modules", "MMM-FlingPortKeys")
         lib.install(W.Package(W.read_package(path)), ["state"], [])

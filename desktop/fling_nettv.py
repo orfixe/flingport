@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 # Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
-"""More TVs over their own network remotes — the same four systems as the phone app:
+"""More TVs over their own network remotes — the same systems as the phone app:
 
   webos    LG webOS: SSAP, JSON over a WebSocket (wss://TV:3001, older sets ws://TV:3000). The
            first time the TV asks on its screen, then hands out a key FlingPort keeps. Remote keys go
@@ -9,6 +9,9 @@
   roku     Roku TVs (TCL, Hisense, Sharp, Philips… "Roku TV") and boxes: ECP, HTTP on port 8060.
   philips  Philips without Android TV: JointSpace, JSON over HTTP on port 1925.
   viera    Panasonic Viera: UPnP SOAP on port 55000 (sets that want a code first refuse).
+  vizio    Vizio SmartCast: HTTPS REST on :7345 (legacy :9000); PIN → AUTH token (pyvizio).
+  bravia   Sony Bravia REST JSON-RPC + IRCC (PSK); extras when Android TV Remote alone is weak.
+  vidaa    Hisense VIDAA (non-Google): MQTT over TLS :36669; user-supplied client certs only.
 
 fling_samsung.Hub hands the panel's keys, typing, apps, links and files to the remote of the
 selected TV's kind, so the panel works on these TVs like on a Samsung. A TV where the Android
@@ -18,6 +21,7 @@ The first part of the file is the text of the protocols with no Qt in it. deskto
 runs all of it against protocol emulators (written from Roku's ECP page, aiowebostv, pylips and
 panasonic_viera); none of it has run against a real TV of these makers. Not done at all: Philips
 Android TV pairing (HTTPS 1926, digest auth) and the encrypted command of 2019+ Panasonic sets.
+Vizio / Bravia / VIDAA helpers live in fling_nettv_brands.py and are wired here.
 """
 from __future__ import annotations
 
@@ -638,9 +642,20 @@ def identify(ip: str, hints: str = "", location: str = "", faked=None, more=None
         if not android_tv() and not there(8009):        # Cast and the Android TV remote do more
             return dlna_identify(ip, location)
 
+    def vizio():
+        return _identify_vizio(ip, android_tv)
+
+    def bravia():
+        return _identify_bravia(ip, android_tv, hints)
+
+    def vidaa():
+        return _identify_vidaa(ip, android_tv, hints, faked)
+
     # each kind is asked on its own: one that fails (a port open for something else, an answer
     # that isn't what was expected, a time-out) doesn't end the check for the others
-    own = {"roku": roku, "viera": viera, "webos": webos, "kodi": kodi, "philips": philips, **(more or {})}
+    own = {"roku": roku, "viera": viera, "webos": webos, "kodi": kodi, "philips": philips,
+           "vizio": vizio, "bravia": bravia, "vidaa": vidaa, **(more or {})}
+    own = {k: v for k, v in own.items() if k not in UNFINISHED}
     asks = Asks({**own, "dlna": dlna}, LOOK_S)
     return asks.first(*own) or asks.first("dlna")       # a renderer is only what nothing better claims
 
@@ -1767,8 +1782,209 @@ _BACKENDS = {b.kind: b for b in (_WebOsVolume(), _PhilipsVolume(), _VieraVolume(
 
 
 def volume_backend(kind: str) -> VolumeBackend | None:
-    """"webos" | "philips" | "viera" | "roku" | "upnp" → its volume; None for anything else."""
+    """"webos" | "philips" | "viera" | "roku" | "upnp" | "vizio" | "bravia" | "vidaa" → its volume; None for anything else."""
     return _BACKENDS.get(kind)
+
+
+# ---------------------------------------------------------------- Vizio / Bravia / VIDAA (helpers in fling_nettv_brands)
+
+import fling_nettv_brands as _BR
+
+# Kinds whose remotes are not finished (nobody could try them on a real TV, pairing is rough):
+# they are not looked for and not offered until this set is emptied. The Mac has the same
+# switch (NetTVHub.unfinished), Android has TvLinks.UNFINISHED.
+UNFINISHED = frozenset({"vizio", "bravia", "vidaa"})
+KINDS.update({"vizio": "Vizio", "bravia": "Sony", "vidaa": "Hisense"})
+PORTS.update({"vizio": _BR.VIZIO_PORTS, "bravia": _BR.BRAVIA_PORTS, "vidaa": (_BR.VIDAA_PORT,)})
+LABEL.update({"vizio": "Vizio · SmartCast", "bravia": "Sony · Bravia", "vidaa": "Hisense · VIDAA"})
+SSDP_ST = tuple(dict.fromkeys((*SSDP_ST, *_BR.BRAVIA_SSDP)))
+brand_hint_text = _BR.brand_hint_text
+mdns_brand_answers = _BR.mdns_brand_answers
+arp_neighbor_ips = _BR.arp_neighbor_ips
+brand_port_answers = _BR.brand_port_answers
+brand_extra_answers = _BR.brand_extra_answers
+
+
+def brand_extra_answers_live(skip=None, stop=None, mdns_s: float = 2.0):
+    """brand_extra_answers with this module's _open() for ARP port fingerprints."""
+    return brand_extra_answers(skip=skip, stop=stop, mdns_s=mdns_s,
+                               open_port=lambda ip, port: _open(ip, port, 0.35),
+                               interfaces=[a for a in local_ipv4() if not fake_ip(a)] or None)
+PHRASES_BRANDS = [
+    ("Vizio просит код с экрана ТВ.", "Vizio asks for the code shown on the TV."),
+    ("Укажите Pre-Shared Key Bravia (Настройки → Сеть → IP-управление).",
+     "Enter the Bravia Pre-Shared Key (Settings → Network → IP control)."),
+    ("Для VIDAA укажите пути к своему клиентскому сертификату и ключу (FlingPort не поставляет сертификаты приложения).",
+     "For VIDAA set paths to your own client certificate and key (FlingPort does not ship app certificates)."),
+]
+
+vizio_info = _BR.vizio_info
+vizio_pair_start_parse = _BR.vizio_pair_start_parse
+vizio_pair_token = _BR.vizio_pair_token
+vizio_key_body = _BR.vizio_key_body
+vizio_pair_start_body = _BR.vizio_pair_start_body
+vizio_pair_finish_body = _BR.vizio_pair_finish_body
+vizio_auth_headers = _BR.vizio_auth_headers
+vizio_url = _BR.vizio_url
+VIZIO_KEYS = _BR.VIZIO_KEYS
+bravia_rpc = _BR.bravia_rpc
+bravia_system_info = _BR.bravia_system_info
+bravia_power_status = _BR.bravia_power_status
+bravia_ircc_body = _BR.bravia_ircc_body
+bravia_headers = _BR.bravia_headers
+bravia_psk_of = _BR.bravia_psk_of
+BRAVIA_IRCC_CODES = _BR.BRAVIA_IRCC_CODES
+vidaa_client_id = _BR.vidaa_client_id
+vidaa_tv_topic = _BR.vidaa_tv_topic
+vidaa_mobile_topic = _BR.vidaa_mobile_topic
+vidaa_connect_body = _BR.vidaa_connect_body
+vidaa_auth_body = _BR.vidaa_auth_body
+vidaa_key_body = _BR.vidaa_key_body
+vidaa_certs_of = _BR.vidaa_certs_of
+vidaa_token_parse = _BR.vidaa_token_parse
+VIDAA_KEYS = _BR.VIDAA_KEYS
+MqttClient = _BR.MqttClient
+MqttError = _BR.MqttError
+
+
+def _identify_vizio(ip: str, android_tv) -> dict | None:
+    if android_tv():
+        return None
+    for port in _BR.VIZIO_PORTS:
+        if not _open(ip, port):
+            continue
+        try:
+            raw = http("GET", vizio_url(ip, port, "/state/device/deviceinfo"), timeout=2.5)
+            i = vizio_info(raw.decode("utf-8", "replace"))
+            if i:
+                return dict(i, ip=ip, kind="vizio", port=port)
+        except Refused as e:
+            if e.code in (401, 403):
+                return {"ip": ip, "name": "Vizio TV", "model": "Vizio", "kind": "vizio", "port": port}
+        except Exception:
+            continue
+    return None
+
+
+def _identify_bravia(ip: str, android_tv, hints: str = "") -> dict | None:
+    # Android TV Remote already drives most Bravia sets; REST is only when 6466 is silent
+    if android_tv():
+        return None
+    said = "bravia" in (hints or "") or "sony" in (hints or "")
+    if not _open(ip, 80) and not said:
+        return None
+    try:
+        raw = http("POST", f"http://{ip}/sony/system", bravia_rpc("getSystemInformation"),
+                   "application/json", timeout=2.5)
+        i = bravia_system_info(raw.decode("utf-8", "replace"))
+        if i:
+            return dict(i, ip=ip, kind="bravia", port=80)
+    except Refused as e:
+        if e.code in (401, 403) or said:
+            return {"ip": ip, "name": "Sony Bravia", "model": "Sony", "kind": "bravia", "port": 80}
+    except Exception:
+        if said and _open(ip, 80):
+            return {"ip": ip, "name": "Sony Bravia", "model": "Sony", "kind": "bravia", "port": 80}
+    try:
+        raw = http("POST", f"http://{ip}/sony/system", bravia_rpc("getPowerStatus"),
+                   "application/json", timeout=2.0)
+        if bravia_power_status(raw.decode("utf-8", "replace")) is not None:
+            return {"ip": ip, "name": "Sony Bravia", "model": "Sony", "kind": "bravia", "port": 80}
+    except Exception:
+        pass
+    return None
+
+
+def _vidaa_tls(ip: str, timeout: float = 0.8) -> bool:
+    """VIDAA speaks MQTT over TLS: does the port answer in TLS at all? A TUN that accepts every TCP
+    port says nothing or hangs up. A TV that wants a client certificate refuses us with a TLS alert:
+    that is still a TV, so an alert counts as an answer."""
+    import ssl
+    try:
+        raw = connect((ip, _BR.VIDAA_PORT), timeout)
+    except OSError:
+        return False
+    try:
+        with _insecure().wrap_socket(raw, server_hostname=ip):
+            return True
+    except (ssl.SSLEOFError, ssl.SSLZeroReturnError, ssl.SSLWantReadError, ssl.SSLWantWriteError):
+        return False                               # hung up without a word of TLS
+    except ssl.SSLError as e:
+        return "ALERT" in (getattr(e, "reason", "") or "").upper()   # the other side's alert, not our own parse error
+    except Exception:
+        return False
+    finally:
+        try:
+            raw.close()
+        except OSError:
+            pass
+
+
+def _identify_vidaa(ip: str, android_tv, hints: str = "", faked=None) -> dict | None:
+    if android_tv():
+        return None
+    said = "vidaa" in (hints or "") or "hisense" in (hints or "")
+    if not _open(ip, _BR.VIDAA_PORT):
+        return None
+    # Google Hisense uses 6466 and is skipped above. Port alone is not enough behind a TUN.
+    if not said and not _vidaa_tls(ip):
+        return None
+    return {"ip": ip, "name": "Hisense VIDAA TV", "model": "Hisense VIDAA", "kind": "vidaa",
+            "port": _BR.VIDAA_PORT, **({"hint": True} if said else {})}
+
+
+def _vizio_token(conf: dict, ip: str) -> str | None:
+    for c in (conf, conf.get("samsung") if isinstance(conf.get("samsung"), dict) else None):
+        if not isinstance(c, dict):
+            continue
+        t = (c.get("vizio_tokens") or {}).get(ip) if isinstance(c.get("vizio_tokens"), dict) else None
+        if t:
+            return str(t)
+    return None
+
+
+class _VizioVolume(VolumeBackend):
+    kind, can_read, can_set = "vizio", False, False
+
+    def key(self, tv, conf, code):
+        try:
+            pair = VIZIO_KEYS.get(int(code))
+            if not pair or not tv.get("ip"):
+                return False
+            port = int(tv.get("port") or _BR.VIZIO_PORTS[0])
+            tok = _vizio_token(conf, tv["ip"])
+            http("PUT", vizio_url(tv["ip"], port, "/key_command/"), vizio_key_body(*pair),
+                 "application/json", vizio_auth_headers(tok), timeout=_T)
+            return True
+        except Exception:
+            return False
+
+
+class _BraviaVolume(VolumeBackend):
+    kind, can_read, can_set = "bravia", False, False
+
+    def key(self, tv, conf, code):
+        try:
+            ircc = BRAVIA_IRCC_CODES.get(int(code))
+            if not ircc or not tv.get("ip"):
+                return False
+            action, body = bravia_ircc_body(ircc)
+            psk = bravia_psk_of(conf, tv["ip"])
+            http("POST", f"http://{tv['ip']}/sony/IRCC", body, 'text/xml; charset="utf-8"',
+                 {**bravia_headers(psk), "SOAPACTION": action}, timeout=_T)
+            return True
+        except Exception:
+            return False
+
+
+class _VidaaVolume(VolumeBackend):
+    kind, can_read, can_set = "vidaa", False, False
+
+    def key(self, tv, conf, code):
+        return False  # sessionful MQTT remote owns keys
+
+
+_BACKENDS.update({b.kind: b for b in (_VizioVolume(), _BraviaVolume(), _VidaaVolume())})
 
 
 # ---------------------------------------------------------------- Kodi and plain DLNA renderers
@@ -1791,6 +2007,7 @@ PHRASES = [
      "Roku doesn't take commands over the network. On the Roku: Settings → System → Advanced system settings → Control by mobile apps: Enabled."),
     ("Этот Panasonic принимает кнопки только после связывания по коду, FlingPort этого не умеет.",
      "This Panasonic takes keys only after pairing with a code, which FlingPort can't do."),
+    *PHRASES_BRANDS,
 ]
 
 KODI_PORTS = (8080,)
@@ -1815,7 +2032,8 @@ def has_key(kind: str, code: int) -> bool:
         return code in _DLNA_CODES
     if kind == "webos":
         return code in WEBOS_KEYS or code in (26, 66, 67, 85, 223)
-    keys = {"roku": ROKU_KEYS, "philips": PHILIPS_KEYS, "viera": VIERA_KEYS, "kodi": KODI_KEYS}.get(kind)
+    keys = {"roku": ROKU_KEYS, "philips": PHILIPS_KEYS, "viera": VIERA_KEYS, "kodi": KODI_KEYS,
+            "vizio": VIZIO_KEYS, "bravia": BRAVIA_IRCC_CODES, "vidaa": VIDAA_KEYS}.get(kind)
     return keys is None or code in keys or kind == "kodi" and code in KODI_PLAY
 
 
@@ -2056,7 +2274,7 @@ _BACKENDS.update({b.kind: b for b in (_KodiVolume(), _DlnaVolume())})
 
 def make_remotes(conf: dict, save) -> dict:
     """kind → its remote. Built here so the protocol part above imports without Qt."""
-    from PyQt6.QtCore import QObject, QTimer, QUrl, pyqtSignal
+    from PyQt6.QtCore import QObject, QTimer, QUrl, pyqtSignal  # noqa: used by nested remotes
 
     class Remote(QObject):
         """States as fling_samsung.SamsungRemote: off, connecting, waiting, ready, denied, error."""
@@ -2086,6 +2304,25 @@ def make_remotes(conf: dict, save) -> dict:
         def play(self, url: str, title: str, mime: str):
             raise RuntimeError("Этот ТВ не принимает файлы")
 
+        _worker = None
+
+        def _start_worker(self):
+            if self._worker is None:
+                self._q = queue.Queue()
+                self._worker = threading.Thread(target=self._loop, args=(self._q,),
+                                                daemon=True, name=f"fling-{self.kind}")
+                self._worker.start()
+
+        def _stop_worker(self):
+            worker, self._worker = self._worker, None
+            if worker is not None:
+                self._q.put(None)
+                worker.join(0.01)  # an in-flight request may finish after reconnect
+
+        def _report(self, gen, result):
+            if gen == self._gen:
+                self._result.emit(gen, result)
+
     class HttpRemote(Remote):
         """Roku, Philips, Panasonic: no lasting connection — "ready" means the TV answered the
         last request. One worker thread sends the requests in order."""
@@ -2093,14 +2330,13 @@ def make_remotes(conf: dict, save) -> dict:
 
         def __init__(self):
             super().__init__()
-            self._q: queue.Queue = queue.Queue()
             self._gen = 0
             self._result.connect(self._on_result)
-            threading.Thread(target=self._loop, daemon=True, name=f"fling-{self.kind}").start()
+            self._start_worker()
 
-        def _loop(self):
-            while True:
-                gen, fn, ok, at, *more = self._q.get()
+        def _loop(self, jobs):
+            while (job := jobs.get()) is not None:
+                gen, fn, ok, at, *more = job
                 again = bool(more and more[0])
                 if gen != self._gen:
                     continue                            # another TV was chosen meanwhile
@@ -2112,26 +2348,26 @@ def make_remotes(conf: dict, save) -> dict:
                     except Refused:
                         raise
                     except Exception as e:
-                        if not again:
+                        if not again or gen != self._gen:
                             raise
                         print(f"{self.kind}: no answer, once more: {e!r}", flush=True)
                         fn()
                     if ok:
-                        self._result.emit(gen, "ready")
+                        self._report(gen, "ready")
                 except Refused as e:
                     print(f"{self.kind}: refused: {e}", flush=True)
                     if at is None:                      # the hello itself: it would say "connecting" for ever
                         if e.code not in (401, 403):    # still starting up, say: tried again by itself
-                            self._result.emit(gen, "error")
+                            self._report(gen, "error")
                             continue
-                        self._result.emit(gen, "denied")
-                    self._result.emit(gen, ("say", self._why(e)))
+                        self._report(gen, "denied")
+                    self._report(gen, ("say", self._why(e)))
                 except Exception as e:
                     print(f"{self.kind}: no answer: {e!r}", flush=True)
                     tv = self.tv
                     # one request without an answer is not "the TV is off": ask it who it is
                     if at is None or tv is None or gen != self._gen or not self._alive(tv):
-                        self._result.emit(gen, "error")
+                        self._report(gen, "error")
 
         def _why(self, e) -> str:
             """What the person reads when the TV said no. On the worker thread."""
@@ -2158,6 +2394,7 @@ def make_remotes(conf: dict, save) -> dict:
             to repeat (opening an app), so sent once more when the TV didn't answer."""
             if self.tv is None:
                 return False
+            self._start_worker()
             self._q.put((self._gen, fn, ok, None if keep else time.monotonic(), again or keep))
             return True
 
@@ -2170,6 +2407,7 @@ def make_remotes(conf: dict, save) -> dict:
 
         def close(self):
             self._gen += 1
+            self._stop_worker()
             self.tv = None
             self._set("off")
 
@@ -2538,10 +2776,11 @@ def _more_remotes(Remote, HttpRemote, conf: dict, save) -> list:
             if not tv:
                 return False
             if code in (VOLUME_UP, VOLUME_DOWN, VOLUME_MUTE):
+                gen = self._gen
                 def vol():
                     r = self._r or self._find(tv)
                     if not r.get("rc"):
-                        self._result.emit(self._gen, ("say", "Этот ТВ не меняет громкость по сети"))
+                        self._report(gen, ("say", "Этот ТВ не меняет громкость по сети"))
                     elif not _DlnaVolume().key(dict(tv, rc=r["rc"]), conf, code):
                         raise Refused("RenderingControl")
                 return self._do(vol)
@@ -2601,7 +2840,7 @@ def _more_remotes(Remote, HttpRemote, conf: dict, save) -> list:
             if got == "auth":
                 self._login.emit(gen, tv)
             elif got == "pong":
-                self._result.emit(gen, "ready")
+                self._report(gen, "ready")
             else:
                 raise OSError("no Kodi")
 
@@ -2663,7 +2902,337 @@ def _more_remotes(Remote, HttpRemote, conf: dict, save) -> list:
             except Refused as e:
                 raise RuntimeError(str(e)) from None
 
-    return [Kodi(), Dlna()]
+    class Vizio(HttpRemote):
+        kind = "vizio"
+
+        def _port(self, tv=None) -> int:
+            tv = tv or self.tv
+            return int((tv or {}).get("port") or _BR.VIZIO_PORTS[0])
+
+        def _token(self, tv=None) -> str | None:
+            tv = tv or self.tv
+            return _vizio_token(conf, (tv or {}).get("ip") or "")
+
+        def _hello(self, tv):
+            port = self._port(tv)
+            tok = self._token(tv)
+            try:
+                raw = http("GET", vizio_url(tv["ip"], port, "/state/device/deviceinfo"),
+                           headers=vizio_auth_headers(tok), timeout=2.5)
+                if not vizio_info(raw.decode("utf-8", "replace")) and not tok:
+                    raise OSError("not a Vizio")
+            except Refused as e:
+                if e.code in (401, 403) and not tok:
+                    raise  # denied → pair
+                if e.code not in (401, 403):
+                    raise
+
+        def _why(self, e) -> str:
+            return next(s for s, _en in PHRASES if s.startswith("Vizio просит")) if e.code in (401, 403) else super()._why(e)
+
+        def connect_to(self, tv: dict):
+            self._gen += 1
+            self.tv = tv
+            self.apps = []
+            self._set("connecting")
+            if not self._token(tv):
+                self._set("waiting")
+                self.said.emit(next(s for s, _en in PHRASES if s.startswith("Vizio просит")))
+                from PyQt6.QtCore import QTimer
+                QTimer.singleShot(0, lambda: self._pair(self._gen, tv))
+                return
+            self._do(lambda: self._hello(tv), keep=True)
+
+        def _pair(self, gen, tv):
+            if gen != self._gen:
+                return
+            pin = _vizio_pin_dialog(tv)
+            if not pin or gen != self._gen:
+                self._set("denied")
+                return
+
+            def run():
+                port = self._port(tv)
+                raw = http("PUT", vizio_url(tv["ip"], port, "/pairing/start"),
+                           vizio_pair_start_body(), "application/json", timeout=5.0)
+                st = vizio_pair_start_parse(raw.decode("utf-8", "replace"))
+                if not st:
+                    raise OSError("no pairing challenge")
+                raw = http("PUT", vizio_url(tv["ip"], port, "/pairing/pair"),
+                           vizio_pair_finish_body(pin, st["challenge_type"], st["pairing_req_token"]),
+                           "application/json", timeout=5.0)
+                tok = vizio_pair_token(raw.decode("utf-8", "replace"))
+                if not tok:
+                    raise Refused("bad PIN")
+                conf.setdefault("vizio_tokens", {})[tv["ip"]] = tok
+                save()
+            self._do(run, keep=True)
+
+        def key(self, code: int) -> bool:
+            pair = VIZIO_KEYS.get(int(code))
+            if not pair:
+                return True
+            tv = self.tv
+            if not tv:
+                return False
+            port, tok = self._port(tv), self._token(tv)
+            return self._do(lambda: http("PUT", vizio_url(tv["ip"], port, "/key_command/"),
+                                         vizio_key_body(*pair), "application/json",
+                                         vizio_auth_headers(tok)))
+
+    class Bravia(HttpRemote):
+        kind = "bravia"
+
+        def _psk(self, tv=None) -> str | None:
+            return bravia_psk_of(conf, ((tv or self.tv) or {}).get("ip") or "")
+
+        def _hello(self, tv):
+            psk = self._psk(tv)
+            try:
+                raw = http("POST", f"http://{tv['ip']}/sony/system", bravia_rpc("getPowerStatus"),
+                           "application/json", bravia_headers(psk), timeout=2.5)
+                if bravia_power_status(raw.decode("utf-8", "replace")) is None and not bravia_system_info(
+                        http("POST", f"http://{tv['ip']}/sony/system", bravia_rpc("getSystemInformation"),
+                             "application/json", bravia_headers(psk), timeout=2.5).decode("utf-8", "replace")):
+                    raise OSError("not a Bravia")
+            except Refused as e:
+                if e.code in (401, 403) and not psk:
+                    raise
+                if e.code not in (401, 403):
+                    raise
+
+        def _why(self, e) -> str:
+            return next(s for s, _en in PHRASES if "Pre-Shared Key" in s or "Pre-Shared Key Bravia" in s or s.startswith("Укажите Pre-Shared")) if e.code in (401, 403) else super()._why(e)
+
+        def connect_to(self, tv: dict):
+            self._gen += 1
+            self.tv = tv
+            self.apps = []
+            self._set("connecting")
+            if not self._psk(tv):
+                self._set("waiting")
+                self.said.emit(next(s for s, _en in PHRASES if s.startswith("Укажите Pre-Shared")))
+                from PyQt6.QtCore import QTimer
+                QTimer.singleShot(0, lambda: self._ask_psk(self._gen, tv))
+                return
+            self._do(lambda: self._hello(tv), keep=True)
+
+        def _ask_psk(self, gen, tv):
+            if gen != self._gen:
+                return
+            psk = _bravia_psk_dialog(tv)
+            if not psk or gen != self._gen:
+                self._set("denied")
+                return
+            conf.setdefault("bravia_psk", {})
+            if isinstance(conf["bravia_psk"], dict):
+                conf["bravia_psk"][tv["ip"]] = psk
+            else:
+                conf["bravia_psk"] = {tv["ip"]: psk}
+            save()
+            self.connect_to(tv)
+
+        def key(self, code: int) -> bool:
+            ircc = BRAVIA_IRCC_CODES.get(int(code))
+            if not ircc:
+                return True
+            tv = self.tv
+            if not tv:
+                return False
+            action, body = bravia_ircc_body(ircc)
+            psk = self._psk(tv)
+            return self._do(lambda: http("POST", f"http://{tv['ip']}/sony/IRCC", body,
+                                         'text/xml; charset="utf-8"',
+                                         {**bravia_headers(psk), "SOAPACTION": action}))
+
+    class Vidaa(Remote):
+        """Hisense VIDAA over MQTT/TLS. Needs user cert paths in conf; no vendor certs shipped."""
+        kind = "vidaa"
+        _result = pyqtSignal(object, object)
+
+        def __init__(self):
+            super().__init__()
+            self._gen = 0
+            self._mqtt = None
+            self._cid = ""
+            self._result.connect(self._on_result)
+            self._start_worker()
+
+        def _on_result(self, gen, res):
+            if gen != self._gen:
+                return
+            if isinstance(res, tuple):
+                self.said.emit(res[1])
+            else:
+                self._set(res)
+
+        def _loop(self, jobs):
+            while (job := jobs.get()) is not None:
+                gen, fn, ok = job
+                if gen != self._gen:
+                    continue
+                try:
+                    fn()
+                    if ok:
+                        self._report(gen, "ready")
+                except Refused as e:
+                    self._report(gen, "denied" if e.code in (401, 403) else "error")
+                    self._report(gen, ("say", str(e) or "ТВ отклонил команду"))
+                except Exception as e:
+                    print(f"vidaa: {e!r}", flush=True)
+                    self._report(gen, "error")
+
+        def _do(self, fn, ok=True) -> bool:
+            if self.tv is None:
+                return False
+            self._start_worker()
+            self._q.put((self._gen, fn, ok))
+            return True
+
+        def close(self):
+            self._gen += 1
+            self._stop_worker()
+            self.tv = None
+            m, self._mqtt = self._mqtt, None
+            if m is not None:
+                try:
+                    m.close()
+                except Exception:
+                    pass
+            self._set("off")
+
+        def connect_to(self, tv: dict):
+            self.close()
+            self._gen += 1
+            gen = self._gen
+            self.tv = tv
+            self.apps = []
+            self._set("connecting")
+            cert, key = vidaa_certs_of(conf)
+            if not cert:
+                self._set("denied")
+                self.said.emit(next(s for s, _en in PHRASES if s.startswith("Для VIDAA")))
+                from PyQt6.QtCore import QTimer
+                QTimer.singleShot(0, lambda: self._ask_certs(gen, tv))
+                return
+            self._cid = vidaa_client_id(tv.get("mac") or "")
+
+            def run():
+                m = MqttClient.connect_tls(tv["ip"], int(tv.get("port") or _BR.VIDAA_PORT),
+                                           cert, key, self._cid)
+                if gen != self._gen:
+                    m.close()
+                    return
+                self._mqtt = m
+                for t in (vidaa_mobile_topic(self._cid, "ui_service", "authentication"),
+                          vidaa_mobile_topic(self._cid, "ui_service", "tokenissuance"),
+                          vidaa_mobile_topic(self._cid, "ui_service", "state")):
+                    try:
+                        m.subscribe(t)
+                    except Exception:
+                        pass
+                m.publish(vidaa_tv_topic(self._cid, "ui_service", "vidaa_app_connect"), vidaa_connect_body())
+            self._do(run)
+
+        def _ask_certs(self, gen, tv):
+            if gen != self._gen:
+                return
+            got = _vidaa_certs_dialog(tv)
+            if not got or gen != self._gen:
+                return
+            conf["vidaa_cert"], conf["vidaa_key"] = got
+            save()
+            self.connect_to(tv)
+
+        def key(self, code: int) -> bool:
+            name = VIDAA_KEYS.get(int(code))
+            if not name:
+                return True
+            tv, m, cid = self.tv, self._mqtt, self._cid
+            if not tv or m is None:
+                return False
+            return self._do(lambda: m.publish(vidaa_tv_topic(cid, "remote_service", "sendkey"),
+                                              vidaa_key_body(name)), ok=False) or True
+
+    return [Kodi(), Dlna(), Vizio(), Bravia(), Vidaa()]
+
+
+def _vizio_pin_dialog(tv: dict):
+    from PyQt6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QFormLayout, QLineEdit
+    if not isinstance(QApplication.instance(), QApplication):
+        return None
+    import fling_samsung as SV
+    tr = SV.F.tr if SV.F else (lambda s: s)
+    dlg = QDialog()
+    dlg.setWindowTitle(f"Vizio · {tv.get('name') or tv.get('ip')}")
+    form = QFormLayout(dlg)
+    pin = QLineEdit()
+    pin.setPlaceholderText("PIN")
+    form.addRow(tr("Код с экрана ТВ"), pin)
+    bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+    bb.accepted.connect(dlg.accept)
+    bb.rejected.connect(dlg.reject)
+    form.addRow(bb)
+    pin.setFocus()
+    if dlg.exec() != QDialog.DialogCode.Accepted or not pin.text().strip():
+        return None
+    return pin.text().strip()
+
+
+def _bravia_psk_dialog(tv: dict):
+    from PyQt6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QFormLayout, QLineEdit
+    if not isinstance(QApplication.instance(), QApplication):
+        return None
+    import fling_samsung as SV
+    tr = SV.F.tr if SV.F else (lambda s: s)
+    dlg = QDialog()
+    dlg.setWindowTitle(f"Bravia · {tv.get('name') or tv.get('ip')}")
+    form = QFormLayout(dlg)
+    psk = QLineEdit()
+    form.addRow(tr("Pre-Shared Key"), psk)
+    bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+    bb.accepted.connect(dlg.accept)
+    bb.rejected.connect(dlg.reject)
+    form.addRow(bb)
+    psk.setFocus()
+    if dlg.exec() != QDialog.DialogCode.Accepted or not psk.text().strip():
+        return None
+    return psk.text().strip()
+
+
+def _vidaa_certs_dialog(tv: dict):
+    from PyQt6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QFileDialog, QFormLayout, QHBoxLayout, QLineEdit, QPushButton, QWidget
+    if not isinstance(QApplication.instance(), QApplication):
+        return None
+    import fling_samsung as SV
+    tr = SV.F.tr if SV.F else (lambda s: s)
+    dlg = QDialog()
+    dlg.setWindowTitle(f"VIDAA · {tv.get('name') or tv.get('ip')}")
+    form = QFormLayout(dlg)
+    cert, key = QLineEdit(), QLineEdit()
+
+    def browse(into):
+        path, _ = QFileDialog.getOpenFileName(dlg, tr("Сертификат" if into is cert else "Ключ"), "", "PEM (*.pem *.crt *.key);;All (*.*)")
+        if path:
+            into.setText(path)
+
+    for label, edit in ((tr("Клиентский сертификат"), cert), (tr("Закрытый ключ"), key)):
+        row = QWidget()
+        lay = QHBoxLayout(row)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.addWidget(edit)
+        b = QPushButton("…")
+        b.clicked.connect(lambda _=False, e=edit: browse(e))
+        lay.addWidget(b)
+        form.addRow(label, row)
+    bb = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+    bb.accepted.connect(dlg.accept)
+    bb.rejected.connect(dlg.reject)
+    form.addRow(bb)
+    if dlg.exec() != QDialog.DialogCode.Accepted:
+        return None
+    c, k = cert.text().strip(), key.text().strip()
+    return (c, k) if c and k else None
 
 
 def _kodi_dialog(tv: dict):

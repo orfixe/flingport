@@ -260,6 +260,7 @@ final class Scrcpy {
         private void measure() {
             while (!closed) {
                 long ms = Tailnet.connectMs(host, port, 2000);
+                // 0 is a valid sub-ms connect; LiveActivity formats it as "<1 мс", never "0 мс".
                 rtt = ms < 0 ? -1 : (int) ms;
                 try { Thread.sleep(3000); } catch (InterruptedException e) { return; }
             }

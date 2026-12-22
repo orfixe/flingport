@@ -23,6 +23,10 @@ final class TvLinks {
     final Roku roku;
     final PhilipsTv philips;
     final Viera viera;
+    static final boolean UNFINISHED = true;
+    final VizioTv vizio;
+    final BraviaTv bravia;
+    final Vidaa vidaa;
     private final TvLink[] all;
     private final Context ctx;
 
@@ -33,7 +37,13 @@ final class TvLinks {
         roku = new Roku(ctx, l, h -> claimed(2, h));
         philips = new PhilipsTv(ctx, l, h -> claimed(3, h));
         viera = new Viera(ctx, l, h -> claimed(4, h));
-        all = new TvLink[]{samsung, webos, roku, philips, viera};   // a new TV system: one more line here
+        vizio = new VizioTv(ctx, l, h -> claimed(5, h));
+        bravia = new BraviaTv(ctx, l, h -> claimed(6, h));
+        vidaa = new Vidaa(ctx, l, h -> claimed(7, h));
+        // Vizio, Bravia and VIDAA are not finished (never tried on a real TV, pairing has no screen):
+        // not looked for and not offered until UNFINISHED is false. The PC and the Mac have the same switch.
+        all = UNFINISHED ? new TvLink[]{samsung, webos, roku, philips, viera}
+                : new TvLink[]{samsung, webos, roku, philips, viera, vizio, bravia, vidaa};
     }
 
     TvLink[] all() { return all; }
@@ -77,7 +87,8 @@ final class TvLinks {
     private Ssdp search;
 
     /** Looks for the TVs of every system on the Wi‑Fi, in place of a search still running; `changed`
-     *  runs off the main thread after each one found. */
+     *  runs off the main thread after each one found. SSDP for every system; then mDNS for Vizio
+     *  SmartCast (`_viziocast._tcp`) which often skips SSDP. */
     synchronized void discover(Runnable changed) {
         stopSearch();
         final Ssdp mine = search = new Ssdp(Arrays.asList(all), changed);
@@ -92,6 +103,13 @@ final class TvLinks {
                 Diag.log("scan", "ssdp: " + e);
             } finally {
                 if (lock != null) try { lock.release(); } catch (Exception ignored) {}
+            }
+            if (!UNFINISHED) try {
+                BrandMdns.browse(ctx, host -> {
+                    if (probe(host, 3500) && changed != null) changed.run();
+                });
+            } catch (Exception e) {
+                Diag.log("scan", "brand-mdns: " + e);
             }
         }, "ssdp").start();
     }

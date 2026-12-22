@@ -141,7 +141,7 @@ public class SettingsActivity extends Activity {
     /** The look the list of categories was built in: a page under it may change it. */
     private String lookSeen;
 
-    private String lookNow() { return Ui.theme(this) + "|" + Ui.amoled(this) + "|" + Ui.accentId(this) + "|" + L.lang(this) + L.english(); }
+    private String lookNow() { return Ui.theme(this) + "|" + Ui.amoled(this) + "|" + Ui.accentId(this) + "|" + L.lang(this) + "|" + L.code(); }
 
     /** "First steps", "Show the tips again": they show on the main screen, so back to it past the list. */
     private void toMain() {
@@ -943,12 +943,43 @@ public class SettingsActivity extends Activity {
     private void buildLanguage() {
         section(L.t("Язык"));
         LinearLayout c = card();
-        LinearLayout seg = ui.segmentedCompact(new String[]{"RU", "EN"}, L.english() ? 1 : 0, idx -> {
-            boolean en = idx == 1, was = L.english();
-            L.setLang(this, en ? "en" : "ru");
-            if (en != was) restyle();
-        });
-        c.addView(ui.iconRow("globe", L.english() ? "Language" : "Язык", seg));
+        String pref = L.lang(this);
+        String trail = "auto".equals(pref) ? L.t("Как в системе") : LangPacks.nativeName(L.code());
+        c.addView(ui.row(L.t("Язык"), "globe", trail, false, v -> pickLanguage()));
+    }
+
+    /** Scrollable list: As system / auto, then every supported language by native name. */
+    private void pickLanguage() {
+        LinearLayout col = ui.col();
+        final android.app.Dialog[] dlg = new android.app.Dialog[1];
+        String pref = L.lang(this);
+        Runnable pickAuto = () -> {
+            dlg[0].dismiss();
+            if ("auto".equals(pref)) return;
+            L.setLang(this, "auto");
+            restyle();
+        };
+        col.addView(langPickRow(LangPacks.flag("auto") + "  " + L.t("Как в системе"), "auto".equals(pref), pickAuto),
+                ui.margins(Ui.lp(-1, -2), 0, 0, 0, 6));
+        for (String code : LangPacks.CODES) {
+            final String pick = code;
+            col.addView(langPickRow(LangPacks.flag(code) + "  " + LangPacks.nativeName(code), pick.equals(pref), () -> {
+                dlg[0].dismiss();
+                if (pick.equals(pref)) return;
+                L.setLang(this, pick);
+                restyle();
+            }), ui.margins(Ui.lp(-1, -2), 0, 0, 0, 6));
+        }
+        dlg[0] = ui.ask(this, L.t("Язык"), null, scrolled(col), new String[]{L.t("Отмена")}, new Runnable[]{null});
+    }
+
+    private LinearLayout langPickRow(String title, boolean on, Runnable go) {
+        LinearLayout b = ui.col();
+        b.setPadding(ui.dp(14), ui.dp(12), ui.dp(14), ui.dp(12));
+        b.setBackground(ui.rippleRound(on ? ui.accA(0.16f) : ui.fgA(0.04f), 12));
+        b.addView(ui.text(title, 16, ui.fg, on));
+        b.setOnClickListener(v -> go.run());
+        return b;
     }
 
     @Override protected void onResume() {

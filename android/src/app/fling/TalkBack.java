@@ -52,7 +52,8 @@ final class TalkBack {
             InetAddress a = InetAddress.getByName(host);       // the name lookup is not part of the measurement
             long t0 = System.nanoTime();
             sock.connect(new InetSocketAddress(a, port), timeoutMs);
-            return Math.max(1, (System.nanoTime() - t0) / 1_000_000);
+            // 0 ms is a real sub-ms connect on LAN — callers that show it use "<1 ms", not "0".
+            return Math.max(0, (System.nanoTime() - t0) / 1_000_000);
         } catch (Exception e) { return -1; }
     }
 

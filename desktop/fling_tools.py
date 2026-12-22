@@ -1250,7 +1250,7 @@ def _tr(text: str) -> str:
 
 
 def _en() -> bool:
-    return bool(_F) and _F.LANG == "en"
+    return bool(_F) and _F.LANG != "ru"
 
 
 def _num(x: float) -> str:

@@ -190,6 +190,56 @@ struct NetTVTests {
         #expect(NetTVProto.webosMACs(m) == ["aa:bb:cc:dd:ee:01", "aa:bb:cc:dd:ee:02"])
         #expect(NetTVProto.mac("00:00:00:00:00:00") == nil && NetTVProto.mac("a8:23:fe") == nil)
     }
+
+    // MARK: Vizio / Bravia / VIDAA
+
+    @Test func vizioBrands() throws {
+        let info = try #require(NetTVProto.vizioInfo("""
+            {"ITEMS":[{"CNAME":"name","VALUE":"Living"},{"CNAME":"model_name","VALUE":"V655"}],"STATUS":{"RESULT":"SUCCESS"}}
+            """))
+        #expect(info.0 == "Living" && info.1 == "Vizio V655")
+        #expect(NetTVProto.vizioInfo("<html>") == nil)
+        let st = try #require(NetTVProto.vizioPairStartParse("""
+            {"ITEMS":[{"CNAME":"challenge_type","VALUE":1},{"CNAME":"pairing_req_token","VALUE":99}]}
+            """))
+        #expect(String(describing: st.challengeType) == "1")
+        #expect(NetTVProto.vizioPairToken("{\"ITEMS\":[{\"CNAME\":\"auth_token\",\"VALUE\":\"tok123\"}]}") == "tok123")
+        let key = try #require(NetTVProto.json(NetTVProto.vizioKeyBody(codeset: 3, code: 8)) as? [String: Any])
+        let list = try #require(key["KEYLIST"] as? [Any])
+        let row = try #require(list.first as? [String: Any])
+        #expect(row["CODESET"] as? Int == 3 && row["CODE"] as? Int == 8)
+        let up = try #require(NetTVProto.vizioKeys[19])
+        #expect(up == (3, 8))
+        #expect(NetTVKind.vizio.label == "Vizio · SmartCast" && NetTVKind.vizio.ports == [7345, 9000])
+    }
+
+    @Test func braviaBrands() throws {
+        let info = try #require(NetTVProto.braviaSystemInfo("""
+            {"result":[{"name":"Living","model":"XR-65X90J","macAddr":"AA:BB:CC:DD:EE:FF"}],"id":1}
+            """))
+        #expect(info.name == "Living" && info.model == "Sony XR-65X90J" && info.mac == "aa:bb:cc:dd:ee:ff")
+        #expect(NetTVProto.braviaPowerStatus("{\"result\":[{\"status\":\"active\"}],\"id\":1}") == true)
+        #expect(NetTVProto.braviaPowerStatus("{\"result\":[{\"status\":\"standby\"}],\"id\":1}") == false)
+        let ircc = try #require(NetTVProto.braviaIRCCCodes[19])
+        let call = NetTVProto.braviaIRCCBody(ircc)
+        #expect(call.0.contains("X_SendIRCC") && call.1.contains(ircc))
+        #expect(NetTVProto.braviaPSK(["192.0.2.1": "abcd"], ip: "192.0.2.1") == "abcd")
+        #expect(NetTVKind.bravia.remoteHint?.contains("Pre-Shared Key") == true)
+    }
+
+    @Test func vidaaBrands() throws {
+        #expect(NetTVProto.vidaaClientID(mac: "aa:bb:cc:dd:ee:ff").hasPrefix("AABBCCDDEEFF$"))
+        #expect(NetTVProto.vidaaTVTopic(clientID: "X$his$fling_vidaa", service: "remote_service", action: "sendkey")
+                == "/remoteapp/tv/remote_service/X$his$fling_vidaa/actions/sendkey")
+        #expect(NetTVProto.vidaaAuthBody(pin: "1234").contains("authNum"))
+        let k = try #require(NetTVProto.json(NetTVProto.vidaaKeyBody("KEY_UP")) as? [String: Any])
+        #expect(k["keyCode"] as? String == "KEY_UP")
+        let tok = try #require(NetTVProto.vidaaTokenParse("{\"accesstoken\":\"a\",\"refreshtoken\":\"r\"}"))
+        #expect(tok.access == "a" && tok.refresh == "r")
+        #expect(NetTVProto.vidaaCertPaths(cert: nil, key: nil) == nil)
+        #expect(NetTVProto.vidaaKeys[19] == "KEY_UP")
+        #expect(NetTVKind.vidaa.label == "Hisense · VIDAA")
+    }
 }
 
 @Suite struct NetTVRemoteHintTests {
@@ -202,7 +252,9 @@ struct NetTVTests {
         #expect(NetTVKind.kodi.remoteHint?.contains("HTTP") == true)
         #expect(NetTVKind.webos.remoteHint?.contains("Accept") == true)
         #expect(NetTVKind.dlna.remoteHint == nil && NetTVKind.firetv.remoteHint == nil)
-        #expect(Set(NetTVKind.allCases.compactMap(\.remoteHint)).count == 5)
+        #expect(NetTVKind.vizio.remoteHint?.contains("code shown") == true)
+        #expect(NetTVKind.vidaa.remoteHint?.contains("certificate") == true)
+        #expect(Set(NetTVKind.allCases.compactMap(\.remoteHint)).count == 8)
         #expect(NetTVText.remoteOff("LG") == "LG · the TV answers, its remote is off")
     }
 }

@@ -70,3 +70,15 @@ struct NetTVAddTests {
         #expect(AppState.parseTVAddress("192.168.8.121", own: ["192.168.8.248"]).ip == "192.168.8.121")
     }
 }
+
+/// Port: makers whose remote isn't finished on the Mac are not looked for (NetTVHub.unfinished).
+struct UnfinishedBrandsTests {
+    @Test func notLookedForUntilTheyCanBePaired() async {
+        #expect(NetTVHub.unfinished == [.vizio, .bravia, .vidaa])
+        // nothing answers at a documentation address: no maker is made up from silence or a refusal
+        #expect(await NetTVHub.identify(ip: "192.0.2.77", ssdp: []) == nil)
+        // the line under "Add TV by IP…" names only what is looked for
+        let line = NetTVText.nothingAt("192.0.2.7")
+        for name in ["Vizio", "Bravia", "VIDAA"] { #expect(!line.contains(name), "\(name)") }
+    }
+}
