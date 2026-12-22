@@ -108,7 +108,9 @@ public final class WidgetLibrary {
     /// Call only after the person approved the package's permissions; `hosts` are the ones they
     /// ticked. The same module again replaces the files and the approval; its place, config,
     /// height and `flingport.store` stay. `start`: what a module new here begins with (a bundled one).
-    public func install(_ p: WidgetPackage, hosts: [String], start: BundledWidget? = nil) throws {
+    /// `upgrade`: newer files of a module already here, put in without asking (FlingPort's own, at start):
+    /// what was approved stays as it was: no new permission, the same hosts, on or off as before.
+    public func install(_ p: WidgetPackage, hosts: [String], start: BundledWidget? = nil, upgrade: Bool = false) throws {
         let fm = FileManager.default
         let name = p.module.name
         let staging = root.appendingPathComponent(".new-" + UUID().uuidString)
@@ -127,10 +129,13 @@ public final class WidgetLibrary {
         } catch { throw WidgetError(WidgetText.cantSave, error.localizedDescription) }
 
         let old = widgets.first { $0.id == name }
-        let w = InstalledWidget(module: name, version: p.module.version, permissions: Set(p.module.permissions),
-                                needsServer: p.module.needsServer, hosts: InstalledWidget.cleanHosts(hosts),
+        let kept = upgrade ? old : nil
+        let w = InstalledWidget(module: name, version: p.module.version,
+                                permissions: Set(p.module.permissions).intersection(kept?.permissions ?? Set(p.module.permissions)),
+                                needsServer: p.module.needsServer, hosts: InstalledWidget.cleanHosts(kept?.hosts ?? hosts),
                                 config: old?.config ?? start?.config ?? "{}",
-                                height: InstalledWidget.cleanHeight(old?.height ?? start?.height ?? 0), enabled: true)
+                                height: InstalledWidget.cleanHeight(old?.height ?? start?.height ?? 0),
+                                enabled: kept?.enabled ?? true)
         var next = widgets
         if let i = next.firstIndex(where: { $0.id == name }) { next[i] = w } else { next.append(w) }
         try save(next)

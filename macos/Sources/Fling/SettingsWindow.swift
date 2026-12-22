@@ -5,13 +5,13 @@ import AppKit
 import SwiftUI
 import FlingKit
 
-/// Port: Settings (fling_settings.py) — General, Casting, Files & queue. The Windows /
-/// Linux themes are left out on purpose: this build is native AppKit / SwiftUI and follows
-/// the system's light / dark appearance and accent colour, like every Mac app.
+/// Port: Settings (fling_settings.py) — General, Appearance, Casting, Files & queue… The app is
+/// native AppKit / SwiftUI: a theme of Settings → Appearance (LookUI.swift) changes the windows'
+/// background, the accent and the icon, and leaves the controls macOS's own.
 enum SettingsWindow {
     /// `page`: the section it opens on.
     @MainActor static func make(page: SettingsView.Page = .general) -> NSWindow {
-        let host = NSHostingController(rootView: SettingsView(page: page))
+        let host = NSHostingController(rootView: SettingsView(page: page).look())
         let w = NSWindow(contentViewController: host)
         w.title = tr("FlingPort Settings")
         w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
@@ -30,11 +30,12 @@ enum SettingsWindow {
 /// all) no longer fitted in a row, and a sidebar takes more without cutting any name.
 struct SettingsView: View {
     enum Page: String, CaseIterable, Identifiable {
-        case general, casting, queue, layout, keys, widgets, shortcuts, about
+        case general, look, casting, queue, layout, keys, widgets, shortcuts, about
         var id: String { rawValue }
         var title: String {
             switch self {
             case .general: return "General"
+            case .look: return "Appearance"
             case .casting: return "Casting"
             case .queue: return "Files & queue"
             case .layout: return "Panel layout"
@@ -47,6 +48,7 @@ struct SettingsView: View {
         var symbol: String {
             switch self {
             case .general: return "gearshape"
+            case .look: return "paintpalette"
             case .casting: return "play.tv"
             case .queue: return "list.bullet"
             case .layout: return "rectangle.3.group"
@@ -66,6 +68,7 @@ struct SettingsView: View {
     @ViewBuilder static func content(_ page: Page) -> some View {
         switch page {
         case .general: GeneralSettings()
+        case .look: LookSettings()                 // port: LookUI.swift
         case .casting: CastingSettings()
         case .queue: QueueSettings()
         case .layout: PanelLayoutSettings()        // port
@@ -119,7 +122,6 @@ private struct GeneralSettings: View {
                 Note("The tab, “Cast this tab” and the browser extension hint in the panel.")
                 Toggle(tr("Browser extension hint"), isOn: $s.extensionHint).disabled(!s.showTabs)
             }
-            Section { MotionSettings() }
             Section {   // port: TVHelper.swift
                 Toggle(tr("TV helper"), isOn: Binding(get: { helper.consent == .yes },
                                                       set: { helper.setConsent($0) }))

@@ -23,7 +23,7 @@ enum ClimateWindow {
 
     static func show() {
         if window == nil {
-            let w = NSWindow(contentViewController: NSHostingController(rootView: ClimateView(model: ClimateModel())))
+            let w = NSWindow(contentViewController: NSHostingController(rootView: ClimateView(model: ClimateModel()).look()))
             w.title = tr("Climate")
             w.styleMask = [.titled, .closable, .miniaturizable]
             w.isReleasedWhenClosed = false

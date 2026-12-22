@@ -283,20 +283,24 @@ public final class SamsungHub {
     /// turn a sleeping TV on. One question at a time, and no second "off" within 15 s of the
     /// key — two keys would toggle it back.
     /// `only`: the TV this "off" was meant for, when it waited for the link.
-    public func powerOff(only: String? = nil) async {
-        guard let tv = remote.tv, !offAsking else { return }
-        if let only, tv.ip != only { return }
-        if let at = offSentAt[tv.ip], Date().timeIntervalSince(at) < 15 { return }   // it is turning off
+    /// True: the power key went to the TV now (the sleep timer's "the TV was turned off").
+    @discardableResult
+    public func powerOff(only: String? = nil) async -> Bool {
+        guard let tv = remote.tv, !offAsking else { return false }
+        if let only, tv.ip != only { return false }
+        if let at = offSentAt[tv.ip], Date().timeIntervalSince(at) < 15 { return true }   // it is turning off
         offAsking = true
         let info = await probe(tv.ip)
         offAsking = false
-        guard let info, info.isOn, remote.tv?.ip == tv.ip else { return }      // another TV meanwhile
+        guard let info, info.isOn, remote.tv?.ip == tv.ip else { return false }      // another TV meanwhile
         if remote.state == .ready {
-            if remote.key("KEY_POWER") { offSentAt[tv.ip] = Date() }
-        } else {                                    // it is on, the link dropped: off once it is back
-            offWhenReady = (tv.ip, Date().addingTimeInterval(20))
-            reconnect()
+            guard remote.key("KEY_POWER") else { return false }
+            offSentAt[tv.ip] = Date()
+            return true
         }
+        offWhenReady = (tv.ip, Date().addingTimeInterval(20))     // it is on, the link dropped: off once it is back
+        reconnect()
+        return false
     }
 
     // MARK: - casting

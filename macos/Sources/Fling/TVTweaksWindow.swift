@@ -22,7 +22,7 @@ enum TVTweaksWindow {
                          styleMask: [.titled, .closable, .resizable, .miniaturizable], backing: .buffered, defer: false)
         w.title = tr("FlingPort — optimise TV")
         w.isReleasedWhenClosed = false
-        w.contentViewController = NSHostingController(rootView: TVTweaksView(model: model))
+        w.contentViewController = NSHostingController(rootView: TVTweaksView(model: model).look())
         w.setContentSize(NSSize(width: 620, height: 720))
         w.center()
         window = w

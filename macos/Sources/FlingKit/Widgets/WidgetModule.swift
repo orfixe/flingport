@@ -33,6 +33,8 @@ public enum WidgetPermission: String, CaseIterable, Codable, Sendable {
     /// Port (macOS): the Wi-Fi networks this Mac saved and, with an administrator's password each
     /// time, their passwords. Only FlingPort's own bundled widget may use it (WidgetBridge.ownWiFiModule).
     case wifi
+    /// FlingPort's sleep timer: see it, set it, cancel it (WidgetSleep.swift).
+    case sleep
 
     public var title: String {
         switch self {
@@ -42,6 +44,7 @@ public enum WidgetPermission: String, CaseIterable, Codable, Sendable {
         case .launch: return "Open links and apps on the TV"
         case .climate: return "See the room temperature"
         case .climateSet: return "Change the thermostat"
+        case .sleep: return "Turn the TV off on a timer"
         case .wifi: return "See the Wi-Fi networks saved on this Mac and, after you enter your password, their passwords"
         }
     }

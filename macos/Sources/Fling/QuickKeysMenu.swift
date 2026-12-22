@@ -27,7 +27,7 @@ enum QuickKeysMenu {
                 }
             }
         }
-        let host = NSHostingView(rootView: row)
+        let host = NSHostingView(rootView: row.look())
         host.frame = NSRect(origin: .zero, size: host.fittingSize)
         item.view = host
         return item

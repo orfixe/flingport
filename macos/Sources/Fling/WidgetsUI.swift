@@ -83,7 +83,9 @@ enum WidgetGlue {
             guard w.module == wifiModule, let mine = resources?.appendingPathComponent("modules/" + wifiModule) else { return false }
             return sameFiles(center.installedFiles(w.module), mine)
         }
+        center.register(SleepWidgetProvider(RemoteExtrasController.of(state)), for: "sleep")
         refreshOwnWiFi(center)
+        upgradeOwn(center)
         center.$widgets.dropFirst().receive(on: RunLoop.main)        // dropFirst: only a change made while running
             .sink { ws in PanelWidgetStore.shared.keepOnly(Set(ws.map(\.id))) }.store(in: &sinks)
         observe(NotificationCenter.default, Climate.didChange) { climate.changed() }
@@ -102,6 +104,7 @@ enum WidgetGlue {
         NSApp.publisher(for: \.effectiveAppearance).receive(on: RunLoop.main)
             .sink { _ in WidgetCenter.shared.stateChanged() }.store(in: &sinks)
         observe(NotificationCenter.default, NSColor.systemColorsDidChangeNotification) { WidgetCenter.shared.stateChanged() }
+        observe(NotificationCenter.default, Look.changed) { WidgetCenter.shared.stateChanged() }      // Settings → Appearance
         observe(NSWorkspace.shared.notificationCenter, NSWorkspace.accessibilityDisplayOptionsDidChangeNotification) {
             WidgetCenter.shared.stateChanged()
         }
@@ -118,6 +121,17 @@ enum WidgetGlue {
               !sameFiles(center.installedFiles(wifiModule), mine),
               let p = try? WidgetPackage.read(folder: mine), p.module.name == wifiModule else { return }
         if center.install(p, hosts: old.hosts), !old.enabled { center.setEnabled(wifiModule, false) }
+    }
+
+    /// As on the PC: a mini app of FlingPort's own added before is brought to the version this FlingPort
+    /// comes with, at start (WidgetCenter.upgrade). Never one the person changed the name of or took elsewhere.
+    private static func upgradeOwn(_ center: WidgetCenter) {
+        for w in center.widgets where BundledWidget.isOwn(w.module) {
+            guard let mine = resources?.appendingPathComponent("modules/" + w.module),
+                  FileManager.default.fileExists(atPath: mine.path),
+                  let p = try? WidgetPackage.read(folder: mine), p.module.name == w.module else { continue }
+            center.upgrade(p)
+        }
     }
 
     private static func observe(_ center: NotificationCenter, _ name: Notification.Name, _ body: @escaping @MainActor () -> Void) {
@@ -140,7 +154,7 @@ enum WidgetGlue {
         l.lang = Lang.current
         l.dark = NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
         l.motion = Motion.shared.on
-        if let c = NSColor.controlAccentColor.usingColorSpace(.sRGB) {
+        if let c = Look.shared.nsAccent.usingColorSpace(.sRGB) {
             let parts = [c.redComponent, c.greenComponent, c.blueComponent].map { Int((min(1, max(0, $0)) * 255).rounded()) }
             l.accent = String(format: "#%02x%02x%02x", parts[0], parts[1], parts[2])
         }
@@ -421,7 +435,7 @@ struct WidgetSettings: View {
                 HStack(spacing: 4) {
                     Image(systemName: "book").foregroundStyle(Color.accentColor)
                     Button(tr("How to make your own widget")) { NSWorkspace.shared.open(Self.guideURL) }
-                        .buttonStyle(.link)
+                        .buttonStyle(LookLinkStyle())
                     Spacer()
                 }
                 note("Mini apps can't see your files, your home network or your TVs' logins, and connect only to the addresses you allow.")

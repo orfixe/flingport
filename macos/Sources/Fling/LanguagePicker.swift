@@ -5,21 +5,16 @@ import AppKit
 import SwiftUI
 import FlingKit
 
-/// Port: the language picker. The language is chosen in two places only, and both use this:
+/// Port: the language picker. The language is chosen in two places only, the first run's welcome
+/// and Settings, and both use this, with the same lines in the same order: "As the system", the
+/// Mac's own language, English, Russian, then the rest by their own names (`LangList.choices`).
 ///
-/// Settings (`offersSystem`): "As the system" first, shown as a globe with the name of the
-/// language the Mac gives now ("🌐 Русский"), then every language; the stored choice is marked,
-/// the globe's line when nothing is stored.
-///
-/// The first run's welcome: the languages only. FlingPort already shows itself in the language it
-/// found on the Mac (English when the Mac's is not one of ours) and that language is the marked
-/// one. Left as it is, nothing is stored and the app goes on following the system; another
-/// language picked there is stored as the choice.
+/// The stored choice is the marked line, "As the system" when nothing is stored. On the first
+/// run FlingPort already shows itself in the language it found on the Mac; left as it is, nothing
+/// is stored and the app goes on following the system.
 struct LanguagePicker: View {
     /// The picker's label (Settings); empty where a caption stands beside it.
     var label = ""
-    /// Settings: "As the system" is offered, first.
-    var offersSystem = true
     /// False on the first run's welcome: the words change in place, without a restart.
     var relaunch = true
     /// Called after a choice with `relaunch` off.
@@ -28,17 +23,16 @@ struct LanguagePicker: View {
     private static let system = "system"   // the tag of "As the system": the choice itself is nil
     @State private var choice: String
 
-    init(label: String = "", offersSystem: Bool = true, relaunch: Bool = true, changed: @escaping () -> Void = {}) {
+    init(label: String = "", relaunch: Bool = true, changed: @escaping () -> Void = {}) {
         self.label = label
-        self.offersSystem = offersSystem
         self.relaunch = relaunch
         self.changed = changed
-        _choice = State(initialValue: offersSystem ? (Lang.saved ?? Self.system) : Lang.current)
+        _choice = State(initialValue: Lang.saved ?? Self.system)
     }
 
     var body: some View {
         Picker(label, selection: Binding(get: { choice }, set: { pick($0) })) {
-            ForEach(offersSystem ? LangList.choices : LangList.firstRunChoices, id: \.self) { code in
+            ForEach(LangList.choices(system: Lang.systemCode()), id: \.self) { code in
                 Text(AttributedString(Lang.menuTitle(code))).tag(code ?? Self.system)
             }
         }

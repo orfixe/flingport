@@ -133,7 +133,7 @@ struct RemoteAccessView: View {
                 Button(tr(model.showAll ? "TVs only" : "Show all devices (\(s.peers.count))")) {
                     model.showAll.toggle()
                 }
-                .buttonStyle(.link).font(.system(size: 11.5))
+                .buttonStyle(LookLinkStyle()).font(.system(size: 11.5))
             }
             ForEach(s.subnetRouters) { r in
                 note("Home network through \(r.host): \(r.routes.joined(separator: ", ")). Add a TV there by its home address below.")
@@ -200,7 +200,7 @@ struct RemoteAccessView: View {
                         }
                         Spacer()
                         Button(tr("Remove")) { app.removeTailnetTV(ip: tv.ip) }
-                            .buttonStyle(.link).font(.system(size: 11))
+                            .buttonStyle(LookLinkStyle()).font(.system(size: 11))
                     }
                 }
             }
@@ -242,8 +242,8 @@ struct RemoteAccessView: View {
 
     private func links(download: Bool) -> some View {
         HStack(spacing: 14) {
-            if download { Link(tr("Download Tailscale"), destination: Tailnet.downloadURL) }
-            Link(tr("How it works"), destination: Tailnet.docsURL(russian: Lang.isRussian))
+            if download { Link(tr("Download Tailscale"), destination: Tailnet.downloadURL).lookLink() }
+            Link(tr("How it works"), destination: Tailnet.docsURL(russian: Lang.isRussian)).lookLink()
         }
         .font(.system(size: 11.5))
     }
@@ -338,7 +338,7 @@ enum RemoteAccessWindow {
                                   backing: .buffered, defer: false)
             w.title = tr("Remote access (Tailscale)")
             w.isReleasedWhenClosed = false
-            w.contentView = NSHostingView(rootView: RemoteAccessView(app: state))
+            w.contentView = NSHostingView(rootView: RemoteAccessView(app: state).look())
             w.center()
             window = w
         }

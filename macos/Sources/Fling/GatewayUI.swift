@@ -144,7 +144,7 @@ struct GatewayBlock: View {
                     NSPasteboard.general.setString(gw.host, forType: .string)
                     copied = true
                 }
-                .buttonStyle(.link).font(.system(size: 11.5))
+                .buttonStyle(LookLinkStyle()).font(.system(size: 11.5))
             }
             ForEach(gw.now.lines.filter { !$0.error.isEmpty }, id: \.port) { l in
                 Text(verbatim: "\(l.label) \(l.port): " + tr(l.error))

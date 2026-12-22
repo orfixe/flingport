@@ -17,9 +17,17 @@ enum ShotHarness {
     static func run(into folder: String) {
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
-        let dark = ProcessInfo.processInfo.environment["FLING_SHOT_THEME"] != "light"
+        var dark = ProcessInfo.processInfo.environment["FLING_SHOT_THEME"] != "light"
         app.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        let suffix = Lang.current + (dark ? "" : "-light")
+        var suffix = Lang.current + (dark ? "" : "-light")
+        // FLING_SHOT_SET=<id>: a set of Settings → Appearance (nothing is stored); a set that follows the
+        // system is drawn in FLING_SHOT_THEME
+        if let id = ProcessInfo.processInfo.environment["FLING_SHOT_SET"], let set = LookSet(rawValue: id) {
+            let system = app.appearance
+            Look.shared.preview(set.choice)
+            if let d = set.choice.theme.dark { dark = d } else { app.appearance = system }
+            suffix = Lang.current + "-" + id + (set.choice.theme.dark == nil && !dark ? "-light" : "")
+        }
         let ru = Lang.isRussian
         typeFieldOpen = ProcessInfo.processInfo.environment["FLING_SHOT_TYPE"] != nil
 
@@ -141,7 +149,7 @@ enum ShotHarness {
         let shots: [(String, NSImage)] = KeyStyle.allCases.compactMap { style in
             PanelLayoutStore.shared.look = KeyLook(style: style, shape: .round)
             let remote = RemoteView(state: state).frame(width: 300).fixedSize(horizontal: false, vertical: true)
-                .background(Color(nsColor: .windowBackgroundColor))
+                .look().background(Look.shared.window)
             guard let rep = draw(remote) else { return nil }
             let img = NSImage(size: NSSize(width: rep.size.width, height: rep.size.height))
             img.addRepresentation(rep)
@@ -168,7 +176,7 @@ enum ShotHarness {
     /// Draws the view and writes <name>.png.
     @MainActor
     private static func save(_ view: some View, _ name: String, _ folder: String) {
-        guard let rep = draw(view.background(Color(nsColor: .windowBackgroundColor))) else { return }
+        guard let rep = draw(view.look().background(Look.shared.window)) else { return }
         let url = URL(fileURLWithPath: folder).appendingPathComponent("\(name).png")
         try? rep.representation(using: .png, properties: [:])?.write(to: url)
         print("\(url.path) \(rep.pixelsWide)x\(rep.pixelsHigh)")

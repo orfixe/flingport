@@ -21,22 +21,35 @@ import Testing
         #expect(Set(LangList.natives.keys) == Set(LangList.all))
     }
 
-    @Test func inSettingsAsTheSystemIsFirstAndTheLanguagesFollowInOrder() {
-        #expect(LangList.choices.first == .some(nil))
-        #expect(LangList.choices.dropFirst().map { $0 } == LangList.all.map { Optional($0) })
+    /// Every picker: "As the system", the Mac's language, English, Russian, the rest by their names.
+    @Test func thePickersPutTheSystemEnglishAndRussianFirst() {
+        let de = LangList.choices(system: "de")
+        #expect(Array(de.prefix(4)) == [nil, "de", "en", "ru"])
+        #expect(de.dropFirst(4).map { $0 } == LangList.all.filter { !["de", "en", "ru"].contains($0) }.map { Optional($0) })
+        #expect(Array(LangList.choices(system: "ka").prefix(5)) == [nil, "ka", "en", "ru", "az"])
     }
 
-    @Test func theFirstRunOffersTheLanguagesAloneInTheSameOrder() {
-        #expect(!LangList.firstRunChoices.contains { $0 == nil })
-        #expect(LangList.firstRunChoices.map { $0 } == Array(LangList.choices.dropFirst()))
+    /// A Mac in English or Russian: that language is not there twice.
+    @Test(arguments: ["en", "ru", "de", "ka", "kk", "zh", "xx"])
+    func noLanguageIsThereTwice(system: String) {
+        let list = LangList.choices(system: system)
+        #expect(list.count == LangList.all.count + 1)
+        #expect(Set(list.compactMap { $0 }) == Set(LangList.all))
+        #expect(list.filter { $0 == nil }.count == 1)
     }
 
-    /// The first run marks the language the app found: one of the list, whatever the Mac's is.
+    @Test func onAnEnglishOrRussianMacTheOtherOfTheTwoFollows() {
+        #expect(Array(LangList.choices(system: "en").prefix(4)) == [nil, "en", "ru", "az"])
+        #expect(Array(LangList.choices(system: "ru").prefix(4)) == [nil, "ru", "en", "az"])
+    }
+
+    /// The first run marks "As the system"; the language found is always one of the lines.
     @Test(arguments: [(["ru-CA"], "ru"), (["fi-FI"], "en"), (["fi-FI", "ka-GE"], "ka"), ([], "en"), (["zh-Hant-HK"], "zh")])
-    func theFirstRunsMarkedLanguageIsAlwaysOneOfItsLines(preferred: [String], expected: String) {
+    func theLanguageFoundIsAlwaysOneOfTheLines(preferred: [String], expected: String) {
         let found = LangList.resolve(stored: nil, preferred: preferred)
         #expect(found == expected)
-        #expect(LangList.firstRunChoices.contains(found))
+        #expect(LangList.choices(system: found).contains(found))
+        #expect(LangList.choices(system: found)[1] == found)
     }
 
     /// Nothing picked on the first run: nothing is stored, and the app still follows the Mac.

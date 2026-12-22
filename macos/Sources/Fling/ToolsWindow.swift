@@ -44,7 +44,7 @@ final class ToolsWindowController: NSObject, NSWindowDelegate {
             w.isReleasedWhenClosed = false
             w.contentMinSize = NSSize(width: 480, height: 420)
             w.contentViewController = NSHostingController(rootView:
-                ToolsRootView(selection: selection, tools: tools, catalog: catalog))
+                ToolsRootView(selection: selection, tools: tools, catalog: catalog).look())
             w.delegate = self
             w.center()
             window = w

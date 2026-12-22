@@ -187,6 +187,7 @@ private let russianExactTables: [[String: String]] = [
     GuardL10n.ru,
     ShortcutsRU.exact,     // port: ShortcutsL10n.swift
     AboutRU.exact,         // port: AboutSettings.swift
+    LookRU.exact,          // port: LookUI.swift
 ]
 
 
@@ -240,9 +241,12 @@ extension Lang {
     /// of the language the Mac gives. Only the look: what is saved is the code.
     static func menuTitle(_ code: String?, size: CGFloat = NSFont.systemFontSize) -> NSAttributedString {
         let font = NSFont.menuFont(ofSize: size)
-        // "As the system", Settings' first line: the globe and the name of the language that gives
-        // now, as on the PC. The words "As the system" are not shown: the name says more.
-        let shown = code ?? systemCode()
+        // "As the system", every picker's first line: the globe and the words. The Mac's own
+        // language stands right under it, so its name is not repeated here.
+        guard let code else {
+            return NSAttributedString(string: "\(flag(nil))  \(tr("As the system"))", attributes: [.font: font])
+        }
+        let shown = code
         let title = NSMutableAttributedString(string: "\(flag(code))  \(native(shown))", attributes: [.font: font])
         if isPartial(shown) {
             title.append(NSAttributedString(string: "  \(tr("partial"))",

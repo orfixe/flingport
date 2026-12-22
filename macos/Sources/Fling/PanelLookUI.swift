@@ -99,11 +99,12 @@ struct KeyBody<S: InsettableShape>: View {
 }
 
 /// The colour roles of `KeyLook` in the current theme (desktop key_colors, soft_fill, glass_fill).
+@MainActor
 struct KeyColors {
     let dark: Bool
 
     /// The window behind the panel, as a solid colour (High contrast's keys).
-    var window: Color { Color(nsColor: .windowBackgroundColor) }
+    var window: Color { Look.shared.window }
     /// The text colour, solid.
     var text: Color { dark ? .white : .black }
 

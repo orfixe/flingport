@@ -356,6 +356,7 @@ struct MiniPanelView: View {
             Divider()
             Button(tr("Connection…")) { ConnectWindowController.shared.show(state: state) }
             Button(tr("Tools…")) { ToolsWindowController.shared.show(state: state) }
+            SamsungMirror.menuItem(state)
             Button(tr("Settings…")) { PortServices.shared.openSettings() }
             Divider()
             Button(tr("Quit FlingPort")) { NSApp.terminate(nil) }

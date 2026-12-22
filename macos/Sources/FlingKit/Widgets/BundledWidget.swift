@@ -66,6 +66,24 @@ public extension BundledWidget {
         return module.hasPrefix(old) ? "MMM-FlingPort" + module.dropFirst(old.count) : module
     }
 
+    /// FlingPort's own mini apps (MMM-FlingPort…): the ones a new FlingPort brings newer versions of.
+    static func isOwn(_ module: String) -> Bool { module.hasPrefix("MMM-FlingPort") }
+
+    /// "1.1.0" after "1.0.9", "1.10" after "1.9", "1.1" the same as "1.1.0"; a version that isn't numbers is never newer.
+    static func isNewer(_ version: String, than old: String) -> Bool {
+        func parts(_ v: String) -> [Int]? {
+            let p = v.split(separator: ".", omittingEmptySubsequences: false).map { Int($0) }
+            return p.isEmpty || p.contains(where: { $0 == nil || $0! < 0 }) ? nil : p.map { $0! }
+        }
+        guard let new = parts(version) else { return false }
+        let was = parts(old) ?? []
+        for i in 0..<max(new.count, was.count) {
+            let a = i < new.count ? new[i] : 0, b = i < was.count ? was[i] : 0
+            if a != b { return a > b }
+        }
+        return false
+    }
+
     /// The catalog's entry for an installed module, under the name it has now or the one it had.
     static func find(_ module: String, in catalog: [String: BundledWidget]) -> BundledWidget? {
         catalog[module] ?? catalog[catalogName(module)]

@@ -37,6 +37,7 @@ struct PanelHeader: View {
                 Divider()
                 Button(tr("Connection…")) { ConnectWindowController.shared.show(state: state) }
                 Button(tr("Tools…")) { ToolsWindowController.shared.show(state: state) }
+                SamsungMirror.menuItem(state)           // port: macOS's own tool, off the panel
                 Button(tr("Take the tour again")) { FirstRunCenter.shared.replay() }
                 Divider()
                 Button(tr("Quit FlingPort")) { NSApp.terminate(nil) }
@@ -71,7 +72,7 @@ final class ConnectWindowController: NSObject, NSWindowDelegate {
 
     func show(state: AppState) {
         if window == nil {
-            let host = NSHostingController(rootView: ConnectView(state: state))
+            let host = NSHostingController(rootView: ConnectView(state: state).look())
             host.sizingOptions = [.preferredContentSize]
             let w = NSWindow(contentViewController: host)
             w.title = tr("Connect TV")
@@ -126,7 +127,7 @@ struct SideWindowPill: View {
                 if badge {
                     Circle().fill(Color.accentColor)
                         .frame(width: 7, height: 7)
-                        .overlay(Circle().strokeBorder(Color(nsColor: .windowBackgroundColor), lineWidth: 1.5))
+                        .overlay(Circle().strokeBorder(Look.shared.window, lineWidth: 1.5))
                         .offset(x: 2, y: -2)
                 }
             }

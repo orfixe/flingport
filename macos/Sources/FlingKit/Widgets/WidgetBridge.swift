@@ -60,6 +60,7 @@ public final class WidgetBridge {
         "launch": .permission(.launch), "climate.get": .permission(.climate),
         "climate.setup": .permission(.climate), "climate.set": .permission(.climateSet),
         "wifi.networks": .permission(.wifi), "wifi.card": .permission(.wifi), "wifi.forget": .permission(.wifi),
+        "sleep.get": .permission(.sleep), "sleep.set": .permission(.sleep),
     ]
 
     /// Port: is this installed widget FlingPort's own Wi-Fi module, file for file as bundled? Set by

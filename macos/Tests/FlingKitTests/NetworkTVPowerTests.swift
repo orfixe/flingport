@@ -162,9 +162,10 @@ struct NetworkTVPowerTests {
             hub.remote.connect(tv)
             let ready = await until { hub.ready }
             #expect(ready)
-            async let first: Void = hub.powerOff()        // the timer and a scene step together:
-            async let second: Void = hub.powerOff()       // a second key would turn it back on
-            _ = await (first, second)
+            async let first = hub.powerOff()              // the timer and a scene step together:
+            async let second = hub.powerOff()             // a second key would turn it back on
+            let (one, other) = await (first, second)
+            #expect(one != other)                         // the one whose key went says so (the sleep timer's "fired")
             hub.key(19)
             let got = await until { keys(sim).contains("KEY_UP") }
             #expect(got)
