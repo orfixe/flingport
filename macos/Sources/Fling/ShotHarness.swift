@@ -10,6 +10,8 @@ import FlingKit
 enum ShotHarness {
     /// The remote starts with its type field open (FLING_SHOT_TYPE, checking its look). False in the app.
     @MainActor static var typeFieldOpen = false
+    /// Settings → About asks GitHub as soon as it shows, as if its button were pressed (ShotLive). False in the app.
+    @MainActor static var checksUpdatesAtOnce = false
 
     @MainActor
     static func run(into folder: String) {
@@ -17,7 +19,7 @@ enum ShotHarness {
         app.setActivationPolicy(.prohibited)
         let dark = ProcessInfo.processInfo.environment["FLING_SHOT_THEME"] != "light"
         app.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
-        let suffix = (Lang.isRussian ? "ru" : "en") + (dark ? "" : "-light")
+        let suffix = Lang.current + (dark ? "" : "-light")
         let ru = Lang.isRussian
         typeFieldOpen = ProcessInfo.processInfo.environment["FLING_SHOT_TYPE"] != nil
 
@@ -64,6 +66,10 @@ enum ShotHarness {
             save(PanelView(state: state, probesPermissions: false).fixedSize(), only, folder)
             exit(0)
         }
+        // FLING_SHOT_LIVE=1 (or a list of its parts): the real windows, on screen (ShotLive.swift)
+        if ProcessInfo.processInfo.environment["FLING_SHOT_LIVE"] != nil {
+            ShotLive.run(into: folder, suffix: suffix, state: state)
+        }
         // FLING_SHOT_WINDOWS=1: the windows besides the panel, each as its own picture, for looking them
         // over in both themes and every language. Not "TV keys" and not "Remote access": those show
         // what this Mac really keeps (its TVs' names, its Tailscale account), and these are demo pictures.
@@ -71,6 +77,14 @@ enum ShotHarness {
             for page in SettingsView.Page.allCases where page != .keys {
                 save(SettingsView.content(page).formStyle(.grouped).frame(width: 560, height: 640),
                      "settings-\(page.rawValue)-\(suffix)", folder)
+            }
+            // About, in each state of "Check for updates" (no network is asked)
+            let page = URL(string: UpdateCheck.web + "/releases/tag/v9.9.9")!
+            let checks: [(String, AboutSettings.Status)] = [
+                ("checking", .checking), ("latest", .done(.latest)), ("newer", .done(.newer(version: "9.9.9", page: page))),
+                ("offline", .done(.offline)), ("failed", .done(.failed))]
+            for (name, status) in checks {
+                save(AboutSettings(status: status).frame(width: 560, height: 520), "about-\(name)-\(suffix)", folder)
             }
             save(TVPicker(state: state).frame(width: 300).fixedSize(horizontal: false, vertical: true), "devices-\(suffix)", folder)
             save(TVHowTo().frame(width: 300).fixedSize(horizontal: false, vertical: true), "devices-howto-\(suffix)", folder)
@@ -81,6 +95,24 @@ enum ShotHarness {
                     : .tour(Int(step.dropFirst(4)) ?? 0)
                 save(PanelView(state: state, probesPermissions: false).fixedSize(), "first-\(step)-\(suffix)", folder)
             }
+            // the panel when something went wrong: each error line with its fix, then no TV at all
+            FirstRunCenter.shared.step = nil
+            let errors = [
+                ("unpaired", "The remote isn't paired with the TV. Click “Pair” and type the code from the TV screen."),
+                ("forgotten", "The TV has forgotten this Mac — it happens after a TV reset or update. Click “Pair” and type the code from the TV screen."),
+                ("no-answer", "The TV didn't answer in time. Try again."),
+                ("remote-off", "The remote isn't answering: the TV is off or on another network. Try again when the TV is on."),
+                ("clipboard", "There's no link on the clipboard."),
+                ("no-device", "No device selected"),
+            ]
+            for (name, text) in errors {
+                state.lastError = text
+                save(PanelView(state: state, probesPermissions: false).fixedSize(), "error-\(name)-\(suffix)", folder)
+            }
+            state.lastError = nil
+            state.devices = []
+            state.selectedDevice = nil
+            save(PanelView(state: state, probesPermissions: false).fixedSize(), "panel-no-tv-\(suffix)", folder)
             exit(0)
         }
         // FLING_SHOT_KEYS=1: only the film behind "?" (KeyboardHelp), 20 pictures a second

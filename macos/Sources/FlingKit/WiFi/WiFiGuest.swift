@@ -301,7 +301,7 @@ public final class WiFiGuestProvider: WidgetProvider {
                 "password": password ?? NSNull(), "qr": WiFiQR.png(text) ?? NSNull(), "kept": kept]
     }
 
-    public static let process: Run = { path, args in
+    public nonisolated static let process: Run = { path, args in
         await withCheckedContinuation { done in
             let p = Process()
             p.executableURL = URL(fileURLWithPath: path)

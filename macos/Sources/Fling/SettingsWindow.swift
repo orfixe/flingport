@@ -9,8 +9,9 @@ import FlingKit
 /// Linux themes are left out on purpose: this build is native AppKit / SwiftUI and follows
 /// the system's light / dark appearance and accent colour, like every Mac app.
 enum SettingsWindow {
-    @MainActor static func make() -> NSWindow {
-        let host = NSHostingController(rootView: SettingsView())
+    /// `page`: the section it opens on.
+    @MainActor static func make(page: SettingsView.Page = .general) -> NSWindow {
+        let host = NSHostingController(rootView: SettingsView(page: page))
         let w = NSWindow(contentViewController: host)
         w.title = tr("FlingPort Settings")
         w.styleMask = [.titled, .closable, .miniaturizable, .resizable]
@@ -29,7 +30,7 @@ enum SettingsWindow {
 /// all) no longer fitted in a row, and a sidebar takes more without cutting any name.
 struct SettingsView: View {
     enum Page: String, CaseIterable, Identifiable {
-        case general, casting, queue, layout, keys, widgets, shortcuts
+        case general, casting, queue, layout, keys, widgets, shortcuts, about
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -40,6 +41,7 @@ struct SettingsView: View {
             case .keys: return "TV keys"
             case .widgets: return "Mini apps"
             case .shortcuts: return "Shortcuts"
+            case .about: return "About"
             }
         }
         var symbol: String {
@@ -51,11 +53,14 @@ struct SettingsView: View {
             case .keys: return "key"
             case .widgets: return "square.grid.2x2"
             case .shortcuts: return "command"
+            case .about: return "info.circle"
             }
         }
     }
 
-    @State private var page: Page? = .general
+    @State private var page: Page?
+
+    init(page: Page = .general) { _page = State(initialValue: page) }
 
     /// One section's page (also drawn by itself for the pictures: ShotHarness).
     @ViewBuilder static func content(_ page: Page) -> some View {
@@ -67,6 +72,7 @@ struct SettingsView: View {
         case .keys: KeysSettings()                 // port: KeysSettings.swift
         case .widgets: WidgetSettings()            // port
         case .shortcuts: ShortcutsSettings()       // port: ShortcutsSettings.swift
+        case .about: AboutSettings()               // port: AboutSettings.swift
         }
     }
 
@@ -99,21 +105,11 @@ private struct GeneralSettings: View {
     @ObservedObject private var s = PortSettings.shared
     @State private var login = LoginItem.isEnabled
     @ObservedObject private var helper = HelperGlue.shared
-    @State private var lang: String = {
-        if let s = UserDefaults.standard.string(forKey: "lang"), Lang.known(s) { return s }
-        return "system"
-    }()
 
     var body: some View {
         Form {
             Section {
-                Picker(tr("Language"), selection: $lang) {
-                    Text("\(Lang.flag(nil))  \(tr("As the system"))").tag("system")
-                    ForEach(Lang.codes, id: \.self) { code in
-                        Text("\(Lang.flag(code))  \(Lang.native(code))").tag(code)
-                    }
-                }
-                .onChange(of: lang) { _, v in Lang.set(v == "system" ? nil : v) }
+                LanguagePicker(label: tr("Language"))
                 Note("Restarts FlingPort")
             }
             Section {

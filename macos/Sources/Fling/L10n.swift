@@ -2,6 +2,7 @@
 // Copyright (c) 2026 orfixe and the Fling port contributors
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import AppKit
+import FlingKit
 
 /// Port: UI language, matching desktop `fling_langs.py`.
 ///
@@ -11,29 +12,18 @@ import AppKit
 /// Russian. Other codes fall back to English (optional thin `ExtraL10n` packs).
 /// Strings with nothing in the table pass through unchanged.
 ///
-/// Language: follows macOS by default (`Locale.preferredLanguages` first match);
-/// the "Language" row, Settings, and the right-click menu store a choice in
-/// UserDefaults `"lang"` and relaunch (absent key = follow the system).
+/// Language: follows macOS by default (the first of the Mac's preferred languages that is in the list);
+/// Settings and the first run's welcome store a choice in UserDefaults `"lang"`
+/// (absent key = follow the system); Settings relaunches, the welcome changes in place.
 enum Lang {
     private static let key = "lang"   // known code; absent = follow the system
 
-    /// Codes matching desktop `fling_langs.LANGS` (order for pickers).
-    static let all: [String] = ["id", "cs", "de", "en", "es", "fr", "it", "hu", "nl", "pl", "pt", "ro", "sv", "vi", "tr", "el", "ru", "uk", "ar", "hi", "th", "zh", "ja", "ko"]
+    /// The codes, in the pickers' order: FlingKit's LangList (the same as desktop `fling_langs.LANGS`).
+    static let all: [String] = LangList.all
 
-    /// The languages the Mac app has words in: English, Russian and those with a pack in
-    /// ExtraL10n. A language chosen in a picker that then shows the whole app in English
-    /// (Arabic, Japanese… had no pack) looked broken, so only these are offered and followed.
-    static let codes: [String] = all.filter { $0 == "en" || $0 == "ru" || ExtraL10n.has($0) }
-
-    /// Native names shown in pickers (never translated), same as `fling_langs.NATIVE`.
-    private static let natives: [String: String] = [
-        "en": "English", "ru": "Русский", "uk": "Українська", "pl": "Polski",
-        "de": "Deutsch", "fr": "Français", "es": "Español", "pt": "Português",
-        "it": "Italiano", "nl": "Nederlands", "cs": "Čeština", "tr": "Türkçe",
-        "sv": "Svenska", "ro": "Română", "hu": "Magyar", "el": "Ελληνικά",
-        "ar": "العربية", "hi": "हिन्दी", "zh": "中文", "ja": "日本語",
-        "ko": "한국어", "vi": "Tiếng Việt", "id": "Bahasa Indonesia", "th": "ไทย",
-    ]
+    /// The languages offered and followed: all of them. One with few words of its own is marked
+    /// "partial" in the pickers (`isPartial`), and the rest of the app shows in English.
+    static let codes: [String] = all
 
     /// Resolved language for this process (updated by `set`).
     private(set) static var current: String = resolve()
@@ -67,46 +57,50 @@ enum Lang {
         case "vi": return "🇻🇳"
         case "id": return "🇮🇩"
         case "th": return "🇹🇭"
+        case "kk": return "🇰🇿"
+        case "be": return "🇧🇾"
+        case "uz": return "🇺🇿"
+        case "az": return "🇦🇿"
+        case "ka": return "🇬🇪"
+        case "hy": return "🇦🇲"
+        case "ky": return "🇰🇬"
         default: return "🌐"
         }
     }
     static var isRussian: Bool { current == "ru" }
 
-    /// What the user chose: a known code, or nil = follow the system.
-    static var saved: String? {
-        UserDefaults.standard.string(forKey: key).flatMap { codes.contains($0) ? $0 : nil }
-    }
+    /// What the user chose: a known code, or nil = follow the system (also for a stored code
+    /// that is not in the list any more).
+    static var saved: String? { LangList.saved(UserDefaults.standard.string(forKey: key), in: codes) }
 
-    static func known(_ code: String?) -> Bool {
-        guard let code else { return false }
-        return codes.contains(code)
-    }
+    static func known(_ code: String?) -> Bool { LangList.saved(code, in: codes) != nil }
 
-    static func native(_ code: String) -> String { natives[code] ?? code }
+    static func native(_ code: String) -> String { LangList.native(code) }
 
     /// Map a BCP-47 / locale tag (e.g. `de-DE`, `pt_BR`, `zh-Hans`) to a codes entry.
-    static func fromTag(_ tag: String?) -> String? {
-        guard var s = tag?.trimmingCharacters(in: .whitespacesAndNewlines), !s.isEmpty else { return nil }
-        s = s.replacingOccurrences(of: "-", with: "_").lowercased()
-        let primary = s.split(separator: "_", maxSplits: 1, omittingEmptySubsequences: true)
-            .first.map(String.init) ?? s
-        // only the whole code: by its first two letters Konkani (kok) would be Korean
-        return codes.contains(primary) ? primary : nil
+    static func fromTag(_ tag: String?) -> String? { LangList.fromTag(tag, in: codes) }
+
+    /// The Mac's own preferred languages (System Settings → Language & Region), in its order.
+    /// Not `Locale.preferredLanguages`: that one answers with the app's own `AppleLanguages`
+    /// first, which `alignSystemWindows` writes for a chosen language, and "As the system" would
+    /// then stay on the language chosen before. `-AppleLanguages "(de, ru)"` on the command
+    /// line still counts, as for every Mac app.
+    static func systemLanguages() -> [String] {
+        let d = UserDefaults.standard
+        if let asked = d.volatileDomain(forName: UserDefaults.argumentDomain)["AppleLanguages"] as? [String], !asked.isEmpty {
+            return asked
+        }
+        if let macs = d.persistentDomain(forName: UserDefaults.globalDomain)?["AppleLanguages"] as? [String], !macs.isEmpty {
+            return macs
+        }
+        return Locale.preferredLanguages
     }
 
-    /// Best match from `Locale.preferredLanguages`; English when nothing matches.
-    static func systemCode() -> String {
-        for pref in Locale.preferredLanguages {
-            if let hit = fromTag(pref) { return hit }
-        }
-        return "en"
-    }
+    /// "As the system": the first of the Mac's languages that FlingPort has; English with none.
+    static func systemCode() -> String { LangList.system(preferred: systemLanguages(), in: codes) }
 
     /// Saved pref (nil / unknown) → concrete code used for `tr()` and `current`.
-    static func resolve() -> String {
-        if let saved { return saved }
-        return systemCode()
-    }
+    static func resolve() -> String { saved ?? systemCode() }
 
     /// Port (Settings → Language): known code, nil = follow the system.
     /// Relaunches by default; pass `relaunch: false` for first-run live refresh.
@@ -116,6 +110,7 @@ enum Lang {
         } else {
             UserDefaults.standard.removeObject(forKey: key)
         }
+        alignSystemWindows()
         UserDefaults.standard.synchronize()
         current = resolve()
         guard relaunch else { return }
@@ -133,31 +128,6 @@ enum Lang {
 func tr<S: StringProtocol>(_ s: S) -> String {
     let text = PlainWords.english[String(s)] ?? String(s)   // port: L10nConnection.swift
     if Lang.isRussian, !text.isEmpty {
-        // port: one line per extra table (L10n+*.swift files of each feature)
-        let exactTables: [[String: String]] = [
-            RU.exact,
-            TailscaleRU.exact,
-            FirstRunRU.exact,
-            RemoteRU.exact,
-            LiveL10n.ru,
-            PlainWords.russian,
-            SamsungRU.exact,
-            NetTVRU.exact,
-            MediaTVRU.exact,
-            TVHelperRU.exact,
-            TVTweaksRU.exact,
-            ClimateRU.exact,
-            LayoutRU.exact,
-            MotionRU.exact,
-            PickerRU.exact,
-            MiniRU.exact,
-            KeysRU.exact,
-            WidgetsRU.exact,
-            RUCasting.exact,
-            GuardL10n.ru,
-            GuardL10n.ru,
-            ShortcutsRU.exact,     // port: ShortcutsL10n.swift
-        ]
         let patternTables: [[(NSRegularExpression, String)]] = [
             RU.patterns,
             TailscaleRU.patterns,
@@ -167,7 +137,7 @@ func tr<S: StringProtocol>(_ s: S) -> String {
             MediaTVRU.patterns,
             TVHelperRU.patterns,
         ]
-        for table in exactTables { if let ru = table[text] { return ru } }
+        for table in russianExactTables { if let ru = table[text] { return ru } }
         // port: feature tables that translate with their own logic
         let translators: [(String) -> String?] = [
             ADBRU.translate,
@@ -190,6 +160,96 @@ func tr<S: StringProtocol>(_ s: S) -> String {
         return hit
     }
     return text
+}
+
+/// The Russian tables `tr()` looks through, in order.
+// port: one line per extra table (L10n+*.swift files of each feature)
+private let russianExactTables: [[String: String]] = [
+    RU.exact,
+    TailscaleRU.exact,
+    FirstRunRU.exact,
+    RemoteRU.exact,
+    LiveL10n.ru,
+    PlainWords.russian,
+    SamsungRU.exact,
+    NetTVRU.exact,
+    MediaTVRU.exact,
+    TVHelperRU.exact,
+    TVTweaksRU.exact,
+    ClimateRU.exact,
+    LayoutRU.exact,
+    MotionRU.exact,
+    PickerRU.exact,
+    MiniRU.exact,
+    KeysRU.exact,
+    WidgetsRU.exact,
+    RUCasting.exact,
+    GuardL10n.ru,
+    ShortcutsRU.exact,     // port: ShortcutsL10n.swift
+    AboutRU.exact,         // port: AboutSettings.swift
+]
+
+
+extension Lang {
+    /// The share of the app's phrases each language has words for, counted from the tables.
+    /// The phrases are the English ones that are translated anywhere; English is what the
+    /// code is written in, so it has them all.
+    static let coverage: [String: Double] = {
+        let phrases = allPhrases
+        var out: [String: Double] = ["en": 1]
+        for code in all where code != "en" {
+            out[code] = LangCoverage.share(translated: translated(code), of: phrases)
+        }
+        return out
+    }()
+
+    /// The English phrases the Russian tables have words for.
+    private static var russianPhrases: Set<String> {
+        Set(russianExactTables.flatMap(\.keys)).union(ADBRU.exact.keys).union(ToolsRU.exact.keys)
+    }
+    /// Every phrase that is translated anywhere: what a language is measured against.
+    private static var allPhrases: Set<String> { all.reduce(into: russianPhrases) { $0.formUnion(ExtraL10n.phrases($1)) } }
+    private static func translated(_ code: String) -> Set<String> { code == "ru" ? russianPhrases : ExtraL10n.phrases(code) }
+
+    /// Development (the harness): the phrases this language has no words for yet, sorted.
+    static func missing(_ code: String) -> [String] {
+        code == "en" ? [] : allPhrases.subtracting(translated(code)).sorted()
+    }
+
+    /// What macOS draws itself (the buttons of file windows and alerts: Open, Cancel, OK) follows
+    /// the app's own `AppleLanguages`, not our "lang": with Russian chosen on an English Mac they
+    /// stayed English. So the chosen language is put first there, before AppKit reads it (the first
+    /// line of main.swift, and on a change, which restarts the app). "As the system": the key is
+    /// removed and macOS decides again. Info.plist lists the languages (CFBundleLocalizations).
+    static func alignSystemWindows() {
+        let d = UserDefaults.standard
+        let domain = Bundle.main.bundleIdentifier ?? ProcessInfo.processInfo.processName
+        let now = d.persistentDomain(forName: domain)?["AppleLanguages"] as? [String]
+        // the Mac's own list, read from the global settings (the app's own would hide it)
+        let macs = d.persistentDomain(forName: UserDefaults.globalDomain)?["AppleLanguages"] as? [String] ?? []
+        let wanted = LangList.appleLanguages(stored: saved, system: macs, in: codes)
+        guard wanted != now else { return }
+        if let wanted { d.set(wanted, forKey: "AppleLanguages") } else { d.removeObject(forKey: "AppleLanguages") }
+    }
+
+    /// Only part of the app is in this language: the rest shows in English.
+    static func isPartial(_ code: String) -> Bool { LangCoverage.isPartial(coverage[code] ?? 0) }
+
+    /// A language's line in a picker: the flag, its own name and, for a partial one, a quiet
+    /// "partial" in the language the app is in now. nil is "As the system": the globe and the name
+    /// of the language the Mac gives. Only the look: what is saved is the code.
+    static func menuTitle(_ code: String?, size: CGFloat = NSFont.systemFontSize) -> NSAttributedString {
+        let font = NSFont.menuFont(ofSize: size)
+        // "As the system", Settings' first line: the globe and the name of the language that gives
+        // now, as on the PC. The words "As the system" are not shown: the name says more.
+        let shown = code ?? systemCode()
+        let title = NSMutableAttributedString(string: "\(flag(code))  \(native(shown))", attributes: [.font: font])
+        if isPartial(shown) {
+            title.append(NSAttributedString(string: "  \(tr("partial"))",
+                                            attributes: [.font: font, .foregroundColor: NSColor.secondaryLabelColor]))
+        }
+        return title
+    }
 }
 
 private enum RU {

@@ -33,6 +33,7 @@ struct PanelView: View {
             // as high as the panel (FlingPanel sets the window's frame); more cards scroll
             GeometryReader { g in WidgetCards(height: g.size.height, playing: sideTop) }
                 .frame(width: PanelGeometry.sideWidth(keys: layoutStore.layout.keys))   // as the remote
+                .id(firstRun.language)   // the welcome changed the language in place: these words too
         } else {
             main
                 // port: as wide as the keys (Settings → Panel layout → Key size), PanelGeometry

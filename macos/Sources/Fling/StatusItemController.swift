@@ -238,11 +238,16 @@ final class StatusItemController: NSObject {
 
     /// Uses `popUp` rather than `statusItem.menu`, which would permanently
     /// hijack left-click and stop the popover from ever opening.
+    /// Port: the menu's top is put under the menu bar, not under the icon. On a Mac with a notch
+    /// the bar (33 points) is higher than the icon's button (22), so "4 points under the button"
+    /// was still inside the bar, and macOS opened the menu scrolled, its first line ("Cast this
+    /// tab") hidden behind an arrow.
     private func showMenu(from button: NSStatusBarButton) {
         if popover.isShown { popover.performClose(nil) }
         let menu = ContextMenuBuilder(state: state).build()
-        menu.popUp(positioning: nil,
-                   at: NSPoint(x: 0, y: button.bounds.height + 4),
-                   in: button)
+        guard let window = button.window else { return }
+        let icon = window.convertToScreen(button.convert(button.bounds, to: nil))
+        let top = min(icon.minY, window.screen?.visibleFrame.maxY ?? icon.minY) - 6
+        menu.popUp(positioning: nil, at: NSPoint(x: icon.minX, y: top), in: nil)
     }
 }

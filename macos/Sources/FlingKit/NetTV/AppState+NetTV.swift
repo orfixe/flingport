@@ -29,7 +29,7 @@ public extension AppState {
     /// Is there a remote to pair with, for `PairOffer`? A Samsung or an LG asks on its own screen; it has no
     /// Android TV port to look for. One that let this Mac in already has nothing to pair: its link comes
     /// back by itself, and its status line says how it is.
-    public var hasRemoteToPair: Bool? {
+    var hasRemoteToPair: Bool? {
         if isSamsungSelected { return samsung?.remote.hasToken != true }
         if isNetTVSelected { return netTV?.asksNothing == false }
         return selectedDevice.flatMap { hasRemotePort[$0.ip] }

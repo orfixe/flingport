@@ -11,6 +11,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ## [Unreleased]
 
 ## [0.13.6] - 2026-12-22
+
 ### Added
 - Linux: on a desktop that shows no tray icons (GNOME without the AppIndicator extension) the panel stays open as a window and FlingPort says so once. Esc or "Quit FlingPort" in the panel's menu closes FlingPort; once the icon is there, the panel hides as usual.
 - Linux: with Wayland and no X11 at all (no `DISPLAY`), FlingPort starts through Qt's Wayland plugin. Wherever X11 or XWayland is there, as on KDE, nothing changes.
@@ -19,11 +20,15 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Windows, Linux: seven more interface languages — Azərbaycanca, Беларуская, Кыргызча, Қазақша, Oʻzbekcha, Հայերեն, ქართული. "As the system" picks them from the system's language. The translations are machine-made and were checked for placeholders and sense by sample only; a wrong word is worth an issue.
 - Windows, Linux: the 22 other languages are translated nearly in full, the guide ("How to use") included; before, a part of the buttons and all of the guide stayed English in half of them.
 - Android: the app's own texts are translated in all 22 other languages, not just a hundred of them. The translations are machine-made and were checked for placeholders and sense by sample only; a wrong word is worth an issue.
+- macOS: seven more interface languages in the list: Azərbaycanca, Oʻzbekcha, Беларуская, Кыргызча, Қазақша, Հայերեն, ქართული.
+- macOS: Settings → About: the icon, the version and build, "Check for updates" (it asks GitHub for the latest release and says "You have the latest version" or names the newer one with a link to its page; nothing is downloaded or installed from there, and without a network it is one calm line), the authors of the original Fling, the licence and the links: source code, report a problem, releases, what's new.
+
 ### Changed
 - A pale "partial" stands beside every language whose translation is not whole, in the lists of languages on Windows, Linux, Android and macOS. It is counted from the translation itself: under 95 % of the texts is partial, which today is every language but English and Russian. The word is only shown; the names, their order and the saved choice are as they were.
 - The list of interface languages is in alphabetical order of the languages' own names, Latin script first, then the other scripts, on Windows, Linux, Android and macOS. "As the system" stays first.
 - Browser extension: the popup and the options page use the app's colours and corner radii, follow the browser's light or dark scheme and font size. Icon buttons and the progress bar have names for the keyboard and a screen reader. A web page can send the extension only the two messages of the YouTube card.
 - Windows, Linux and macOS: the cards beside the remote are called mini apps everywhere in the app and the guides. A module that FlingPort does not know is shown under a readable name, without the MMM- prefix; its version is on a line of its own.
+- macOS: a language that is translated only in part has a quiet "partial" beside its name in the language lists (Settings, the first run), in the language FlingPort is in. It is decided by the share of translated texts (under 95 %), not by a list: English and Russian are whole.
 
 ### Fixed
 - Windows, Linux: the first run shows the language of the system as selected and saves "As the system" unless another language is picked (it used to save the detected language itself, so a later change of the system's language was not followed). The list of languages there scrolls instead of opening as tall as the screen.
@@ -38,6 +43,15 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Windows, Linux: the program's question and input boxes are in the theme's colours, with its fields and buttons, and their buttons are in the interface's language (they were "OK" and "Cancel" in every language, white on a dark window).
 - Windows, Linux: a mini app's settings window in a dark theme no longer has a white text box, a white height field and white check boxes.
 - Windows, Linux: the TV chooser no longer cuts its last line; the Climate window opens as tall as its fields.
+- macOS, language "As the system": FlingPort takes the first of the Mac's preferred languages that it has, in the Mac's order, and English when it has none of them. It reads the Mac's own list: after a language had been chosen in FlingPort and then "As the system" again, it could stay in the chosen one. A saved language that is no longer in the list counts as "As the system".
+- macOS: the language is chosen in two places, Settings and the first run, from one list in one order. Settings: "As the system" first, shown as a globe with the name of the language it gives now ("🌐 Русский"), as on the PC, then every language, the chosen one marked. The first run: FlingPort shows itself in the Mac's language at once (English when it has none of the Mac's) and that language is the marked one; left as it is, FlingPort goes on following the system, and another language picked there is kept. Languages without a translation of their own were left out of the lists.
+- macOS: the windows macOS draws itself (choosing and saving a file, the system's own buttons in a question) are in the language chosen in FlingPort, not in the Mac's: with English or German chosen on a Russian Mac they said "Отменить" and "Сохранить". "Cancel" in FlingPort's own questions is translated in the 22 partial languages too. A Mac in Traditional Chinese or in Portugal's Portuguese gets those windows in its own kind of the language, not in Simplified or Brazil's. For the seven languages macOS has no words for (Azərbaycanca, Oʻzbekcha, Беларуская, Кыргызча, Қазақша, Հայերեն, ქართული) its windows stay in the Mac's language, whole, not English with that language's dates.
+- macOS: the menu-bar icon's right-click menu opens whole. On a Mac with a notch it opened scrolled, its first line ("Cast this tab") hidden behind an arrow.
+- macOS, the first run: a language picked on the welcome changes the side window too (the tab, the mini apps), not the welcome alone.
+- Mini apps: a card whose content grew just as the panel closed stayed as high as before and cut it when the panel was opened again (the Wi-Fi card showed half of its QR code). A card now says its height again each time it is shown.
+
+### Removed
+- macOS: the "Language" submenu in the menu-bar icon's right-click menu. The language is in Settings → General.
 
 ## [0.13.5] - 2026-12-22
 
