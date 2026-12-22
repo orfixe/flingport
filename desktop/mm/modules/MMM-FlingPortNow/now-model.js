@@ -20,7 +20,7 @@ function view (state) {
 		name: str(tv.name),
 		app: str(state.app),
 		title: str(state.title),
-		playing: state.playing === true ? true : state.playing === false ? false : null,
+		playing: state.playing === true ? true : (state.playing === false && str(state.title) !== "") ? false : null,
 		volume: num(state.volume)
 	};
 }

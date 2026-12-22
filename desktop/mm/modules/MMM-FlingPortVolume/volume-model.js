@@ -27,12 +27,12 @@ function levels (config) {
 	return out;
 }
 
-/** Identity of the selected TV for switch checks (name only — public_state has no IP). */
+/** Identity of the selected TV for switch checks (its name: the API gives no address); "" when it is away. */
 function tvId (state) {
 	if (!state || !state.tv || typeof state.tv !== "object") return "";
 	if (state.tv.online !== true) return "";
 	const name = typeof state.tv.name === "string" ? state.tv.name.trim() : "";
-	return name;
+	return name || "\u2022";                      // added by its address: the API gives no name, the TV is there
 }
 
 /** May send a volume level now (online TV, not busy, level known). */

@@ -16,7 +16,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-.fpb-presets, .fpb-actions {
+.fpb-presets, .fpb-actions, .fpb-step {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
@@ -46,6 +46,15 @@
 .fpb-chip:disabled, .fpb-act:disabled {
   opacity: 0.45;
   cursor: default;
+}
+
+.fpb-step { align-items: center }
+
+.fpb-stepval {
+  min-width: 64px;
+  text-align: center;
+  color: var(--color-text-bright);
+  font-variant-numeric: tabular-nums;
 }
 
 .fpb-note {
