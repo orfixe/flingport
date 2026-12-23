@@ -1,0 +1,22 @@
+{
+  "ONLY": "This mini app works in FlingPort.",
+  "CHECKING": "Asking the TV…",
+  "ASKING": "Waiting for “Allow” on the TV…",
+  "MISSING": "not installed",
+  "SILENT": "no answer",
+  "OK": "running ✓",
+  "WHY": "App names and icons. Installs Fling Agent on the TV over ADB.",
+  "CONNECT": "Connect ADB",
+  "INSTALL": "Install Fling Agent",
+  "UPDATE": "Update Fling Agent",
+  "START": "Start",
+  "DIM": "Dimming",
+  "OFF": "Off",
+  "HOT": "overheating",
+  "DISK_LOW": "low storage",
+  "RAM_LOW": "low memory",
+  "WIFI_WEAK": "weak Wi‑Fi",
+  "INSTALLING": "Installing on the TV — this can take a couple of minutes…",
+  "FAILED": "That didn't work. Try again.",
+  "CONFIRM": "Confirm on the TV screen"
+}

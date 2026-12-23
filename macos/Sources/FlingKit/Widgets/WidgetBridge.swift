@@ -61,11 +61,20 @@ public final class WidgetBridge {
         "climate.setup": .permission(.climate), "climate.set": .permission(.climateSet),
         "wifi.networks": .permission(.wifi), "wifi.card": .permission(.wifi), "wifi.forget": .permission(.wifi),
         "sleep.get": .permission(.sleep), "sleep.set": .permission(.sleep),
+        "tools.get": .permission(.tools), "tools.run": .permission(.tools),
+        "agent.get": .permission(.agent), "agent.run": .permission(.agent), "agent.dim": .permission(.agent),
     ]
 
     /// Port: is this installed widget FlingPort's own Wi-Fi module, file for file as bundled? Set by
     /// the app (WidgetGlue); without it no widget reaches "wifi", whatever it was allowed.
     public static var ownWiFiModule: @MainActor (InstalledWidget) -> Bool = { _ in false }
+
+    /// The same for FlingPort's own "TV tools" and "Fling Agent".
+    public static var ownToolsModule: @MainActor (InstalledWidget) -> Bool = { _ in false }
+    public static var ownAgentModule: @MainActor (InstalledWidget) -> Bool = { _ in false }
+    static func owns(_ w: InstalledWidget, _ p: WidgetPermission) -> Bool {
+        p == .tools ? ownToolsModule(w) : p == .agent ? ownAgentModule(w) : true
+    }
 
     static let maxMessage = 192 * 1024
 
@@ -179,6 +188,10 @@ public final class WidgetBridge {
             guard Self.ownWiFiModule(widget) else { throw WidgetError(Refusal.permission) }
             try limit(&sets)
             return try await p.widgetCall(parts[1], a.named)
+        }
+        if let own = WidgetPermission(rawValue: parts[0]), own == .tools || own == .agent {
+            guard Self.owns(widget, own) else { throw WidgetError(Refusal.permission) }
+            if parts[1] == "run" { try limit(&launches) }
         }
         if parts[1] != "get" { try limit(&sets) }
         return allowed(WidgetScrub.value(try await p.widgetCall(parts[1], a.named)))

@@ -151,5 +151,21 @@
  "It goes dark for about a minute, and whatever is playing stops.": "يُظلم لنحو دقيقة، ويتوقف ما يعمل حاليًا.",
  "TV is rebooting…": "التلفاز يعيد التشغيل…",
  "TV tools": "أدوات التلفاز",
- "Screenshot, inputs, settings, optimising and restart": "لقطة شاشة، المصادر، الإعدادات، التحسين وإعادة التشغيل"
+ "Screenshot, inputs, settings, optimising and restart": "لقطة شاشة، المصادر، الإعدادات، التحسين وإعادة التشغيل",
+ "Asking the TV…": "جارٍ سؤال التلفاز…",
+ "not installed": "غير مثبَّت",
+ "no answer": "لا رد",
+ "running ✓": "قيد التشغيل ✓",
+ "App names and icons. Installs Fling Agent on the TV over ADB.": "أسماء التطبيقات وأيقوناتها. يثبّت Fling Agent على التلفاز عبر ADB.",
+ "Install Fling Agent": "تثبيت Fling Agent",
+ "Update Fling Agent": "تحديث Fling Agent",
+ "Dimming": "التعتيم",
+ "overheating": "ارتفاع الحرارة",
+ "low storage": "مساحة التخزين منخفضة",
+ "low memory": "الذاكرة منخفضة",
+ "weak Wi‑Fi": "إشارة Wi‑Fi ضعيفة",
+ "Installing on the TV — this can take a couple of minutes…": "جارٍ التثبيت على التلفاز — قد يستغرق ذلك دقيقتين…",
+ "That didn't work. Try again.": "لم ينجح ذلك. حاول مجددًا.",
+ "Confirm on the TV screen": "أكّد على شاشة التلفاز",
+ "Waiting for “Allow” on the TV…": "في انتظار «سماح» على التلفاز…"
 }

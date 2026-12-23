@@ -140,6 +140,7 @@ Each call needs a permission, listed in `package.json` and approved by the user 
 | `climate.set` | change the thermostat | `flingport.climate.set(id, {target: 21})` |
 | `sleep` | turn the TV off on a timer: FlingPort's own sleep timer, the one in the panel's menu | `flingport.sleep.get()`, `flingport.sleep.set(30)` (minutes, 0 cancels), `flingport.on("sleep", fn)` |
 | `tools` | only for "TV tools", the card that comes with FlingPort: a screenshot, the inputs, settings, optimising, a restart. FlingPort compares the module's files with its own, so another module that asks for it doesn't get it, whatever its name | — |
+| `agent` | the same, only for "Fling Agent": the state of FlingPort's helper on the TV, installing and starting it, dimming the picture | — |
 
 Ask only for what the mini app uses: people read the list before they say yes. Without the permission the call's Promise fails.
 

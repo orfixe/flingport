@@ -77,6 +77,18 @@ enum ShotCards {
                 : ["ssid": "Demo-WiFi", "password": "demo-password", "security": "WPA", "hidden": false, "kept": true, "qr": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg'/>"] as [String: Any]
         }
         WidgetBridge.ownWiFiModule = { $0.module == WidgetGlue.wifiModule }
+        // the agent's states, one a picture: well, with problems, not installed, no ADB
+        var agent: [String: Any] = [:]
+        func agentIs(_ name: String) {
+            agent = ["state": ["on": "ok", "long": "ok", "away": "missing"][name] ?? "noadb", "code": 9, "busy": "", "online": name != "none",
+                     "problems": name == "long" ? [["code": "disk_low", "detail": "348 MB"], ["code": "hot", "detail": "91 °C"]] : [],
+                     "dim": (name == "on" ? 0 : name == "long" ? 40 : nil as Int?).map { $0 as Any } ?? NSNull()] as [String: Any]
+        }
+        agentIs("on")
+        let agents = Says { _ in agent }, tools = Says { _ in ["actions": TVTool.allCases.dropLast().map(\.rawValue), "online": true] as [String: Any] }
+        WidgetBridge.ownToolsModule = { $0.module == ToolsWidgetProvider.module }
+        WidgetBridge.ownAgentModule = { $0.module == AgentWidgetProvider.module }
+        center.register(agents, for: "agent"); center.register(tools, for: "tools")
         center.register(climate, for: "climate"); center.register(sleep, for: "sleep"); center.register(wifi, for: "wifi")
 
         let bundled = WidgetGlue.bundled
@@ -110,6 +122,8 @@ enum ShotCards {
                     if let v = center.runner(c).webView { window.contentView?.addSubview(v); v.frame = NSRect(x: 0, y: 0, width: width, height: 100) }
                 }
             }
+            agentIs(name)
+            agents.widgetEvent?(agent)
             center.stateChanged()
             ShotLive.settle(1.2)
             if code, name == "on", let v = center.runner(cards.first { $0.module == WidgetGlue.wifiModule }!).webView {

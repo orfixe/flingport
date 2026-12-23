@@ -151,5 +151,21 @@
  "It goes dark for about a minute, and whatever is playing stops.": "Ал болжол менен бир мүнөткө өчөт, ойноп жаткан нерсе токтойт.",
  "TV is rebooting…": "Сыналгы өчүп күйүүдө…",
  "TV tools": "ТВ куралдары",
- "Screenshot, inputs, settings, optimising and restart": "Экран сүрөтү, кириштер, жөндөөлөр, оптималдаштыруу, кайра жүктөө"
+ "Screenshot, inputs, settings, optimising and restart": "Экран сүрөтү, кириштер, жөндөөлөр, оптималдаштыруу, кайра жүктөө",
+ "Asking the TV…": "ТВдан суралууда…",
+ "not installed": "орнотулган эмес",
+ "no answer": "жооп жок",
+ "running ✓": "иштеп жатат ✓",
+ "App names and icons. Installs Fling Agent on the TV over ADB.": "Колдонмолордун аттары жана сөлөкөттөрү. ADB аркылуу ТВга Fling Agent орнотот.",
+ "Install Fling Agent": "Fling Agent орнотуу",
+ "Update Fling Agent": "Fling Agent'ти жаңыртуу",
+ "Dimming": "Караңгылатуу",
+ "overheating": "ысып кетүү",
+ "low storage": "орун аз",
+ "low memory": "эс тутум аз",
+ "weak Wi‑Fi": "начар Wi‑Fi",
+ "Installing on the TV — this can take a couple of minutes…": "ТВга орнотулууда — бул бир нече мүнөткө созулушу мүмкүн…",
+ "That didn't work. Try again.": "Ишке ашкан жок. Кайра аракет кылыңыз.",
+ "Confirm on the TV screen": "ТВ экранында ырастаңыз",
+ "Waiting for “Allow” on the TV…": "ТВда «Уруксат берүү» басылышы күтүлүүдө…"
 }

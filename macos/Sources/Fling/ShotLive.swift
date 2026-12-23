@@ -72,6 +72,7 @@ enum ShotLive {
         if only == "hands" { ShotBoard.hands() }
         if only == "cards" { ShotCards.run(into: folder, suffix: suffix) }
         if wanted("board") { ShotBoard.run() }
+        if only == "livehelp" { liveHelp(state) }
         // the TV's details: opened while the TV is being asked, then with its answer (the window grows)
         if wanted("tvinfo") {
             for (name, model) in TVInfoModel.demos(tv: "Demo TV") where name != "asking" {
@@ -201,6 +202,60 @@ enum ShotLive {
         RunLoop.main.add(timer, forMode: .common)
         open()
     }
+
+    #if DEBUG
+    /// LIVE's first card in its real window: each way out, once each, and what comes after it.
+    private static func liveHelp(_ state: AppState) {
+        UserDefaults.standard.removeObject(forKey: LiveHelp.seenKey)
+        Live.toggle(.screen, state)
+        settle(0.8)
+        guard let w = LiveHelp.window else { print("livehelp: NO WINDOW"); return }
+        capture(CGWindowID(w.windowNumber), "live-help-window")
+        print("livehelp: first LIVE shows it: visible \(w.isVisible), key \(w.isKeyWindow), LIVE waits \(!Live.screen.busy && Live.screen.running == nil)")
+        let other = SettingsWindow.make(page: .general)      // what a window of ours gets here, for comparison
+        other.makeKeyAndOrderFront(nil)
+        settle(0.5)
+        print("livehelp: app active \(NSApp.isActive), settings key \(other.isKeyWindow), front \(NSWorkspace.shared.frontmostApplication?.localizedName ?? "?")")
+        other.close()
+        w.makeKeyAndOrderFront(nil)
+        settle(0.3)
+        state.selectedDevice = nil                  // so that LIVE, going on, says "no TV" and asks nobody
+        func key(_ code: UInt16, _ chars: String) {
+            for type in [NSEvent.EventType.keyDown, .keyUp] {
+                if let e = NSEvent.keyEvent(with: type, location: .zero, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                            windowNumber: LiveHelp.window?.windowNumber ?? 0, context: nil, characters: chars,
+                                            charactersIgnoringModifiers: chars, isARepeat: false, keyCode: code) { NSApp.sendEvent(e) }
+            }
+            settle(0.5)
+        }
+        func click() {
+            guard let w = LiveHelp.window, let size = w.contentView?.frame.size else { return }
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                if let e = NSEvent.mouseEvent(with: type, location: NSPoint(x: size.width / 2, y: 34), modifierFlags: [],
+                                              timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: w.windowNumber, context: nil,
+                                              eventNumber: 0, clickCount: 1, pressure: 1) { NSApp.postEvent(e, atStart: false) }
+            }
+            while let e = NSApp.nextEvent(matching: .any, until: Date(timeIntervalSinceNow: 0.3), inMode: .default, dequeue: true) { NSApp.sendEvent(e) }
+            settle(0.4)
+        }
+        state.lastError = nil
+        key(36, "\r")
+        print("livehelp: Enter closes \(LiveHelp.window == nil), LIVE goes on \(state.lastError != nil), kept \(!LiveHelp.isDue(Live.screen.options))")
+        for (name, press) in [("Esc", { key(53, "\u{1b}") }), ("button", click)] as [(String, () -> Void)] {
+            var times = 0
+            LiveHelp.show { times += 1 }
+            settle(0.6)
+            press()
+            print("livehelp: \(name) closes \(LiveHelp.window == nil), goes on \(times) time(s)")
+        }
+        state.lastError = nil
+        LiveHelp.show()                             // "?"
+        settle(0.6)
+        let again = LiveHelp.window?.isVisible == true
+        key(36, "\r")
+        print("livehelp: again from ? \(again), closes \(LiveHelp.window == nil), LIVE left alone \(state.lastError == nil)")
+    }
+    #endif
 
     /// This process's windows that are on screen now.
     private static func windowNumbers() -> [CGWindowID] {

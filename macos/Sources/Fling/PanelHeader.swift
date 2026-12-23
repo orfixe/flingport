@@ -50,7 +50,6 @@ struct PanelHeader: View {
             .help(tr("More"))
             .accessibilityLabel(tr("More"))
             // port: the second window beside the remote (tabs, what plays, widgets), shown or hidden (kept).
-            // A tonal pill with its name, so it doesn't pass for one of the icons: what it hides is there.
             SideWindowPill(column: column, playing: state.panel == .casting || adb.nowPlaying.isLive)
                 .tourSpot(.side)
             icon("arrow.down.right.and.arrow.up.left", "Mini view") { mini = true }
@@ -105,9 +104,8 @@ private struct ConnectView: View {
     }
 }
 
-/// Port (as the PC): the second window's button in the panel's header — an icon and "Side" in
-/// the accent's tint; filled while the window is open; hidden while something plays: the tint
-/// a little stronger and a dot.
+/// Port (as the PC): the second window's button in the panel's header — an icon like its neighbours,
+/// on a light tint while the window is open; hidden while something plays: a dot.
 struct SideWindowPill: View {
     @ObservedObject var column: WidgetColumn
     let playing: Bool
@@ -117,14 +115,11 @@ struct SideWindowPill: View {
         let open = !column.hidden
         let badge = !open && playing
         Button { column.hidden.toggle() } label: {
-            HStack(spacing: 4) {
-                Image(systemName: open ? "sidebar.squares.right" : "sidebar.right").font(.system(size: 11, weight: .semibold))
-                Text(tr("Side")).font(.system(size: 11, weight: .semibold)).lineLimit(1).fixedSize()
-            }
-            .foregroundStyle(open ? Color.white : Color.accentColor)
-            .padding(.horizontal, 8).frame(height: 21)
-            .background(Capsule().fill(open ? Color.accentColor
-                                            : Color.accentColor.opacity(badge ? 0.26 : (hovering ? 0.2 : 0.13))))
+            // the same size as the icons beside it; its name is in the tooltip
+            Image(systemName: open ? "sidebar.squares.right" : "sidebar.right").font(.system(size: 13))
+            .foregroundStyle(Color.accentColor)
+            .padding(.horizontal, 6).frame(height: 21)
+            .background(Capsule().fill(Color.accentColor.opacity(open ? 0.18 : (hovering ? 0.12 : 0))))
             .overlay(alignment: .topTrailing) {
                 if badge {
                     Circle().fill(Color.accentColor)

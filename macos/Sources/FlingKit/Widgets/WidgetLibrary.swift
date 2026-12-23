@@ -111,6 +111,23 @@ public final class WidgetLibrary {
     /// `upgrade`: newer files of a module already here, put in without asking (FlingPort's own, at start):
     /// what was approved stays as it was: no new permission, the same hosts, on or off as before.
     public func install(_ p: WidgetPackage, hosts: [String], start: BundledWidget? = nil, upgrade: Bool = false) throws {
+        let name = p.module.name
+        try put(p)
+        let old = widgets.first { $0.id == name }
+        let kept = upgrade ? old : nil
+        let w = InstalledWidget(module: name, version: p.module.version,
+                                permissions: Set(p.module.permissions).intersection(kept?.permissions ?? Set(p.module.permissions)),
+                                needsServer: p.module.needsServer, hosts: InstalledWidget.cleanHosts(kept?.hosts ?? hosts),
+                                config: old?.config ?? start?.config ?? "{}",
+                                height: InstalledWidget.cleanHeight(old?.height ?? start?.height ?? 0),
+                                enabled: kept?.enabled ?? true)
+        var next = widgets
+        if let i = next.firstIndex(where: { $0.id == name }) { next[i] = w } else { next.append(w) }
+        try save(next)
+    }
+
+    /// The module's files in their place.
+    private func put(_ p: WidgetPackage) throws {
         let fm = FileManager.default
         let name = p.module.name
         let staging = root.appendingPathComponent(".new-" + UUID().uuidString)
@@ -127,18 +144,26 @@ public final class WidgetLibrary {
             if fm.fileExists(atPath: place.path) { try fm.removeItem(at: place) }
             try fm.moveItem(at: staging, to: place)
         } catch { throw WidgetError(WidgetText.cantSave, error.localizedDescription) }
+    }
 
-        let old = widgets.first { $0.id == name }
-        let kept = upgrade ? old : nil
-        let w = InstalledWidget(module: name, version: p.module.version,
-                                permissions: Set(p.module.permissions).intersection(kept?.permissions ?? Set(p.module.permissions)),
-                                needsServer: p.module.needsServer, hosts: InstalledWidget.cleanHosts(kept?.hosts ?? hosts),
-                                config: old?.config ?? start?.config ?? "{}",
-                                height: InstalledWidget.cleanHeight(old?.height ?? start?.height ?? 0),
-                                enabled: kept?.enabled ?? true)
-        var next = widgets
-        if let i = next.firstIndex(where: { $0.id == name }) { next[i] = w } else { next.append(w) }
-        try save(next)
+    /// Nobody has had a list of mini apps here yet. An empty one is a list: a card taken off stays off.
+    var isNew: Bool {
+        let fm = FileManager.default
+        guard widgets.isEmpty, (try? fm.attributesOfItem(atPath: index.path)) == nil else { return false }
+        return !((try? fm.contentsOfDirectory(atPath: root.path)) ?? []).contains { $0.hasPrefix("index-damaged-") }
+    }
+
+    /// The first cards, all or none, as on the PC (fling_widgets.start_set): the list is written once every
+    /// module is there, so a start that was cut short does it again.
+    func startSet(_ items: [(package: WidgetPackage, start: BundledWidget?)]) throws -> Bool {
+        guard isNew, !items.isEmpty else { return false }
+        for i in items { try put(i.package) }
+        try save(items.map { p, start in
+            InstalledWidget(module: p.module.name, version: p.module.version, permissions: Set(p.module.permissions),
+                            needsServer: p.module.needsServer, hosts: [], config: start?.config ?? "{}",
+                            height: InstalledWidget.cleanHeight(start?.height ?? 0), enabled: true)
+        })
+        return true
     }
 
     private func change(_ id: String, _ edit: (inout InstalledWidget) -> Void) throws {

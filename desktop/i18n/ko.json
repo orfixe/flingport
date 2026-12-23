@@ -15,6 +15,7 @@
     "TV tools": "TV 도구",
     "Screenshot, inputs, settings, optimising and restart": "스크린샷, 입력, 설정, 최적화, 재부팅",
     "Take a screenshot of the TV, open its inputs, settings and optimisation, restart it": "TV 스크린샷 찍기, 입력·설정·최적화 열기, TV 재부팅",
+    "Install and start Fling Agent on the TV, see what it reports and dim the picture": "TV에 Fling Agent 설치 및 시작, 보고 내용 보기, 화면 어둡게 하기",
     "Screenshots, optimising and rebooting work through debugging (ADB).": "스크린샷, 최적화, 재부팅은 디버깅(ADB)으로 작동합니다.",
     "Not for the chosen TV: {n}": "선택한 TV에서는 쓸 수 없음: {n}",
     "Wikipedia, CC BY-SA 4.0": "위키백과, CC BY-SA 4.0",

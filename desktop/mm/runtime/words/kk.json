@@ -151,5 +151,21 @@
  "It goes dark for about a minute, and whatever is playing stops.": "Экран шамамен бір минутқа сөнеді, ойнату тоқтайды.",
  "TV is rebooting…": "Теледидар қайта жүктелуде…",
  "TV tools": "ТД құралдары",
- "Screenshot, inputs, settings, optimising and restart": "Экран суреті, кірістер, баптаулар, оңтайландыру, қайта жүктеу"
+ "Screenshot, inputs, settings, optimising and restart": "Экран суреті, кірістер, баптаулар, оңтайландыру, қайта жүктеу",
+ "Asking the TV…": "Теледидардан сұралуда…",
+ "not installed": "орнатылмаған",
+ "no answer": "жауап жоқ",
+ "running ✓": "істеп тұр ✓",
+ "App names and icons. Installs Fling Agent on the TV over ADB.": "Қолданба атаулары мен белгішелері. Теледидарға ADB арқылы Fling Agent орнатады.",
+ "Install Fling Agent": "Fling Agent орнату",
+ "Update Fling Agent": "Fling Agent жаңарту",
+ "Dimming": "Күңгірттеу",
+ "overheating": "қызып кету",
+ "low storage": "орын аз",
+ "low memory": "жад аз",
+ "weak Wi‑Fi": "әлсіз Wi‑Fi",
+ "Installing on the TV — this can take a couple of minutes…": "Теледидарға орнатылуда — бірнеше минут кетуі мүмкін…",
+ "That didn't work. Try again.": "Болмады. Қайталап көріңіз.",
+ "Confirm on the TV screen": "Теледидар экранында растаңыз",
+ "Waiting for “Allow” on the TV…": "Теледидарда «Рұқсат беру» басылуы күтілуде…"
 }

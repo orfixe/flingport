@@ -151,5 +151,21 @@
  "It goes dark for about a minute, and whatever is playing stops.": "Σκοτεινιάζει για περίπου ένα λεπτό, και ό,τι παίζει σταματά.",
  "TV is rebooting…": "Η TV επανεκκινείται…",
  "TV tools": "Εργαλεία TV",
- "Screenshot, inputs, settings, optimising and restart": "Στιγμιότυπο, είσοδοι, ρυθμίσεις, βελτιστοποίηση, επανεκκίνηση"
+ "Screenshot, inputs, settings, optimising and restart": "Στιγμιότυπο, είσοδοι, ρυθμίσεις, βελτιστοποίηση, επανεκκίνηση",
+ "Asking the TV…": "Ερώτηση στην TV…",
+ "not installed": "δεν είναι εγκατεστημένο",
+ "no answer": "καμία απάντηση",
+ "running ✓": "εκτελείται ✓",
+ "App names and icons. Installs Fling Agent on the TV over ADB.": "Ονόματα και εικονίδια εφαρμογών. Εγκαθιστά το Fling Agent στην TV μέσω ADB.",
+ "Install Fling Agent": "Εγκατάσταση Fling Agent",
+ "Update Fling Agent": "Ενημέρωση Fling Agent",
+ "Dimming": "Σκίαση",
+ "overheating": "υπερθέρμανση",
+ "low storage": "λίγος χώρος",
+ "low memory": "λίγη μνήμη",
+ "weak Wi‑Fi": "αδύναμο Wi‑Fi",
+ "Installing on the TV — this can take a couple of minutes…": "Εγκατάσταση στην TV — μπορεί να διαρκέσει μερικά λεπτά…",
+ "That didn't work. Try again.": "Δεν τα κατάφερε. Δοκιμάστε ξανά.",
+ "Confirm on the TV screen": "Επιβεβαιώστε στην οθόνη της TV",
+ "Waiting for “Allow” on the TV…": "Αναμονή για «Αποδοχή» στην TV…"
 }

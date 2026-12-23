@@ -14,6 +14,7 @@ enum TVHelperRU {
         "App names and icons. Installs Fling Agent on the TV over ADB.":
             "Названия и значки приложений. Ставит на ТВ Fling Agent по ADB.",
         "Add an app": "Добавить приложение",
+        "Fill with the TV's apps": "Заполнить приложениями с ТВ",
         "Every app on the TV has a tile already": "Все приложения с ТВ уже на плитках",
         "Dimming": "Затемнение",
         "Dims the picture with a black layer over it. The TV's backlight stays as it is.":

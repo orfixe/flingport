@@ -151,5 +151,21 @@
  "It goes dark for about a minute, and whatever is playing stops.": "Այն կմարի մոտ մեկ րոպեով, և նվագարկվողը կկանգնի։",
  "TV is rebooting…": "TV-ն վերագործարկվում է…",
  "TV tools": "Հեռուստացույցի գործիքներ",
- "Screenshot, inputs, settings, optimising and restart": "Էկրանի պատկեր, մուտքեր, կարգավորումներ, օպտիմալացում, վերագործարկում"
+ "Screenshot, inputs, settings, optimising and restart": "Էկրանի պատկեր, մուտքեր, կարգավորումներ, օպտիմալացում, վերագործարկում",
+ "Asking the TV…": "Հարցում հեռուստացույցին…",
+ "not installed": "տեղադրված չէ",
+ "no answer": "պատասխան չկա",
+ "running ✓": "աշխատում է ✓",
+ "App names and icons. Installs Fling Agent on the TV over ADB.": "Հավելվածների անուններ և պատկերակներ։ ADB-ով հեռուստացույցում տեղադրում է Fling Agent-ը։",
+ "Install Fling Agent": "Տեղադրել Fling Agent-ը",
+ "Update Fling Agent": "Թարմացնել Fling Agent-ը",
+ "Dimming": "Մթնեցում",
+ "overheating": "գերտաքացում",
+ "low storage": "քիչ ազատ տեղ",
+ "low memory": "քիչ օպերատիվ հիշողություն",
+ "weak Wi‑Fi": "թույլ Wi‑Fi",
+ "Installing on the TV — this can take a couple of minutes…": "Տեղադրվում է հեռուստացույցում․ դա կարող է տևել մի քանի րոպե…",
+ "That didn't work. Try again.": "Չստացվեց։ Կրկին փորձեք։",
+ "Confirm on the TV screen": "Հաստատեք հեռուստացույցի էկրանին",
+ "Waiting for “Allow” on the TV…": "Սպասվում է «Թույլատրել»-ը հեռուստացույցում…"
 }

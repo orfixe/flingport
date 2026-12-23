@@ -301,7 +301,7 @@ class CardsTest(unittest.TestCase):
         self.assertTrue(page.more.isVisibleTo(page))
         self.assertEqual(self.lib.records, [])  # listed ≠ installed
         self.assertEqual(offered, ["MMM-FlingPort" + n for n in (
-            "Now", "Volume", "VolStep", "Mute", "Play", "Keys", "Tools", "Favorites", "Source", "Channels", "Home", "Back",
+            "Now", "Volume", "VolStep", "Mute", "Play", "Keys", "Tools", "Agent", "Favorites", "Source", "Channels", "Home", "Back",
             "Info", "Sleep", "Break", "About", "Climate")] + ["MMM-WiFiPassword"])       # the most used first
         with open(os.path.join(W.assets(), "modules", "own.json"), encoding="utf-8") as f:
             for m in json.load(f)["modules"]:

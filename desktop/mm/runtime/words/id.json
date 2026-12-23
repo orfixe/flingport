@@ -151,5 +151,21 @@
  "It goes dark for about a minute, and whatever is playing stops.": "Layar menjadi gelap sekitar satu menit, dan apa pun yang sedang diputar berhenti.",
  "TV is rebooting…": "TV sedang reboot…",
  "TV tools": "Alat TV",
- "Screenshot, inputs, settings, optimising and restart": "Tangkapan layar, input, setelan, optimasi, mulai ulang"
+ "Screenshot, inputs, settings, optimising and restart": "Tangkapan layar, input, setelan, optimasi, mulai ulang",
+ "Asking the TV…": "Menanyakan ke TV…",
+ "not installed": "tidak terpasang",
+ "no answer": "tidak ada jawaban",
+ "running ✓": "berjalan ✓",
+ "App names and icons. Installs Fling Agent on the TV over ADB.": "Nama dan ikon aplikasi. Memasang Fling Agent di TV lewat ADB.",
+ "Install Fling Agent": "Pasang Fling Agent",
+ "Update Fling Agent": "Perbarui Fling Agent",
+ "Dimming": "Peredupan",
+ "overheating": "terlalu panas",
+ "low storage": "penyimpanan hampir penuh",
+ "low memory": "memori hampir habis",
+ "weak Wi‑Fi": "Wi‑Fi lemah",
+ "Installing on the TV — this can take a couple of minutes…": "Memasang di TV — ini bisa perlu beberapa menit…",
+ "That didn't work. Try again.": "Tidak berhasil. Coba lagi.",
+ "Confirm on the TV screen": "Konfirmasi di layar TV",
+ "Waiting for “Allow” on the TV…": "Menunggu “Izinkan” di TV…"
 }

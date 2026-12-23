@@ -151,5 +151,21 @@
  "It goes dark for about a minute, and whatever is playing stops.": "Kb. egy percre elsötétül, és ami éppen megy, leáll.",
  "TV is rebooting…": "A TV újraindul…",
  "TV tools": "TV-eszközök",
- "Screenshot, inputs, settings, optimising and restart": "Képernyőkép, bemenetek, beállítások, optimalizálás, újraindítás"
+ "Screenshot, inputs, settings, optimising and restart": "Képernyőkép, bemenetek, beállítások, optimalizálás, újraindítás",
+ "Asking the TV…": "TV lekérdezése…",
+ "not installed": "nincs telepítve",
+ "no answer": "nincs válasz",
+ "running ✓": "fut ✓",
+ "App names and icons. Installs Fling Agent on the TV over ADB.": "Alkalmazásnevek és -ikonok. ADB-n át telepíti a Fling Agentet a TV-re.",
+ "Install Fling Agent": "Fling Agent telepítése",
+ "Update Fling Agent": "Fling Agent frissítése",
+ "Dimming": "Sötétítés",
+ "overheating": "túlmelegedés",
+ "low storage": "kevés tárhely",
+ "low memory": "kevés memória",
+ "weak Wi‑Fi": "gyenge Wi‑Fi",
+ "Installing on the TV — this can take a couple of minutes…": "Telepítés a TV-re – ez pár percig tarthat…",
+ "That didn't work. Try again.": "Nem sikerült. Próbáld újra.",
+ "Confirm on the TV screen": "Erősítsd meg a TV képernyőjén",
+ "Waiting for “Allow” on the TV…": "Várakozás az „Engedélyezés” gombra a TV-n…"
 }

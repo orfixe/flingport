@@ -6,7 +6,7 @@
 import fs from "node:fs"; import vm from "node:vm"; import { fileURLToPath } from "node:url";
 const dir = fileURLToPath(new URL("../mm/modules", import.meta.url));
 class El{constructor(t){this.tag=t;this.kids=[];this.attrs={};this.ls={};this.hidden=false;this.disabled=false;this.dataset={};this.textContent="";this.classList={toggle(){}};this.style={setProperty(k,v){this[k]=v}}}
- setAttribute(k,v){this.attrs[k]=v} append(...k){this.kids.push(...k)} appendChild(k){this.kids.push(k);return k} addEventListener(e,f){this.ls[e]=f} click(){if(!this.disabled&&!this.hidden)return this.ls.click()}}
+ setAttribute(k,v){this.attrs[k]=v} append(...k){this.kids.push(...k)} replaceChildren(...k){this.kids=k} appendChild(k){this.kids.push(k);return k} addEventListener(e,f){this.ls[e]=f} click(){if(!this.disabled&&!this.hidden)return this.ls.click()}}
 function run(name,files,cfg,fp){
  let mod; const store={};
  const ctx={document:{createElement:t=>new El(t),createElementNS:(n,t)=>new El(t)},Module:{register:(n,d)=>{mod=d}},setInterval:()=>1,clearInterval(){},Date,Math,Number,String,Object,JSON,Promise,console};
@@ -160,6 +160,19 @@ function sleepfp(st,box){return s=>({on(ev,f){box["on"+ev]=f},state:async()=>st,
   ok(!("OWN_LINE" in T.translations["MMM-FlingPortBreak"])&&!T.translations["MMM-Someone"],"languages: unknown lines and other people's modules are left alone");
   T.translations["MMM-FlingPortBreak"]={[start]:"own"}; translateOwn("MMM-FlingPortBreak");
   ok(T.translations["MMM-FlingPortBreak"][start]==="own","languages: a module's own translation wins"); }
+{ // "Fling Agent": one key by the state, dimming only where the TV allows it, one call at a time
+  let tell, fail=false, hold=null; const sent=[];
+  const at=(state,more={})=>({state,code:9,problems:[],dim:null,busy:"",online:true,...more});
+  const {mod}=run("Agent",["agent-model.js","MMM-FlingPortAgent.js"],{},()=>({on(e,f){tell=f},agent:{get:async()=>at("missing"),
+    run:async a=>{sent.push(a);if(hold)await hold;if(fail)throw new Error("failed")},dim:async l=>{sent.push(l)}}}));
+  await wait(); const d=mod.dom, key=(s,m)=>{tell(at(s,m));return d.key.hidden?"":d.key.textContent};
+  ok(["checking","asking","noadb","missing","old","silent","ok"].map(s=>key(s)).join("|")==="|Подключить ADB|Подключить ADB|Поставить Fling Agent|Обновить Fling Agent|Запустить|","agent: the key of each state");
+  ok(key("ok",{online:false})==="Подключить ADB"&&d.dim.hidden,"agent: a TV asleep offers the way back");
+  let free; hold=new Promise(r=>free=r); key("missing"); d.key.click(); d.key.click(); ok(sent.length===1&&d.key.disabled,"agent: two presses are one install"); free(); await wait(); hold=null;
+  tell(at("missing",{busy:"install"})); ok(d.key.disabled&&d.note.textContent.includes("Подтвердите"),"agent: says to look at the TV"); d.key.click(); ok(sent.length===1,"agent: busy takes no press");
+  fail=true; key("missing"); await d.key.click(); await wait(); ok(d.note.textContent.startsWith("Не получилось"),"agent: a refusal is said"); fail=false;
+  key("ok",{dim:40,problems:[{code:"hot",detail:"88 °C"},{code:"new_one",detail:""}]}); ok(!d.dim.hidden&&d.levels[2].attrs["aria-pressed"]==="true","agent: the level in force");
+  d.levels[0].click(); await wait(); ok(sent.at(-1)===0&&sent.every(x=>["install",0].includes(x)),"agent: dimming off"); }
 { // "TV tools": the restart is asked about on the card, and a refused action is said
   let sent=[], tell, fail=false; const all={actions:["screenshot","input","settings","optimize","reboot"],online:true};
   El.prototype.focus=()=>{};

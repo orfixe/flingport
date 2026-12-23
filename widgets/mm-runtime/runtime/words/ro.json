@@ -151,5 +151,21 @@
  "It goes dark for about a minute, and whatever is playing stops.": "Se întunecă cam un minut, iar ce se redă se oprește.",
  "TV is rebooting…": "TV-ul se repornește…",
  "TV tools": "Instrumente TV",
- "Screenshot, inputs, settings, optimising and restart": "Captură de ecran, intrări, setări, optimizare, repornire"
+ "Screenshot, inputs, settings, optimising and restart": "Captură de ecran, intrări, setări, optimizare, repornire",
+ "Asking the TV…": "Se întreabă TV-ul…",
+ "not installed": "neinstalat",
+ "no answer": "niciun răspuns",
+ "running ✓": "rulează ✓",
+ "App names and icons. Installs Fling Agent on the TV over ADB.": "Numele și pictogramele aplicațiilor. Instalează Fling Agent pe TV prin ADB.",
+ "Install Fling Agent": "Instalează Fling Agent",
+ "Update Fling Agent": "Actualizează Fling Agent",
+ "Dimming": "Estompare",
+ "overheating": "supraîncălzire",
+ "low storage": "spațiu redus",
+ "low memory": "memorie redusă",
+ "weak Wi‑Fi": "Wi‑Fi slab",
+ "Installing on the TV — this can take a couple of minutes…": "Se instalează pe TV — poate dura câteva minute…",
+ "That didn't work. Try again.": "Nu a mers. Încearcă din nou.",
+ "Confirm on the TV screen": "Confirmă pe ecranul TV-ului",
+ "Waiting for “Allow” on the TV…": "Se așteaptă „Permite” pe TV…"
 }

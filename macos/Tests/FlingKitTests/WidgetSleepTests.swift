@@ -273,7 +273,6 @@ private struct SleepNoProcesses: ProcessRunning {
         guard dir.path != "/" else { return }
         let modules = dir.appendingPathComponent("desktop/mm/modules")
         for name in try FileManager.default.contentsOfDirectory(atPath: modules.path) where BundledWidget.isOwn(name) {
-            if name == "MMM-FlingPortTools" { continue }      // build.sh leaves it out: the Mac has no flingport.tools yet
             let p = try WidgetPackage.read(folder: modules.appendingPathComponent(name))
             let old = name.replacingOccurrences(of: "MMM-FlingPort", with: "MMM-Flingport"), q = try p.named(old)
             #expect(q.module.name == old && q.module.permissions == p.module.permissions)

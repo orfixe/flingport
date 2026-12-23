@@ -50,6 +50,10 @@ enum Live {
     static func toggle(_ mode: LiveMode, _ state: AppState) {
         state.lastError = nil
         let s = bind(state)
+        if mode == .screen, s.running != .screen, state.selectedDevice != nil, LiveHelp.isDue(s.options) {
+            LiveHelp.show { toggle(mode, state) }
+            return
+        }
         s.placement = panelPlacement(mode: mode, quality: s.options.quality)
         s.toggle(mode, ip: state.selectedDevice?.ip)
     }
@@ -144,8 +148,12 @@ struct LiveRows: View {
                     icon: "cursorarrow.motionlines") {
                 Live.toggle(.mouseOnly, state)
             }
-            options
-                .padding(.horizontal, 14).padding(.vertical, 3)
+            HStack(spacing: 6) {
+                options
+                Button { LiveHelp.show() } label: { Image(systemName: "questionmark.circle").font(.system(size: 12)) }
+                    .buttonStyle(.borderless).help(tr("How it works")).accessibilityLabel(tr("How it works"))
+            }
+            .padding(.horizontal, 14).padding(.vertical, 3)
         }
     }
 

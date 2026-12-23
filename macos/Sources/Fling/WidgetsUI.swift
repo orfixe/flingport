@@ -87,8 +87,16 @@ enum WidgetGlue {
             return sameFiles(center.installedFiles(w.module), mine)
         }
         center.register(SleepWidgetProvider(RemoteExtrasController.of(state)), for: "sleep")
+        installTools(center, state)
         refreshOwnWiFi(center)
         upgradeOwn(center)
+        // as on the PC (fling_widgets.START_SET), only for somebody who has never had a list
+        center.startSet {
+            try startSet.map { name in
+                guard let dir = resources?.appendingPathComponent("modules/" + name) else { throw WidgetError(WidgetRunner.Stop.noRuntime) }
+                return (try WidgetPackage.read(folder: dir), bundled[name])
+            }
+        }
         center.$widgets.dropFirst().receive(on: RunLoop.main)        // dropFirst: only a change made while running
             .sink { ws in PanelWidgetStore.shared.keepOnly(Set(ws.map(\.id))) }.store(in: &sinks)
         observe(NotificationCenter.default, Climate.didChange) { climate.changed() }
@@ -111,6 +119,56 @@ enum WidgetGlue {
         observe(NSWorkspace.shared.notificationCenter, NSWorkspace.accessibilityDisplayOptionsDidChangeNotification) {
             WidgetCenter.shared.stateChanged()
         }
+    }
+
+    static let startSet = ["MMM-FlingPortNow", "MMM-FlingPortKeys", "MMM-FlingPortSleep", ToolsWidgetProvider.module,
+                           AgentWidgetProvider.module]
+
+    /// The "TV tools" card: what the ADB block, "TV details…" and the remote already do.
+    private static func installTools(_ center: WidgetCenter, _ state: AppState) {
+        let adb = ADBGlue.shared
+        func own(_ w: InstalledWidget, _ module: String) -> Bool {
+            guard w.module == module, let mine = resources?.appendingPathComponent("modules/" + module) else { return false }
+            return sameFiles(center.installedFiles(module), mine)
+        }
+        WidgetBridge.ownToolsModule = { own($0, ToolsWidgetProvider.module) }
+        WidgetBridge.ownAgentModule = { own($0, AgentWidgetProvider.module) }
+        let changes = Publishers.Merge(state.objectWillChange.map { _ in }, adb.objectWillChange.map { _ in })
+            .debounce(for: .milliseconds(200), scheduler: RunLoop.main).eraseToAnyPublisher()
+        let tools = ToolsWidgetProvider(changes: changes, offer: { TVToolOffer(state: state, adb: adb.connectedClient?.ip) }) { tool in
+            switch tool {
+            case .screenshot:
+                guard let url = await ADBGlue.takeScreenshot() else { return false }
+                NSWorkspace.shared.open(url)
+                return true
+            case .input:
+                return await state.pressTVKey(TVKey.input, confirmed: true)
+            case .settings:
+                guard adb.isConnected else { return await state.pressTVKey(TVKey.settings, confirmed: true) }
+                await adb.openTVSettings()
+                return !adb.messageIsError
+            case .optimize:
+                TVTweaksWindow.show(state: state)           // asks there, before anything is changed
+                return true
+            case .reboot:                                   // the card has asked
+                guard let ip = adb.connectedClient?.ip else { return false }
+                await adb.reboot(tv: ip)
+                return !adb.messageIsError
+            case .connect:
+                ConnectWindowController.shared.show(state: state)
+                return true
+            }
+        }
+        center.register(tools, for: "tools")
+        tools.onEmpty = { center.setIdle(ToolsWidgetProvider.module, $0) }
+        let helper = HelperGlue.shared
+        let agent = AgentWidgetProvider(
+            changes: changes, place: { .init(state: state, adb: adb.connectedClient?.ip) }, read: { await helper.agentLook() },
+            connect: { ConnectWindowController.shared.show(state: state) },
+            bring: { await helper.bringAgent(favorites: RemoteExtrasController.of(state).favorites.map(\.package)) },
+            dim: { await helper.setDim($0); return helper.dimLevel })
+        center.register(agent, for: "agent")
+        agent.onEmpty = { center.setIdle(AgentWidgetProvider.module, $0) }
     }
 
     /// A new Flingport brings new files of its Wi-Fi module, and the copy installed by the one

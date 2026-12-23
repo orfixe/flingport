@@ -189,6 +189,23 @@ public final class RemoteExtrasController: ObservableObject {
         favoritesRevision += 1
     }
 
+    /// The tiles anew from the TV's own apps (FavoriteApps.filled); tiles of apps it hasn't go for good.
+    public func fillFavorites(listed: [String], label: (String) -> String?) {
+        guard !listed.isEmpty, !tvID.isEmpty else { return }
+        FavoriteApps.save(FavoriteApps.filled(favorites, listed: listed, label: label), tv: tvID, to: store)
+        fillAnswered()
+    }
+
+    private var fillKey: String { "tilesFillAsked." + tvID }
+    /// Offered once per TV, until answered; in "+" always.
+    public func offersFill(listed: [String]) -> Bool {
+        !tvID.isEmpty && !store.bool(forKey: fillKey) && FavoriteApps.offersFill(favorites, listed: listed)
+    }
+    public func fillAnswered() {
+        store.set(true, forKey: fillKey)
+        favoritesRevision += 1
+    }
+
     @discardableResult
     public func addFavorite(_ app: FavoriteApp) -> Bool {
         let apps = favorites

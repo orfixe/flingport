@@ -114,7 +114,7 @@ and a `package.json` that says what it needs. The user approves it when adding t
 
 | In `flingport` | Meaning |
 |---|---|
-| `permissions` | `state`, `keys`, `volume`, `launch`, `climate` (read), `climate.set` (change), `sleep` (the sleep timer). `tools` is only for FlingPort's own "TV tools" card |
+| `permissions` | `state`, `keys`, `volume`, `launch`, `climate` (read), `climate.set` (change), `sleep` (the sleep timer). `tools` and `agent` are only for FlingPort's own "TV tools" and "Fling Agent" cards |
 | `hosts` | sites it connects to, over https only. No home network addresses |
 
 The name in `Module.register` is the module's name and the name of its main file: letters, digits, `.`, `_`, `-`, up to 64.

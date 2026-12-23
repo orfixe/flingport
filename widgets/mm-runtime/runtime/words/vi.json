@@ -151,5 +151,21 @@
  "It goes dark for about a minute, and whatever is playing stops.": "Màn hình tối khoảng một phút, và nội dung đang phát sẽ dừng.",
  "TV is rebooting…": "TV đang khởi động lại…",
  "TV tools": "Công cụ TV",
- "Screenshot, inputs, settings, optimising and restart": "Chụp màn hình, ngõ vào, cài đặt, tối ưu, khởi động lại"
+ "Screenshot, inputs, settings, optimising and restart": "Chụp màn hình, ngõ vào, cài đặt, tối ưu, khởi động lại",
+ "Asking the TV…": "Đang hỏi TV…",
+ "not installed": "chưa cài",
+ "no answer": "không trả lời",
+ "running ✓": "đang chạy ✓",
+ "App names and icons. Installs Fling Agent on the TV over ADB.": "Tên và biểu tượng ứng dụng. Cài Fling Agent lên TV qua ADB.",
+ "Install Fling Agent": "Cài Fling Agent",
+ "Update Fling Agent": "Cập nhật Fling Agent",
+ "Dimming": "Làm tối",
+ "overheating": "quá nóng",
+ "low storage": "sắp hết dung lượng",
+ "low memory": "sắp hết RAM",
+ "weak Wi‑Fi": "Wi‑Fi yếu",
+ "Installing on the TV — this can take a couple of minutes…": "Đang cài trên TV — có thể mất vài phút…",
+ "That didn't work. Try again.": "Không thành công. Hãy thử lại.",
+ "Confirm on the TV screen": "Xác nhận trên màn hình TV",
+ "Waiting for “Allow” on the TV…": "Đang chờ “Cho phép” trên TV…"
 }

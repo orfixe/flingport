@@ -151,5 +151,21 @@
  "It goes dark for about a minute, and whatever is playing stops.": "Ён выключыцца прыкладна на хвіліну, а тое, што зараз іграе, спыніцца.",
  "TV is rebooting…": "ТБ перазагружаецца…",
  "TV tools": "Інструменты ТБ",
- "Screenshot, inputs, settings, optimising and restart": "Здымак экрана, уваходы, налады, аптымізацыя, перазагрузка"
+ "Screenshot, inputs, settings, optimising and restart": "Здымак экрана, уваходы, налады, аптымізацыя, перазагрузка",
+ "Asking the TV…": "Запыт да ТВ…",
+ "not installed": "не ўсталяваны",
+ "no answer": "няма адказу",
+ "running ✓": "працуе ✓",
+ "App names and icons. Installs Fling Agent on the TV over ADB.": "Назвы і значкі праграм. Усталёўвае на ТВ Fling Agent праз ADB.",
+ "Install Fling Agent": "Усталяваць Fling Agent",
+ "Update Fling Agent": "Абнавіць Fling Agent",
+ "Dimming": "Зацямненне",
+ "overheating": "перагрэў",
+ "low storage": "мала месца",
+ "low memory": "мала памяці",
+ "weak Wi‑Fi": "слабы Wi‑Fi",
+ "Installing on the TV — this can take a couple of minutes…": "Усталяванне на ТВ — гэта можа заняць пару хвілін…",
+ "That didn't work. Try again.": "Не атрымалася. Паспрабуйце яшчэ раз.",
+ "Confirm on the TV screen": "Пацвердзіце на экране ТВ",
+ "Waiting for “Allow” on the TV…": "Чаканне «Дазволіць» на ТВ…"
 }

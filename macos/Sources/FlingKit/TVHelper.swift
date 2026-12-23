@@ -246,6 +246,36 @@ public final class TVHelper: ObservableObject {
         }
     }
 
+    /// How the agent is, for its card (WidgetAgent.swift); nil: no ADB, or the TV didn't say. Installs nothing.
+    public func agentLook() async -> AgentLook? {
+        guard let cc = adb.connectedClient else { return nil }
+        let c = cc.client, ip = cc.ip
+        let link = linkFor(ip, c)
+        let look = await offPool(.userInitiated) { () -> AgentLook? in
+            guard let r = try? c.shell(ip, "dumpsys package \(TVAgent.package) | grep -m1 versionCode=", timeout: 8), !r.timedOut,
+                  r.exitCode <= 1, r.exitCode >= 0, r.stderr.isEmpty else { return nil }        // grep's 1: not there
+            let code = TVAgent.installedCode(r.stdout)
+            guard code > 0 else { return AgentLook(.missing) }
+            var out = AgentLook(code < TVAgent.versionCode ? .old : .silent, code: code)
+            guard link.alive || link.open(), link.answering() else { return out }
+            if out.state == .silent { out.state = .ok }
+            if let h = try? link.health(), case .problems(let p) = TVReport.agent(h) { out.problems = p }
+            if link.hello?.has("dim") == true { out.dim = try? link.dim() }
+            return out
+        }
+        if let d = look?.dim, adb.ip == ip { dimLevel = d }
+        return look
+    }
+
+    /// The card's "Install", "Update" and "Start": pressing it is the person's yes to the helper.
+    public func bringAgent(favorites: [String]) async {
+        if let ip = adb.connectedClient?.ip, !settingUp.contains(ip) { ensured.remove(ip) }    // not two installs at once
+        consent = .yes
+        defaults.set(consent?.rawValue, forKey: Self.consentKey)
+        await setUpAgent(asked: true)
+        Task { await connected(favorites: favorites) }        // the names and icons, which don't keep the card waiting
+    }
+
     /// "Install / Update Fling Agent": the person asks, so a TV already set up in this run is set up again.
     public func installAgent(favorites: [String]) {
         if let ip = adb.connectedClient?.ip, !settingUp.contains(ip) { ensured.remove(ip) }    // not two installs at once

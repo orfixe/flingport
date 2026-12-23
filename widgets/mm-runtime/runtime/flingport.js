@@ -120,6 +120,12 @@ const tools = {
 	get: () => call("tools.get"),
 	run: (action) => call("tools.run", { action })
 };
+// The same for FlingPort's own "Fling Agent" card
+const agent = {
+	get: () => call("agent.get"),
+	run: (action) => call("agent.run", { action }),
+	dim: (level) => call("agent.dim", { level })
+};
 globalThis.flingport = Object.freeze({
 	state: () => call("state"),
 	on,
@@ -132,7 +138,8 @@ globalThis.flingport = Object.freeze({
 	}),
 	climate: Object.freeze(climate),
 	sleep: Object.freeze(sleep),
-	tools: Object.freeze(tools)
+	tools: Object.freeze(tools),
+	agent: Object.freeze(agent)
 });
 // node_helper.js never runs here: a message to it ends in the log, once per kind
 const told = new Set();

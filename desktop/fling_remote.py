@@ -712,6 +712,10 @@ class Remote(QObject):
     def dim_level(self) -> int:
         return self._dim.get(self.s.ip, 0)
 
+    def dim_is(self, ip: str, level: int):
+        """What the agent on the TV itself says (the Fling Agent mini app)."""
+        self._dim[ip] = level
+
     def set_dim(self, level: int):
         s, ip = self.s, self.s.ip
         if F.SV.is_sv(s.device):

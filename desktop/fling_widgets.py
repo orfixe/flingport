@@ -37,11 +37,13 @@ MAX_STORE, MAX_CONFIG, MAX_CALL = 64 << 10, 64 << 10, 128 << 10
 MIN_H, MAX_H = 40, 400
 MAX_HOSTS = 32
 NAME_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
-PERMISSIONS = ("state", "keys", "volume", "launch", "climate", "climate.set", "sleep", "tools")
-OWN_ONLY = ("tools",)              # only for a module that comes with FlingPort, file for file (genuine)
+PERMISSIONS = ("state", "keys", "volume", "launch", "climate", "climate.set", "sleep", "tools", "agent")
+OWN_ONLY = ("tools", "agent")      # only for a module that comes with FlingPort, file for file (genuine)
 TOOLS = ("screenshot", "input", "settings", "optimize", "reboot", "connect")      # all that "tools" can do
+AGENT = ("connect", "install", "start", "refresh")   # all that "agent" can do, beside dimming to one of DIMS
+DIMS = (0, 20, 40, 60, 80)
 # what a new user finds in the second window, in this order (start_set)
-START_SET = ("MMM-FlingPortNow", "MMM-FlingPortKeys", "MMM-FlingPortSleep", "MMM-FlingPortTools")
+START_SET = ("MMM-FlingPortNow", "MMM-FlingPortKeys", "MMM-FlingPortSleep", "MMM-FlingPortTools", "MMM-FlingPortAgent")
 MAX_SLEEP = 600                    # minutes, as the "Sleep timer" action
 
 
@@ -1016,6 +1018,7 @@ class Api:
          resize(height) · blocked(host) · later(fn, done)  fn() on a worker, done(value, error) here
          sleep() -> {until: epoch ms or None, fired} · set_sleep(minutes)  0 cancels; FlingPort's one sleep timer
          tools() -> {actions, online} · tool(action, done)  done(error or None) once
+         agent() -> fling_widgetagent.info · agent_run(action, done) · agent_dim(level, done)  the same done
     `own`: the page's files are FlingPort's own (genuine); without it nothing of OWN_ONLY is answered."""
 
     def __init__(self, record: dict, store: Store, app, clock=time.monotonic, own: bool = False):
@@ -1041,6 +1044,9 @@ class Api:
                 raise ApiError("bad")
             if method in CLIMATE:
                 self._climate(method, args, reply)
+                return
+            if method in ("agent.run", "agent.dim"):
+                self._agent(method, args, reply)
                 return
             if method == "tools.run":
                 self._tool(args, reply)
@@ -1122,13 +1128,34 @@ class Api:
         if action not in tools_data(self.app.tools())["actions"]:
             raise ApiError("unavailable")
         self.tool_calls.take()
+        self.app.tool(action, self._once(reply))
+
+    @staticmethod
+    def _once(reply, value=None):
         said = []
 
         def done(error):
             if not said:
                 said.append(True)
-                reply(None, "failed" if error else None)
-        self.app.tool(action, done)
+                reply(None if error else value, "failed" if error else None)
+        return done
+
+    def _agent_get(self, a):
+        self._need("agent")
+        return agent_data(self.app.agent())
+
+    def _agent(self, method, a, reply):
+        """As _tool: one of a fixed list, or one of the five steps of dimming."""
+        self._need("agent")
+        run = method == "agent.run"
+        v = a.get("action" if run else "level")
+        if len(a) != 1 or not (isinstance(v, str) and v in AGENT if run else type(v) is int and v in DIMS):
+            raise ApiError("bad")
+        now = self.app.agent() or {}
+        if v not in now.get("can", ()) if run else now.get("dim") is None:
+            raise ApiError("unavailable")
+        self.tool_calls.take()
+        (self.app.agent_run if run else self.app.agent_dim)(v, self._once(reply, True))
 
     def _resize(self, a):
         h = a.get("height")
@@ -1144,7 +1171,8 @@ class Api:
 
     _METHODS = {"boot": _boot, "state": _state, "key": _key, "volume": _volume, "launch": _launch,
                 "store.get": _get, "store.set": _set, "resize": _resize, "blocked": _blocked,
-                "sleep.get": _sleep_get, "sleep.set": _sleep_set, "tools.get": _tools_get}
+                "sleep.get": _sleep_get, "sleep.set": _sleep_set, "tools.get": _tools_get,
+                "agent.get": _agent_get}
 
     def _climate(self, method, a, reply):
         self._need(CLIMATE[method])
@@ -1195,6 +1223,18 @@ def tools_data(t) -> dict:
     """What the "TV tools" card may offer on the chosen TV, and whether the TV is there to do it."""
     t = t if isinstance(t, dict) else {}
     return {"actions": [a for a in TOOLS if a in (t.get("actions") or ())], "online": t.get("online") is True}
+
+
+AGENT_STATES = ("noadb", "asking", "checking", "missing", "old", "silent", "ok")
+
+
+def agent_data(d) -> dict:
+    """What the "Fling Agent" card is told; no addresses."""
+    d = d if isinstance(d, dict) else {}
+    code, dim = d.get("code"), d.get("dim")
+    return {"state": d.get("state") if d.get("state") in AGENT_STATES else "noadb", "code": code if type(code) is int else None,
+            "problems": [{"code": str(p["code"]), "detail": no_address(p["detail"]) or ""} for p in d.get("problems") or ()],
+            "dim": dim if dim in DIMS else None, "busy": "install" if d.get("busy") == "install" else "", "online": d.get("online") is not False}
 
 
 def sleep_moved(was: dict | None, now: dict) -> bool:

@@ -7,11 +7,12 @@
  * The sleep timer: sleep=MINUTES (running, 0.1 is six seconds) | fired (it has turned the TV off) | none (a host without sleep.*).
  * What the TV takes: can=JSON as state().can. told=1: another card says that the TV is away.
  * The "TV tools" card: tools=screenshot,reboot,... ; toolfail=1: every tool fails.
+ * The "Fling Agent" card: agent=ok|missing|old|silent|noadb|asking|checking, problems=hot,disk_low,...
  * Not part of the app: the platforms inject their own __flingportCall.
  */
 (() => {
 	const q = new URLSearchParams(location.search), flag = (k, d) => (q.has(k) ? q.get(k) === "1" : d);
-	const perms = (q.get("perms") ?? "state,keys,volume,launch,climate,climate.set,sleep,tools").split(",");
+	const perms = (q.get("perms") ?? "state,keys,volume,launch,climate,climate.set,sleep,tools,agent").split(",");
 	const theme = { dark: flag("dark", true), accent: "#4a7dd6" }, lang = q.get("lang") || "en", motion = flag("motion", true);
 	const away = q.get("tv"), level = q.get("volume");
 	const tv = { tv: { name: away === "none" ? null : "Living room TV", online: !away }, app: away ? null : q.get("app") ?? "YouTube",
@@ -74,6 +75,9 @@
 			need("tools");
 			if (flag("toolfail", false)) throw new Error("failed");
 		},
+		"agent.get": () => (need("agent"), { state: q.get("agent") ?? "ok", code: 9, problems: q.get("problems") ? q.get("problems").split(",").map((code) => ({ code, detail: "" })) : [], dim: q.has("agent") && q.get("agent") !== "ok" ? null : 0, busy: "", online: !away }),
+		"agent.run": () => need("agent"),
+		"agent.dim": () => need("agent"),
 		"sleep.get": () => (need("sleep"), napNow()),
 		"sleep.set": ({ minutes }) => {
 			need("sleep");

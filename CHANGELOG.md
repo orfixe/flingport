@@ -13,8 +13,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 ## [1.0.0] - 2026-12-24
 
 ### Added
-- **Windows, Linux: mini apps are ready from the start.** Whoever never set them up finds four in the second window: Now on TV, Quick keys, Sleep timer and the new TV tools. They follow the chosen TV.
-- Windows, Linux: new mini app “TV tools”: screenshot, inputs, settings, optimising and restart, as far as the chosen TV has them.
+- **Mini apps are ready from the start** (Windows, Linux, macOS). Whoever never set them up finds five in the second window: Now on TV, Quick keys, Sleep timer and the new TV tools and Fling Agent. They follow the chosen TV.
+- **New mini app “Fling Agent”** (Windows, Linux, macOS): how FlingPort's helper on the TV is and what it warns of, one button to install, update or start it, and dimming the picture.
+- New mini app “TV tools” (Windows, Linux, macOS): screenshot, inputs, settings, optimising and restart, as far as the chosen TV has them.
 - Windows, Linux: Quick keys hides a key that can't work on the chosen TV; Sleep timer hides on a TV it can't turn off.
 - **Android: arranging the remote is a picture now.** Settings → Panel layout shows the remote itself: drag a block by its dots or hold it, take it off with the minus, put it back from "Add". Presets, key sizes, styles and shapes are pictures too. The pencil on the main screen opens the same picture; a tap on the app tiles or your own keys opens them for changes. The page's words no longer run into the clock.
 - **Android: the TV's window is redrawn**: memory and storage with bars, the facts in cards, the actions as buttons with icons, restart apart from them.
@@ -82,6 +83,8 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: when a TV doesn't answer, the screens for its apps, “Optimise TV” and installing say why and offer to try again.
 - Android: an older Fling Agent on the TV is updated by itself, once and not while something plays; its permissions and settings stay.
 - Windows, Linux, macOS: “Control from the keyboard” is a row with an icon that says what the keyboard does now, and a click anywhere on it switches it. The compact view has it too.
+- macOS: LIVE shows its keys on one card before it opens the first time; “?” shows it again.
+- macOS: app tiles show the app's icon over its name and can be filled with the TV's own apps in one click.
 - macOS: the mini apps, their names in Settings too, speak all the languages of FlingPort.
 - macOS: names for VoiceOver on the remote's keys, sliders and fields; ⌘C, ⌘V and ⌘A work in text fields.
 - macOS: with the panel closed FlingPort no longer asks the TV for its volume.

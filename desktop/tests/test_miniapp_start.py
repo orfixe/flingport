@@ -24,7 +24,7 @@ import fling_widgettv as TV                                         # noqa: E402
 import fling_widgetui as U                                          # noqa: E402
 from tests.test_miniapp_sleep import FakeEngine, spin               # noqa: E402
 
-NOW, KEYS, SLEEP, TOOLS = W.START_SET
+NOW, KEYS, SLEEP, TOOLS, AGENT = W.START_SET
 IP = "192.0.2.10"
 
 
@@ -79,8 +79,8 @@ class Set(unittest.TestCase):
         lib.remove(TOOLS)
         lib.update(KEYS, enabled=False)
         U.first_cards(self.root, [])
-        self.assertEqual(self.names(), [NOW, SLEEP])
-        for n in (NOW, KEYS, SLEEP):
+        self.assertEqual(self.names(), [NOW, SLEEP, AGENT])
+        for n in (NOW, KEYS, SLEEP, AGENT):
             lib.remove(n)
         self.assertFalse(U.first_cards(self.root, []))
         self.assertEqual(self.names(), [])

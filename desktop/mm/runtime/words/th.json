@@ -151,5 +151,21 @@
  "It goes dark for about a minute, and whatever is playing stops.": "หน้าจอมืดประมาณหนึ่งนาที และสิ่งที่กำลังเล่นจะหยุด",
  "TV is rebooting…": "ทีวีกำลังรีบูต…",
  "TV tools": "เครื่องมือทีวี",
- "Screenshot, inputs, settings, optimising and restart": "ภาพหน้าจอ อินพุต การตั้งค่า ปรับให้เหมาะสม และรีบูต"
+ "Screenshot, inputs, settings, optimising and restart": "ภาพหน้าจอ อินพุต การตั้งค่า ปรับให้เหมาะสม และรีบูต",
+ "Asking the TV…": "กำลังสอบถามทีวี…",
+ "not installed": "ไม่ได้ติดตั้ง",
+ "no answer": "ไม่ตอบ",
+ "running ✓": "ทำงานอยู่ ✓",
+ "App names and icons. Installs Fling Agent on the TV over ADB.": "ชื่อและไอคอนแอป จะติดตั้ง Fling Agent บนทีวีผ่าน ADB",
+ "Install Fling Agent": "ติดตั้ง Fling Agent",
+ "Update Fling Agent": "อัปเดต Fling Agent",
+ "Dimming": "การหรี่แสง",
+ "overheating": "ร้อนเกินไป",
+ "low storage": "พื้นที่เก็บข้อมูลเหลือน้อย",
+ "low memory": "หน่วยความจำเหลือน้อย",
+ "weak Wi‑Fi": "Wi‑Fi อ่อน",
+ "Installing on the TV — this can take a couple of minutes…": "กำลังติดตั้งบนทีวี — อาจใช้เวลาสองสามนาที…",
+ "That didn't work. Try again.": "ไม่สำเร็จ ลองอีกครั้ง",
+ "Confirm on the TV screen": "ยืนยันบนหน้าจอทีวี",
+ "Waiting for “Allow” on the TV…": "กำลังรอการกด “อนุญาต” บนทีวี…"
 }

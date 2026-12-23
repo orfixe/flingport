@@ -164,6 +164,24 @@
    }
   },
   {
+   "module": "MMM-FlingPortAgent",
+   "kind": "miniapp",
+   "offline": true,
+   "title": {
+    "en": "Fling Agent",
+    "ru": "Fling Agent"
+   },
+   "desc": {
+    "en": "The helper on the TV: state, installing, dimming",
+    "ru": "Помощник на ТВ: состояние, установка, затемнение"
+   },
+   "hosts": [],
+   "height": 0,
+   "config": {
+    "en": {}
+   }
+  },
+  {
    "module": "MMM-FlingPortFavorites",
    "kind": "module",
    "title": {

@@ -151,5 +151,21 @@
  "It goes dark for about a minute, and whatever is playing stops.": "Si spegne per circa un minuto, e quello che sta riproducendo si ferma.",
  "TV is rebooting…": "Il TV si sta riavviando…",
  "TV tools": "Strumenti TV",
- "Screenshot, inputs, settings, optimising and restart": "Schermata, ingressi, impostazioni, ottimizzazione, riavvio"
+ "Screenshot, inputs, settings, optimising and restart": "Schermata, ingressi, impostazioni, ottimizzazione, riavvio",
+ "Asking the TV…": "Richiesta al TV…",
+ "not installed": "non installato",
+ "no answer": "nessuna risposta",
+ "running ✓": "in esecuzione ✓",
+ "App names and icons. Installs Fling Agent on the TV over ADB.": "Nomi e icone delle app. Installa Fling Agent sul TV tramite ADB.",
+ "Install Fling Agent": "Installa Fling Agent",
+ "Update Fling Agent": "Aggiorna Fling Agent",
+ "Dimming": "Attenuazione",
+ "overheating": "surriscaldamento",
+ "low storage": "spazio insufficiente",
+ "low memory": "memoria insufficiente",
+ "weak Wi‑Fi": "Wi‑Fi debole",
+ "Installing on the TV — this can take a couple of minutes…": "Installazione sul TV: può richiedere un paio di minuti…",
+ "That didn't work. Try again.": "Non ha funzionato. Riprova.",
+ "Confirm on the TV screen": "Conferma sullo schermo del TV",
+ "Waiting for “Allow” on the TV…": "In attesa di “Consenti” sul TV…"
 }

@@ -58,6 +58,15 @@ struct FavoriteAppsGrid: View {
             if let editing { editRow(editing) }
             if adb.isConnected, helper.consent == nil {
                 HelperConsentRow(helper: helper) { extras.favorites.map(\.package) }
+            } else if extras.offersFill(listed: helper.tvApps) {
+                HStack(spacing: 6) {
+                    Image(systemName: "square.grid.2x2").font(.system(size: 10)).foregroundStyle(.secondary)
+                    Button(tr("Fill with the TV's apps")) { fill() }.controlSize(.small)
+                    Spacer()
+                    Button(tr("Keep mine")) { extras.fillAnswered() }.controlSize(.small)
+                }
+                .padding(8)
+                .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 6))
             }
         }
         .padding(.horizontal, 12).padding(.bottom, 8)
@@ -68,6 +77,8 @@ struct FavoriteAppsGrid: View {
         }
         .onChange(of: state.tvCurrentApp, initial: true) { _, pkg in extras.sawOpen(pkg) }
     }
+
+    private func fill() { extras.fillFavorites(listed: helper.tvApps) { helper.label($0) } }
 
     // MARK: - menus
 
@@ -109,6 +120,7 @@ struct FavoriteAppsGrid: View {
                 Divider()
             }
             if !helper.tvApps.isEmpty {
+                Button(tr("Fill with the TV's apps")) { fill() }
                 let fromTV = helper.tvApps.filter { !have.contains($0) && !FavoriteApps.launchers.contains($0) }
                 Menu(tr("Add an app")) {
                     if fromTV.isEmpty { Text(tr("Every app on the TV has a tile already")) }
@@ -139,20 +151,21 @@ struct FavoriteAppsGrid: View {
         } label: {
             if empty {
                 Label(tr("Add apps to the panel"), systemImage: "plus")
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.system(size: 11.5, weight: .medium)).foregroundStyle(Color.accentColor)
+                    .frame(maxWidth: .infinity).contentShape(Rectangle())
             } else {
                 // the name is on the picture: a label on a borderless menu itself is not read
-                Image(systemName: "plus").font(.system(size: 10, weight: .semibold)).accessibilityLabel(tr("Add an app"))
+                Image(systemName: "plus").font(.system(size: 14, weight: .medium)).foregroundStyle(Color.accentColor)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
+                    .accessibilityLabel(tr("Add an app"))
             }
         }
-        .menuStyle(.borderlessButton)
+        .menuStyle(.button).buttonStyle(.plain)      // the whole tile opens it, the plus in its middle
         .menuIndicator(.hidden)
-        .controlSize(.small)                 // the menu ignores the label's font: this sizes it
-        // the borderless menu drops a label's background, so the chip sits behind it
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: empty ? nil : .infinity)
         .padding(.vertical, empty ? 7 : 3)
-        .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 5))
-        .contentShape(RoundedRectangle(cornerRadius: 5))
+        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         .help(tr("Add an app"))
     }
 

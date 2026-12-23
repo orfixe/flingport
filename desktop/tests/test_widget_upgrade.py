@@ -28,6 +28,7 @@ OLD = {"MMM-FlingportKeys": ("Быстрые кнопки", "Quick keys"), "MMM-
        "MMM-FlingportFavorites": ("Избранное для ТВ", "Favourites for the TV")}
 MINI = ["MMM-FlingPortNow", "MMM-FlingPortVolume", "MMM-FlingPortVolStep", "MMM-FlingPortMute", "MMM-FlingPortPlay",
         "MMM-FlingPortTools",
+        "MMM-FlingPortAgent",
         "MMM-FlingPortSource", "MMM-FlingPortChannels", "MMM-FlingPortHome", "MMM-FlingPortBack", "MMM-FlingPortInfo",
         "MMM-FlingPortSleep", "MMM-FlingPortBreak"]   # as the list has them
 

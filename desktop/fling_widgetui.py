@@ -33,6 +33,7 @@ import fling_widgetdrag as WD
 import fling_widgetplaces as WP
 import fling_widgetnet as NET
 import fling_widgets as W
+import fling_widgetagent as WA
 import fling_widgettv as TV
 
 F = None          # the fling_app module (bind)
@@ -49,7 +50,8 @@ NAMES = {"MMM-FlingPortKeys": ("Быстрые кнопки", "Quick keys"),
          "MMM-FlingPortPlay": ("Пауза / Играть", "Play / Pause"),
          "MMM-FlingPortVolStep": ("Громкость ±", "Volume ±"), "MMM-FlingPortInfo": ("Инфо", "Info"),
          "MMM-FlingPortSource": ("Источник", "Input"), "MMM-FlingPortSleep": ("Таймер сна", "Sleep timer"),
-         "MMM-FlingPortTools": ("Инструменты ТВ", "TV tools")}
+         "MMM-FlingPortTools": ("Инструменты ТВ", "TV tools"),
+         "MMM-FlingPortAgent": ("Fling Agent", "Fling Agent")}
 PERMISSION_TEXT = {
     "state": "Видеть, что играет на ТВ, его название и громкость",
     "keys": "Нажимать кнопки пульта",
@@ -59,6 +61,7 @@ PERMISSION_TEXT = {
     "climate.set": "Менять температуру на термостате",
     "sleep": "Выключать ТВ по таймеру",
     "tools": "Делать снимок экрана ТВ, открывать его входы, настройки и оптимизацию, перезагружать его",
+    "agent": "Ставить и запускать Fling Agent на ТВ, видеть его сообщения и затемнять картинку",
 }
 MODULES_URL = "https://modules.magicmirror.builders/"
 GUIDE_URL = "https://github.com/orfixe/flingport/blob/main/docs/widgets-guide{}.md"
@@ -76,6 +79,7 @@ PHRASES = [
     (PERMISSION_TEXT["sleep"], "Turn the TV off on a timer"),
     ("Не для выбранного ТВ: {n}", "Not for the chosen TV: {n}"),
     (PERMISSION_TEXT["tools"], "Take a screenshot of the TV, open its inputs, settings and optimisation, restart it"),
+    (PERMISSION_TEXT["agent"], "Install and start Fling Agent on the TV, see what it reports and dim the picture"),
     ("Модули MagicMirror² (zip или папка) во втором окне. FlingPort с проектом не связан.",
      "MagicMirror² modules (zip or folder) in the second window. Not affiliated with the project."),
     ("Мини-приложений пока нет.", "No mini apps yet."),
@@ -156,7 +160,7 @@ def bind(mod) -> None:
     global F
     if F is not None:
         return
-    F = MC.F = TV.F = mod
+    F = MC.F = TV.F = WA.F = mod
     import fling_miniforms                            # it stands on this module, so not at the top
     mod.EN_PHRASES.extend(PHRASES + fling_miniforms.PHRASES)
     mod.EN_PHRASES.sort(key=lambda kv: -len(kv[0]))
@@ -783,6 +787,16 @@ class AppLink:
     def tool(self, action: str, done):
         TV.run_tool(self.s, action, self.card.cards.panel, done)
 
+    def agent(self) -> dict | None:
+        d = WA.info(self.s)
+        return d and {**d, "can": WA.allowed(d)}
+
+    def agent_run(self, action: str, done):
+        WA.run(self.s, action, self.card.cards.panel, done)
+
+    def agent_dim(self, level: int, done):
+        WA.dim(self.s, level, done)
+
     def resize(self, h):
         self.card.set_height(h)
 
@@ -888,7 +902,7 @@ class Card(QFrame):
         self.api = W.Api(self.record, W.Store(lib.store_file(self.record["module"])), AppLink(self.cards.state, self),
                          own=self._own(lib))
         self._pings, self._there = 0, False
-        self._look = self._state = self._climate = self._sleep = self._tools = None
+        self._look = self._state = self._climate = self._sleep = self._tools = self._agent = None
         self.view = self.cards.engine.make_view(Page(self, self.record, lib.folder(self.record["module"])))
         self.view.setFixedHeight(self.record["height"] or 80)
         self.box.addWidget(self.view)
@@ -1009,6 +1023,11 @@ class Card(QFrame):
             if tl != self._tools:
                 self._tools = tl
                 self.tell("tools", tl)
+        if "agent" in self.record["permissions"] and self.api.own:
+            ag = W.agent_data(self.api.app.agent())
+            if ag != self._agent:
+                self._agent = ag
+                self.tell("agent", ag)
 
     def push_climate(self):
         if self.view is not None and "climate" in self.record["permissions"]:

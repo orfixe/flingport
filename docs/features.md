@@ -139,8 +139,8 @@ too: ZeroTier, NetBird, WireGuard. See [tailscale.md](tailscale.md).
   *Theme* and *Settings*.
 - Messages stand at the top of the panel: what went wrong, what is being sent, what is done. With the panel closed they come as the system's notifications.
 - Mini apps beside the remote (on the computer and the Mac, *Settings → Mini apps*). On Windows and Linux that page shows the cards as
-  they look: a click adds one, dragging changes the order. Twelve are cards with one
-  or two large keys: Now on TV, Break, Sleep timer, TV tools (Windows and Linux), Volume, Mute, Channels, TV Home, Back,
+  they look: a click adds one, dragging changes the order. Thirteen are cards with one
+  or two large keys: Now on TV, Break, Sleep timer, TV tools, Fling Agent, Volume, Mute, Channels, TV Home, Back,
   Input, Play / Pause, Volume ± and Info. There are also quick keys, climate, “What's on”, favourites, Wi-Fi for guests
   and [MagicMirror²](../widgets/README.md) modules.
 - On the Mac: remotes for the desktop and Notification Center — three widgets, small to large.

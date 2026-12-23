@@ -69,6 +69,15 @@ enum ShotHarness {
                             status: CastStatus(title: nil, elapsed: nil, duration: nil, volume: 40, muted: false))
             }
         }
+        // FLING_SHOT_TILES=1: the app tiles, with no TV to name them
+        if ProcessInfo.processInfo.environment["FLING_SHOT_TILES"] != nil {
+            RemoteExtrasController.of(state).setFavorites(FavoriteApps.defaults + [FavoriteApp(package: "org.videolan.vlc")])
+        }
+        // FLING_SHOT_LIVEHELP=1: LIVE's first card
+        if ProcessInfo.processInfo.environment["FLING_SHOT_LIVEHELP"] != nil {
+            save(LiveHelpCard(done: {}).fixedSize(), "live-help-\(suffix)", folder)
+            exit(0)
+        }
         // FLING_SHOT_PANEL=<name>: only the panel, as <name>.png (the README's hero.gif, one per theme)
         if let only = ProcessInfo.processInfo.environment["FLING_SHOT_PANEL"], !only.isEmpty {
             save(PanelView(state: state, probesPermissions: false).fixedSize(), only, folder)

@@ -151,5 +151,21 @@
  "It goes dark for about a minute, and whatever is playing stops.": "大约会黑屏一分钟，正在播放的内容会停止。",
  "TV is rebooting…": "电视正在重启…",
  "TV tools": "电视工具",
- "Screenshot, inputs, settings, optimising and restart": "截图、输入源、设置、优化和重启"
+ "Screenshot, inputs, settings, optimising and restart": "截图、输入源、设置、优化和重启",
+ "Asking the TV…": "正在询问电视…",
+ "not installed": "未安装",
+ "no answer": "无响应",
+ "running ✓": "运行中 ✓",
+ "App names and icons. Installs Fling Agent on the TV over ADB.": "应用名称和图标。通过 ADB 在电视上安装 Fling Agent。",
+ "Install Fling Agent": "安装 Fling Agent",
+ "Update Fling Agent": "更新 Fling Agent",
+ "Dimming": "调暗",
+ "overheating": "过热",
+ "low storage": "存储空间不足",
+ "low memory": "内存不足",
+ "weak Wi‑Fi": "Wi‑Fi 信号弱",
+ "Installing on the TV — this can take a couple of minutes…": "正在安装到电视 — 可能需要几分钟…",
+ "That didn't work. Try again.": "未成功。请重试。",
+ "Confirm on the TV screen": "请在电视屏幕上确认",
+ "Waiting for “Allow” on the TV…": "正在等待电视上点“允许”…"
 }

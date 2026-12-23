@@ -151,5 +151,21 @@
  "It goes dark for about a minute, and whatever is playing stops.": "Het wordt ongeveer een minuut donker, en wat er speelt stopt.",
  "TV is rebooting…": "Tv herstart…",
  "TV tools": "Tv-hulpmiddelen",
- "Screenshot, inputs, settings, optimising and restart": "Schermafbeelding, ingangen, instellingen, optimaliseren, herstart"
+ "Screenshot, inputs, settings, optimising and restart": "Schermafbeelding, ingangen, instellingen, optimaliseren, herstart",
+ "Asking the TV…": "Aan de tv vragen…",
+ "not installed": "niet geïnstalleerd",
+ "no answer": "geen antwoord",
+ "running ✓": "actief ✓",
+ "App names and icons. Installs Fling Agent on the TV over ADB.": "Namen en symbolen van apps. Installeert Fling Agent op de tv via ADB.",
+ "Install Fling Agent": "Fling Agent installeren",
+ "Update Fling Agent": "Fling Agent bijwerken",
+ "Dimming": "Dimmen",
+ "overheating": "oververhitting",
+ "low storage": "weinig opslag",
+ "low memory": "weinig geheugen",
+ "weak Wi‑Fi": "zwakke wifi",
+ "Installing on the TV — this can take a couple of minutes…": "Installeren op de tv — dit kan een paar minuten duren…",
+ "That didn't work. Try again.": "Dat is niet gelukt. Probeer het opnieuw.",
+ "Confirm on the TV screen": "Bevestig op het tv-scherm",
+ "Waiting for “Allow” on the TV…": "Wachten op “Toestaan” op de tv…"
 }

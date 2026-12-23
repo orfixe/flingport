@@ -211,6 +211,8 @@ def fits(s, record: dict, others) -> bool:
     name = record["module"]
     if name == "MMM-FlingPortTools":
         return "tools" in record["permissions"] and bool(tools(s))
+    if name == "MMM-FlingPortAgent":
+        return "agent" in record["permissions"] and android(s)
     if name not in ("MMM-FlingPortKeys", "MMM-FlingPortSleep"):
         return True
     if not s.device:                                 # "Now on TV" says there is no TV: once is enough

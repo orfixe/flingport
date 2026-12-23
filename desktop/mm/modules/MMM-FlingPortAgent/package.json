@@ -1,0 +1,16 @@
+{
+  "name": "mmm-flingportagent",
+  "version": "1.0.0",
+  "description": "Fling Agent on the TV: its state, installing, starting, dimming. Works only as it comes with FlingPort.",
+  "license": "MIT",
+  "author": "orfixe",
+  "private": true,
+  "main": "MMM-FlingPortAgent.js",
+  "scripts": {
+    "test": "node --test test/model.test.mjs"
+  },
+  "flingport": {
+    "permissions": ["agent"],
+    "hosts": []
+  }
+}

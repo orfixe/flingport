@@ -67,6 +67,7 @@ enum WidgetsRU {
             "Видеть сети Wi-Fi, сохранённые на этом Mac, и — после ввода вашего пароля — их пароли",
         "Change the thermostat": "Управлять термостатом",
         "Turn the TV off on a timer": "Выключать ТВ по таймеру",
+        "TV tools": "Инструменты ТВ",
         // problems
         "This is not a MagicMirror² module: no file in it calls Module.register.":
             "Это не модуль MagicMirror²: ни один файл в нём не вызывает Module.register.",

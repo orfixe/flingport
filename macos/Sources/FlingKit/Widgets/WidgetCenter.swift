@@ -46,7 +46,7 @@ public final class WidgetCenter: ObservableObject {
     private func event(_ namespace: String, _ value: Any) {
         guard let read = WidgetPermission(rawValue: namespace) else { return }
         let clean = WidgetScrub.value(value)
-        for r in shownRunners where r.bridge.has(read) {
+        for r in shownRunners where r.bridge.has(read) && WidgetBridge.owns(r.bridge.widget, read) {
             if let text = WidgetJSON.text(r.bridge.allowed(clean)) { r.emit(namespace, text) }
         }
     }
@@ -64,7 +64,18 @@ public final class WidgetCenter: ObservableObject {
 
     // MARK: - the panel
 
-    public var shown: [InstalledWidget] { widgets.filter(\.enabled) }
+    public var shown: [InstalledWidget] { widgets.filter { $0.enabled && !idle.contains($0.id) } }
+    /// Cards that are on but have nothing to do on the chosen TV: not shown, not running.
+    @Published public private(set) var idle: Set<String> = []
+
+    public func setIdle(_ id: String, _ on: Bool) {
+        guard idle.contains(id) != on else { return }
+        if on { idle.insert(id) } else { idle.remove(id) }
+        if let w = widgets.first(where: { $0.id == id }), w.enabled { runner(w).setVisible(visible && !on) }
+        updateProviders()
+        if visible, !on { stateChanged() }
+    }
+
     private var shownRunners: [WidgetRunner] { shown.compactMap { runners[$0.id] } }
 
     /// The page of an enabled widget; made on first use, started while the panel is open.
@@ -107,7 +118,7 @@ public final class WidgetCenter: ObservableObject {
             let r = runner(w)
             r.bridge.update(w)
             if reload { r.reload() }
-            r.setVisible(visible)
+            r.setVisible(visible && !idle.contains(id))
         } else {
             runners.removeValue(forKey: id)?.shutDown()
         }
@@ -134,6 +145,15 @@ public final class WidgetCenter: ObservableObject {
         let ok = save(p.module.name, reload: false) { try library.install(p, hosts: hosts, start: start) }
         if !ok { changed(p.module.name, reload: false) }         // the one from before runs again
         return ok
+    }
+
+    /// The first mini apps, for somebody who has never had a list of them (WidgetLibrary.startSet).
+    @discardableResult
+    public func startSet(_ read: () throws -> [(package: WidgetPackage, start: BundledWidget?)]) -> Bool {
+        guard library.isNew, let items = try? read(), (try? library.startSet(items)) == true else { return false }
+        widgets = library.widgets
+        updateProviders()
+        return true
     }
 
     /// FlingPort's own module in a newer version than the one added before (isUpdate): its files are replaced; its

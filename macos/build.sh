@@ -89,8 +89,6 @@ python3 "$EXT_OUT/build.py" chrome firefox >/dev/null
   # the third-party MMM-WiFiPassword, which takes the password typed into its settings
   cp -R "$ROOT/macos/widgets/modules/." "$APP/Contents/Resources/widgets/modules/"
   rm -rf "$APP/Contents/Resources/widgets/modules/MMM-WiFiPassword"
-  # its bridge has no flingport.tools yet (Windows and Linux)
-  rm -rf "$APP/Contents/Resources/widgets/modules/MMM-FlingPortTools"
   # authorship and licences travel with the program, as in the Windows and Linux builds:
   # the port's MIT licence, the original Fling's Boost licence and the third-party notices
   mkdir -p "$APP/Contents/Resources/licenses"

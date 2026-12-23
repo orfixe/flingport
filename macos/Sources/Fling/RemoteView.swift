@@ -825,6 +825,7 @@ struct KeyPill: View {
 }
 
 /// App launcher chip; `active` marks the app the TV reports as foreground.
+/// The app's icon over its name; until the TV gave the icon, its first letter on a colour of its own.
 struct AppChip: View {
     let name: String
     var icon: NSImage? = nil          // port: the app's icon read from the TV (TVHelperUI.swift)
@@ -833,26 +834,38 @@ struct AppChip: View {
 
     @State private var hovering = false
 
+    @ViewBuilder private var picture: some View {
+        if let icon {
+            Image(nsImage: icon).resizable().interpolation(.high)
+        } else {
+            let sum = name.unicodeScalars.reduce(7) { ($0 &* 31 &+ Int($1.value)) & 0xFFFF }     // the same in every run
+            Text(name.prefix(1).uppercased())
+                .font(.system(size: 12, weight: .bold, design: .rounded)).foregroundStyle(.white)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(Color(hue: (Double(sum) * 0.618).truncatingRemainder(dividingBy: 1), saturation: 0.55, brightness: 0.68).gradient)
+        }
+    }
+
     var body: some View {
         Button(action: action) {
-            HStack(spacing: 3) {
-                if let icon {
-                    Image(nsImage: icon).resizable().interpolation(.high)
-                        .frame(width: 14, height: 14)
-                        .clipShape(RoundedRectangle(cornerRadius: 3))
-                }
+            VStack(spacing: 3) {
+                picture
+                    .frame(width: 22, height: 22)
+                    .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
                 Text(name)                   // data: an app called "Home" stays so
-                    .font(.system(size: 10.5, weight: active ? .semibold : .regular))
-                    .foregroundStyle(active ? Color.accentColor : Color.primary)
+                    .font(.system(size: 9.5, weight: active ? .semibold : .medium))
+                    .foregroundStyle(active ? Color.accentColor : Color.primary.opacity(0.85))
                     .lineLimit(1)
-                    .minimumScaleFactor(0.8)
+                    .minimumScaleFactor(0.85)
             }
-                .frame(maxWidth: .infinity)
-                .padding(.vertical, 5)
-                .background(active ? Color.accentColor.opacity(0.18)
-                            : hovering ? Color.accentColor.opacity(0.2)
-                                       : Color.primary.opacity(0.06),
-                            in: RoundedRectangle(cornerRadius: 5))
+            .frame(maxWidth: .infinity)
+            .padding(.horizontal, 3).padding(.vertical, 5)
+            .background(active ? Color.accentColor.opacity(0.16) : Color.primary.opacity(hovering ? 0.12 : 0.05),
+                        in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+            .overlay {
+                if active { RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.accentColor.opacity(0.55)) }
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
         }
         .buttonStyle(.plain)
         .accessibilityLabel(name)

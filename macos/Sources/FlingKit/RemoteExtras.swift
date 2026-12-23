@@ -162,6 +162,32 @@ public enum FavoriteApps {
         return kept(defaults.filter { seen.contains($0.package) && open.contains($0.package) })
     }
 
+    /// The tiles made anew from the apps the TV lists, in its order. Tiles the person added themselves (not the
+    /// usual set) are never the ones that don't fit; a name they gave stays; links without a package stay first.
+    public static func filled(_ tiles: [FavoriteApp], listed: [String], label: (String) -> String?) -> [FavoriteApp] {
+        let usual = Set(defaults.map(\.id))
+        let links = tiles.filter { $0.package.isEmpty }
+        var seen = Set<String>()
+        let all = listed.filter { !launchers.contains($0) && isPackageName($0) && seen.insert($0).inserted }
+        let own = Set(tiles.filter { !$0.package.isEmpty && !usual.contains($0.id) }.map(\.package))
+        let room = max(0, maxCount - links.count)
+        let picked = Set((all.filter(own.contains) + all.filter { !own.contains($0) }).prefix(room))
+        return links.prefix(maxCount) + all.filter(picked.contains).map { pkg in
+            if let had = tiles.first(where: { $0.package == pkg }) { return had }
+            if let known = defaults.first(where: { $0.package == pkg }) { return known }
+            var app = FavoriteApp(package: pkg)
+            if let l = label(pkg) { app.name = l }
+            return app
+        }
+    }
+
+    /// Worth offering by itself: the tiles are still mostly the usual set, and the TV has other apps.
+    public static func offersFill(_ tiles: [FavoriteApp], listed: [String]) -> Bool {
+        let usual = Set(defaults.map(\.id)), have = Set(tiles.map(\.package))
+        return tiles.filter { usual.contains($0.id) }.count * 2 >= tiles.count
+            && listed.contains { !have.contains($0) && !launchers.contains($0) }
+    }
+
     // MARK: Samsung, LG, Roku: the TV's own app list
 
     /// Other names TVs give the catalog apps, squeezed (`squeezed`). Whole names only:

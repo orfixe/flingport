@@ -151,5 +151,21 @@
  "It goes dark for about a minute, and whatever is playing stops.": "約1分暗くなり、再生中のものは止まります。",
  "TV is rebooting…": "テレビを再起動中…",
  "TV tools": "テレビのツール",
- "Screenshot, inputs, settings, optimising and restart": "スクリーンショット、入力、設定、最適化、再起動"
+ "Screenshot, inputs, settings, optimising and restart": "スクリーンショット、入力、設定、最適化、再起動",
+ "Asking the TV…": "テレビに問い合わせ中…",
+ "not installed": "未インストール",
+ "no answer": "応答なし",
+ "running ✓": "動作中 ✓",
+ "App names and icons. Installs Fling Agent on the TV over ADB.": "アプリの名前とアイコン。ADB経由でテレビにFling Agentをインストールします。",
+ "Install Fling Agent": "Fling Agentをインストール",
+ "Update Fling Agent": "Fling Agentを更新",
+ "Dimming": "減光",
+ "overheating": "過熱",
+ "low storage": "空き容量不足",
+ "low memory": "メモリ不足",
+ "weak Wi‑Fi": "Wi‑Fiが弱い",
+ "Installing on the TV — this can take a couple of minutes…": "テレビにインストール中です。数分かかることがあります…",
+ "That didn't work. Try again.": "うまくいきませんでした。もう一度お試しください。",
+ "Confirm on the TV screen": "テレビ画面で確認してください",
+ "Waiting for “Allow” on the TV…": "テレビの「許可」を待機中…"
 }

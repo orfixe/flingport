@@ -21,6 +21,7 @@ from __future__ import annotations
 import os
 import re
 import sys
+import threading
 import time
 
 import fling_platform as P
@@ -182,9 +183,20 @@ def wants_install(adb, ip: str) -> bool:
     return at is None or time.monotonic() - at > ASK_AGAIN
 
 
-def ensure(adb, ip: str, sdk: int | None = None) -> str:
+_putting: dict = {}                # ip → a lock: one install on a TV at a time
+
+
+def ensure(adb, ip: str, sdk: int | None = None, again: bool = False) -> str:
     """Install (or update) Fling Agent, grant what it needs, start it. "ok", or why not.
-    `adb(ip, args, timeout)` → CompletedProcess (fling_app.adb_cmd)."""
+    `adb(ip, args, timeout)` → CompletedProcess (fling_app.adb_cmd). `again`: a person asks for it, so a
+    refusal of today doesn't count."""
+    with _putting.setdefault(ip, threading.Lock()):
+        if again:
+            _refused.pop(ip, None)
+        return _ensure(adb, ip, sdk)
+
+
+def _ensure(adb, ip: str, sdk: int | None) -> str:
     apk = apk_path()
     if not apk:
         return "no-apk"

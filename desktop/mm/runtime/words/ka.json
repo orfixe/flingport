@@ -151,5 +151,21 @@
  "It goes dark for about a minute, and whatever is playing stops.": "დაახლოებით ერთი წუთით ჩაქრება, ხოლო რაც უკრავს, გაჩერდება.",
  "TV is rebooting…": "ტელევიზორი გადაიტვირთება…",
  "TV tools": "ტელევიზორის ხელსაწყოები",
- "Screenshot, inputs, settings, optimising and restart": "ეკრანის სურათი, შესასვლელები, პარამეტრები, ოპტიმიზაცია, გადატვირთვა"
+ "Screenshot, inputs, settings, optimising and restart": "ეკრანის სურათი, შესასვლელები, პარამეტრები, ოპტიმიზაცია, გადატვირთვა",
+ "Asking the TV…": "ვეკითხებით ტელევიზორს…",
+ "not installed": "დაყენებული არ არის",
+ "no answer": "არ პასუხობს",
+ "running ✓": "მუშაობს ✓",
+ "App names and icons. Installs Fling Agent on the TV over ADB.": "აპების სახელები და ხატულები. ADB-ით აყენებს Fling Agent-ს ტელევიზორზე.",
+ "Install Fling Agent": "Fling Agent-ის დაყენება",
+ "Update Fling Agent": "Fling Agent-ის განახლება",
+ "Dimming": "დაბნელება",
+ "overheating": "გადახურება",
+ "low storage": "ადგილი ცოტაა",
+ "low memory": "მეხსიერება ცოტაა",
+ "weak Wi‑Fi": "სუსტი Wi‑Fi",
+ "Installing on the TV — this can take a couple of minutes…": "ტელევიზორზე ყენდება — შესაძლოა რამდენიმე წუთი დასჭირდეს…",
+ "That didn't work. Try again.": "არ გამოვიდა. სცადეთ ხელახლა.",
+ "Confirm on the TV screen": "დაადასტურეთ ტელევიზორის ეკრანზე",
+ "Waiting for “Allow” on the TV…": "ველოდებით „დაშვებას“ ტელევიზორზე…"
 }

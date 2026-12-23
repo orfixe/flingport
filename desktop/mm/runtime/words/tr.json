@@ -151,5 +151,21 @@
  "It goes dark for about a minute, and whatever is playing stops.": "Yaklaşık bir dakika kararır ve oynayan her şey durur.",
  "TV is rebooting…": "TV yeniden başlatılıyor…",
  "TV tools": "TV araçları",
- "Screenshot, inputs, settings, optimising and restart": "Ekran görüntüsü, girişler, ayarlar, iyileştirme, yeniden başlatma"
+ "Screenshot, inputs, settings, optimising and restart": "Ekran görüntüsü, girişler, ayarlar, iyileştirme, yeniden başlatma",
+ "Asking the TV…": "TV'ye soruluyor…",
+ "not installed": "yüklü değil",
+ "no answer": "yanıt yok",
+ "running ✓": "çalışıyor ✓",
+ "App names and icons. Installs Fling Agent on the TV over ADB.": "Uygulama adları ve simgeleri. TV'ye ADB ile Fling Agent yükler.",
+ "Install Fling Agent": "Fling Agent'ı yükle",
+ "Update Fling Agent": "Fling Agent'ı güncelle",
+ "Dimming": "Karartma",
+ "overheating": "aşırı ısınma",
+ "low storage": "az depolama",
+ "low memory": "az bellek",
+ "weak Wi‑Fi": "zayıf Wi‑Fi",
+ "Installing on the TV — this can take a couple of minutes…": "TV'ye yükleniyor — birkaç dakika sürebilir…",
+ "That didn't work. Try again.": "Olmadı. Yeniden deneyin.",
+ "Confirm on the TV screen": "TV ekranında onaylayın",
+ "Waiting for “Allow” on the TV…": "TV'de “İzin ver” bekleniyor…"
 }

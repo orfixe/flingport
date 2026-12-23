@@ -9,9 +9,8 @@ MINI = (
     "MMM-FlingPortMute",
     "MMM-FlingPortChannels", "MMM-FlingPortHome", "MMM-FlingPortBack",
     "MMM-FlingPortPlay", "MMM-FlingPortVolStep", "MMM-FlingPortInfo",
-    "MMM-FlingPortSource", "MMM-FlingPortSleep", "MMM-FlingPortTools",
+    "MMM-FlingPortSource", "MMM-FlingPortSleep", "MMM-FlingPortTools", "MMM-FlingPortAgent",
 )
-NOT_ON_MAC = ("MMM-FlingPortTools",)                            # a card the Mac's bridge can't run yet: macos/build.sh removes it
 TITLES = {
     "MMM-FlingPortNow": ("Сейчас на ТВ", "Now on TV"),
     "MMM-FlingPortBreak": ("Перерыв", "Break"),
@@ -26,6 +25,7 @@ TITLES = {
     "MMM-FlingPortSource": ("Источник", "Input"),
     "MMM-FlingPortSleep": ("Таймер сна", "Sleep timer"),
     "MMM-FlingPortTools": ("Инструменты ТВ", "TV tools"),
+    "MMM-FlingPortAgent": ("Fling Agent", "Fling Agent"),
 }
 
 
@@ -74,11 +74,8 @@ class MiniAppsCatalog(unittest.TestCase):
                        "Remove the mini app “{n}” and its data?"), U.PHRASES)
 
     def test_in_own_mac_json(self):
-        mac = mac_own_modules()
+        mac = {**own_modules(), **mac_own_modules()}         # it reads both lists (WidgetsUI.bundled)
         for name, (ru, en) in TITLES.items():
-            if name in NOT_ON_MAC:
-                self.assertNotIn(name, mac, name)
-                continue
             self.assertIn(name, mac, name)
             self.assertEqual(mac[name]["title"]["ru"], ru)
             self.assertEqual(mac[name]["title"]["en"], en)
@@ -139,6 +136,7 @@ class MiniAppsPackage(unittest.TestCase):
             "MMM-FlingPortSource": ["state", "keys"],
             "MMM-FlingPortSleep": ["state", "sleep"],
             "MMM-FlingPortTools": ["tools"],
+            "MMM-FlingPortAgent": ["agent"],
         }
         for name, perms in expect.items():
             path = os.path.join(modules_dir(), name)
@@ -157,11 +155,10 @@ class MiniAppsPackage(unittest.TestCase):
         module files run in both. VOL_UP and CH_UP are the PC's only."""
         sent = {}
         build = os.path.join(os.path.dirname(W.__file__), "..", "macos", "build.sh")
-        if os.path.isfile(build):                            # the Mac's build takes every folder but the ones it removes
+        if os.path.isfile(build):                            # the Mac's build takes every folder
             with open(build, encoding="utf-8") as f:
                 script = f.read()
-            for name in NOT_ON_MAC:
-                self.assertIn('rm -rf "$APP/Contents/Resources/widgets/modules/%s"' % name, script)
+            self.assertNotIn('widgets/modules/MMM-FlingPort', script)     # none is taken out
         for name in MINI:
             with open(os.path.join(modules_dir(), name, name + ".js"), encoding="utf-8") as f:
                 src = f.read()

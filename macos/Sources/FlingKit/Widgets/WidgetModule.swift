@@ -35,6 +35,10 @@ public enum WidgetPermission: String, CaseIterable, Codable, Sendable {
     case wifi
     /// FlingPort's sleep timer: see it, set it, cancel it (WidgetSleep.swift).
     case sleep
+    /// What FlingPort can do with the TV beside its keys; only for its own card (WidgetTools.swift).
+    case tools
+    /// Fling Agent on the TV; only for its own card (WidgetAgent.swift).
+    case agent
 
     public var title: String {
         switch self {
@@ -45,6 +49,8 @@ public enum WidgetPermission: String, CaseIterable, Codable, Sendable {
         case .climate: return "See the room temperature"
         case .climateSet: return "Change the thermostat"
         case .sleep: return "Turn the TV off on a timer"
+        case .tools: return "TV tools"
+        case .agent: return "TV helper"
         case .wifi: return "See the Wi-Fi networks saved on this Mac and, after you enter your password, their passwords"
         }
     }

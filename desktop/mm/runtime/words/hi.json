@@ -151,5 +151,21 @@
  "It goes dark for about a minute, and whatever is playing stops.": "लगभग एक मिनट अँधेरा रहता है, और जो चल रहा हो रुक जाता है।",
  "TV is rebooting…": "टीवी रीबूट हो रहा है…",
  "TV tools": "टीवी टूल",
- "Screenshot, inputs, settings, optimising and restart": "स्क्रीनशॉट, इनपुट, सेटिंग, ऑप्टिमाइज़ और रीबूट"
+ "Screenshot, inputs, settings, optimising and restart": "स्क्रीनशॉट, इनपुट, सेटिंग, ऑप्टिमाइज़ और रीबूट",
+ "Asking the TV…": "टीवी से पूछा जा रहा है…",
+ "not installed": "इंस्टॉल नहीं है",
+ "no answer": "कोई जवाब नहीं",
+ "running ✓": "चल रहा है ✓",
+ "App names and icons. Installs Fling Agent on the TV over ADB.": "ऐप्स के नाम और आइकॉन। ADB से टीवी पर Fling Agent इंस्टॉल करता है।",
+ "Install Fling Agent": "Fling Agent इंस्टॉल करें",
+ "Update Fling Agent": "Fling Agent अपडेट करें",
+ "Dimming": "डिमिंग",
+ "overheating": "ज़्यादा गर्म हो रहा है",
+ "low storage": "स्टोरेज कम है",
+ "low memory": "मेमोरी कम है",
+ "weak Wi‑Fi": "कमज़ोर Wi‑Fi",
+ "Installing on the TV — this can take a couple of minutes…": "टीवी पर इंस्टॉल हो रहा है — इसमें कुछ मिनट लग सकते हैं…",
+ "That didn't work. Try again.": "यह नहीं हो सका। फिर कोशिश करें।",
+ "Confirm on the TV screen": "टीवी स्क्रीन पर पुष्टि करें",
+ "Waiting for “Allow” on the TV…": "टीवी पर “अनुमति दें” का इंतज़ार है…"
 }
