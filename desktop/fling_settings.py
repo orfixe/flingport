@@ -832,7 +832,7 @@ class PreviewPanel(QWidget):
         # header: "Remote | ● LIVE", the panel's segmented control, the second window, "Menu"
         key, on_key = tn["tonal"], tn["on_tonal"]                     # every key
         pill, on_pill = tn["primary_container"], tn["on_primary_container"]   # the chosen item, OK
-        mw = min(70.0, width(tr("Меню") + " ▾", 9) + 2)              # "Menu" takes its own width…
+        mw = min(70.0, width(tr("Меню") + " ▾", 9) + 12)              # "Menu" takes its own width…
         live_w = width("LIVE", 9.5) + 16
         pw = min(max(44.0, width("Пульт", 9.5, QFont.Weight.DemiBold) + 14), R - mw - 8 - 26 - 8 - L - 4 - live_w)
         cast = tr(F.SidePill.LABEL[0])                               # its word too, where there is room
@@ -848,13 +848,15 @@ class PreviewPanel(QWidget):
         p.drawEllipse(QPointF(L + pw + 9, y + 11), 2.5, 2.5)
         text(L + pw + 15, y + 2, live_w - 12, 18, "LIVE", 9.5, _a(fg, 0.7), QFont.Weight.Normal)
         p.setPen(Qt.PenStyle.NoPen); p.setBrush(_a(acc, 0.13))       # the second window's button, hidden state
-        p.drawRoundedRect(QRectF(side_x, y + 2, side_w, 18), 9, 9)
+        p.drawRoundedRect(QRectF(side_x, y, side_w, 22), F.SEG_R, F.SEG_R)
         ink = acc if dark else F.Theme.mix(acc, fg, 0.25)
         if u >= 0.65:
             words(side_x + side_w / 2, y + 11, cast, u, ink, QFont.Weight.DemiBold)
         else:
             glyph("casting", side_x + 7, y + 5, 12, ink)
-        text(R - mw, y + 2, mw, 18, tr("Меню") + " ▾", 9, _a(fg, 0.8), align=Qt.AlignmentFlag.AlignRight)
+        p.setPen(Qt.PenStyle.NoPen); p.setBrush(tn["surface2"])
+        p.drawRoundedRect(QRectF(R - mw, y, mw, 22), F.SEG_R, F.SEG_R)
+        text(R - mw, y + 2, mw, 18, tr("Меню") + " ▾", 9, _a(fg, 0.8), align=Qt.AlignmentFlag.AlignHCenter)
         y += 30
         # the remote: what is on the TV with "More" and the power key, the modes, the ring, volume, keyboard
         text(L, y, 120, 12, "На телевизоре", 9, _a(fg, 0.6))

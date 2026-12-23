@@ -5351,6 +5351,9 @@ CARD_R = 12
 PANEL_R = 14                           # the panel and its second window
 EDGE_KEY = 12                          # the panel's side edge: keys, switches, strips and separators
 EDGE_TEXT = 14                         # …and words, icons and sliders, 2 px in
+SEG_H = 28                             # every segmented control: groove height, radii
+SEG_R = 8
+SEG_PILL_R = 6
 ICON_GAP = 5                           # a button's icon and its word
 
 def soon(widget, ms: int, fn) -> None:
@@ -6459,11 +6462,13 @@ def fill_theme_menu(menu, conf):
 
 class CornerBar(QWidget):
     """The panel's top row: Remote | LIVE, the second window, and the menu (settings, catalog, view, guide)."""
+    GAP = 6                                     # between the three
+
     def __init__(self, panel):
         super().__init__()
         self.panel = panel
         col = QVBoxLayout(self); col.setContentsMargins(0, 0, 0, 0); col.setSpacing(0)
-        lay = self._row = QHBoxLayout(); lay.setContentsMargins(EDGE_KEY, 7, 6, 0); lay.setSpacing(2)     # "Menu"'s word ends at EDGE_TEXT
+        lay = self._row = QHBoxLayout(); lay.setContentsMargins(EDGE_KEY, 7, EDGE_KEY, 0); lay.setSpacing(0)
         self._under, self._own_row = QHBoxLayout(), False       # the second window's button, when its word needs the row
         self._under.setContentsMargins(0, 0, 0, 0)
         col.addLayout(lay); col.addLayout(self._under)
@@ -6473,19 +6478,23 @@ class CornerBar(QWidget):
         self.side = SidePill()                          # the second window: casting, widgets, the menu
         self.side.clicked.connect(lambda: panel.show_side(panel._side != "open"))
         lay.addWidget(self.side)
-        lay.addSpacing(2)
-        # one named button for what isn't the remote: four grey icons said nothing
+        lay.addSpacing(self.GAP)
+        # one named button for what isn't the remote: four grey icons said nothing. As high and as round
+        # as its neighbours, in the switch's own grey
         self.menu = QToolButton()
         self.menu.setText(tr("Меню") + " ▾")
         self.menu.setFont(font(12))
-        self.menu.setFixedSize(QFontMetrics(self.menu.font()).horizontalAdvance(self.menu.text()) + 12, 26)     # sizeHint() is 10 px wider
+        self.menu.setFixedSize(self._menu_w(Segmented.PAD), SEG_H)
         self.menu.setCursor(Qt.CursorShape.PointingHandCursor)
         self.menu.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.menu.setStyleSheet("QToolButton{border:none;border-radius:6px;padding:0 6px;"
-                                f"color:{Theme.css(T.fg_a(0.8))};background:transparent}}")
+        self.menu.setStyleSheet(f"QToolButton{{border:none;border-radius:{SEG_R}px;padding:0;"
+                                f"color:{Theme.css(T.fg_a(0.8))};background:{Theme.css(T.surface2)}}}")
         self.menu.clicked.connect(lambda: self.open_menu(self.menu))
-        Wash(self.menu, T.acc_a(0.2), 6)
+        Wash(self.menu, T.acc_a(0.2), SEG_R)
         lay.addWidget(self.menu)
+
+    def _menu_w(self, pad: int) -> int:
+        return QFontMetrics(self.menu.font()).horizontalAdvance(self.menu.text()) + 2 * pad     # sizeHint() is wider
 
     def fill_menu(self, m, page="main", go=None):
         """The program's own things, one list at a time: "Клавиатура компьютера ›" opens its
@@ -6551,17 +6560,20 @@ class CornerBar(QWidget):
 
     def fit_side(self):
         """The second window's button always says its word: with its icon, a little smaller, without the
-        icon, and in the longest languages with the smallest keys (a 280 px panel) on a row of its own."""
+        icon, with less room around the words (German, Armenian), and at worst on a row of its own."""
         lay = self._row
         m = lay.contentsMargins()
-        room = self.width() - (m.left() + m.right() + self.menu.width() + 2 + 3 * lay.spacing())
+        room = self.width() - (m.left() + m.right() + 2 * self.GAP)
+        full, less = self._menu_w(Segmented.PAD), self._menu_w(5)
         wide = self.tabs.width_at(Segmented.PAD)
         slim = self.tabs.width_at(Segmented.PAD_SLIM)
-        for look, tabs in ((SidePill.FULL, wide), (SidePill.TIGHT, wide), (SidePill.WORD, wide), (SidePill.WORD, slim)):
-            if self.side.width_as(look) <= room - tabs:
+        for look, tabs, menu in ((SidePill.FULL, wide, full), (SidePill.TIGHT, wide, full), (SidePill.WORD, wide, full),
+                                 (SidePill.WORD, slim, full), (SidePill.SLIM, slim, less)):
+            if self.side.width_as(look) <= room - tabs - menu:
                 break
         else:
-            look, tabs = SidePill.ROW, wide
+            look, tabs, menu = SidePill.ROW, wide, full
+        self.menu.setFixedWidth(menu if not self.side.isHidden() else full)
         self.tabs.set_pad(Segmented.PAD_SLIM if tabs == slim and not self.side.isHidden() else Segmented.PAD)
         own = look == SidePill.ROW
         if own != self._own_row:
@@ -6581,21 +6593,22 @@ class CornerBar(QWidget):
 
 class SidePill(QPushButton):
     """The corner's button for the second window (casting, widgets, the menu): an icon and a short
-    word on an accent pill, so the extra window is never a grey icon among others (as on the Mac).
-    Hidden: the accent at 13 % (20 % under the mouse); open: filled like a chosen tab;
+    word on the accent, as high and round as the switch beside it, so the extra window is never a grey icon among others (as on the Mac).
+    Hidden: the accent at 13 % (20 % under the mouse); open: at 26 % — never filled like the chosen
+    tab beside it, else two things look chosen;
     hidden while something plays: the accent at 26 % and a dot on its corner that pulses once when
     it lights. The word is drawn here: a phrase of its own would turn up inside longer
     texts in English."""
     LABEL = ("Трансляция", "Casting")
-    H, ICON, PAD = 24, 14, 8
-    FULL, TIGHT, WORD, ROW = range(4)              # icon and word; smaller; the word alone; as wide as its row
+    H, ICON, PAD = SEG_H, 14, 9
+    FULL, TIGHT, WORD, SLIM, ROW = range(5)        # icon and word; smaller; the word alone; with less around it; as wide as its row
 
     def __init__(self):
         super().__init__()
         self.on, self.badge = False, False
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
-        self.setProperty("ringRadius", self.H / 2)
+        self.setProperty("ringRadius", SEG_R)
         self.setStyleSheet("QPushButton{border:none;background:transparent;padding:0}")
         self._tint = Tint(self)
         self._pulse = Tween(self, lambda _: self.update(), 1.0, ms=2 * WINDOW_MS)
@@ -6609,10 +6622,10 @@ class SidePill(QPushButton):
     def width_as(self, look) -> int:
         """How wide it is with that look (ROW: at least)."""
         w = QFontMetrics(self._font(look)).horizontalAdvance(self.text_now())
-        return 2 * self._pad(look) + (0 if look == self.WORD else self.ICON + 5) + w + 1
+        return 2 * self._pad(look) + (0 if look in (self.WORD, self.SLIM) else self.ICON + 5) + w + 1
 
     def _pad(self, look) -> int:
-        return self.PAD - 3 if look == self.TIGHT else self.PAD
+        return self.PAD - 3 if look in (self.TIGHT, self.SLIM) else self.PAD
 
     def set_look(self, look):
         if look != self.look:
@@ -6624,7 +6637,7 @@ class SidePill(QPushButton):
             self.update()
 
     def _font(self, look):
-        return font(11 if look in (self.TIGHT, self.WORD) else 11.5, QFont.Weight.DemiBold)
+        return font(11 if look in (self.TIGHT, self.WORD, self.SLIM) else 11.5, QFont.Weight.DemiBold)
 
     def sizeHint(self):
         return QSize(self.width_as(getattr(self, "look", self.FULL)), self.H)
@@ -6640,15 +6653,11 @@ class SidePill(QPushButton):
 
     def colors(self) -> tuple:
         """(background, text) now, hover and press eased in."""
-        if self.on:
-            bg, fg = QColor(T.primary_container), QColor(T.on_primary_container)
-            hv = Theme.mix(bg, fg, 0.10)
-        else:
-            bg = T.acc_a(0.26 if self.badge else 0.13)
-            fg = QColor(T.accent) if T.dark else Theme.mix(T.accent, T.fg, 0.25)
-            hv = T.acc_a(0.32 if self.badge else 0.20)
+        strong = self.on or self.badge
+        bg = T.acc_a(0.26 if strong else 0.13)
+        fg = Theme.mix(T.accent, T.fg, 0.6 if strong else 0.0 if T.dark else 0.25)
         if self._tint.hov > 0:
-            bg = Theme.mix(bg, hv, self._tint.hov) if self.on else _alpha_mix(bg, hv, self._tint.hov)
+            bg = _alpha_mix(bg, T.acc_a(0.32 if strong else 0.20), self._tint.hov)
         if self._tint.prs > 0:
             bg, fg = Theme.mix(bg, T.primary, self._tint.prs), Theme.mix(fg, T.on_primary, self._tint.prs)
         return bg, fg
@@ -6660,10 +6669,10 @@ class SidePill(QPushButton):
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(bg)
         r = QRectF(self.rect())
-        p.drawRoundedRect(r, r.height() / 2, r.height() / 2)
+        p.drawRoundedRect(r, SEG_R, SEG_R)
         s = self.ICON
         left = (self.width() - self.width_as(self.look)) // 2 + self._pad(self.look)
-        if self.look != self.WORD:
+        if self.look not in (self.WORD, self.SLIM):
             p.drawPixmap(left, (self.H - s) // 2, glyph("casting", s, fg).pixmap(QSize(s, s), self.devicePixelRatioF()))
             left += s + 5
         p.setPen(fg)
@@ -6780,9 +6789,6 @@ def logo_pixmap(size=64, casting=False, dpr=1.0, link=True, wave=None, tray=Fals
 
 # ---------------------------------------------------------------- widgets (PanelRows.swift / RemoteView.swift)
 
-SEG_H = 28                             # every segmented control: groove height, radii
-SEG_R = 8
-SEG_PILL_R = 6
 ICON_BTN = 24                          # every small icon button (close, ⋯, a row's tools)
 ICON_BTN_R = 6
 ICON_PX = 14

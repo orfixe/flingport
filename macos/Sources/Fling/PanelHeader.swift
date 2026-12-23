@@ -104,8 +104,9 @@ private struct ConnectView: View {
     }
 }
 
-/// Port (as the PC): the second window's button in the panel's header — an icon like its neighbours,
-/// on a light tint while the window is open; hidden while something plays: a dot.
+/// Port (as the PC): the second window's button in the panel's header, named after what is there: "Mini apps"
+/// (the icon alone where the words don't fit), on a light tint while the window is open; hidden while something
+/// plays: a dot.
 struct SideWindowPill: View {
     @ObservedObject var column: WidgetColumn
     let playing: Bool
@@ -115,10 +116,15 @@ struct SideWindowPill: View {
         let open = !column.hidden
         let badge = !open && playing
         Button { column.hidden.toggle() } label: {
-            // the same size as the icons beside it; its name is in the tooltip
-            Image(systemName: open ? "sidebar.squares.right" : "sidebar.right").font(.system(size: 13))
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 5) {
+                    symbol(open)
+                    Text(tr("Mini apps")).font(.system(size: 11.5, weight: .medium)).lineLimit(1).fixedSize()
+                }
+                symbol(open)
+            }
             .foregroundStyle(Color.accentColor)
-            .padding(.horizontal, 6).frame(height: 21)
+            .padding(.horizontal, 8).frame(height: 21)
             .background(Capsule().fill(Color.accentColor.opacity(open ? 0.18 : (hovering ? 0.12 : 0))))
             .overlay(alignment: .topTrailing) {
                 if badge {
@@ -135,5 +141,10 @@ struct SideWindowPill: View {
         .animation(.easeOut(duration: 0.15), value: open)
         .help(tr(open ? "Hide the side window" : playing ? "Show what plays on the TV" : "Show the side window"))
         .accessibilityLabel(tr(open ? "Hide the side window" : playing ? "Show what plays on the TV" : "Show the side window"))
+    }
+
+    /// The same size as the icons beside it.
+    private func symbol(_ open: Bool) -> some View {
+        Image(systemName: open ? "sidebar.squares.right" : "sidebar.right").font(.system(size: 13))
     }
 }

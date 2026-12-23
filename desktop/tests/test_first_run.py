@@ -186,6 +186,8 @@ class Pill(M.PanelTest):
             QTest.qWait(50)
             own = c.side.look == c.side.ROW                         # its word needs a row of its own
             row = [c.tabs, c.menu] if own else [c.tabs, c.side, c.menu]
+            self.assertEqual({(w.y(), w.height()) for w in row}, {(c.tabs.y(), F.SEG_H)}, size)      # one line, one height
+            self.assertEqual(c.width() - c.menu.geometry().right() - 1, c.tabs.x(), size)            # the same edge on both sides
             for a, b in zip(row, row[1:]):
                 self.assertLessEqual(a.geometry().right(), b.geometry().left(), (size, a, b))
             self.assertLessEqual(c.menu.geometry().right(), c.width(), size)

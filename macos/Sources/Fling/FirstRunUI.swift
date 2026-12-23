@@ -191,7 +191,7 @@ struct TourOverlay: View {
 
     private static let texts: [(title: String, body: String)] = [
         ("The remote", "Arrows, volume, apps, typing. The Mac's keyboard works too."),
-        ("The second window", "Casting, tabs and widgets. This button shows or hides the window."),
+        ("Mini apps", "Casting, tabs and widgets. This button shows or hides the window."),
         ("Settings", "Themes, the language, the size of the keys and what the panel shows."),
     ]
 
@@ -281,7 +281,6 @@ enum FirstRunRU {
         "The remote": "Пульт",
         "Arrows, volume, apps, typing. The Mac's keyboard works too.":
             "Стрелки, громкость, приложения, текст. Клавиатура Mac тоже работает.",
-        "The second window": "Второе окно",
         "Casting, tabs and widgets. This button shows or hides the window.":
             "Трансляция, вкладки и мини-приложения. Кнопка показывает и прячет окно.",
         "Settings": "Настройки",
