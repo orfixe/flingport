@@ -75,8 +75,8 @@ function freed (r, lang) {
 /** The one key under the state: its action, or "" for none. A TV that is asleep keeps what was known last. */
 const action = (a) => a.online || a.state === "checking" ? ACTION[a.state] || "" : "connect";
 
-/** good, warn or idle: the colour of the dot. */
-const mood = (a) => !a.online ? "idle" : a.state === "ok" ? a.problems.length ? "warn" : "good" : a.state === "old" || a.state === "silent" ? "warn" : "idle";
+/** The colour of the dot: good is green (running), bad red (not running or not there), warn orange; idle grey: not known now. */
+const mood = (a) => !a.online ? "idle" : a.state === "ok" ? a.problems.length ? "warn" : "good" : a.state === "old" ? "warn" : a.state === "silent" || a.state === "missing" ? "bad" : "idle";
 
 const api = { LEVELS, read, action, mood, can, tiles, left, freed, amount };
 if (typeof module === "object" && module.exports) module.exports = api;

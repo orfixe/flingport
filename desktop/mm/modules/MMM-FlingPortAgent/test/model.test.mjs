@@ -18,7 +18,9 @@ test("one key, by the state", () => {
 test("the dot", () => {
 	assert.equal(M.mood(M.read({ state: "ok", online: true })), "good");
 	assert.equal(M.mood(M.read({ state: "ok", problems: [{ code: "hot" }], online: true })), "warn");
-	assert.equal(M.mood(M.read({ state: "missing", online: true })), "idle");
+	assert.equal(M.mood(M.read({ state: "missing", online: true })), "bad");
+	assert.deepEqual(["silent", "old", "noadb", "checking"].map((state) => M.mood(M.read({ state, online: true }))), ["bad", "warn", "idle", "idle"]);
+	assert.equal(M.mood(M.read({ state: "silent", online: false })), "idle");
 });
 
 test("a TV asleep: what was known stays, and the only key is the way back", () => {
