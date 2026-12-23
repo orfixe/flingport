@@ -133,12 +133,19 @@ jobs:
           ANDROID: ${{ needs.android.outputs.count }}
           MAC: ${{ needs.macos.outputs.count }}
           OK: ${{ needs.pc.result == 'success' && needs.android.result == 'success' && needs.macos.result == 'success' && needs.linux-install.result == 'success' }}
+          # GitHub sometimes has no macOS machine: the job is cancelled in the queue and reports nothing.
+          # That is "no result", not a failed test, and the badge says so.
+          REST: ${{ needs.pc.result == 'success' && needs.android.result == 'success' && needs.linux-install.result == 'success' }}
+          MACRES: ${{ needs.macos.result }}
           REPO: ${{ github.repository }}
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           msg="PC ${PC:-?} · Android ${ANDROID:-?} · macOS ${MAC:-?}"
-          if [ "$OK" = true ]; then color=brightgreen; else color=red; msg="$msg · failing"; fi
+          if [ "$OK" = true ]; then color=brightgreen
+          elif [ "$REST" = true ] && [ "$MACRES" = cancelled ] && [ -z "${MAC:-}" ]; then
+            color=yellow; msg="PC ${PC:-?} · Android ${ANDROID:-?} · macOS: no result (no runner)"
+          else color=red; msg="$msg · failing"; fi
           mkdir badges && cd badges
           git init -q -b badges
           printf '{"schemaVersion":1,"label":"tests","message":"%s","color":"%s"}\n' "$msg" "$color" > tests.json
