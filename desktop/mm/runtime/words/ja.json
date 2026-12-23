@@ -167,5 +167,15 @@
  "Installing on the TV — this can take a couple of minutes…": "テレビにインストール中です。数分かかることがあります…",
  "That didn't work. Try again.": "うまくいきませんでした。もう一度お試しください。",
  "Confirm on the TV screen": "テレビ画面で確認してください",
- "Waiting for “Allow” on the TV…": "テレビの「許可」を待機中…"
+ "Waiting for “Allow” on the TV…": "テレビの「許可」を待機中…",
+ "Memory free": "空きメモリ",
+ "Storage free": "空き容量",
+ "Temperature": "温度",
+ "Wi‑Fi": "Wi‑Fi",
+ "Cable": "有線",
+ "Check now": "今すぐ確認",
+ "Clear memory and cache": "メモリとキャッシュを消去",
+ "Cleaning up…": "解放中…",
+ "Freed: {n}": "解放しました: {n}",
+ "Already clean.": "すでにきれいです。"
 }

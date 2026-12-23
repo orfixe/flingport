@@ -167,5 +167,15 @@
  "Installing on the TV — this can take a couple of minutes…": "Đang cài trên TV — có thể mất vài phút…",
  "That didn't work. Try again.": "Không thành công. Hãy thử lại.",
  "Confirm on the TV screen": "Xác nhận trên màn hình TV",
- "Waiting for “Allow” on the TV…": "Đang chờ “Cho phép” trên TV…"
+ "Waiting for “Allow” on the TV…": "Đang chờ “Cho phép” trên TV…",
+ "Memory free": "Bộ nhớ trống",
+ "Storage free": "Dung lượng trống",
+ "Temperature": "Nhiệt độ",
+ "Wi‑Fi": "Wi‑Fi",
+ "Cable": "Cáp",
+ "Check now": "Kiểm tra ngay",
+ "Clear memory and cache": "Dọn bộ nhớ và bộ nhớ đệm",
+ "Cleaning up…": "Đang dọn…",
+ "Freed: {n}": "Đã giải phóng: {n}",
+ "Already clean.": "Đã sạch sẵn."
 }

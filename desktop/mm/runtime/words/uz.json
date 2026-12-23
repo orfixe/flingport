@@ -167,5 +167,15 @@
  "Installing on the TV — this can take a couple of minutes…": "TVga oʻrnatilmoqda — bu bir necha daqiqa olishi mumkin…",
  "That didn't work. Try again.": "Amalga oshmadi. Qayta urining.",
  "Confirm on the TV screen": "TV ekranida tasdiqlang",
- "Waiting for “Allow” on the TV…": "TVda “Ruxsat berish” kutilmoqda…"
+ "Waiting for “Allow” on the TV…": "TVda “Ruxsat berish” kutilmoqda…",
+ "Memory free": "Bo'sh xotira",
+ "Storage free": "Bo'sh joy",
+ "Temperature": "Harorat",
+ "Wi‑Fi": "Wi‑Fi",
+ "Cable": "Kabel",
+ "Check now": "Hozir tekshirish",
+ "Clear memory and cache": "Xotira va keshni tozalash",
+ "Cleaning up…": "Bo'shatilmoqda…",
+ "Freed: {n}": "Bo'shatildi: {n}",
+ "Already clean.": "Allaqachon toza."
 }

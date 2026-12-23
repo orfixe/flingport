@@ -163,9 +163,10 @@ enum WidgetGlue {
         tools.onEmpty = { center.setIdle(ToolsWidgetProvider.module, $0) }
         let helper = HelperGlue.shared
         let agent = AgentWidgetProvider(
-            changes: changes, place: { .init(state: state, adb: adb.connectedClient?.ip) }, read: { await helper.agentLook() },
+            changes: changes, place: { .init(state: state, adb: adb.connectedClient?.ip) }, read: { await helper.agentLook(fresh: $0) },
             connect: { ConnectWindowController.shared.show(state: state) },
             bring: { await helper.bringAgent(favorites: RemoteExtrasController.of(state).favorites.map(\.package)) },
+            clean: { await helper.cleanTV() },
             dim: { await helper.setDim($0); return helper.dimLevel })
         center.register(agent, for: "agent")
         agent.onEmpty = { center.setIdle(AgentWidgetProvider.module, $0) }

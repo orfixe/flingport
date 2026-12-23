@@ -40,7 +40,7 @@ NAME_RE = re.compile(r"[A-Za-z0-9._-]{1,64}")
 PERMISSIONS = ("state", "keys", "volume", "launch", "climate", "climate.set", "sleep", "tools", "agent")
 OWN_ONLY = ("tools", "agent")      # only for a module that comes with FlingPort, file for file (genuine)
 TOOLS = ("screenshot", "input", "settings", "optimize", "reboot", "connect")      # all that "tools" can do
-AGENT = ("connect", "install", "start", "refresh")   # all that "agent" can do, beside dimming to one of DIMS
+AGENT = ("connect", "install", "start", "refresh", "clean")   # all that "agent" can do, beside dimming to one of DIMS
 DIMS = (0, 20, 40, 60, 80)
 # what a new user finds in the second window, in this order (start_set)
 START_SET = ("MMM-FlingPortNow", "MMM-FlingPortKeys", "MMM-FlingPortSleep", "MMM-FlingPortTools", "MMM-FlingPortAgent")
@@ -1018,7 +1018,8 @@ class Api:
          resize(height) · blocked(host) · later(fn, done)  fn() on a worker, done(value, error) here
          sleep() -> {until: epoch ms or None, fired} · set_sleep(minutes)  0 cancels; FlingPort's one sleep timer
          tools() -> {actions, online} · tool(action, done)  done(error or None) once
-         agent() -> fling_widgetagent.info · agent_run(action, done) · agent_dim(level, done)  the same done
+         agent() -> fling_widgetagent.info · agent_run(action, done) · agent_dim(level, done)  the same done;
+         "clean" gives done(None, {ram, disk}) the bytes freed
     `own`: the page's files are FlingPort's own (genuine); without it nothing of OWN_ONLY is answered."""
 
     def __init__(self, record: dict, store: Store, app, clock=time.monotonic, own: bool = False):
@@ -1134,10 +1135,10 @@ class Api:
     def _once(reply, value=None):
         said = []
 
-        def done(error):
+        def done(error, got=None):
             if not said:
                 said.append(True)
-                reply(None if error else value, "failed" if error else None)
+                reply(None if error else value if got is None else got, "failed" if error else None)
         return done
 
     def _agent_get(self, a):
@@ -1225,6 +1226,7 @@ def tools_data(t) -> dict:
     return {"actions": [a for a in TOOLS if a in (t.get("actions") or ())], "online": t.get("online") is True}
 
 
+FACTS = ("ramFree", "ramTotal", "diskFree", "diskTotal", "temp", "rssi", "wired")
 AGENT_STATES = ("noadb", "asking", "checking", "missing", "old", "silent", "ok")
 
 
@@ -1234,7 +1236,8 @@ def agent_data(d) -> dict:
     code, dim = d.get("code"), d.get("dim")
     return {"state": d.get("state") if d.get("state") in AGENT_STATES else "noadb", "code": code if type(code) is int else None,
             "problems": [{"code": str(p["code"]), "detail": no_address(p["detail"]) or ""} for p in d.get("problems") or ()],
-            "dim": dim if dim in DIMS else None, "busy": "install" if d.get("busy") == "install" else "", "online": d.get("online") is not False}
+            "dim": dim if dim in DIMS else None, "busy": d["busy"] if d.get("busy") in ("install", "clean") else "", "online": d.get("online") is not False,
+            "facts": {k: v for k, v in (d.get("facts") or {}).items() if k in FACTS and type(v) in (int, bool)}}
 
 
 def sleep_moved(was: dict | None, now: dict) -> bool:

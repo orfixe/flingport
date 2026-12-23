@@ -15,7 +15,7 @@
     "TV tools": "ТВ куралдары",
     "Screenshot, inputs, settings, optimising and restart": "Экран сүрөтү, кириштер, жөндөөлөр, оптималдаштыруу, кайра жүктөө",
     "Take a screenshot of the TV, open its inputs, settings and optimisation, restart it": "ТВ экранын сүрөткө тартуу, анын кириштерин, жөндөөлөрүн жана оптималдаштырууну ачуу, аны кайра жүктөө",
-    "Install and start Fling Agent on the TV, see what it reports and dim the picture": "ТВга Fling Agent орнотуу жана иштетүү, анын билдирүүлөрүн көрүү жана сүрөттү күңүрттөө",
+    "Install and start Fling Agent on the TV, see what it reports, clear memory and cache, and dim the picture": "ТВга Fling Agent орнотуу жана иштетүү, анын билдирүүлөрүн көрүү, эс тутумду жана кэшти тазалоо жана сүрөттү күңүрттөө",
     "Screenshots, optimising and rebooting work through debugging (ADB).": "Экран сүрөтү, оптималдаштыруу жана кайра жүктөө мүчүлүштүктөрдү оңдоо (ADB) аркылуу иштейт.",
     "Not for the chosen TV: {n}": "Тандалган ТВ үчүн эмес: {n}",
     "Wikipedia, CC BY-SA 4.0": "Википедия, CC BY-SA 4.0",

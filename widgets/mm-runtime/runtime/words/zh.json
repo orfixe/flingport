@@ -167,5 +167,15 @@
  "Installing on the TV — this can take a couple of minutes…": "正在安装到电视 — 可能需要几分钟…",
  "That didn't work. Try again.": "未成功。请重试。",
  "Confirm on the TV screen": "请在电视屏幕上确认",
- "Waiting for “Allow” on the TV…": "正在等待电视上点“允许”…"
+ "Waiting for “Allow” on the TV…": "正在等待电视上点“允许”…",
+ "Memory free": "可用内存",
+ "Storage free": "可用存储",
+ "Temperature": "温度",
+ "Wi‑Fi": "Wi‑Fi",
+ "Cable": "网线",
+ "Check now": "立即检查",
+ "Clear memory and cache": "清理内存和缓存",
+ "Cleaning up…": "正在清理…",
+ "Freed: {n}": "已释放：{n}",
+ "Already clean.": "已经很干净。"
 }

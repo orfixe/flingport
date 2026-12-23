@@ -167,5 +167,15 @@
  "Installing on the TV — this can take a couple of minutes…": "Telepítés a TV-re – ez pár percig tarthat…",
  "That didn't work. Try again.": "Nem sikerült. Próbáld újra.",
  "Confirm on the TV screen": "Erősítsd meg a TV képernyőjén",
- "Waiting for “Allow” on the TV…": "Várakozás az „Engedélyezés” gombra a TV-n…"
+ "Waiting for “Allow” on the TV…": "Várakozás az „Engedélyezés” gombra a TV-n…",
+ "Memory free": "Szabad memória",
+ "Storage free": "Szabad tárhely",
+ "Temperature": "Hőmérséklet",
+ "Wi‑Fi": "Wi‑Fi",
+ "Cable": "Kábel",
+ "Check now": "Ellenőrzés most",
+ "Clear memory and cache": "Memória és gyorsítótár ürítése",
+ "Cleaning up…": "Felszabadítás…",
+ "Freed: {n}": "Felszabadítva: {n}",
+ "Already clean.": "Már tiszta."
 }

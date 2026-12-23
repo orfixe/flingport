@@ -167,5 +167,15 @@
  "Installing on the TV — this can take a couple of minutes…": "Усталяванне на ТВ — гэта можа заняць пару хвілін…",
  "That didn't work. Try again.": "Не атрымалася. Паспрабуйце яшчэ раз.",
  "Confirm on the TV screen": "Пацвердзіце на экране ТВ",
- "Waiting for “Allow” on the TV…": "Чаканне «Дазволіць» на ТВ…"
+ "Waiting for “Allow” on the TV…": "Чаканне «Дазволіць» на ТВ…",
+ "Memory free": "Свабодна памяці",
+ "Storage free": "Свабодна месца",
+ "Temperature": "Тэмпература",
+ "Wi‑Fi": "Wi‑Fi",
+ "Cable": "Кабель",
+ "Check now": "Праверыць зараз",
+ "Clear memory and cache": "Ачысціць памяць і кэш",
+ "Cleaning up…": "Вызваляю…",
+ "Freed: {n}": "Вызвалена: {n}",
+ "Already clean.": "Ужо чыста."
 }

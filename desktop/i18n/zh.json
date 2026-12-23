@@ -15,7 +15,7 @@
     "TV tools": "电视工具",
     "Screenshot, inputs, settings, optimising and restart": "截图、输入源、设置、优化和重启",
     "Take a screenshot of the TV, open its inputs, settings and optimisation, restart it": "截取电视屏幕，打开输入源、设置和优化，重启电视",
-    "Install and start Fling Agent on the TV, see what it reports and dim the picture": "在电视上安装并启动 Fling Agent，查看它的报告，并调暗画面",
+    "Install and start Fling Agent on the TV, see what it reports, clear memory and cache, and dim the picture": "在电视上安装并启动 Fling Agent，查看它的报告，清理内存和缓存，并调暗画面",
     "Screenshots, optimising and rebooting work through debugging (ADB).": "截图、优化和重启通过调试 (ADB) 工作。",
     "Not for the chosen TV: {n}": "不适用于所选电视：{n}",
     "Wikipedia, CC BY-SA 4.0": "维基百科，CC BY-SA 4.0",

@@ -272,7 +272,10 @@ public final class TVAgentLink: @unchecked Sendable {
         return (body["dim"] as? NSNumber)?.intValue ?? 0
     }
 
-    public func health() throws -> TVAgent.Health { TVAgent.health(try call("health")) }
+    /// `fresh`: checked now, not up to ten minutes ago (an older agent ignores it).
+    public func health(fresh: Bool = false) throws -> TVAgent.Health {
+        TVAgent.health(try fresh ? call("health", ["fresh": true], timeout: 15) : call("health"))
+    }
 
     /// Round trip to the agent in ms (ADB's link included).
     public func ping() throws -> Double {

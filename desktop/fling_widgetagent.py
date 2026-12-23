@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: MIT
 # Copyright (c) 2026 orfixe and the Fling port contributors
 """The "Fling Agent" mini app's side of the computer: how the agent on the chosen TV is, and the few
-things to do about it (put it on, update it, start it, look again, dim the picture).
+things to do about it (put it on, update it, start it, look again, free the TV's memory, dim the picture).
 
 `info` answers at once, on the Qt thread, with what is known; what isn't is asked of the TV on a worker
 thread, and the card hears of it with the next `changed`. "missing" is said only when the TV itself
@@ -21,7 +21,12 @@ FRESH, AGAIN = 300.0, 60.0        # seconds: a full answer is good for, and afte
 _KNOWN: dict = {}                 # ip → {"code", "alive", "dim"}: the TV's last answer
 _NEXT: dict = {}                  # ip → when to ask again (monotonic)
 _ASKING: set = set()              # ips a worker is asking now
-_BUSY: set = set()                # ips the agent is being put on or started on
+_BUSY: dict = {}                  # ip → "install" or "clean": what is being done there
+# what Android itself takes for idle is closed (never the app in front), and every app's cache goes
+LEFT = "grep MemAvailable /proc/meminfo; df -k /data | tail -1"
+CLEAN = f"{LEFT}; am kill-all; pm trim-caches 999G; sleep 1; echo ---; {LEFT}; echo done"
+_FACTS = {"ram_free": "ramFree", "ram_total": "ramTotal", "disk_free": "diskFree", "disk_total": "diskTotal",
+          "temp_c": "temp", "wifi_rssi": "rssi"}
 
 
 def info(s) -> dict | None:
@@ -46,8 +51,17 @@ def info(s) -> dict | None:
     res = (s.tv_health.get(ip) or {}) if here and state != "silent" else {}      # not what it said before it fell silent
     return {"state": state, "code": known["code"] if here else None,
             "problems": [{"code": c, "detail": d} for c, d in res.get("problems", ()) if c not in F.AG.FIXABLE],
-            "dim": _step(F.R.controller(s).dim_level) if here and known["dim"] is not None else None, "busy": "install" if ip in _BUSY else "",
+            "dim": _step(F.R.controller(s).dim_level) if here and known["dim"] is not None else None,
+            "busy": _BUSY.get(ip, ""), "facts": facts(res.get("kv") or {}),
             "online": adb or not here and state != "missing"}
+
+
+def facts(kv: dict) -> dict:
+    """The TV's numbers of the agent's report, as they are: the card words them."""
+    out = {name: int(kv[k]) for k, name in _FACTS.items() if re.fullmatch(r"-?\d{1,15}", kv.get(k) or "")}
+    if kv.get("network") == "ethernet":
+        out["wired"] = True
+    return out
 
 
 def allowed(d: dict | None) -> tuple:
@@ -57,14 +71,15 @@ def allowed(d: dict | None) -> tuple:
     if not d["online"]:                                # asleep: nothing but the way back to it
         return ("connect",)
     return {"noadb": ("connect",), "asking": ("connect", "refresh"), "missing": ("install", "refresh"),
-            "old": ("install", "refresh"), "silent": ("start", "refresh")}.get(d["state"], ("refresh",))
+            "old": ("install", "refresh", "clean"), "silent": ("start", "refresh", "clean"),
+            "ok": ("refresh", "clean")}.get(d["state"], ("refresh",))
 
 
 def _adb(ip, args, timeout):
     return F.adb_cmd(ip, args, timeout=timeout)
 
 
-def _ask(s, ip) -> dict | None:
+def _ask(s, ip, fresh=False) -> dict | None:
     """Worker thread. The TV's own word on its agent; None: it didn't answer."""
     AG = F.AG
     r = _adb(ip, ["shell", f"dumpsys package {AG.PKG} | grep -m1 versionCode=; echo asked"], 12)
@@ -73,11 +88,17 @@ def _ask(s, ip) -> dict | None:
     m = re.search(r"versionCode=(\d+)", r.stdout)
     got = {"code": int(m[1]) if m else 0, "alive": False, "dim": None}
     if got["code"]:
-        res = AG.health(_adb, ip)
+        res = AG.health(_adb, ip)                      # first: it wakes an agent just put on, the link needs it awake
+        lk = AG.link_for(F._ADB, F._adb_serial(ip))
+        if fresh and lk is not None:                   # else its last look, up to ten minutes old
+            try:
+                lk.call("health", timeout=15.0, fresh=True)
+                res = AG.health(_adb, ip) or res
+            except AG.AgentError:
+                pass
         if res:
             got["alive"] = True
             s.tv_health[ip] = res
-        lk = AG.link_for(F._ADB, F._adb_serial(ip))
         if lk is not None and lk.has("dim"):
             try:
                 got["dim"] = _step(lk.dim())
@@ -98,7 +119,7 @@ def _keep(s, ip, got) -> None:
     _NEXT[ip] = time.monotonic() + (FRESH if got is not None else AGAIN)
 
 
-def _look(s, ip, done=None) -> None:
+def _look(s, ip, done=None, fresh=False) -> None:
     _ASKING.add(ip)
 
     def after(got, e=None):
@@ -107,7 +128,7 @@ def _look(s, ip, done=None) -> None:
         s.changed.emit()
         if done:
             done(e or (None if got is not None else "no answer"))
-    s.bg(lambda: _ask(s, ip), after)
+    s.bg(lambda: _ask(s, ip, fresh), after)
 
 
 def run(s, action: str, panel, done) -> None:
@@ -126,13 +147,16 @@ def run(s, action: str, panel, done) -> None:
             done(None)
         else:
             F.AG.forget_link(F._adb_serial(ip))
-            _look(s, ip, done)
+            _look(s, ip, done, fresh=True)
+        return
+    if action == "clean":
+        _clean(s, ip, done)
         return
     # the press is the yes to the helper on the TV: the card says what is put there
     if not TI.allowed(s.conf):
         s.conf["tv_helper"] = "yes"
         F.save_conf(s.conf)
-    _BUSY.add(ip)
+    _BUSY[ip] = "install"
     s.changed.emit()
 
     def work():
@@ -148,12 +172,50 @@ def run(s, action: str, panel, done) -> None:
         return said, got
 
     def after(r, e=None):
-        _BUSY.discard(ip)
+        _BUSY.pop(ip, None)
         said, got = r if r else ("failed", None)
         _keep(s, ip, got)
         s.changed.emit()
         done(e or (None if said == "ok" and got and got["alive"] else said if said != "ok" else "silent"))
     s.bg(work, after, own=True)                        # a question on the TV may wait two minutes
+
+
+def freed(out: str) -> tuple | None:
+    """CLEAN's answer → ({"ram", "disk"}: bytes there are more of now, the same: bytes free now or None).
+    None: it was cut short."""
+    before, cut, after = (out or "").replace("\r", "").partition("---\n")
+    if not cut or not after.rstrip().endswith("done"):
+        return None
+
+    def left(text):
+        m, d = re.search(r"MemAvailable:\s*(\d+)", text), re.search(r"^\S+\s+\d+\s+\d+\s+(\d+)\s", text, re.M)
+        return {"ram": m and int(m[1]) * 1024, "disk": d and int(d[1]) * 1024}
+    a, b = left(before), left(after)
+    return {k: max(0, b[k] - a[k]) if a[k] is not None and b[k] is not None else 0 for k in a}, b
+
+
+def _clean(s, ip, done) -> None:
+    _BUSY[ip] = "clean"
+    s.changed.emit()
+
+    def work():
+        got = freed(_adb(ip, ["shell", CLEAN], 90).stdout)
+        if got is None:
+            raise RuntimeError("cut short")
+        seen = _ask(s, ip, fresh=True)
+        kv = (s.tv_health.get(ip) or {}).get("kv")
+        for k, v in got[1].items():                    # the agent looks again at most every 5 s: this is newer
+            if kv and v is not None and k + "_free" in kv:
+                kv[k + "_free"] = str(v)
+        return got[0], seen
+
+    def after(r, e=None):
+        _BUSY.pop(ip, None)
+        if r:
+            _keep(s, ip, r[1])
+        s.changed.emit()
+        done(e, r and r[0])
+    s.bg(work, after, own=True)
 
 
 def dim(s, level: int, done) -> None:

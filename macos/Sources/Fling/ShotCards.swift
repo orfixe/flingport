@@ -83,7 +83,12 @@ enum ShotCards {
             agent = ["state": ["on": "ok", "long": "ok", "away": "missing"][name] ?? "noadb", "code": 9, "busy": "", "online": name != "none",
                      "problems": name == "long" ? [["code": "disk_low", "detail": "348 MB"], ["code": "hot", "detail": "91 °C"]] : [],
                      "dim": (name == "on" ? 0 : name == "long" ? 40 : nil as Int?).map { $0 as Any } ?? NSNull()] as [String: Any]
+            if on.contains(name) {
+                agent["facts"] = ["ramFree": 734_003_200, "ramTotal": 2_147_483_648, "diskFree": name == "long" ? 364_904_448 : 3_435_973_836,
+                                  "diskTotal": 8_589_934_592, "temp": name == "long" ? 91 : 47, "rssi": -58, "uptime": 273_600] as [String: Any]
+            }
         }
+        let on = ["on", "long"]
         agentIs("on")
         let agents = Says { _ in agent }, tools = Says { _ in ["actions": TVTool.allCases.dropLast().map(\.rawValue), "online": true] as [String: Any] }
         WidgetBridge.ownToolsModule = { $0.module == ToolsWidgetProvider.module }

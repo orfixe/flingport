@@ -4,10 +4,10 @@ import { createRequire } from "node:module";
 const M = createRequire(import.meta.url)("../agent-model.js");
 
 test("read: only what the card knows, whatever came", () => {
-	assert.deepEqual(M.read({ state: "ok", problems: [{ code: "hot", detail: "91 °C" }, { code: "wifi_sleeps" }, null], dim: 40, busy: "install", online: true }),
-		{ state: "ok", problems: [{ code: "hot", detail: "91 °C" }], dim: 40, busy: true, online: true });
+	assert.deepEqual(M.read({ state: "ok", problems: [{ code: "hot", detail: "91 °C" }, { code: "wifi_sleeps" }, null], dim: 40, busy: "install", online: true, facts: { ramFree: 5, temp: "61", wired: true } }),
+		{ state: "ok", problems: [{ code: "hot", detail: "91 °C" }], dim: 40, busy: "install", online: true, facts: { ramFree: 5, wired: true } });
 	for (const junk of [null, 5, "x", {}, { state: "rm", problems: "hot", dim: "20", busy: true }, { dim: 95 }])
-		assert.deepEqual(M.read(junk), { state: "checking", problems: [], dim: null, busy: false, online: true });
+		assert.deepEqual(M.read(junk), { state: "checking", problems: [], dim: null, busy: "", online: true, facts: {} });
 });
 
 test("one key, by the state", () => {
@@ -24,4 +24,21 @@ test("the dot", () => {
 test("a TV asleep: what was known stays, and the only key is the way back", () => {
 	const a = M.read({ state: "ok", dim: 20, online: false });
 	assert.deepEqual([a.state, a.dim, M.action(a), M.mood(a)], ["ok", 20, "connect", "idle"]);
+});
+
+test("tiles: only what the TV told", () => {
+	const G = 2 ** 30, a = M.read({ state: "ok", problems: [{ code: "ram_low" }, { code: "hot" }], facts: { ramFree: 0.5 * G, ramTotal: 2 * G, diskFree: 3 * G, diskTotal: 2 * G, temp: 91, rssi: -60 } });
+	const got = M.tiles(a, "en");
+	assert.deepEqual(got.map((t) => [t.key, t.value, t.used, t.warn]), [["MEMORY", "512 MB", 0.75, true], ["TEMP", "91 °C", null, true], ["WIFI", "", null, false]]);
+	assert.equal(got[2].bars, 3);
+	assert.deepEqual(M.left({ problems: [{ code: "ram_low" }, { code: "disk_low" }] }, got), [{ code: "disk_low" }]);
+	assert.deepEqual(M.tiles(M.read({ state: "ok" }), "en"), []);
+	assert.deepEqual(M.tiles(M.read({ facts: { wired: true, rssi: -40 } }), "en").map((t) => t.key), ["CABLE"]);
+});
+
+test("cleaning up: when it may be asked for and what it gave", () => {
+	const at = (state, more) => M.can(M.read({ state, online: true, ...more }), "clean");
+	assert.deepEqual([at("ok"), at("old"), at("silent"), at("missing"), at("ok", { online: false }), at("ok", { busy: "clean" })], [true, true, true, false, false, false]);
+	assert.equal(M.freed({ ram: 300 * 2 ** 20, disk: 12 * 2 ** 20 }, "en"), "312 MB");
+	for (const none of [null, true, {}, { ram: -5, disk: 2 ** 20 }]) assert.equal(M.freed(none, "en"), null);
 });

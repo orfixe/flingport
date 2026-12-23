@@ -167,5 +167,15 @@
  "Installing on the TV — this can take a couple of minutes…": "ტელევიზორზე ყენდება — შესაძლოა რამდენიმე წუთი დასჭირდეს…",
  "That didn't work. Try again.": "არ გამოვიდა. სცადეთ ხელახლა.",
  "Confirm on the TV screen": "დაადასტურეთ ტელევიზორის ეკრანზე",
- "Waiting for “Allow” on the TV…": "ველოდებით „დაშვებას“ ტელევიზორზე…"
+ "Waiting for “Allow” on the TV…": "ველოდებით „დაშვებას“ ტელევიზორზე…",
+ "Memory free": "თავისუფალი მეხსიერება",
+ "Storage free": "თავისუფალი ადგილი",
+ "Temperature": "ტემპერატურა",
+ "Wi‑Fi": "Wi‑Fi",
+ "Cable": "კაბელი",
+ "Check now": "შემოწმება ახლა",
+ "Clear memory and cache": "მეხსიერებისა და ქეშის გასუფთავება",
+ "Cleaning up…": "თავისუფლდება…",
+ "Freed: {n}": "გათავისუფლდა: {n}",
+ "Already clean.": "უკვე სუფთაა."
 }

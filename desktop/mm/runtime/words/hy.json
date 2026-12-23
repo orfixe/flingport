@@ -167,5 +167,15 @@
  "Installing on the TV — this can take a couple of minutes…": "Տեղադրվում է հեռուստացույցում․ դա կարող է տևել մի քանի րոպե…",
  "That didn't work. Try again.": "Չստացվեց։ Կրկին փորձեք։",
  "Confirm on the TV screen": "Հաստատեք հեռուստացույցի էկրանին",
- "Waiting for “Allow” on the TV…": "Սպասվում է «Թույլատրել»-ը հեռուստացույցում…"
+ "Waiting for “Allow” on the TV…": "Սպասվում է «Թույլատրել»-ը հեռուստացույցում…",
+ "Memory free": "Ազատ հիշողություն",
+ "Storage free": "Ազատ տեղ",
+ "Temperature": "Ջերմաստիճան",
+ "Wi‑Fi": "Wi‑Fi",
+ "Cable": "Մալուխ",
+ "Check now": "Ստուգել հիմա",
+ "Clear memory and cache": "Մաքրել հիշողությունը և քեշը",
+ "Cleaning up…": "Ազատվում է…",
+ "Freed: {n}": "Ազատվեց՝ {n}",
+ "Already clean.": "Արդեն մաքուր է։"
 }

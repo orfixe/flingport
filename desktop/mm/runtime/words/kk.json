@@ -167,5 +167,15 @@
  "Installing on the TV — this can take a couple of minutes…": "Теледидарға орнатылуда — бірнеше минут кетуі мүмкін…",
  "That didn't work. Try again.": "Болмады. Қайталап көріңіз.",
  "Confirm on the TV screen": "Теледидар экранында растаңыз",
- "Waiting for “Allow” on the TV…": "Теледидарда «Рұқсат беру» басылуы күтілуде…"
+ "Waiting for “Allow” on the TV…": "Теледидарда «Рұқсат беру» басылуы күтілуде…",
+ "Memory free": "Бос жад",
+ "Storage free": "Бос орын",
+ "Temperature": "Температура",
+ "Wi‑Fi": "Wi‑Fi",
+ "Cable": "Кабель",
+ "Check now": "Қазір тексеру",
+ "Clear memory and cache": "Жад пен кэшті тазалау",
+ "Cleaning up…": "Босатылуда…",
+ "Freed: {n}": "Босатылды: {n}",
+ "Already clean.": "Онсыз да таза."
 }

@@ -167,5 +167,15 @@
  "Installing on the TV — this can take a couple of minutes…": "กำลังติดตั้งบนทีวี — อาจใช้เวลาสองสามนาที…",
  "That didn't work. Try again.": "ไม่สำเร็จ ลองอีกครั้ง",
  "Confirm on the TV screen": "ยืนยันบนหน้าจอทีวี",
- "Waiting for “Allow” on the TV…": "กำลังรอการกด “อนุญาต” บนทีวี…"
+ "Waiting for “Allow” on the TV…": "กำลังรอการกด “อนุญาต” บนทีวี…",
+ "Memory free": "หน่วยความจำว่าง",
+ "Storage free": "พื้นที่ว่าง",
+ "Temperature": "อุณหภูมิ",
+ "Wi‑Fi": "Wi‑Fi",
+ "Cable": "สาย LAN",
+ "Check now": "ตรวจสอบตอนนี้",
+ "Clear memory and cache": "ล้างหน่วยความจำและแคช",
+ "Cleaning up…": "กำลังล้าง…",
+ "Freed: {n}": "คืนพื้นที่แล้ว: {n}",
+ "Already clean.": "สะอาดอยู่แล้ว"
 }

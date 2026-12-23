@@ -167,5 +167,15 @@
  "Installing on the TV — this can take a couple of minutes…": "Instalace do televize – může trvat pár minut…",
  "That didn't work. Try again.": "Nepodařilo se. Zkuste to znovu.",
  "Confirm on the TV screen": "Potvrďte na obrazovce televize",
- "Waiting for “Allow” on the TV…": "Čeká se na „Povolit“ v televizi…"
+ "Waiting for “Allow” on the TV…": "Čeká se na „Povolit“ v televizi…",
+ "Memory free": "Volná paměť",
+ "Storage free": "Volné místo",
+ "Temperature": "Teplota",
+ "Wi‑Fi": "Wi‑Fi",
+ "Cable": "Kabel",
+ "Check now": "Zkontrolovat",
+ "Clear memory and cache": "Vyčistit paměť a mezipaměť",
+ "Cleaning up…": "Uvolňuji…",
+ "Freed: {n}": "Uvolněno: {n}",
+ "Already clean.": "Už je čisto."
 }

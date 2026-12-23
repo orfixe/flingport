@@ -115,15 +115,38 @@ private struct ToolsNoProcesses: ProcessRunning {
         #expect(!FavoriteApps.offersFill([usual[0]], listed: [usual[0].package]), "nothing else there")
     }
 
+    static let cleaned = """
+        MemAvailable:     500000 kB\r
+        /dev/block/dm-5  5000000 4000000   900000  82% /data\r
+        ---\r
+        MemAvailable:     500100 kB\r
+        /dev/block/dm-5  5000000 3999998   900002  82% /data\r
+        done\r
+
+        """
+
+    /// What "Free up memory" freed, and the plain numbers of the TV's state.
+    @Test func theAgentsNumbers() {
+        #expect(AgentClean(Self.cleaned).map { [$0.ram, $0.disk] } == [100 * 1024, 2 * 1024])
+        #expect(AgentClean(Self.cleaned.replacingOccurrences(of: "500100", with: "400000"))?.ram == 0, "never less than nothing")
+        for cut in ["done", "---", "500100 kB", "900002"] { #expect(AgentClean(Self.cleaned.replacingOccurrences(of: cut, with: "")) == nil) }
+        #expect(AgentClean("") == nil && AgentClean("done") == nil)
+        let f = AgentLook.facts(["ram_free": "734003200", "disk_total": "oops", "temp_c": "47.6", "wifi_rssi": "-58", "network": "wifi",
+                                 "uptime": "nan", "disk_free": "1e300", "kernel": "5"])
+        #expect(f == .init(numbers: ["ramFree": 734_003_200, "temp": 48, "rssi": -58]))
+        #expect(AgentLook.facts(["network": "ethernet"]).wired && AgentLook.facts([:]) == .init())
+    }
+
     /// `flingport.agent`: each action only in the state it is for, and only for FlingPort's own card.
     @Test func theAgentsCard() async {
         let before = WidgetBridge.ownAgentModule
         defer { WidgetBridge.ownAgentModule = before }
         let changes = PassthroughSubject<Void, Never>()
         var place: AgentWidgetProvider.Place? = .init(ip: "192.0.2.10", adb: false), look = AgentLook(.missing)
-        var did: [String] = [], empty: [Bool] = [], brings = true
-        let p = AgentWidgetProvider(changes: changes.eraseToAnyPublisher(), place: { place }, read: { look }, connect: { did.append("connect") },
+        var did: [String] = [], empty: [Bool] = [], brings = true, fresh: [Bool] = [], freed: AgentClean?
+        let p = AgentWidgetProvider(changes: changes.eraseToAnyPublisher(), place: { place }, read: { fresh.append($0); return look }, connect: { did.append("connect") },
                                     bring: { did.append("bring"); if brings { look = AgentLook(.ok, code: 9, dim: 0) } },
+                                    clean: { did.append("clean"); return freed },
                                     dim: { did.append("dim \($0)"); return $0 == 80 ? 0 : $0 })
         p.onEmpty = { empty.append($0) }
         let b = bridge(card(AgentWidgetProvider.module, [.agent]), p)
@@ -133,6 +156,10 @@ private struct ToolsNoProcesses: ProcessRunning {
         func state() async -> String? {
             guard case .json(let t) = await b.call("agent.get", "{}") else { return nil }
             return WidgetJSON.object(t)?["state"] as? String
+        }
+        func got() async -> String {
+            guard case .json(let t) = await bridge(card(AgentWidgetProvider.module, [.agent]), p).call("agent.get", "{}") else { return "" }
+            return t
         }
         func call(_ m: String, _ a: String) async -> WidgetBridge.Reply {      // a bridge of its own: its limit is per second
             await bridge(card(AgentWidgetProvider.module, [.agent]), p).call(m, a)
@@ -158,6 +185,22 @@ private struct ToolsNoProcesses: ProcessRunning {
         #expect(await call("agent.dim", #"{"level":40}"#) == .json("true"))
         #expect(await call("agent.dim", #"{"level":80}"#) == .error(No.failed), "the TV didn't let it")
         #expect(did == ["connect", "bring", "bring", "dim 40", "dim 80"])
+        #expect(await call("agent.run", #"{"action":"clean"}"#) == .error(No.failed), "it didn't get to the end")
+        freed = AgentClean(Self.cleaned)
+        look.facts = AgentLook.facts(["ram_free": "1000", "network": "ethernet"])
+        fresh = []
+        #expect(await call("agent.run", #"{"action":"clean"}"#) == .json(#"{"disk":2048,"ram":102400}"#))
+        #expect(fresh == [true] && did.last == "clean", "read again, now")
+        #expect(WidgetJSON.object(await got())?["facts"] as? NSDictionary == ["ramFree": 1000, "wired": true])
+        look.state = .silent
+        #expect(await call("agent.run", #"{"action":"refresh"}"#) == .json("true"))
+        #expect(WidgetJSON.object(await got())?["facts"] == nil, "nobody there to say them")
+        #expect(await call("agent.run", #"{"action":"clean"}"#) != .error(ToolsWidgetProvider.notOffered))
+        look.state = .missing
+        await p.refresh()
+        #expect(await call("agent.run", #"{"action":"clean"}"#) == .error(ToolsWidgetProvider.notOffered))
+        look.state = .ok
+        await p.refresh()
         place?.adb = false
         changes.send()
         #expect(await state() == "ok", "asleep: what was known stays")

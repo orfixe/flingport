@@ -12,14 +12,60 @@ public struct AgentLook: Equatable, Sendable {
     public var problems: [TVReport.Problem] = []
     /// nil: this agent can't dim.
     public var dim: Int?
-    public init(_ state: State, code: Int? = nil, problems: [TVReport.Problem] = [], dim: Int? = nil) {
-        self.state = state; self.code = code; self.problems = problems; self.dim = dim
+    /// Plain numbers (bytes, °C, dBm, seconds); the page words them.
+    public struct Facts: Equatable, Sendable {
+        public var numbers: [String: Int] = [:]
+        public var wired = false
+        public init(numbers: [String: Int] = [:], wired: Bool = false) { self.numbers = numbers; self.wired = wired }
+        var json: [String: Any] { numbers.mapValues { $0 as Any }.merging(wired ? ["wired": true] : [:]) { a, _ in a } }
+    }
+    public var facts = Facts()
+
+    private static let rows = ["ram_free": "ramFree", "ram_total": "ramTotal", "disk_free": "diskFree", "disk_total": "diskTotal",
+                               "temp_c": "temp", "wifi_rssi": "rssi", "uptime": "uptime"]
+    /// From `health`'s rows; what isn't there, or isn't a number, is left out.
+    static func facts(_ rows: [String: String]) -> Facts {
+        var f = Facts(wired: rows["network"] == "ethernet")
+        for (row, name) in Self.rows {
+            if let n = rows[row].flatMap(Double.init), n.isFinite, abs(n) < 1e15 { f.numbers[name] = Int(n.rounded()) }
+        }
+        return f
+    }
+    public init(_ state: State, code: Int? = nil, problems: [TVReport.Problem] = [], dim: Int? = nil, facts: Facts = Facts()) {
+        self.state = state; self.code = code; self.problems = problems; self.dim = dim; self.facts = facts
+    }
+}
+
+/// "Free up memory": Android closes what it counts as background itself and trims the apps' caches.
+public struct AgentClean: Equatable, Sendable {
+    public var ram, disk: Int
+    static let command = "grep MemAvailable /proc/meminfo; df -k /data | tail -1; am kill-all; pm trim-caches 999G; sleep 1; echo ---; "
+        + "grep MemAvailable /proc/meminfo; df -k /data | tail -1; echo done"
+
+    /// nil: it didn't get to the end, or the numbers aren't there.
+    init?(_ out: String) {
+        let lines = out.split(whereSeparator: \.isNewline).map { $0.trimmingCharacters(in: .whitespaces) }
+        guard lines.last == "done", let mid = lines.firstIndex(of: "---") else { return nil }
+        func read(_ part: ArraySlice<String>) -> (ram: Int, disk: Int)? {
+            func kb(_ line: String?, _ i: Int) -> Int? {
+                let f = line?.split(separator: " ") ?? []
+                return f.count > i ? Int(f[i]) : nil
+            }
+            guard let ram = kb(part.first { $0.hasPrefix("MemAvailable:") }, 1),
+                  let disk = kb(part.first { $0.hasSuffix("/data") || $0.contains("% /") }, 3) else { return nil }
+            return (ram, disk)
+        }
+        guard let was = read(lines[..<mid]), let now = read(lines[mid...]) else { return nil }
+        ram = max(0, now.ram - was.ram) * 1024
+        disk = max(0, now.disk - was.disk) * 1024
     }
 }
 
 /// Port: `flingport.agent` for FlingPort's own "Fling Agent" card (WidgetBridge.ownAgentModule), one contract with the PC.
-///   agent.get {}                → {"state", "code", "problems": [{"code", "detail"}], "dim", "busy", "online"}
-///   agent.run {"action": name}  → true: connect (ADB isn't up), install (missing, old), start (silent), refresh
+///   agent.get {}                → {"state", "code", "problems": [{"code", "detail"}], "dim", "busy", "online"} and, in ok
+///                                 and old, "facts": {ramFree, ramTotal, diskFree, diskTotal, temp, rssi, wired, uptime}
+///   agent.run {"action": name}  → true: connect (ADB isn't up), install (missing, old), start (silent), refresh (checks now);
+///                                 {"ram", "disk"} bytes freed: clean (ok, old, silent)
 ///   agent.dim {"level": N}      → true: 0, 20 … 80
 @MainActor
 public final class AgentWidgetProvider: WidgetProvider {
@@ -38,23 +84,25 @@ public final class AgentWidgetProvider: WidgetProvider {
     static let every: Duration = .seconds(60)
 
     private let place: () -> Place?
-    private let read: () async -> AgentLook?
+    private let read: (_ fresh: Bool) async -> AgentLook?
     private let connect: () -> Void
     private let bring: () async -> Void
+    private let clean: () async -> AgentClean?
     private let setDim: (Int) async -> Int
     private var sink: AnyCancellable?
     private var at: Place?
     private var look: AgentLook
-    private var busy = false, reading = false
+    private enum Busy: String { case no = "", install, clean }
+    private var busy = Busy.no, reading = false
     private var watch: Task<Void, Never>?
     public var widgetEvent: ((Any) -> Void)?
     /// No agent can be on this TV: the card isn't shown.
     public var onEmpty: ((Bool) -> Void)? { didSet { onEmpty?(at == nil) } }
 
     /// `read`: blocking work off the main actor, nil when ADB went. `bring`: installs or updates, allows, starts.
-    public init(changes: AnyPublisher<Void, Never>, place: @escaping () -> Place?, read: @escaping () async -> AgentLook?,
-                connect: @escaping () -> Void, bring: @escaping () async -> Void, dim: @escaping (Int) async -> Int) {
-        self.place = place; self.read = read; self.connect = connect; self.bring = bring; setDim = dim
+    public init(changes: AnyPublisher<Void, Never>, place: @escaping () -> Place?, read: @escaping (_ fresh: Bool) async -> AgentLook?,
+                connect: @escaping () -> Void, bring: @escaping () async -> Void, clean: @escaping () async -> AgentClean?, dim: @escaping (Int) async -> Int) {
+        self.place = place; self.read = read; self.connect = connect; self.bring = bring; self.clean = clean; setDim = dim
         at = place()
         look = AgentLook(at?.adb == true ? .checking : .noadb)
         sink = changes.sink { [weak self] in self?.moved() }
@@ -78,18 +126,22 @@ public final class AgentWidgetProvider: WidgetProvider {
         widgetEvent?(data)
     }
 
-    func refresh() async {
-        guard !reading, !busy, let asked = at, asked.adb else { return }
+    func refresh(fresh: Bool = false) async {
+        // the answer to a press comes after a check of its own, not after the one already on its way
+        while fresh, reading { try? await Task.sleep(for: .milliseconds(100)) }
+        guard !reading, busy == .no, let asked = at, asked.adb else { return }
         reading = true
-        let r = await read()
+        let r = await read(fresh)
         reading = false
         guard at == asked else { await refresh(); return }           // another TV meanwhile
-        if let r, !busy { show(r) }
+        if let r, busy == .no { show(r) }
     }
 
     private var data: [String: Any] {
-        ["state": look.state.rawValue, "code": look.code.map { $0 as Any } ?? NSNull(), "dim": look.dim.map { $0 as Any } ?? NSNull(),
-         "problems": look.problems.map { ["code": $0.code, "detail": $0.detail] }, "busy": busy ? "install" : "", "online": at?.adb == true]
+        var d: [String: Any] = ["state": look.state.rawValue, "code": look.code.map { $0 as Any } ?? NSNull(), "dim": look.dim.map { $0 as Any } ?? NSNull(),
+         "problems": look.problems.map { ["code": $0.code, "detail": $0.detail] }, "busy": busy.rawValue, "online": at?.adb == true]
+        if [.ok, .old].contains(look.state), look.facts != .init() { d["facts"] = look.facts.json }
+        return d
     }
 
     public func widgetCall(_ method: String, _ args: [String: Any]) async throws -> Any {
@@ -100,7 +152,7 @@ public final class AgentWidgetProvider: WidgetProvider {
         case "dim":
             guard args.count == 1, let n = args["level"] as? NSNumber, CFGetTypeID(n) != CFBooleanGetTypeID(),
                   let level = TVAgent.dimChoices.first(where: { Double($0) == n.doubleValue }) else { throw WidgetError(WidgetBridge.Refusal.args) }
-            guard look.dim != nil, !busy, let asked = at, asked.adb else { throw WidgetError(ToolsWidgetProvider.notOffered) }
+            guard look.dim != nil, busy == .no, let asked = at, asked.adb else { throw WidgetError(ToolsWidgetProvider.notOffered) }
             let now = await setDim(level)
             guard at == asked else { return true }
             var l = look
@@ -109,24 +161,35 @@ public final class AgentWidgetProvider: WidgetProvider {
             guard now == level else { throw WidgetError(WidgetBridge.Refusal.failed) }
             return true
         case "run":
-            guard args.count == 1, let action = args["action"] as? String, ["connect", "install", "start", "refresh"].contains(action) else {
+            guard args.count == 1, let action = args["action"] as? String, ["connect", "install", "start", "refresh", "clean"].contains(action) else {
                 throw WidgetError(WidgetBridge.Refusal.args)
             }
             guard at != nil else { throw WidgetError(ToolsWidgetProvider.notOffered) }
-            guard !busy else { throw WidgetError(WidgetBridge.Refusal.busy) }
+            guard busy == .no else { throw WidgetError(WidgetBridge.Refusal.busy) }
             switch (action, look.state) {
             case ("connect", _) where at?.adb == false:
                 connect()
             case (_, _) where at?.adb == false:
                 throw WidgetError(ToolsWidgetProvider.notOffered)
             case ("refresh", _):
-                await refresh()
+                await refresh(fresh: true)
+            case ("clean", .ok), ("clean", .old), ("clean", .silent):
+                let asked = at
+                busy = .clean
+                widgetEvent?(data)
+                let freed = await clean()
+                busy = .no
+                widgetEvent?(data)
+                await refresh(fresh: true)
+                guard at == asked else { throw WidgetError(ToolsWidgetProvider.notOffered) }      // another TV's card by now
+                guard let freed else { throw WidgetError(WidgetBridge.Refusal.failed) }
+                return ["ram": freed.ram, "disk": freed.disk]
             case ("install", .missing), ("install", .old), ("start", .silent):
                 let asked = at
-                busy = true
+                busy = .install
                 widgetEvent?(data)
                 await bring()
-                busy = false
+                busy = .no
                 widgetEvent?(data)
                 await refresh()
                 guard at == asked else { return true }

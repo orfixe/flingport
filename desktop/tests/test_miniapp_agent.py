@@ -24,6 +24,7 @@ class Tv:
     def __init__(self, code=0, alive=False, dim=None):
         self.code, self.alive, self.level = code, alive, dim
         self.up, self.takes, self.did = True, True, []
+        self.rows, self.cleaned, self.fresh = "", "", []
 
     def adb(self, ip, args, timeout=20):
         a = " ".join(args)
@@ -41,7 +42,9 @@ class Tv:
         elif "start-foreground-service" in a:
             self.alive = True
         elif "content query" in a and self.alive:
-            out = "Row: 0 key=problem, value=hot\t88 °C\nRow: 1 key=problem, value=wifi_sleeps\t\n"
+            out = "Row: 0 key=problem, value=hot\t88 °C\nRow: 1 key=problem, value=wifi_sleeps\t\n" + self.rows
+        elif "kill-all" in a:
+            out = self.cleaned
         elif "getprop" in a:
             out = "34\n"
         return subprocess.CompletedProcess(args, 0, out, "")
@@ -54,7 +57,8 @@ class Tv:
             if level is not None:
                 self.level = level
             return self.level
-        return types.SimpleNamespace(has=lambda f: f == "dim", dim=dim)
+        return types.SimpleNamespace(has=lambda f: f == "dim", dim=dim,
+                                     call=lambda op, timeout=4.0, **a: self.fresh.append((op, a)))
 
 
 class Rx:
@@ -152,6 +156,12 @@ class Agent(unittest.TestCase):
         self.assertEqual((got, WA.info(self.s)["state"], WA.info(self.s)["busy"]), ([None], "ok", ""))
         self.assertEqual((self.s.conf["tv_helper"], len(self.saved)), ("yes", 1))
 
+    def test_the_link_waits_for_the_agent_to_wake(self):
+        self.tv.code, self.tv.alive, self.tv.level = AG.VERSION_CODE, True, 0
+        link = self.tv.link
+        with mock.patch.object(AG, "link_for", lambda *a: link() if any("content query" in x for x in self.tv.did) else None):
+            self.assertEqual(self.info()["dim"], 0)
+
     def test_a_refusal_is_told_and_a_press_asks_again(self):
         self.tv.takes = False
         self.info()
@@ -164,6 +174,31 @@ class Agent(unittest.TestCase):
         AG.ensure(self.tv.adb, IP)                                        # FlingPort by itself: not today
         self.assertEqual(sum(a.startswith("install") for a in self.tv.did), 2)
 
+    def test_cleaning_up(self):
+        row = "MemAvailable:  {} kB\n/dev/block/dm-9 11000000 9000000 {} 82% /data\n"
+        self.tv.code, self.tv.alive, self.tv.level = AG.VERSION_CODE, True, 0
+        self.tv.rows = "Row: 2 key=ram_free, value=1000\n"
+        self.assertEqual(self.info()["facts"], {"ramFree": 1000})
+        for cleaned, want in ((row.format(500, 700) + "---\n" + row.format(800, 900) + "done\n", {"ram": 307200, "disk": 204800}), ("Killed\n", None)):
+            self.tv.cleaned, got = cleaned, []
+            WA.run(self.s, "clean", None, lambda *a: got.append(a))
+            self.assertEqual((WA.info(self.s)["busy"], WA.allowed(WA.info(self.s))), ("clean", ()))
+            self.work()
+            self.assertEqual((got[0][0] is None, got[0][1]), (want is not None, want))
+            self.assertEqual((WA.info(self.s)["busy"], WA.info(self.s)["state"]), ("", "ok"))
+            self.assertEqual(WA.info(self.s)["facts"], {"ramFree": 800 * 1024})       # not the agent's older number
+        self.tv.code = 0
+        WA._NEXT.clear()
+        self.assertNotIn("clean", WA.allowed(self.info()))                # nothing is run on a TV without the agent
+
+    def test_a_press_looks_afresh(self):
+        self.tv.code, self.tv.alive, self.tv.level = AG.VERSION_CODE, True, 0
+        self.info()
+        self.assertEqual(self.tv.fresh, [])
+        self.run_("refresh")
+        self.work()
+        self.assertEqual(self.tv.fresh, [("health", {"fresh": True})])
+
     def test_dimming(self):
         self.tv.code, self.tv.alive = AG.VERSION_CODE, True
         self.assertIsNone(self.info()["dim"])                             # not allowed to draw over apps
@@ -174,6 +209,21 @@ class Agent(unittest.TestCase):
         WA.dim(self.s, 60, got.append)
         self.work()
         self.assertEqual((got, self.tv.level, WA.info(self.s)["dim"]), ([None], 60, 60))
+
+
+class Numbers(unittest.TestCase):
+    def test_only_whole_numbers(self):
+        self.assertEqual(WA.facts({"ram_free": "524288000", "temp_c": "61", "wifi_rssi": "-58", "disk_free": "", "disk_total": "1e9",
+                                   "network": "wifi", "model": "X"}), {"ramFree": 524288000, "temp": 61, "rssi": -58})
+        self.assertEqual(WA.facts({"network": "ethernet"}), {"wired": True})
+
+    def test_how_much_was_freed(self):
+        row = "MemAvailable:  {} kB\n/dev/block/dm-9 11000000 9000000 {} 82% /data\n"
+        self.assertEqual(WA.freed(row.format(500, 700) + "---\n" + row.format(800, 600) + "done\n"),
+                         ({"ram": 300 * 1024, "disk": 0}, {"ram": 800 * 1024, "disk": 600 * 1024}))
+        self.assertEqual(WA.freed("---\ndone\n"), ({"ram": 0, "disk": 0}, {"ram": None, "disk": None}))
+        for cut in ("", None, row.format(1, 1), row.format(1, 1) + "---\n" + row.format(2, 2)):
+            self.assertIsNone(WA.freed(cut))
 
 
 class Bridge(unittest.TestCase):
@@ -190,6 +240,7 @@ class Bridge(unittest.TestCase):
 
         class Link:
             now = {"state": "missing", "code": None, "problems": [{"code": "hot", "detail": "at 192.0.2.9"}], "dim": None, "busy": "",
+                   "facts": {"ramFree": 5, "wired": True, "temp": "61", "ip": 7},
                    "can": ("install",), "ip": IP}
 
             def agent(self):
@@ -197,7 +248,7 @@ class Bridge(unittest.TestCase):
 
             def agent_run(self, action, done):
                 did.append(action)
-                done(None)
+                done(None, {"ram": 1, "disk": 2} if action == "clean" else None)
 
             def agent_dim(self, level, done):
                 did.append(level)
@@ -209,7 +260,8 @@ class Bridge(unittest.TestCase):
             self.assertEqual(self.ask(no, m, a), (None, "denied"))
         api = W.Api(rec, store, Link(), lambda: 0.0, own=True)
         d = self.ask(api, "agent.get")[0]
-        self.assertEqual(set(d), {"state", "code", "problems", "dim", "busy", "online"})
+        self.assertEqual(set(d), {"state", "code", "problems", "dim", "busy", "online", "facts"})
+        self.assertEqual(d["facts"], {"ramFree": 5, "wired": True})
         self.assertNotIn(IP, json.dumps(d))
         for bad in ({"action": "shell"}, {"action": ["install"]}, {}, {"action": "install", "cmd": "id"}):
             self.assertEqual(self.ask(api, "agent.run", bad)[1], "bad")
@@ -219,7 +271,10 @@ class Bridge(unittest.TestCase):
         self.assertEqual(self.ask(api, "agent.dim", {"level": 20})[1], "unavailable")
         self.assertEqual(did, [])
         self.assertEqual(self.ask(api, "agent.run", {"action": "install"}), (True, None))
-        Link.now = {**Link.now, "dim": 0}
+        Link.now = {**Link.now, "dim": 0, "can": ("clean",)}
+        api2 = W.Api(rec, store, Link(), lambda: 9.0, own=True)
+        self.assertEqual(self.ask(api2, "agent.run", {"action": "clean"}), ({"ram": 1, "disk": 2}, None))
+        did.pop()
         self.assertEqual(self.ask(api, "agent.dim", {"level": 20}), (None, "failed"))
         self.assertEqual(self.ask(api, "agent.dim", {"level": 40})[1], "rate")
         self.assertEqual(did, ["install", 20])

@@ -167,5 +167,15 @@
  "Installing on the TV — this can take a couple of minutes…": "TV-yə quraşdırılır — bu, bir-iki dəqiqə çəkə bilər…",
  "That didn't work. Try again.": "Alınmadı. Yenidən cəhd edin.",
  "Confirm on the TV screen": "TV ekranında təsdiqləyin",
- "Waiting for “Allow” on the TV…": "TV-də “İcazə verin” gözlənilir…"
+ "Waiting for “Allow” on the TV…": "TV-də “İcazə verin” gözlənilir…",
+ "Memory free": "Boş operativ yaddaş",
+ "Storage free": "Boş yer",
+ "Temperature": "Temperatur",
+ "Wi‑Fi": "Wi‑Fi",
+ "Cable": "Kabel",
+ "Check now": "İndi yoxla",
+ "Clear memory and cache": "Yaddaşı və keşi təmizlə",
+ "Cleaning up…": "Təmizlənir…",
+ "Freed: {n}": "Boşaldıldı: {n}",
+ "Already clean.": "Artıq təmizdir."
 }

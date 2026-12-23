@@ -167,5 +167,15 @@
  "Installing on the TV — this can take a couple of minutes…": "Se instalează pe TV — poate dura câteva minute…",
  "That didn't work. Try again.": "Nu a mers. Încearcă din nou.",
  "Confirm on the TV screen": "Confirmă pe ecranul TV-ului",
- "Waiting for “Allow” on the TV…": "Se așteaptă „Permite” pe TV…"
+ "Waiting for “Allow” on the TV…": "Se așteaptă „Permite” pe TV…",
+ "Memory free": "Memorie liberă",
+ "Storage free": "Spațiu liber",
+ "Temperature": "Temperatură",
+ "Wi‑Fi": "Wi‑Fi",
+ "Cable": "Cablu",
+ "Check now": "Verifică acum",
+ "Clear memory and cache": "Golește memoria și cache-ul",
+ "Cleaning up…": "Se eliberează…",
+ "Freed: {n}": "Eliberat: {n}",
+ "Already clean.": "Este deja curat."
 }

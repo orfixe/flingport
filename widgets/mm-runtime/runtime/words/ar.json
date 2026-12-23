@@ -167,5 +167,15 @@
  "Installing on the TV — this can take a couple of minutes…": "جارٍ التثبيت على التلفاز — قد يستغرق ذلك دقيقتين…",
  "That didn't work. Try again.": "لم ينجح ذلك. حاول مجددًا.",
  "Confirm on the TV screen": "أكّد على شاشة التلفاز",
- "Waiting for “Allow” on the TV…": "في انتظار «سماح» على التلفاز…"
+ "Waiting for “Allow” on the TV…": "في انتظار «سماح» على التلفاز…",
+ "Memory free": "الذاكرة المتاحة",
+ "Storage free": "المساحة المتاحة",
+ "Temperature": "درجة الحرارة",
+ "Wi‑Fi": "Wi‑Fi",
+ "Cable": "كابل",
+ "Check now": "الفحص الآن",
+ "Clear memory and cache": "مسح الذاكرة والتخزين المؤقت",
+ "Cleaning up…": "جارٍ التنظيف…",
+ "Freed: {n}": "تم تحرير: {n}",
+ "Already clean.": "نظيف بالفعل."
 }

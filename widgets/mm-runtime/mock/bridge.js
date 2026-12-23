@@ -75,8 +75,9 @@
 			need("tools");
 			if (flag("toolfail", false)) throw new Error("failed");
 		},
-		"agent.get": () => (need("agent"), { state: q.get("agent") ?? "ok", code: 9, problems: q.get("problems") ? q.get("problems").split(",").map((code) => ({ code, detail: "" })) : [], dim: q.has("agent") && q.get("agent") !== "ok" ? null : 0, busy: "", online: !away }),
-		"agent.run": () => need("agent"),
+		"agent.get": () => (need("agent"), { state: q.get("agent") ?? "ok", code: 9, problems: q.get("problems") ? q.get("problems").split(",").map((code) => ({ code, detail: "" })) : [], dim: q.has("agent") && q.get("agent") !== "ok" ? null : 0, busy: q.get("busy") ?? "",
+			facts: ["ok", "old"].includes(q.get("agent") ?? "ok") && !flag("nofacts", false) ? { ramFree: 612e6, ramTotal: 2.05e9, diskFree: Number(q.get("disk") ?? 3.4e9), diskTotal: 8e9, temp: Number(q.get("temp") ?? 58), ...(flag("wired", false) ? { wired: true } : { rssi: -61 }) } : {}, online: !away }),
+		"agent.run": ({ action }) => (need("agent"), action === "clean" ? { ram: 312e6, disk: 148e6 } : true),
 		"agent.dim": () => need("agent"),
 		"sleep.get": () => (need("sleep"), napNow()),
 		"sleep.set": ({ minutes }) => {

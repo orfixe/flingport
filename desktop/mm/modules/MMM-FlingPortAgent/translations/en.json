@@ -18,5 +18,15 @@
   "WIFI_WEAK": "weak Wi‑Fi",
   "INSTALLING": "Installing on the TV — this can take a couple of minutes…",
   "FAILED": "That didn't work. Try again.",
-  "CONFIRM": "Confirm on the TV screen"
+  "CONFIRM": "Confirm on the TV screen",
+  "MEMORY": "Memory free",
+  "STORAGE": "Storage free",
+  "TEMP": "Temperature",
+  "WIFI": "Wi‑Fi",
+  "CABLE": "Cable",
+  "CHECK": "Check now",
+  "CLEAN": "Clear memory and cache",
+  "CLEANING": "Cleaning up…",
+  "FREED": "Freed: {n}",
+  "NOTHING": "Already clean."
 }

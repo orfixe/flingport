@@ -61,7 +61,7 @@ PERMISSION_TEXT = {
     "climate.set": "Менять температуру на термостате",
     "sleep": "Выключать ТВ по таймеру",
     "tools": "Делать снимок экрана ТВ, открывать его входы, настройки и оптимизацию, перезагружать его",
-    "agent": "Ставить и запускать Fling Agent на ТВ, видеть его сообщения и затемнять картинку",
+    "agent": "Ставить и запускать Fling Agent на ТВ, видеть его сообщения, очищать память и кэш и затемнять картинку",
 }
 MODULES_URL = "https://modules.magicmirror.builders/"
 GUIDE_URL = "https://github.com/orfixe/flingport/blob/main/docs/widgets-guide{}.md"
@@ -79,7 +79,7 @@ PHRASES = [
     (PERMISSION_TEXT["sleep"], "Turn the TV off on a timer"),
     ("Не для выбранного ТВ: {n}", "Not for the chosen TV: {n}"),
     (PERMISSION_TEXT["tools"], "Take a screenshot of the TV, open its inputs, settings and optimisation, restart it"),
-    (PERMISSION_TEXT["agent"], "Install and start Fling Agent on the TV, see what it reports and dim the picture"),
+    (PERMISSION_TEXT["agent"], "Install and start Fling Agent on the TV, see what it reports, clear memory and cache, and dim the picture"),
     ("Модули MagicMirror² (zip или папка) во втором окне. FlingPort с проектом не связан.",
      "MagicMirror² modules (zip or folder) in the second window. Not affiliated with the project."),
     ("Мини-приложений пока нет.", "No mini apps yet."),

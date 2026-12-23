@@ -167,5 +167,15 @@
  "Installing on the TV — this can take a couple of minutes…": "टीवी पर इंस्टॉल हो रहा है — इसमें कुछ मिनट लग सकते हैं…",
  "That didn't work. Try again.": "यह नहीं हो सका। फिर कोशिश करें।",
  "Confirm on the TV screen": "टीवी स्क्रीन पर पुष्टि करें",
- "Waiting for “Allow” on the TV…": "टीवी पर “अनुमति दें” का इंतज़ार है…"
+ "Waiting for “Allow” on the TV…": "टीवी पर “अनुमति दें” का इंतज़ार है…",
+ "Memory free": "खाली मेमोरी",
+ "Storage free": "खाली स्टोरेज",
+ "Temperature": "तापमान",
+ "Wi‑Fi": "Wi‑Fi",
+ "Cable": "केबल",
+ "Check now": "अभी जाँचें",
+ "Clear memory and cache": "मेमोरी और कैश साफ़ करें",
+ "Cleaning up…": "खाली हो रही है…",
+ "Freed: {n}": "खाली हुआ: {n}",
+ "Already clean.": "पहले से साफ़ है।"
 }

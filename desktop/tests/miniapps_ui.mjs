@@ -164,7 +164,7 @@ function sleepfp(st,box){return s=>({on(ev,f){box["on"+ev]=f},state:async()=>st,
   let tell, fail=false, hold=null; const sent=[];
   const at=(state,more={})=>({state,code:9,problems:[],dim:null,busy:"",online:true,...more});
   const {mod}=run("Agent",["agent-model.js","MMM-FlingPortAgent.js"],{},()=>({on(e,f){tell=f},agent:{get:async()=>at("missing"),
-    run:async a=>{sent.push(a);if(hold)await hold;if(fail)throw new Error("failed")},dim:async l=>{sent.push(l)}}}));
+    run:async a=>{sent.push(a);if(hold)await hold;if(fail)throw new Error("failed");return a==="clean"?{ram:300*2**20,disk:12*2**20}:true},dim:async l=>{sent.push(l)}}}));
   await wait(); const d=mod.dom, key=(s,m)=>{tell(at(s,m));return d.key.hidden?"":d.key.textContent};
   ok(["checking","asking","noadb","missing","old","silent","ok"].map(s=>key(s)).join("|")==="|Подключить ADB|Подключить ADB|Поставить Fling Agent|Обновить Fling Agent|Запустить|","agent: the key of each state");
   ok(key("ok",{online:false})==="Подключить ADB"&&d.dim.hidden,"agent: a TV asleep offers the way back");
@@ -172,7 +172,12 @@ function sleepfp(st,box){return s=>({on(ev,f){box["on"+ev]=f},state:async()=>st,
   tell(at("missing",{busy:"install"})); ok(d.key.disabled&&d.note.textContent.includes("Подтвердите"),"agent: says to look at the TV"); d.key.click(); ok(sent.length===1,"agent: busy takes no press");
   fail=true; key("missing"); await d.key.click(); await wait(); ok(d.note.textContent.startsWith("Не получилось"),"agent: a refusal is said"); fail=false;
   key("ok",{dim:40,problems:[{code:"hot",detail:"88 °C"},{code:"new_one",detail:""}]}); ok(!d.dim.hidden&&d.levels[2].attrs["aria-pressed"]==="true","agent: the level in force");
-  d.levels[0].click(); await wait(); ok(sent.at(-1)===0&&sent.every(x=>["install",0].includes(x)),"agent: dimming off"); }
+  d.levels[0].click(); await wait(); ok(sent.at(-1)===0&&sent.every(x=>["install",0].includes(x)),"agent: dimming off");
+  const facts={ramFree:612e6,ramTotal:2e9,temp:91,rssi:-61}; key("ok",{facts,problems:[{code:"hot",detail:"91 °C"},{code:"disk_low",detail:"300 MB"}]});
+  ok(d.tiles.kids.length===3&&!d.tiles.hidden&&d.problems.kids.length===1,"agent: the numbers, and only the warning no number shows");
+  hold=new Promise(r=>free=r); d.clean.click(); d.clean.click(); ok(sent.filter(x=>x==="clean").length===1&&d.clean.disabled&&d.clean.textContent==="Очищаю…","agent: one clean-up at a time"); free(); await wait(); hold=null;
+  ok(d.note.textContent.startsWith("Освобождено: 312"),"agent: says how much was freed"); tell(at("ok",{facts})); ok(d.note.textContent.startsWith("Освобождено"),"agent: news of the TV leaves that there");
+  key("ok"); ok(d.tiles.hidden,"agent: no numbers, no tiles"); key("missing"); ok(d.clean.hidden&&!d.again.hidden,"agent: nothing to clear without the agent"); }
 { // "TV tools": the restart is asked about on the card, and a refused action is said
   let sent=[], tell, fail=false; const all={actions:["screenshot","input","settings","optimize","reboot"],online:true};
   El.prototype.focus=()=>{};

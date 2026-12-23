@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MIT
 /* global Module, FlingPortAgent */
 /*
- * Fling Agent — FlingPort's helper on the TV: how it is, putting it there, starting it, dimming the picture.
+ * Fling Agent — FlingPort's helper on the TV: how it is and how the TV is, putting it there,
+ * starting it, freeing the TV's memory, dimming the picture.
  * FlingPort says what there is (flingport.agent) and does it; the card only names one of its fixed actions.
  */
 Module.register("MMM-FlingPortAgent", {
@@ -25,6 +26,8 @@ Module.register("MMM-FlingPortAgent", {
 		this.agent = FlingPortAgent.read(null);
 		this.sending = false;
 		this.failed = false;
+		this.done = "";                  // what the clean-up gave
+		this.doing = "";
 		this.build();
 		if (!window.flingport || !flingport.agent) return;
 		flingport.on("agent", (a) => this.take(a));
@@ -33,6 +36,7 @@ Module.register("MMM-FlingPortAgent", {
 
 	suspend () {
 		this.failed = false;
+		this.done = "";
 		this.draw();
 	},
 
@@ -66,6 +70,12 @@ Module.register("MMM-FlingPortAgent", {
 		d.dot = make("span", "dot");
 		d.state = make("span", "state");
 		d.state.setAttribute("role", "status");
+		d.again = make("button", "again", { type: "button", textContent: "↻", title: this.translate("CHECK") });
+		d.again.setAttribute("aria-label", this.translate("CHECK"));
+		d.again.addEventListener("click", () => this.run("refresh"));
+		d.tiles = make("div", "tiles");
+		d.clean = make("button", "key wide", { type: "button" });
+		d.clean.addEventListener("click", () => this.run("clean"));
 		d.problems = make("div", "problems");
 		d.why = make("div", "why", { textContent: this.translate("WHY") });
 		d.key = make("button", "key wide", { type: "button" });
@@ -79,45 +89,83 @@ Module.register("MMM-FlingPortAgent", {
 		d.dim.setAttribute("aria-label", this.translate("DIM"));
 		d.note = make("div", "note");
 		d.note.setAttribute("role", "status");
-		d.root = make("div", "card", {}, make("div", "head", {}, d.dot, make("span", "title", { textContent: "Fling Agent" }), d.state),
-			d.problems, d.why, d.key, d.dim, d.note);
+		d.root = make("div", "card", {}, make("div", "head", {}, d.dot, make("span", "title", { textContent: "Fling Agent" }), d.state, d.again),
+			d.tiles, d.problems, d.why, d.key, d.clean, d.dim, d.note);
 		this.draw();
 	},
 
 	run (action) {
-		if (action) this.send(() => flingport.agent.run(action));
+		if (action) this.send(() => flingport.agent.run(action), action);
 	},
 
 	dim (level) {
 		this.send(() => flingport.agent.dim(level));
 	},
 
-	async send (call) {
+	async send (call, doing = "") {
 		if (this.sending || this.agent.busy) return;
 		this.sending = true;
+		this.doing = doing;
 		this.failed = false;
+		this.done = "";
 		this.draw();
 		try {
-			await call();
+			const r = await call();
+			if (doing === "clean") {
+				const n = FlingPortAgent.freed(r, this.lang());
+				this.done = n ? this.translate("FREED", { n }) : this.translate("NOTHING");
+			}
 		} catch (e) {
 			this.failed = true;
 		}
 		this.sending = false;
+		this.doing = "";
 		this.draw();
+	},
+
+	lang () {
+		return document.documentElement?.lang || undefined;
+	},
+
+	tile (t) {
+		const make = (name, text = "") => Object.assign(document.createElement("span"), { className: "fpag-" + name, textContent: text });
+		const el = make("tile" + (t.warn ? " fpag-hot" : "")), value = make("value", t.value);
+		if (t.bars) {
+			for (let i = 1; i <= 4; i++) value.append(make("bar" + (i <= t.bars ? " fpag-on" : "")));
+			value.setAttribute("role", "img");
+			value.setAttribute("aria-label", t.bars + " / 4");
+		}
+		el.append(make("name", this.translate(t.key)), value);
+		if (t.used !== null) {
+			const line = make("line"), part = make("part");
+			part.style.width = Math.round(t.used * 100) + "%";
+			line.append(part);
+			el.append(line);
+		}
+		return el;
 	},
 
 	draw () {
 		const d = this.dom, M = FlingPortAgent, a = this.agent;
 		if (!window.flingport || !flingport.agent) {
-			d.problems.hidden = d.why.hidden = d.key.hidden = d.dim.hidden = true;
+			d.again.hidden = d.tiles.hidden = d.clean.hidden = d.problems.hidden = d.why.hidden = d.key.hidden = d.dim.hidden = true;
 			d.note.textContent = this.translate("ONLY");
 			return;
 		}
 		const action = M.action(a), off = this.sending || a.busy;
 		d.dot.className = "fpag-dot fpag-" + M.mood(a);
 		d.state.textContent = a.state === "old" || a.state === "noadb" ? "" : this.translate(a.state.toUpperCase());
-		d.problems.hidden = !a.problems.length;
-		d.problems.replaceChildren(...a.problems.map((p) => Object.assign(document.createElement("span"),
+		const tiles = M.tiles(a, this.lang()), left = M.left(a, tiles);
+		d.again.hidden = !["ok", "old", "silent", "missing"].includes(a.state) || !a.online;
+		d.again.disabled = off;
+		d.again.classList.toggle("fpag-turning", this.doing === "refresh");
+		d.tiles.hidden = !tiles.length;
+		d.tiles.replaceChildren(...tiles.map((t) => this.tile(t)));
+		d.clean.hidden = a.busy !== "clean" && this.doing !== "clean" && !M.can({ ...a, busy: "" }, "clean");
+		d.clean.disabled = off;
+		d.clean.textContent = this.translate(a.busy === "clean" || this.doing === "clean" ? "CLEANING" : "CLEAN");
+		d.problems.hidden = !left.length;
+		d.problems.replaceChildren(...left.map((p) => Object.assign(document.createElement("span"),
 			{ className: "fpag-problem", textContent: this.translate(p.code.toUpperCase()) + (p.detail ? " · " + p.detail : "") })));
 		d.why.hidden = a.state !== "missing" || !a.online;
 		d.key.hidden = !action;
@@ -128,6 +176,6 @@ Module.register("MMM-FlingPortAgent", {
 			b.disabled = off || !a.online;
 			b.setAttribute("aria-pressed", String(a.dim === M.LEVELS[i]));
 		});
-		d.note.textContent = a.busy ? this.translate("INSTALLING") + " " + this.translate("CONFIRM") + "." : this.failed ? this.translate("FAILED") : "";
+		d.note.textContent = a.busy === "install" ? this.translate("INSTALLING") + " " + this.translate("CONFIRM") + "." : this.failed ? this.translate("FAILED") : this.done;
 	}
 });

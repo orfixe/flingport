@@ -167,5 +167,15 @@
  "Installing on the TV — this can take a couple of minutes…": "Installeren op de tv — dit kan een paar minuten duren…",
  "That didn't work. Try again.": "Dat is niet gelukt. Probeer het opnieuw.",
  "Confirm on the TV screen": "Bevestig op het tv-scherm",
- "Waiting for “Allow” on the TV…": "Wachten op “Toestaan” op de tv…"
+ "Waiting for “Allow” on the TV…": "Wachten op “Toestaan” op de tv…",
+ "Memory free": "Vrij geheugen",
+ "Storage free": "Vrije opslag",
+ "Temperature": "Temperatuur",
+ "Wi‑Fi": "Wifi",
+ "Cable": "Kabel",
+ "Check now": "Nu controleren",
+ "Clear memory and cache": "Geheugen en cache wissen",
+ "Cleaning up…": "Bezig met opruimen…",
+ "Freed: {n}": "Vrijgemaakt: {n}",
+ "Already clean.": "Al opgeruimd."
 }

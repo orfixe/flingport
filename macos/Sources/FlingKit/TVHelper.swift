@@ -247,7 +247,7 @@ public final class TVHelper: ObservableObject {
     }
 
     /// How the agent is, for its card (WidgetAgent.swift); nil: no ADB, or the TV didn't say. Installs nothing.
-    public func agentLook() async -> AgentLook? {
+    public func agentLook(fresh: Bool = false) async -> AgentLook? {
         guard let cc = adb.connectedClient else { return nil }
         let c = cc.client, ip = cc.ip
         let link = linkFor(ip, c)
@@ -259,12 +259,25 @@ public final class TVHelper: ObservableObject {
             var out = AgentLook(code < TVAgent.versionCode ? .old : .silent, code: code)
             guard link.alive || link.open(), link.answering() else { return out }
             if out.state == .silent { out.state = .ok }
-            if let h = try? link.health(), case .problems(let p) = TVReport.agent(h) { out.problems = p }
+            if let h = try? link.health(fresh: fresh) {
+                if case .problems(let p) = TVReport.agent(h) { out.problems = p }
+                out.facts = AgentLook.facts(h.values)
+            }
             if link.hello?.has("dim") == true { out.dim = try? link.dim() }
             return out
         }
         if let d = look?.dim, adb.ip == ip { dimLevel = d }
         return look
+    }
+
+    /// The card's "Free up memory": what it freed; nil: no ADB, or the TV didn't get to the end.
+    public func cleanTV() async -> AgentClean? {
+        guard let cc = adb.connectedClient else { return nil }
+        let c = cc.client, ip = cc.ip
+        return await offPool(.userInitiated) {
+            guard let r = try? c.shell(ip, AgentClean.command, timeout: 90), !r.timedOut else { return nil }
+            return AgentClean(r.stdout)
+        }
     }
 
     /// The card's "Install", "Update" and "Start": pressing it is the person's yes to the helper.

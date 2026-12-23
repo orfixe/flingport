@@ -167,5 +167,15 @@
  "Installing on the TV — this can take a couple of minutes…": "Memasang di TV — ini bisa perlu beberapa menit…",
  "That didn't work. Try again.": "Tidak berhasil. Coba lagi.",
  "Confirm on the TV screen": "Konfirmasi di layar TV",
- "Waiting for “Allow” on the TV…": "Menunggu “Izinkan” di TV…"
+ "Waiting for “Allow” on the TV…": "Menunggu “Izinkan” di TV…",
+ "Memory free": "Memori kosong",
+ "Storage free": "Ruang kosong",
+ "Temperature": "Suhu",
+ "Wi‑Fi": "Wi‑Fi",
+ "Cable": "Kabel",
+ "Check now": "Periksa sekarang",
+ "Clear memory and cache": "Bersihkan memori dan cache",
+ "Cleaning up…": "Membersihkan…",
+ "Freed: {n}": "Dikosongkan: {n}",
+ "Already clean.": "Sudah bersih."
 }

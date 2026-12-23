@@ -15,7 +15,7 @@
     "TV tools": "テレビのツール",
     "Screenshot, inputs, settings, optimising and restart": "スクリーンショット、入力、設定、最適化、再起動",
     "Take a screenshot of the TV, open its inputs, settings and optimisation, restart it": "テレビのスクリーンショットを撮る、入力・設定・最適化を開く、テレビを再起動する",
-    "Install and start Fling Agent on the TV, see what it reports and dim the picture": "テレビに Fling Agent をインストールして起動する、その報告を見る、画面を暗くする",
+    "Install and start Fling Agent on the TV, see what it reports, clear memory and cache, and dim the picture": "テレビに Fling Agent をインストールして起動する、その報告を見る、メモリとキャッシュを消去する、画面を暗くする",
     "Screenshots, optimising and rebooting work through debugging (ADB).": "スクリーンショット、最適化、再起動はデバッグ (ADB) で動きます。",
     "Not for the chosen TV: {n}": "選んだテレビでは使えません: {n}",
     "Wikipedia, CC BY-SA 4.0": "ウィキペディア、CC BY-SA 4.0",

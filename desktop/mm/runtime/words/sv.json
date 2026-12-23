@@ -167,5 +167,15 @@
  "Installing on the TV — this can take a couple of minutes…": "Installerar på TV:n – det kan ta ett par minuter…",
  "That didn't work. Try again.": "Det fungerade inte. Försök igen.",
  "Confirm on the TV screen": "Bekräfta på TV-skärmen",
- "Waiting for “Allow” on the TV…": "Väntar på ”Tillåt” på TV:n…"
+ "Waiting for “Allow” on the TV…": "Väntar på ”Tillåt” på TV:n…",
+ "Memory free": "Ledigt minne",
+ "Storage free": "Ledigt utrymme",
+ "Temperature": "Temperatur",
+ "Wi‑Fi": "Wi‑Fi",
+ "Cable": "Kabel",
+ "Check now": "Kontrollera nu",
+ "Clear memory and cache": "Rensa minne och cache",
+ "Cleaning up…": "Frigör…",
+ "Freed: {n}": "Frigjort: {n}",
+ "Already clean.": "Redan rent."
 }

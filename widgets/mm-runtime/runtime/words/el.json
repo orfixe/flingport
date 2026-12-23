@@ -167,5 +167,15 @@
  "Installing on the TV — this can take a couple of minutes…": "Εγκατάσταση στην TV — μπορεί να διαρκέσει μερικά λεπτά…",
  "That didn't work. Try again.": "Δεν τα κατάφερε. Δοκιμάστε ξανά.",
  "Confirm on the TV screen": "Επιβεβαιώστε στην οθόνη της TV",
- "Waiting for “Allow” on the TV…": "Αναμονή για «Αποδοχή» στην TV…"
+ "Waiting for “Allow” on the TV…": "Αναμονή για «Αποδοχή» στην TV…",
+ "Memory free": "Ελεύθερη μνήμη",
+ "Storage free": "Ελεύθερος χώρος",
+ "Temperature": "Θερμοκρασία",
+ "Wi‑Fi": "Wi‑Fi",
+ "Cable": "Καλώδιο",
+ "Check now": "Έλεγχος τώρα",
+ "Clear memory and cache": "Εκκαθάριση μνήμης και cache",
+ "Cleaning up…": "Εκκαθάριση…",
+ "Freed: {n}": "Αποδεσμεύτηκαν: {n}",
+ "Already clean.": "Είναι ήδη καθαρή."
 }

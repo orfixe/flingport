@@ -167,5 +167,15 @@
  "Installing on the TV — this can take a couple of minutes…": "Instalando en el TV; puede tardar un par de minutos…",
  "That didn't work. Try again.": "No ha funcionado. Inténtalo de nuevo.",
  "Confirm on the TV screen": "Confirma en la pantalla del TV",
- "Waiting for “Allow” on the TV…": "Esperando “Permitir” en el TV…"
+ "Waiting for “Allow” on the TV…": "Esperando “Permitir” en el TV…",
+ "Memory free": "Memoria libre",
+ "Storage free": "Espacio libre",
+ "Temperature": "Temperatura",
+ "Wi‑Fi": "Wi‑Fi",
+ "Cable": "Cable",
+ "Check now": "Comprobar ahora",
+ "Clear memory and cache": "Limpiar memoria y caché",
+ "Cleaning up…": "Liberando…",
+ "Freed: {n}": "Liberado: {n}",
+ "Already clean.": "Ya está limpia."
 }
