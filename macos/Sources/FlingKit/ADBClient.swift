@@ -307,6 +307,15 @@ public final class ADBClient: @unchecked Sendable {
         _ = try? runner.run(executable, ["-P", String(Self.serverPort), "kill-server"], timeout: 5)
     }
 
+    /// At the start: the server an earlier copy of FlingPort left behind (an update ends that copy without a word).
+    /// macOS lets a program onto the home network by the app that started it, and that app is gone: the old server
+    /// gets "No route to host" for ever, and LIVE and everything over ADB with it.
+    public static func endLeftServer(adb: @autoclosure () -> String? = ADBLocator.find(), runner: ProcessRunning = SystemProcessRunner(),
+                                     probe: (String, Int) -> Bool = ADBClient.tcpOpen) {
+        guard probe("127.0.0.1", serverPort), let adb = adb() else { return }
+        _ = try? runner.run(adb, ["-P", String(serverPort), "kill-server"], timeout: 3)
+    }
+
     // MARK: - helpers
 
     /// A black picture: DRM-protected video (YouTube / Netflix) can't be captured.

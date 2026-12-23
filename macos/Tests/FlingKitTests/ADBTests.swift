@@ -219,6 +219,18 @@ __UP__
         #expect(r.calls.last == ["-P", "15037", "kill-server"])
     }
 
+    /// An update ends the old copy without a word: its server stays, and macOS keeps it off the home network.
+    @Test func theServerOfAnEarlierCopyIsEnded() {
+        let r = ADBScriptRunner()
+        var asked: [String] = []
+        ADBClient.endLeftServer(adb: "/x/adb", runner: r, probe: { asked.append("\($0):\($1)"); return false })
+        #expect(r.calls.isEmpty, "none there: adb isn't started for it")
+        ADBClient.endLeftServer(adb: nil, runner: r, probe: { _, _ in true })
+        #expect(r.calls.isEmpty)
+        ADBClient.endLeftServer(adb: "/x/adb", runner: r, probe: { _, _ in true })
+        #expect(r.calls == [["-P", "15037", "kill-server"]] && asked == ["127.0.0.1:15037"])
+    }
+
     @Test func test_reach_tries_remembered_then_announced_port_and_remembers_the_one_that_works() {
         let r = ADBScriptRunner()
         r.on(["devices"], stdout: "List of devices attached\n192.168.1.50:37123\tdevice\n")

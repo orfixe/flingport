@@ -115,7 +115,7 @@ class Proofs(Files):
 
         def run():
             return subprocess.run([sh, os.path.join(ROOT, "macos", "tools", "release-code.sh").replace("\\", "/")],
-                                  env={**os.environ, "FLING_ROOT": self.repo.replace("\\", "/")}, capture_output=True, text=True,
+                                  env={**os.environ, "FLING_ROOT": self.repo.replace("\\", "/"), "PYTHON": sys.executable.replace("\\", "/")}, capture_output=True, text=True,
                                   timeout=60, stdin=subprocess.DEVNULL)
         self.assertNotEqual(run().returncode, 0)                       # build.sh noted no commit
         self.write("repo/macos/dist/commit.txt", self.sha.encode() + b"\n")

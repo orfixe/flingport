@@ -289,6 +289,6 @@ enum FirstRunRU {
             "Темы, язык, размер кнопок и то, что видно на панели.",
         "Take the tour again": "Пройти знакомство снова",
         // the second window's button (PanelHeader)
-        "Side": "Окно",
+        "Side": "Сбоку",
     ]
 }

@@ -26,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         EditKeys.install()
         Look.shared.start()                 // port: Settings → Appearance (LookUI.swift)
         KeysGlue.start()                    // port: the key vault, before a TV or adb is asked (KeysSettings.swift)
+        ADBClient.endLeftServer()           // port: an older copy's, before anything asks adb
         // Start watching app switches before the panel first takes the keyboard.
         _ = FrontmostAppTracker.shared
         let catt = CattClient.resolveExecutable().map {

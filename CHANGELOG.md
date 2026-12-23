@@ -104,6 +104,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: Back closes the tips instead of the app.
 - Android: on a tablet turned while the tips are open, the frame stays on the part being explained.
 - Android: a link shared before a TV is chosen is no longer lost when the language or the theme changes.
+- macOS: after an update of FlingPort, LIVE and everything over ADB no longer stay cut off from the TV (“No route to host”) until the Mac is restarted.
 - macOS: waiting for a slow TV, for catt or for the TV search no longer holds up the rest of FlingPort on Macs with few cores.
 - “Optimise TV”: when the connection breaks, the old animation speeds stay in “Restore all”, and a second try without a connection no longer empties it. “Restore all” no longer takes a TV's refusal for success.
 - Windows, Linux: an APK for a TV without ADB: FlingPort says so at once instead of downloading ADB first.

@@ -29,7 +29,8 @@ unpack() {      # an archive that doesn't open can't be vouched for
     [ "$(LC_ALL=C head -c 4 "$f" | od -An -tx1 | tr -d ' \n')" = 504b0304 ] || continue
     IN=$((IN + 1)); d="$T/$IN"; mkdir "$d"
     # ditto keeps the links, but can't read an APK
-    { command -v ditto && ditto -xk "$f" "$d"; } >/dev/null 2>&1 || unzip -q -o "$f" -d "$d" </dev/null >/dev/null 2>&1 || [ $? -eq 1 ] || { echo "can't look into ${f##*/}" >&2; exit 1; }
+    { command -v ditto && ditto -xk "$f" "$d"; } >/dev/null 2>&1 || unzip -q -o "$f" -d "$d" </dev/null >/dev/null 2>&1 || [ $? -eq 1 ] ||
+      "${PYTHON:-python3}" -c 'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])' "$f" "$d" </dev/null >/dev/null 2>&1 || { echo "can't look into ${f##*/}" >&2; exit 1; }
     unpack "$d"
   done < <(find "$1" -type f -print0)
 }
