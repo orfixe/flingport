@@ -87,6 +87,9 @@ public enum BridgeHTTP {
         case preflight(origin: String)
         /// /v1/ping of a browser that doesn't say who asks (ExtensionGate).
         case hello
+        /// Its /v1/status: nothing of the TV, and how to be let in. FlingPort 0.13.6's extension takes any refusal
+        /// for "FlingPort isn't running".
+        case stranger(String)
         /// Ask the app: `path` with the JSON body (empty for GET).
         case dispatch(path: String, body: Data, origin: String?)
     }
@@ -316,6 +319,11 @@ public final class BrowserBridge: @unchecked Sendable {
             send(c, BridgeHTTP.response(code: 204, body: nil, origin: origin, preflight: true))
         case .hello:
             send(c, BridgeHTTP.response(code: 200, body: BridgeHTTP.json(["ok": true, "app": "fling"]), origin: nil))
+        case .stranger(let why):
+            let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
+            send(c, BridgeHTTP.response(code: 200, body: BridgeHTTP.json([
+                "ok": true, "app": "fling", "os": "macOS", "version": version, "code": "not_allowed", "error": why,
+                "device": NSNull(), "devices": [String](), "scanning": true] as [String: Any]), origin: nil))
         case .dispatch(let path, let body, let origin):
             let obj = (body.isEmpty ? [:] : (try? SafeJSON.object(with: body)) as? [String: Any]) ?? [:]
             let handler = self.handler

@@ -8,7 +8,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(__file__))
 import test_motion as M  # noqa: E402
-from PyQt6.QtCore import QRect, Qt, QTimer  # noqa: E402
+from PyQt6.QtCore import QPoint, QRect, Qt, QTimer  # noqa: E402
 from PyQt6.QtGui import QFontDatabase  # noqa: E402
 from PyQt6.QtTest import QTest  # noqa: E402
 from PyQt6.QtWidgets import QAbstractButton, QMenu  # noqa: E402
@@ -184,6 +184,20 @@ class Studio(M.PanelTest):
         self.assertEqual(p.scroll.widget(), None)
         p.toggle(); p.show_panel()
         self.assertIs(p._studio, w)
+
+    def test_the_tiles_menus_open_in_studio(self):
+        """The tiles see Studio through a stand-in for the panel, which is no window for Qt."""
+        import fling_remote as R
+        p = self.panel
+        for mode in ("standard", "studio"):
+            ST.choose(p, mode)
+            self._open() if mode == "standard" else QTest.qWait(150)
+            opened = []
+            with mock.patch.object(QMenu, "exec", lambda m, *a: opened.append(m.parentWidget())), \
+                    mock.patch.object(R, "fav_apps", lambda s: [{"name": "App", "pkg": "org.example.app"}]):
+                p.grid_box._chip_menu(0, QPoint(0, 0))
+                p.grid_box._add_menu(QPoint(0, 0))
+            self.assertEqual(opened, [p.grid_box.window()] * 2, mode)
 
     def test_switches(self):
         p = self.panel

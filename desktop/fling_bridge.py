@@ -150,7 +150,10 @@ class _Handler(BaseHTTPRequestHandler):
             if self.command == "POST" and (path in READS or path == "/v1/tab" and (body or {}).get("reads") == "post"):
                 gate.named()
             return False
-        self._send(403, gate.refusal(who), origin)
+        if who == NAMELESS and self.path.split("?", 1)[0] == "/v1/status":
+            self._send(200, gate.older(), origin)
+        else:
+            self._send(403, gate.refusal(who), origin)
         return True
 
     def _host_ok(self) -> bool:

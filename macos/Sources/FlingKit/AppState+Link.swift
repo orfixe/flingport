@@ -246,7 +246,6 @@ extension AppState {
 }
 
 extension LiveTyping {
-    /// KEYCODE_DEL / KEYCODE_ENTER (Android key codes, as the remote sends them).
+    /// KEYCODE_DEL (Android key codes, as the remote sends them).
     public static let delKey: Int32 = 67
-    public static let enterKey: Int32 = 66
 }

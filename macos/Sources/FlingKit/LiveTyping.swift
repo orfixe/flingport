@@ -159,9 +159,6 @@ public final class LiveTypist {
         return true
     }
 
-    /// Nothing queued or going out.
-    public var isIdle: Bool { pending == 0 }
-
     /// Waits until everything queued has gone (tests).
     public func flush() async { await chain?.value }
 

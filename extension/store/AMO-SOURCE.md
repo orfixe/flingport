@@ -27,11 +27,11 @@ sha256sum extension/dist/fling-firefox-*.zip      # macOS: shasum -a 256 …
 | `extension/src/` | the extension: `background.js` (event page), `popup.*`, `options.*`, `_locales/`, `icons/` |
 | `extension/build.py` | writes `manifest.json` for each browser, strips comments, checks store rules, zips |
 | `tools/strip_comments.py` | removes `//` and `/* */` comments from `.js` and `.css` (keeps licence headers) |
-| `extension/tests/` | `node --test extension/tests/urls.test.js` — address helpers of `background.js` |
+| `extension/tests/` | `node --test extension/tests/*.test.js` — addresses, messages, the page's player, texts |
 
 ## What the extension does
 
 It talks only to the FlingPort desktop app on the same computer (`http://127.0.0.1:47613`, or the
 next free port up to 47622) and asks it to play the current tab on a TV (Chromecast / Google TV).
-It sends no data anywhere else. See `extension/store/privacy.md` in the repository:
+It sends no data anywhere else; the popup loads the cover of what plays from the address the TV or the app gives. See `extension/store/privacy.md` in the repository:
 https://github.com/orfixe/flingport/tree/main/extension/store

@@ -32,6 +32,8 @@ class Gate(unittest.TestCase):
         self.state = SimpleNamespace(conf={}, changed=mock.Mock())
         p = mock.patch.object(F, "save_conf")
         p.start(); self.addCleanup(p.stop)
+        p = mock.patch.object(G, "NAMELESS_MS", 0)           # asked at once: these requests come on the server's thread
+        p.start(); self.addCleanup(p.stop)
 
         def handler(path, body):
             self.calls.append(path)
@@ -51,6 +53,19 @@ class Gate(unittest.TestCase):
         c.close()
         return r.status, d
 
+    def read(self):
+        """The older extension's GET of the status → 200, or 403 when it was refused. The refusal comes as a good answer,
+        the only one whose error that extension shows: nothing of FlingPort's own may be in it."""
+        before = len(self.calls)
+        st, d = self.req("GET", "/v1/status", GET)
+        if "code" not in d:
+            self.assertEqual(len(self.calls), before + 1)
+            return st
+        self.assertEqual((st, d.pop("version"), d.pop("os"), d.pop("error")), (200, F.VERSION, F.P.OS_NAME, F.tr(G.EN[5][0])))
+        self.assertEqual(d, {"ok": True, "app": "fling", "code": "not_allowed", "device": None, "devices": [], "scanning": True})
+        self.assertEqual(len(self.calls), before)
+        return 403
+
     def test_the_id_chrome_makes_from_a_folder(self):
         """Measured in Edge 159: an extension loaded from this folder said this ID."""
         self.assertEqual(G.unpacked_id(r"c:\x", True), G.unpacked_id(r"C:\x", True))
@@ -67,8 +82,9 @@ class Gate(unittest.TestCase):
             st, d = self.req("POST", path, {**POST, "Origin": OTHER})
             self.assertEqual((st, d["code"]), (403, "not_allowed"))
             self.assertNotIn("title", d)
-        for path in ("/v1/status", "/v1/recent", "/v1/actions"):
+        for path in ("/v1/recent", "/v1/actions"):
             self.assertEqual(self.req("GET", path, GET)[0], 403)
+        self.assertEqual(self.read(), 403)
         self.assertEqual(self.req("GET", "/v1/ping", GET), (200, {"ok": True, "app": "fling"}))
         self.assertEqual(self.calls, [])
         self.assertEqual(self.asked[0], ("a" * 32, "Edge"))
@@ -87,23 +103,38 @@ class Gate(unittest.TestCase):
 
     def test_the_older_extension_reads_until_the_newer_one_comes(self):
         self.gate._keep("ext_allowed", "a" * 32)
-        self.assertEqual(self.req("GET", "/v1/status", GET)[0], 200)
+        self.assertEqual(self.read(), 200)
         self.assertEqual(self.req("POST", "/v1/status", {**POST, "Origin": OTHER})[0], 200)
-        self.assertEqual(self.req("GET", "/v1/status", GET)[0], 403)
+        self.assertEqual(self.read(), 403)
 
     def test_an_older_extension_that_only_reads_is_asked_about(self):
         """0.13.6's extension with "tell FlingPort the open tab" off sends GETs alone: it was refused for
         good, and told to press "Allow" in a window that never came."""
-        self.assertEqual(self.req("GET", "/v1/status", GET)[0], 403)
+        self.assertEqual(self.read(), 403)
         self.assertEqual(self.asked, [(G.NAMELESS, "Edge")])
         self.gate._keep("ext_denied", G.NAMELESS)
-        self.assertEqual(self.req("GET", "/v1/status", GET)[0], 403)
+        self.assertEqual(self.read(), 403)
         self.assertEqual(len(self.asked), 1)
         self.gate._keep("ext_allowed", G.NAMELESS)
-        self.assertEqual(self.req("GET", "/v1/status", GET)[0], 200)
+        self.assertEqual(self.read(), 200)
         self.assertEqual(self.req("POST", "/v1/action", {**POST, "Origin": OTHER})[0], 403)      # that yes is for reading
         self.gate._save(ext_named=True)
-        self.assertEqual(self.req("GET", "/v1/status", GET)[0], 403)
+        self.assertEqual(self.read(), 403)
+
+    def test_no_question_without_a_name_when_the_name_comes_right_after(self):
+        """The older extension's popup reads (GET) before it tells the tab (POST): FlingPort asked about its own
+        extension, or asked twice about one."""
+        from PyQt6.QtTest import QTest
+        with mock.patch.object(G, "NAMELESS_MS", 50):
+            for allowed, asked in (([], [G.NAMELESS]), (["a" * 32], [])):
+                self.state.conf.clear()
+                self.asked.clear()
+                self.assertFalse(self.gate.check(G.NAMELESS, EDGE))
+                self.assertFalse(self.gate.check(G.NAMELESS, EDGE))        # the popup reads every second
+                self.assertEqual(self.asked, [])
+                self.state.conf["ext_allowed"] = allowed
+                QTest.qWait(200)
+                self.assertEqual([w for w, _ in self.asked], asked)
 
     def test_the_question_without_a_name_shows_no_empty_id(self):
         gate = G.Gate(self.state, lambda f: f())
@@ -150,7 +181,7 @@ class Gate(unittest.TestCase):
             c.request("POST", "/v1/tab", body, {**POST, "Origin": OTHER})
             self.assertEqual(c.getresponse().status, 200)
             c.close()
-            self.assertEqual(self.req("GET", "/v1/status", GET)[0], get)
+            self.assertEqual(self.read(), get)
 
     def test_made_up_names_bring_a_few_questions_only(self):
         gate = G.Gate(self.state, lambda f: f())

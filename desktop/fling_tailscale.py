@@ -576,7 +576,6 @@ def _dpr() -> float:
 
 
 def _small_button(text: str, primary: bool = False, h: int = 26) -> QPushButton:
-    T = F.T
     b = QPushButton()
     b.setText(text)
     b.setFont(F.font(11.5, QFont.Weight.DemiBold if primary else QFont.Weight.Normal))

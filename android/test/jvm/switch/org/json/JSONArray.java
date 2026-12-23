@@ -10,7 +10,7 @@ public class JSONArray {
     private final List<Object> a = new ArrayList<>();
 
     public JSONArray() {}
-    JSONArray(List<?> l) { a.addAll(l); }
+    public JSONArray(java.util.Collection<?> l) { a.addAll(l); }
     public JSONArray(String s) throws JSONException {
         Object o = app.fling.JsonText.parse(s);
         if (!(o instanceof List)) throw new JSONException("not an array");
@@ -18,6 +18,8 @@ public class JSONArray {
     }
 
     public int length() { return a.size(); }
+    public String getString(int i) { return optString(i); }
+    public JSONObject getJSONObject(int i) { return optJSONObject(i); }
     public String optString(int i) { Object v = i < a.size() ? a.get(i) : null; return v == null ? "" : String.valueOf(v); }
     public JSONArray optJSONArray(int i) {
         Object v = i < a.size() ? JSONObject.wrap(a.get(i)) : null;

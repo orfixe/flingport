@@ -16,8 +16,9 @@ import ipaddress
 import itertools
 import math
 import os
-import socket
+import re
 import time
+import unicodedata
 from urllib.parse import urlparse
 
 from PyQt6.QtCore import QObject, QTimer
@@ -47,24 +48,38 @@ def web(url) -> str:
     return url if M.is_web(url) else ""
 
 
+def odd(url: str) -> bool:
+    """A host that programs read differently: 010.0.0.1, 192.168.1%2E1, wide digits, a backslash. Browsers never write one."""
+    name = (urlparse(url).hostname or "").rstrip(".")
+    if re.search(r"[\\\s\x00-\x1f]", url) or "%" in name or "\u3002" in name or unicodedata.normalize("NFKC", name) != name:
+        return True
+    if not re.fullmatch(r"\d+|0x[0-9a-f]*", name.rpartition(".")[2]):
+        return False
+    try:
+        ipaddress.IPv4Address(name)
+        return False
+    except ValueError:
+        return True                                            # 3232235777, 0xC0.0xA8.1.1, 127.1
+
+
 def at_home(url: str) -> bool:
-    """An address inside this computer or the home network, however it is spelled."""
+    """An address inside this computer or the home network."""
     name = (urlparse(url).hostname or "").rstrip(".")
     try:
-        name = socket.inet_ntoa(socket.inet_aton(name))        # 3232235777, 0xC0.0xA8.1.1, 127.1
-    except OSError:
-        pass
-    try:
-        return not ipaddress.ip_address(name).is_global
+        ip = ipaddress.ip_address(name)
     except ValueError:
         return "." not in name or name.endswith((".local", ".lan", ".home", ".internal", ".localhost", ".home.arpa"))
+    if ip.version == 6:                                        # an IPv4 address inside it
+        ip = (ip.ipv4_mapped or ip.sixtofour or
+              (ipaddress.IPv4Address(int(ip) & 0xFFFFFFFF) if ip in ipaddress.ip_network("64:ff9b::/96") else ip))
+    return not ip.is_global
 
 
 def stream(src, page: str) -> str:
     """The address of its video as the page tells it. A page of the internet can't send the TV to an
     address in the home network that way (a router's, say): the TV would ask it without a word."""
     src = web(src)
-    return "" if src and at_home(src) and not at_home(page) else src
+    return "" if src and (odd(src) or at_home(src)) and (odd(page) or not at_home(page)) else src
 
 
 def seconds(v):

@@ -8,8 +8,6 @@ enum WidgetsRU {
     static let exact: [String: String] = [
         "Mini apps": "Мини-приложения",
         "No mini apps yet.": "Мини-приложений пока нет.",
-        "Add from a file or folder…": "Добавить из файла или папки…",
-        "Add…": "Добавить…",
         "Add": "Добавить",
         "Add anyway": "Всё равно добавить",
         "Replace": "Заменить",
@@ -27,8 +25,6 @@ enum WidgetsRU {
         "Included with FlingPort": "В комплекте с FlingPort",
         "Choose a module's zip file or folder": "Выберите zip-файл или папку модуля",
         "Needs a MagicMirror server part, may not work.": "Нужна серверная часть MagicMirror, может не работать.",
-        "A widget is a MagicMirror² module: its zip file (GitHub: Code → Download ZIP) or its folder. FlingPort is not connected with the MagicMirror² project.":
-            "Виджет — это модуль MagicMirror²: его zip-файл (GitHub: Code → Download ZIP) или папка. FlingPort не связан с проектом MagicMirror².",
         "Mini apps can't see your files, your home network or your TVs' logins, and connect only to the addresses you allow.":
             "Мини-приложения не видят ваши файлы, домашнюю сеть и ключи телевизоров и подключаются только к разрешённым вами адресам.",
         "Add %@?": "Добавить %@?",

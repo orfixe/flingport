@@ -36,7 +36,6 @@ enum RemoteRU {
         "Add an app": "Добавить приложение",
         "Open now: ": "Открыто сейчас: ",
         "Enter a package…": "Указать пакет…",
-        "Restore the default set": "Вернуть стандартный набор",
         "Add the default set (YouTube, Netflix…)": "Добавить стандартный набор (YouTube, Netflix…)",
         "Home screen": "Главный экран",
         "Add apps to the panel": "Добавить приложения на панель",
@@ -47,7 +46,6 @@ enum RemoteRU {
         "That doesn't look like an Android package name.": "Это не похоже на имя пакета Android.",
         "Apps open once the remote is paired with the TV.": "Открыть приложение можно, когда пульт связан с ТВ.",
         // more menu, power, sleep timer
-        "More: scenes, sleep timer, power": "Ещё: сцены, таймер сна, включение",
         "More: scenes, sleep timer, dimming": "Ещё: сцены, таймер сна, затемнение",
         "Turn on": "Включить", "Turn off": "Выключить",
         "Sleep timer": "Таймер сна", "Cancel the timer": "Отменить таймер",

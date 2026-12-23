@@ -97,8 +97,6 @@ public final class ADBController: ObservableObject {
         return c
     }
 
-    public var adbInstalled: Bool { adb() != nil }
-
     /// Port: adb and the TV while ADB is connected (the TV helper, Optimise TV), else nil.
     public var connectedClient: (client: ADBClient, ip: String)? {
         guard isConnected, let ip, let c = adb() else { return nil }

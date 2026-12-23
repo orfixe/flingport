@@ -114,7 +114,7 @@ Every new user-visible string needs English and Russian:
    `android/build.sh` with the release key — keep it, or phones can't update).
    `windows\release.ps1` signs the Mac files only with a proof of their origin: the CI build with
    GitHub's attestation (the `attest` job of `macos-fling.yml`), files built on a Mac with the commit
-   and code that `bash macos/tools/release-code.sh` shows there (`-MacDir … -MacCommit … -MacCode …`).
+   and code that `bash macos/tools/release-code.sh` shows there (`-MacDir … -MacCommit … -MacCode …`). It gives no code if a file, or an archive inside it, holds `/Users/<name>` other than Shared and runner.
    Then sign `SHA256SUMS.txt` with `fling-sign` — see
    [SECURITY.md → For the maintainer](../SECURITY.md#for-the-maintainer-releasing).
 3. Make sure no personal data is in the code, screenshots or the APK

@@ -328,13 +328,19 @@ class Updater(QObject):
             self.conf.pop("upd_failed", None)
         else:
             print(f"update: {v} was not installed, see {SETUP_LOG}", flush=True)
-            self.conf["upd_failed"] = v          # not by itself again: it would close FlingPort every day
-            self.notify(NT.Note(self.F.tr("Обновление до %s не установилось, работает прежняя версия. Повторить: Настройки → О программе.") % v,
-                                "error", "about"))
+            self._not_installed(v)
         self._save()
 
+    def _not_installed(self, v):
+        self.conf["upd_failed"] = v              # not by itself again: it would close FlingPort every day
+        self.notify(NT.Note(self.F.tr("Обновление до %s не установилось, работает прежняя версия. Повторить: Настройки → О программе.") % v,
+                            "error", "about"))
+
     def _maybe(self):
-        self.update_ytdlp()
+        try:
+            self.update_ytdlp()
+        except Exception as e:                   # FlingPort's own updates are the way to repair it
+            print("update: yt-dlp:", repr(e), flush=True)
         if self.conf.get("upd_check", True) and not 0 <= time.time() - float(self.conf.get("upd_checked", 0)) <= CHECK_EVERY:
             self.check(manual=False)
 
@@ -470,7 +476,7 @@ class Updater(QObject):
         self.install()
 
     def install(self):
-        if not self.ready:
+        if not self.ready or P.UPDATING:         # the second click of a double click: two setups at once
             return
         F = self.F
         v, path = self.ready
@@ -498,19 +504,26 @@ class Updater(QObject):
         print(f"update: stopped {P.kill_helpers()} helper(s)", flush=True)
         self.conf["upd_installing"] = v
         self._save()
-        try:
-            # per-user setup: no UAC; it closes this FlingPort and, with /relaunch=1, starts the new one
-            setup = start_setup([path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/relaunch=1", f"/LOG={SETUP_LOG}"])
-        except OSError as e:
+
+        def stay(why):
+            print("update: the setup is not running:", why, flush=True)
             P.UPDATING = False
             self.conf.pop("upd_installing", None)
             self._save()
             if pause:
                 getattr(self.state, "resume_polling", lambda: None)()
-            self.status.emit("error:" + str(e))
-            return
+            self.status.emit("error:" + why)
+        try:
+            # per-user setup: no UAC; it closes this FlingPort and, with /relaunch=1, starts the new one
+            setup = start_setup([path, "/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/relaunch=1", f"/LOG={SETUP_LOG}"])
+        except OSError as e:
+            return stay(str(e))
 
         def quit_now():
+            code = setup.poll()
+            if code:                             # stopped by the guard or an antivirus, or it refused this Windows:
+                self._not_installed(v)           # it won't start FlingPort again, so FlingPort stays
+                return stay(f"{os.path.basename(path)}: exit {code}")
             P.kill_helpers(keep=(setup.pid,))           # anything a worker thread started meanwhile
             self.quit_app()
         QTimer.singleShot(1500, quit_now)

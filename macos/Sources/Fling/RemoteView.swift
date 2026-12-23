@@ -76,25 +76,7 @@ struct RemoteView: View {
         }
     }
 
-    /// Says so while the Mac keyboard goes to the TV instead of the app the user was in.
     /// How to drive the TV from the Mac keyboard; follows the arrows / WASD switch.
-    private var keyLegend: some View {
-        let lines: [String] = capture.scheme == .wasd ? [
-            "WASD move · E ⏎ OK · Q ⌫ back · ± vol",
-            "space pause · ⇧A D seek · ⌘V paste · esc exit",
-        ] : [
-            "↑↓←→ move · ⏎ OK · ⌫ back · ± vol",
-            "space pause · ⇧← → seek · ⌘V paste · esc exit",
-        ]
-        return VStack(spacing: 0) {
-            ForEach(lines, id: \.self) { Text(tr($0)) }
-        }
-        .font(.system(size: 9)).foregroundStyle(.tertiary)
-        .multilineTextAlignment(.center)
-        .id(capture.scheme)
-        .transition(.opacity)
-    }
-
     private var legendHelp: String {
         (capture.scheme == .wasd ? ["WASD move · E ⏎ OK · Q ⌫ back · ± vol", "space pause · ⇧A D seek · ⌘V paste · esc exit"]
                                  : ["↑↓←→ move · ⏎ OK · ⌫ back · ± vol", "space pause · ⇧← → seek · ⌘V paste · esc exit"])
@@ -173,7 +155,6 @@ struct RemoteView: View {
         .accessibilityAddTraits(on ? .isSelected : [])
     }
 
-    private var keysCaptured: Bool { capture.on && !typeFocused }
     /// Badge shows while the keyboard is captured, and always when capture is off
     /// (so it can be turned back on).
     /// Not while the pairing code is asked for: the keys go into its field, not to the TV (PC c07e9f9).
@@ -557,110 +538,6 @@ struct RemoteView: View {
 extension View {
     /// Port: an icon's name, in the tooltip and for VoiceOver, which else reads the symbol's own.
     func named(_ words: String) -> some View { help(words).accessibilityLabel(words) }
-}
-
-/// Port (from the Windows build): the TV's own volume as a slider, on the
-/// TV's scale (some go to 15 or 60, not 100) shown in percent. Dragging walks
-/// the TV there with volume keys; a bubble over the knob shows the level.
-/// The speaker toggles mute. Shown only when the TV reports its volume.
-struct TVVolumeRow: View {
-    @ObservedObject var state: AppState
-    let volume: TVVolume
-    @State private var dragValue: Double?
-
-    private var shown: Double { dragValue ?? Double(state.tvVolumeTarget ?? volume.level) }
-    private func pct(_ v: Double) -> Int { Int((100 * v / Double(max(volume.max, 1))).rounded()) }
-
-    var body: some View {
-        HStack(spacing: 9) {
-            Button {
-                Task { await state.pressTVKey(ATVKeyCode.volumeMute) }
-            } label: {
-                Image(systemName: volume.muted || shown == 0 ? "speaker.slash.fill" : "speaker.wave.2.fill")
-                    .font(.system(size: 10.5))
-                    .foregroundStyle(volume.muted ? Color.orange : Color.secondary)
-                    .frame(width: 15, height: 15)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help(tr("Sound: click to mute / unmute"))
-
-            BubbleSlider(value: shown, range: 0...Double(volume.max), label: { "\(pct($0))%" },
-                         onChange: { v in
-                             dragValue = v
-                             state.setTVVolume(Int(v.rounded()))
-                         },
-                         onEnd: { dragValue = nil })
-                .opacity(volume.muted ? 0.45 : 1)
-
-            Text(tr("\(pct(shown))%"))
-                .font(.system(size: 10.5).monospacedDigit())
-                .foregroundStyle(.tertiary)
-                .frame(width: 32, alignment: .trailing)
-        }
-        .help(tr("Volume"))
-        .padding(.horizontal, 14).padding(.top, 10).padding(.bottom, 4)
-    }
-}
-
-/// The author's SlimSlider look (thin track, white knob) plus a small bubble
-/// above the knob with the level while it is dragged.
-struct BubbleSlider: View {
-    let value: Double
-    let range: ClosedRange<Double>
-    let label: (Double) -> String
-    let onChange: (Double) -> Void
-    let onEnd: () -> Void
-    @State private var dragging = false
-    @Environment(\.layoutDirection) private var direction
-    private let knob: CGFloat = 11
-
-    var body: some View {
-        GeometryReader { geo in
-            let w = geo.size.width
-            let span = max(range.upperBound - range.lowerBound, 1)
-            let frac = CGFloat(min(1, max(0, (value - range.lowerBound) / span)))
-            let x = min(max(0, w * frac - knob / 2), w - knob)
-            ZStack(alignment: .leading) {
-                Capsule().fill(Color.primary.opacity(0.18)).frame(height: 3)
-                Capsule().fill(Color.primary.opacity(0.85))
-                    .frame(width: max(0, w * frac), height: 3)
-                Circle().fill(.white)
-                    .frame(width: knob, height: knob)
-                    .shadow(color: .black.opacity(0.4), radius: 1, y: 0.5)
-                    .scaleEffect(dragging ? 1.15 : 1)
-                    .offset(x: x)
-                if dragging {
-                    Text(tr(label(value)))
-                        .font(.system(size: 10, weight: .semibold).monospacedDigit())
-                        .padding(.horizontal, 5).padding(.vertical, 1.5)
-                        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
-                        .overlay(RoundedRectangle(cornerRadius: 4).stroke(Color.primary.opacity(0.12), lineWidth: 0.5))
-                        .fixedSize()
-                        .frame(width: 40)
-                        .offset(x: x + knob / 2 - 20, y: -17)
-                        .allowsHitTesting(false)
-                        .transition(.opacity)
-                }
-            }
-            .frame(height: knob)
-            .contentShape(Rectangle())
-            .gesture(
-                DragGesture(minimumDistance: 0)
-                    .onChanged { g in
-                        if !dragging { animate(.easeOut(duration: 0.1)) { dragging = true } }
-                        let f = min(1, max(0, RightToLeft.along(g.location.x, width: w, turned: direction == .rightToLeft) / max(w, 1)))
-                        let v = (range.lowerBound + Double(f) * span).rounded()
-                        if v != value { onChange(v) }
-                    }
-                    .onEnded { _ in
-                        animate(.easeOut(duration: 0.15)) { dragging = false }
-                        onEnd()
-                    }
-            )
-        }
-        .frame(height: knob)
-    }
 }
 
 /// Round icon key for the d-pad cluster and power.

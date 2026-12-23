@@ -11,7 +11,7 @@ from PyQt6.QtGui import QColor, QFont, QGuiApplication, QPainter, QPainterPath, 
 from PyQt6.QtWidgets import QApplication, QVBoxLayout, QWidget
 
 import fling_platform as P
-import fling_widgetplaces as WP
+import fling_widgetplaces as WP          # fling_app: WD.WP
 
 F = None          # the fling_app module (bind)
 

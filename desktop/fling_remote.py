@@ -28,7 +28,7 @@ from PyQt6.QtCore import QEvent, QObject, QPoint, QPointF, QRectF, QSize, Qt, QT
 from PyQt6.QtGui import QAction, QColor, QCursor, QFont, QFontMetrics, QGuiApplication, QIcon, QPainter, QPainterPath, QPalette, QPen, QPixmap
 from PyQt6.QtWidgets import (QAbstractButton, QApplication, QGridLayout, QHBoxLayout, QInputDialog, QLabel,
                              QListWidget, QMenu, QPushButton, QSizePolicy, QStackedWidget, QStyle,
-                             QStyleOptionButton, QTimeEdit, QToolButton, QVBoxLayout, QWidget)
+                             QStyleOptionButton, QTimeEdit, QVBoxLayout, QWidget)
 
 import fling_fastkeys as FK      # the TV's mouse over the fast-keys session
 import fling_groups as GR         # several TVs at once
@@ -1452,7 +1452,6 @@ class Tile(QPushButton):
             self._paint()
 
     def _paint(self):
-        T, css = F.T, F.Theme.css
         on = self._active or self._target
         self.setFont(F.font(10.5, QFont.Weight.DemiBold if on else QFont.Weight.Normal))
         pad = "padding:0 4px;text-align:left;" if self.has_icon else ""
@@ -1794,7 +1793,7 @@ class AppGrid(QWidget):
         self._listed.discard(self.s.ip)                      # FlingPort's own choice, from what the TV has now
 
     def _chip_menu(self, i, at):
-        m = QMenu(self.panel)
+        m = QMenu(self.window())
         if not self.edit:
             m.addAction(tr("Изменить плитки"), lambda: self.set_edit(True))
         m.addAction(tr("Переименовать…"), lambda: self._rename(i))
@@ -1849,7 +1848,7 @@ class AppGrid(QWidget):
         s, rx = self.s, controller(self.s)
         apps = fav_apps(s)
         have = {a.get("pkg") for a in apps}
-        m = QMenu(self.panel)
+        m = QMenu(self.window())
         full = len(apps) >= MAX_APPS
         if full:
             m.addAction(tr("Мест больше нет — уберите какое-нибудь приложение")).setEnabled(False)

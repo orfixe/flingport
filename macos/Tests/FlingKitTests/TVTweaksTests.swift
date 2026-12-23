@@ -154,6 +154,38 @@ struct TVTweaksTests {
         #expect(after("pm list packages -d").isEmpty, "cut at the very list that tells")
     }
 
+    /// A TV that refuses may still say exit code 0.
+    @Test func aRefusalWithExitCodeZeroIsNoSuccess() {
+        let saved = Dictionary(uniqueKeysWithValues: TVTweaks.animKeys.map { ($0, "1.0") })
+        func says(_ text: String, err: Bool = false) -> TVTweaks.Run {
+            { _, _ in ProcessResult(exitCode: 0, stdout: err ? "" : text, stderr: err ? text : "") }
+        }
+        for no in ["java.lang.SecurityException: Permission denial: writing to settings", "Error: x", "error: closed", "Permission denied"] {
+            for err in [false, true] {
+                let back = TVTweaks.animRestore(says(no, err: err), saved: saved).filter(\.ok), on = TVTweaks.animApply(says(no, err: err)).filter(\.ok)
+                #expect(back.isEmpty && on.isEmpty, "\(no)")
+                #expect(!TVTweaks.enable(says(no, err: err), "com.mitv.ads.banner").ok, "\(no)")
+            }
+        }
+        for yes in ["", "Deleted 1 rows"] {
+            let back = TVTweaks.animRestore(says(yes), saved: saved).filter(\.ok)
+            #expect(back.count == saved.count, "\(yes)")
+        }
+    }
+
+    /// The TV took 0.5, but the answers were lost: the old speed must stay in the book.
+    @Test func theOldAnimationsAreForgottenOnlyWhenTheTVHasThem() {
+        let tv = FakeTV()
+        let before = TVTweaks.detect(tv.run, ip: "192.0.2.5", catalog: Self.catalog)
+        #expect(TVTweaks.animUntouched(saved: before.anim, before))
+        var changed = before
+        changed.anim["animator_duration_scale"] = TVTweaks.animFast
+        #expect(!TVTweaks.animUntouched(saved: before.anim, changed), "one of three went through")
+        let lost = TVTweaks.detect({ _, _ in ProcessResult(exitCode: 1, stdout: "", stderr: "error: closed") }, ip: "192.0.2.5", catalog: Self.catalog)
+        #expect(!TVTweaks.animUntouched(saved: before.anim, lost))
+        #expect(!TVTweaks.animUntouched(saved: [:], TVTweaks.Detection()))
+    }
+
     @Test func book() {
         let defaults = UserDefaults(suiteName: "tvtweaks-\(UUID().uuidString)")!
         let tv = FakeTV()

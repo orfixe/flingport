@@ -258,7 +258,7 @@ final class PortServices: ObservableObject {
             let url = String((body["url"] as? String ?? "").prefix(4096))
             if MediaFiles.isWeb(url) {
                 let media = body["media"] as? [String: Any]
-                let src = (media?["src"] as? String).flatMap { MediaFiles.isWeb($0) ? $0 : nil }
+                let src = HomeAddress.stream(media?["src"], page: url)
                 browserTab = BrowserTab(url: url, title: String((body["title"] as? String ?? "").prefix(300)),
                                         browser: String((body["browser"] as? String ?? "Browser").prefix(40)),
                                         resumeAt: Self.resumePoint(media), mediaSrc: src,
@@ -285,7 +285,7 @@ final class PortServices: ObservableObject {
             let url = (body["url"] as? String ?? "").trimmingCharacters(in: .whitespaces)
             // web links only: a page must not cast this Mac's files
             guard MediaFiles.isWeb(url) else { return ["ok": false, "error": tr("Not a web page")] }
-            let src = (body["media_src"] as? String).flatMap { MediaFiles.isWeb($0) ? $0 : nil }
+            let src = HomeAddress.stream(body["media_src"], page: url)
             let start = number("start").flatMap { $0 > 3 ? $0 : nil }
             let track = YouTubeAudioTrack.pick(body["audio_track"], url: url)
             let captions = YouTubeCaptions.pick(body["captions"], url: url)

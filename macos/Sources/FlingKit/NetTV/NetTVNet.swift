@@ -3,6 +3,7 @@
 // Port of Fling by Damion Rashford and Tatiana, with their permission - see CREDITS.md and NOTICE
 import Foundation
 import Darwin
+import os
 
 /// Port: the network side shared by the LG / Roku / Philips / Viera remotes: plain HTTP
 /// requests to the TV, SSDP, Wake-on-LAN.
@@ -87,11 +88,12 @@ public enum NetTVNet {
     static func answers(to messages: [String], at host: String = "239.255.255.250", port: UInt16 = 1900,
                         timeout: TimeInterval) -> AsyncStream<(ip: String, text: String)> {
         AsyncStream { feed in
-            let work = Task.detached(priority: .userInitiated) {
-                _ = search(messages, to: host, port: port, timeout: timeout) { feed.yield((ip: $0, text: $1)) }
+            let left = OSAllocatedUnfairLock(initialState: false)
+            feed.onTermination = { _ in left.withLock { $0 = true } }
+            DispatchQueue.global(qos: .userInitiated).async {
+                _ = search(messages, to: host, port: port, timeout: timeout, stop: { left.withLock { $0 } }) { feed.yield((ip: $0, text: $1)) }
                 feed.finish()
             }
-            feed.onTermination = { _ in work.cancel() }
         }
     }
 
@@ -134,6 +136,7 @@ public enum NetTVNet {
     /// Ends early when its task is cancelled. `onAnswer`: each one as it comes.
     public static func search(_ messages: [String], to host: String, port: UInt16 = 1900,
                               timeout: TimeInterval, limit: Int = 512,
+                              stop: () -> Bool = { Task.isCancelled },
                               onAnswer: ((String, String) -> Void)? = nil) -> [(ip: String, text: String)] {
         var dest = sockaddr_in()
         dest.sin_family = sa_family_t(AF_INET)
@@ -184,7 +187,7 @@ public enum NetTVNet {
         var out: [(ip: String, text: String)] = []
         var buf = [UInt8](repeating: 0, count: 65_535)
         let end = Date().addingTimeInterval(timeout)
-        while !fds.isEmpty, out.count < limit, !Task.isCancelled {
+        while !fds.isEmpty, out.count < limit, !stop() {
             let left = end.timeIntervalSinceNow
             if left <= 0 { break }
             var polls = fds.map { pollfd(fd: $0, events: Int16(POLLIN), revents: 0) }

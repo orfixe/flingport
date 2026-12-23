@@ -1466,7 +1466,6 @@ def _pill(text: str, color) -> QLabel:
 
 
 def _primary(text: str, on) -> QPushButton:
-    T = _F.T
     b = QPushButton(_tr(text))
     b.setFont(_F.font(11.5, QFont.Weight.DemiBold))
     b.setFixedHeight(24)
@@ -1899,7 +1898,6 @@ class ToolsWindow(QWidget):
         super().__init__(None, Qt.WindowType.Window)
         from PyQt6.QtWidgets import QStackedWidget
         import fling_catalog                       # imports this module: load it lazily
-        T = _F.T
         _F.window_base(self, _tr("FlingPort — инструменты"))
         _F.fit_window(self, 600, 700, 520)
         outer = QVBoxLayout(self); outer.setContentsMargins(0, 0, 0, 0); outer.setSpacing(0)

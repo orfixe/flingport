@@ -341,7 +341,7 @@ public final class AppState: ObservableObject {
         // Port: a Samsung TV has no Cast status to read (catt would only time out).
         let knownDevice = isSamsungSelected || isNetTVSelected ? nil : self.castTarget
 
-        let fast = await Task.detached(priority: .userInitiated) { () -> RefreshResult in
+        let fast = await offPool(.userInitiated) { () -> RefreshResult in
             let running = Browser.allCases.filter { browsers.isRunning($0) }
             let choice = BrowserResolver.resolve(running: running,
                                                  frontmostApp: browsers.frontmostApp(),
@@ -362,7 +362,7 @@ public final class AppState: ObservableObject {
             let (media, hint) = Self.probe(newTab, with: prober)
             let status = knownDevice.flatMap { try? catt.status(device: $0) } ?? .empty
             return RefreshResult(tab: newTab, status: status, media: media, probeHint: hint)
-        }.value
+        }
 
         // A device or browser the user switched mid-read owns the panel now.
         guard gen == interactionGeneration else { return }
@@ -379,9 +379,9 @@ public final class AppState: ObservableObject {
     public func refreshStatus() async {
         guard let catt, let ip = castTarget, !isSamsungSelected, !isNetTVSelected else { return }
         let gen = interactionGeneration
-        let status = await Task.detached(priority: .utility) {
+        let status = await offPool(.utility) {
             try? catt.status(device: ip)
-        }.value
+        }
         guard gen == interactionGeneration else { return }
         apply(tab: tab, status: status ?? .empty)
         castAnswered(status)
@@ -391,7 +391,7 @@ public final class AppState: ObservableObject {
     private nonisolated static func probe(_ tab: TabRef?, with prober: TabProber?)
         -> (TabMedia?, Browser?) {
         guard let prober, let tab else { return (nil, nil) }
-        do { return (try prober.probe(tab.browser), nil) }
+        do { return (try prober.probe(tab.browser)?.fit(for: tab.url), nil) }
         catch TabProbeError.jsFromAppleEventsDisabled(let browser) { return (nil, browser) }
         catch { return (nil, nil) }
     }
@@ -414,12 +414,12 @@ public final class AppState: ObservableObject {
         // frontmost-resolution override the explicit choice.
         let reader = self.browsers
         let prober = self.prober
-        let (tab, media, hint) = await Task.detached(priority: .userInitiated)
+        let (tab, media, hint) = await offPool(.userInitiated)
             { () -> (TabRef?, TabMedia?, Browser?) in
             let tab = try? reader.readTab(browser)
             let (media, hint) = Self.probe(tab, with: prober)
             return (tab, media, hint)
-        }.value
+        }
         tabMedia = media
         probeHint = hint
         apply(tab: tab, status: status)
@@ -505,7 +505,7 @@ public final class AppState: ObservableObject {
     public func castFrontmostTab() async {
         let browsers = self.browsers
         let lastUsed = self.lastUsedBrowser
-        let fresh = await Task.detached(priority: .userInitiated) { () -> TabRef? in
+        let fresh = await offPool(.userInitiated) { () -> TabRef? in
             let running = Browser.allCases.filter { browsers.isRunning($0) }
             let choice = BrowserResolver.resolve(running: running,
                                                  frontmostApp: browsers.frontmostApp(),
@@ -516,7 +516,7 @@ public final class AppState: ObservableObject {
                 return (lastUsed ?? candidates.first).flatMap { try? browsers.readTab($0) }
             case .none: return nil
             }
-        }.value
+        }
         guard let fresh else { lastError = "No page open"; return }
         tab = fresh
         lastUsedBrowser = fresh.browser
@@ -1091,7 +1091,7 @@ public final class AppState: ObservableObject {
         // port: the MAC of a TV that answers, for Wake-on-LAN when it doesn't (TVMACBook)
         let answering = results.filter { $0.value && TVMACBook.shared.mac(for: $0.key) == nil }.map(\.key)
         if !answering.isEmpty {
-            Task.detached(priority: .utility) { for ip in answering { TVMACBook.shared.learn(ip: ip) } }
+            DispatchQueue.global(qos: .utility).async { for ip in answering { TVMACBook.shared.learn(ip: ip) } }
         }
         onlineChecks &+= 1
         let paired = Set(hosts.filter { atv?.hasPairing(host: $0) == true })
@@ -1207,11 +1207,11 @@ public final class AppState: ObservableObject {
         guard let device = selectedDevice?.ip else { lastError = "No device selected"; return }
         if let blocked = Tailnet.castBlockedReason(selectedDevice) { lastError = blocked; return }
 
-        let failure = await Task.detached(priority: .userInitiated) { () -> String? in
+        let failure = await offPool(.userInitiated) { () -> String? in
             do { try body(catt, device); return nil }
             catch let error as CattError { return error.message }
             catch { return error.localizedDescription }
-        }.value
+        }
 
         lastError = throughVPN(failure, ip: device)
     }

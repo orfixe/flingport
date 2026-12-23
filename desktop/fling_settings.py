@@ -796,7 +796,6 @@ class PreviewPanel(QWidget):
         # the same colour roles as the panel's keys take (fling_themes.tonal): what is shown here is
         # what "Apply" gives, whatever the accent (a pale pink key stays pale, graphite stays grey)
         tn = {k: QColor(v) for k, v in TH.tonal(acc.name(), bg.name(), dark).items()}
-        mono = TH.is_mono(acc)
 
         def width(s, px, weight=QFont.Weight.Normal):
             return QFontMetricsF(F.font(px, weight)).horizontalAdvance(tr(s))

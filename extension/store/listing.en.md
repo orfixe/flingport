@@ -28,8 +28,8 @@ does the casting.
 • Right-click any link, video or page: "Cast to the TV"; selected text can be typed on the TV
 • Optional: a small "Cast to the TV?" card on YouTube video pages, with the TV to pick
 • Shortcuts for play/pause, ±30 s and volume, assigned in the browser
-• A queue: add the tab, a link or one of several videos on the page, and change the order
-• Recent casts, one list with the FlingPort app on your computer
+• A queue: add the tab, a link or one of several videos on the page, and change the order (Windows, Linux)
+• Recent casts, one list with the FlingPort app on your computer (Windows, Linux)
 
 **Requires the FlingPort app** (free): https://github.com/orfixe/flingport — Windows, macOS and
 Linux. Without it the extension shows how to install it.

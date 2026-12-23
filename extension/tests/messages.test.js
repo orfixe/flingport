@@ -214,6 +214,45 @@ test("busy is not the same as not running", async () => {
   assert.equal(r.offline, true);
 });
 
+test("reading goes by POST; GET is for a FlingPort that knows no other, path by path", async () => {
+  const run = async (answer, calls) => {
+    const seen = [];
+    const env = load({ fetchFn: async (u, init) => {
+      const p = new URL(u).pathname;
+      if (p === "/v1/ping") return { ok: true, status: 200, json: async () => ({ app: "fling" }) };
+      seen.push(`${init.method} ${p}`);
+      const [status, body] = answer(init.method, p, seen.length);
+      return { ok: status < 300, status, json: async () => body };
+    } });
+    const out = [];
+    for (const p of calls) out.push(await env.ctx.__t.fling(p));
+    return { seen, out };
+  };
+  const S = "/v1/status", R = "/v1/recent", no = { ok: true, code: "not_allowed", error: "x" };
+  let r = await run(() => [200, { ok: true }], [S, R]);
+  assert.deepEqual(r.seen, [`POST ${S}`, `POST ${R}`]);
+  r = await run((m) => (m === "POST" ? [404, {}] : [200, { ok: true }]), [S, S]);                   // 0.13.6
+  assert.deepEqual(r.seen, [`POST ${S}`, `GET ${S}`, `GET ${S}`]);
+  assert.ok(r.out.every((x) => x.ok));
+  r = await run((m, p) => (p === R ? [404, {}] : [200, { ok: true }]), [R, S]);                      // no recent list at all
+  assert.deepEqual([r.seen.at(-1), r.out[1].ok], [`POST ${S}`, true]);
+  r = await run((m, p, n) => (n === 1 ? [404, {}] : n === 2 ? [200, { ok: true }] : m === "GET" ? [200, no] : [200, { ok: true, now: 1 }]), [S, S]);
+  assert.deepEqual([r.seen.length, r.seen.at(-1), r.out[1].now], [4, `POST ${S}`, 1]);               // updated meanwhile
+  r = await run((m) => (m === "POST" ? [404, {}] : [403, { code: "not_allowed" }]), [S]);            // neither: it ends
+  assert.deepEqual([r.seen.length, r.out[0].ok], [2, false]);
+});
+
+test("a cast is kept in the browser only when FlingPort has no list of its own", async () => {
+  for (const [status, kept] of [[{ features: ["queue", "recent"] }, 0], [{ features: ["actions"] }, 1]]) {
+    const env = load({ status });
+    const awake = setInterval(() => {}, 100);              // the cast looks at the status after a second, on an unref'd timer
+    await env.send({ type: "castUrl", body: { url: "https://example.com/a" } }, own);
+    await new Promise((r) => setTimeout(r, 20));
+    clearInterval(awake);
+    assert.equal(env.store.recent.length, kept);
+  }
+});
+
 test("nothing may send the browser on from FlingPort's address", async () => {
   const seen = [];
   const env = load({ fetchFn: async (u, init) => { seen.push(init.redirect); return { ok: true, status: 200, json: async () => ({ ok: true, app: "fling" }) }; } });

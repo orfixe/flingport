@@ -250,9 +250,6 @@ final class FlingPanel: NSObject, NSWindowDelegate {
             self.close(because: "another window took the keys")
         }
     }
-
-    /// The panel's window, for checks such as "is this event in the panel".
-    var panelWindow: NSWindow { window }
 }
 
 /// Marker: windows that may take the keys without closing the panel (TVPickerWindow).

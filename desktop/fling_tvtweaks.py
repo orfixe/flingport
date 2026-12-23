@@ -880,6 +880,13 @@ def stayed_on(results, new: Detection) -> list[str]:
     return [] if new.error or not new.said_disabled else [r.pkg for r in results if not r.ok and r.pkg not in new.disabled]
 
 
+def anim_untouched(results, new: Detection, saved: dict) -> bool:
+    """No way back is needed for the animation speeds: no command worked, and the TV says they are as they were.
+    When the answer was lost with the link, the change may have been made all the same."""
+    return not any(r.ok for r in results) and not new.error \
+        and all(new.anim.get(k, "null") == saved.get(k, "null") for k in ANIM_KEYS)
+
+
 def enable(run: Run, pkg: str) -> Result:
     """Turn a package FlingPort switched off back on (install-existing first if it went missing)."""
     if not valid_pkg(pkg):
@@ -932,7 +939,8 @@ def anim_restore(run: Run, saved: dict) -> list[Result]:
             continue
         r = run(args, 10)
         msg = _out(r).strip()
-        out.append(Result(k, getattr(r, "returncode", 1) == 0 and "Error" not in msg, msg[:200]))
+        ok = getattr(r, "returncode", 1) == 0 and "Error" not in msg and "Exception" not in msg
+        out.append(Result(k, ok, msg[:200]))
     return out
 
 
@@ -1071,7 +1079,7 @@ def _src_html(t: Tweak) -> str:
 
 
 def _make_window_class():
-    from PyQt6.QtCore import Qt, QSize
+    from PyQt6.QtCore import Qt
     from PyQt6.QtGui import QFont
     from PyQt6.QtWidgets import (QCheckBox, QFrame, QHBoxLayout, QLabel, QMessageBox, QPushButton,
                                  QScrollArea, QToolButton, QVBoxLayout, QWidget)
@@ -1146,11 +1154,11 @@ def _make_window_class():
             self.summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             self.summary.hide()
             fl.addWidget(self.summary)
-            row = QHBoxLayout(); row.setSpacing(8)
+            row = _F.SMALL.Flow(8)                       # 1024×600 at 200 %: the red button goes on the next line, whole
             self.check_btn = self._button("Проверить", "refresh", lambda: self.refresh(force=True))
             self.restore_btn = self._button("Вернуть всё", "refresh", self.restore_all)
             self.apply_btn = self._button("Отключить выбранное", "xmark", self.apply, danger=True)
-            row.addWidget(self.check_btn); row.addStretch(1)
+            row.addWidget(self.check_btn); row.addStretch()
             row.addWidget(self.restore_btn); row.addWidget(self.apply_btn)
             fl.addLayout(row)
             outer.addWidget(foot)
@@ -1408,6 +1416,7 @@ def _make_window_class():
             if box.clickedButton() is not go:
                 return
             conf = self.state.conf
+            had, had_anim = rec_pkgs(conf, det.key), rec_anim(conf, det.key)   # from an earlier try: may be changed already
             rec_add(conf, det, pkgs)                       # noted first: a crash halfway is still undoable
             if anim:
                 rec_anim_save(conf, det)
@@ -1437,9 +1446,9 @@ def _make_window_class():
             def done(r, e):
                 self.busy = False
                 if e or not r or r.get("error"):
-                    if r and r.get("error"):            # nothing ran: forget what was noted
-                        rec_drop(conf, det.key, pkgs)
-                        if anim:
+                    if r and r.get("error"):            # nothing ran: forget what was noted now
+                        rec_drop(conf, det.key, [p for p in pkgs if p not in had])
+                        if anim and not had_anim:
                             rec_anim_clear(conf, det.key)
                         _F.save_conf(conf)
                     self._say(str((r or {}).get("error") or e or "ТВ не ответил"), _F.T.red)
@@ -1449,7 +1458,7 @@ def _make_window_class():
                 off = new.disabled if not new.error else set()
                 failed = [x for x in r["res"] if not x.ok and x.pkg not in off]
                 rec_drop(conf, det.key, stayed_on(r["res"], new))
-                if anim and not any(x.ok for x in r["anim"]):
+                if anim and anim_untouched(r["anim"], new, rec_anim(conf, det.key)):
                     rec_anim_clear(conf, det.key)
                 _F.save_conf(conf)
                 ok_n = len(r["res"]) - len(failed)

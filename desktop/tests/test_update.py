@@ -42,6 +42,13 @@ class LastInstall(unittest.TestCase):
         u._checked({"version": "1.2.0"}, None, False)           # the next version is tried again
         self.assertEqual(self.loads, ["1.2.0"])
 
+    def test_yt_dlps_update_never_holds_up_flingports(self):
+        u, asked = self.make("1.0.0"), []
+        u.check = lambda manual=True: asked.append(manual)
+        with mock.patch.object(u, "update_ytdlp", side_effect=TypeError("float() argument")):
+            u._maybe()
+        self.assertEqual(asked, [False])
+
     def test_no_update_before(self):
         u = self.make("1.0.0")
         u._last_install()
@@ -197,6 +204,50 @@ class StartSetup(unittest.TestCase):
         with self.assertRaises(OSError):
             U.start_setup(["setup.exe"], tries=4, popen=popen, sleep=lambda s: None)
         self.assertEqual(len(calls), 4)
+
+
+class Install(unittest.TestCase):
+    """From the button to the setup: FlingPort closes only for a setup that is there."""
+
+    def make(self, exit_code=None):
+        self.said, self.started, self.timers, self.quits, self.polls = [], [], [], [], []
+        F = types.SimpleNamespace(VERSION="1.0.0", tr=lambda s: s, save_conf=lambda c: None)
+        state = types.SimpleNamespace(conf={}, atv=mock.Mock(), pause_polling=lambda: self.polls.append("off"),
+                                      resume_polling=lambda: self.polls.append("on"))
+        u = U.Updater(F, state, self.said.append, lambda: self.quits.append(1))
+        u.ready = ("1.1.0", "setup.exe")
+
+        def start(cmd):
+            self.started.append(cmd)
+            return types.SimpleNamespace(pid=1, poll=lambda: exit_code)
+        for p in (mock.patch.object(U, "recheck", lambda v, path: None), mock.patch.object(U, "start_setup", start),
+                  mock.patch.object(U.P, "kill_helpers", lambda keep=(): 0), mock.patch.object(U.P, "UPDATING", False),
+                  mock.patch.object(U.QTimer, "singleShot", lambda ms, f: self.timers.append(f))):
+            p.start()
+            self.addCleanup(p.stop)
+        return u
+
+    def test_a_double_click_starts_one_setup(self):
+        u = self.make()
+        u.install()
+        u.install()
+        self.assertEqual(len(self.started), 1)
+        self.timers[0]()
+        self.assertEqual((self.quits, u.conf), ([1], {"upd_installing": "1.1.0"}))
+
+    def test_a_setup_that_ended_at_once_does_not_close_flingport(self):
+        """Stopped by the guard or an antivirus, or refused by this Windows: nobody would start FlingPort again."""
+        u = self.make(exit_code=0xF1)
+        shown = []
+        u.status.connect(shown.append)
+        u.install()
+        self.timers[0]()
+        self.assertEqual((self.quits, self.polls, U.P.UPDATING), ([], ["off", "on"], False))
+        self.assertEqual(u.conf, {"upd_failed": "1.1.0"})
+        self.assertIn("1.1.0", self.said[-1])
+        self.assertTrue(shown[-1].startswith("error:"))
+        u.install()                                             # the button in Settings tries again
+        self.assertEqual(len(self.started), 2)
 
 
 class PageGone(unittest.TestCase):

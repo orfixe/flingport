@@ -2576,6 +2576,9 @@ class State(QObject):
         if not ip:
             self._set(last_error="ТВ не выбран. Нажмите «Выбрать ТВ».")
             return
+        if SV.no_adb(self.device):                          # before adb is fetched for nothing
+            self._say_for(ip, SV.ONLY_ANDROID, toast=True)
+            return
         name = os.path.basename(paths[0])
 
         def work():
@@ -5045,11 +5048,6 @@ def is_russian() -> bool:
     return LANG == "ru"
 
 
-def prefer_en_assets() -> bool:
-    """Widget catalogs and other en|ru asset pairs: English for every non-Russian UI."""
-    return LANG != "ru"
-
-
 _TR: dict = {}       # text → translated; dropped when phrases / lang change
 # Letters Russian does not have: a Ukrainian phrase inside a larger text (a guide line in its
 # <div>, two phrases joined) is no Russian source. A name in quotes is someone's own text.
@@ -7136,10 +7134,6 @@ class MenuRow(QPushButton):
         words = 28 + (0 if self.ic.isHidden() else 23) + self.t.sizeHint().width()
         self.k.setVisible(bool(self.k.text()) and words + 8 + self.k.sizeHint().width() <= self.width())
 
-    def set_icon_color(self, color):
-        if self._icon_name:
-            self.ic.setPixmap(glyph(self._icon_name, 14, color).pixmap(15, 15))
-
     def setEnabled(self, en):
         super().setEnabled(en)
         self.setWindowOpacity(1)
@@ -8183,8 +8177,9 @@ class KeyboardRow(QWidget):
     TIP = ("Стрелки или W A S D — ход, Enter или E — OK, Backspace или Q — назад, H — домой, "
            "Пробел — пауза, + / − — громкость, M — без звука.")
 
-    def __init__(self, on, changed, margins=(EDGE_KEY, 7, EDGE_KEY, 3), now=None, slim=False):
-        """`now`: the wordings of what the keyboard does at the moment, the longest first; `slim`: one line."""
+    def __init__(self, on, changed, margins=(EDGE_KEY, 7, EDGE_KEY, 3), now=None, slim=False, width=0):
+        """`now`: the wordings of what the keyboard does at the moment, the longest first; `slim`: one line.
+        `width`: the row's own, when it is fixed: a second line too long beside the switch goes under it, whole."""
         super().__init__()
         import fling_settings
         fling_settings.F = sys.modules[__name__]
@@ -8197,12 +8192,19 @@ class KeyboardRow(QWidget):
         self.card.setCursor(Qt.CursorShape.PointingHandCursor)
         self.card.mousePressEvent = lambda e: self.sw.click()       # the whole row is the button
         out.addWidget(self.card)
-        h = QHBoxLayout(self.card); h.setContentsMargins(8, 4, 6, 4); h.setSpacing(7)
+        self.sw = fling_settings.Toggle(on)
+        fm = QFontMetrics(font(10.5))
+        under = width and width - 8 - 6 - 20 - 7 * 2 - self.sw.sizeHint().width() < max(
+            fm.horizontalAdvance(tr(t)) for t in (Panel._KB_TEXT["all"][-1], *Panel._KB_TEXT["off"]))
+        h = QHBoxLayout()
+        h.setSpacing(7)
+        box = QVBoxLayout(self.card)
+        box.setContentsMargins(8, 4, 6, 4); box.setSpacing(0)
+        box.addLayout(h)
         self.icon = QLabel()
         self.icon.setFixedSize(20, 20)
         self.icon.setStyleSheet("background:transparent")
         h.addWidget(self.icon)
-        self.sw = fling_settings.Toggle(on)
         self.sw.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.sw.setAccessibleName(tr("Управлять с клавиатуры"))
         self.sw.clicked.connect(lambda _=False: changed(self.sw.isChecked()))
@@ -8214,7 +8216,7 @@ class KeyboardRow(QWidget):
         self.sub = None
         if not slim:
             self.sub = OneLine(10.5, T.fg_a(0.65))
-            words.addWidget(self.sub)
+            (box if under else words).addWidget(self.sub)
         h.addLayout(words, 1); h.addWidget(self.sw)
         self.setToolTip(self.TIP)
         self.sw.setToolTip(self.TIP)
@@ -9256,8 +9258,17 @@ class LiveWindow(QWidget):
         ml.addWidget(self.host, 0, Qt.AlignmentFlag.AlignTop)
         self.side = QStackedWidget()
         self.side.setFixedWidth(self.SIDE_W)
-        self.side.addWidget(self._remote_page())
-        self.side.addWidget(self._screen_page())
+        for page in (self._remote_page(), self._screen_page()):
+            a = QScrollArea()                     # a low screen (1366×768 at 200 %): the column scrolls
+            a.setWidgetResizable(True)
+            a.setFrameShape(QFrame.Shape.NoFrame)
+            a.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+            a.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+            a.setStyleSheet("QScrollArea{background:transparent;border:none}")
+            a.setWidget(page)
+            page.setAutoFillBackground(False)
+            a.viewport().setAutoFillBackground(False)
+            self.side.addWidget(a)
         ml.addWidget(self.side)
         root.addWidget(mid)
         # one quiet line: what a click on the picture does right now / what's going on
@@ -9336,7 +9347,7 @@ class LiveWindow(QWidget):
         pad, self._dpad = build_dpad(self._key)
         pad.layout().setContentsMargins(0, 0, 0, 0)
         v.addWidget(pad)
-        self.kb_switch = KeyboardRow(self._keys_on(), self._set_keys, margins=(0, 0, 0, 0))
+        self.kb_switch = KeyboardRow(self._keys_on(), self._set_keys, margins=(0, 0, 0, 0), width=self.SIDE_W - 28)
         v.addWidget(self.kb_switch)
         v.addWidget(self._wide("pause", "Пауза / Играть", self._key("play_pause")))
         self.r_vol = VolumeRow(self.state)
@@ -9866,9 +9877,16 @@ class LiveWindow(QWidget):
                                preset=self.SIZES[self._size()], full=self._full)
 
     def _apply_size(self, screen=None):
+        screen = screen or self._target_screen()
         w, h = self._video_size(screen)
         self.host.setFixedSize(w, h)
-        self.side.setFixedHeight(max(h, self.side.minimumSizeHint().height()))
+        room = screen.availableGeometry().height() - 2 - self.head.sizeHint().height() - self.hint_row.sizeHint().height()
+        pages = [self.side.widget(i).widget() for i in range(self.side.count())]
+        need = [p.minimumSizeHint().height() for p in pages]
+        high = min(max(h, *need), max(room, 120))
+        self.side.setFixedHeight(high)
+        for p, n in zip(pages, need):             # its scroll bar stands in the margin, not over the keys
+            p.layout().setContentsMargins(14, 0, 4 if n > high else 14, 0)
         self.full_btn.setText(" " + tr("Выйти из полного экрана" if self._full else "Во весь экран"))
         self._page_labels()
 
@@ -15433,7 +15451,7 @@ class Tray(QObject):
         the TV is in the panel."""
         from PyQt6.QtWidgets import QToolButton
         s = self.state
-        ink = m.palette().color(m.foregroundRole())
+        ink = QColor(T.fg)                         # as the menu's words (app_css)
         row = QWidget()
         h = QHBoxLayout(row); h.setContentsMargins(6, 4, 6, 4); h.setSpacing(2)
 

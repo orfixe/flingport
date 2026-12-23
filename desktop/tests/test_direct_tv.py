@@ -259,6 +259,29 @@ class OnlyAndroid(HubCase):
             self.assertTrue(spin(lambda: s.last_error and s.last_error != s.screen.CONNECTING), tv["kind"])
             self.assertEqual(s.last_error, SV.ONLY_ANDROID)
 
+    def test_an_apk(self):
+        """It said so only after ADB was downloaded. On an Android TV the first install still fetches it."""
+        with mock.patch.object(A.fling_tools, "need_adb", return_value="404") as fetch:
+            for tv in (SAMSUNG, LG, ROKU):
+                s, _h, _r = self.hub(tv)
+                self.told.clear()
+                s.tv_install_apk(["app.apk"])
+                self.assertTrue(spin(lambda: s.last_error), tv["kind"])
+                self.assertEqual(s.last_error, SV.ONLY_ANDROID)
+                self.assertFalse([x for x in self.told if "Устанавливаю" in x])
+                with mock.patch.object(A.fling_catalog, "_STATE", [s]):                 # "Install Tailscale on the TV"
+                    self.assertEqual(A.fling_catalog.ADB_READY(tv["ip"]), SV.ONLY_ANDROID)
+                fetch.assert_not_called()
+            for tv in (TV_A, KODI):
+                fetch.reset_mock()
+                s = self.state(tv)
+                s.tv_install_apk(["app.apk"])
+                self.assertTrue(spin(lambda: s.last_error))
+                self.assertIn("ADB", s.last_error)
+                fetch.assert_called_once()
+                with mock.patch.object(A.fling_catalog, "_STATE", [s]):
+                    self.assertIn("ADB", A.fling_catalog.ADB_READY(tv["ip"]))
+
     def test_an_android_tv_is_still_told_about_adb(self):
         s = self.state(TV_A)
         with mock.patch.object(A.fling_tools, "need_adb", lambda said=None: "404"):       # nothing is downloaded here

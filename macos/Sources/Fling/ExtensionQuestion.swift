@@ -10,7 +10,7 @@ enum ExtensionQuestion {
     static var kept: ExtensionGate.Kept {
         let d = UserDefaults.standard
         return .init(allowed: d.stringArray(forKey: "ext_allowed") ?? [], denied: d.stringArray(forKey: "ext_denied") ?? [],
-                     named: d.bool(forKey: "ext_named"))
+                     named: d.bool(forKey: "ext_named"), posts: d.bool(forKey: "ext_posts"))
     }
 
     static func door() -> ExtensionDoor {
@@ -22,6 +22,7 @@ enum ExtensionQuestion {
             d.set(k.allowed, forKey: "ext_allowed")
             d.set(k.denied, forKey: "ext_denied")
             d.set(k.named, forKey: "ext_named")
+            d.set(k.posts, forKey: "ext_posts")
             Task { @MainActor in PortServices.shared.extensionsChanged() }
         }, ask: { caller in
             // .default: waits while another question or a menu is open
@@ -31,7 +32,7 @@ enum ExtensionQuestion {
             CFRunLoopWakeUp(CFRunLoopGetMain())
         }, whereToChange: {
             "FlingPort → " + ["Settings", "Casting", "Ask about extensions again"].map { tr($0) }.joined(separator: " → ")
-        })
+        }, question: { tr("Let a browser extension into FlingPort?") })
     }
 
     @MainActor private static var open: Open?

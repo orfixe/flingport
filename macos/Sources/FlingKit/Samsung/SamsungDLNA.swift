@@ -11,7 +11,6 @@ public enum SamsungDLNA {
     static let dlnaFeatures = "DLNA.ORG_OP=01;DLNA.ORG_CI=0;DLNA.ORG_FLAGS=01700000000000000000000000000000"
 
     public enum Failure: Error, Equatable {
-        case noRenderer
         case soap(status: Int, body: String)
     }
 

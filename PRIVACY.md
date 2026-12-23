@@ -54,7 +54,7 @@ everything goes through the VPN you chose, for example Tailscale; FlingPort only
 | **Linux** | settings: `~/.config/fling.json`; a copy of them: `~/.config/fling.json.bak`; keys, mini apps, tools: `~/.local/share/fling`; logs: `~/.cache/fling` |
 | **macOS** | `~/Library/Application Support/Fling Port`, `~/Library/Logs/Fling Port`, `~/Library/Logs/Fling.log`, the app's preferences, and entries named “Flingport” in the Keychain |
 | **Android** | the app's private storage. It is left out of Google's backup and of the move to a new phone |
-| **Browser** | the extension's options; with an older FlingPort also up to 8 recent casts |
+| **Browser** | the extension's options; with an older FlingPort or on the Mac also up to 8 recent casts |
 
 It holds:
 
@@ -82,7 +82,7 @@ it: it still has home network addresses, and may have names of files and TVs.
   extension it reads Firefox's session file, and on the Mac it asks the browser in front (macOS asks you first).
 - **The extension** gives the address and title of the open tab only to FlingPort on the same computer: when you switch
   tabs and once a minute. *Let FlingPort see which tab is open* turns this off. Private windows are never reported. When you cast,
-  it also gives the video's position. Details: [the extension's page](extension/store/privacy.md).
+  it also gives the video's position and file address. Its popup loads the cover of what plays from the internet. Details: [the extension's page](extension/store/privacy.md).
 - **Fling Agent** is a small app that FlingPort can put on an Android TV, if you allow it. It sees which app is in front, what
   plays, the volume, the TV's free space, memory, heat and Wi-Fi. It has no internet permission. It answers only over ADB, that is to a
   computer or phone you allowed on the TV. It reads no notifications, though Android lists it among the apps that may:

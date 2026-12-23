@@ -172,7 +172,8 @@ Which extension it is, `fling_extgate.py` decides. The browser puts the extensio
 FlingPort asks once about each ID it doesn't know ("Don't allow" is the default
 button) and refuses it until then; the unpacked Chrome/Edge extension it came with is known by the ID Chrome makes from its
 folder. A GET carries no ID, so the extension reads `/v1/status` and `/v1/recent` with POST; a browser's GET is answered only for
-an older allowed extension, until the newer one has been here once, and `/v1/ping` then says no more than that FlingPort is here.
+an older allowed extension, until the newer one has been here once (a refused one gets a `200` of `/v1/status` with
+`"code": "not_allowed"`, the reason in `error` and nothing about the TV: its popup calls any other refusal "isn't running"), and `/v1/ping` then says no more than that FlingPort is here.
 There is no token: any program of this user can send the same commands.
 
 An extension that may change headers (`declarativeNetRequest`) can rewrite its own Origin and take `Sec-Fetch-*` away. So

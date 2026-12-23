@@ -10,10 +10,13 @@ import Foundation
 ///
 /// What a browser sends (measured in Edge and Firefox): a POST from an extension always has its
 /// Origin; a GET has none, only Sec-Fetch-Site. So a read without a name is answered only while an
-/// extension is allowed and no refused one has come since. No Origin and no Sec-Fetch-*: a program
+/// extension is allowed and no refused one has come since, and only until FlingPort's newer extension, which
+/// reads with POST, has been here. No Origin and no Sec-Fetch-*: a program
 /// of this Mac, as before, unless a browser holds the connection (BrowserCaller): an extension can
 /// take these headers off.
 public struct ExtensionGate: Equatable, Sendable {
+    /// Questions not answered with "Allow" until the next start: names are easily made up.
+    public static let asks = 3
     /// An extension by its Origin, in a safe form: anything else in the header isn't one.
     public struct Caller: Equatable, Sendable {
         public enum Browser: Sendable { case chromium, firefox, safari }
@@ -46,13 +49,16 @@ public struct ExtensionGate: Equatable, Sendable {
         public internal(set) var denied: [String]
         /// An extension was allowed and no other has come since: reads without a name are answered.
         public internal(set) var named: Bool
+        /// An allowed extension has read with POST: nobody of ours needs a read without a name any more.
+        public internal(set) var posts: Bool
 
-        public init(allowed: [String] = [], denied: [String] = [], named: Bool = false) {
+        public init(allowed: [String] = [], denied: [String] = [], named: Bool = false, posts: Bool = false) {
             func clean(_ l: [String]) -> [String] { Array(l.compactMap { Caller(origin: $0)?.key }.suffix(Self.most)) }
             let no = clean(denied)
             self.denied = no
             self.allowed = clean(allowed).filter { !no.contains($0) }
             self.named = named && !self.allowed.isEmpty
+            self.posts = posts
         }
 
         public var isEmpty: Bool { allowed.isEmpty && denied.isEmpty }
@@ -82,15 +88,25 @@ public struct ExtensionGate: Equatable, Sendable {
     /// when they come again: never two windows, never a queue of them.
     public private(set) var asking: Caller?
     private var othersCame = false
+    private var turnedDown = 0
 
     public init(_ kept: Kept = Kept()) { self.kept = kept }
 
     /// `listed`: `bridge_extension_ids`, the only ones accepted when set (nobody is asked).
     /// `own`: the ID of the extension folder FlingPort put on this Mac (unpackedID).
     /// `fromBrowser`: a request without these headers came from a browser all the same.
+    /// `saysPost`: this /v1/tab says that its sender reads with POST.
     public mutating func decide(method: String, path: String, headers: [String: String],
-                                listed: Set<String> = [], fromBrowser: Bool = false,
+                                listed: Set<String> = [], fromBrowser: Bool = false, saysPost: Bool = false,
                                 own: () -> String? = { nil }) -> Verdict {
+        let v = verdict(method, path, headers, listed, fromBrowser, own)
+        if v == .pass, method == "POST", ["/v1/status", "/v1/recent"].contains(path) || path == "/v1/tab" && saysPost,
+           headers["origin"].flatMap({ Caller(origin: $0) }) != nil { kept.posts = true }
+        return v
+    }
+
+    private mutating func verdict(_ method: String, _ path: String, _ headers: [String: String], _ listed: Set<String>,
+                                  _ fromBrowser: Bool, _ own: () -> String?) -> Verdict {
         let origin = headers["origin"]
         guard let origin, !origin.isEmpty, origin != "null" else {
             return fromBrowser || !Self.saysNothing(headers) ? unnamed(method, path, headers, listed) : .pass
@@ -108,7 +124,7 @@ public struct ExtensionGate: Equatable, Sendable {
         if !kept.denied.contains(c.key) {
             if c.browser == .chromium, let own = own(), own == c.id { admit(c); return .pass }
             kept.named = false
-            if asking == nil {
+            if asking == nil, turnedDown < Self.asks {
                 asking = c
                 othersCame = false
                 return .ask(c, origin: origin)
@@ -125,13 +141,16 @@ public struct ExtensionGate: Equatable, Sendable {
     }
 
     private func unnamed(_ method: String, _ path: String, _ headers: [String: String], _ listed: Set<String>) -> Verdict {
-        if ["cross-site", "same-site"].contains(headers["sec-fetch-site"]),
-           ["no-cors", "navigate"].contains(headers["sec-fetch-mode"]) { return .page }
+        // Safari sends its extensions' GET as "no-cors" with no destination (measured in WebKit, macOS 27). A page's
+        // fetch can look the same, but can't read the answer, and a GET changes nothing
+        let mode = headers["sec-fetch-mode"]
+        if ["cross-site", "same-site"].contains(headers["sec-fetch-site"]), ["no-cors", "navigate"].contains(mode),
+           mode == "navigate" || headers["sec-fetch-dest"] != "empty" { return .page }
         switch (method, path) {
         case ("GET", "/v1/ping"): return .hello
         case ("GET", "/v1/status"), ("GET", "/v1/recent"), ("GET", "/v1/actions"):
             let known = kept.allowed.contains { k in listed.isEmpty || Caller(origin: k).map { listed.contains($0.id) } == true }
-            return kept.named && known ? .pass : .refused(origin: nil)
+            return kept.named && known && !kept.posts ? .pass : .refused(origin: nil)
         case ("POST", _): return .refused(origin: nil)      // an extension's POST has its name
         default: return .pass                               // 403, 404, 405 of BridgeHTTP.route
         }
@@ -147,10 +166,14 @@ public struct ExtensionGate: Equatable, Sendable {
         asking = nil
         kept.put(c.key, allow: allow)
         kept.named = allow && !othersCame
+        if !allow { turnedDown += 1 }
     }
 
+    /// No question about this refused one is on the screen, and none will come.
+    func isOver(_ c: Caller) -> Bool { kept.denied.contains(c.key) || asking == nil && turnedDown >= Self.asks }
+
     /// Settings → "Ask about extensions again".
-    public mutating func forget() { kept = Kept() }
+    public mutating func forget() { kept = Kept(); turnedDown = 0 }
 
     /// The ID Chrome, Edge… give an extension loaded from a folder: SHA-256 of its path, the first
     /// 32 hex digits written with a–p.
@@ -175,15 +198,18 @@ public final class ExtensionDoor: @unchecked Sendable {
     private let own: @Sendable () -> String?
     private let save: @Sendable (ExtensionGate.Kept) -> Void
     private let ask: @Sendable (ExtensionGate.Caller) -> Void
+    private let question: @Sendable () -> String?
     private let isBrowser: @Sendable (_ from: UInt16, _ to: UInt16) -> Bool
     private let whereToChange: @Sendable () -> String?
 
     /// `ask` must lead to `answer`; both callbacks may come on any thread.
     /// `whereToChange`: for one refused by the person, where the no can be taken back; its popup shows it.
+    /// `question`: what the window asks, for one that can't be told apart yet.
     public init(kept: ExtensionGate.Kept = .init(), own: @escaping @Sendable () -> String? = { nil },
                 save: @escaping @Sendable (ExtensionGate.Kept) -> Void = { _ in },
                 ask: @escaping @Sendable (ExtensionGate.Caller) -> Void = { _ in },
                 whereToChange: @escaping @Sendable () -> String? = { nil },
+                question: @escaping @Sendable () -> String? = { nil },
                 isBrowser: @escaping @Sendable (_ from: UInt16, _ to: UInt16) -> Bool = { BrowserCaller.isBrowser(port: $0, mine: $1) }) {
         gate = ExtensionGate(kept)
         self.own = own
@@ -191,6 +217,7 @@ public final class ExtensionDoor: @unchecked Sendable {
         self.ask = ask
         self.isBrowser = isBrowser
         self.whereToChange = whereToChange
+        self.question = question
     }
 
     public var kept: ExtensionGate.Kept { lock.lock(); defer { lock.unlock() }; return gate.kept }
@@ -225,14 +252,20 @@ public final class ExtensionDoor: @unchecked Sendable {
         }
         // asked before the lock, and only for a request that says nothing of itself
         let hidden = ExtensionGate.saysNothing(r.headers) && isBrowser(from, port)
+        let post = r.method == "POST" && r.path == "/v1/tab" && !kept.posts
+            && ((try? SafeJSON.object(with: r.body)) as? [String: Any])?["reads"] as? String == "post"
         switch change({ $0.decide(method: r.method, path: r.path, headers: r.headers, listed: allowedIDs,
-                                  fromBrowser: hidden, own: own) }) {
+                                  fromBrowser: hidden, saysPost: post, own: own) }) {
         case .pass: return onward()
         case .hello: return .hello
         case .page: return .reply(code: 403, json: ["error": "origin not allowed"], origin: nil)
         case .refused(let origin):
+            if r.method == "GET", r.path == "/v1/status", r.headers["origin"] == nil, !hidden {
+                let first = change { $0.asking != nil || $0.kept.isEmpty }
+                return .stranger((first ? question() : whereToChange()) ?? "this extension is not allowed in FlingPort")
+            }
             // nothing asks any more: without "answered" the extension says "press Allow on the screen"
-            if let c = origin.flatMap({ ExtensionGate.Caller(origin: $0) }), kept.denied.contains(c.key), let place = whereToChange() {
+            if let c = origin.flatMap({ ExtensionGate.Caller(origin: $0) }), change({ $0.isOver(c) }), let place = whereToChange() {
                 return .reply(code: 403, json: ["error": place, "code": "not_allowed", "answered": "true"], origin: origin)
             }
             return no(origin)

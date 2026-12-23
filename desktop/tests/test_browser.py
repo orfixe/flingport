@@ -217,7 +217,10 @@ class InputTest(Asked):
         """og:video or a player's src on a page of the internet, naming the router."""
         page = "https://example.com/page"
         for src in ("http://192.168.1.1/reboot.mp4", "http://router/a.mp4", "http://nas.local./a.mp4", "http://3232235777/a.mp4",
-                    "http://0xC0.0xA8.1.1/a.mp4", "http://[::1]/a.mp4", "http://127.1/a.mp4", "http://user@10.0.0.1:80/a.mp4"):
+                    "http://0xC0.0xA8.1.1/a.mp4", "http://[::1]/a.mp4", "http://127.1/a.mp4", "http://user@10.0.0.1:80/a.mp4",
+                    # one program reads these as an address of the internet, another as the router's
+                    "http://010.0.0.1/a.mp4", "http://192.168.1.1\\@example.com/a.mp4", "http://192.168.1%2E1/a.mp4",
+                    "http://\uff11\uff19\uff12.168.1.1/a.mp4", "http://[64:ff9b::c0a8:101]/a.mp4", "http://[2002:c0a8:101::]/a.mp4"):
             self.act("cast", url=page, media_src=src)
             self.assertEqual(self.catt.pop()[0][-1], page, src)
             self.s.cast_in_flight = False

@@ -8,7 +8,7 @@
 // fails any check is deleted and never reaches the TV.
 //
 // ADB itself goes through `CatalogADB`, so the port's ADB module can be plugged in
-// (`CatalogADBProvider.make`); `ProcessCatalogADB` is a plain stand-in.
+// (`CatalogADBProvider.make`).
 import Foundation
 
 /// The TV over ADB, as the catalog needs it.
@@ -24,35 +24,6 @@ public protocol CatalogADB: Sendable {
 public enum CatalogADBProvider {
     /// Swap for the ADB module's implementation at merge time.
     nonisolated(unsafe) public static var make: () -> CatalogADB = { ADBClientCatalogADB() }   // port: shared with the ADB panel (CatalogADBBridge.swift)
-}
-
-/// Stand-in: the adb ToolLocator finds, the TV on the default port 5555.
-public struct ProcessCatalogADB: CatalogADB {
-    public init() {}
-
-    static func serial(_ ip: String) -> String { ip.contains(":") ? ip : "\(ip):5555" }
-
-    public func ready(ip: String, connect: Bool) async -> String? {
-        guard let adb = ToolLocator.find("adb") else { return CatalogInstaller.adbMissing }
-        return await offPool {
-            let r = SystemProcessRunner()
-            if connect { _ = try? r.run(adb, ["connect", Self.serial(ip)], timeout: 15) }
-            let st = try? r.run(adb, ["-s", Self.serial(ip), "get-state"], timeout: 10)
-            if st?.stdout.trimmingCharacters(in: .whitespacesAndNewlines) == "device" { return nil }
-            if (st?.stderr ?? "").contains("unauthorized") { return CatalogInstaller.adbUnauthorized }
-            return CatalogInstaller.adbNotConnected
-        }
-    }
-
-    public func run(ip: String, args: [String], timeout: TimeInterval) async -> ProcessResult {
-        guard let adb = ToolLocator.find("adb") else {
-            return ProcessResult(exitCode: -1, stdout: "", stderr: CatalogInstaller.adbMissing)
-        }
-        return await offPool {
-            (try? SystemProcessRunner().run(adb, ["-s", Self.serial(ip)] + args, timeout: timeout))
-                ?? ProcessResult(exitCode: -1, stdout: "", stderr: "adb did not start")
-        }
-    }
 }
 
 public struct TvInfo: Equatable, Sendable {

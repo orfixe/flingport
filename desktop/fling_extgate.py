@@ -12,7 +12,8 @@ is known without asking: Chrome makes an unpacked extension's ID from its folder
 A GET carries no name (Chrome, Edge and Firefox leave the Origin out). FlingPort's extension reads
 with POST; the older one, which reads with GET, is answered only until the newer one has been here.
 After an update of FlingPort the browser runs the older one until it is restarted, and with "tell
-FlingPort the open tab" off a GET is all it ever sends: so a GET without a name is asked about too.
+FlingPort the open tab" off a GET is all it ever sends: so a GET without a name is asked about too, a
+little later: with that setting on, the name comes meanwhile, and FlingPort's own needs no question.
 
 fling.json: "ext_allowed" and "ext_denied" (IDs), "ext_named" (the newer extension has been here)."""
 from __future__ import annotations
@@ -25,6 +26,7 @@ from fling_peer import BROWSERS, CHROMIUM
 
 NAMELESS = "?"          # a browser's request without the extension's name
 KEPT = 40               # IDs remembered in each list
+NAMELESS_MS = 4000      # how long the name is waited for before a question without one
 ASKS = 3                # questions not answered with "Allow" until the next start: names are easily made up
 
 F = None                # the fling_app module (bind)
@@ -84,6 +86,7 @@ class Gate:
         self.later: set[str] = set()        # closed without an answer: not again until the next start
         self.turned_down = 0
         self._box = None
+        self._waits = False                 # for the name (ask_nameless)
 
     def _ids(self, key) -> list:
         return [x for x in self.state.conf.get(key) or () if isinstance(x, str)]
@@ -94,6 +97,12 @@ class Gate:
         over = who in self._ids("ext_denied") or who in self.later or (self._box is None and self.turned_down >= ASKS)
         return {"ok": False, "code": "not_allowed", "error": F.tr(EN[5][0]), "answered": over}
 
+    def older(self) -> dict:
+        """The same for an extension of 0.13.6, which reads with GET. Its popup says "FlingPort isn't running" at any
+        refusal and shows only the error of a good answer: so it gets one with this text and nothing about the TV."""
+        return {"ok": True, "app": "fling", "version": F.VERSION, "os": F.P.OS_NAME, "code": "not_allowed",
+                "error": F.tr(EN[5][0]), "device": None, "devices": [], "scanning": True}
+
     def check(self, who: str, agent: str = "", program=lambda: "") -> bool:
         """May this extension go on? On the server's thread; the question comes up by itself.
         `program` finds out which program really asks: the User-Agent is what the extension likes to say."""
@@ -102,9 +111,10 @@ class Gate:
                 return False
             if self._ids("ext_allowed"):
                 return True
-            if self._box is None and self.turned_down < ASKS and who not in self._ids("ext_denied") and who not in self.later:
+            if self._box is None and not self._waits and self.turned_down < ASKS and who not in self._ids("ext_denied") and who not in self.later:
                 name = BROWSERS.get(program()) or browser(agent)
-                self.on_ui(lambda: self.ask(who, name))
+                self._waits = True
+                self.on_ui(lambda: self.ask_nameless(name))
             return False
         if who in self.own or who in self._ids("ext_allowed"):
             if who not in self._ids("ext_allowed"):
@@ -139,6 +149,17 @@ class Gate:
         self.later.clear()
         self.turned_down = 0
         self._save(ext_allowed=[], ext_denied=[], ext_named=False)
+
+    def ask_nameless(self, name: str):
+        def now():
+            self._waits = False
+            if not self._ids("ext_allowed"):            # else it has said its name, and was let in
+                self.ask(NAMELESS, name)
+        if NAMELESS_MS:
+            from PyQt6.QtCore import QTimer
+            QTimer.singleShot(NAMELESS_MS, now)
+        else:
+            now()
 
     def ask(self, who: str, name: str):
         """One question at a time; "Don't allow" is what Enter and Esc press."""

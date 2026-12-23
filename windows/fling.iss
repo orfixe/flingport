@@ -51,6 +51,8 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 ; a running FlingPort is closed for the update and started again afterwards
 CloseApplications=force
+; two setups at once (a double click on "Install now" up to 0.13.6) would delete each other's way back
+SetupMutex=FlingPortSetup
 RestartApplications=no
 ChangesEnvironment=yes
 
@@ -230,6 +232,18 @@ begin
   Result := '';
   App := ExpandConstant('{app}');
   DelTree(Previous, True, True, True);
+  { something runs from the version before (the guard's message is still open): its files are in the way,
+    and putting back would bring them, not the installed ones }
+  I := 0;
+  while Own(I) <> '' do
+  begin
+    if Exists(Previous + '\' + Own(I)) then
+    begin
+      Result := Previous + '\' + Own(I);
+      exit;
+    end;
+    I := I + 1;
+  end;
   ForceDirectories(Previous);
   Moved := True;
   I := 0;

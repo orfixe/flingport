@@ -43,12 +43,3 @@ public final class KeychainNetTVSecrets: NetTVSecretStore {
 
     public func remove(kind: NetTVKind, ip: String) { SecItemDelete(query(kind, ip) as CFDictionary) }
 }
-
-/// For tests and previews: nothing leaves memory.
-public final class MemoryNetTVSecrets: NetTVSecretStore {
-    private var all: [String: String] = [:]
-    public init() {}
-    public func secret(_ kind: NetTVKind, ip: String) -> String? { all[kind.rawValue + ":" + ip] }
-    public func save(_ secret: String, kind: NetTVKind, ip: String) { all[kind.rawValue + ":" + ip] = secret.isEmpty ? nil : secret }
-    public func remove(kind: NetTVKind, ip: String) { all[kind.rawValue + ":" + ip] = nil }
-}

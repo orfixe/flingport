@@ -152,7 +152,7 @@ final class TVTweaksModel: ObservableObject {
             let off = fresh.error.isEmpty ? fresh.disabled : []
             let failed = res.filter { !$0.ok && !off.contains($0.pkg) }
             book.drop(det.key, TVTweaks.stayedOn(res, fresh))
-            if anim && !animRes.contains(where: \.ok) { book.clearAnim(det.key) }
+            if anim && TVTweaks.animUntouched(saved: book.anim(det.key), fresh) { book.clearAnim(det.key) }
             var text = trf("Disabled: {ok} of {n}.", ["ok": "\(res.count - failed.count)", "n": "\(res.count)"])
             if anim { text += " " + tr(animRes.allSatisfy(\.ok) ? "Animations: 0.5." : "Animations: failed.") }
             if !failed.isEmpty { text += "\n" + tr("Failed:") + "\n" + failed.map { "✗ \($0.pkg) — \($0.msg.isEmpty ? "?" : $0.msg)" }.joined(separator: "\n") }

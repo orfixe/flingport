@@ -142,7 +142,7 @@ final class MediaTVDriver {
         let searchAgain = urls.isEmpty || location != nil
         return await firstAt(urls, ip: ip, search: {
             guard searchAgain else { return [] }
-            let answers = await Task.detached { NetTVNet.ssdp(targets: [DLNAProto.rendererST], timeout: 1.2, only: ip) }.value
+            let answers = await offPool { NetTVNet.ssdp(targets: [DLNAProto.rendererST], timeout: 1.2, only: ip) }
             return DLNAProto.locations(answers.map(\.text))
         }, describe: { url in
             guard let x = try? await NetTVNet.text("GET", url, timeout: 2.5),

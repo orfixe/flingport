@@ -31,12 +31,6 @@ struct PortPanelRows: View {
         }
     }
 
-    /// Browsers upstream can't read over AppleScript: the extension hint is for them only.
-    static let otherBrowserInstalled: Bool = [
-        "org.mozilla.firefox", "com.microsoft.edgemac", "com.brave.Browser", "company.thebrowser.Browser",
-        "com.operasoftware.Opera", "com.vivaldi.Vivaldi", "ru.yandex.desktop.yandex-browser",
-    ].contains { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil }
-
     /// A fresh report from an extension in a browser upstream can't read (Firefox, Edge,
     /// Brave…), or one whose page differs from the tab the panel already shows.
     private var otherBrowserTab: PortServices.BrowserTab? {

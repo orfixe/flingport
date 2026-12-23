@@ -28,6 +28,7 @@ public class Context {
                     public Editor putString(String k, String v) { if (v == null) saved.remove(k); else saved.put(k, v); return this; }
                     public Editor remove(String k) { saved.remove(k); return this; }
                     public void apply() {}
+                    public boolean commit() { return true; }
                 };
             }
         };

@@ -261,12 +261,14 @@ final class TvCleanup {
         } catch (Exception e) { return new Result(pkg, false, nz(e.getMessage(), "?")); }
     }
 
-    static boolean animApply(AdbLink link) {
-        boolean ok = true;
+    static List<Result> animApply(AdbLink link) {
+        List<Result> out = new ArrayList<>();
         for (String k : ANIM_KEYS)
-            try { ok &= link.shell("settings put global " + k + " " + ANIM_FAST, 10000).trim().isEmpty(); }
-            catch (Exception e) { ok = false; }
-        return ok;
+            try {
+                String said = link.shell("settings put global " + k + " " + ANIM_FAST, 10000);
+                out.add(new Result(k, said.trim().isEmpty(), last(said)));
+            } catch (Exception e) { out.add(new Result(k, false, nz(e.getMessage(), "?"), false)); }
+        return out;
     }
 
     static boolean animRestore(AdbLink link, Map<String, String> saved) {
@@ -278,7 +280,10 @@ final class TvCleanup {
             if (old == null || old.isEmpty() || old.equals("null")) cmd = "settings delete global " + k;
             else if (ANIM_VAL.matcher(old).matches()) cmd = "settings put global " + k + " " + old;
             else { ok = false; continue; }
-            try { ok &= !link.shell(cmd, 10000).contains("Error"); } catch (Exception e) { ok = false; }
+            try {
+                String said = link.shell(cmd + "; echo __DONE__", 10000);       // without it: cut off on the way
+                ok &= said.contains("__DONE__") && !said.contains("Error") && !said.contains("Exception");
+            } catch (Exception e) { ok = false; }
         }
         return ok;
     }
@@ -321,6 +326,15 @@ final class TvCleanup {
         List<String> out = new ArrayList<>();
         for (Result r : res) if (!r.ok && r.heard) out.add(r.pkg);
         return out;
+    }
+
+    /** After "Disable": forgets what this try noted and the TV refused. What was noted by an earlier try (`had`,
+     *  `hadAnim`) stays: its answer may have been lost, and then it is changed already. */
+    static void settle(Context c, String key, List<Result> res, List<Result> anim, List<String> had, boolean hadAnim) {
+        List<String> on = stayedOn(res);
+        on.removeAll(had);
+        drop(c, key, on);
+        if (!hadAnim && !anim.isEmpty() && stayedOn(anim).size() == anim.size()) animClear(c, key);
     }
 
     static void drop(Context c, String key, List<String> pkgs) {

@@ -291,7 +291,6 @@ private enum RU {
         "Cast this tab instead": "Отправить эту вкладку вместо",
         "Cast clipboard URL": "Отправить ссылку из буфера",
         "Open at Login": "Запускать при входе",
-        "✓ Open at Login": "✓ Запускать при входе",
         "Quit FlingPort": "Выйти из FlingPort",
         "Playing": "Воспроизводится",
         "Pause": "Пауза",
@@ -326,7 +325,6 @@ private enum RU {
         "Power": "Питание",
         "Back": "Назад",
         "Home": "Домой",
-        "or scroll anywhere to move around the TV": "или крутите колёсико / тачпад в любом месте панели",
         "WASD move · E ⏎ OK · Q ⌫ back · ± vol": "WASD ход · E ⏎ OK · Q ⌫ назад · ± громк.",
         "↑↓←→ move · ⏎ OK · ⌫ back · ± vol": "↑↓←→ ход · ⏎ OK · ⌫ назад · ± громк.",
         "space pause · ⇧A D seek · ⌘V paste · esc exit": "пробел пауза · ⇧A D перемотка · ⌘V вставить · esc выйти",
@@ -334,8 +332,6 @@ private enum RU {
         "Move with the arrow keys": "Управлять стрелками",
         "Move with W A S D (E = OK, Q = Back)": "Управлять W A S D (E = OK, Q = Назад)",
         "Arrow keys": "Стрелки",
-        "arrow keys, or scroll anywhere, to move around the TV":
-            "стрелки на клавиатуре или колёсико / тачпад — движение по ТВ",
         "Vol −": "Громк −",
         "Vol +": "Громк +",
         "Mute": "Без звука",
@@ -383,11 +379,7 @@ private enum RU {
         "catt is not installed": "catt не установлен",
         "That code doesn't match — read it off the TV again.": "Код не совпадает — посмотрите на экран ТВ ещё раз.",
         "The TV rejected the pairing code. Start over.": "ТВ отклонил код. Начните заново.",
-        "The TV no longer trusts this Mac — run TV power setup again.":
-            "ТВ больше не доверяет этому Mac — настройте питание ТВ заново.",
-        "The TV closed the connection during the handshake.": "ТВ разорвал соединение при подключении.",
         "The TV didn't answer.": "ТВ не ответил.",
-        "Run TV power setup first.": "Сначала настройте питание ТВ.",
         "This TV session declined voice — use typed search instead.":
             "ТВ не принял голос — наберите запрос текстом.",
         "The TV didn't open voice search.": "ТВ не открыл голосовой поиск.",

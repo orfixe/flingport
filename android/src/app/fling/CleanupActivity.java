@@ -429,11 +429,12 @@ public class CleanupActivity extends Activity {
                 new String[]{L.t("Да, отключить"), L.t("Отмена")}, new Runnable[]{() -> {
                     busy = true;
                     syncButtons();
+                    final List<String> had = TvCleanup.mine(this, d.key);
+                    final boolean hadAnim = !TvCleanup.anim(this, d.key).isEmpty();
                     TvCleanup.note(this, d.key, pkgs);               // before the first change: a way back whatever happens
                     if (anim) TvCleanup.animNote(this, d);
                     io.execute(() -> {
-                        final List<TvCleanup.Result> res = new ArrayList<>();
-                        boolean animOk = true;
+                        final List<TvCleanup.Result> res = new ArrayList<>(), animRes = new ArrayList<>();
                         try (AdbLink link = AdbLink.open(adb, host, port)) {
                             int i = 0;
                             for (String p : pkgs) {
@@ -441,16 +442,17 @@ public class CleanupActivity extends Activity {
                                 h.post(() -> say(msg, ui.mute));
                                 res.add(TvCleanup.disable(link, d, p));
                             }
-                            if (anim) animOk = TvCleanup.animApply(link);
+                            if (anim) animRes.addAll(TvCleanup.animApply(link));
                         } catch (Exception e) {
                             for (String p : pkgs) if (res.size() < pkgs.indexOf(p) + 1) res.add(new TvCleanup.Result(p, false, String.valueOf(e.getMessage())));
-                            animOk = false;
+                            if (anim && animRes.isEmpty()) animRes.add(new TvCleanup.Result("", false, ""));   // no link: nothing was sent
                         }
+                        boolean animOk = true;
+                        for (TvCleanup.Result r : animRes) animOk &= r.ok;
                         final List<String> failed = new ArrayList<>();
                         StringBuilder bad = new StringBuilder();
                         for (TvCleanup.Result r : res) if (!r.ok) { failed.add(r.pkg); bad.append("\n✗ ").append(r.pkg).append(" — ").append(r.msg); }
-                        TvCleanup.drop(this, d.key, TvCleanup.stayedOn(res));   // nothing to restore there
-                        if (anim && !animOk) TvCleanup.animClear(this, d.key);
+                        TvCleanup.settle(this, d.key, res, animRes, had, hadAnim);
                         final String text = L.f("Отключено: %d из %d.", res.size() - failed.size(), res.size())
                                 + (anim ? " " + (animOk ? L.t("Анимации: 0,5.") : L.t("Анимации: не вышло.")) : "")
                                 + (failed.isEmpty() ? "" : "\n" + L.t("Не вышло:") + bad)

@@ -81,6 +81,7 @@ S=src/app/fling
                        $(find test/jvm/switch -name '*.java') test/SwitchCheck.java
     run TalkBackCheck  $S/TalkBack.java test/TalkBackCheck.java
     run TilesCheck     $S/WebOsProto.java $S/SamsungProto.java $S/Tiles.java test/TilesCheck.java
+    run TvCleanupCheck $S/TvCleanup.java $S/WebOsProto.java test/jvm/switch/app/fling/JsonText.java test/jvm/switch/android/content/*.java $(find test/jvm/switch/org -name "*.java") test/TvCleanupCheck.java
     run TvFinderCheck  $S/LanRule.java $S/Ssdp.java $S/TvFinder.java $S/WebOsProto.java test/TvFinderCheck.java
     run TvAppsCheck    $S/TvApps.java test/jvm/L.java test/TvAppsCheck.java
     run TvBookCheck    $S/TvBook.java $S/Saved.java $S/WebOsProto.java test/jvm/switch/app/fling/JsonText.java $(find test/jvm/switch/org -name "*.java") test/TvBookCheck.java
@@ -92,4 +93,4 @@ S=src/app/fling
 } | tee "$out/result.txt"
 
 awk '/^CHECKS/ { n++; total += $3; if ($4 != "0") bad++ }
-     END { printf "android checks: %d programs, %d checks, %d with failures\n", n, total, bad; exit (n == 46 && bad == 0) ? 0 : 1 }' "$out/result.txt"
+     END { printf "android checks: %d programs, %d checks, %d with failures\n", n, total, bad; exit (n == 47 && bad == 0) ? 0 : 1 }' "$out/result.txt"

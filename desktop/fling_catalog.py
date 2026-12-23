@@ -985,6 +985,9 @@ def _adb(ip: str, args: list[str], timeout: int = 20):
 
 
 def _adb_ready(ip: str) -> str | None:
+    s = state()
+    if s and s.ip == ip and K._F.SV.no_adb(s.device):          # before adb is fetched for nothing
+        return K._F.SV.ONLY_ANDROID
     return K._F._adb_ready_error(ip, "Установка")
 
 

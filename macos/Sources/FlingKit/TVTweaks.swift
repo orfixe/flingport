@@ -280,6 +280,11 @@ public enum TVTweaks {
         return res.filter { !$0.ok && !fresh.disabled.contains($0.pkg) }.map(\.pkg)
     }
 
+    /// The TV itself says that its animations are as they were: only then may the old values leave the book.
+    public static func animUntouched(saved: [String: String], _ fresh: Detection) -> Bool {
+        fresh.error.isEmpty && animKeys.allSatisfy { fresh.anim[$0] != nil && fresh.anim[$0] == saved[$0] }
+    }
+
     /// Turns a package FlingPort switched off back on (install-existing first if it went missing).
     public static func enable(_ run: Run, _ p: String) -> Result {
         guard let on = enableArgs(p), let again = installExistingArgs(p) else {
@@ -323,7 +328,8 @@ public enum TVTweaks {
             guard let a = animRestoreArgs(k, old) else { return Result(pkg: k, ok: false, msg: "bad value: \(old)") }
             let r = run(a, 10)
             let text = out(r).trimmingCharacters(in: .whitespacesAndNewlines)
-            return Result(pkg: k, ok: r.exitCode == 0 && !text.contains("Error"), msg: String(text.prefix(200)))
+            let no = ["error", "exception", "denied"].contains { text.lowercased().contains($0) }     // said with exit code 0 too
+            return Result(pkg: k, ok: r.exitCode == 0 && !no, msg: String(text.prefix(200)))
         }
     }
 }

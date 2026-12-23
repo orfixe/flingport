@@ -27,7 +27,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Android: with Fling Agent on the TV, what plays, the open app and the volume show as soon as they change, and apps open quicker.
 - Windows, Linux: Settings → About → "Network diagnostics": whether the chosen TV answers and, if not, the likely reason and what to do (no home network, another network, a VPN in the way, the TV off), and the last 60 checks in numbers. "Copy statistics" copies them without addresses or names.
 - Windows, Linux: Studio: a wide window with TVs, remote, what plays, queue, scenes and mini apps side by side. One switch, Mini / Standard / Studio, is in Settings → Appearance and in the panel's menu.
-- Windows, Linux: Library: add your folders with films, series, music and photos, search them and send them to the TV. “Send files…” → “Library…”. It remembers where you stopped, offers the next episode, and plays a season from here to the end.
+- Windows, Linux: Library: add your folders with films, series, music and photos, search them and send them to the TV. “File to TV” → “Library…”. It remembers where you stopped, offers the next episode, and plays a season from here to the end.
 - Windows, Linux: several TVs at once: volume, mute, pause and off, with a result for each TV.
 - Windows, Linux: scenes can start by themselves every day, have a Stop button, and stop at the step that failed and say why.
 - Windows, Linux: move settings: appearance, panel layout, scenes, apps and the TV list in one file, without keys.
@@ -102,7 +102,14 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Windows, Linux: LIVE and the screenshot on a Samsung, LG or Roku TV say at once that they need Android TV, without downloading ADB first.
 - Windows, Linux, macOS, Android: when the connection breaks while “Optimise TV” switches an app off, the app stays in “Restore all”.
 - Android: Back closes the tips instead of the app.
-- macOS: waiting for a slow TV over ADB no longer holds up the rest of FlingPort on Macs with few cores.
+- macOS: waiting for a slow TV, for catt or for the TV search no longer holds up the rest of FlingPort on Macs with few cores.
+- “Optimise TV”: when the connection breaks, the old animation speeds stay in “Restore all”, and a second try without a connection no longer empties it. “Restore all” no longer takes a TV's refusal for success.
+- Windows, Linux: an APK for a TV without ADB: FlingPort says so at once instead of downloading ADB first.
+- Windows, Linux: LIVE fits a small screen at high scaling (1366×768 at 200 %): the remote beside the picture scrolls there.
+- Windows, Linux: Library: the “×” in the search field goes away with the words when you change the tab.
+- Windows: a double click on “Install now” no longer starts the update twice, and when an update can't start, FlingPort stays open and says so.
+- Windows, Linux: after an update, the older extension still running in the browser no longer says “FlingPort isn't running” when it only has to be allowed, and FlingPort doesn't ask twice about it.
+- Browser extension: recent casts stay in the browser only if FlingPort has no list of its own; the privacy page says more exactly what is read, sent and loaded.
 - Android: Retry in TV apps and Optimise TV makes the TV ask for permission; before, nothing happened.
 - Android: long widget messages are shown in full, and words no longer break in two on small phones with large text.
 - Android: the same things have the same names on the phone and the PC.
@@ -137,7 +144,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Windows, Linux: two quick clicks on the shortcut no longer open two FlingPorts.
 - Windows, Linux: LG: binary data between two answers no longer spoils the text.
 - Android: after a change of network, a slow answer from the old one no longer replaces the new state.
-- Windows, Linux: “Send files…” now works on Samsung, LG, Roku, Panasonic, Kodi and DLNA; before, only dropping a file on the panel did.
+- Windows, Linux: “File to TV” (was “Send files…”) now works on Samsung, LG, Roku, Panasonic, Kodi and DLNA; before, only dropping a file on the panel did.
 - Windows, Linux: an automatic update no longer cuts off a film, a slideshow or a sleep timer.
 - Windows, Linux: a damaged, empty or locked settings file no longer loses your TVs: FlingPort goes back to the settings of its last start. It also starts with a wrong value in the file, saves to a read-only one, and says so when it can't save.
 - Windows, Linux: when someone else casts to the TV, the queue waits and the slideshow pauses. If playback breaks off, the place is remembered instead of copying the film to the TV.
@@ -196,9 +203,10 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Security
 - Windows, Linux: FlingPort asks once before a browser extension it doesn't know may control the TV or see what plays; an older one of its own is asked about too. Its present extension in Chrome and Edge is let in without a question. Settings can ask again.
-- macOS: FlingPort asks once before a browser extension it doesn't know may control the TV; “Don't Allow” is the default, and Settings can ask again. What plays is hidden from such extensions until you allow one; after that another may still be able to read it. Tried with Chrome and Firefox, not with Safari.
+- macOS: FlingPort asks once before a browser extension it doesn't know may control the TV; “Don't Allow” is the default, and Settings can ask again. What plays is hidden from such extensions; an older one of FlingPort's own is still answered until the newer one has connected. Tried with Chrome and Firefox, not with Safari.
+- After three refused questions about browser extensions FlingPort asks no more until the next start or “Ask about extensions again”.
+- Windows, Linux, macOS: a web page can't send the TV to an address in your home network by naming it as its video, however the address is spelled.
 - Windows, Linux: another account signed in on the same computer can't use your FlingPort, and silent connections no longer keep the browser extension out.
-- Windows, Linux: a page on the internet can't send the TV to an address in your home network by naming it as its video.
 - The browser extension sends no cookies to FlingPort, and no name or password from a page's address unless you cast that page.
 - Windows, Linux, macOS: a file cast from the computer is served only through a random link given to the TV, no longer to any device that asks for it.
 - Windows, Linux: another browser extension could make FlingPort send a file of this computer to the TV. Titles and TV names could make it open a file or a network share, and a TV's answer could send it to another address. All fixed.

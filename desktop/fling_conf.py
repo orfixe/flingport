@@ -36,7 +36,8 @@ KINDS = {
     **dict.fromkeys(("accent", "cast_hotkey", "kb_mode", "kb_was", "lang", "live_mouse", "live_quality", "live_size",
                      "media_dir", "remote_mode", "remote_pad", "repeat", "theme", "theme_dark", "theme_light",
                      "upd_failed", "upd_installing", "upd_skip"), _STR),
-    **dict.fromkeys(("adb_port", "bridge_port", "pc_mouse_speed", "slideshow_sec", "upd_checked"), _NUM),
+    **dict.fromkeys(("adb_port", "bridge_port", "pc_mouse_speed", "slideshow_sec", "upd_checked", "upd_gone",
+                     "ytdlp_checked"), _NUM),
 }
 
 note: str | None = None          # RESTORED, until the person was told

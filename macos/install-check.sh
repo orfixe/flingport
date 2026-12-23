@@ -82,3 +82,33 @@ if $real; then
   ok "the app itself isn't" '! codesign -d --entitlements - "$APP" 2>&1 | grep -q app-sandbox && codesign --verify --deep --strict "$APP"'
 fi
 echo "install.sh: $n checks"
+
+# release-code.sh gives no code for files with a home folder's name in them, however deep
+if $real; then
+  n=0; R="$T/repo"; D="$R/macos/dist"; mkdir -p "$D" "$T/p/A.app"
+  printf 'macos/dist/\n' > "$R/.gitignore"
+  printf ' <key>CFBundleShortVersionString</key><string>9.8.7</string>\n' > "$R/macos/Info.plist"
+  g() { git -C "$R" -c user.name=t -c user.email=t@example.invalid -c commit.gpgsign=false "$@"; }
+  g init -q; g add -A; g commit -q -m one; g rev-parse HEAD > "$D/commit.txt"
+  code() { FLING_ROOT="$R" bash "$HERE/tools/release-code.sh" > "$T/out.txt" 2>&1; }
+  pack() {      # $1: what the widget inside the app inside the installer holds
+    rm -rf "$T/p"/*; mkdir -p "$T/p/w" "$T/p/A.app" "$T/p/I.app"
+    printf "$1" > "$T/p/w/bin"; [ -z "${2:-}" ] || ln -s "$2" "$T/p/w/link"
+    ditto -c -k "$T/p/w" "$T/p/A.app/widget.zip"; ditto -c -k --keepParent "$T/p/A.app" "$D/Fling.app.zip"
+    cp "$D/Fling.app.zip" "$T/p/I.app/Flingport.app.zip"; ditto -c -k --keepParent "$T/p/I.app" "$D/Flingport-9.8.7-mac.zip"
+  }
+  no() { ! code && grep -q "home folder" "$T/out.txt" && ! grep -q MacCode "$T/out.txt"; }
+  pack 'x\0/Users/Shared/b/a.swift\0/Users/runner/work\0/Users/\0y'
+  ok "the shared folder and GitHub's are fine" 'code && grep -q -- "-MacCode ....-....-....-....-....-....$" "$T/out.txt"'
+  pack 'x\0/Users/demo/a.swift\0'
+  ok "a home folder's name is not" no
+  pack '/\0U\0s\0e\0r\0s\0/\0d\0e\0m\0o\0/\0'
+  ok "nor in UTF-16" no
+  pack '/Users/Shared2/a'
+  ok "nor one that only begins like the shared one" no
+  pack x /Users/demo/a
+  ok "nor where a link leads" no
+  pack x; printf 'PK\003\004junk' > "$D/Fling.app.zip"
+  ok "an archive that can't be opened gets no code" '! code && grep -q "look into" "$T/out.txt"'
+  echo "release-code.sh: $n checks"
+fi

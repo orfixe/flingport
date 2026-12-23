@@ -11,9 +11,41 @@ import unittest
 DESKTOP = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 
 
-def child(lang: str, home: str, shots: str) -> None:
+def low(F, app) -> list:
+    """What is wrong with LIVE on this small screen."""
+    from PyQt6.QtCore import QPoint, QRect
+    bad = []
+    st = F.State()
+    st.tv_volume = {"level": 20, "max": 100, "muted": False}
+    F.open_live(st)
+    w = st._live
+    av = w.screen().availableGeometry()
+    for page in (0, 1):
+        w.show_page(page)
+        app.processEvents(); app.processEvents()
+        if not av.contains(w.frameGeometry()):
+            bad.append(f"page {page}: {w.frameGeometry().getRect()} on a screen of {av.getRect()}")
+        area = w.side.currentWidget()
+        for b in area.findChildren(F.QAbstractButton):
+            if b.isVisible() and b.text():
+                room = area
+                if isinstance(area, F.QScrollArea):
+                    room = area.viewport()
+                    area.ensureWidgetVisible(b)
+                    app.processEvents()
+                if not room.rect().contains(QRect(b.mapTo(room, QPoint(0, 0)), b.size())):
+                    bad.append(f"page {page}: {b.text()!r} can't be reached")
+        bad += [f"cut: {x.text()}" for x in area.findChildren(F.OneLine) if x.isVisible() and x.shown() not in (x.text(), *x._short)]
+    return bad
+
+
+def child(lang: str, home: str, shots: str, small=False) -> None:
     for k in ("APPDATA", "LOCALAPPDATA", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_CACHE_HOME"):
         os.environ[k] = home                         # never the user's fling.json
+    if small:                                        # known from the start: with the language's pack
+        os.makedirs(os.path.join(home, "Fling"), exist_ok=True)
+        with open(os.path.join(home, "Fling", "fling.json"), "w", encoding="utf-8") as f:
+            json.dump({"lang": lang}, f)
     sys.path.insert(0, DESKTOP)
     from PyQt6.QtGui import QFont
     from PyQt6.QtWidgets import QApplication
@@ -35,6 +67,10 @@ def child(lang: str, home: str, shots: str) -> None:
     F.LiveWindow.start = lambda self: None           # no scrcpy, no TV
     F.P.RemoteKeyHook.start = lambda self: None      # the real keyboard stays alone
     bad, seen = [], []
+    if small:
+        print("RESULT " + json.dumps({"bad": low(F, app), "seen": []}))
+        sys.stdout.flush()
+        os._exit(0)
     for size in ("S", "M", "L"):
         st = F.State()
         st.conf["live_size"] = size
@@ -104,15 +140,22 @@ def child(lang: str, home: str, shots: str) -> None:
 
 @unittest.skipUnless(sys.platform == "win32", "FlingPort's own LIVE window is on Windows: Linux opens scrcpy's")
 class LiveOwnWindow(unittest.TestCase):
-    def run_in(self, lang):
+    def test_low_screen(self):
+        """1366×768 at 200 % leaves 683×336 points: the foot was off the screen. The column scrolls there,
+        every key can be reached, and the line under "Keyboard" is whole in the longest languages."""
+        for lang in ("de", "ar", "el", "en"):
+            with self.subTest(lang=lang):
+                self.assertEqual(self.run_in(lang, "low", (683, 336)), [])
+
+    def run_in(self, lang, mode="child", screen=(1920, 1080)):
         with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home:
             with open(os.path.join(home, "screen.json"), "w", encoding="utf-8") as f:   # room for "Large"
-                json.dump({"screens": [{"name": "test", "x": 0, "y": 0, "width": 1920, "height": 1080,
+                json.dump({"screens": [{"name": "test", "x": 0, "y": 0, "width": screen[0], "height": screen[1],
                                         "logicalDpi": 96, "dpr": 1}]}, f)
             env = dict(os.environ, QT_QPA_PLATFORM="offscreen:configfile=screen.json", PYTHONIOENCODING="utf-8")
             if sys.platform == "win32":
                 env.setdefault("QT_QPA_FONTDIR", os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts"))
-            r = subprocess.run([sys.executable, os.path.abspath(__file__), "child", lang, home],
+            r = subprocess.run([sys.executable, os.path.abspath(__file__), mode, lang, home],
                                capture_output=True, text=True, encoding="utf-8", env=env, cwd=home, timeout=120)
         line = next((x for x in (r.stdout or "").splitlines() if x.startswith("RESULT ")), None)
         self.assertIsNotNone(line, r.stderr[-2000:])
@@ -129,6 +172,6 @@ class LiveOwnWindow(unittest.TestCase):
 
 
 if __name__ == "__main__":
-    if len(sys.argv) > 3 and sys.argv[1] == "child":
-        child(sys.argv[2], sys.argv[3], os.environ.get("LIVE_SHOTS", ""))
+    if len(sys.argv) > 3 and sys.argv[1] in ("child", "low"):
+        child(sys.argv[2], sys.argv[3], os.environ.get("LIVE_SHOTS", ""), sys.argv[1] == "low")
     unittest.main()

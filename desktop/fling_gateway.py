@@ -1082,8 +1082,6 @@ def mode_section(win, v):
     import fling_settings as S
     import fling_tailscale as TS
     state = win.state
-    T = F.T
-    css = F.Theme.css
 
     v.addWidget(S.section("Режим удалённого доступа"))
     box, lay = S.card()

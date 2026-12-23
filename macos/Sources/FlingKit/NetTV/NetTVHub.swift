@@ -286,10 +286,10 @@ public final class NetTVHub {
 
     /// Is one of these TVs answering there? Nothing is kept yet (`remember`).
     func look(at ip: String) async -> NetTV? {
-        let texts = await Task.detached {
+        let texts = await offPool {
             NetTVNet.ssdp(targets: [NetTVProto.webosST, NetTVProto.rendererST, NetTVProto.braviaIRCCST,
                                     FireTVProto.dialST], timeout: 1.2, only: ip)
-        }.value.map(\.text)
+        }.map(\.text)
         return await Self.identify(ip: ip, ssdp: texts, auth: media.kodiAuth(ip), adb: media.adb(), byIP: true)
     }
 

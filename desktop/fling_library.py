@@ -1440,11 +1440,12 @@ class LibraryWindow(QWidget):
         self.list = Shelf(self, False, name="Медиатека")
         self.empty = QWidget()
         e = QVBoxLayout(self.empty)
+        e.setContentsMargins(0, 0, 0, 0)
         e.setSpacing(14)
         e.addStretch(1)
         self.empty_text = F.label("", 12.5, T.fg_a(0.7), wrap=True)
         self.empty_text.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.empty_text.setFixedWidth(420)
+        self.empty_text.setFixedWidth(min(420, self.width() - F.PAGE_MARGINS[0] - F.PAGE_MARGINS[2]))
         e.addWidget(self.empty_text, 0, Qt.AlignmentFlag.AlignHCenter)
         self.empty_add = self._button("Добавить папку…", self.add_folder, True)
         e.addWidget(self.empty_add, 0, Qt.AlignmentFlag.AlignHCenter)
@@ -1525,9 +1526,8 @@ class LibraryWindow(QWidget):
         self.show_open = None
         self.tab = tab
         if self.find.text():
-            self.find.blockSignals(True)
-            self.find.clear()
-            self.find.blockSignals(False)
+            self.find.clear()                            # with its signals: the field hides its "×" by them
+            self._later.stop()
         self.fill(top=True)
 
     def open_show(self, show: Show | None):
@@ -1782,9 +1782,8 @@ class LibraryWindow(QWidget):
         """A series, also from the search results."""
         self.tab = SERIES
         self.tabs.select(SERIES)
-        self.find.blockSignals(True)
-        self.find.clear()
-        self.find.blockSignals(False)
+        self.find.clear()                            # with its signals: the field hides its "×" by them
+        self._later.stop()
         self.open_show(show)
 
     @staticmethod

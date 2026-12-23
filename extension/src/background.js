@@ -49,7 +49,7 @@ const PORT_RANGE = 10;
 // Reading goes with POST: the browser puts this extension's name on a POST only, and FlingPort answers
 // nobody it doesn't know. A FlingPort before 1.0 knows these paths with GET alone (404).
 const READS = ["/v1/status", "/v1/recent"];
-let readsWithGet = false;
+const readsWithGet = new Set();          // the paths that answered so
 let bridge = null;                       // { port, at } of the FlingPort found last
 
 // Only this computer, only a port in range: the address is never taken from a page or a message.
@@ -102,13 +102,14 @@ async function flingPort() {
   return port;
 }
 
-async function fling(path, body, timeoutMs = 3000) {
+async function fling(path, body, timeoutMs = 3000, again = false) {
   const port = await flingPort();
   if (!port) return { ok: false, offline: true, error: "offline" };
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   try {
-    const reads = body === undefined && READS.includes(path) && !readsWithGet;
+    const read = body === undefined && READS.includes(path);
+    const reads = read && !readsWithGet.has(path);
     const init = reads
       ? { ...ASK, method: "POST", signal: ctl.signal, headers: { "X-Fling": "1" } }
       : body === undefined
@@ -121,8 +122,12 @@ async function fling(path, body, timeoutMs = 3000) {
     const href = bridgeUrl(port, path);
     if (!href.startsWith("http://127.0.0.1:")) return { ok: false, offline: true, error: "offline" };
     const r = await fetch(href, init);
-    if (reads && r.status === 404) { readsWithGet = true; return fling(path, undefined, timeoutMs); }
+    if (reads && r.status === 404 && !again) { readsWithGet.add(path); return fling(path, undefined, timeoutMs, true); }
     const data = await r.json().catch(() => ({}));
+    if (read && !reads && data.code === "not_allowed") {     // updated meanwhile: it wants the name now
+      readsWithGet.delete(path);
+      if (!again) return fling(path, undefined, timeoutMs, true);
+    }
     if (r.status === 503) return { ok: false, busy: true, error: "busy" };
     if (!r.ok) return { ok: false, code: data.code || "", error: reason(data) || `HTTP ${r.status}` };
     return data;
@@ -130,7 +135,7 @@ async function fling(path, body, timeoutMs = 3000) {
     // connected and silent: FlingPort is there but hangs. "Not running" would send people looking for it
     if (e && e.name === "AbortError") return { ok: false, busy: true, error: "busy" };
     bridge = null;                       // gone or moved: look again next time
-    readsWithGet = false;                // and it may come back newer
+    readsWithGet.clear();                // and it may come back newer
     return { ok: false, offline: true, error: "offline" };
   } finally {
     clearTimeout(timer);
@@ -772,9 +777,10 @@ const failBadge = (r) => flash("!", "#ff453a",
 
 // ------------------------------------------------------------ recent casts
 // FlingPort keeps the list (it has the casts of every browser and its own). This one is for a FlingPort
-// that can't show it yet.
+// that can't show it yet (`st`: its answer to the cast).
 
-async function remember(url, title, incognito) {
+async function remember(url, title, incognito, st) {
+  if (can(st, "recent")) return;
   const s = await settings();
   if (!s.keepRecent || incognito) return;
   const list = (Array.isArray(s.recent) ? s.recent : []).filter((x) => x && x.url !== url);
@@ -848,7 +854,7 @@ async function castTab(tab, mode = "auto", clicked = null, queue = false) {
     private: await leaveNoTrace(tab.incognito),
   }, queue ? "queue_add" : "cast");
   if (r && r.ok && !r.error && !(queue && r.started === false)) {
-    remember(target.url, target.embedded ? "" : tab.title, tab.incognito);
+    remember(target.url, target.embedded ? "" : tab.title, tab.incognito, r);
     const { pauseAfterCast } = await settings();
     if (pauseAfterCast && media && !media.paused) inject(tab.id, pauseMedia);
   }
@@ -880,7 +886,7 @@ async function castUrl(url, title, incognito, { queue = false, start = null } = 
   url = cleanUrl(url);
   const r = await sendCast({ url, title: String(title || ""), start: Number.isFinite(start) ? start : urlStart(url),
                              private: await leaveNoTrace(incognito) }, queue ? "queue_add" : "cast");
-  if (r && r.ok && !r.error && !(queue && r.started === false)) remember(url, title, incognito);
+  if (r && r.ok && !r.error && !(queue && r.started === false)) remember(url, title, incognito, r);
   return r;
 }
 

@@ -84,6 +84,64 @@ private let other = "chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba"
         }
     }
 
+    /// The extension of 0.13.6 reads with GET, today's with POST: once that one has been here, a GET isn't ours.
+    @Test func readsWithoutANameEndWhenTheNewerExtensionComes() throws {
+        for (path, says) in [("/v1/status", false), ("/v1/recent", false), ("/v1/tab", true)] {
+            var g = Gate(.init(allowed: [ours], named: true))
+            for p in ["/v1/tab", "/v1/action"] { #expect(ask(&g, "POST", p, ours) == .pass) }        // the older one does these
+            _ = ask(&g, "GET", "/v1/status", ours)
+            _ = ask(&g, "OPTIONS", path, ours)
+            _ = g.decide(method: "POST", path: path, headers: ["origin": other], saysPost: says)      // not let in: it closes nothing for good
+            _ = g.decide(method: "POST", path: path, headers: [:], saysPost: says)                    // a program of this Mac
+            _ = g.decide(method: "POST", path: path, headers: ["origin": "https://evil.example"], saysPost: says)
+            #expect(!g.kept.posts)
+            g = Gate(.init(allowed: [ours], named: true))
+            #expect(ask(&g, "GET", "/v1/status", nil, nameless) == .pass)
+            #expect(g.decide(method: "POST", path: path, headers: ["origin": ours], saysPost: says) == .pass)
+            var later = Gate(g.kept)
+            for p in ["/v1/status", "/v1/recent", "/v1/actions"] {
+                #expect(ask(&g, "GET", p, nil, nameless) == .refused(origin: nil))
+                #expect(ask(&later, "GET", p, nil, nameless) == .refused(origin: nil), "after a restart too")
+                #expect(ask(&later, "GET", p, nil, nameless, listed: ["abcdefghijklmnopabcdefghijklmnop"]) == .refused(origin: nil))
+                #expect(ask(&later, "GET", p, nil) == .pass, "a program of this Mac")
+            }
+            #expect(ask(&later, "GET", "/v1/ping", nil, nameless) == .hello)
+            #expect(ask(&later, "GET", "/v1/status", ours) == .pass)
+            later.forget()
+            #expect(!later.kept.posts)
+        }
+    }
+
+    @Test func madeUpNamesBringAFewQuestionsOnly() throws {
+        var g = Gate(.init(allowed: [ours], named: true))
+        var asked = 0
+        for i in 0..<50 {
+            let o = "chrome-extension://madeup\(i)", c = try caller(o)
+            #expect(g.isOver(c) == (i >= Gate.asks))
+            if ask(&g, o) == .ask(c, origin: o) {
+                asked += 1
+                #expect(!g.isOver(c), "the question is on the screen")
+                g.answer(c, allow: false)
+                #expect(g.isOver(c))
+            }
+        }
+        #expect(asked == Gate.asks && g.asking == nil)
+        #expect(ask(&g, ours) == .pass)
+        #expect(ask(&g, other, own: "ponmlkjihgfedcbaponmlkjihgfedcba") == .pass, "the one FlingPort put here itself")
+        var later = Gate(g.kept)
+        let new = "chrome-extension://new"
+        #expect(ask(&g, new) == .refused(origin: new))
+        #expect(ask(&later, new) == .ask(try caller(new), origin: new))
+        g.forget()
+        #expect(ask(&g, new) == .ask(try caller(new), origin: new))
+        g.answer(try caller(new), allow: true)
+        for i in 0..<5 {                                      // a yes is no reason to stop asking
+            let o = "moz-extension://yes\(i)"
+            #expect(ask(&g, o) == .ask(try caller(o), origin: o))
+            g.answer(try caller(o), allow: true)
+        }
+    }
+
     @Test func aRefusedOneComingBackClosesTheNamelessReads() throws {
         var g = Gate(.init(allowed: [ours], denied: [other], named: true))
         #expect(ask(&g, "GET", "/v1/status", nil, nameless) == .pass)
@@ -99,6 +157,21 @@ private let other = "chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba"
         }
         #expect(g.asking == nil)
         #expect(g.kept.named)
+    }
+
+    @Test func safarisExtensionIsNotTakenForAPicture() throws {
+        let safari = ["sec-fetch-site": "cross-site", "sec-fetch-mode": "no-cors", "sec-fetch-dest": "empty"]
+        let name = "safari-web-extension://0a1b2c3d-1111-2222-3333-444455556666"
+        var g = Gate()
+        #expect(ask(&g, "GET", "/v1/ping", nil, safari) == .hello)
+        #expect(ask(&g, "GET", "/v1/status", nil, safari) == .refused(origin: nil))
+        #expect(ask(&g, "POST", "/v1/status", nil, safari) == .refused(origin: nil))
+        #expect(ask(&g, "POST", "/v1/status", name, safari) == .ask(try caller(name), origin: name))
+        for (mode, dest) in [("no-cors", "image"), ("no-cors", "script"), ("navigate", "document"), ("navigate", "iframe"), ("navigate", "empty")] {
+            for p in ["/v1/ping", "/v1/status"] {
+                #expect(ask(&g, "GET", p, nil, ["sec-fetch-site": "cross-site", "sec-fetch-mode": mode, "sec-fetch-dest": dest]) == .page)
+            }
+        }
     }
 
     @Test func aPreflightChangesNothing() {
@@ -155,6 +228,7 @@ private let other = "chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba"
     @Test func theListsStayShortAndClean() throws {
         var g = Gate()
         for i in 0..<100 {
+            g = Gate(g.kept)                                  // another start: only a few questions in one
             let o = "moz-extension://id\(i)"
             _ = ask(&g, o)
             g.answer(try caller(o), allow: i % 2 == 0)
@@ -183,6 +257,7 @@ private let other = "chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba"
              isBrowser: @escaping @Sendable (UInt16, UInt16) -> Bool = { BrowserCaller.isBrowser(port: $0, mine: $1) }) async throws {
             let (calls, asked, saved) = (calls, asked, saved)
             door = ExtensionDoor(kept: kept, save: { saved.add($0) }, ask: { asked.add($0) }, whereToChange: { "Settings → Ask" },
+                                 question: { "Let it in?" },
                                  isBrowser: isBrowser)
             bridge = BrowserBridge(port: 47_720, door: door) { path, _ in calls.add(path); return ["ok": true, "secret": "film"] }
             let why = await bridge.start()
@@ -190,10 +265,10 @@ private let other = "chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba"
         }
 
         /// The bytes as a browser would send them: URLSession has its own mind about some headers.
-        func send(_ method: String, _ path: String, _ headers: [String: String] = [:]) async throws -> String {
+        func send(_ method: String, _ path: String, _ headers: [String: String] = [:], body json: String = "{}") async throws -> String {
             var h = headers
             var body = ""
-            if method == "POST" { body = "{}"; h["X-Fling"] = "1"; h["Content-Length"] = "2" }
+            if method == "POST" { body = json; h["X-Fling"] = "1"; h["Content-Length"] = "\(json.utf8.count)" }
             let raw = "\(method) \(path) HTTP/1.1\r\nHost: 127.0.0.1:\(bridge.port)\r\n"
                 + h.map { "\($0): \($1)\r\n" }.joined() + "\r\n" + body
             let c = NWConnection(host: "127.0.0.1", port: NWEndpoint.Port(rawValue: bridge.port)!, using: .tcp)
@@ -215,6 +290,15 @@ private let other = "chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba"
     private func refused(_ r: String, _ origin: String?) -> Bool {
         r.hasPrefix("HTTP/1.1 403 ") && r.contains("\"code\":\"not_allowed\"") && r.contains("\"ok\":false") && !r.contains("film")
             && (origin.map { r.contains("Access-Control-Allow-Origin: \($0)\r\n") } ?? !r.contains("Access-Control"))
+    }
+
+    /// /v1/status without a name: 200 for the older extension's sake, and nothing in it but how to be let in.
+    private func stranger(_ r: String, _ why: String) throws -> Bool {
+        let body = try #require(r.range(of: "\r\n\r\n")).upperBound
+        let o = try #require(try JSONSerialization.jsonObject(with: Data(r[body...].utf8)) as? [String: Any])
+        return r.hasPrefix("HTTP/1.1 200 ") && !r.contains("Access-Control") && o["code"] as? String == "not_allowed" && o["error"] as? String == why
+            && o["device"] is NSNull && (o["devices"] as? [Any])?.isEmpty == true
+            && Set(o.keys) == ["ok", "app", "os", "version", "code", "error", "device", "devices", "scanning"]
     }
 
     @Test func anUnknownExtensionReachesNothingAndIsAskedAboutOnce() async throws {
@@ -279,20 +363,61 @@ private let other = "chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba"
         #expect(!(try await s.send("POST", "/v1/status", ["Origin": ours])).contains("answered"))
     }
 
+    @Test func whenNobodyAsksAnyMoreTheExtensionIsToldSo() async throws {
+        let s = try await Setup()
+        defer { s.bridge.stop() }
+        for i in 0..<ExtensionGate.asks {
+            #expect(!(try await s.send("POST", "/v1/status", ["Origin": "chrome-extension://x\(i)"])).contains("answered"))
+            s.door.answer(try #require(s.asked.all.last), allow: false)
+        }
+        let r = try await s.send("POST", "/v1/status", ["Origin": ours])
+        #expect(refused(r, ours) && r.contains("\"answered\":true") && r.contains("Settings → Ask"), "\(r)")
+        #expect(s.asked.all.count == ExtensionGate.asks && s.calls.all.isEmpty)
+        s.door.forget()
+        #expect(!(try await s.send("POST", "/v1/status", ["Origin": ours])).contains("answered"))
+        #expect(s.asked.all.count == ExtensionGate.asks + 1)
+    }
+
+    /// Extension 1.0 as it is: its first tab says how it reads; the older one's doesn't.
+    @Test func theNewerExtensionEndsReadsWithoutAName() async throws {
+        let web = ["Sec-Fetch-Site": "none", "Sec-Fetch-Mode": "cors"], name = ["Origin": ours]
+        let s = try await Setup(.init(allowed: [ours], named: true))
+        defer { s.bridge.stop() }
+        for body in ["{}", #"{"reads":"get"}"#, #"{"reads":["post"]}"#, "[1]", "junk"] {
+            _ = try await s.send("POST", "/v1/tab", name, body: body)
+        }
+        _ = try await s.send("POST", "/v1/tab", ["Origin": other], body: #"{"reads":"post"}"#)
+        #expect(!s.door.kept.posts)
+        let t = try await Setup(.init(allowed: [ours], named: true))
+        defer { t.bridge.stop() }
+        #expect(try await t.send("GET", "/v1/status", web).contains("film"))
+        #expect(try await t.send("POST", "/v1/tab", name, body: #"{"url":"https://a.example","reads":"post"}"#).contains("film"))
+        #expect(try stranger(try await t.send("GET", "/v1/status", web), "Settings → Ask"))
+        #expect(refused(try await t.send("GET", "/v1/actions", web), nil))
+        #expect(try await t.send("POST", "/v1/status", name).contains("film"))
+        #expect(try await t.send("GET", "/v1/status").contains("film"), "a program of this Mac")
+        #expect(try #require(t.saved.all.last).posts, "kept for the next start")
+    }
+
     @Test func aBrowserWithoutANameLearnsOnlyThatFlingPortIsHere() async throws {
         let s = try await Setup()
         defer { s.bridge.stop() }
         let web = ["Sec-Fetch-Site": "none", "Sec-Fetch-Mode": "cors"]
         let ping = try await s.send("GET", "/v1/ping", web)
         #expect(ping.hasPrefix("HTTP/1.1 200 ") && ping.hasSuffix("\r\n\r\n{\"app\":\"fling\",\"ok\":true}"))
-        #expect(refused(try await s.send("GET", "/v1/status", web), nil))
-        #expect(refused(try await s.send("POST", "/v1/action", web), nil))
+        #expect(try stranger(try await s.send("GET", "/v1/status", web), "Let it in?"))
+        for (m, p) in [("GET", "/v1/actions"), ("GET", "/v1/recent"), ("POST", "/v1/status"), ("POST", "/v1/action")] {
+            #expect(refused(try await s.send(m, p, web), nil))
+        }
+        #expect(refused(try await s.send("GET", "/v1/status", web.merging(["Origin": "null"]) { a, _ in a }), nil))
         #expect(s.calls.all.isEmpty && s.asked.all.isEmpty)
         _ = try await s.send("POST", "/v1/tab", ["Origin": ours])
         s.door.answer(try #require(s.asked.all.first), allow: true)
         #expect(try await s.send("GET", "/v1/status", web).contains("film"))
         _ = try await s.send("POST", "/v1/tab", ["Origin": other])
-        #expect(refused(try await s.send("GET", "/v1/status", web), nil))
+        #expect(try stranger(try await s.send("GET", "/v1/status", web), "Let it in?"), "the question about the other one")
+        s.door.answer(try #require(s.asked.all.last), allow: false)
+        #expect(try stranger(try await s.send("GET", "/v1/status", web), "Settings → Ask"))
     }
 
     @Test func programsOfThisMacWorkAndWebPagesDoNot() async throws {
@@ -396,7 +521,8 @@ private let other = "chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba"
         for h in [["sec-fetch-site": "none"], ["SEC-FETCH-DEST": "empty"], ["Sec-Fetch-Site": "same-origin", "Sec-Fetch-Mode": "cors"],
                   ["Origin": "null"], ["oRiGiN": ""]] {
             #expect(refused(try await s.send("POST", "/v1/action", h), nil))
-            #expect(refused(try await s.send("GET", "/v1/status?a=1", h), nil))
+            let r = try await s.send("GET", "/v1/status?a=1", h)
+            if h.keys.contains(where: { $0.lowercased() == "origin" }) { #expect(refused(r, nil)) } else { #expect(try stranger(r, "Settings → Ask")) }
         }
         _ = try await s.send("POST", "/v1/action", ["Origin": ours])
         #expect(looked.all.count == 14, "a request that names itself isn't looked up")
@@ -461,6 +587,7 @@ private let other = "chrome-extension://ponmlkjihgfedcbaponmlkjihgfedcba"
             case .reply(let code, let json, _): what = "\(code) \(json?["code"] ?? json?["error"] ?? "")"
             case .preflight: what = "204 preflight"
             case .hello: what = "200 only ok/app"
+            case .stranger: what = "200 not_allowed"
             case .dispatch: what = "LET IN"
             }
             say("\(r.method) \(r.path) \(h.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }) -> \(what)")

@@ -58,6 +58,19 @@ try {
   Check "a file in use (code $code): nothing changed" ($code -ne 0 -and (Is '1.0.0'))
   Check 'the log says which' ([bool](Select-String -Path "$T\log.txt" -Pattern '_internal' -Quiet))
 
+  # what the update before could not delete is still held: the installed version must not be touched
+  New-Item -ItemType Directory "$App.previous" | Out-Null
+  Set-Content "$App.previous\Fling.exe" 'older'
+  $held = [IO.File]::Open("$App.previous\Fling.exe", 'Open', 'Read', 'None')
+  try { $code = Run '1.1.0' } finally { $held.Close() }
+  Remove-Item "$App.previous" -Recurse -Force
+  Check "the version before still in use (code $code): nothing changed" ($code -ne 0 -and (Is '1.0.0'))
+
+  # another setup is at work (a double click on "Install now" in 0.13.6): this one leaves
+  $first = [Threading.Mutex]::new($true, 'FlingPortSetup')
+  try { $code = Run '1.1.0' } finally { $first.ReleaseMutex(); $first.Dispose() }
+  Check "a second setup beside the first (code $code): nothing changed" ($code -ne 0 -and (Is '1.0.0'))
+
   # switched off in the middle: the old version is still beside the folder
   New-Item -ItemType Directory "$App.previous" | Out-Null
   foreach ($f in '_internal', 'Fling.exe', 'fling.manifest', 'LICENSE', 'extension') { Move-Item "$App\$f" "$App.previous\$f" }

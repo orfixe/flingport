@@ -32,7 +32,6 @@ def loads(text):
 # ---------------------------------------------------------------- Vizio (SmartCast HTTPS)
 
 VIZIO_PORTS = (7345, 9000)
-VIZIO_MDNS = "_viziocast._tcp"
 VIZIO_DEVICE = "flingport"
 VIZIO_NAME = "FlingPort"
 # Android keycode → (CODESET, CODE) for a TV class device (pyvizio DEVICE_CLASS_TV)
@@ -145,21 +144,6 @@ def vizio_pair_token(text: str) -> str | None:
         return None
     tok = vizio_item(m, "auth_token", "AUTH_TOKEN") if "ITEMS" in m else (m.get("AUTH_TOKEN") or m.get("auth_token"))
     return str(tok).strip() if tok else None
-
-
-def vizio_power_on(text: str) -> bool | None:
-    """True when the set reports power on from /state/device/power_mode."""
-    try:
-        m = loads(text)
-    except (TypeError, ValueError):
-        return None
-    v = vizio_item(m, "power_mode", "PowerMode") if isinstance(m, dict) else None
-    if v is None and isinstance(m, dict):
-        v = m.get("VALUE") or m.get("value")
-    try:
-        return int(v) == 1
-    except (TypeError, ValueError):
-        return None
 
 
 # ---------------------------------------------------------------- Sony Bravia (JSON-RPC + IRCC)
@@ -277,22 +261,6 @@ def bravia_power_status(text: str) -> bool | None:
     return True if st == "active" else False if st == "standby" else None
 
 
-def bravia_remote_map(text: str) -> dict[str, str]:
-    """name → IRCC code from getRemoteControllerInfo."""
-    try:
-        m = loads(text)
-    except (TypeError, ValueError):
-        return {}
-    res = m.get("result") if isinstance(m, dict) else None
-    rows = res[1] if isinstance(res, list) and len(res) > 1 and isinstance(res[1], list) else (
-        res[0] if isinstance(res, list) and res and isinstance(res[0], list) else [])
-    out = {}
-    for row in rows if isinstance(rows, list) else []:
-        if isinstance(row, dict) and row.get("name") and row.get("value"):
-            out[str(row["name"])] = str(row["value"])
-    return out
-
-
 def bravia_psk_of(conf: dict, ip: str) -> str | None:
     """Pre-shared key from conf (samsung section or top-level)."""
     for c in (conf, conf.get("samsung") if isinstance(conf.get("samsung"), dict) else None):
@@ -344,10 +312,6 @@ def vidaa_auth_body(pin: str) -> str:
 
 def vidaa_key_body(key: str) -> str:
     return json.dumps({"keyCode": key})
-
-
-def vidaa_volume_body(level: int) -> str:
-    return json.dumps({"volume_value": max(0, min(100, int(level)))})
 
 
 def vidaa_certs_of(conf: dict) -> tuple[str | None, str | None]:
@@ -505,17 +469,6 @@ class MqttClient:
                 continue
             return typ, data
 
-    def wait_publish(self, timeout: float = 8.0) -> tuple[str, bytes] | None:
-        """Next PUBLISH (topic, payload) or None on timeout."""
-        try:
-            typ, data = self._read(time.monotonic() + timeout)
-        except (socket.timeout, TimeoutError, OSError):
-            return None
-        if typ != 3 or len(data) < 2:
-            return None
-        n = struct.unpack("!H", data[:2])[0]
-        topic = data[2:2 + n].decode("utf-8", "replace")
-        return topic, data[2 + n:]
 
 # ---------------------------------------------------------------- discovery (mDNS + ARP brand ports)
 

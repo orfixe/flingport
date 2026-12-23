@@ -22,7 +22,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 from PyQt6.QtCore import QObject, Qt, pyqtSignal  # noqa: E402
 from PyQt6.QtGui import QColor, QImage  # noqa: E402
 from PyQt6.QtTest import QTest  # noqa: E402
-from PyQt6.QtWidgets import QApplication  # noqa: E402
+from PyQt6.QtWidgets import QApplication, QToolButton  # noqa: E402
 
 import fling_app as F  # noqa: E402
 import fling_library as L  # noqa: E402
@@ -617,6 +617,21 @@ class WindowTest(Base):
         w.find.setText("no such thing")
         w.fill()
         self.assertEqual(w.empty_text.text(), "Ничего не нашлось.")
+
+    def test_search_cross_goes_with_the_words(self):
+        """Another tab, or a series opened from the results, empties the field: its "×" stayed."""
+        w = self.window(self.state(self.lib))
+        cross = w.find.findChild(QToolButton)
+        shown = lambda: cross.isVisible() and cross.property("opacity") != 0  # noqa: E731
+        for leave in (lambda: w.go(L.MUSIC), lambda: w._open_found(next(iter(w.cat.shows.values())))):
+            w.find.setText("show")
+            QTest.qWait(400)
+            self.assertTrue(shown())
+            leave()
+            QTest.qWait(400)                              # it fades out
+            self.assertFalse(shown())
+            self.assertFalse(w._later.isActive())
+            w.go(L.VIDEOS)
 
     def test_casting(self):
         st = self.state(self.lib)
