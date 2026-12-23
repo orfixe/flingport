@@ -179,6 +179,8 @@ public enum TVTweaks {
         public var fireOS = false
         public var installed = Set<String>()
         public var disabled = Set<String>()
+        /// The TV did give the list of what is off: an empty one after a cut connection says nothing.
+        public var saidDisabled = false
         public var protected = Set<String>()
         public var offers: [Offer] = []
         public var anim: [String: String] = [:]
@@ -225,7 +227,9 @@ public enum TVTweaks {
             return d
         }
         d.installed = parsePackages(list.stdout)
-        d.disabled = parsePackages(run(["shell", "pm", "list", "packages", "-d"], 20).stdout)
+        let off = run(["shell", "pm", "list", "packages", "-d"], 20)
+        d.disabled = parsePackages(off.stdout)
+        d.saidDisabled = off.exitCode == 0
         d.protected = parseHome(run(["shell", home], 15).stdout)
         let ime = String((kv["ime"] ?? "").split(separator: "/").first ?? "")
         if isPackage(ime) { d.protected.insert(ime) }
@@ -267,6 +271,13 @@ public enum TVTweaks {
         let text = out(r).trimmingCharacters(in: .whitespacesAndNewlines)
         let ok = r.exitCode == 0 && text.contains("disabled-user") && !text.contains("Error") && !text.contains("Exception")
         return Result(pkg: p, ok: ok, msg: lastLine(text))
+    }
+
+    /// The failed ones the TV itself says are still on: only these may leave the book of what to restore. A command
+    /// whose answer was lost may have worked.
+    public static func stayedOn(_ res: [Result], _ fresh: Detection) -> [String] {
+        guard fresh.error.isEmpty, fresh.saidDisabled else { return [] }
+        return res.filter { !$0.ok && !fresh.disabled.contains($0.pkg) }.map(\.pkg)
     }
 
     /// Turns a package FlingPort switched off back on (install-existing first if it went missing).

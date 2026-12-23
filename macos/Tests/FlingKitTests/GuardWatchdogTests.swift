@@ -71,15 +71,15 @@ extension GuardSuite {
         return p
     }
 
-    @Test func test_process_tree_sees_children_and_their_cpu() throws {
+    @Test func test_process_tree_sees_children_and_their_cpu() async throws {
         let sleeper = try spawn("/bin/sleep", ["30"])
         let busy = try spawn("/usr/bin/yes", [])
         defer { sleeper.terminate(); busy.terminate() }
-        Thread.sleep(forTimeInterval: 1.0)
+        try await Task.sleep(for: .seconds(1.0))
         // a loaded CI runner gives `yes` less than a core: wait (up to 6 s) for 0.3 s of its CPU
         let until = Date().addingTimeInterval(5)
         while (ProcessTree.cpuNanos(busy.processIdentifier) ?? 0) <= 300_000_000, Date() < until {
-            Thread.sleep(forTimeInterval: 0.2)
+            try await Task.sleep(for: .seconds(0.2))
         }
         let nodes = ProcessTree.descendants()
         #expect(nodes.contains { $0.key.pid == sleeper.processIdentifier })
@@ -116,11 +116,17 @@ extension GuardSuite {
         #expect(cs.terminationStatus == 0)
     }
 
+    /// These alone: tests running at the same time have programs of their own below this process.
+    private func only(_ p: Process...) -> () -> [ProcessTree.Node] {
+        let mine = Set(p.map(\.processIdentifier))
+        return { ProcessTree.descendants().filter { mine.contains($0.key.pid) } }
+    }
+
     private struct NoSignatures: CodeSignatureChecking {
         func trust(ofFile path: String) -> CodeTrust { .none }
     }
 
-    @Test func test_watchdog_stops_a_child_the_rules_refuse() throws {
+    @Test func test_watchdog_stops_a_child_the_rules_refuse() async throws {
         let d = try tempDir()
         defer { try? FileManager.default.removeItem(at: d) }
         let copy = try unsignedSleep(in: d)
@@ -130,12 +136,11 @@ extension GuardSuite {
         g.mode = .enforce
         var stopped: [String] = []
         g.onEvent = { if case .stopped(_, let exe, _) = $0 { stopped.append(exe) } }
-        let wd = GuardWatchdog(guard: g)
-
         let ok = try spawn("/bin/sleep", ["30"])
         let bad = try spawn(copy, ["30"])
+        let wd = GuardWatchdog(guard: g, tree: only(ok, bad))
         defer { ok.terminate(); bad.terminate() }
-        Thread.sleep(forTimeInterval: 0.3)
+        try await Task.sleep(for: .seconds(0.3))
         wd.tick()
         bad.waitUntilExit()
         #expect(bad.terminationReason == .uncaughtSignal)
@@ -144,7 +149,7 @@ extension GuardSuite {
         #expect(stopped == [copy])
     }
 
-    @Test func test_watchdog_report_only_does_not_stop() throws {
+    @Test func test_watchdog_report_only_does_not_stop() async throws {
         let d = try tempDir()
         defer { try? FileManager.default.removeItem(at: d) }
         let copy = try unsignedSleep(in: d)
@@ -154,14 +159,14 @@ extension GuardSuite {
         g.mode = .reportOnly
         let bad = try spawn(copy, ["30"])
         defer { bad.terminate() }
-        Thread.sleep(forTimeInterval: 0.3)
-        GuardWatchdog(guard: g).tick()
-        Thread.sleep(forTimeInterval: 0.3)
+        try await Task.sleep(for: .seconds(0.3))
+        GuardWatchdog(guard: g, tree: only(bad)).tick()
+        try await Task.sleep(for: .seconds(0.3))
         #expect(bad.isRunning)
         #expect(try String(contentsOf: g.log.file, encoding: .utf8).contains("would stop"))
     }
 
-    @Test func test_watchdog_stops_a_cpu_hog() throws {
+    @Test func test_watchdog_stops_a_cpu_hog() async throws {
         let d = try tempDir()
         defer { try? FileManager.default.removeItem(at: d) }
         let g = ProcessGuard(policy: ExecutablePolicy(trust: ToolTrust(file: d.appendingPathComponent("t.json"))),
@@ -170,14 +175,14 @@ extension GuardSuite {
         var reasons: [GuardEvent.StopReason] = []
         g.onEvent = { if case .stopped(_, _, let r) = $0 { reasons.append(r) } }
         // tiny limits instead of 30 % / 90 s
-        let wd = GuardWatchdog(guard: g, threshold: 0.001, window: 0.5)
         let hog = try spawn("/usr/bin/yes", [])
+        let wd = GuardWatchdog(guard: g, threshold: 0.001, window: 0.5, tree: only(hog))
         defer { hog.terminate() }
-        Thread.sleep(forTimeInterval: 0.2)
+        try await Task.sleep(for: .seconds(0.2))
         wd.tick()
-        Thread.sleep(forTimeInterval: 0.4)
+        try await Task.sleep(for: .seconds(0.4))
         wd.tick()
-        Thread.sleep(forTimeInterval: 0.4)
+        try await Task.sleep(for: .seconds(0.4))
         wd.tick()
         hog.waitUntilExit()
         #expect(reasons == [.cpu])

@@ -115,6 +115,21 @@ import Testing
         #expect(!adb.busy)
     }
 
+    /// adb calls that wait, one for each thread of Swift's pool: other work goes on.
+    @Test func commandsOnTheirWayLeaveThePoolFree() async {
+        let tv = TVs()
+        var all: [ADBController] = []
+        for _ in 0..<ProcessInfo.processInfo.activeProcessorCount { all.append(await controller(tv)) }
+        tv.hold("shell input text")
+        let typing = all.map { adb in Task { await adb.typeText("a") } }
+        #expect(await until { tv.count("shell input text") == all.count })
+        let ran = Locked(false)
+        Task.detached(priority: .userInitiated) { ran.mutate { $0 = true } }
+        #expect(await until { ran.get() }, "everything async waited for adb")
+        tv.letGo("shell input text")
+        for t in typing { _ = await t.value }
+    }
+
     // MARK: Fling Agent
 
     private func with(_ tv: TVs, _ body: (TVHelper, ADBController) async throws -> Void) async throws {

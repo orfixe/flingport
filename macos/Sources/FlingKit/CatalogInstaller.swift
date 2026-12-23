@@ -34,24 +34,24 @@ public struct ProcessCatalogADB: CatalogADB {
 
     public func ready(ip: String, connect: Bool) async -> String? {
         guard let adb = ToolLocator.find("adb") else { return CatalogInstaller.adbMissing }
-        return await Task.detached {
+        return await offPool {
             let r = SystemProcessRunner()
             if connect { _ = try? r.run(adb, ["connect", Self.serial(ip)], timeout: 15) }
             let st = try? r.run(adb, ["-s", Self.serial(ip), "get-state"], timeout: 10)
             if st?.stdout.trimmingCharacters(in: .whitespacesAndNewlines) == "device" { return nil }
             if (st?.stderr ?? "").contains("unauthorized") { return CatalogInstaller.adbUnauthorized }
             return CatalogInstaller.adbNotConnected
-        }.value
+        }
     }
 
     public func run(ip: String, args: [String], timeout: TimeInterval) async -> ProcessResult {
         guard let adb = ToolLocator.find("adb") else {
             return ProcessResult(exitCode: -1, stdout: "", stderr: CatalogInstaller.adbMissing)
         }
-        return await Task.detached {
+        return await offPool {
             (try? SystemProcessRunner().run(adb, ["-s", Self.serial(ip)] + args, timeout: timeout))
                 ?? ProcessResult(exitCode: -1, stdout: "", stderr: "adb did not start")
-        }.value
+        }
     }
 }
 

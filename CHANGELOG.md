@@ -10,7 +10,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ## [Unreleased]
 
-## [1.0.0] - 2026-12-23
+## [1.0.0] - 2026-12-24
 
 ### Added
 - **Windows, Linux: mini apps are ready from the start.** Whoever never set them up finds four in the second window: Now on TV, Quick keys, Sleep timer and the new TV tools. They follow the chosen TV.
@@ -71,7 +71,7 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 - Vimeo and Dailymotion are no longer promised: they don't give their videos to other programs. Clear messages when a page gives no video.
 - If FlingPort's page on GitHub disappears, the app says so once; Android no longer asks for a GitHub token then.
 - The README starts with three steps; the details moved to docs.
-- Windows, Linux: less work at the start and less memory: only the language in use is read, not all 29, and the guide gives its memory back after it is closed. With ADB connected and the panel open, adb is no longer started every two seconds when the TV tells its volume itself.
+- Windows, Linux: less work at the start and less memory: only the language in use is read, not all of them, and the guide gives its memory back after it is closed. With ADB connected and the panel open, adb is no longer started every two seconds when the TV tells its volume itself.
 - Clearing the recent list asks first, in the panel and in the browser extension: it is one list.
 - Windows, Linux: the panel's menu has icons, and pictures of the three views.
 - Climate mini app (Windows, Linux): a new look with large − and + keys, a temperature scale and modes with icons.
@@ -100,6 +100,9 @@ by Damion Rashford and Tatiana; see [CREDITS.md](CREDITS.md).
 
 ### Fixed
 - Windows, Linux: LIVE and the screenshot on a Samsung, LG or Roku TV say at once that they need Android TV, without downloading ADB first.
+- Windows, Linux, macOS, Android: when the connection breaks while “Optimise TV” switches an app off, the app stays in “Restore all”.
+- Android: Back closes the tips instead of the app.
+- macOS: waiting for a slow TV over ADB no longer holds up the rest of FlingPort on Macs with few cores.
 - Android: Retry in TV apps and Optimise TV makes the TV ask for permission; before, nothing happened.
 - Android: long widget messages are shown in full, and words no longer break in two on small phones with large text.
 - Android: the same things have the same names on the phone and the PC.

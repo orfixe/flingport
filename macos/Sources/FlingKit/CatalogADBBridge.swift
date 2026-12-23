@@ -14,7 +14,7 @@ public struct ADBClientCatalogADB: CatalogADB {
 
     public func ready(ip: String, connect: Bool) async -> String? {
         guard let adb = Self.client() else { return CatalogInstaller.adbMissing }
-        return await Task.detached { () -> String? in
+        return await offPool { () -> String? in
             if connect {
                 let host = ip.split(separator: ":").first.map(String.init) ?? ip
                 switch adb.reach(ip: host, announce: adb.mdns()[host] ?? ADBAnnounce()) {
@@ -28,17 +28,17 @@ public struct ADBClientCatalogADB: CatalogADB {
             case "unauthorized"?: return CatalogInstaller.adbUnauthorized
             default: return CatalogInstaller.adbNotConnected
             }
-        }.value
+        }
     }
 
     public func run(ip: String, args: [String], timeout: TimeInterval) async -> ProcessResult {
         guard let adb = Self.client() else {
             return ProcessResult(exitCode: -1, stdout: "", stderr: CatalogInstaller.adbMissing)
         }
-        return await Task.detached {
+        return await offPool {
             let serial = ip.contains(":") ? ip : adb.serial(ip)
             return (try? adb.adb(["-s", serial] + args, timeout: timeout))
                 ?? ProcessResult(exitCode: -1, stdout: "", stderr: "adb did not start")
-        }.value
+        }
     }
 }

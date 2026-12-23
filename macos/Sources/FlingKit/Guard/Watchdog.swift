@@ -136,10 +136,13 @@ public final class GuardWatchdog: @unchecked Sendable {
     private var checked: [ProcessKey: ExecutablePolicy.Verdict] = [:]
     private var timer: DispatchSourceTimer?
     private let queue = DispatchQueue(label: "fling.guard.watchdog", qos: .utility)
+    private let tree: () -> [ProcessTree.Node]
 
     public init(guard g: ProcessGuard = .shared, interval: TimeInterval = 5,
-                threshold: Double = 0.30, window: TimeInterval = 90) {
+                threshold: Double = 0.30, window: TimeInterval = 90,
+                tree: @escaping () -> [ProcessTree.Node] = { ProcessTree.descendants() }) {
         processGuard = g
+        self.tree = tree
         self.interval = interval
         logic = CPUWatchdogLogic(threshold: threshold, window: window)
     }
@@ -159,7 +162,7 @@ public final class GuardWatchdog: @unchecked Sendable {
 
     /// One look at the tree (also callable from tests).
     public func tick() {
-        let nodes = ProcessTree.descendants()
+        let nodes = tree()
         let enforce = processGuard.mode == .enforce
         let trustedRoots = processGuard.trustedDescendantRoots
         var parentOf: [Int32: Int32] = [:]

@@ -13,17 +13,30 @@ import Testing
 
     private static func isThere() -> Bool { FileManager.default.fileExists(atPath: app.appendingPathComponent("ExtraL10n.swift").path) }
 
+    /// Every table, read once: reading them for each test kept a small machine busy for half a minute, and the
+    /// tests with a time of their own waited behind it.
+    private static let tables = Result { try read() }
+
     /// phrase → language → its words. The Russian ones may be in several tables: all of them.
     private static func words(_ phrases: [String]) throws -> [String: [(String, String)]] {
-        var out = Dictionary(uniqueKeysWithValues: phrases.map { ($0, [("en", $0)]) })
+        let all = try tables.get()
+        return Dictionary(uniqueKeysWithValues: phrases.map { ($0, [("en", $0)] + (all[$0] ?? [])) })
+    }
+
+    private static func read() throws -> [String: [(String, String)]] {
+        var out: [String: [(String, String)]] = [:]
         for name in try FileManager.default.contentsOfDirectory(atPath: app.path) where name.hasSuffix(".swift") && name.contains("L10n") {
             var lang = "ru"
             for line in try String(contentsOf: app.appendingPathComponent(name), encoding: .utf8).components(separatedBy: "\n") {
-                if let m = line.firstMatch(of: #/static let ([a-z]{2}): \[String: String\]/#) { lang = String(m.1) }
-                if let m = line.wholeMatch(of: #/        "([a-z]{2})": \[/#) { lang = String(m.1) }     // LookL10n
-                for p in phrases where line.contains("\"\(p)\": \"") {
-                    let rest = line.components(separatedBy: "\"\(p)\": \"")[1]
-                    out[p]!.append((lang, String(rest.prefix { $0 != "\"" })))
+                if line.contains("static let"), let m = line.firstMatch(of: #/static let ([a-z]{2}): \[String: String\]/#) { lang = String(m.1) }
+                if line.hasSuffix("\": ["), let m = line.wholeMatch(of: #/        "([a-z]{2})": \[/#) { lang = String(m.1) }     // LookL10n
+                guard line.contains("\": \"") else { continue }
+                let parts = line.components(separatedBy: "\": \"")
+                var seen: Set<String> = []                  // a phrase counts once in a line
+                for (before, after) in zip(parts, parts.dropFirst()) {
+                    guard let q = before.lastIndex(of: "\"") else { continue }
+                    let p = String(before[before.index(after: q)...])
+                    if seen.insert(p).inserted { out[p, default: []].append((lang, String(after.prefix { $0 != "\"" }))) }
                 }
             }
         }

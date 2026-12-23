@@ -110,10 +110,10 @@ public final class ADBController: ObservableObject {
     public func presence(of package: String, tv: String?) async -> FavoriteApps.Presence {
         guard let cc = connectedClient, cc.ip == tv, let cmd = FavoriteApps.pmPathCommand(package) else { return .unknown }
         let c = cc.client, ip = cc.ip
-        let out = await Task.detached(priority: .userInitiated) { () -> String? in
+        let out = await offPool(.userInitiated) { () -> String? in
             guard let r = try? c.shell(ip, cmd, timeout: 5), !r.timedOut else { return nil }
             return r.stdout
-        }.value
+        }
         return FavoriteApps.presence(pmPath: out)
     }
 
@@ -148,10 +148,10 @@ public final class ADBController: ObservableObject {
         backoff[ip] = nil
         link = .working
         message = nil
-        let (reach, ann) = await Task.detached(priority: .userInitiated) { () -> (ADBReach, ADBAnnounce) in
+        let (reach, ann) = await offPool(.userInitiated) { () -> (ADBReach, ADBAnnounce) in
             let ann = c.mdns()[ip] ?? ADBAnnounce()
             return (c.reach(ip: ip, typed: typedPort, announce: ann), ann)
-        }.value
+        }
         guard ip == self.ip else { return }
         // port: adb goes the system's way. The TV's ADB port answers on the Mac's own card and a VPN
         // has the way to it: the VPN is why, not debugging that is off
@@ -201,10 +201,12 @@ public final class ADBController: ObservableObject {
         let learn = TVMACBook.shared.mac(for: ip) == nil
         let keep = PortSettings.shared.keepTVNet
         upTask = Task.detached(priority: .utility) {
-            if learn { TVMACBook.shared.learn(ip: ip, adb: c) }
-            if keep { TVKeepAwake.keep(ip: ip, adb: c) }
-            KeyVault.standard?.copyADBKey()
-            ADBText.removeOldKeyboard(ip: ip, adb: c)
+            await offPool(.utility) {
+                if learn { TVMACBook.shared.learn(ip: ip, adb: c) }
+                if keep { TVKeepAwake.keep(ip: ip, adb: c) }
+                KeyVault.standard?.copyADBKey()
+                ADBText.removeOldKeyboard(ip: ip, adb: c)
+            }
         }
     }
 
@@ -217,10 +219,10 @@ public final class ADBController: ObservableObject {
         stopWatch()
         link = .working
         message = nil
-        let result = await Task.detached(priority: .userInitiated) { () -> (ok: Bool, output: String)? in
+        let result = await offPool(.userInitiated) { () -> (ok: Bool, output: String)? in
             guard let port = pairingPort ?? c.mdns()[ip]?.pairing else { return nil }
             return c.pair(ip: ip, port: port, code: code)
-        }.value
+        }
         guard ip == self.ip else { return }
         guard let result else {
             link = .needsCode
@@ -240,7 +242,7 @@ public final class ADBController: ObservableObject {
     public func disconnect() async {
         guard let ip, let c = adb() else { return }
         stopWatch()
-        await Task.detached { c.disconnect(ip: ip) }.value
+        await offPool { c.disconnect(ip: ip) }
         backoff[ip] = Date().addingTimeInterval(30)
         link = .unknown
         nowPlaying = .idle
@@ -260,7 +262,7 @@ public final class ADBController: ObservableObject {
                 guard !Task.isCancelled, let self, self.ip == ip, let c = self.adb() else { return }
                 switch mode {
                 case .allow:
-                    let st = await Task.detached { c.stateNow(ip: ip) }.value
+                    let st = await offPool { c.stateNow(ip: ip) }
                     guard !Task.isCancelled, self.ip == ip else { return }
                     if let st, st.state == "device" {
                         let port = st.port ?? c.savedPort(ip) ?? 5555
@@ -269,7 +271,7 @@ public final class ADBController: ObservableObject {
                         return
                     }
                 case .enable:
-                    let ann = await Task.detached { c.mdns()[ip] }.value
+                    let ann = await offPool { c.mdns()[ip] }
                     guard !Task.isCancelled, self.ip == ip else { return }
                     if ann?.pairing != nil { self.link = .needsCode; self.watchTask = nil; return }
                     if ann?.connect != nil || ann?.adb != nil {
@@ -313,13 +315,13 @@ public final class ADBController: ObservableObject {
         lastPoll = Date()
         let wasConnected = isConnected
         pollTask = Task { [weak self] in
-            let result = await Task.detached(priority: .utility) { () -> (ADBNowPlaying?, String?) in
+            let result = await offPool(.utility) { () -> (ADBNowPlaying?, String?) in
                 if let np = c.nowPlaying(ip: ip) { return (np, nil) }
                 // One quiet reconnect; a refusal stops polling for a while.
                 let st = c.reconnect(ip: ip)
                 if st == "device", let np = c.nowPlaying(ip: ip) { return (np, nil) }
                 return (nil, st)
-            }.value
+            }
             guard let self else { return }
             self.polling = false
             guard self.ip == ip else { return }
@@ -375,7 +377,7 @@ public final class ADBController: ObservableObject {
         cecReadAt[ip] = Date()
         let change = cecChange
         cecTask = Task { [weak self] in
-            let cec = await Task.detached(priority: .utility) { c.cecVolume(ip: ip) }.value
+            let cec = await offPool(.utility) { c.cecVolume(ip: ip) }
             guard let self, change == self.cecChange else { return }      // switched meanwhile: this read is older
             if cec != nil { self.cecSilent.remove(ip) }
             else if self.cecSilent.insert(ip).inserted { self.cecReadAt[ip] = nil }   // once more at the next poll
@@ -391,7 +393,7 @@ public final class ADBController: ObservableObject {
         defer { switchingCEC = false }
         let c = cc.client, ip = cc.ip
         cecChange += 1
-        let cec = await Task.detached(priority: .userInitiated) { c.setCECVolume(ip: ip, on: on) }.value
+        let cec = await offPool(.userInitiated) { c.setCECVolume(ip: ip, on: on) }
         cecChange += 1
         guard let cec else { cecReadAt[ip] = nil; return false }          // asked again at the next poll
         cecReadAt[ip] = Date()
@@ -413,9 +415,9 @@ public final class ADBController: ObservableObject {
         guard let (c, ip) = ready("Screenshot") else { return nil }
         working += 1
         defer { working -= 1 }
-        let r = await Task.detached(priority: .userInitiated) { () -> Result<(URL, Bool), Error> in
+        let r = await offPool(.userInitiated) { () -> Result<(URL, Bool), Error> in
             Result { let u = try c.screenshot(ip: ip, folder: folder); return (u, ADBClient.looksBlack(u)) }
-        }.value
+        }
         switch r {
         case .success(let (url, black)):
             if black {
@@ -443,7 +445,7 @@ public final class ADBController: ObservableObject {
         working += 1
         defer { working -= 1 }
         done("Installing on the TV: \(name)…")
-        let why = await Task.detached(priority: .userInitiated) { c.install(ip: ip, apks: apks) }.value
+        let why = await offPool(.userInitiated) { c.install(ip: ip, apks: apks) }
         if let why { fail("APK install failed: \(why)") } else { done("Installed on the TV: \(name)") }
     }
 
@@ -453,9 +455,9 @@ public final class ADBController: ObservableObject {
     public func typeText(_ text: String) async -> Bool {
         guard isConnected, let ip, let c = adb() else { return false }
         guard let cmd = ADBText.command(text) else { fail(ADBText.needsRemote); return true }
-        let ok = await Task.detached(priority: .userInitiated) {
+        let ok = await offPool(.userInitiated) {
             (try? c.shell(ip, cmd, timeout: 8).exitCode) == 0
-        }.value
+        }
         if !ok { fail("The text didn't reach the TV.") }
         return true
     }
@@ -464,18 +466,18 @@ public final class ADBController: ObservableObject {
     /// false when ADB isn't connected or the key is another one.
     public func editKey(_ code: Int32) async -> Bool {
         guard code == 66 || code == 67, isConnected, let ip, let c = adb() else { return false }
-        return await Task.detached(priority: .userInitiated) {
+        return await offPool(.userInitiated) {
             (try? c.shell(ip, "input keyevent \(code)").exitCode) == 0
-        }.value
+        }
     }
 
     /// Port: a one-way power key (SLEEP 223 / WAKEUP 224) over ADB, which obeys them; false when
     /// ADB isn't connected or the key isn't one of those (POWER toggles: never sent from here).
     public func oneWayPowerKey(_ code: Int32) async -> Bool {
         guard code == TVKey.sleep || code == TVKey.wakeUp, isConnected, let ip, let c = adb() else { return false }
-        return await Task.detached(priority: .userInitiated) {
+        return await offPool(.userInitiated) {
             (try? c.shell(ip, "input keyevent \(code)").exitCode) == 0
-        }.value
+        }
     }
 
     // MARK: - "TV details"
@@ -505,7 +507,7 @@ public final class ADBController: ObservableObject {
     private func say(_ good: String?, _ ip: String, _ work: @escaping @Sendable () -> String?) async -> Bool {
         working += 1
         defer { working -= 1 }
-        let why = await Task.detached(priority: .userInitiated, operation: work).value
+        let why = await offPool(.userInitiated, work)
         guard self.ip == ip else { return why == nil }        // another TV is chosen: these words aren't about it
         if let why { fail(why) } else if let good { done(good) } else { message = nil }
         return why == nil

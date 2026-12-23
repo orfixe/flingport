@@ -81,7 +81,7 @@ final class TVTweaksModel: ObservableObject {
         busy = true
         say("Looking at what's installed on the TV…")
         Task {
-            let d = await Task.detached(priority: .userInitiated) { TVTweaks.detect(run, ip: ip, catalog: catalog) }.value
+            let d = await offPool(.userInitiated) { TVTweaks.detect(run, ip: ip, catalog: catalog) }
             busy = false
             if !d.error.isEmpty { say(tr("The TV didn't answer: ") + d.error, warning: true); return }
             show(d)
@@ -141,17 +141,17 @@ final class TVTweaksModel: ObservableObject {
             var res: [TVTweaks.Result] = []
             for (i, p) in pkgs.enumerated() {
                 say(trf("Disabling {i} of {n}: {pkg}…", ["i": "\(i + 1)", "n": "\(pkgs.count)", "pkg": p]))
-                let r = await Task.detached { TVTweaks.disable(run, det, p, catalog: catalog) }.value
+                let r = await offPool { TVTweaks.disable(run, det, p, catalog: catalog) }
                 res.append(r)
                 rowState[p] = (tr(r.ok ? "✓ disabled" : "✗ failed"), r.ok)
             }
-            let (animRes, fresh) = await Task.detached { () -> ([TVTweaks.Result], TVTweaks.Detection) in
+            let (animRes, fresh) = await offPool { () -> ([TVTweaks.Result], TVTweaks.Detection) in
                 (anim ? TVTweaks.animApply(run) : [], TVTweaks.detect(run, ip: ip, catalog: catalog))
-            }.value
+            }
             busy = false
             let off = fresh.error.isEmpty ? fresh.disabled : []
             let failed = res.filter { !$0.ok && !off.contains($0.pkg) }
-            book.drop(det.key, failed.map(\.pkg))
+            book.drop(det.key, TVTweaks.stayedOn(res, fresh))
             if anim && !animRes.contains(where: \.ok) { book.clearAnim(det.key) }
             var text = trf("Disabled: {ok} of {n}.", ["ok": "\(res.count - failed.count)", "n": "\(res.count)"])
             if anim { text += " " + tr(animRes.allSatisfy(\.ok) ? "Animations: 0.5." : "Animations: failed.") }
@@ -178,13 +178,13 @@ final class TVTweaksModel: ObservableObject {
             var res: [TVTweaks.Result] = []
             for (i, p) in pkgs.enumerated() {
                 say(trf("Enabling {i} of {n}: {pkg}…", ["i": "\(i + 1)", "n": "\(pkgs.count)", "pkg": p]))
-                let r = await Task.detached { TVTweaks.enable(run, p) }.value
+                let r = await offPool { TVTweaks.enable(run, p) }
                 res.append(r)
                 rowState[p] = (tr(r.ok ? "✓ enabled" : "✗ failed"), r.ok)
             }
-            let (animRes, fresh) = await Task.detached { () -> ([TVTweaks.Result], TVTweaks.Detection) in
+            let (animRes, fresh) = await offPool { () -> ([TVTweaks.Result], TVTweaks.Detection) in
                 (saved.isEmpty ? [] : TVTweaks.animRestore(run, saved: saved), TVTweaks.detect(run, ip: ip, catalog: catalog))
-            }.value
+            }
             busy = false
             let failed = res.filter { !$0.ok }
             book.drop(det.key, res.filter(\.ok).map(\.pkg))

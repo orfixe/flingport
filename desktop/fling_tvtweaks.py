@@ -716,6 +716,7 @@ class Detection:
     fire_os: bool = False
     installed: set = field(default_factory=set)
     disabled: set = field(default_factory=set)
+    said_disabled: bool = False                      # the TV answered that question: an empty list means "none"
     protected: set = field(default_factory=set)      # Home apps, the keyboard in use (this TV)
     offers: list = field(default_factory=list)
     anim: dict = field(default_factory=dict)          # key → value ("null" = never set)
@@ -813,7 +814,9 @@ def detect(run: Run, ip: str = "") -> Detection:
         d.error = _out(r).strip()[:200] or "pm list packages failed"
         return d
     d.installed = parse_packages(r.stdout)
-    d.disabled = parse_packages(getattr(run(["shell", "pm", "list", "packages", "-d"], 20), "stdout", ""))
+    r = run(["shell", "pm", "list", "packages", "-d"], 20)
+    d.disabled = parse_packages(getattr(r, "stdout", ""))
+    d.said_disabled = getattr(r, "returncode", 1) == 0
     home = run(["shell", _HOME], 15)
     d.protected = parse_home(getattr(home, "stdout", ""))
     ime = kv.get("ime", "").split("/")[0]
@@ -869,6 +872,12 @@ def disable(run: Run, det: Detection, pkg: str) -> Result:
     ok = getattr(r, "returncode", 1) == 0 and "disabled-user" in out and "Error" not in out \
         and "Exception" not in out
     return Result(pkg, ok, out.splitlines()[-1][:200] if out else "")
+
+
+def stayed_on(results, new: Detection) -> list[str]:
+    """What needs no way back: not switched off, by the TV's own list. Without that list (the link broke) nobody
+    knows, so everything stays in "Restore all"."""
+    return [] if new.error or not new.said_disabled else [r.pkg for r in results if not r.ok and r.pkg not in new.disabled]
 
 
 def enable(run: Run, pkg: str) -> Result:
@@ -1428,18 +1437,18 @@ def _make_window_class():
             def done(r, e):
                 self.busy = False
                 if e or not r or r.get("error"):
-                    # nothing ran: forget what was noted
-                    rec_drop(conf, det.key, pkgs)
-                    if anim:
-                        rec_anim_clear(conf, det.key)
-                    _F.save_conf(conf)
+                    if r and r.get("error"):            # nothing ran: forget what was noted
+                        rec_drop(conf, det.key, pkgs)
+                        if anim:
+                            rec_anim_clear(conf, det.key)
+                        _F.save_conf(conf)
                     self._say(str((r or {}).get("error") or e or "ТВ не ответил"), _F.T.red)
                     self._sync_buttons()
                     return
                 new = r["det"]
                 off = new.disabled if not new.error else set()
                 failed = [x for x in r["res"] if not x.ok and x.pkg not in off]
-                rec_drop(conf, det.key, [x.pkg for x in failed])
+                rec_drop(conf, det.key, stayed_on(r["res"], new))
                 if anim and not any(x.ok for x in r["anim"]):
                     rec_anim_clear(conf, det.key)
                 _F.save_conf(conf)

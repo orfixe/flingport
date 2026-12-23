@@ -2,11 +2,9 @@
   <b>English</b> &nbsp;·&nbsp; <a href="README.ru.md">Русский</a>
 </p>
 
-<p align="center">
-  <img src="docs/screenshots/logo.png" width="96" alt="FlingPort logo">
-</p>
-
-<h1 align="center">FlingPort</h1>
+<h1 align="center">
+  <img src="docs/screenshots/new-year.svg" width="100%" alt="FlingPort. Happy New Year 2027">
+</h1>
 
 <p align="center">
   <b>FlingPort turns your computer and phone into a remote for your TV.</b><br>

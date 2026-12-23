@@ -110,7 +110,7 @@ public final class TVHelper: ObservableObject {
                 return
             }
             let store = icons
-            let (apps, unknown, problems) = await Task.detached(priority: .utility) { () -> ([String]?, [String], [String]) in
+            let (apps, unknown, problems) = await offPool(.utility) { () -> ([String]?, [String], [String]) in
                 var apps: [String]?, unknown: [String] = [], problems: [String] = []
                 func read(_ what: String, _ body: () throws -> TVIcons.Reading) -> TVIcons.Reading? {
                     do {
@@ -132,7 +132,7 @@ public final class TVHelper: ObservableObject {
                     unknown = still.filter { p in !r.entries.contains { $0.package == p } }
                 }
                 return (apps, unknown, problems)
-            }.value
+            }
             if let apps {
                 listed[ip] = apps
                 if adb.ip == ip { tvApps = apps }
@@ -169,7 +169,7 @@ public final class TVHelper: ObservableObject {
         let link = linkFor(ip, c)
         let refused = !asked && refusedLately(ip), free = asked || !(refused || watching?() == true)
         settingUp.insert(ip)
-        let (outcome, dim) = await Task.detached(priority: .utility) { () -> (TVAgent.Outcome, Int?) in
+        let (outcome, dim) = await offPool(.utility) { () -> (TVAgent.Outcome, Int?) in
             let r = TVAgent.ensure(ip: ip, adb: c, apk: apk) {
                 guard free, !asked else { return free }
                 let state = c.nowPlaying(ip: ip)?.state
@@ -179,7 +179,7 @@ public final class TVHelper: ObservableObject {
             var dim: Int?
             if (link.alive || link.open()), link.hello?.has("dim") == true { dim = try? link.dim() }
             return (r, dim)
-        }.value
+        }
         settingUp.remove(ip)
         let pressed = askedMeanwhile.remove(ip) != nil
         if let dim, adb.ip == ip { dimLevel = dim }
@@ -231,7 +231,7 @@ public final class TVHelper: ObservableObject {
         let c = cc.client, ip = cc.ip
         let dex = consent == .yes ? resource(TVIcons.dexName, "dex") : nil
         let link = linkFor(ip, c)
-        return try await Task.detached(priority: .userInitiated) { () throws -> TVReport in
+        return try await offPool(.userInitiated) { () throws -> TVReport in
             let details = try TVDetails.read(ip: ip, adb: c, dex: dex)
             let front = c.frontApp(ip: ip) != nil
             guard let r = try? c.shell(ip, "dumpsys package \(TVAgent.package) | grep -m1 versionCode=", timeout: 8), !r.timedOut,
@@ -243,7 +243,7 @@ public final class TVHelper: ObservableObject {
             var agent = TVReport.Agent.silent
             if link.alive || link.open(), let h = try? link.health() { agent = TVReport.agent(h) }
             return TVReport(details: details, agent: agent, agentIsOld: code < TVAgent.versionCode, appInFront: front)
-        }.value
+        }
     }
 
     /// "Install / Update Fling Agent": the person asks, so a TV already set up in this run is set up again.
@@ -276,12 +276,12 @@ public final class TVHelper: ObservableObject {
         let c = cc.client, ip = cc.ip
         if let at = silentAt[ip], Date().timeIntervalSince(at) < Self.silentRetry { return .noAgent }
         let link = linkFor(ip, c)
-        let why = await Task.detached(priority: .userInitiated) { () -> String? in
+        let why = await offPool(.userInitiated) { () -> String? in
             if !link.alive && !link.open() { return "silent" }
             guard link.hello?.has("launch") == true else { return "closed" }
             guard link.answering() else { return "silent" }      // frozen by the TV: the remote opens it now
             return link.launch(package: package)
-        }.value
+        }
         switch why {
         case nil: silentAt[ip] = nil; return .done
         case "missing"?: return .missing
@@ -295,13 +295,13 @@ public final class TVHelper: ObservableObject {
         guard let cc = adb.connectedClient else { onMessage?(TVHelperText.dimNeedsAgent); return }
         let c = cc.client, ip = cc.ip
         let link = linkFor(ip, c)
-        let r = await Task.detached(priority: .userInitiated) { () -> Result<Int, TVAgentLink.Failure> in
+        let r = await offPool(.userInitiated) { () -> Result<Int, TVAgentLink.Failure> in
             if !link.alive && !link.open() { return .failure(.closed) }
             guard link.hello?.has("dim") == true else { return .failure(.closed) }
             do { return .success(try link.dim(level)) }
             catch let f as TVAgentLink.Failure { return .failure(f) }
             catch { return .failure(.closed) }
-        }.value
+        }
         switch r {
         case .success(let now): dimLevel = now
         case .failure(.agent("overlay")): onMessage?(TVHelperText.noOverlay)

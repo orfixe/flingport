@@ -25,6 +25,9 @@ jobs:
       - name: Test (upstream tests + the port's macos/Tests)
         # Needs full Xcode (XCTest + Swift Testing); the Command Line Tools have neither.
         working-directory: macos/.work/fling
+        env:
+          # GitHub's Mac has three cores: over a thousand tests at once make the ones with a time limit wait for the rest
+          SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "6"
         run: swift test --parallel
       - name: Build Flingport Installer.app with the app inside (macos/dist/Flingport-<version>-mac.zip)
         run: ./macos/build-installer.sh

@@ -196,11 +196,11 @@ final class MediaTVDriver {
             return Found(tv: NetTV(kind: .firetv, ip: ip, name: d.name, model: d.model))
         }
         guard let adb, await NetTVNet.answers(ip, ports: [5555], timeout: 0.8) else { return nil }
-        let model = await Task.detached { () -> String? in
+        let model = await offPool { () -> String? in
             guard case .device = adb.reach(ip: ip, announce: ADBAnnounce()),
                   let r = try? adb.shell(ip, FireTVProto.propsCommand, timeout: 6), r.succeeded else { return nil }
             return FireTVProto.model(fromProps: r.stdout)
-        }.value
+        }
         return model.map { Found(tv: NetTV(kind: .firetv, ip: ip, name: "Fire TV", model: $0)) }
     }
 
@@ -241,7 +241,7 @@ final class MediaTVDriver {
         case .firetv:
             guard let c = adb() else { return .noADB }
             let ip = tv.ip
-            let first = await Task.detached { c.reach(ip: ip, announce: ADBAnnounce()) }.value
+            let first = await offPool { c.reach(ip: ip, announce: ADBAnnounce()) }
             switch first {
             case .device: return .ready
             case .offline, .closed: return .adbOff
@@ -249,7 +249,7 @@ final class MediaTVDriver {
                 waiting()
                 for _ in 0..<40 {                            // the TV's question waits up to 2 min
                     try? await Task.sleep(for: .seconds(3))
-                    let st = await Task.detached { c.stateNow(ip: ip) }.value
+                    let st = await offPool { c.stateNow(ip: ip) }
                     if st?.state == "device" { return .ready }
                     if st == nil { return .adbOff }
                 }
@@ -288,7 +288,7 @@ final class MediaTVDriver {
     private func shell(_ tv: NetTV, _ command: String, timeout: TimeInterval = 8) async throws -> String {
         guard let c = adb() else { throw NetTVNet.Refused(status: 0) }
         let ip = tv.ip
-        let r = try await Task.detached { try c.shell(ip, command, timeout: timeout) }.value
+        let r = try await offPool { try c.shell(ip, command, timeout: timeout) }
         guard r.succeeded else { throw URLError(.cannotConnectToHost) }
         return r.stdout + r.stderr
     }

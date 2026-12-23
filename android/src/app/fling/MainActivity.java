@@ -4443,6 +4443,7 @@ public class MainActivity extends Activity implements Atv.Listener, Cast.Listene
 
     @SuppressWarnings("deprecation")
     @Override public void onBackPressed() {
+        if (Tour.back(this)) return;
         if (editLayout || editTiles) { backFromEdit(); return; }
         super.onBackPressed();
     }

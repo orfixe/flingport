@@ -449,7 +449,7 @@ public class CleanupActivity extends Activity {
                         final List<String> failed = new ArrayList<>();
                         StringBuilder bad = new StringBuilder();
                         for (TvCleanup.Result r : res) if (!r.ok) { failed.add(r.pkg); bad.append("\n✗ ").append(r.pkg).append(" — ").append(r.msg); }
-                        TvCleanup.drop(this, d.key, failed);        // those stayed on: nothing to restore
+                        TvCleanup.drop(this, d.key, TvCleanup.stayedOn(res));   // nothing to restore there
                         if (anim && !animOk) TvCleanup.animClear(this, d.key);
                         final String text = L.f("Отключено: %d из %d.", res.size() - failed.size(), res.size())
                                 + (anim ? " " + (animOk ? L.t("Анимации: 0,5.") : L.t("Анимации: не вышло.")) : "")

@@ -135,6 +135,9 @@ jobs:
       - name: Tests
         id: run
         working-directory: macos/.work/fling
+        env:
+          # GitHub's Mac has three cores: over a thousand tests at once make the ones with a time limit wait for the rest
+          SWT_EXPERIMENTAL_MAXIMUM_PARALLELIZATION_WIDTH: "6"
         run: |
           swift test --parallel 2>&1 | tee ../../../macos.txt
           rc=${PIPESTATUS[0]}

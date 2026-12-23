@@ -77,8 +77,9 @@ final class TvCleanup {
 
     static final class Result {
         final String pkg, msg;
-        final boolean ok;
-        Result(String pkg, boolean ok, String msg) { this.pkg = pkg; this.ok = ok; this.msg = msg; }
+        final boolean ok, heard;       // heard: false = the TV never answered, so it may have done it all the same
+        Result(String pkg, boolean ok, String msg) { this(pkg, ok, msg, true); }
+        Result(String pkg, boolean ok, String msg, boolean heard) { this.pkg = pkg; this.ok = ok; this.msg = msg; this.heard = heard; }
     }
 
     // ================================================================ the lists
@@ -244,8 +245,8 @@ final class TvCleanup {
         try {
             String out = link.shell("pm disable-user --user 0 " + pkg, 20000);
             boolean ok = out.contains("disabled-user") && !out.contains("Error") && !out.contains("Exception");
-            return new Result(pkg, ok, last(out));
-        } catch (Exception e) { return new Result(pkg, false, nz(e.getMessage(), "?")); }
+            return new Result(pkg, ok, last(out), !out.trim().isEmpty());
+        } catch (Exception e) { return new Result(pkg, false, nz(e.getMessage(), "?"), false); }
     }
 
     /** Turns a package FlingPort switched off back on (install-existing first if it went missing). */
@@ -313,6 +314,13 @@ final class TvCleanup {
             r.put("pkgs", new JSONArray(all));
             save(c, key, r);
         } catch (Exception ignored) {}
+    }
+
+    /** What needs no way back: the TV said no. One it never answered about stays in "Restore all": it may be off. */
+    static List<String> stayedOn(List<Result> res) {
+        List<String> out = new ArrayList<>();
+        for (Result r : res) if (!r.ok && r.heard) out.add(r.pkg);
+        return out;
     }
 
     static void drop(Context c, String key, List<String> pkgs) {

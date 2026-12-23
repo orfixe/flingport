@@ -46,6 +46,8 @@ final class Tour {
     private TextView counter, title, body, next, skip;
     private int index = -1;
     private boolean busy;
+    private Object backCb;                                 // Android 13+: Back closes the tips, not the app
+    private static Tour shown;
 
     private Tour(Activity a, Ui ui, ScrollView scroll, List<Step> all, Runnable fullGuide) {
         this.a = a; this.ui = ui; this.scroll = scroll; this.fullGuide = fullGuide;
@@ -100,6 +102,12 @@ final class Tour {
         bubble.setAlpha(0f);
 
         decor.addView(overlay, new FrameLayout.LayoutParams(-1, -1));
+        shown = this;
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            android.window.OnBackInvokedCallback cb = this::close;
+            backCb = cb;
+            a.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY, cb);
+        }
         overlay.setAlpha(0f);
         Motion.of(overlay).alpha(1f).ms(220).ease(decelerate).start();
         overlay.post(this::advance);                       // after the overlay has its size
@@ -218,10 +226,22 @@ final class Tour {
                 .end(() -> busy = false).start();
     }
 
+    /** Back before Android 13: true when it closed the tips of this screen. */
+    static boolean back(Activity a) {
+        if (shown == null || shown.a != a) return false;
+        shown.close();
+        return true;
+    }
+
     private void close() {
         if (overlay == null) return;
         FrameLayout o = overlay;
         overlay = null;
+        if (shown == this) shown = null;
+        if (backCb != null) {
+            a.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backCb);
+            backCb = null;
+        }
         Motion.of(o).alpha(0f).ms(180).ease(accelerate).end(() -> {
             if (o.getParent() instanceof ViewGroup) ((ViewGroup) o.getParent()).removeView(o);
         }).start();

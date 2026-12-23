@@ -135,6 +135,25 @@ struct TVTweaksTests {
         #expect(back.count == 3 && backOK)
     }
 
+    /// The TV switched it off, but the answer was lost: "Restore all" must still know it.
+    @Test func onlyWhatTheTVSaysIsOnIsForgotten() {
+        let tv = FakeTV(), c = Self.catalog
+        tv.disabled = ["com.mitv.ads.banner"]
+        let res = ["com.mitv.ads.banner", "com.mitv.ads.special"].map { TVTweaks.Result(pkg: $0, ok: false, msg: "error: closed") }
+            + [TVTweaks.Result(pkg: "com.mitv.expert", ok: true, msg: "")]
+        func after(_ lost: String?) -> [String] {
+            TVTweaks.stayedOn(res, TVTweaks.detect({ args, t in
+                let cmd = args.dropFirst().joined(separator: " ")
+                if let lost, cmd == lost || lost.isEmpty { return ProcessResult(exitCode: 1, stdout: "", stderr: "error: closed") }
+                return tv.run(args, t)
+            }, ip: "192.0.2.5", catalog: c))
+        }
+        #expect(after(nil) == ["com.mitv.ads.special"], "the TV answered: one is off after all, one stayed on")
+        #expect(after("").isEmpty, "no connection")
+        #expect(after("pm list packages").isEmpty)
+        #expect(after("pm list packages -d").isEmpty, "cut at the very list that tells")
+    }
+
     @Test func book() {
         let defaults = UserDefaults(suiteName: "tvtweaks-\(UUID().uuidString)")!
         let tv = FakeTV()

@@ -41,7 +41,7 @@ minisign -Vm SHA256SUMS.txt -p fling-release.pub   # the list is genuine
 sha256sum -c SHA256SUMS.txt --ignore-missing       # your file is on the list
 ```
 
-or with Fling's own tool: `fling-guard verify SHA256SUMS.txt`. On a Mac, `macos/install.sh`
+or with FlingPort's own tool: `fling-guard verify SHA256SUMS.txt`. On a Mac, `macos/install.sh`
 does this by itself before it installs anything (see below).
 
 A copy that fails this check — or comes from anywhere else — is not FlingPort, whatever it
